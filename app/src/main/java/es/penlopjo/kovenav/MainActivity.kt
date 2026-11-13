@@ -28,6 +28,9 @@ import es.penlopjo.kovenav.core.GpxKml
 import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.PhoneUi
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.coordPin
+import es.penlopjo.kovenav.ui.isManualPin
+import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import es.penlopjo.kovenav.wifi.WifiProbe
 
 /**
@@ -97,7 +100,8 @@ class MainActivity : ComponentActivity() {
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
 
         setContent {
-            PhoneUi(
+            KoveNavTheme {
+                PhoneUi(
                 savedMac = prefs.getString(KEY_MAC, "").orEmpty(),
                 savedSsid = prefs.getString(KEY_SSID, "").orEmpty(),
                 onLocateWifi = { WifiProbe.refresh(this) },
@@ -209,8 +213,14 @@ class MainActivity : ComponentActivity() {
                 onShowMap = { startActivity(Intent(this, MapPreviewActivity::class.java)) },
                 onStartNav = { simulate, speed ->
                     KoveRuntime.nav?.navigate(
+                        // A pin dropped on the map has no Places place id: its own
+                        // coordinates are the destination, so the route keeps them.
                         KoveRuntime.route.value.map {
-                            NavDestination(title = it.primary, placeId = it.placeId)
+                            NavDestination(
+                                title = it.primary,
+                                placeId = if (it.isManualPin()) null else it.placeId,
+                                latLng = it.coordPin(),
+                            )
                         },
                         simulate,
                         speed,
@@ -250,6 +260,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onPerms = { perms -> grantMissing(perms) },
             )
+            }
         }
     }
 

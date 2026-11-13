@@ -76,7 +76,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Phone preview of the map: blue dot + planned route, no guidance UI -->
+        <!-- Phone map: the Navigation SDK NavigationView (route over the roads, SDK
+             cards, day/night, traffic) with the Google Maps style Compose overlays -->
         <activity
             android:name=".MapPreviewActivity"
             android:exported="false"

@@ -13,7 +13,10 @@ Package: `es.penlopjo.kovenav`
 - `.../mirror/` — TFT window/display launcher, map route overlay, CPU wake lock
 - `.../nav/` — navigation steps services
 - `.../ui/` — Compose UI, theme
-- Activities: `MapPreviewActivity`, `TftActivity`
+- `.../ui/PhoneMapScreen.kt` — Google Maps style overlay of the phone map (search pill,
+  quick bike-stop chips, layer chips, turn card, route card); `MapPreviewActivity` hosts
+  the Navigation SDK `NavigationView` under it
+- Activities: `MapPreviewActivity` (phone map = NavView), `TftActivity`
 
 ## Build & run
 

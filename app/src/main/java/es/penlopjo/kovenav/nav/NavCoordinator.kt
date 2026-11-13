@@ -165,7 +165,12 @@ class NavCoordinator(private val app: Application) {
             STEPS_CHANNEL,
             NavigationUpdatesOptions.builder()
                 .setNumNextStepsToPreview(3)
-                .setGeneratedStepImagesType(NavigationUpdatesOptions.GeneratedStepImagesType.NONE)
+                // The SDK renders the turn arrows itself (the Google Maps icons) and
+                // sends them as bitmaps, so the phone turn card shows Google's own
+                // arrow. The Kove HUD icon table is not published, so the bitmaps are
+                // for the phone UI; the Kove NAVI JSON keeps sending the guessed ids.
+                .setGeneratedStepImagesType(NavigationUpdatesOptions.GeneratedStepImagesType.BITMAP)
+                .setDisplayMetrics(app.resources.displayMetrics)
                 .build(),
         )
     }

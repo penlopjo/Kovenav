@@ -75,6 +75,8 @@ class StepsDataService : Service() {
             remainingMeters = nav.distanceToDestinationMeters ?: -1,
             remainingSeconds = nav.timeToDestinationSeconds ?: -1,
             guidanceText = step?.fullInstructionText.orEmpty(),
+            // The real Google Maps arrow, rendered by the SDK (BITMAP step images).
+            maneuverIcon = step?.maneuverBitmap,
         )
     }
 

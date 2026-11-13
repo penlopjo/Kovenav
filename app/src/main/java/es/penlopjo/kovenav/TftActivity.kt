@@ -140,15 +140,20 @@ class TftActivity : ComponentActivity() {
 
     private fun configureMap(map: GoogleMap) {
         try {
-            map.setPadding(0, 0, 0, MirrorService.TFT_HEIGHT / 4)
+            // The Kove HUD paints its own strips over the video (the turn arrow at the
+            // top, the bike data at the bottom): the camera padding keeps the blue dot
+            // and the route inside the strip the rider actually sees.
+            map.setPadding(0, MirrorService.TFT_HEIGHT / 8, 0, MirrorService.TFT_HEIGHT / 4)
             map.isBuildingsEnabled = false
             map.isIndoorEnabled = false
             map.uiSettings.isMyLocationButtonEnabled = false
             map.uiSettings.isZoomControlsEnabled = false
             map.uiSettings.isMapToolbarEnabled = false
             map.uiSettings.isRotateGesturesEnabled = false
+            map.uiSettings.isCompassEnabled = false
             map.setMapType(KoveState.mapType.value)
-            KoveLog.add("TFT", "mapa listo (padding ${MirrorService.TFT_HEIGHT / 4} px)")
+            map.isTrafficEnabled = KoveState.trafficEnabled.value
+            KoveLog.add("TFT", "mapa listo (padding top ${MirrorService.TFT_HEIGHT / 8} · bottom ${MirrorService.TFT_HEIGHT / 4} px)")
         } catch (e: Exception) {
             KoveLog.add("TFT", "ajustes del mapa rechazados por el SDK: ${e.message}")
         }
@@ -183,6 +188,19 @@ class TftActivity : ComponentActivity() {
         lifecycleScope.launch {
             KoveState.mapType.collectLatest { t ->
                 runCatching { mapRef?.setMapType(t) }
+            }
+        }
+        // The traffic layer the rider switches on the phone shows on the TFT as well.
+        lifecycleScope.launch {
+            KoveState.trafficEnabled.collectLatest { on ->
+                runCatching { mapRef?.isTrafficEnabled = on }
+            }
+        }
+        // Once guidance runs, the SDK paints the route over the roads: the manual
+        // overlay steps aside so the two lines do not stack.
+        lifecycleScope.launch {
+            KoveState.navRunning.collectLatest { running ->
+                if (running) overlay?.releaseForGuidance() else drawRoute()
             }
         }
     }

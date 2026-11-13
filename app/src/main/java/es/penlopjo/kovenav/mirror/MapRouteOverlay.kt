@@ -2,19 +2,42 @@ package es.penlopjo.kovenav.mirror
 
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.Polyline
 import com.google.android.gms.maps.model.PolylineOptions
+import com.google.android.gms.maps.model.RoundCap
+import com.google.android.gms.maps.model.SquareCap
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.ui.theme.RouteBlue
+import es.penlopjo.kovenav.ui.theme.RouteCasingDark
+import es.penlopjo.kovenav.ui.theme.RouteCasingLight
 
 /**
- * Draws the planned route on the TFT panel: a line through the waypoints, one marker
- * per stop, and the camera framed on the whole route. Once the Navigation SDK starts
- * guiding it paints its own route line, so this overlay is the preview the rider sees
- * before starting, and the shape of the day's ride while mirroring is on.
+ * Draws the planned route: a line through the waypoints, one pin per stop, and the
+ * camera framed on the whole route. Once the Navigation SDK starts guiding it paints
+ * its own route line over the roads, so this overlay is the planning preview, and it
+ * steps aside when guidance runs ([draw] clears itself and stops framing).
+ *
+ * The line is drawn like Google Maps draws it: Google blue over a light casing,
+ * rounded joints, non-geodesic (a geodesic line arcs across the screen on long
+ * routes, which no maps app does), round start cap and the arrow as end cap.
+ *
+ * The pins are the Google Maps style: a numbered pin per intermediate stop, green for
+ * the start, red for the destination. They are drawn as bitmaps here (see
+ * `pinBitmap`): the Maps SDK bundled in the Navigation SDK has no `PinConfig` in
+ * `AdvancedMarkerOptions`, and a bitmap needs no special renderer, so the same pin
+ * shows on the phone **and** on the virtual TFT display.
  *
  * The Kove panel reserves its top and bottom strips for the bike HUD, so the camera
  * bounds get padding: without it the first and last marker hide under the HUD.
@@ -22,13 +45,14 @@ import es.penlopjo.kovenav.core.KoveLog
 class MapRouteOverlay(private val map: GoogleMap) {
 
     private var line: Polyline? = null
+    private var casing: Polyline? = null
     private val markers = mutableListOf<Marker>()
 
     /** [points] are ordered `(lat, lng)` pairs, [names] the stop labels. */
     fun draw(points: List<Pair<Double, Double>>, names: List<String>) {
         clear()
         if (points.isEmpty()) {
-            KoveLog.add("route", "no hay coordenadas: la ruta no se dibuja en la TFT")
+            KoveLog.add("route", "no hay coordenadas: la ruta no se dibuja")
             return
         }
         val pts = points.map { LatLng(it.first, it.second) }
@@ -40,35 +64,119 @@ class MapRouteOverlay(private val map: GoogleMap) {
                 i == pts.size - 1 -> "Destino · $label"
                 else -> "${i + 1}. $label"
             }
-            try {
-                map.addMarker(MarkerOptions().position(ll).title(title))?.let { markers.add(it) }
-            } catch (e: Exception) {
-                KoveLog.add("route", "marcador $i rechazado por el mapa: ${e.message}")
-            }
+            addPin(ll, title, pts.size, i)
         }
         if (pts.size >= 2) {
-            try {
-                line = map.addPolyline(
-                    PolylineOptions()
-                        .addAll(pts)
-                        .width(14f)
-                        .color(0xFF29B6F7.toInt())
-                        .zIndex(2f),
-                )
-            } catch (e: Exception) {
-                KoveLog.add("route", "polilínea rechazada por el mapa: ${e.message}")
-            }
+            // Casing under, route blue over: the Google Maps route line.
+            addPolyline(pts, CASING_WIDTH, casingColor(), CASING_Z, JointType.ROUND, RoundCap(), RoundCap())
+            line = addPolyline(pts, ROUTE_WIDTH, routeColor(), ROUTE_Z, JointType.ROUND, RoundCap(), SquareCap())
         }
         frame(pts)
     }
 
-    /** Frame the camera on the whole route, with padding for the Kove HUD strips. */
-    private fun frame(pts: List<LatLng>) {
+    /** Adds one pin: green start, red destination, numbered in between. */
+    private fun addPin(ll: LatLng, title: String, size: Int, index: Int) {
+        val isStart = size > 1 && index == 0
+        val isEnd = index == size - 1
+        val glyphText = when {
+            isStart -> "A"
+            isEnd -> "Z"
+            else -> (index + 1).toString()
+        }
+        val background = if (isStart) GOOGLE_GREEN else if (isEnd) GOOGLE_RED else ROUTE_COLOR
+        try {
+            map.addMarker(
+                MarkerOptions()
+                    .position(ll)
+                    .title(title)
+                    .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyphText, background)))
+                    .anchor(0.5f, 0.5f),
+            )?.let { markers.add(it) }
+        } catch (e: Exception) {
+            KoveLog.add("route", "marcador $index rechazado por el mapa: ${e.message}")
+        }
+    }
+
+    /**
+     * The Google Maps numbered pin, drawn here (a filled circle with the letter in
+     * white): the bundled Maps SDK has no `PinConfig` in `AdvancedMarkerOptions`, and
+     * the classic red alferiz did not match the phone UI. Drawing a bitmap needs no
+     * special renderer, so it works on the phone **and** on the virtual TFT display.
+     */
+    private fun pinBitmap(label: String, color: Int): Bitmap {
+        val s = PIN_PX
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.color = color
+        canvas.drawCircle(s / 2f, s / 2f, s / 2f - 2f, fill)
+        // Google's pin has a dark ring around the fill.
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 4f
+        fill.color = 0x40000000
+        canvas.drawCircle(s / 2f, s / 2f, s / 2f - 2f, fill)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        text.color = 0xFFFFFFFF.toInt()
+        text.textAlign = Paint.Align.CENTER
+        text.textSize = s * 0.44f
+        text.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val y = s / 2f - (text.fontMetrics.descent + text.fontMetrics.ascent) / 2f
+        canvas.drawText(label, s / 2f, y, text)
+        return bmp
+    }
+
+    private fun addPolyline(
+        pts: List<LatLng>,
+        width: Int,
+        color: Int,
+        zIndex: Float,
+        joint: Int,
+        start: com.google.android.gms.maps.model.Cap,
+        end: com.google.android.gms.maps.model.Cap,
+    ): Polyline? = try {
+        map.addPolyline(
+            PolylineOptions()
+                .addAll(pts)
+                .width(width.toFloat())
+                .color(color)
+                .zIndex(zIndex)
+                .jointType(joint)
+                .startCap(start)
+                .endCap(end)
+                // A geodesic line bends along the earth's curve: on a long route the
+                // line arcs away from the road. Google Maps draws straight segments.
+                .geodesic(false),
+        )
+    } catch (e: Exception) {
+        KoveLog.add("route", "polilínea rechazada por el mapa: ${e.message}")
+        null
+    }
+
+    /** The casing colour follows the map style: white on the light map, gray at night. */
+    private fun casingColor(): Int =
+        (if (KoveState.nightMode.value) RouteCasingDark else RouteCasingLight).toArgb()
+
+    private fun routeColor(): Int = RouteBlue.toArgb()
+
+    /**
+     * Frame the camera on the whole route, with padding for the Kove HUD strips.
+     *
+     * It is **skipped while guiding**: the follow camera owns the frame, and
+     * re-framing on every waypoint change pulls the camera out to show the whole
+     * route, which is exactly what a maps app never does mid-navigation. The
+     * rider asks for the overview explicitly ([frameNow]) instead.
+     */
+    fun frame(pts: List<LatLng>) {
+        if (KoveState.navRunning.value) {
+            KoveLog.add("route", "guiando: la cámara la manda el seguidor, no se reencuadra")
+            return
+        }
+        if (pts.isEmpty()) return
         val bounds = LatLngBounds.builder()
         pts.forEach { bounds.include(it) }
         try {
             map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), PADDING_PX))
-            KoveLog.add("route", "la cámara de la TFT encuadra ${pts.size} punto(s)")
+            KoveLog.add("route", "la cámara encuadra ${pts.size} punto(s)")
         } catch (e: Exception) {
             // The panel surface is not sized yet (right after getMapAsync): keep the
             // default camera, the next route change frames it.
@@ -76,15 +184,39 @@ class MapRouteOverlay(private val map: GoogleMap) {
         }
     }
 
+    /** The rider's "overview" (Google Maps' pinch-to-route / route card). */
+    fun frameNow() {
+        val pts = markers.map { it.position }
+        frame(pts)
+    }
+
     fun clear() {
         line?.remove()
         line = null
+        casing?.remove()
+        casing = null
         markers.forEach { it.remove() }
         markers.clear()
+    }
+
+    /** The route line is the SDK's own once guidance runs: clear it and let the SDK draw. */
+    fun releaseForGuidance() {
+        clear()
+        KoveLog.add("route", "la guía pintó su ruta: el overlay manual se retira")
     }
 
     private companion object {
         /** Top and bottom HUD strips of the Kove 800X are ~256 px of the 1024 panel. */
         const val PADDING_PX = 260
+        const val ROUTE_WIDTH = 11
+        const val CASING_WIDTH = 22
+        const val ROUTE_Z = 2f
+        const val CASING_Z = 1f
+        const val ROUTE_COLOR = 0x4285F4
+        const val GOOGLE_GREEN = 0x34A853
+        const val GOOGLE_RED = 0xEA4335
+        /** Pin size in pixels: the phone pins and the TFT panel pins are drawn at the
+         *  same size, so both screens show the same pin. */
+        const val PIN_PX = 100
     }
 }

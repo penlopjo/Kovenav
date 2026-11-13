@@ -8,28 +8,111 @@ import com.google.android.libraries.places.api.model.kotlin.circularBounds
 import com.google.android.libraries.places.api.net.kotlin.findAutocompletePredictionsRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.model.Place
+import com.google.android.libraries.places.api.model.TypeFilter
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteStore
 
-/** A place coming from the autocomplete, ready to become a waypoint. */
+/**
+ * A place coming from the autocomplete, ready to become a waypoint.
+ *
+ * [distanceMeters] and [types] come from the autocomplete itself
+ * (`getDistanceMeters` needs `setOrigin`, `getTypes` gives the place category), so
+ * the result rows show what Google Maps shows: name, address, category and how far
+ * it is. They are not persisted in [RouteStore] (the saved route keeps the place id,
+ * name and coordinates), and default to "unknown" after a process kill.
+ *
+ * A waypoint added by **long-press on the map** (the Google Maps drop-a-pin) has no
+ * Places place id, so its [placeId] is the synthetic `coord:lat,lng` key and
+ * [isManualPin] tells the navigation that the coordinates are the origin of the stop.
+ */
 data class Prediction(
     val placeId: String,
     val primary: String,
     val secondary: String,
+    val distanceMeters: Int = -1,
+    val types: List<String> = emptyList(),
+)
+
+/** Google Maps shows the category of every result: map the Places types to a label. */
+fun Prediction.categoryLabel(): String {
+    types.forEach { t -> CATEGORY_LABELS[t]?.let { return it } }
+    return ""
+}
+
+/** The synthetic place id of a pin dropped on the map (`coord:lat,lng`). */
+fun Prediction.isManualPin(): Boolean = placeId.startsWith("coord:")
+
+/** Coordinates of a map-dropped pin; null for a Places place id. */
+fun Prediction.coordPin(): LatLng? {
+    if (!isManualPin()) return null
+    val parts = placeId.removePrefix("coord:").split(",")
+    if (parts.size != 2) return null
+    val lat = parts[0].toDoubleOrNull() ?: return null
+    val lng = parts[1].toDoubleOrNull() ?: return null
+    return LatLng(lat, lng)
+}
+
+/** "4,2 km" / "380 m", Google Maps style; empty when the distance is unknown. */
+fun Prediction.distanceLabel(): String = when {
+    distanceMeters < 0 -> ""
+    distanceMeters < 950 -> "$distanceMeters m"
+    else -> "%.1f km".format(distanceMeters / 1000.0)
+}
+
+private val CATEGORY_LABELS = mapOf(
+    "gas_station" to "Gasolinero",
+    "car_repair" to "Taller",
+    "bicycle_store" to "Taller",
+    "restaurant" to "Comida",
+    "cafe" to "Café",
+    "bar" to "Bar",
+    "food" to "Comida",
+    "lodging" to "Hotel",
+    "supermarket" to "Super",
+    "convenience_store" to "Tienda",
+    "store" to "Tienda",
+    "park" to "Parada",
+    "point_of_interest" to "Lugar",
+    "pharmacy" to "Farmacia",
+    "hospital" to "Hospital",
+    "atm" to "Banco",
+    "bank" to "Banco",
+    "parking" to "Parking",
+    "auto_rental" to "Alquiler",
+    "electric_vehicle_charging_station" to "Cargador",
+    "street" to "Calle",
+    "route" to "Carretera",
+    "premise" to "Dirección",
+    "establishment" to "Lugar",
 )
 
 /**
  * Places API (New) autocomplete used to pick destinations. A session token keeps
- * the billing model correct (autocomplete + route counts as one session) and
- * results are biased around the rider so nearby places come first.
+ * the billing model correct (autocomplete + route counts as one session) and results
+ * are biased around the rider so nearby places come first.
+ *
+ * The rider types the destination, and the [QUICK_CHIPS] row sets a category query
+ * for a bike stop without typing anything: that is the Google Maps "Gasolinero /
+ * Parada" row, and it is the fastest way to add a stop with gloves on.
  */
 class PlacesSearch(context: Context) {
 
     private val client: PlacesClient = Places.createClient(context)
     private var token = AutocompleteSessionToken.newInstance()
 
-    fun predictions(text: String, around: LatLng?, callback: (List<Prediction>) -> Unit) {
+    /**
+     * Autocomplete for [text]. [around] biases the results to 50 km around the rider
+     * **and** is passed as origin, which is what makes `getDistanceMeters` come back.
+     * `establishmentsOnly` restricts to businesses (the quick chips), so a chip never
+     * returns a bare street name.
+     */
+    fun predictions(
+        text: String,
+        around: LatLng?,
+        callback: (List<Prediction>) -> Unit,
+        establishmentsOnly: Boolean = false,
+    ) {
         if (text.isBlank()) {
             callback(emptyList())
             return
@@ -37,7 +120,11 @@ class PlacesSearch(context: Context) {
         val request = findAutocompletePredictionsRequest {
             setQuery(text.trim())
             setSessionToken(token)
-            if (around != null) setLocationBias(circularBounds(around, 50_000.0))
+            if (around != null) {
+                setLocationBias(circularBounds(around, 50_000.0))
+                setOrigin(around)
+            }
+            if (establishmentsOnly) setTypeFilter(TypeFilter.ESTABLISHMENT)
         }
         client.findAutocompletePredictions(request)
             .addOnSuccessListener { response ->
@@ -47,6 +134,8 @@ class PlacesSearch(context: Context) {
                             placeId = it.placeId,
                             primary = it.getPrimaryText(null).toString(),
                             secondary = it.getSecondaryText(null).toString(),
+                            distanceMeters = it.distanceMeters ?: -1,
+                            types = it.types,
                         )
                     },
                 )
@@ -81,4 +170,52 @@ class PlacesSearch(context: Context) {
             }
     }
 
+    /**
+     * One `FetchPlace` with the fields the Google Maps place card shows (rating,
+     * formatted address, open/closed). Billable, so it is called on an explicit tap
+     * on a result, never on the autocomplete list.
+     */
+    fun placeDetail(placeId: String, onDetail: (String) -> Unit) {
+        if (placeId.isBlank()) return
+        val request = FetchPlaceRequest.newInstance(
+            placeId,
+            listOf(
+                Place.Field.ID,
+                Place.Field.NAME,
+                Place.Field.ADDRESS,
+                Place.Field.RATING,
+                Place.Field.BUSINESS_STATUS,
+            ),
+        )
+        client.fetchPlace(request)
+            .addOnSuccessListener { response ->
+                val p = response.place
+                val rating = p.rating?.let { "%.1f ★".format(it) } ?: "sin valoración"
+                val status = p.businessStatus?.name?.lowercase() ?: ""
+                onDetail("$rating · ${p.address ?: ""} · $status")
+            }
+            .addOnFailureListener { e ->
+                KoveLog.add("places", "FetchPlace detalles falló '$placeId': ${e.message}")
+            }
+    }
+
+    companion object {
+        /**
+         * The bike-stop row under the search box: label → autocomplete query. The
+         * queries are in Spanish because the rider dictates and types in Spanish
+         * (`es-ES`), and Places matches the local language better.
+         */
+        val QUICK_CHIPS = listOf(
+            "Gasolinero" to "gasolinera",
+            "Taller" to "taller de motos",
+            "Comida" to "restaurante",
+            "Café" to "cafetería",
+            "Super" to "supermercado",
+            "Hotel" to "hotel",
+            "Cargador" to "electric vehicle charging station",
+            "Parada" to "área de descanso",
+            "Farmacia" to "farmacia",
+            "Parking" to "parking",
+        )
+    }
 }

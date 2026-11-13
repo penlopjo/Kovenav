@@ -13,8 +13,11 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
+import com.google.android.libraries.navigation.StylingOptions
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import androidx.compose.ui.graphics.toArgb
+import es.penlopjo.kovenav.ui.theme.GoogleBlue
 
 /**
  * The navigation panel shown on the Kove TFT: a window on the virtual display the app
@@ -108,6 +111,7 @@ class TftWindow(
 
         created = true
         navStep("onCreate") { navigationView.onCreate(null) }
+        configureUi()
         // onMapReady runs on the main looper: an exception there kills the process
         // (the window opened blank and closed), so it is recorded, not propagated.
         navigationView.getMapAsync { map ->
@@ -117,6 +121,45 @@ class TftWindow(
         KoveState.tftDisplayId.value = displayId
         KoveState.tftWindow.value = "añadida en display $displayId"
         KoveLog.add("TFT", "ventana del mapa añadida a display ${display.displayId}")
+    }
+
+    /**
+     * The Kove panel's Google Maps shape, decided for the Kove 800X HUD:
+     *
+     * - the SDK **turn card is off** (`setHeaderEnabled(false)`) because the Kove HUD
+     *   paints its own arrow + distance over the video, and two arrows stacked read
+     *   as a bug;
+     * - the **speedometer + speed limit** are on: those are the two things a rider
+     *   wants on a bike screen, and they sit in the corners, away from the Kove HUD;
+     * - the **trip progress + ETA card** are on (the Google Maps bottom cards);
+     * - the recenter button is off: the TFT is not a touch screen the rider can use
+     *   with gloves, the handlebar keys move the camera;
+     * - the theme colour is Google blue, so the SDK cards match the phone screen.
+     *
+     * Every call is guarded: the SDK throws `ApiIllegalStateException` from its state
+     * machine, which on a bike (no PC) means a black panel and a dead process.
+     *
+     * **Physical test required**: these cards land on the streamed panel, so they have
+     * to be checked against the real TFT for overlap with the Kove HUD strips.
+     */
+    private fun configureUi() {
+        navStep("styling") {
+            val blue = GoogleBlue.toArgb()
+            navigationView.setStylingOptions(
+                StylingOptions()
+                    .primaryDayModeThemeColor(blue)
+                    .primaryNightModeThemeColor(blue)
+                    .secondaryDayModeThemeColor(blue)
+                    .secondaryNightModeThemeColor(blue),
+            )
+        }
+        navStep("navUi") { navigationView.setNavigationUiEnabled(true) }
+        navStep("header") { navigationView.setHeaderEnabled(false) }
+        navStep("speedometer") { navigationView.setSpeedometerEnabled(true) }
+        navStep("speedLimit") { navigationView.setSpeedLimitIconEnabled(true) }
+        navStep("tripProgress") { navigationView.setTripProgressBarEnabled(true) }
+        navStep("etaCard") { navigationView.setEtaCardEnabled(true) }
+        navStep("recenter") { navigationView.setRecenterButtonEnabled(false) }
     }
 
     /** Activity onStart: the panel becomes visible. */
@@ -200,7 +243,6 @@ class TftWindow(
             windowManager.removeView(root)
         } catch (_: Exception) {}
         KoveState.tftWindow.value = "cerrada"
-        KoveLog.add("TFT", "ventana del mapa cerrada")
         KoveLog.add("TFT", "ventana del mapa cerrada")
     }
 

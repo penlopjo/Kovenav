@@ -1,182 +1,208 @@
 package es.penlopjo.kovenav
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.Gravity
-import android.widget.Button
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.speech.RecognizerIntent
+import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.MapsInitializer
+import com.google.android.gms.maps.model.FollowMyLocationOptions
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.android.libraries.navigation.ForceNightMode
+import com.google.android.libraries.navigation.NavigationView
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
+import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.coordPin
+import es.penlopjo.kovenav.ui.isManualPin
+import es.penlopjo.kovenav.ui.theme.KoveNavTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
- * The map on the phone screen: a plain `MapView` (the Maps SDK classes come with the
- * Navigation SDK, so no extra dependency) showing the rider's position and the
- * planned route — the same overlay the TFT panel draws.
+ * The map on the phone screen, in the same shape as Google Maps.
  *
- * The phone preview does not need the Navigation SDK guidance UI, so this activity
- * forwards the `MapView` lifecycle exactly as the Maps SDK requires, and nothing
- * else: the Kove panel (NavView on the virtual display) keeps its own lifecycle in
- * [TftActivity].
+ * It hosts the Navigation SDK's `NavigationView` (the same panel type the TFT window
+ * uses), so the phone shows what Google Maps shows and not a hand-drawn preview:
+ * the route **over the roads** (the SDK paints it when guidance runs), the SDK's turn
+ * card, ETA card, trip progress, speedometer, speed-limit icon, recenter button, the
+ * Google day/night map, the traffic layer, and the blue dot following the rider.
  *
- * The route line is redrawn when a waypoint is added/removed or its coordinates
- * arrive from Places, and the night style follows the rider's switch in the phone
- * UI (the style here is a JSON map style; the TFT panel uses the SDK night mode).
+ * The search pill, the quick chips, the results and the route card are Compose
+ * overlays on top of the map (see [PhoneMapScreen]), in Google Maps' blue/gray
+ * palette. The overlays hide while guiding so they never cover the SDK's cards.
+ *
+ * Every SDK call is guarded: the SDK throws `ApiIllegalStateException` from its own
+ * state machine, and `myLocation` NPEs when no fix is known yet — both crashed this
+ * app on the bike, so each step is recorded in the log, not propagated.
+ *
+ * The `NavigationView` lifecycle must follow the activity's exactly once each
+ * (`onCreate` → `onStart` → `onResume` → `onPause` → `onStop` → `onDestroy`), like
+ * [es.penlopjo.kovenav.mirror.TftWindow] does for the panel window.
  */
 class MapPreviewActivity : ComponentActivity() {
 
-    private var mapView: MapView? = null
+    private var navView: NavigationView? = null
     private var mapRef: GoogleMap? = null
     private var overlay: MapRouteOverlay? = null
-    private val typeButtons = mutableListOf<Button>()
     private var lastLoc: LatLng? = null
-    private var resultsList: LinearLayout? = null
-    private val uiHandler = Handler(Looper.getMainLooper())
+    private var centered = false
+
+    /** The mic in the search pill: the dictated phrase goes to [KoveState.voiceSearch]. */
+    private val voiceLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val q = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!q.isNullOrBlank()) {
+            KoveState.voiceSearch.value = q
+            KoveLog.add("voz", "dictado en el mapa: $q")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val view = MapView(this)
-        mapView = view
-        view.onCreate(savedInstanceState)
-        val root = FrameLayout(this)
-        root.addView(
-            view,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        setContentView(root)
 
-        // Top overlay: search box + map-type bar + results, Google Maps style. The
-        // search box autocompletes Places as the phone UI does, and tapping a result
-        // adds it to the route and centers the camera on it.
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.VERTICAL
-        top.setPadding(24, 32, 24, 0)
+        // The pins are drawn as bitmaps (see MapRouteOverlay), so no special renderer
+        // is asked for: the Navigation SDK's own map renderer is left as the SDK
+        // chooses it, and only the Maps SDK is initialised.
+        runCatching { MapsInitializer.initialize(this) }
+            .onFailure { e -> KoveLog.add("map", "MapsInitializer rechazado: ${e.message}") }
 
-        val searchBox = EditText(this)
-        searchBox.hint = "Buscar lugar… (se añade a la ruta)"
-        searchBox.setBackgroundColor(0xFFFFFFFF.toInt())
-        searchBox.setPadding(24, 24, 24, 24)
-        top.addView(searchBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val nv = NavigationView(this)
+        navView = nv
+        navStep("onCreate") { nv.onCreate(null) }
 
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        TYPE_LABELS.forEach { (label, type) ->
-            val b = Button(this)
-            b.text = label
-            b.setOnClickListener { applyMapType(type) }
-            typeButtons.add(b)
-            bar.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        top.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        resultsList = LinearLayout(this)
-        resultsList?.orientation = LinearLayout.VERTICAL
-        val resultsScroll = ScrollView(this)
-        resultsScroll.addView(
-            resultsList,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-        )
-        val resultsHeight = (220 * resources.displayMetrics.density).toInt()
-        top.addView(resultsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, resultsHeight))
-
-        root.addView(
-            top,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP,
-            ),
-        )
-
-        // Debounced autocomplete, same 350 ms rhythm as the phone panel.
-        var pending: Runnable? = null
-        searchBox.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                pending?.let { uiHandler.removeCallbacks(it) }
-                val text = s?.toString().orEmpty()
-                val r = Runnable {
-                    if (text.isBlank()) {
-                        renderResults(emptyList())
-                    } else {
-                        KoveRuntime.search?.predictions(text, lastLoc) { preds ->
-                            uiHandler.post { renderResults(preds) }
-                        }
-                    }
-                }
-                pending = r
-                uiHandler.postDelayed(r, 350)
+        setContent {
+            KoveNavTheme {
+                PhoneMapScreen(
+                    map = {
+                        AndroidView(
+                            factory = { navView as View },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
+                    onSearch = { text, establishments, cb ->
+                        KoveRuntime.search?.predictions(text, lastLoc, cb, establishments)
+                            ?: cb(emptyList())
+                    },
+                    onPick = { p -> addToRoute(p) },
+                    onDetail = { p, cb ->
+                        KoveRuntime.search?.placeDetail(p.placeId) { s -> cb(s) }
+                    },
+                    onRemove = { p ->
+                        val next = KoveRuntime.route.value - p
+                        KoveRuntime.route.value = next
+                        RouteStore.save(this, next)
+                    },
+                    onClearRoute = {
+                        KoveRuntime.route.value = emptyList()
+                        RouteStore.save(this, emptyList())
+                    },
+                    onStartNav = { startGuidance() },
+                    onStopNav = { KoveRuntime.nav?.stopNavigation() },
+                    onRecenter = { recenter() },
+                    onOverview = { overview() },
+                    onMapType = { t -> applyMapType(t) },
+                    onTraffic = { on ->
+                        KoveState.trafficEnabled.value = on
+                        KoveLog.add("map", "capa de tráfico ${if (on) "activada" else "apagada"}")
+                    },
+                    onNight = { on ->
+                        KoveState.nightMode.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
+                    },
+                    onVoice = { launchVoice() },
+                )
             }
-        })
+        }
 
-        view.getMapAsync { map ->
-            mapRef = map
-            map.isBuildingsEnabled = false
+        navView?.getMapAsync { map -> configureMap(map) }
+        KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
+    }
+
+    /** UI settings + layers + camera follow, all guarded (the SDK throws on some calls). */
+    private fun configureMap(map: GoogleMap) {
+        mapRef = map
+        // Google Maps shows buildings in 3D when tilted; the controls are Google's:
+        // compass + pinch zoom, no zoom buttons, no map toolbar, no my-location button
+        // (the NavView recenter button replaces it).
+        runCatching {
+            map.uiSettings.apply {
+                isCompassEnabled = true
+                isZoomControlsEnabled = false
+                isMyLocationButtonEnabled = false
+                isMapToolbarEnabled = false
+                isTiltGesturesEnabled = true
+                isRotateGesturesEnabled = true
+                isScrollGesturesEnabledDuringRotateOrZoom = true
+            }
             map.isIndoorEnabled = false
-            map.uiSettings.isMapToolbarEnabled = false
-            map.uiSettings.isZoomControlsEnabled = true
-            overlay = MapRouteOverlay(map)
-            applyNight(KoveState.nightMode.value)
-            enableMyLocation(map)
-            drawRoute()
-            applyMapType(KoveState.mapType.value, log = false)
-            // A waypoint added while the preview is open redraws the line, and the
-            // rider's night switch moves the style: both are Flows, no polling.
-            lifecycleScope.launch {
-                combine(KoveRuntime.route, RouteStore.coords) { route, _ -> route }
-                    .collect { drawRoute(it) }
-            }
-            lifecycleScope.launch {
-                KoveState.nightMode.collectLatest { applyNight(it) }
+            map.isBuildingsEnabled = true
+            map.setMapType(KoveState.mapType.value)
+            map.isTrafficEnabled = KoveState.trafficEnabled.value
+            // The cards at the bottom and the pill at the top take space: the camera
+            // keeps the blue dot inside what the rider can see.
+            val d = resources.displayMetrics.density
+            map.setPadding(0, (64 * d).toInt(), 0, (168 * d).toInt())
+        }.onFailure { e -> KoveLog.add("map", "ajustes del mapa rechazados: ${e.message}") }
+
+        enableMyLocation(map)
+
+        overlay = MapRouteOverlay(map)
+        wireLongPress(map)
+        drawRoute()
+
+        // Waypoints added/removed (phone panel or map taps) redraw the line, and the
+        // phone/night/traffic switches move the map: all Flows, no polling.
+        lifecycleScope.launch {
+            combine(KoveRuntime.route, RouteStore.coords) { route, _ -> route }
+                .collect { drawRoute(it) }
+        }
+        lifecycleScope.launch {
+            KoveState.mapType.collectLatest { t -> runCatching { map.setMapType(t) } }
+        }
+        lifecycleScope.launch {
+            KoveState.trafficEnabled.collectLatest { on -> runCatching { map.isTrafficEnabled = on } }
+        }
+        lifecycleScope.launch {
+            KoveState.nightMode.collectLatest { on ->
+                navStep("forceNightMode") {
+                    navView?.setForceNightMode(if (on) ForceNightMode.FORCE_NIGHT else ForceNightMode.FORCE_DAY)
+                }
             }
         }
-        KoveLog.add("map", "preview del mapa en el teléfono")
-    }
-
-    /** Night style on the phone map: the classic Play-services style JSON (the SDK
-     *  night mode is for NavView). `setMapStyle` with a JSON without `stylers` is
-     *  invalid and leaves the map **blank** (observed on this phone), so the dark
-     *  style uses the classic `stylers` format, and the reset passes null. */
-    private fun applyNight(on: Boolean) {
-        val map = mapRef ?: return
-        try {
-            val ok = map.setMapStyle(if (on) MapStyleOptions(DARK_STYLE) else null)
-            KoveLog.add("map", "estilo ${if (on) "nocturno" else "diurno"} aplicado (parse=${if (ok) "ok" else "rechazado"})")
-        } catch (e: Exception) {
-            KoveLog.add("map", "estilo ${if (on) "nocturno" else "diurno"} rechazado: ${e.message}")
+        // Guidance owns the route line: the manual overlay steps aside, so the SDK's
+        // road-following blue line is what the rider sees.
+        lifecycleScope.launch {
+            KoveState.navRunning.collectLatest { running ->
+                if (running) overlay?.releaseForGuidance() else drawRoute()
+            }
         }
     }
 
-    /** Blue dot: the layer needs the location permission the app already requests. */
+    /** Blue dot + the follow camera, both guarded (permission + navigator). */
     private fun enableMyLocation(map: GoogleMap) {
         val granted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION,
@@ -188,24 +214,15 @@ class MapPreviewActivity : ComponentActivity() {
             KoveLog.add("map", "sin permiso de ubicación: el preview no muestra tu posición")
             return
         }
-        try {
-            map.isMyLocationEnabled = true
-        } catch (e: SecurityException) {
-            KoveLog.add("map", "capa de ubicación denegada: ${e.message}")
-            return
-        }
-        // The Navigation SDK's getMyLocation() NPEs when the location is not known
-        // yet (`Location.set(null)` inside the SDK), which crashed the preview. Every
-        // read of myLocation goes through runCatching, and the camera centres when
-        // the first fix arrives via the location-change listener.
+        runCatching { map.isMyLocationEnabled = true }
+            .onFailure { e -> KoveLog.add("map", "capa de ubicación denegada: ${e.message}") }
+
+        // `getMyLocation()` NPEs inside the SDK when no fix is known yet
+        // (`Location.set(null)`), so every read is guarded, and the camera centres on
+        // the first fix from the location listener.
         runCatching {
             val loc = map.myLocation
-            if (loc != null) {
-                lastLoc = LatLng(loc.latitude, loc.longitude)
-                centerOn(loc.latitude, loc.longitude, map)
-            }
-        }.onFailure { e ->
-            KoveLog.add("map", "myLocation rechazado por el SDK: ${e.message}")
+            if (loc != null) lastLoc = LatLng(loc.latitude, loc.longitude)
         }
         runCatching {
             map.setOnMyLocationChangeListener { loc ->
@@ -213,24 +230,168 @@ class MapPreviewActivity : ComponentActivity() {
                     lastLoc = LatLng(loc.latitude, loc.longitude)
                     if (!centered) {
                         centered = true
-                        centerOn(loc.latitude, loc.longitude, map)
+                        runCatching {
+                            map.animateCamera(
+                                CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f),
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-
-    private var centered = false
-
-    private fun centerOn(lat: Double, lng: Double, map: GoogleMap) {
-        runCatching {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 15f))
-        }.onFailure { e ->
-            KoveLog.add("map", "centrar en el usuario rechazado: ${e.message}")
+        // The follow camera needs the Navigator (the SDK throws otherwise), so it
+        // goes through the same ready callback the TFT panel uses.
+        KoveRuntime.nav?.onNavigatorReady {
+            runCatching {
+                map.followMyLocation(
+                    GoogleMap.CameraPerspective.TILTED,
+                    FollowMyLocationOptions(16f),
+                )
+            }.onSuccess { KoveLog.add("map", "el mapa sigue al usuario (punto azul + cámara)") }
+                .onFailure { e -> KoveLog.add("map", "followMyLocation rechazado: ${e.message}") }
         }
     }
 
-    /** Waypoints with known coordinates, in order, as line + markers. */
+    /** `Seguir ruta` from the route card: the SDK paints the route over the roads. */
+    private fun startGuidance() {
+        val route = KoveRuntime.route.value
+        if (route.isEmpty()) return
+        KoveRuntime.nav?.navigate(
+            route.map {
+                NavDestination(
+                    title = it.primary,
+                    placeId = if (it.isManualPin()) null else it.placeId,
+                    latLng = it.coordPin(),
+                )
+            },
+            simulate = false,
+            speedKmh = 60f,
+        )
+        KoveLog.add("map", "guiando ${route.size} waypoint(s) desde el preview")
+    }
+
+    /** The rider's recenter: the Google Maps bottom-right button. */
+    private fun recenter() {
+        val loc = lastLoc ?: runCatching { mapRef?.myLocation }.getOrNull()?.let {
+            LatLng(it.latitude, it.longitude)
+        }
+        if (loc == null) {
+            KoveLog.add("map", "recentrar sin fijación de posición")
+            return
+        }
+        runCatching { mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(loc, 16f)) }
+    }
+
+    /** `Ver ruta`: frame the whole route when planning, the SDK overview when guiding. */
+    private fun overview() {
+        if (KoveState.navRunning.value) {
+            navStep("showRouteOverview") { navView?.showRouteOverview() }
+        } else {
+            overlay?.frameNow()
+        }
+    }
+
+    /** A place picked from the results / the map goes into the route (last = destination). */
+    private fun addToRoute(p: Prediction) {
+        val next = KoveRuntime.route.value + p
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+        // A map-dropped pin already has its coordinates; FetchPlace would fail on the
+        // synthetic place id, so it is skipped.
+        if (p.isManualPin()) {
+            KoveLog.add("map", "pin del mapa con coordenadas propias: ${p.primary}")
+            return
+        }
+        KoveRuntime.search?.placeCoord(p.placeId) { lat, lng ->
+            RouteStore.save(this, KoveRuntime.route.value)
+            runCatching {
+                mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 16f))
+            }
+        }
+        KoveLog.add("map", "waypoint añadido: ${p.primary}")
+    }
+
+    /**
+     * The Google Maps drop-a-pin: a long press on the map adds that point as a stop.
+     * The address comes from the reverse geocoder in the background, so the pin gets
+     * a readable name (the rider can rename it in the phone panel later).
+     */
+    private fun wireLongPress(map: GoogleMap) {
+        runCatching {
+            map.setOnMapLongClickListener { ll ->
+                val id = "coord:${ll.latitude},${ll.longitude}"
+                val p = Prediction(
+                    placeId = id,
+                    primary = "Punto en el mapa",
+                    secondary = "%.5f, %.5f".format(ll.latitude, ll.longitude),
+                )
+                RouteStore.rememberCoord(id, ll.latitude, ll.longitude)
+                addToRoute(p)
+                KoveLog.add("map", "pin por pulsación larga: ${p.secondary}")
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val name = runCatching {
+                        Geocoder(this@MapPreviewActivity, Locale("es"))
+                            .getFromLocation(ll.latitude, ll.longitude, 1)
+                            ?.firstOrNull()
+                            ?.let { a ->
+                                (0..a.maxAddressLineIndex.coerceAtMost(1))
+                                    .joinToString(", ") { i -> a.getAddressLine(i) }
+                            }
+                    }.getOrNull()
+                    if (!name.isNullOrBlank()) {
+                        val next = KoveRuntime.route.value.map {
+                            if (it.placeId == id) it.copy(primary = name) else it
+                        }
+                        KoveRuntime.route.value = next
+                        RouteStore.save(this@MapPreviewActivity, next)
+                        KoveLog.add("map", "el pin se nombra: $name")
+                    }
+                }
+            }
+        }.onFailure { e -> KoveLog.add("map", "pulsación larga rechazada: ${e.message}") }
+    }
+
+    private fun applyMapType(type: Int) {
+        KoveState.mapType.value = type
+        prefs().edit().putInt(MainActivity.KEY_MAP_TYPE, type).apply()
+        KoveLog.add("map", "tipo de mapa: ${labelOf(type)}")
+    }
+
+    private fun labelOf(type: Int) = when (type) {
+        GoogleMap.MAP_TYPE_TERRAIN -> "Relieve"
+        GoogleMap.MAP_TYPE_SATELLITE -> "Foto"
+        GoogleMap.MAP_TYPE_HYBRID -> "Mixto"
+        else -> "Mapa"
+    }
+
+    private fun launchVoice() {
+        try {
+            voiceLauncher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                    )
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Di el destino"),
+            )
+        } catch (e: Exception) {
+            KoveLog.add("voz", "el teléfono no tiene reconocimiento de voz: ${e.message}")
+        }
+    }
+
+    private fun prefs() = PreferenceManager.getDefaultSharedPreferences(this)
+
+    /** One SDK transition, recorded instead of crashing the process. */
+    private fun navStep(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            KoveLog.add("map", "$name rechazado por el SDK: ${e.message}")
+        }
+    }
+
+    /** Waypoints with known coordinates, in order, as line + numbered pins. */
     private fun drawRoute(route: List<Prediction> = KoveRuntime.route.value) {
         val o = overlay ?: return
         val labelled = route.filter { RouteStore.coords.value[it.placeId] != null }
@@ -242,144 +403,36 @@ class MapPreviewActivity : ComponentActivity() {
         o.draw(pts, labelled.map { it.primary })
     }
 
-    /** Applies the picked map type (normal/terrain/satellite/hybrid) to the phone
-     *  preview, persists it, publishes it on [KoveState.mapType] for the TFT panel
-     *  and highlights the pressed button. */
-    private fun applyMapType(type: Int, log: Boolean = true) {
-        val map = mapRef
-        if (map != null) {
-            try {
-                map.setMapType(type)
-            } catch (e: Exception) {
-                KoveLog.add("map", "tipo de mapa $type rechazado: ${e.message}")
-                return
-            }
-        }
-        KoveState.mapType.value = type
-        PreferenceManager.getDefaultSharedPreferences(this)
-            .edit()
-            .putInt(MainActivity.KEY_MAP_TYPE, type)
-            .apply()
-        typeButtons.forEachIndexed { i, b ->
-            b.setBackgroundColor(
-                if (TYPE_LABELS[i].second == type) 0xFFBBDEFB.toInt() else 0xFFE0E0E0.toInt(),
-            )
-        }
-        if (log) {
-            KoveLog.add("map", "tipo de mapa: ${TYPE_LABELS.firstOrNull { it.second == type }?.first ?: type}")
-        }
-    }
-
-    // The Maps SDK lifecycle is the activity's: each transition exactly once.
     override fun onStart() {
         super.onStart()
-        mapView?.onStart()
+        navStep("onStart") { navView?.onStart() }
     }
 
     override fun onResume() {
         super.onResume()
-        mapView?.onResume()
+        navStep("onResume") { navView?.onResume() }
     }
 
     override fun onPause() {
-        mapView?.onPause()
+        navStep("onPause") { navView?.onPause() }
         super.onPause()
     }
 
     override fun onStop() {
-        mapView?.onStop()
+        navStep("onStop") { navView?.onStop() }
         super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        mapView?.onSaveInstanceState(outState)
+        navStep("onSaveInstanceState") { navView?.onSaveInstanceState(outState) }
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
-        mapView?.onDestroy()
-        mapView = null
-        overlay = null
+        navStep("onDestroy") { navView?.onDestroy() }
+        navView = null
         mapRef = null
+        overlay = null
         super.onDestroy()
-    }
-
-    /** A place picked on the map goes into the route (last = final destination),
-     *  exactly as the phone panel's «Añadir»; its coordinates arrive from Places
-     *  and the camera jumps to it. */
-    private fun addToRoute(p: Prediction) {
-        val next = KoveRuntime.route.value + p
-        KoveRuntime.route.value = next
-        RouteStore.save(this, next)
-        KoveRuntime.search?.placeCoord(p.placeId) { lat, lng ->
-            RouteStore.save(this, KoveRuntime.route.value)
-            runCatching {
-                mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 15f))
-            }
-        }
-        KoveLog.add("map", "waypoint añadido desde el mapa: ${p.primary}")
-    }
-
-    private fun renderResults(preds: List<Prediction>) {
-        val list = resultsList ?: return
-        list.removeAllViews()
-        if (preds.isEmpty()) {
-            val t = TextView(this)
-            t.text = "Sin coincidencias…"
-            t.setPadding(24, 16, 24, 16)
-            t.setTextColor(0xFFFFFFFF.toInt())
-            list.addView(t)
-            return
-        }
-        preds.forEach { p ->
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.VERTICAL
-            row.setPadding(24, 16, 24, 16)
-            row.setBackgroundColor(0xFFFFFFFF.toInt())
-            val title = TextView(this)
-            title.text = "${p.primary}  · añadir"
-            title.textSize = 15f
-            title.setTextColor(0xFF202020.toInt())
-            val sub = TextView(this)
-            sub.text = p.secondary
-            sub.textSize = 12f
-            sub.setTextColor(0xFF606060.toInt())
-            row.addView(title)
-            row.addView(sub)
-            row.setOnClickListener { addToRoute(p) }
-            list.addView(row)
-        }
-    }
-
-    private companion object {
-        /** Bar labels in the Google Maps order, with the Maps SDK constants. */
-        val TYPE_LABELS = listOf(
-            "Mapa" to GoogleMap.MAP_TYPE_NORMAL,
-            "Relieve" to GoogleMap.MAP_TYPE_TERRAIN,
-            "Foto" to GoogleMap.MAP_TYPE_SATELLITE,
-            "Mixto" to GoogleMap.MAP_TYPE_HYBRID,
-        )
-
-        /** Classic dark style for the Play-services renderer: each entry needs a
-         *  `stylers` array (the cloud `styling` format is invalid here). */
-        val DARK_STYLE = """
-            [
-              { "featureType": "all", "elementType": "geometry", "stylers": [ { "color": "#212121" } ] },
-              { "featureType": "all", "elementType": "labels.text.fill", "stylers": [ { "color": "#757575" } ] },
-              { "featureType": "all", "elementType": "labels.text.stroke", "stylers": [ { "color": "#212121" } ] },
-              { "featureType": "administrative", "elementType": "geometry.fill", "stylers": [ { "color": "#333333" } ] },
-              { "featureType": "administrative", "elementType": "labels.text.fill", "stylers": [ { "color": "#757575" } ] },
-              { "featureType": "landscape", "elementType": "geometry", "stylers": [ { "color": "#1c1c1c" } ] },
-              { "featureType": "poi", "elementType": "labels.icon", "stylers": [ { "visibility": "off" } ] },
-              { "featureType": "poi", "elementType": "labels.text.fill", "stylers": [ { "color": "#616161" } ] },
-              { "featureType": "road", "elementType": "geometry", "stylers": [ { "color": "#1a1a1a" } ] },
-              { "featureType": "road", "elementType": "labels.text.fill", "stylers": [ { "color": "#8a8a8a" } ] },
-              { "featureType": "road.highway", "elementType": "geometry.fill", "stylers": [ { "color": "#2a2a2a" } ] },
-              { "featureType": "road.highway", "elementType": "geometry.stroke", "stylers": [ { "color": "#2a2a2a" } ] },
-              { "featureType": "transit", "stylers": [ { "visibility": "off" } ] },
-              { "featureType": "water", "elementType": "geometry", "stylers": [ { "color": "#000000" } ] },
-              { "featureType": "water", "elementType": "labels.text.fill", "stylers": [ { "color": "#363636" } ] }
-            ]
-        """
     }
 }

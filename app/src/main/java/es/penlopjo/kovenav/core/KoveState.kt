@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.ui.Prediction
+import android.graphics.Bitmap
 import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,12 @@ data class TbtInfo(
     val remainingSeconds: Int = -1,
     val totalMeters: Int = -1,
     val guidanceText: String = "",
+    /**
+     * The real Google Maps turn arrow for this step, sent by the Navigation SDK as a
+     * bitmap (`GeneratedStepImagesType.BITMAP` + `StepInfo.getManeuverBitmap`), so the
+     * phone turn card shows the same icon Google Maps draws, not the guessed Kove id.
+     */
+    val maneuverIcon: Bitmap? = null,
 )
 
 /** Bike data the Kove dashboard reports over BLE (`msg_id` 10 items). */
@@ -83,6 +90,10 @@ object KoveState {
     /** Map type picked on the phone preview (normal/terrain/satellite/hybrid);
      *  the TFT panel follows it so both screens show the same kind of map. */
     val mapType = MutableStateFlow(GoogleMap.MAP_TYPE_NORMAL)
+
+    /** The Google Maps traffic layer: what a motorcyclist checks before a ride
+     *  (works, closures). The phone shows it; the TFT panel follows the same Flow. */
+    val trafficEnabled = MutableStateFlow(false)
 
     /** Mirroring starts by itself when the phone joins the bike hotspot. */
     val autoMirror = MutableStateFlow(false)

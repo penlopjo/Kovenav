@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.ui
 
 import android.Manifest
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -31,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -229,8 +235,23 @@ fun PhoneUi(
 
                 // Next-turn strip: the rider glances at the phone, not the log.
                 if (navRunning) {
-                    Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // The SDK's own Google Maps arrow (BITMAP step images).
+                        tbt.maneuverIcon?.let {
+                            Image(
+                                bitmap = it.asImageBitmap(),
+                                contentDescription = "Maniobra",
+                                modifier = Modifier.size(42.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+                        }
+                    }
                 }
             }
 
@@ -249,14 +270,47 @@ fun PhoneUi(
                     )
                     OutlinedButton(onClick = onVoiceSearch) { Text("Voz") }
                 }
+
+                // The Google Maps quick row for a bike stop: one press writes the query
+                // and the debounced autocomplete fires, so the rider types nothing.
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
+                        OutlinedButton(
+                            onClick = { query = label },
+                            shape = RoundedCornerShape(22.dp),
+                        ) { Text(label, fontSize = 13.sp) }
+                    }
+                }
+
                 predictions.forEach { p ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(p.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(p.secondary, fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    p.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                // Google Maps shows how far each result is.
+                                val d = p.distanceLabel()
+                                if (d.isNotEmpty()) {
+                                    Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                val c = p.categoryLabel()
+                                if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
+                            }
                         }
                         OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                     }
@@ -570,7 +624,7 @@ private fun TopBar(title: String, onBack: () -> Unit) {
         OutlinedButton(onClick = onBack) { Text("← Main") }
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
-    Divider()
+    HorizontalDivider()
 }
 
 @Composable
