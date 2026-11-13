@@ -95,6 +95,10 @@ class MainActivity : ComponentActivity() {
         KoveRuntime.route.value = RouteStore.load(this)
         KoveState.nightMode.value = prefs.getBoolean(KEY_NIGHT, false)
         KoveState.mapType.value = prefs.getInt(KEY_MAP_TYPE, GoogleMap.MAP_TYPE_NORMAL)
+        // The traffic layer and the voice guidance survive a process kill: a ride is
+        // planned before the rider gets on the bike, and the app is often killed.
+        KoveState.trafficEnabled.value = prefs.getBoolean(KEY_TRAFFIC, false)
+        KoveState.voiceGuidance.value = prefs.getBoolean(KEY_VOICE, true)
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
         // The notification's "Compartir registro" action lands here.
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
@@ -344,5 +348,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_NIGHT = "night_style"
         const val KEY_AUTO = "auto_mirror"
         const val KEY_MAP_TYPE = "map_type"
+        const val KEY_TRAFFIC = "traffic_layer"
+        const val KEY_VOICE = "voice_guidance"
     }
 }

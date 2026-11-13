@@ -14,6 +14,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.StylingOptions
+import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import androidx.compose.ui.graphics.toArgb
@@ -160,6 +161,25 @@ class TftWindow(
         navStep("tripProgress") { navigationView.setTripProgressBarEnabled(true) }
         navStep("etaCard") { navigationView.setEtaCardEnabled(true) }
         navStep("recenter") { navigationView.setRecenterButtonEnabled(false) }
+        navStep("reportIncident") { navigationView.setReportIncidentButtonEnabled(false) }
+        // The Google Maps speedometer, same colours as the phone (white circle / black
+        // digits, Google red when over the limit; dark pill + white digits at night).
+        // Parameter order: bg day/minor, bg night/minor, text day/minor, text
+        // night/minor, then the same four for the over-limit severity.
+        navStep("speedometerStyle") {
+            navigationView.setSpeedometerUiOptions(
+                SpeedometerUiOptions(
+                    0xFFFFFFFF.toInt(),
+                    0xFF303134.toInt(),
+                    0xFF202124.toInt(),
+                    0xFFE8EAED.toInt(),
+                    0xFFEA4335.toInt(),
+                    0xFFC5221F.toInt(),
+                    0xFFFFFFFF.toInt(),
+                    0xFFFFFFFF.toInt(),
+                ),
+            )
+        }
     }
 
     /** Activity onStart: the panel becomes visible. */

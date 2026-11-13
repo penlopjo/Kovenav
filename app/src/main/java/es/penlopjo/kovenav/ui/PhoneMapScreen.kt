@@ -86,6 +86,7 @@ fun PhoneMapScreen(
     onOverview: () -> Unit,
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
+    onVoiceGuidance: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     onVoice: () -> Unit,
 ) {
@@ -95,6 +96,7 @@ fun PhoneMapScreen(
     val navStatus by KoveState.navStatus.collectAsState()
     val mapType by KoveState.mapType.collectAsState()
     val traffic by KoveState.trafficEnabled.collectAsState()
+    val voiceGuidance by KoveState.voiceGuidance.collectAsState()
     val night by KoveState.nightMode.collectAsState()
 
     var query by remember { mutableStateOf("") }
@@ -197,6 +199,9 @@ fun PhoneMapScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
+                // The Google Maps voice guidance switch: voice + alerts + vibration, to
+                // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
+                MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
                 MapChip("Noche", night, night) { onNight(!night) }
                 if (route.size > 1) {
                     MapChip("Ver ruta", false, night) { onOverview() }

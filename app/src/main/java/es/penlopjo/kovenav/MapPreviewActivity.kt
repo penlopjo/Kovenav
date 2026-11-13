@@ -24,6 +24,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
+import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -122,6 +123,26 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("recenter") { nv.setRecenterButtonEnabled(true) }
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
+        navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }
+        // The Google Maps speedometer: a white circle with black digits, and Google
+        // red when the rider is over the limit (the SDK's MAJOR alert severity). In
+        // the night map it is the dark pill with white digits, same red for over.
+        // The parameter order is: bg day/minor, bg night/minor, text day/minor, text
+        // night/minor, then the same four for the over-limit (major) severity.
+        navStep("speedometerStyle") {
+            nv.setSpeedometerUiOptions(
+                SpeedometerUiOptions(
+                    0xFFFFFFFF.toInt(), // day, normal: white
+                    0xFF303134.toInt(), // night, normal: dark pill
+                    0xFF202124.toInt(), // day, normal: near-black digits
+                    0xFFE8EAED.toInt(), // night, normal: white digits
+                    0xFFEA4335.toInt(), // day, over limit: Google red
+                    0xFFC5221F.toInt(), // night, over limit: darker red
+                    0xFFFFFFFF.toInt(), // day, over limit: white digits
+                    0xFFFFFFFF.toInt(), // night, over limit: white digits
+                ),
+            )
+        }
 
         setContent {
             KoveNavTheme {
@@ -155,7 +176,13 @@ class MapPreviewActivity : ComponentActivity() {
                     onMapType = { t -> applyMapType(t) },
                     onTraffic = { on ->
                         KoveState.trafficEnabled.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()
                         KoveLog.add("map", "capa de tráfico ${if (on) "activada" else "apagada"}")
+                    },
+                    onVoiceGuidance = { on ->
+                        KoveState.voiceGuidance.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()
+                        KoveRuntime.nav?.applyAudioGuidance()
                     },
                     onNight = { on ->
                         KoveState.nightMode.value = on

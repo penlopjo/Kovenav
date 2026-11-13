@@ -96,6 +96,10 @@ object KoveState {
      *  (works, closures). The phone shows it; the TFT panel follows the same Flow. */
     val trafficEnabled = MutableStateFlow(false)
 
+    /** The voice guidance switch of Google Maps (voice + alerts + vibration, to the
+     *  Bluetooth the rider listens to). Off means silent: cards and Kove HUD only. */
+    val voiceGuidance = MutableStateFlow(true)
+
     /**
      * The route the rider has **already driven**, as a list of points, from the SDK's
      * `Navigator.getTraveledRoute()` on the 1 Hz steps feed. Google Maps leaves it as

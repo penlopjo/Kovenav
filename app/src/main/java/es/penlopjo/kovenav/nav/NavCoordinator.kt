@@ -66,6 +66,36 @@ class NavCoordinator(private val app: Application) {
     /** The points the rider has already driven (Google Maps' gray line). */
     fun traveledRoute(): List<LatLng> =
         runCatching { navigator?.traveledRoute.orEmpty() }.getOrDefault(emptyList())
+
+    /**
+     * The Google Maps voice guidance, tuned for a bike: turn-by-turn voice **and** the
+     * alerts, normal volume, the haptic buzz (the rider wears gloves and the phone is
+     * in a pocket, so the buzz is what gets noticed), and the audio sent to the
+     * Bluetooth the rider listens to (helmet comms, the Kove). With the phone switch
+     * off the guidance is silent: the visual cards and the Kove HUD (the NAVI JSON)
+     * keep running, which is what the rider wants at night in a town.
+     */
+    fun applyAudioGuidance(nav: Navigator? = navigator) {
+        val n = nav ?: return
+        val on = KoveState.voiceGuidance.value
+        runCatching {
+            n.setAudioGuidanceSettings(
+                AudioGuidanceSettings.builder()
+                    .setGuidanceMode(
+                        if (on) {
+                            AudioGuidanceSettings.GuidanceMode.VOICE_ALERTS_AND_GUIDANCE
+                        } else {
+                            AudioGuidanceSettings.GuidanceMode.SILENT
+                        },
+                    )
+                    .setVolumeLevel(AudioGuidanceSettings.VolumeLevel.NORMAL)
+                    .setVibrationEnabled(on)
+                    .setBluetoothAudioEnabled(on)
+                    .build(),
+            )
+            KoveLog.add("nav", "guía de voz ${if (on) "con voz y vibración" else "silenciosa"}")
+        }.onFailure { e -> KoveLog.add("nav", "AudioGuidanceSettings rechazado: ${e.message}") }
+    }
     private val navigatorRequested = AtomicBoolean(false)
     /** Blocks that need a Navigator (the map's blue dot + follow camera). */
     private val readyCallbacks = mutableListOf<() -> Unit>()
@@ -234,6 +264,7 @@ class NavCoordinator(private val app: Application) {
         }
         KoveState.navRunning.value = true
         KoveState.navStatus.value = "Computing route…"
+        applyAudioGuidance(nav)
         val routingOptions = RoutingOptions().travelMode(RoutingOptions.TravelMode.DRIVING)
         val future = if (simulate) {
             nav.simulator.simulateLocationsAlongNewRoute(
