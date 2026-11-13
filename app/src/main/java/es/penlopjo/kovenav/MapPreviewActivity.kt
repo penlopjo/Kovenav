@@ -7,6 +7,9 @@ import android.location.Geocoder
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.View
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +24,7 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.FollowMyLocationOptions
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.libraries.navigation.CustomControlPosition
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
@@ -124,6 +128,12 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
         navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }
+        // The stop button lives **inside** the SDK layout (`setCustomControl`), because
+        // the SDK positions the footer/card stack itself: a Compose bar at the bottom
+        // collides with the ETA card and the trip progress on the phone.
+        navStep("stopControl") {
+            nv.setCustomControl(stopView(), CustomControlPosition.FOOTER)
+        }
         // The Google Maps speedometer: a white circle with black digits, and Google
         // red when the rider is over the limit (the SDK's MAJOR alert severity). In
         // the night map it is the dark pill with white digits, same red for over.
@@ -171,7 +181,6 @@ class MapPreviewActivity : ComponentActivity() {
                         RouteStore.save(this, emptyList())
                     },
                     onStartNav = { startGuidance() },
-                    onStopNav = { KoveRuntime.nav?.stopNavigation() },
                     onOverview = { overview() },
                     onMapType = { t -> applyMapType(t) },
                     onTraffic = { on ->
@@ -195,6 +204,24 @@ class MapPreviewActivity : ComponentActivity() {
 
         navView?.getMapAsync { map -> configureMap(map) }
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
+    }
+
+    /** The Google Maps style stop chip, as a view: the SDK's custom control takes an
+     *  Android View and lays it out in the footer of the navigation UI. */
+    private fun stopView(): View {
+        val tv = TextView(this)
+        tv.text = "■ Parar"
+        tv.setTextColor(0xFF1A73E8.toInt())
+        tv.textSize = 14f
+        tv.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        tv.setPadding(30, 22, 30, 22)
+        val bg = GradientDrawable()
+        bg.cornerRadius = 26f
+        bg.setColor(0xFFFFFFFF.toInt())
+        bg.setStroke(2, 0xFFDADCE0.toInt())
+        tv.background = bg
+        tv.setOnClickListener { KoveRuntime.nav?.stopNavigation() }
+        return tv
     }
 
     /** UI settings + layers + camera follow, all guarded (the SDK throws on some calls). */

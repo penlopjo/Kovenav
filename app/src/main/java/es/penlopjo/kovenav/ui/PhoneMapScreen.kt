@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.KoveState
@@ -54,24 +52,24 @@ import com.google.android.gms.maps.GoogleMap
 /**
  * The phone map screen, in the Google Maps shape:
  *
- * - the map fills the whole screen (the `map` slot is the SDK `NavigationView`, which
- *   draws the route over the roads and shows its own turn card / ETA card / speed
- *  ometer while guiding);
+ * - the map fills the whole screen: the `map` slot is the SDK `NavigationView`, which
+ *   paints the route over the roads, the gray trail already driven, the blue dot, and
+ *   its own cards (turn header, ETA card, trip progress, speedometer, speed limit,
+ *   recenter button, traffic cards, report-incident button, stop chip in the footer);
  * - a white rounded **search pill** with a mic, the **quick chips** row of bike stops,
- *   and the autocomplete results as white cards with distance + category;
- * - the **layer chips** (Mapa / Relieve / Foto / Mixto + Tráfico) at the bottom-left;
- * - the route card when planning (waypoints, Seguir ruta) and, while guiding, a slim
- *   bar with the arrival numbers and the stop button. The **turn card, ETA card, trip
- *   progress, speedometer, speed limit, recenter button and the traffic cards are the
- *   SDK's own** (Google Maps' real cards, in the SDK's layout), so this overlay never
- *   duplicates them.
+ *   and the autocomplete results as white cards with photo square, distance, category
+ *   and the place card line (rating · address · open/closed);
+ * - the **layer chips** at the bottom-left: `Mapa`, `Relieve`, `Foto`, `Tráfico`,
+ *   `Voz` (the SDK voice guidance), `Noche` and `Ver ruta`;
+ * - the route card when planning: the waypoints in order, `Seguir ruta` and `Vaciar`.
  *
- * The pill, chips and results **disappear while guiding**: during navigation Google
- * Maps shows the map and the SDK's cards, not a search box. That also keeps this
- * overlay from covering the SDK's own turn card.
+ * Everything here is **planning UI**: the pill, chips, results and route card all
+ * disappear while guiding, because during navigation Google Maps shows the map and the
+ * SDK's own cards, and the stop chip lives inside the SDK's footer. Two turn cards
+ * stacked, or a search box over the ETA card, read as a bug on a bike screen.
  *
- * [onSearch] takes the text, `establishmentsOnly` (the quick chips restrict results
- * to businesses, so a chip never returns a bare street), and the result callback.
+ * [onSearch] takes the text, `establishmentsOnly` (the quick chips restrict results to
+ * businesses, so a chip never returns a bare street), and the result callback.
  */
 @Composable
 fun PhoneMapScreen(
@@ -82,7 +80,6 @@ fun PhoneMapScreen(
     onRemove: (Prediction) -> Unit,
     onClearRoute: () -> Unit,
     onStartNav: () -> Unit,
-    onStopNav: () -> Unit,
     onOverview: () -> Unit,
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
@@ -92,8 +89,6 @@ fun PhoneMapScreen(
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
-    val tbt by KoveState.tbt.collectAsState()
-    val navStatus by KoveState.navStatus.collectAsState()
     val mapType by KoveState.mapType.collectAsState()
     val traffic by KoveState.trafficEnabled.collectAsState()
     val voiceGuidance by KoveState.voiceGuidance.collectAsState()
@@ -179,48 +174,40 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ layer chips (bottom-left)
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
-                    onMapType(GoogleMap.MAP_TYPE_NORMAL)
-                }
-                MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
-                    onMapType(GoogleMap.MAP_TYPE_TERRAIN)
-                }
-                MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
-                    onMapType(GoogleMap.MAP_TYPE_SATELLITE)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
-                // The Google Maps voice guidance switch: voice + alerts + vibration, to
-                // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
-                MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
-                MapChip("Noche", night, night) { onNight(!night) }
-                if (route.size > 1) {
-                    MapChip("Ver ruta", false, night) { onOverview() }
-                }
-            }
-        }
-
-        // ------------------------------------------------ stop bar (guiding): the SDK
-        // draws the turn card and the recenter button, so this bar only stops.
-        if (navRunning) {
-            Box(
+        // ------------------------------------------------ layer chips (planning only):
+        // while guiding, the SDK's cards and footer own the bottom of the map, and
+        // Google Maps keeps the layers chip out of the driving screen.
+        if (!navRunning) {
+            Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                    .align(Alignment.BottomStart)
                     .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StopBar(tbt, navStatus, night, onStopNav)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
+                        onMapType(GoogleMap.MAP_TYPE_NORMAL)
+                    }
+                    MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
+                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
+                    }
+                    MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
+                        onMapType(GoogleMap.MAP_TYPE_SATELLITE)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
+                    // The Google Maps voice guidance switch: voice + alerts + vibration, to
+                    // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
+                    MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
+                    MapChip("Noche", night, night) { onNight(!night) }
+                    if (route.size > 1) {
+                        MapChip("Ver ruta", false, night) { onOverview() }
+                    }
+                }
             }
-        } else {
+
+            // ------------------------------------------------ bottom route card
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -370,44 +357,6 @@ private fun ResultRow(
             modifier = Modifier
                 .clickable(onClick = onShowDetail)
                 .padding(horizontal = 6.dp),
-        )
-    }
-}
-
-/**
- * The slim bar under the SDK's cards while guiding: the arrival numbers and the stop
- * button. The turn card, the ETA card and the recenter button come from the SDK, so
- * this bar never repeats them (two turn cards stacked read as a bug).
- */
-@Composable
-private fun StopBar(tbt: es.penlopjo.kovenav.core.TbtInfo, status: String, night: Boolean, onStop: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            "%.1f km · %d min · $status".format(
-                tbt.remainingMeters / 1000f,
-                tbt.remainingSeconds / 60,
-            ),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "Parar",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = GoogleBlue,
-            modifier = Modifier
-                .background(if (night) PillDark else GoogleBlueSoft, RoundedCornerShape(16.dp))
-                .clickable(onClick = onStop)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
 }
