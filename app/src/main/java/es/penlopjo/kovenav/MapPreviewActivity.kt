@@ -7,9 +7,6 @@ import android.location.Geocoder
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.View
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,9 +19,9 @@ import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapsInitializer
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.FollowMyLocationOptions
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.navigation.CustomControlPosition
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
@@ -128,12 +125,6 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
         navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }
-        // The stop button lives **inside** the SDK layout (`setCustomControl`), because
-        // the SDK positions the footer/card stack itself: a Compose bar at the bottom
-        // collides with the ETA card and the trip progress on the phone.
-        navStep("stopControl") {
-            nv.setCustomControl(stopView(), CustomControlPosition.FOOTER)
-        }
         // The Google Maps speedometer: a white circle with black digits, and Google
         // red when the rider is over the limit (the SDK's MAJOR alert severity). In
         // the night map it is the dark pill with white digits, same red for over.
@@ -219,6 +210,12 @@ class MapPreviewActivity : ComponentActivity() {
                         prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
                     },
                     onVoice = { launchVoice() },
+                    // The left column: north-up, one zoom step, and the stop. All of them
+                    // go through the guarded map calls, the same way the SDK settings do.
+                    onNorth = { northUp() },
+                    onZoomIn = { zoom(zoomIn = true) },
+                    onZoomOut = { zoom(zoomIn = false) },
+                    onStop = { KoveRuntime.nav?.stopNavigation() },
                 )
             }
         }
@@ -227,22 +224,37 @@ class MapPreviewActivity : ComponentActivity() {
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
     }
 
-    /** The Google Maps style stop chip, as a view: the SDK's custom control takes an
-     *  Android View and lays it out in the footer of the navigation UI. */
-    private fun stopView(): View {
-        val tv = TextView(this)
-        tv.text = "■ Parar"
-        tv.setTextColor(0xFF1A73E8.toInt())
-        tv.textSize = 14f
-        tv.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        tv.setPadding(30, 22, 30, 22)
-        val bg = GradientDrawable()
-        bg.cornerRadius = 26f
-        bg.setColor(0xFFFFFFFF.toInt())
-        bg.setStroke(2, 0xFFDADCE0.toInt())
-        tv.background = bg
-        tv.setOnClickListener { KoveRuntime.nav?.stopNavigation() }
-        return tv
+    /** Google Maps' compass button: the camera goes back to north-up and flat, keeping
+     *  the centre it is on (the SDK's recenter button does the same with the bearing). */
+    private fun northUp() {
+        val m = mapRef ?: return
+        runCatching {
+            val cp = m.cameraPosition
+            m.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(cp.target)
+                        .zoom(cp.zoom)
+                        .bearing(0f)
+                        .tilt(0f)
+                        .build(),
+                ),
+            )
+            KoveLog.add("map", "la cámara vuelve al norte (tenía ${"%.0f".format(cp.bearing)}º, inclinada ${"%.0f".format(cp.tilt)}º)")
+        }.onFailure { e -> KoveLog.add("map", "norte rechazado: ${e.message}") }
+    }
+
+    /** Google Maps' `+` and `−`: one zoom step, animated, guarded at the map limits. */
+    private fun zoom(zoomIn: Boolean) {
+        val m = mapRef ?: return
+        val update = if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut()
+        runCatching {
+            m.animateCamera(update)
+            // The zoom the camera is at now is not known until the animation ends, so
+            // the step is logged as it is asked for: a zoom that never moves reads as
+            // a bug in the log, and this line says which way it was pushed.
+            KoveLog.add("map", "zoom ${if (zoomIn) "más" else "menos"} desde ${"%.1f".format(m.cameraPosition.zoom)}")
+        }.onFailure { e -> KoveLog.add("map", "zoom rechazado: ${e.message}") }
     }
 
     /** UI settings + layers + camera follow, all guarded (the SDK throws on some calls). */

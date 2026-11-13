@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +57,16 @@ import com.google.android.gms.maps.GoogleMap
  *   paints the route over the roads, the gray trail already driven, the blue dot, and
  *   its own cards (turn header, ETA card, trip progress, speedometer, speed limit,
  *   recenter button, traffic cards, report-incident button, stop chip in the footer);
- * - a white rounded **search pill** with a mic, the **quick chips** row of bike stops,
- *   and the autocomplete results as white cards with photo square, distance, category
- *   and the place card line (rating · address · open/closed);
- * - the **layer chips** at the bottom-left: `Mapa`, `Relieve`, `Foto`, `Tráfico`,
- *   `Voz` (the SDK voice guidance), `Noche` and `Ver ruta`;
+ * - a white rounded **search pill** with a mic, the **quick chips** row of bike stops
+ *   (shown only when the `📍` button in the left column is on), and the autocomplete
+ *   results as white cards with photo square, distance, category and the place card
+ *   line (rating · address · open/closed);
+ * - the **left column of map buttons**, stacked like Google Maps' controls: `N` (the
+ *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
+ *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Ver ruta`), `📍` (the quick POI
+ *   chips on/off) and `■` (stop, shown while guiding). They stay on the **left** while
+ *   guiding, because the SDK's cards and footer sit bottom-center and bottom-right, so
+ *   the thumb reaches them without covering the turn card;
  * - the route card when planning: the waypoints in order, `Seguir ruta` and `Vaciar`.
  *
  * Everything here is **planning UI**: the pill, chips, results and route card all
@@ -89,6 +95,10 @@ fun PhoneMapScreen(
     onNoTolls: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     onVoice: () -> Unit,
+    onNorth: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onStop: () -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -103,6 +113,9 @@ fun PhoneMapScreen(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
     var chipQuery by remember { mutableStateOf("") }
+    /** The layers panel and the quick POI chips are switched by the left column. */
+    var layersOpen by remember { mutableStateOf(false) }
+    var poisOpen by remember { mutableStateOf(true) }
     /** Place cards fetched per result (rating · address · status · photo), by place id. */
     var details by remember { mutableStateOf(mapOf<String, PlaceCard>()) }
 
@@ -140,20 +153,22 @@ fun PhoneMapScreen(
                     onVoice = onVoice,
                     night = night,
                 )
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
-                        MapChip(
-                            label = label,
-                            selected = chipQuery == q,
-                            night = night,
-                            onClick = {
-                                chipQuery = q
-                                query = label
-                            },
-                        )
+                if (poisOpen) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
+                            MapChip(
+                                label = label,
+                                selected = chipQuery == q,
+                                night = night,
+                                onClick = {
+                                    chipQuery = q
+                                    query = label
+                                },
+                            )
+                        }
                     }
                 }
                 if (results.isNotEmpty()) {
@@ -180,45 +195,16 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ layer chips (planning only):
-        // while guiding, the SDK's cards and footer own the bottom of the map, and
-        // Google Maps keeps the layers chip out of the driving screen.
+        // ------------------------------------------------ bottom route card
+        // The card is inset on the left by the width of the button column: a full-width
+        // card would sit over the buttons and eat their taps (the tiles at the left are
+        // behind it in paint order, so the card wins the touch).
         if (!navRunning) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
-                        onMapType(GoogleMap.MAP_TYPE_NORMAL)
-                    }
-                    MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
-                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
-                    }
-                    MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
-                        onMapType(GoogleMap.MAP_TYPE_SATELLITE)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
-                    // The Google Maps voice guidance switch: voice + alerts + vibration, to
-                    // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
-                    MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
-                    MapChip("Noche", night, night) { onNight(!night) }
-                    if (route.size > 1) {
-                        MapChip("Ver ruta", false, night) { onOverview() }
-                    }
-                }
-            }
-
-            // ------------------------------------------------ bottom route card
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(start = 68.dp, end = 12.dp, bottom = 12.dp),
             ) {
                 RouteCard(
                     route,
@@ -234,6 +220,54 @@ fun PhoneMapScreen(
                     { onNoHighways(!noHighways) },
                     { onNoTolls(!noTolls) },
                 )
+            }
+        }
+
+        // ------------------------------------------------ the left button column
+        // Google Maps' map controls stacked on the **left**: north, zoom, layers, quick
+        // POIs and stop. **Drawn last**, so the layers panel paints over the route card
+        // instead of under it. The SDK's own cards (turn card, ETA, trip progress,
+        // speedometer, footer) sit bottom-center and bottom-right, so a left column
+        // never covers them, and it keeps working while guiding, when the planning UI
+        // is hidden.
+        //
+        // The bottom padding clears the SDK's **recenter button** (`Centrar`), which the
+        // NavigationView lays out in the bottom-left corner: left uncovered, it sits on
+        // top of the last button of this column and eats its taps (that is exactly what
+        // happened to the `📍` button in the first test).
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            if (layersOpen) {
+                LayersPanel(
+                    night,
+                    mapType,
+                    traffic,
+                    voiceGuidance,
+                    route.size > 1,
+                    onMapType,
+                    onTraffic,
+                    onVoiceGuidance,
+                    onNight,
+                    onOverview,
+                )
+            }
+            MapBtn("N", night, onClick = onNorth)
+            MapBtn("+", night, onClick = onZoomIn)
+            MapBtn("−", night, onClick = onZoomOut)
+            MapBtn("🗺", night, layersOpen, { layersOpen = !layersOpen })
+            if (!navRunning) {
+                MapBtn("📍", night, poisOpen, { poisOpen = !poisOpen })
+            }
+            if (navRunning) {
+                // The stop lives here, not in the SDK footer: the rider reaches it in the
+                // same column as the zoom, and the SDK's footer stays free for its own
+                // ETA card.
+                MapBtn("■", night, false, onStop, GoogleRed)
             }
         }
     }
@@ -301,6 +335,91 @@ private fun MapChip(label: String, selected: Boolean, night: Boolean, onClick: (
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
 }
+
+/** Google Maps' square map button: white tile (dark pill at night), thin border, glyph
+ *  centred. `selected` paints it in Google blue (the layers and POI switches), `accent`
+ *  is the Google red of the stop. */
+@Composable
+private fun MapBtn(
+    glyph: String,
+    night: Boolean,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    accent: Color = Color.Unspecified,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(12.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            glyph,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = when {
+                accent != Color.Unspecified -> accent
+                selected -> GoogleBlue
+                night -> SubtleDark
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+}
+
+/** The layers panel the `🗺` button opens: the map type, the traffic layer, night, the
+ *  SDK voice guidance, and `Ver ruta`. They are chips, the same shape as the rest of
+ *  the planning UI, so the night palette and the selection state read the same. */
+@Composable
+private fun LayersPanel(
+    night: Boolean,
+    mapType: Int,
+    traffic: Boolean,
+    voiceGuidance: Boolean,
+    showOverview: Boolean,
+    onMapType: (Int) -> Unit,
+    onTraffic: (Boolean) -> Unit,
+    onVoiceGuidance: (Boolean) -> Unit,
+    onNight: (Boolean) -> Unit,
+    onOverview: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .width(300.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
+            .padding(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
+                    onMapType(GoogleMap.MAP_TYPE_NORMAL)
+                }
+                MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
+                    onMapType(GoogleMap.MAP_TYPE_TERRAIN)
+                }
+                MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
+                    onMapType(GoogleMap.MAP_TYPE_SATELLITE)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
+                // The Google Maps voice guidance switch: voice + alerts + vibration, to
+                // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
+                MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
+                MapChip("Noche", night, night) { onNight(!night) }
+            }
+            if (showOverview) {
+                MapChip("Ver ruta", false, night) { onOverview() }
+            }
+        }
+    }
+}
+
+/** Google red, the colour Google Maps uses for the stop and for over-limit. */
+private val GoogleRed = Color(0xFFEA4335)
 
 @Composable
 private fun ResultRow(
