@@ -179,6 +179,12 @@ object KoveRuntime {
     /** Destinations picked from the autocomplete, in order (last = final). */
     val route = MutableStateFlow<List<Prediction>>(emptyList())
 
+    /** POIs found inside the corridor of the route, ordered by `kmAlong`. */
+    val roadPois = MutableStateFlow<List<RoadPoi>>(emptyList())
+
+    /** Which POI categories the rider ticked in the route card (persisted in prefs). */
+    val roadPoiCats = MutableStateFlow<Set<String>>(emptySet())
+
     /** Sent to the mirror service when a TBT update must be pushed to the TFT. */
     var tbtSender: (() -> Unit)? = null
 

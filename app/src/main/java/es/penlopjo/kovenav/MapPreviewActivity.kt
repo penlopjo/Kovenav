@@ -30,6 +30,8 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.ui.PhoneMapScreen
@@ -38,6 +40,7 @@ import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -216,12 +219,82 @@ class MapPreviewActivity : ComponentActivity() {
                     onZoomIn = { zoom(zoomIn = true) },
                     onZoomOut = { zoom(zoomIn = false) },
                     onStop = { KoveRuntime.nav?.stopNavigation() },
+                    // The POIs of the way: ticking a category searches the corridor of
+                    // the route (one billable `SearchNearby` per tick), and `＋` drops the
+                    // POI into the route at the km where it sits, not at the end.
+                    onPoiCat = { key ->
+                        val next = if (key in KoveRuntime.roadPoiCats.value) {
+                            KoveRuntime.roadPoiCats.value - key
+                        } else {
+                            KoveRuntime.roadPoiCats.value + key
+                        }
+                        KoveRuntime.roadPoiCats.value = next
+                        prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(",")).apply()
+                        KoveLog.add("pois", "categoría ${if (next.contains(key)) "activada" else "apagada"}: $key")
+                        refreshRoadPois()
+                    },
+                    onAddPoi = { poi -> insertPoiInRoute(poi) },
                 )
             }
         }
 
         navView?.getMapAsync { map -> configureMap(map) }
+        // The corridor of the route drives the POI list: it is searched when the route
+        // changes and when a category is ticked, never on a timer.
+        lifecycleScope.launch {
+            combine(KoveRuntime.route, KoveRuntime.roadPoiCats) { r, c -> r to c }
+                .collect { refreshRoadPois() }
+        }
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
+    }
+
+    /** The corridor search with the current route and the ticked categories. */
+    private fun refreshRoadPois() {
+        val cats = KoveRuntime.roadPoiCats.value
+        val search = KoveRuntime.search
+        if (cats.isEmpty() || search == null) {
+            KoveRuntime.roadPois.value = emptyList()
+            return
+        }
+        RoadPois.refresh(routePoints(), cats, search) { list -> KoveRuntime.roadPois.value = list }
+    }
+
+    /** The route as ordered `(lat,lng)` pairs. A waypoint whose coordinate is still
+     *  unknown cannot take part in the corridor, so it is skipped: the corridor is then
+     *  the line the map overlay draws, which is what the rider sees. */
+    private fun routePoints(): List<Pair<Double, Double>> =
+        KoveRuntime.route.value.mapNotNull { p -> RouteStore.coords.value[p.placeId] }
+
+    /**
+     * A POI of the corridor is inserted at the km it sits at, between the waypoints that
+     * bracket it, so `＋` on a gas station at km 40 makes it stop 2 of 4, not the last.
+     * The insertion index is read on the points with known coordinates; a waypoint whose
+     * coordinate is missing moves the index by one, which is the price of a route that
+     * is only half resolved after a process kill.
+     */
+    private fun insertPoiInRoute(poi: RoadPoi) {
+        val r = KoveRuntime.route.value
+        val pts = routePoints()
+        RouteStore.rememberCoord(poi.placeId, poi.lat, poi.lng)
+        val p = Prediction(
+            placeId = poi.placeId,
+            primary = "${poi.icon} ${poi.name}",
+            secondary = "%.1f km en el camino".format(poi.kmAlong),
+        )
+        if (pts.isEmpty()) {
+            val next = r + p
+            KoveRuntime.route.value = next
+            RouteStore.save(this, next)
+            KoveLog.add("pois", "POI añadido al final (la ruta no tiene coordenadas): ${poi.name}")
+            return
+        }
+        val cum = RoadPois.cumulative(pts)
+        val idx = cum.indexOfFirst { it > poi.kmAlong }.takeIf { it >= 0 } ?: r.size
+        val next = r.toMutableList()
+        next.add(idx.coerceAtMost(r.size), p)
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+        KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
     }
 
     /** Google Maps' compass button: the camera goes back to north-up and flat, keeping

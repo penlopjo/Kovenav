@@ -11,7 +11,9 @@ import com.google.android.libraries.places.api.net.kotlin.fetchPhotoRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.model.TypeFilter
+import com.google.android.libraries.places.api.model.RectangularBounds
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
+import com.google.android.libraries.places.api.net.SearchNearbyRequest
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteStore
 
@@ -192,6 +194,41 @@ class PlacesSearch(context: Context) {
             }
             .addOnFailureListener { e ->
                 KoveLog.add("places", "FetchPlace falló '$placeId': ${e.message}")
+            }
+    }
+
+    /** A POI row from `SearchNearby`: id, name and location are all the card needs. */
+    data class NearbyPoi(val id: String, val name: String, val lat: Double, val lng: Double)
+
+    /**
+     * Places API (New) **`SearchNearby`** inside [box], ranked by distance: this is the
+     * billable request behind the POIs of the route, so it runs **on a category tick**
+     * and once per tick, never on a timer. The Cloud console must have *Search Nearby*
+     * enabled for the Places API (New) key, or the log records the refusal.
+     */
+    fun nearby(type: Place.Type, box: RectangularBounds, cb: (List<NearbyPoi>) -> Unit) {
+        // `SearchNearbyRequest.builder` takes the two **required** fields (the box and
+        // the fields the rows carry); the rest of the builder calls are optional.
+        val request = SearchNearbyRequest
+            .builder(box, listOf(Place.Field.ID, Place.Field.NAME, Place.Field.LOCATION))
+            // `setIncludedPrimaryTypes` takes the REST type **names**, not the enum: in
+            // lowercase, as Places API (New) spells them (`gas_station`).
+            .setIncludedPrimaryTypes(listOf(type.name.lowercase()))
+            .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
+            .setMaxResultCount(20)
+            .build()
+        client.searchNearby(request)
+            .addOnSuccessListener { res ->
+                cb(
+                    res.places.mapNotNull { p ->
+                        val ll = p.latLng ?: return@mapNotNull null
+                        NearbyPoi(p.id, p.name ?: "", ll.latitude, ll.longitude)
+                    },
+                )
+            }
+            .addOnFailureListener { e ->
+                KoveLog.add("places", "SearchNearby '$type' falló: ${e.message}")
+                cb(emptyList())
             }
     }
 

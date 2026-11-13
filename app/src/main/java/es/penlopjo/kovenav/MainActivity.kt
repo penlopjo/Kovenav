@@ -114,6 +114,12 @@ class MainActivity : ComponentActivity() {
         KoveState.motoRouting.value = prefs.getBoolean(KEY_MOTO, true)
         KoveState.avoidHighways.value = prefs.getBoolean(KEY_NO_HIGHWAYS, false)
         KoveState.avoidTolls.value = prefs.getBoolean(KEY_NO_TOLL, false)
+        // Which POIs the rider wants along the route also survives the kill: the corridor
+        // is re-searched at startup with the restored route, so the list comes back.
+        KoveRuntime.roadPoiCats.value = prefs.getString(KEY_POI_CATS, "").orEmpty()
+            .split(",")
+            .filter { it.isNotEmpty() }
+            .toSet()
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
         // The notification's "Compartir registro" action lands here.
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
@@ -368,5 +374,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_MOTO = "moto_routing"
         const val KEY_NO_HIGHWAYS = "avoid_highways"
         const val KEY_NO_TOLL = "avoid_tolls"
+        /** The POI categories ticked in the map's route card (`gas,radar,...`). */
+        const val KEY_POI_CATS = "road_poi_cats"
     }
 }

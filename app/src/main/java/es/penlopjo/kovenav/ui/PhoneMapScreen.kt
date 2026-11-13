@@ -41,6 +41,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
 import es.penlopjo.kovenav.ui.theme.PillDark
@@ -61,13 +63,16 @@ import com.google.android.gms.maps.GoogleMap
  *   (shown only when the `📍` button in the left column is on), and the autocomplete
  *   results as white cards with photo square, distance, category and the place card
  *   line (rating · address · open/closed);
- * - the **left column of map buttons**, stacked like Google Maps' controls: `N` (the
+ * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
  *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Ver ruta`), `📍` (the quick POI
- *   chips on/off) and `■` (stop, shown while guiding). They stay on the **left** while
- *   guiding, because the SDK's cards and footer sit bottom-center and bottom-right, so
- *   the thumb reaches them without covering the turn card;
- * - the route card when planning: the waypoints in order, `Seguir ruta` and `Vaciar`.
+ *   chips on/off) and `■` (stop, shown while guiding). They stay on the **right** while
+ *   guiding, because the SDK's cards and footer sit bottom-center, so the thumb reaches
+ *   them without covering the turn card;
+ * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
+ *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
+ *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar`) and the
+ *   results in route order, each at the km of the corridor where it sits.
  *
  * Everything here is **planning UI**: the pill, chips, results and route card all
  * disappear while guiding, because during navigation Google Maps shows the map and the
@@ -99,6 +104,8 @@ fun PhoneMapScreen(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onStop: () -> Unit,
+    onPoiCat: (String) -> Unit,
+    onAddPoi: (RoadPoi) -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -109,6 +116,8 @@ fun PhoneMapScreen(
     val noHighways by KoveState.avoidHighways.collectAsState()
     val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
+    val roadPois by KoveRuntime.roadPois.collectAsState()
+    val poiCats by KoveRuntime.roadPoiCats.collectAsState()
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
@@ -195,16 +204,18 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ bottom route card
-        // The card is inset on the left by the width of the button column: a full-width
-        // card would sit over the buttons and eat their taps (the tiles at the left are
-        // behind it in paint order, so the card wins the touch).
+        // ------------------------------------------------ route card (left) + POIs of the way
+        // The planning card lives on the **left** and the map buttons on the right, the
+        // way Google Maps lays the phone out while riding: the thumb works on the right
+        // edge, the list of stops is read on the left. The POI section is part of the
+        // card: the categories are ticked here, and the POIs found in the corridor of
+        // the route are listed in route order, so a stop can be dropped mid-ride.
         if (!navRunning) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 68.dp, end = 12.dp, bottom = 12.dp),
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(0.62f)
+                    .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
             ) {
                 RouteCard(
                     route,
@@ -212,6 +223,8 @@ fun PhoneMapScreen(
                     motoRouting,
                     noHighways,
                     noTolls,
+                    poiCats,
+                    roadPois,
                     onStartNav,
                     onClearRoute,
                     onRemove,
@@ -219,28 +232,24 @@ fun PhoneMapScreen(
                     { onMoto(!motoRouting) },
                     { onNoHighways(!noHighways) },
                     { onNoTolls(!noTolls) },
+                    onPoiCat,
+                    onAddPoi,
                 )
             }
         }
 
-        // ------------------------------------------------ the left button column
-        // Google Maps' map controls stacked on the **left**: north, zoom, layers, quick
+        // ------------------------------------------------ the right button column
+        // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
         // POIs and stop. **Drawn last**, so the layers panel paints over the route card
-        // instead of under it. The SDK's own cards (turn card, ETA, trip progress,
-        // speedometer, footer) sit bottom-center and bottom-right, so a left column
-        // never covers them, and it keeps working while guiding, when the planning UI
-        // is hidden.
-        //
-        // The bottom padding clears the SDK's **recenter button** (`Centrar`), which the
-        // NavigationView lays out in the bottom-left corner: left uncovered, it sits on
-        // top of the last button of this column and eats its taps (that is exactly what
-        // happened to the `📍` button in the first test).
+        // instead of under it. The bottom padding clears the SDK's **recenter button**
+        // (`Centrar`), which the NavigationView lays out in the corner: left uncovered,
+        // it sits on top of the last button of the column and eats its taps.
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
+                .align(Alignment.BottomEnd)
                 .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.Start,
+            horizontalAlignment = Alignment.End,
         ) {
             if (layersOpen) {
                 LayersPanel(
@@ -509,7 +518,8 @@ private fun ResultRow(
     }
 }
 
-/** The route card: the waypoints in order (last = destination), Google Maps style. */
+/** The route card: the waypoints in order (last = destination), Google Maps style, with
+ *  the routing chips and the POIs found in the corridor of the route. */
 @Composable
 private fun RouteCard(
     route: List<Prediction>,
@@ -517,6 +527,8 @@ private fun RouteCard(
     moto: Boolean,
     noHighways: Boolean,
     noTolls: Boolean,
+    poiCats: Set<String>,
+    roadPois: List<RoadPoi>,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
@@ -524,6 +536,8 @@ private fun RouteCard(
     onMoto: () -> Unit,
     onNoHighways: () -> Unit,
     onNoTolls: () -> Unit,
+    onPoiCat: (String) -> Unit,
+    onAddPoi: (RoadPoi) -> Unit,
 ) {
     if (route.isEmpty()) return
     Box(
@@ -591,6 +605,39 @@ private fun RouteCard(
                 }
             }
             Spacer(Modifier.height(2.dp))
+            // The POIs of the way: the categories are ticked here (one billable
+            // `SearchNearby` per tick, in the corridor of the route), and the results
+            // come in route order with the km of the corridor where they sit. `＋` drops
+            // the POI into the route at its km, between the waypoints that bracket it.
+            Text(
+                "POIs del camino",
+                fontSize = 11.sp,
+                color = if (night) SubtleDark else SubtleLight,
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(RoadPois.CATS) { cat ->
+                    MapChip(cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
+                }
+            }
+            if (roadPois.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.height(120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(roadPois) { poi ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onAddPoi(poi) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${poi.icon} ${poi.name} · ${"%.1f".format(poi.kmAlong)} km",
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("＋", fontSize = 14.sp, color = GoogleBlue, modifier = Modifier.padding(horizontal = 6.dp))
+                        }
+                    }
+                }
+            }
             Text(
                 "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta",
                 fontSize = 11.sp,
