@@ -147,6 +147,7 @@ class TftActivity : ComponentActivity() {
             map.uiSettings.isZoomControlsEnabled = false
             map.uiSettings.isMapToolbarEnabled = false
             map.uiSettings.isRotateGesturesEnabled = false
+            map.setMapType(KoveState.mapType.value)
             KoveLog.add("TFT", "mapa listo (padding ${MirrorService.TFT_HEIGHT / 4} px)")
         } catch (e: Exception) {
             KoveLog.add("TFT", "ajustes del mapa rechazados por el SDK: ${e.message}")
@@ -177,6 +178,12 @@ class TftActivity : ComponentActivity() {
         lifecycleScope.launch {
             combine(KoveRuntime.route, RouteStore.coords) { route, _ -> route }
                 .collect { route -> drawRoute(route) }
+        }
+        // The phone preview's map-type bar moves the TFT map too: same Flow, no polling.
+        lifecycleScope.launch {
+            KoveState.mapType.collectLatest { t ->
+                runCatching { mapRef?.setMapType(t) }
+            }
         }
     }
 

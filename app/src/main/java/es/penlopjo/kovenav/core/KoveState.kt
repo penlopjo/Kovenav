@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.ui.Prediction
+import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -78,6 +79,10 @@ object KoveState {
     /** Night map style on the TFT panel: the Kove screen faces the sun, so the rider
      *  picks it, not the app. */
     val nightMode = MutableStateFlow(false)
+
+    /** Map type picked on the phone preview (normal/terrain/satellite/hybrid);
+     *  the TFT panel follows it so both screens show the same kind of map. */
+    val mapType = MutableStateFlow(GoogleMap.MAP_TYPE_NORMAL)
 
     /** Mirroring starts by itself when the phone joins the bike hotspot. */
     val autoMirror = MutableStateFlow(false)

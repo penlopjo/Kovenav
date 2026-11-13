@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
         // happens to a background app on this phone.
         KoveRuntime.route.value = RouteStore.load(this)
         KoveState.nightMode.value = prefs.getBoolean(KEY_NIGHT, false)
+        KoveState.mapType.value = prefs.getInt(KEY_MAP_TYPE, GoogleMap.MAP_TYPE_NORMAL)
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
         // The notification's "Compartir registro" action lands here.
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
@@ -330,5 +332,6 @@ class MainActivity : ComponentActivity() {
         const val KEY_SSID = "hotspot_ssid"
         const val KEY_NIGHT = "night_style"
         const val KEY_AUTO = "auto_mirror"
+        const val KEY_MAP_TYPE = "map_type"
     }
 }

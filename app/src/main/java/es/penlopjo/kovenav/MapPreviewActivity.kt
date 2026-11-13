@@ -3,10 +3,14 @@ package es.penlopjo.kovenav
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
@@ -42,6 +46,7 @@ class MapPreviewActivity : ComponentActivity() {
     private var mapView: MapView? = null
     private var mapRef: GoogleMap? = null
     private var overlay: MapRouteOverlay? = null
+    private val typeButtons = mutableListOf<Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +63,27 @@ class MapPreviewActivity : ComponentActivity() {
         )
         setContentView(root)
 
+        // Map-type bar, Google Maps style: Mapa · Relieve · Foto · Mixto. The bar
+        // floats over the map at the top; the choice persists and the TFT follows.
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.setPadding(24, 32, 24, 0)
+        TYPE_LABELS.forEach { (label, type) ->
+            val b = Button(this)
+            b.text = label
+            b.setOnClickListener { applyMapType(type) }
+            typeButtons.add(b)
+            bar.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        root.addView(
+            bar,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            ),
+        )
+
         view.getMapAsync { map ->
             mapRef = map
             map.isBuildingsEnabled = false
@@ -68,6 +94,7 @@ class MapPreviewActivity : ComponentActivity() {
             applyNight(KoveState.nightMode.value)
             enableMyLocation(map)
             drawRoute()
+            applyMapType(KoveState.mapType.value, log = false)
             // A waypoint added while the preview is open redraws the line, and the
             // rider's night switch moves the style: both are Flows, no polling.
             lifecycleScope.launch {
@@ -155,6 +182,34 @@ class MapPreviewActivity : ComponentActivity() {
         o.draw(pts, labelled.map { it.primary })
     }
 
+    /** Applies the picked map type (normal/terrain/satellite/hybrid) to the phone
+     *  preview, persists it, publishes it on [KoveState.mapType] for the TFT panel
+     *  and highlights the pressed button. */
+    private fun applyMapType(type: Int, log: Boolean = true) {
+        val map = mapRef
+        if (map != null) {
+            try {
+                map.setMapType(type)
+            } catch (e: Exception) {
+                KoveLog.add("map", "tipo de mapa $type rechazado: ${e.message}")
+                return
+            }
+        }
+        KoveState.mapType.value = type
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .edit()
+            .putInt(MainActivity.KEY_MAP_TYPE, type)
+            .apply()
+        typeButtons.forEachIndexed { i, b ->
+            b.setBackgroundColor(
+                if (TYPE_LABELS[i].second == type) 0xFFBBDEFB.toInt() else 0xFFE0E0E0.toInt(),
+            )
+        }
+        if (log) {
+            KoveLog.add("map", "tipo de mapa: ${TYPE_LABELS.firstOrNull { it.second == type }?.first ?: type}")
+        }
+    }
+
     // The Maps SDK lifecycle is the activity's: each transition exactly once.
     override fun onStart() {
         super.onStart()
@@ -190,6 +245,14 @@ class MapPreviewActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** Bar labels in the Google Maps order, with the Maps SDK constants. */
+        val TYPE_LABELS = listOf(
+            "Mapa" to GoogleMap.MAP_TYPE_NORMAL,
+            "Relieve" to GoogleMap.MAP_TYPE_TERRAIN,
+            "Foto" to GoogleMap.MAP_TYPE_SATELLITE,
+            "Mixto" to GoogleMap.MAP_TYPE_HYBRID,
+        )
+
         /** Classic dark style for the Play-services renderer: each entry needs a
          *  `stylers` array (the cloud `styling` format is invalid here). */
         val DARK_STYLE = """
