@@ -84,6 +84,9 @@ fun PhoneMapScreen(
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
     onVoiceGuidance: (Boolean) -> Unit,
+    onMoto: (Boolean) -> Unit,
+    onNoHighways: (Boolean) -> Unit,
+    onNoTolls: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     onVoice: () -> Unit,
 ) {
@@ -92,6 +95,9 @@ fun PhoneMapScreen(
     val mapType by KoveState.mapType.collectAsState()
     val traffic by KoveState.trafficEnabled.collectAsState()
     val voiceGuidance by KoveState.voiceGuidance.collectAsState()
+    val motoRouting by KoveState.motoRouting.collectAsState()
+    val noHighways by KoveState.avoidHighways.collectAsState()
+    val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
 
     var query by remember { mutableStateOf("") }
@@ -214,7 +220,20 @@ fun PhoneMapScreen(
                     .fillMaxWidth()
                     .padding(12.dp),
             ) {
-                RouteCard(route, night, onStartNav, onClearRoute, onRemove, onOverview)
+                RouteCard(
+                    route,
+                    night,
+                    motoRouting,
+                    noHighways,
+                    noTolls,
+                    onStartNav,
+                    onClearRoute,
+                    onRemove,
+                    onOverview,
+                    { onMoto(!motoRouting) },
+                    { onNoHighways(!noHighways) },
+                    { onNoTolls(!noTolls) },
+                )
             }
         }
     }
@@ -348,6 +367,16 @@ private fun ResultRow(
                     color = GoogleBlue,
                     maxLines = 2,
                 )
+                // The Places Terms oblige showing the photo attribution, so the credit
+                // line travels with the photo (the HTML links are stripped, no clicks).
+                if (card.photo != null) {
+                    Text(
+                        "Foto: ${card.photoCredit}",
+                        fontSize = 9.sp,
+                        color = if (night) SubtleDark else SubtleLight,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         Text(
@@ -366,10 +395,16 @@ private fun ResultRow(
 private fun RouteCard(
     route: List<Prediction>,
     night: Boolean,
+    moto: Boolean,
+    noHighways: Boolean,
+    noTolls: Boolean,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
     onOverview: () -> Unit,
+    onMoto: () -> Unit,
+    onNoHighways: () -> Unit,
+    onNoTolls: () -> Unit,
 ) {
     if (route.isEmpty()) return
     Box(
@@ -380,6 +415,14 @@ private fun RouteCard(
             .padding(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The routing of a motorbike, as Google Maps' route options: the SDK travel
+            // mode for a two-wheeler, avoid autovías, avoid tolls. They are applied on
+            // the `RoutingOptions` of `setDestinations`.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapChip("Moto", moto, night, onMoto)
+                MapChip("Sin autovías", noHighways, night, onNoHighways)
+                MapChip("Sin peajes", noTolls, night, onNoTolls)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "${route.size} waypoint(s) · el último es el destino",

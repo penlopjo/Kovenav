@@ -94,13 +94,23 @@ private val CATEGORY_LABELS = mapOf(
  * address, open/closed, and the place's own photo (the SDK returns the bitmap, so no
  * image library is needed). Place Details **and** Place Photo are billable, so this
  * never runs on the whole autocomplete list, only on the result the rider pressed.
+ *
+ * [photoCredit] is the **required** Places attribution of the photo
+ * (`PhotoMetadata.getAttributions()`, an HTML string): the Places API Terms oblige
+ * showing the photo's attribution next to the photo, so the photo is never shown
+ * without it. The HTML tags are stripped for the row; the links are not clickable.
  */
 data class PlaceCard(
     val rating: String = "sin valoración",
     val address: String = "",
     val status: String = "",
     val photo: Bitmap? = null,
+    val photoCredit: String = "",
 )
+
+/** The Places attributions are HTML; the row shows the text, not the links. */
+private fun cleanAttribution(html: String): String =
+    html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
 
 /**
  * Places API (New) autocomplete used to pick destinations. A session token keeps
@@ -218,8 +228,11 @@ class PlacesSearch(context: Context) {
                     return@addOnSuccessListener
                 }
                 // 400 px wide: the row thumbnail of Google Maps, not the full photo.
+                val credit = cleanAttribution(meta.attributions ?: "")
                 client.fetchPhoto(fetchPhotoRequest(meta) { setMaxWidth(400) })
-                    .addOnSuccessListener { resp -> onCard(card.copy(photo = resp.bitmap)) }
+                    .addOnSuccessListener { resp ->
+                        onCard(card.copy(photo = resp.bitmap, photoCredit = credit))
+                    }
                     .addOnFailureListener { e ->
                         KoveLog.add("places", "FetchPhoto falló '$placeId': ${e.message}")
                         onCard(card)

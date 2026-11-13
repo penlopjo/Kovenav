@@ -101,6 +101,25 @@ object KoveState {
     val voiceGuidance = MutableStateFlow(true)
 
     /**
+     * How the route is computed, as a motorcyclist sets it in Google Maps: **avoid
+     * autovías** (a bike on a Spanish autovía is legal, but most riders prefer the
+     * road: cheaper, more interesting, and the exits are the stops they want) and
+     * **avoid peajes** (a motorbike never stops at a toll on a ride). Both are the
+     * `RoutingOptions` the SDK takes on `setDestinations`, and both are persisted.
+     */
+    val avoidHighways = MutableStateFlow(false)
+    val avoidTolls = MutableStateFlow(false)
+
+    /**
+     * The Nav SDK has a **two-wheeler** travel mode (`RoutingOptions.TravelMode.TWO_WHEELER`):
+     * the route is computed for a motorcycle, not for a car. On a Kove that is the
+     * right mode: the routing uses the two-wheeler road data, so it never sends the
+     * bike down a road a motorbike cannot take. On, and the phone chip `Moto` switches
+     * it back to car routing when the rider wants the plain car route.
+     */
+    val motoRouting = MutableStateFlow(true)
+
+    /**
      * The route the rider has **already driven**, as a list of points, from the SDK's
      * `Navigator.getTraveledRoute()` on the 1 Hz steps feed. Google Maps leaves it as
      * a gray line behind the blue route; without it the map forgets where the rider

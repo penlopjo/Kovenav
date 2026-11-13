@@ -99,6 +99,11 @@ class MainActivity : ComponentActivity() {
         // planned before the rider gets on the bike, and the app is often killed.
         KoveState.trafficEnabled.value = prefs.getBoolean(KEY_TRAFFIC, false)
         KoveState.voiceGuidance.value = prefs.getBoolean(KEY_VOICE, true)
+        // How the route is computed also survives the kill: a motorbike route is chosen
+        // before the ride, in the same session the traffic layer is.
+        KoveState.motoRouting.value = prefs.getBoolean(KEY_MOTO, true)
+        KoveState.avoidHighways.value = prefs.getBoolean(KEY_NO_HIGHWAYS, false)
+        KoveState.avoidTolls.value = prefs.getBoolean(KEY_NO_TOLL, false)
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
         // The notification's "Compartir registro" action lands here.
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
@@ -350,5 +355,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_MAP_TYPE = "map_type"
         const val KEY_TRAFFIC = "traffic_layer"
         const val KEY_VOICE = "voice_guidance"
+        const val KEY_MOTO = "moto_routing"
+        const val KEY_NO_HIGHWAYS = "avoid_highways"
+        const val KEY_NO_TOLL = "avoid_tolls"
     }
 }

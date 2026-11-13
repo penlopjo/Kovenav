@@ -193,6 +193,27 @@ class MapPreviewActivity : ComponentActivity() {
                         prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()
                         KoveRuntime.nav?.applyAudioGuidance()
                     },
+                    // The routing chips are applied on the `RoutingOptions` of
+                    // `setDestinations`, so a change recomputes the route that is being
+                    // guided (and is a no-op with no route on screen).
+                    onMoto = { on ->
+                        KoveState.motoRouting.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_MOTO, on).apply()
+                        KoveLog.add("map", "routing ${if (on) "moto (TWO_WHEELER)" else "coche (DRIVING)"}")
+                        startGuidance()
+                    },
+                    onNoHighways = { on ->
+                        KoveState.avoidHighways.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_NO_HIGHWAYS, on).apply()
+                        KoveLog.add("map", "autovías ${if (on) "evitadas" else "permitidas"}")
+                        startGuidance()
+                    },
+                    onNoTolls = { on ->
+                        KoveState.avoidTolls.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_NO_TOLL, on).apply()
+                        KoveLog.add("map", "peajes ${if (on) "evitados" else "permitidos"}")
+                        startGuidance()
+                    },
                     onNight = { on ->
                         KoveState.nightMode.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()

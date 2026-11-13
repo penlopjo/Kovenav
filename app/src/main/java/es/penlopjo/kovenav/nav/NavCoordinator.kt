@@ -249,7 +249,11 @@ class NavCoordinator(private val app: Application) {
         }
         val waypoints = destinations.mapNotNull { d ->
             try {
-                val b = Waypoint.Builder().setTitle(d.title)
+                // `setPreferSameSideOfRoad`: the SDK picks the stop on the side of the
+                // road the rider is approaching from. A Places pin usually sits on the
+                // opposite side of the road, and without this the route sends the bike
+                // to a U-turn (on a autovía that is the dangerous kind of turn).
+                val b = Waypoint.Builder().setTitle(d.title).setPreferSameSideOfRoad(true)
                 if (d.placeId != null) b.setPlaceIdString(d.placeId)
                 if (d.latLng != null) b.setLatLng(d.latLng.latitude, d.latLng.longitude)
                 b.build()
@@ -265,7 +269,25 @@ class NavCoordinator(private val app: Application) {
         KoveState.navRunning.value = true
         KoveState.navStatus.value = "Computing route…"
         applyAudioGuidance(nav)
-        val routingOptions = RoutingOptions().travelMode(RoutingOptions.TravelMode.DRIVING)
+        val twoWheeler = KoveState.motoRouting.value
+        val routingOptions = RoutingOptions()
+            // Two-wheeler routing for a Kove, car routing when the rider switches the
+            // Moto chip off. The choice is logged with the avoids, so a route that
+            // reads odd can be understood in the log afterwards.
+            .travelMode(if (twoWheeler) RoutingOptions.TravelMode.TWO_WHEELER else RoutingOptions.TravelMode.DRIVING)
+            .avoidHighways(KoveState.avoidHighways.value)
+            .avoidTolls(KoveState.avoidTolls.value)
+            .avoidFerries(true)
+            // The SDK reports the remaining distance at these thresholds, which is what
+            // Google Maps uses for the "5 km, then..." voice alerts and the HUD marks.
+            .targetDistancesMeters(listOf(5000, 2000, 500))
+            .locationTimeoutMs(3000)
+        KoveLog.add(
+            "nav",
+            "routing ${if (twoWheeler) "moto (TWO_WHEELER)" else "coche (DRIVING)"} " +
+                "autovías ${if (KoveState.avoidHighways.value) "evitadas" else "permitidas"} " +
+                "peajes ${if (KoveState.avoidTolls.value) "evitados" else "permitidos"}",
+        )
         val future = if (simulate) {
             nav.simulator.simulateLocationsAlongNewRoute(
                 waypoints,
