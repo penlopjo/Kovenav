@@ -126,9 +126,12 @@ class MainActivity : ComponentActivity() {
                     val next = KoveRuntime.route.value + p
                     KoveRuntime.route.value = next
                     RouteStore.save(this, next)
-                    // Coordinates are needed for the GPX export: the autocomplete gives
-                    // place ids, so FindPlace fills them in the background.
-                    KoveRuntime.search?.placeCoord(p.placeId)
+                    // Coordinates are needed for the map line, the TFT overlay and the
+                    // GPX export: the autocomplete gives place ids, so FindPlace fills
+                    // them in the background; when one lands, persist it.
+                    KoveRuntime.search?.placeCoord(p.placeId) { _, _ ->
+                        RouteStore.save(this, KoveRuntime.route.value)
+                    }
                 },
                 onRemoveFromRoute = { p ->
                     val next = KoveRuntime.route.value - p

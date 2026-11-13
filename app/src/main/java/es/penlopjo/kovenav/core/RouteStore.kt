@@ -45,14 +45,21 @@ object RouteStore {
         if (raw.isBlank()) return emptyList()
         return try {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map {
+            val list = (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
-                Prediction(
+                val p = Prediction(
                     placeId = o.optString("placeId"),
                     primary = o.optString("primary"),
                     secondary = o.optString("secondary"),
                 )
+                // Coordinates survive the MIUI process kill: FetchPlace caches them
+                // in the saved JSON, so the map and the GPX have them after a restart.
+                if (o.has("lat") && o.has("lng")) {
+                    _coords.value = _coords.value + (p.placeId to (o.getDouble("lat") to o.getDouble("lng")))
+                }
+                p
             }
+            list
         } catch (_: Exception) {
             KoveLog.add("route", "el almacenamiento de la ruta está corrupto: se ignora")
             emptyList()
@@ -62,12 +69,16 @@ object RouteStore {
     fun save(context: Context, route: List<Prediction>) {
         val arr = JSONArray()
         route.forEach { p ->
-            arr.put(
-                JSONObject()
-                    .put("placeId", p.placeId)
-                    .put("primary", p.primary)
-                    .put("secondary", p.secondary),
-            )
+            val o = JSONObject()
+                .put("placeId", p.placeId)
+                .put("primary", p.primary)
+                .put("secondary", p.secondary)
+            val c = _coords.value[p.placeId]
+            if (c != null) {
+                o.put("lat", c.first)
+                o.put("lng", c.second)
+            }
+            arr.put(o)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
