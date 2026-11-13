@@ -269,7 +269,24 @@ class NavCoordinator(private val app: Application) {
         KoveState.navRunning.value = true
         KoveState.navStatus.value = "Computing route…"
         applyAudioGuidance(nav)
-        val twoWheeler = KoveState.motoRouting.value
+        // The SDK's two-wheeler travel mode is a US feature: outside the US it answers
+        // `NO_ROUTE_FOUND` with no explanation, which is what this app gets in Spain.
+        // The moto mode is tried first (that is what the rider asked for), and on
+        // `NO_ROUTE_FOUND` the same waypoints are routed as a car, so a route appears
+        // on the map. The Moto chip flips off on its own, so the rider sees the mode
+        // that is actually in use.
+        computeRoute(nav, waypoints, simulate, speedKmh, KoveState.motoRouting.value, allowFallback = true)
+    }
+
+    /** One `setDestinations` (or simulator) attempt, with the requested travel mode. */
+    private fun computeRoute(
+        nav: Navigator,
+        waypoints: List<Waypoint>,
+        simulate: Boolean,
+        speedKmh: Float,
+        twoWheeler: Boolean,
+        allowFallback: Boolean,
+    ) {
         val routingOptions = RoutingOptions()
             // Two-wheeler routing for a Kove, car routing when the rider switches the
             // Moto chip off. The choice is logged with the avoids, so a route that
@@ -297,6 +314,10 @@ class NavCoordinator(private val app: Application) {
         } else {
             nav.setDestinations(waypoints, routingOptions)
         }
+        // `ListenableResultFuture` is a `java.util.concurrent.Future`, not a GMS `Task`,
+        // so the SDK's own refusals (`ApiIllegalStateException`, a place id it cannot
+        // read) never reach this callback: only the route status does. The status is
+        // logged verbatim, so "the route never appears" is readable in the log.
         future.setOnResultListener { status ->
             KoveLog.add("nav", "Route status: $status")
             if (status == Navigator.RouteStatus.OK) {
@@ -310,6 +331,13 @@ class NavCoordinator(private val app: Application) {
                 )
                 KoveState.navStatus.value = "Guiding · ${waypoints.size} stop(s)"
                 startTbtLoop()
+            } else if (status == Navigator.RouteStatus.NO_ROUTE_FOUND && twoWheeler && allowFallback) {
+                KoveLog.add(
+                    "nav",
+                    "el modo moto no da ruta (el SDK sólo lo soporta en EE. UU.): se reintenta como coche",
+                )
+                KoveState.motoRouting.value = false
+                computeRoute(nav, waypoints, simulate, speedKmh, false, allowFallback = false)
             } else {
                 KoveState.navStatus.value = "Route failed: $status"
                 KoveState.navRunning.value = false

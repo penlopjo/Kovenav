@@ -92,7 +92,17 @@ class MainActivity : ComponentActivity() {
         fetchLastLocation()
         // The route and the map style survive the MIUI process kill, which is what
         // happens to a background app on this phone.
-        KoveRuntime.route.value = RouteStore.load(this)
+        val restored = RouteStore.load(this)
+        KoveRuntime.route.value = restored
+        // The saved JSON only has coordinates for the waypoints FetchPlace answered
+        // before the kill. A waypoint without coordinates cannot be drawn: the map
+        // overlay and the GPX are keyed by them, so the phone map shows nothing. Every
+        // one missing is fetched again at startup and persisted when it lands.
+        restored.filter { !it.isManualPin() && RouteStore.coords.value[it.placeId] == null }.forEach { p ->
+            KoveRuntime.search?.placeCoord(p.placeId) { _, _ ->
+                RouteStore.save(this, KoveRuntime.route.value)
+            }
+        }
         KoveState.nightMode.value = prefs.getBoolean(KEY_NIGHT, false)
         KoveState.mapType.value = prefs.getInt(KEY_MAP_TYPE, GoogleMap.MAP_TYPE_NORMAL)
         // The traffic layer and the voice guidance survive a process kill: a ride is
