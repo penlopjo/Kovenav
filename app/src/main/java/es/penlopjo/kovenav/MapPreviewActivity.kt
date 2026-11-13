@@ -3,10 +3,17 @@ package es.penlopjo.kovenav
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -47,6 +54,9 @@ class MapPreviewActivity : ComponentActivity() {
     private var mapRef: GoogleMap? = null
     private var overlay: MapRouteOverlay? = null
     private val typeButtons = mutableListOf<Button>()
+    private var lastLoc: LatLng? = null
+    private var resultsList: LinearLayout? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,11 +73,21 @@ class MapPreviewActivity : ComponentActivity() {
         )
         setContentView(root)
 
-        // Map-type bar, Google Maps style: Mapa · Relieve · Foto · Mixto. The bar
-        // floats over the map at the top; the choice persists and the TFT follows.
+        // Top overlay: search box + map-type bar + results, Google Maps style. The
+        // search box autocompletes Places as the phone UI does, and tapping a result
+        // adds it to the route and centers the camera on it.
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.VERTICAL
+        top.setPadding(24, 32, 24, 0)
+
+        val searchBox = EditText(this)
+        searchBox.hint = "Buscar lugar… (se añade a la ruta)"
+        searchBox.setBackgroundColor(0xFFFFFFFF.toInt())
+        searchBox.setPadding(24, 24, 24, 24)
+        top.addView(searchBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
-        bar.setPadding(24, 32, 24, 0)
         TYPE_LABELS.forEach { (label, type) ->
             val b = Button(this)
             b.text = label
@@ -75,14 +95,48 @@ class MapPreviewActivity : ComponentActivity() {
             typeButtons.add(b)
             bar.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
+        top.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        resultsList = LinearLayout(this)
+        resultsList?.orientation = LinearLayout.VERTICAL
+        val resultsScroll = ScrollView(this)
+        resultsScroll.addView(
+            resultsList,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
+        val resultsHeight = (220 * resources.displayMetrics.density).toInt()
+        top.addView(resultsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, resultsHeight))
+
         root.addView(
-            bar,
+            top,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP,
             ),
         )
+
+        // Debounced autocomplete, same 350 ms rhythm as the phone panel.
+        var pending: Runnable? = null
+        searchBox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                pending?.let { uiHandler.removeCallbacks(it) }
+                val text = s?.toString().orEmpty()
+                val r = Runnable {
+                    if (text.isBlank()) {
+                        renderResults(emptyList())
+                    } else {
+                        KoveRuntime.search?.predictions(text, lastLoc) { preds ->
+                            uiHandler.post { renderResults(preds) }
+                        }
+                    }
+                }
+                pending = r
+                uiHandler.postDelayed(r, 350)
+            }
+        })
 
         view.getMapAsync { map ->
             mapRef = map
@@ -146,15 +200,21 @@ class MapPreviewActivity : ComponentActivity() {
         // the first fix arrives via the location-change listener.
         runCatching {
             val loc = map.myLocation
-            if (loc != null) centerOn(loc.latitude, loc.longitude, map)
+            if (loc != null) {
+                lastLoc = LatLng(loc.latitude, loc.longitude)
+                centerOn(loc.latitude, loc.longitude, map)
+            }
         }.onFailure { e ->
             KoveLog.add("map", "myLocation rechazado por el SDK: ${e.message}")
         }
         runCatching {
             map.setOnMyLocationChangeListener { loc ->
-                if (loc != null && !centered) {
-                    centered = true
-                    centerOn(loc.latitude, loc.longitude, map)
+                if (loc != null) {
+                    lastLoc = LatLng(loc.latitude, loc.longitude)
+                    if (!centered) {
+                        centered = true
+                        centerOn(loc.latitude, loc.longitude, map)
+                    }
                 }
             }
         }
@@ -242,6 +302,53 @@ class MapPreviewActivity : ComponentActivity() {
         overlay = null
         mapRef = null
         super.onDestroy()
+    }
+
+    /** A place picked on the map goes into the route (last = final destination),
+     *  exactly as the phone panel's «Añadir»; its coordinates arrive from Places
+     *  and the camera jumps to it. */
+    private fun addToRoute(p: Prediction) {
+        val next = KoveRuntime.route.value + p
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+        KoveRuntime.search?.placeCoord(p.placeId) { lat, lng ->
+            RouteStore.save(this, KoveRuntime.route.value)
+            runCatching {
+                mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 15f))
+            }
+        }
+        KoveLog.add("map", "waypoint añadido desde el mapa: ${p.primary}")
+    }
+
+    private fun renderResults(preds: List<Prediction>) {
+        val list = resultsList ?: return
+        list.removeAllViews()
+        if (preds.isEmpty()) {
+            val t = TextView(this)
+            t.text = "Sin coincidencias…"
+            t.setPadding(24, 16, 24, 16)
+            t.setTextColor(0xFFFFFFFF.toInt())
+            list.addView(t)
+            return
+        }
+        preds.forEach { p ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.setPadding(24, 16, 24, 16)
+            row.setBackgroundColor(0xFFFFFFFF.toInt())
+            val title = TextView(this)
+            title.text = "${p.primary}  · añadir"
+            title.textSize = 15f
+            title.setTextColor(0xFF202020.toInt())
+            val sub = TextView(this)
+            sub.text = p.secondary
+            sub.textSize = 12f
+            sub.setTextColor(0xFF606060.toInt())
+            row.addView(title)
+            row.addView(sub)
+            row.setOnClickListener { addToRoute(p) }
+            list.addView(row)
+        }
     }
 
     private companion object {
