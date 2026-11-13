@@ -53,6 +53,15 @@ class StepsDataService : Service() {
             }
             KoveRuntime.tbtSender?.invoke()
         }
+        // The 1 Hz feed is also the moment the SDK knows how much of the route has
+        // been driven: the gray line Google Maps leaves behind is read here, so the
+        // map keeps the trail of the ride without polling the navigator.
+        if (KoveState.navRunning.value) {
+            val traveled = KoveRuntime.nav?.traveledRoute().orEmpty()
+            if (traveled.size > 1 && traveled != KoveState.traveledRoute.value) {
+                KoveState.traveledRoute.value = traveled
+            }
+        }
         return START_STICKY
     }
 

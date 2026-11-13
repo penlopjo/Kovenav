@@ -22,6 +22,8 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.ui.theme.RouteBlue
 import es.penlopjo.kovenav.ui.theme.RouteCasingDark
 import es.penlopjo.kovenav.ui.theme.RouteCasingLight
+import es.penlopjo.kovenav.ui.theme.TrailGrayDark
+import es.penlopjo.kovenav.ui.theme.TrailGrayLight
 
 /**
  * Draws the planned route: a line through the waypoints, one pin per stop, and the
@@ -46,6 +48,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
 
     private var line: Polyline? = null
     private var casing: Polyline? = null
+    private var traveled: Polyline? = null
     private val markers = mutableListOf<Marker>()
 
     /** [points] are ordered `(lat, lng)` pairs, [names] the stop labels. */
@@ -152,6 +155,19 @@ class MapRouteOverlay(private val map: GoogleMap) {
         null
     }
 
+    /**
+     * The trail the rider has already driven, in Google gray. The SDK paints the
+     * remaining route in blue; it does not paint what has been driven, so the map
+     * forgets the ride behind the rider. This is the gray line Google Maps keeps.
+     */
+    fun paintTraveled(pts: List<LatLng>) {
+        traveled?.remove()
+        traveled = null
+        if (pts.size < 2) return
+        val gray = (if (KoveState.nightMode.value) TrailGrayDark else TrailGrayLight).toArgb()
+        traveled = addPolyline(pts, TRAVELED_WIDTH, gray, TRAVELED_Z, JointType.ROUND, RoundCap(), RoundCap())
+    }
+
     /** The casing colour follows the map style: white on the light map, gray at night. */
     private fun casingColor(): Int =
         (if (KoveState.nightMode.value) RouteCasingDark else RouteCasingLight).toArgb()
@@ -195,6 +211,8 @@ class MapRouteOverlay(private val map: GoogleMap) {
         line = null
         casing?.remove()
         casing = null
+        traveled?.remove()
+        traveled = null
         markers.forEach { it.remove() }
         markers.clear()
     }
@@ -212,6 +230,9 @@ class MapRouteOverlay(private val map: GoogleMap) {
         const val CASING_WIDTH = 22
         const val ROUTE_Z = 2f
         const val CASING_Z = 1f
+        /** The gray trail sits under the route line. */
+        const val TRAVELED_Z = 0f
+        const val TRAVELED_WIDTH = 8
         const val ROUTE_COLOR = 0x4285F4
         const val GOOGLE_GREEN = 0x34A853
         const val GOOGLE_RED = 0xEA4335

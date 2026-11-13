@@ -203,6 +203,11 @@ class TftActivity : ComponentActivity() {
                 if (running) overlay?.releaseForGuidance() else drawRoute()
             }
         }
+        // The gray trail already driven, from the 1 Hz feed: the same Google Maps
+        // look as the phone, on the panel.
+        lifecycleScope.launch {
+            KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) }
+        }
     }
 
     /** Waypoints with known coordinates, in order, as line + markers. */

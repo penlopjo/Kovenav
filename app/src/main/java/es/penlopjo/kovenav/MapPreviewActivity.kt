@@ -23,6 +23,7 @@ import com.google.android.gms.maps.model.FollowMyLocationOptions
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
+import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -69,6 +70,21 @@ class MapPreviewActivity : ComponentActivity() {
     private var overlay: MapRouteOverlay? = null
     private var lastLoc: LatLng? = null
     private var centered = false
+    private var snappedLogged = false
+
+    /**
+     * The position the Navigation SDK reports **on the road** (the blue dot Google
+     * Maps uses). It replaces the raw GPS as the map's own position: the search bias
+     * and the recenter button use it, so a rider in a side street gets results and
+     * recentering from the road they are on, not from a GPS point inside a building.
+     */
+    private val snappedListener = RoadSnappedLocationProvider.LocationListener { loc ->
+        lastLoc = LatLng(loc.latitude, loc.longitude)
+        if (!snappedLogged) {
+            snappedLogged = true
+            KoveLog.add("map", "punto pegado a la carretera: %.5f, %.5f".format(loc.latitude, loc.longitude))
+        }
+    }
 
     /** The mic in the search pill: the dictated phrase goes to [KoveState.voiceSearch]. */
     private val voiceLauncher = registerForActivityResult(
@@ -93,6 +109,19 @@ class MapPreviewActivity : ComponentActivity() {
         val nv = NavigationView(this)
         navView = nv
         navStep("onCreate") { nv.onCreate(null) }
+        // The Google Maps driving UI, drawn by the SDK in the SDK's own layout: the
+        // turn card, ETA, trip progress, speedometer, speed limit, recenter button and
+        // the traffic cards/prompts. They are positioned by the SDK, so the Compose
+        // overlays never fight them for the same spot.
+        navStep("navUi") { nv.setNavigationUiEnabled(true) }
+        navStep("header") { nv.setHeaderEnabled(true) }
+        navStep("etaCard") { nv.setEtaCardEnabled(true) }
+        navStep("tripProgress") { nv.setTripProgressBarEnabled(true) }
+        navStep("speedometer") { nv.setSpeedometerEnabled(true) }
+        navStep("speedLimit") { nv.setSpeedLimitIconEnabled(true) }
+        navStep("recenter") { nv.setRecenterButtonEnabled(true) }
+        navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
+        navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
 
         setContent {
             KoveNavTheme {
@@ -122,7 +151,6 @@ class MapPreviewActivity : ComponentActivity() {
                     },
                     onStartNav = { startGuidance() },
                     onStopNav = { KoveRuntime.nav?.stopNavigation() },
-                    onRecenter = { recenter() },
                     onOverview = { overview() },
                     onMapType = { t -> applyMapType(t) },
                     onTraffic = { on ->
@@ -170,6 +198,7 @@ class MapPreviewActivity : ComponentActivity() {
 
         enableMyLocation(map)
 
+        wireSnapped()
         overlay = MapRouteOverlay(map)
         wireLongPress(map)
         drawRoute()
@@ -185,6 +214,10 @@ class MapPreviewActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             KoveState.trafficEnabled.collectLatest { on -> runCatching { map.isTrafficEnabled = on } }
+        }
+        // The gray trail the rider has driven, from the 1 Hz feed.
+        lifecycleScope.launch {
+            KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) }
         }
         lifecycleScope.launch {
             KoveState.nightMode.collectLatest { on ->
@@ -252,6 +285,18 @@ class MapPreviewActivity : ComponentActivity() {
         }
     }
 
+    /** Subscribes to the SDK's road-snapped position (guarded, the SDK throws without a navigator). */
+    private fun wireSnapped() {
+        val provider = KoveRuntime.nav?.roadSnapped
+        if (provider == null) {
+            KoveLog.add("map", "sin proveedor road-snapped: el preview usa el GPS raw")
+            return
+        }
+        runCatching { provider.addLocationListener(snappedListener) }
+            .onSuccess { KoveLog.add("map", "el preview escucha la posición pegada a la carretera") }
+            .onFailure { e -> KoveLog.add("map", "addLocationListener(road-snapped) rechazado: ${e.message}") }
+    }
+
     /** `Seguir ruta` from the route card: the SDK paints the route over the roads. */
     private fun startGuidance() {
         val route = KoveRuntime.route.value
@@ -268,18 +313,6 @@ class MapPreviewActivity : ComponentActivity() {
             speedKmh = 60f,
         )
         KoveLog.add("map", "guiando ${route.size} waypoint(s) desde el preview")
-    }
-
-    /** The rider's recenter: the Google Maps bottom-right button. */
-    private fun recenter() {
-        val loc = lastLoc ?: runCatching { mapRef?.myLocation }.getOrNull()?.let {
-            LatLng(it.latitude, it.longitude)
-        }
-        if (loc == null) {
-            KoveLog.add("map", "recentrar sin fijación de posición")
-            return
-        }
-        runCatching { mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(loc, 16f)) }
     }
 
     /** `Ver ruta`: frame the whole route when planning, the SDK overview when guiding. */
@@ -430,6 +463,11 @@ class MapPreviewActivity : ComponentActivity() {
 
     override fun onDestroy() {
         navStep("onDestroy") { navView?.onDestroy() }
+        // The listener belongs to the SDK's own provider: leaving it subscribed keeps
+        // a dead activity in the location callbacks.
+        runCatching {
+            KoveRuntime.nav?.roadSnapped?.removeLocationListener(snappedListener)
+        }
         navView = null
         mapRef = null
         overlay = null

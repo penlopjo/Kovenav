@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,10 +59,12 @@ import com.google.android.gms.maps.GoogleMap
  *  ometer while guiding);
  * - a white rounded **search pill** with a mic, the **quick chips** row of bike stops,
  *   and the autocomplete results as white cards with distance + category;
- * - the **layer chips** (Mapa / Relieve / Foto / Mixto + Tráfico) at the bottom-left
- *   and the **recenter** button at the bottom-right, where Google Maps puts them;
- * - the route card when planning (waypoints, Seguir ruta), and the turn card when
- *   guiding, with the SDK's own arrow bitmap.
+ * - the **layer chips** (Mapa / Relieve / Foto / Mixto + Tráfico) at the bottom-left;
+ * - the route card when planning (waypoints, Seguir ruta) and, while guiding, a slim
+ *   bar with the arrival numbers and the stop button. The **turn card, ETA card, trip
+ *   progress, speedometer, speed limit, recenter button and the traffic cards are the
+ *   SDK's own** (Google Maps' real cards, in the SDK's layout), so this overlay never
+ *   duplicates them.
  *
  * The pill, chips and results **disappear while guiding**: during navigation Google
  * Maps shows the map and the SDK's cards, not a search box. That also keeps this
@@ -75,12 +78,11 @@ fun PhoneMapScreen(
     map: @Composable () -> Unit,
     onSearch: (String, Boolean, (List<Prediction>) -> Unit) -> Unit,
     onPick: (Prediction) -> Unit,
-    onDetail: (Prediction, (String) -> Unit) -> Unit,
+    onDetail: (Prediction, (PlaceCard) -> Unit) -> Unit,
     onRemove: (Prediction) -> Unit,
     onClearRoute: () -> Unit,
     onStartNav: () -> Unit,
     onStopNav: () -> Unit,
-    onRecenter: () -> Unit,
     onOverview: () -> Unit,
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
@@ -98,8 +100,8 @@ fun PhoneMapScreen(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
     var chipQuery by remember { mutableStateOf("") }
-    /** Place cards fetched per result (rating · address · open/closed), by place id. */
-    var details by remember { mutableStateOf(mapOf<String, String>()) }
+    /** Place cards fetched per result (rating · address · status · photo), by place id. */
+    var details by remember { mutableStateOf(mapOf<String, PlaceCard>()) }
 
     // The dictated phrase from the mic: it lands in the pill (one-shot channel, the
     // same one the phone panel uses, cleared here so it does not re-fire).
@@ -167,7 +169,7 @@ fun PhoneMapScreen(
                                 onPick,
                                 // The place card is fetched on an explicit press: FetchPlace
                                 // is billable, so it never runs on the whole autocomplete list.
-                                { onDetail(p) { s -> details = details + (p.placeId to s) } },
+                                { onDetail(p) { card -> details = details + (p.placeId to card) } },
                             )
                         }
                     }
@@ -202,21 +204,8 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ recenter (bottom-right)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(12.dp)
-                .size(44.dp)
-                .background(if (night) PillDark else PillLight, CircleShape)
-                .border(1.dp, if (night) SubtleDark else SubtleLight, CircleShape)
-                .clickable(onClick = onRecenter),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("◎", fontSize = 20.sp, color = if (night) SubtleDark else GoogleBlue)
-        }
-
-        // ------------------------------------------------ bottom card
+        // ------------------------------------------------ stop bar (guiding): the SDK
+        // draws the turn card and the recenter button, so this bar only stops.
         if (navRunning) {
             Box(
                 modifier = Modifier
@@ -224,7 +213,7 @@ fun PhoneMapScreen(
                     .fillMaxWidth()
                     .padding(12.dp),
             ) {
-                TurnCard(tbt, navStatus, night, onStopNav)
+                StopBar(tbt, navStatus, night, onStopNav)
             }
         } else {
             Box(
@@ -306,111 +295,115 @@ private fun MapChip(label: String, selected: Boolean, night: Boolean, onClick: (
 private fun ResultRow(
     p: Prediction,
     night: Boolean,
-    detail: String?,
+    card: PlaceCard?,
     onPick: (Prediction) -> Unit,
     onShowDetail: () -> Unit,
 ) {
     val distance = p.distanceLabel()
     val category = p.categoryLabel()
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (night) PillDark else PillLight, RoundedCornerShape(14.dp))
             .clickable { onPick(p) }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (distance.isNotEmpty()) {
-                Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
-            }
-            // The Google Maps place card data: rating + address + open/closed, fetched
-            // on an explicit press (billable), never on the autocomplete list.
-            Text(
-                "★",
-                fontSize = 14.sp,
-                color = GoogleBlue,
-                modifier = Modifier
-                    .clickable(onClick = onShowDetail)
-                    .padding(horizontal = 6.dp),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                p.secondary,
-                fontSize = 12.sp,
-                color = if (night) SubtleDark else SubtleLight,
-                modifier = Modifier.weight(1f),
-            )
-            if (category.isNotEmpty()) {
-                Text(category, fontSize = 12.sp, color = GoogleBlue)
+        // The place's own photo (FetchPhoto), in the square Google Maps puts at the
+        // left of each result row.
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(GoogleBlueSoft, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val photo = card?.photo
+            if (photo != null) {
+                Image(
+                    bitmap = photo.asImageBitmap(),
+                    contentDescription = "Foto de ${p.primary}",
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+            } else {
+                Text("📍", fontSize = 20.sp)
             }
         }
-        if (detail != null) {
-            Text(detail, fontSize = 11.sp, color = GoogleBlue, maxLines = 2)
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (distance.isNotEmpty()) {
+                    Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    p.secondary,
+                    fontSize = 12.sp,
+                    color = if (night) SubtleDark else SubtleLight,
+                    modifier = Modifier.weight(1f),
+                )
+                if (category.isNotEmpty()) {
+                    Text(category, fontSize = 12.sp, color = GoogleBlue)
+                }
+            }
+            if (card != null) {
+                Text(
+                    "${card.rating} · ${card.address} · ${card.status}",
+                    fontSize = 11.sp,
+                    color = GoogleBlue,
+                    maxLines = 2,
+                )
+            }
         }
+        Text(
+            "★",
+            fontSize = 14.sp,
+            color = GoogleBlue,
+            modifier = Modifier
+                .clickable(onClick = onShowDetail)
+                .padding(horizontal = 6.dp),
+        )
     }
 }
 
 /**
- * The Google Maps turn card: the SDK's own arrow, the road, the distance to the turn
- * and the arrival numbers. It replaces the plain text strip of the phone panel.
+ * The slim bar under the SDK's cards while guiding: the arrival numbers and the stop
+ * button. The turn card, the ETA card and the recenter button come from the SDK, so
+ * this bar never repeats them (two turn cards stacked read as a bug).
  */
 @Composable
-private fun TurnCard(tbt: es.penlopjo.kovenav.core.TbtInfo, status: String, night: Boolean, onStop: () -> Unit) {
-    Box(
+private fun StopBar(tbt: es.penlopjo.kovenav.core.TbtInfo, status: String, night: Boolean, onStop: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TurnIcon(tbt.maneuverIcon, night)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    (if (tbt.distanceToStepMeters >= 0) "${tbt.distanceToStepMeters} m · " else "") +
-                        tbt.road.ifEmpty { tbt.guidanceText.ifEmpty { "Navegando" } },
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${(tbt.remainingMeters / 1000f)} km · ${(tbt.remainingSeconds / 60)} min · $status",
-                    fontSize = 12.sp,
-                    color = if (night) SubtleDark else SubtleLight,
-                )
-            }
-            Text(
-                "Parar",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = GoogleBlue,
-                modifier = Modifier
-                    .background(if (night) PillDark else GoogleBlueSoft, RoundedCornerShape(16.dp))
-                    .clickable(onClick = onStop)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TurnIcon(icon: Bitmap?, night: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .background(GoogleBlueSoft, RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon != null) {
-            Image(
-                bitmap = icon.asImageBitmap(),
-                contentDescription = "Maniobra",
-                modifier = Modifier.size(44.dp),
-            )
-        } else {
-            Text("→", fontSize = 26.sp, color = GoogleBlue)
-        }
+        Text(
+            "%.1f km · %d min · $status".format(
+                tbt.remainingMeters / 1000f,
+                tbt.remainingSeconds / 60,
+            ),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "Parar",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = GoogleBlue,
+            modifier = Modifier
+                .background(if (night) PillDark else GoogleBlueSoft, RoundedCornerShape(16.dp))
+                .clickable(onClick = onStop)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 

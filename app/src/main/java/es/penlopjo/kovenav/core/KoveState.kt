@@ -12,6 +12,7 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.ui.Prediction
 import android.graphics.Bitmap
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -94,6 +95,14 @@ object KoveState {
     /** The Google Maps traffic layer: what a motorcyclist checks before a ride
      *  (works, closures). The phone shows it; the TFT panel follows the same Flow. */
     val trafficEnabled = MutableStateFlow(false)
+
+    /**
+     * The route the rider has **already driven**, as a list of points, from the SDK's
+     * `Navigator.getTraveledRoute()` on the 1 Hz steps feed. Google Maps leaves it as
+     * a gray line behind the blue route; without it the map forgets where the rider
+     * came from, which is what happens in this app today.
+     */
+    val traveledRoute = MutableStateFlow<List<LatLng>>(emptyList())
 
     /** Mirroring starts by itself when the phone joins the bike hotspot. */
     val autoMirror = MutableStateFlow(false)

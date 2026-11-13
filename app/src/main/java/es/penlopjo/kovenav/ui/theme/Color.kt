@@ -37,6 +37,10 @@ val OnSurfaceDark = Color(0xFFE8EAED)
 val SubtleLight = Color(0xFF5F6368)
 val SubtleDark = Color(0xFFBDC1C6)
 
+/** The gray Google Maps leaves for the road already driven (light map / night map). */
+val TrailGrayLight = Color(0xFFBDC1C6)
+val TrailGrayDark = Color(0xFF5F6368)
+
 /** Kept for the legacy dynamic-colour fallback on pre-Android 12 phones. */
 val Purple80 = Color(0xFFD0BCFF)
 val PurpleGrey80 = Color(0xFFCCC2DC)

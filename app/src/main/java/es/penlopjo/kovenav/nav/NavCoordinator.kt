@@ -52,6 +52,20 @@ class NavCoordinator(private val app: Application) {
     }
 
     @Volatile private var navigator: Navigator? = null
+
+    /**
+     * The road-snapped location source: once the SDK has a route, the position it
+     * reports sits **on the road** (the blue dot of Google Maps, not the raw GPS in a
+     * parking or a tree-shaded street). It is what keeps the camera glued to the road
+     * at speed, and what the phone map uses as its own position.
+     */
+    val roadSnapped = runCatching { NavigationApi.getRoadSnappedLocationProvider(app) }
+        .onFailure { e -> KoveLog.add("nav", "proveedor road-snapped rechazado: ${e.message}") }
+        .getOrNull()
+
+    /** The points the rider has already driven (Google Maps' gray line). */
+    fun traveledRoute(): List<LatLng> =
+        runCatching { navigator?.traveledRoute.orEmpty() }.getOrDefault(emptyList())
     private val navigatorRequested = AtomicBoolean(false)
     /** Blocks that need a Navigator (the map's blue dot + follow camera). */
     private val readyCallbacks = mutableListOf<() -> Unit>()
@@ -255,8 +269,17 @@ class NavCoordinator(private val app: Application) {
         KoveState.navStatus.value = "Stopped"
         KoveState.tbt.value = TbtInfo()
         tbtRunning.set(false)
-        navigator?.stopGuidance()
-        navigator?.clearDestinations()
+        // Each SDK call is guarded: the SDK throws ApiIllegalStateException from its
+        // own state machine, and a crash on the bike means no log and a dead app.
+        runCatching { navigator?.stopGuidance() }
+            .onFailure { e -> KoveLog.add("nav", "stopGuidance rechazado: ${e.message}") }
+        runCatching { navigator?.clearDestinations() }
+            .onFailure { e -> KoveLog.add("nav", "clearDestinations rechazado: ${e.message}") }
+        // The snapped position has to be released: a stale route keeps the snapped
+        // point glued to the road of the trip that just ended.
+        runCatching { roadSnapped?.resetFreeNav() }
+            .onFailure { e -> KoveLog.add("nav", "resetFreeNav rechazado: ${e.message}") }
+        KoveState.traveledRoute.value = emptyList()
         KoveLog.add("nav", "Navigation stopped")
     }
 

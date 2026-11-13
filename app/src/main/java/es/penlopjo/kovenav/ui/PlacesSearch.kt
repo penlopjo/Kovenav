@@ -1,11 +1,13 @@
 package es.penlopjo.kovenav.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompleteSessionToken
 import com.google.android.libraries.places.api.model.kotlin.circularBounds
 import com.google.android.libraries.places.api.net.kotlin.findAutocompletePredictionsRequest
+import com.google.android.libraries.places.api.net.kotlin.fetchPhotoRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.model.TypeFilter
@@ -85,6 +87,19 @@ private val CATEGORY_LABELS = mapOf(
     "route" to "Carretera",
     "premise" to "Dirección",
     "establishment" to "Lugar",
+)
+
+/**
+ * The Google Maps place card data, fetched on an explicit press on a result: rating,
+ * address, open/closed, and the place's own photo (the SDK returns the bitmap, so no
+ * image library is needed). Place Details **and** Place Photo are billable, so this
+ * never runs on the whole autocomplete list, only on the result the rider pressed.
+ */
+data class PlaceCard(
+    val rating: String = "sin valoración",
+    val address: String = "",
+    val status: String = "",
+    val photo: Bitmap? = null,
 )
 
 /**
@@ -172,10 +187,11 @@ class PlacesSearch(context: Context) {
 
     /**
      * One `FetchPlace` with the fields the Google Maps place card shows (rating,
-     * formatted address, open/closed). Billable, so it is called on an explicit tap
-     * on a result, never on the autocomplete list.
+     * formatted address, open/closed, photo metadata), then one `FetchPhoto` for the
+     * first photo. Billable, so it is called on an explicit tap on a result, never on
+     * the autocomplete list.
      */
-    fun placeDetail(placeId: String, onDetail: (String) -> Unit) {
+    fun placeDetail(placeId: String, onCard: (PlaceCard) -> Unit) {
         if (placeId.isBlank()) return
         val request = FetchPlaceRequest.newInstance(
             placeId,
@@ -185,14 +201,29 @@ class PlacesSearch(context: Context) {
                 Place.Field.ADDRESS,
                 Place.Field.RATING,
                 Place.Field.BUSINESS_STATUS,
+                Place.Field.PHOTO_METADATAS,
             ),
         )
         client.fetchPlace(request)
             .addOnSuccessListener { response ->
                 val p = response.place
-                val rating = p.rating?.let { "%.1f ★".format(it) } ?: "sin valoración"
-                val status = p.businessStatus?.name?.lowercase() ?: ""
-                onDetail("$rating · ${p.address ?: ""} · $status")
+                val card = PlaceCard(
+                    rating = p.rating?.let { "%.1f ★".format(it) } ?: "sin valoración",
+                    address = p.address ?: "",
+                    status = p.businessStatus?.name?.lowercase() ?: "",
+                )
+                val meta = p.photoMetadatas?.firstOrNull()
+                if (meta == null) {
+                    onCard(card)
+                    return@addOnSuccessListener
+                }
+                // 400 px wide: the row thumbnail of Google Maps, not the full photo.
+                client.fetchPhoto(fetchPhotoRequest(meta) { setMaxWidth(400) })
+                    .addOnSuccessListener { resp -> onCard(card.copy(photo = resp.bitmap)) }
+                    .addOnFailureListener { e ->
+                        KoveLog.add("places", "FetchPhoto falló '$placeId': ${e.message}")
+                        onCard(card)
+                    }
             }
             .addOnFailureListener { e ->
                 KoveLog.add("places", "FetchPlace detalles falló '$placeId': ${e.message}")
