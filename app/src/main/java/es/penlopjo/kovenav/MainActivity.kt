@@ -1,0 +1,304 @@
+package es.penlopjo.kovenav
+
+import android.Manifest
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.speech.RecognizerIntent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.preference.PreferenceManager
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.maps.model.LatLng
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.kove.BleBonds
+import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.GpxKml
+import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.ui.PhoneUi
+import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.wifi.WifiProbe
+
+/**
+ * Phone UI: find the bike hotspot, search destinations, build the route, start /
+ * stop mirroring to the Kove TFT and watch the link status. The heavy work lives in
+ * [es.penlopjo.kovenav.mirror.MirrorService] and the Navigation SDK controller;
+ * this activity only drives them.
+ */
+class MainActivity : ComponentActivity() {
+
+    private lateinit var prefs: SharedPreferences
+    private var lastLocation: LatLng? = null
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        grants.forEach { (perm, granted) ->
+            KoveLog.add("perm", "$perm ${if (granted) "granted" else "DENIED"}")
+        }
+        refreshPerms()
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) fetchLastLocation()
+    }
+
+    /** Dictated destination: the system voice UI returns the phrase, which the phone
+     *  UI picks up through KoveState.voiceSearch (one-shot channel). */
+    private val voiceLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val q = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!q.isNullOrBlank()) {
+            KoveState.voiceSearch.value = q
+            KoveLog.add("voz", "dictado: $q")
+        }
+    }
+
+    /** The rider grants "display over other apps" in the system page; re-check on return. */
+    private val overlayLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { _ ->
+        val ok = Settings.canDrawOverlays(this)
+        KoveState.overlayGranted.value = ok
+        KoveLog.add("perm", "overlay ${if (ok) "granted" else "DENIED"}")
+    }
+
+    /** Importing a touring route: the picker returns a content uri (GPX / KML). */
+    private val importLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val next = GpxKml.importToRoute(this, uri, KoveRuntime.route.value)
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        requestPermissions()
+        fetchLastLocation()
+        // The route and the map style survive the MIUI process kill, which is what
+        // happens to a background app on this phone.
+        KoveRuntime.route.value = RouteStore.load(this)
+        KoveState.nightMode.value = prefs.getBoolean(KEY_NIGHT, false)
+        WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
+        // The notification's "Compartir registro" action lands here.
+        if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
+
+        setContent {
+            PhoneUi(
+                savedMac = prefs.getString(KEY_MAC, "").orEmpty(),
+                savedSsid = prefs.getString(KEY_SSID, "").orEmpty(),
+                onLocateWifi = { WifiProbe.refresh(this) },
+                onOpenWifiSettings = { WifiProbe.openWifiSettings(this) },
+                onUseNetwork = { ssid ->
+                    prefs.edit().putString(KEY_SSID, ssid).apply()
+                    KoveLog.add("wifi", "SSID guardado: $ssid")
+                },
+                onJoinNetwork = { ssid -> WifiProbe.suggestJoin(this, ssid) },
+                onScanBle = { BleBonds.refresh(this) },
+                onRequestOverlay = {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    )
+                    overlayLauncher.launch(intent)
+                },
+                onUseBondedMac = { mac ->
+                    prefs.edit().putString(KEY_MAC, mac).apply()
+                    KoveLog.add("ble", "MAC guardado: $mac")
+                },
+                onShareLog = { KoveLog.share(this) },
+                onClearLog = { KoveLog.clear() },
+                onSearch = { query, result ->
+                    KoveRuntime.search?.predictions(query, lastLocation, result)
+                },
+                onAddToRoute = { p ->
+                    val next = KoveRuntime.route.value + p
+                    KoveRuntime.route.value = next
+                    RouteStore.save(this, next)
+                    // Coordinates are needed for the GPX export: the autocomplete gives
+                    // place ids, so FindPlace fills them in the background.
+                    KoveRuntime.search?.placeCoord(p.placeId)
+                },
+                onRemoveFromRoute = { p ->
+                    val next = KoveRuntime.route.value - p
+                    KoveRuntime.route.value = next
+                    RouteStore.save(this, next)
+                },
+                onClearRoute = {
+                    KoveRuntime.route.value = emptyList()
+                    RouteStore.save(this, emptyList())
+                },
+                onExportGpx = {
+                    val file = RouteStore.exportGpx(this, KoveRuntime.route.value)
+                    if (file != null) KoveLog.shareFile(this, file, "application/gpx+xml", "ruta KoveNav")
+                },
+                onImportRoute = {
+                    importLauncher.launch(
+                        arrayOf(
+                            "application/gpx+xml",
+                            "application/vnd.google-earth.kml+xml",
+                            "text/xml",
+                            "text/plain",
+                        ),
+                    )
+                },
+                // Special access pages the rider grants once (media reader, caller reader).
+                onOpenAccessibility = {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    } catch (e: Exception) {
+                        KoveLog.add("perm", "abrir ajustes de accesibilidad falló: ${e.message}")
+                    }
+                },
+                onOpenNotificationAccess = {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    } catch (e: Exception) {
+                        KoveLog.add("perm", "abrir acceso a notificaciones falló: ${e.message}")
+                    }
+                },
+                onShowMap = { startActivity(Intent(this, MapPreviewActivity::class.java)) },
+                onStartNav = { simulate, speed ->
+                    KoveRuntime.nav?.navigate(
+                        KoveRuntime.route.value.map {
+                            NavDestination(title = it.primary, placeId = it.placeId)
+                        },
+                        simulate,
+                        speed,
+                    )
+                },
+                onStopNav = { KoveRuntime.nav?.stopNavigation() },
+                onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
+                onStartMirror = { mac, ssid ->
+                    prefs.edit().putString(KEY_MAC, mac).putString(KEY_SSID, ssid).apply()
+                    KoveRuntime.startMirror(this, mac.trim(), ssid.trim())
+                },
+                onStopMirror = { KoveRuntime.stopMirror(this) },
+                onToggleNight = {
+                    val on = !KoveState.nightMode.value
+                    KoveState.nightMode.value = on
+                    prefs.edit().putBoolean(KEY_NIGHT, on).apply()
+                    KoveLog.add("TFT", "estilo de mapa ${if (on) "nocturno" else "diurno"}")
+                },
+                onToggleAuto = {
+                    val on = !WifiProbe.isAutoMirror()
+                    WifiProbe.setAutoMirror(on)
+                    prefs.edit().putBoolean(KEY_AUTO, on).apply()
+                },
+                onVoiceSearch = {
+                    try {
+                        voiceLauncher.launch(
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(
+                                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                )
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES"),
+                        )
+                    } catch (e: Exception) {
+                        KoveLog.add("voz", "el teléfono no tiene reconocimiento de voz: ${e.message}")
+                    }
+                },
+                onPerms = { perms -> grantMissing(perms) },
+            )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        KoveState.overlayGranted.value = Settings.canDrawOverlays(this)
+        refreshPerms()
+        WifiProbe.start(this)
+        BleBonds.refresh(this)
+    }
+
+    override fun onStop() {
+        WifiProbe.stop(this)
+        super.onStop()
+    }
+
+    private fun fetchLastLocation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        LocationServices.getFusedLocationProviderClient(this)
+            .lastLocation
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    lastLocation = LatLng(loc.latitude, loc.longitude)
+                    KoveLog.add("loc", "Last location ${loc.latitude} ${loc.longitude}")
+                }
+            }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
+    }
+
+    private fun requestPermissions() {
+        val wanted = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            wanted += Manifest.permission.POST_NOTIFICATIONS
+            wanted += Manifest.permission.NEARBY_WIFI_DEVICES
+        }
+        grantMissing(wanted)
+    }
+
+    /** Settings screen rows call this with the permission list of each row. */
+    private fun grantMissing(perms: List<String>) {
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        refreshPerms()
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+    }
+
+    /** Snapshot of the runtime permissions the settings screen shows. */
+    private fun refreshPerms() {
+        KoveState.permsLoc.value = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+        KoveState.permsBle.value =
+            isGranted(Manifest.permission.BLUETOOTH_CONNECT) && isGranted(Manifest.permission.BLUETOOTH_SCAN)
+        KoveState.permsNotif.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            isGranted(Manifest.permission.POST_NOTIFICATIONS) &&
+                isGranted(Manifest.permission.NEARBY_WIFI_DEVICES)
+        } else {
+            true
+        }
+    }
+
+    private fun isGranted(perm: String) =
+        ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+
+    companion object {
+        const val KEY_MAC = "ble_mac"
+        const val KEY_SSID = "hotspot_ssid"
+        const val KEY_NIGHT = "night_style"
+        const val KEY_AUTO = "auto_mirror"
+    }
+}

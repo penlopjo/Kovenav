@@ -1,0 +1,156 @@
+package es.penlopjo.kovenav.core
+
+import android.content.Context
+import android.content.Intent
+import android.net.Network
+import es.penlopjo.kovenav.kove.BleClient
+import es.penlopjo.kovenav.kove.KoveTcpServer
+import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.mirror.PresentationEncoder
+import es.penlopjo.kovenav.nav.NavCoordinator
+import es.penlopjo.kovenav.ui.PlacesSearch
+import es.penlopjo.kovenav.ui.Prediction
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Snapshot of the next turn instructions coming from the Navigation SDK. */
+data class TbtInfo(
+    val maneuver: Int = -1,
+    val road: String = "",
+    val distanceToStepMeters: Int = -1,
+    val remainingMeters: Int = -1,
+    val remainingSeconds: Int = -1,
+    val totalMeters: Int = -1,
+    val guidanceText: String = "",
+)
+
+/** Bike data the Kove dashboard reports over BLE (`msg_id` 10 items). */
+data class BikeInfo(
+    val tripCurrent: Int = -1,
+    val tripMax: Int = -1,
+    val tripAvg: Int = -1,
+    val odometer: Int = -1,
+    val trip: Int = -1,
+    val tirePressure: Int = -1,
+    val remainingOil: Int = -1,
+    val endurance: Int = -1,
+    val version: String = "",
+    val wifiFeature: Int = -1,
+)
+
+/** Live status of the app: BLE, TCP ports, mirroring, navigation. */
+object KoveState {
+    val bleConnected = MutableStateFlow(false)
+    val controlConnected = MutableStateFlow(false)
+    val videoConnected = MutableStateFlow(false)
+    val heartbeatConnected = MutableStateFlow(false)
+    val mirroring = MutableStateFlow(false)
+    val serviceRunning = MutableStateFlow(false)
+    val navRunning = MutableStateFlow(false)
+
+    val wifiIp = MutableStateFlow("0.0.0.0")
+    val gateway = MutableStateFlow("0.0.0.0")
+    val ssid = MutableStateFlow("?")
+    val bleMac = MutableStateFlow("")
+
+    /** "Display over other apps": the TFT panel is an overlay window on its display. */
+    val overlayGranted = MutableStateFlow(false)
+
+    val bytesSent = MutableStateFlow(0L)
+    val frames = MutableStateFlow(0L)
+    val tbt = MutableStateFlow(TbtInfo())
+
+    /** Panel state, shown in the phone UI so the rider can diagnose in the field:
+     *  which virtual display exists, and whether the map window is on it. */
+    val tftDisplayId = MutableStateFlow(-1)
+    val tftWindow = MutableStateFlow("sin ventana")
+
+    /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
+     *  to tune the maneuver mapping on the bike. */
+    val stepsKeys = MutableStateFlow<List<String>>(emptyList())
+
+    /** Navigation SDK route status messages surfaced to the UI. */
+    val navStatus = MutableStateFlow("idle")
+
+    /** Bike telemetry reported by the TFT dashboard over BLE. */
+    val bike = MutableStateFlow(BikeInfo())
+
+    /** Night map style on the TFT panel: the Kove screen faces the sun, so the rider
+     *  picks it, not the app. */
+    val nightMode = MutableStateFlow(false)
+
+    /** Mirroring starts by itself when the phone joins the bike hotspot. */
+    val autoMirror = MutableStateFlow(false)
+
+    /** Last handlebar key the TFT reported, shown in the phone UI. */
+    val handlebarKey = MutableStateFlow("")
+
+    /** Accessibility service connected: the media-session reader for the Kove dash. */
+    val accessibilityGranted = MutableStateFlow(false)
+
+    /** Notification access granted: the incoming-call reader for the Kove dash. */
+    val notificationAccessGranted = MutableStateFlow(false)
+
+    /** Permission states for the settings screen (refreshed by MainActivity). */
+    val permsLoc = MutableStateFlow(false)
+    val permsBle = MutableStateFlow(false)
+    val permsNotif = MutableStateFlow(false)
+
+    /** A dictated phrase set by MainActivity's voice launcher: the search box picks
+     *  it up and clears it (one-shot channel, no binding). */
+    val voiceSearch = MutableStateFlow<String?>(null)
+
+    /** Music title the dash is showing, and the last incoming caller. */
+    val mediaTitle = MutableStateFlow("")
+    val incomingCall = MutableStateFlow("")
+
+}
+
+/**
+ * Singletons shared by the service, the activities and the UI. Keeping them in one
+ * object lets the phone UI talk to the running service without binding.
+ */
+object KoveRuntime {
+    var ble: BleClient? = null
+    var tcp: KoveTcpServer? = null
+    var display: PresentationEncoder? = null
+    var nav: NavCoordinator? = null
+    var search: PlacesSearch? = null
+    var wifiNetwork: Network? = null
+
+    /** The virtual display the Kove TFT shows, shared so TftActivity can put a
+     *  Presentation on it. */
+    var tftDisplay: android.view.Display? = null
+
+    /** The live map panel, so the handlebar keys can act on the camera. */
+    var panel: es.penlopjo.kovenav.mirror.TftWindow? = null
+
+    /** Redraw + frame the planned route on the panel (handlebar ESC). */
+    var frameRoute: (() -> Unit)? = null
+
+    /** Destinations picked from the autocomplete, in order (last = final). */
+    val route = MutableStateFlow<List<Prediction>>(emptyList())
+
+    /** Sent to the mirror service when a TBT update must be pushed to the TFT. */
+    var tbtSender: (() -> Unit)? = null
+
+    fun startMirror(context: Context, bleMac: String, ssid: String) {
+        context.startForegroundService(
+            Intent(context, MirrorService::class.java).apply {
+                action = MirrorService.ACTION_START
+                putExtra(MirrorService.EXTRA_BLE_MAC, bleMac)
+                putExtra(MirrorService.EXTRA_SSID, ssid)
+            },
+        )
+    }
+
+    fun stopMirror(context: Context) {
+        context.startService(
+            Intent(context, MirrorService::class.java).apply { action = MirrorService.ACTION_STOP },
+        )
+    }
+
+    fun requestSyncFrame() {
+        display?.requestSyncFrame()
+    }
+}

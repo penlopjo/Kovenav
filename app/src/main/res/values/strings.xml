@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">KoveNav</string>
+    <string name="accessibility_desc">KoveNav lee el título de la música que suena en el teléfono para mostrarlo en la pantalla de la Kove 800X. No toca la interfaz ni envía datos.</string>
+</resources>

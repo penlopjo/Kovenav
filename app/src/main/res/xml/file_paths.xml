@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ficheros que FileProvider comparte: solo la carpeta de logs de la app. -->
+<paths>
+    <external-files-path
+        name="kovenav_logs"
+        path="logs/" />
+    <external-files-path
+        name="kovenav_routes"
+        path="routes/" />
+</paths>

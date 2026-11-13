@@ -1,0 +1,385 @@
+package es.penlopjo.kovenav.kove
+
+import android.net.Network
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * TCP servers that the Kove TFT connects to. All sockets are bound to the phone IP
+ * of the bike hotspot, otherwise Android routes them through mobile data (which has
+ * no route to the TFT).
+ *
+ *  - 17818 control: framed JSON + binary handshake, TBT HUD, echoes TFT heartbeats
+ *  - 15456 video: 69 byte header + H.264 NAL stream + 2 s heartbeat
+ *  - 15457 heartbeat: 6 byte keep-alive every 450 ms
+ */
+class KoveTcpServer(
+    private val hostIp: String,
+    private val wifiNetwork: Network?,
+    private val width: Int,
+    private val height: Int,
+    private val videoEnabled: Boolean = true,
+    private val onVideoConnected: (OutputStream) -> Unit,
+    private val onVideoDisconnected: () -> Unit,
+    private val onControlJson: (String) -> Unit = { },
+) {
+    private val running = AtomicBoolean(false)
+    private val videoConnected = AtomicBoolean(false)
+    private val controlConnected = AtomicBoolean(false)
+    private val handshakeDone = AtomicBoolean(false)
+    val bytesSent = AtomicLong(0)
+
+    private var videoSocket: Socket? = null
+    private var controlSocket: Socket? = null
+    private var heartbeatSocket: Socket? = null
+    private var videoOut: OutputStream? = null
+    private var controlOut: OutputStream? = null
+    private val videoLock = Any()
+
+    private val threads = mutableListOf<Thread>()
+
+    fun start() {
+        if (running.getAndSet(true)) return
+        if (videoEnabled) {
+            spawn("kove-video-server") { runServer(KoveProtocol.PORT_VIDEO, ::acceptVideo) }
+        }
+        spawn("kove-control-server") { runServer(KoveProtocol.PORT_CONTROL, ::acceptControl) }
+        spawn("kove-heartbeat-server") { runServer(KoveProtocol.PORT_HEARTBEAT, ::acceptHeartbeat) }
+    }
+
+    fun stop() {
+        running.set(false)
+        videoConnected.set(false)
+        controlConnected.set(false)
+        handshakeDone.set(false)
+        threads.forEach { it.interrupt() }
+        threads.clear()
+        closeQuietly(videoSocket); closeQuietly(heartbeatSocket)
+        synchronized(videoLock) { videoOut = null }
+        controlOut = null
+        KoveLog.add("TCP: all servers closed")
+    }
+
+    fun isVideoConnected(): Boolean = videoConnected.get()
+
+    /** H.264 NAL stream to the TFT (port 15456). */
+    fun writeVideo(data: ByteArray): Boolean {
+        synchronized(videoLock) {
+            val os = videoOut ?: return false
+            try {
+                os.write(data)
+                os.flush()
+                bytesSent.addAndGet(data.size.toLong())
+                KoveState.bytesSent.value = bytesSent.get()
+                return true
+            } catch (e: IOException) {
+                KoveLog.add("TCP: video write failed: ${e.message}")
+                videoConnected.set(false)
+                closeQuietly(videoSocket)
+                return false
+            }
+        }
+    }
+
+    /** Framed JSON on the control port (TBT HUD, media, flags). */
+    fun sendControlJson(json: org.json.JSONObject) {
+        val os = controlOut ?: return
+        try {
+            os.write(KoveProtocol.frameJson(json))
+            os.flush()
+        } catch (e: Exception) {
+            KoveLog.add("TCP: control write failed: ${e.message}")
+            controlConnected.set(false)
+        }
+    }
+
+    private fun spawn(name: String, body: () -> Unit): Thread =
+        Thread(body, name).also { it.isDaemon = true; threads.add(it); it.start() }
+
+    private fun acceptSocket(server: ServerSocket): Socket? = try {
+        server.soTimeout = ACCEPT_TIMEOUT_MS
+        val socket = server.accept()
+        bindClient(socket)
+        socket
+    } catch (e: SocketTimeoutException) {
+        null
+    }
+
+    private fun runServer(port: Int, handler: (Socket) -> Unit) {
+        val server = try {
+            createBoundServerSocket(port)
+        } catch (e: IOException) {
+            KoveLog.add("TCP: cannot bind port $port: ${e.message}")
+            return
+        }
+        KoveLog.add("TCP: listening on $hostIp:$port")
+        while (running.get()) {
+            try {
+                val socket = acceptSocket(server)
+                if (socket == null) continue
+                handler(socket)
+            } catch (e: IOException) {
+                if (!running.get()) break
+                try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
+            }
+        }
+        closeQuietly(server)
+    }
+
+    private fun createBoundServerSocket(port: Int): ServerSocket {
+        val server = ServerSocket()
+        server.reuseAddress = true
+        server.bind(InetSocketAddress(hostIp, port))
+        return server
+    }
+
+    private fun bindClient(socket: Socket) {
+        val net = wifiNetwork ?: return
+        try {
+            net.bindSocket(socket)
+        } catch (_: Throwable) {
+            // Binding the accepted socket is best effort; the server socket is
+            // already bound to the hotspot IP.
+        }
+    }
+
+    // ─── Video (15456) ──────────────────────────────────────────────
+
+    private fun acceptVideo(socket: Socket) {
+        val os = socket.getOutputStream()
+        synchronized(videoLock) { videoOut = os }
+        videoConnected.set(true)
+        KoveState.videoConnected.value = true
+        KoveLog.add("TCP: TFT video connected from ${socket.inetAddress?.hostAddress}")
+
+        os.write(KoveProtocol.videoSizeHeader(width, height))
+        os.flush()
+
+        spawn("kove-video-reader") { readVideo(socket) }
+        spawn("kove-video-heartbeat") {
+            while (running.get() && videoConnected.get()) {
+                Thread.sleep(2000)
+                writeVideo(KoveProtocol.HEARTBEAT_PACKET)
+            }
+        }
+
+        onVideoConnected(os)
+
+        while (running.get() && videoConnected.get()) {
+            Thread.sleep(200)
+        }
+        synchronized(videoLock) { videoOut = null }
+        videoConnected.set(false)
+        KoveState.videoConnected.value = false
+        closeQuietly(socket)
+        KoveLog.add("TCP: TFT video disconnected")
+        onVideoDisconnected()
+    }
+
+    private fun readVideo(socket: Socket) {
+        val input = try { socket.getInputStream() } catch (_: Exception) { return }
+        val buffer = ByteArray(8192)
+        while (running.get() && videoConnected.get()) {
+            val n = try { input.read(buffer) } catch (_: Exception) { -1 }
+            if (n == -1) break
+        }
+    }
+
+    // ─── Control (17818) ────────────────────────────────────────────
+
+    private fun acceptControl(socket: Socket) {
+        val os = socket.getOutputStream()
+        controlOut = os
+        controlConnected.set(true)
+        KoveState.controlConnected.value = true
+        KoveLog.add("TCP: TFT control connected from ${socket.inetAddress?.hostAddress}")
+
+        // The phone is the server, so the handshake starts with the TUC query.
+        sendFrame(os, KoveProtocol.tucGet())
+
+        spawn("kove-control-reader") { readControl(socket, os) }
+        spawn("kove-control-heartbeat") {
+            while (running.get() && controlConnected.get()) {
+                Thread.sleep(450)
+                try {
+                    os.write(KoveProtocol.HEARTBEAT_PACKET)
+                    os.flush()
+                } catch (_: Exception) {
+                    controlConnected.set(false)
+                }
+            }
+        }
+        while (running.get() && controlConnected.get()) Thread.sleep(200)
+
+        controlOut = null
+        KoveState.controlConnected.value = false
+        closeQuietly(socket)
+        KoveLog.add("TCP: TFT control disconnected")
+    }
+
+    private fun readControl(socket: Socket, os: OutputStream) {
+        val input: InputStream = try { socket.getInputStream() } catch (_: Exception) { return }
+        val readBuf = ByteArray(4096)
+        val buffer = ByteArrayOutputStream()
+
+        while (running.get() && controlConnected.get()) {
+            val n = try { input.read(readBuf) } catch (e: Exception) { -1 }
+            if (n == -1) break
+            buffer.write(readBuf, 0, n)
+            drainControl(buffer, os)
+        }
+    }
+
+    /** Deframing loop: heartbeat echo, framed JSON, raw JSON, resync on garbage. */
+    private fun drainControl(buffer: ByteArrayOutputStream, os: OutputStream) {
+        while (buffer.size() > 0) {
+            val bytes = buffer.toByteArray()
+
+            if (bytes.size >= 6 && bytes.startsWith(KoveProtocol.HEARTBEAT_PACKET)) {
+                // The TFT (2026 models) pings on the control port and expects the
+                // exact same bytes back, otherwise it refuses to open video.
+                try {
+                    os.write(KoveProtocol.HEARTBEAT_PACKET)
+                    os.flush()
+                } catch (_: Exception) {
+                    controlConnected.set(false)
+                    return
+                }
+                reset(buffer, bytes, 6)
+                completeHandshake(os)
+                continue
+            }
+
+            if (bytes.size >= 2 && bytes[0] == KoveProtocol.FRAME_HEAD_HIGH &&
+                bytes[1] == KoveProtocol.FRAME_HEAD_LOW
+            ) {
+                if (bytes.size < 6) return // wait for the length header
+                val len = ((bytes[2].toInt() and 0xFF) shl 24) or
+                    ((bytes[3].toInt() and 0xFF) shl 16) or
+                    ((bytes[4].toInt() and 0xFF) shl 8) or
+                    (bytes[5].toInt() and 0xFF)
+                if (len < 0 || len > 65536) {
+                    KoveLog.add("TCP: bad control frame length $len, resyncing")
+                    reset(buffer, bytes, 2)
+                    continue
+                }
+                val frameLen = 2 + 4 + len + 1
+                if (bytes.size < frameLen) return
+                val payload = String(bytes, 6, len, Charsets.UTF_8)
+                KoveLog.add("TCP <- control: ${payload.take(120)}")
+                onControlJson(payload)
+                reset(buffer, bytes, frameLen)
+                completeHandshake(os)
+                continue
+            }
+
+            if (bytes[0] == '{'.code.toByte()) {
+                var depth = 0
+                var end = -1
+                for (i in bytes.indices) {
+                    when (bytes[i]) {
+                        '{'.code.toByte() -> depth++
+                        '}'.code.toByte() -> {
+                            depth--
+                            if (depth == 0) { end = i; break }
+                        }
+                    }
+                }
+                if (end == -1) return
+                val payload = String(bytes, 0, end + 1, Charsets.UTF_8)
+                KoveLog.add("TCP <- control: ${payload.take(120)}")
+                onControlJson(payload)
+                reset(buffer, bytes, end + 1)
+                completeHandshake(os)
+                continue
+            }
+
+            // Unrecognised byte: skip forward to the next known header.
+            val sync = (1 until bytes.size).firstOrNull {
+                bytes[it] == KoveProtocol.FRAME_HEAD_HIGH ||
+                    bytes[it] == KoveProtocol.HEARTBEAT_PACKET[0] ||
+                    bytes[it] == '{'.code.toByte()
+            }
+            if (sync == null) {
+                buffer.reset()
+                return
+            }
+            reset(buffer, bytes, sync)
+        }
+    }
+
+    private fun reset(buffer: ByteArrayOutputStream, bytes: ByteArray, consumed: Int) {
+        buffer.reset()
+        if (bytes.size > consumed) buffer.write(bytes, consumed, bytes.size - consumed)
+    }
+
+    /** Binary handshake, sent once the TFT is talking to us. */
+    private fun completeHandshake(os: OutputStream) {
+        if (handshakeDone.getAndSet(true)) return
+        try {
+            os.write(KoveProtocol.pingPacket())
+            os.write(KoveProtocol.startMirroringPacket())
+            os.write(KoveProtocol.emailPacket("kovenav@localhost"))
+            os.write(KoveProtocol.packet(0x01, 0x0E, 0x00, 0x00, 0x00, 0x00))
+            os.write(KoveProtocol.packet(0x01, 0x11, 0x00, 0x00, 0x00, 0x00))
+            os.flush()
+            sendFrame(os, KoveProtocol.insideNavi(2))
+            sendFrame(os, KoveProtocol.insideNavi(1))
+            KoveLog.add("TCP: control handshake done")
+            KoveState.mirroring.value = true
+        } catch (e: Exception) {
+            KoveLog.add("TCP: handshake failed: ${e.message}")
+        }
+    }
+
+    private fun sendFrame(os: OutputStream, json: org.json.JSONObject) {
+        try {
+            os.write(KoveProtocol.frameJson(json))
+            os.flush()
+        } catch (e: Exception) {
+            KoveLog.add("TCP: frame write failed: ${e.message}")
+        }
+    }
+
+    private fun acceptHeartbeat(socket: Socket) {
+        KoveState.heartbeatConnected.value = true
+        KoveLog.add("TCP: TFT heartbeat port connected")
+        val os = try { socket.getOutputStream() } catch (_: Exception) { return }
+        while (running.get()) {
+            try {
+                os.write(KoveProtocol.HEARTBEAT_PACKET)
+                os.flush()
+                Thread.sleep(HEARTBEAT_MS)
+            } catch (e: Exception) {
+                break
+            }
+        }
+        KoveState.heartbeatConnected.value = false
+        closeQuietly(socket)
+    }
+
+    private fun closeQuietly(socket: java.io.Closeable?) {
+        try { socket?.close() } catch (_: Exception) {}
+    }
+
+    companion object {
+        private const val ACCEPT_TIMEOUT_MS = 5000
+        private const val HEARTBEAT_MS = 450L
+    }
+}
+
+private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
+    if (size < prefix.size) return false
+    for (i in prefix.indices) if (this[i] != prefix[i]) return false
+    return true
+}

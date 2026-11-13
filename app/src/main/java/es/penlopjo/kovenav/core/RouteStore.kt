@@ -1,0 +1,131 @@
+package es.penlopjo.kovenav.core
+
+import android.content.Context
+import es.penlopjo.kovenav.ui.Prediction
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The route (waypoints in order, last = final destination) is stored in the app's own
+ * private preferences as JSON, so a rider can build the route in the morning and the
+ * phone process being killed by MIUI does not lose it.
+ *
+ * A GPX track is written on request to the app's external folder
+ * (`Android/data/es.penlopjo.kovenav/files/routes/`), so the route can be opened in
+ * a touring app or kept as a record of the ride. Coordinates come from
+ * [RouteStore.coords] (filled by a Places `FindPlace` per waypoint).
+ */
+object RouteStore {
+
+    private const val PREFS = "kovenav_route"
+    private const val KEY_WAYPOINTS = "waypoints"
+
+    /**
+     * Waypoint coordinates keyed by place id, filled by Places `FetchPlace`. It is a
+     * Flow because the coordinates arrive one by one after the route is built: the map
+     * overlay redraws when a new one lands.
+     */
+    private val _coords = MutableStateFlow<Map<String, Pair<Double, Double>>>(emptyMap())
+    val coords: StateFlow<Map<String, Pair<Double, Double>>> = _coords
+
+    /** Ordered waypoint coordinates, for the map overlay and the GPX track. */
+    fun pointsOf(route: List<Prediction>): List<Pair<Double, Double>> =
+        route.mapNotNull { _coords.value[it.placeId] }
+
+    fun load(context: Context): List<Prediction> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_WAYPOINTS, "")
+            .orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Prediction(
+                    placeId = o.optString("placeId"),
+                    primary = o.optString("primary"),
+                    secondary = o.optString("secondary"),
+                )
+            }
+        } catch (_: Exception) {
+            KoveLog.add("route", "el almacenamiento de la ruta está corrupto: se ignora")
+            emptyList()
+        }
+    }
+
+    fun save(context: Context, route: List<Prediction>) {
+        val arr = JSONArray()
+        route.forEach { p ->
+            arr.put(
+                JSONObject()
+                    .put("placeId", p.placeId)
+                    .put("primary", p.primary)
+                    .put("secondary", p.secondary),
+            )
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WAYPOINTS, arr.toString())
+            .apply()
+        KoveLog.add("route", "${route.size} waypoint(s) guardados")
+    }
+
+    /** Called when a Places `FetchPlace` returns a location for one waypoint. */
+    fun rememberCoord(placeId: String, lat: Double, lng: Double) {
+        _coords.value = _coords.value + (placeId to (lat to lng))
+    }
+
+    /**
+     * Writes the route as a GPX track (waypoints + the segment names). Only the
+     * waypoints whose coordinates are known are written: a route built from the
+     * autocomplete has place ids, not coordinates, until `FetchPlace` runs.
+     */
+    fun exportGpx(context: Context, route: List<Prediction>): File? {
+        val pts = route.mapNotNull { p -> _coords.value[p.placeId]?.let { p to it }}
+        if (pts.isEmpty()) {
+            KoveLog.add("route", "sin coordenadas: la ruta sólo tiene nombres de lugar")
+            return null
+        }
+        val dir = File(context.getExternalFilesDir(null), "routes")
+        if (!dir.exists()) dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+        val file = File(dir, "kovenav-$stamp.gpx")
+        val body = buildString {
+            appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+            appendLine("""<gpx version="1.1" creator="KoveNav" xmlns="http://www.topografix.com/GPX/1/1">""")
+            appendLine("""<metadata><name>KoveNav route</name><time">${
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).format(Date())
+            }</time></metadata>""")
+            pts.forEach { (p, c) ->
+                appendLine(
+                    """<wpt lat="${c.first}" lon="${c.second}"><name>${
+                        p.primary.escapeXml()
+                    }</name></wpt>""",
+                )
+            }
+            appendLine("""<trk><name>KoveNav</name><trkseg>""")
+            pts.forEach { (p, c) ->
+                appendLine("""<trkpt lat="${c.first}" lon="${c.second}"><name>${p.primary.escapeXml()}</name></trkpt>""")
+            }
+            appendLine("""</trkseg></trk>""")
+            appendLine("""</gpx>""")
+        }
+        return try {
+            file.writeText(body)
+            KoveLog.add("route", "GPX escrito: ${file.absolutePath} (${pts.size} puntos)")
+            file
+        } catch (e: Exception) {
+            KoveLog.add("route", "escribir GPX falló: ${e.message}")
+            null
+        }
+    }
+
+    private fun String.escapeXml(): String =
+        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
