@@ -80,6 +80,9 @@ fun PhoneUi(
     onAddToRoute: (Prediction) -> Unit,
     onRemoveFromRoute: (Prediction) -> Unit,
     onClearRoute: () -> Unit,
+    onMoveUp: (Prediction) -> Unit,
+    onMoveDown: (Prediction) -> Unit,
+    onInvertRoute: () -> Unit,
     onStartNav: (Boolean, Float) -> Unit,
     onStopNav: () -> Unit,
     onAcceptTerms: () -> Unit,
@@ -260,6 +263,44 @@ fun PhoneUi(
                 }
                 if (query.isNotBlank() && predictions.isEmpty()) {
                     Text("Sin coincidencias…", fontSize = 12.sp)
+                }
+
+                // Waypoints added from the predictions, in order (last = final
+                // destination): sortable with arrows, invertible, and one press
+                // away from following the route.
+                Title("Waypoints añadidos")
+                if (route.isEmpty()) {
+                    Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = 12.sp)
+                }
+                route.forEachIndexed { i, p ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${i + 1}. ${p.primary}",
+                            modifier = Modifier.weight(1f),
+                            fontSize = 13.sp,
+                        )
+                        OutlinedButton(onClick = { onMoveUp(p) }, enabled = i > 0) { Text("↑") }
+                        OutlinedButton(onClick = { onMoveDown(p) }, enabled = i < route.lastIndex) { Text("↓") }
+                        OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("✕") }
+                    }
+                }
+                Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
+                Button(
+                    onClick = { onStartNav(false, speed) },
+                    enabled = route.isNotEmpty() && !navRunning,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Seguir ruta") }
+                OutlinedButton(
+                    onClick = onInvertRoute,
+                    enabled = route.size > 1,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Invertir orden (invierte el rumbo de la lista)") }
+                if (navRunning) {
+                    Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
                 }
             }
 

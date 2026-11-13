@@ -139,6 +139,33 @@ class MainActivity : ComponentActivity() {
                     KoveRuntime.route.value = emptyList()
                     RouteStore.save(this, emptyList())
                 },
+                onMoveUp = { p ->
+                    val r = KoveRuntime.route.value
+                    val i = r.indexOf(p)
+                    if (i > 0) {
+                        val next = r.toMutableList()
+                        next.removeAt(i)
+                        next.add(i - 1, p)
+                        KoveRuntime.route.value = next
+                        RouteStore.save(this, next)
+                    }
+                },
+                onMoveDown = { p ->
+                    val r = KoveRuntime.route.value
+                    val i = r.indexOf(p)
+                    if (i in 0 until r.lastIndex) {
+                        val next = r.toMutableList()
+                        next.removeAt(i)
+                        next.add(i + 1, p)
+                        KoveRuntime.route.value = next
+                        RouteStore.save(this, next)
+                    }
+                },
+                onInvertRoute = {
+                    val next = KoveRuntime.route.value.reversed()
+                    KoveRuntime.route.value = next
+                    RouteStore.save(this, next)
+                },
                 onExportGpx = {
                     val file = RouteStore.exportGpx(this, KoveRuntime.route.value)
                     if (file != null) KoveLog.shareFile(this, file, "application/gpx+xml", "ruta KoveNav")
