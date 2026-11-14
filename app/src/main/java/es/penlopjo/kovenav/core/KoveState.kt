@@ -214,8 +214,8 @@ object KoveRuntime {
     var search: PlacesSearch? = null
     var wifiNetwork: Network? = null
 
-    /** The virtual display the Kove TFT shows, shared so TftActivity can put a
-     *  Presentation on it. */
+    /** The virtual display the Kove TFT shows, shared so the mirroring service can put
+     *  the map window on it (see `MirrorService.openPanel`). */
     var tftDisplay: android.view.Display? = null
 
     /** The live map panel, so the handlebar keys can act on the camera. */

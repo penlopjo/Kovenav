@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  *
  * The Kove HUD paints its own strips over the video (the turn arrow occupies
  * `TFT_HEIGHT / 8` = 128 px at the top, the bike data `TFT_HEIGHT / 4` = 256 px at the
- * bottom, see `TftActivity`), so the overlay is padded **inside** the strip the rider can
+ * bottom, see `TftWindow.configureMap`), so the overlay is padded **inside** the strip the rider can
  * see, the same geometry the panel camera is padded with.
  *
  * **Physical test required**: the paddings and the text sizes are read against the real

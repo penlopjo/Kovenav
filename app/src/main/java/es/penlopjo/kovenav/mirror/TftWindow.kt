@@ -69,8 +69,10 @@ import kotlinx.coroutines.launch
  * `bytes=0KB`: a virtual display with no window renders nothing, so the encoder had
  * nothing to stream and the TFT stayed black. An overlay window only needs the process,
  * so the service creates it, drives the NavView transitions and closes it when mirroring
- * stops. The shell activity is a status strip that forwards its lifecycle and never
- * closes the panel.
+ * stops. There is **no shell Activity**: launching one when the phone joined the hotspot
+ * threw a blank page on the phone screen at every connection (the rider saw it instead of
+ * the map UI they were using), and the SDK transitions do not need one — `show()` +
+ * `start()` + `resume()` from the service are enough.
  */
 class TftWindow(
     base: Context,
@@ -114,7 +116,7 @@ class TftWindow(
     private val windowManager =
         windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
-    /** The display this panel targets, for the shell to detect a new mirroring
+    /** The display this panel targets, for the service to detect a new mirroring
      *  session (each session creates a new virtual display id). */
     val displayId: Int = display.displayId
 
@@ -125,7 +127,7 @@ class TftWindow(
     /**
      * NavigationView lifecycle mirrors the host Activity's: `onCreate` → `onStart` →
      * `onResume` → `onPause` → `onStop` → `onDestroy`, each transition exactly once.
-     * `show()` only creates it; the shell activity then drives the rest, so a second
+     * `show()` only creates it; the service then drives the rest, so a second
      * `onResume` (the SDK throws `ApiIllegalStateException: NavView.onResume was
      * already called`) is impossible.
      */
@@ -166,7 +168,7 @@ class TftWindow(
         navStep("onCreate") { navigationView.onCreate(null) }
         configureUi()
         // The panel is the live map the handlebar keys act on, and the route the phone
-        // plans is drawn on it: both are set here, so they survive the shell activity.
+        // plans is drawn on it: both are set here, so they live as long as mirroring.
         KoveRuntime.panel = this
         KoveRuntime.frameRoute = { drawRoute() }
         // onMapReady runs on the main looper: an exception there kills the process
@@ -378,14 +380,16 @@ class TftWindow(
         }
     }
 
-    /** Activity onStart: the panel becomes visible. */
+    /** NavView `onStart`: the panel becomes visible. The mirroring service drives it
+     *  (`MirrorService.openPanel`), there is no Activity to forward it. */
     fun start() {
         if (!created || closed || started) return
         started = true
         navStep("onStart") { navigationView.onStart() }
     }
 
-    /** Activity onResume: navigation callbacks run. */
+    /** NavView `onResume`: navigation callbacks run, the map paints (the encoder only
+     *  streams content that is being rendered). */
     fun resume() {
         if (!created || closed) return
         if (!started) {
@@ -397,14 +401,14 @@ class TftWindow(
         navStep("onResume") { navigationView.onResume() }
     }
 
-    /** Activity onPause: stop drawing and guidance updates. */
+    /** NavView `onPause`: stop drawing and guidance updates. */
     fun pause() {
         if (!created || closed || !resumed) return
         resumed = false
         navStep("onPause") { navigationView.onPause() }
     }
 
-    /** Activity onStop: the panel is hidden. */
+    /** NavView `onStop`: the panel is hidden. */
     fun stop() {
         if (!created || closed) return
         if (resumed) pause()

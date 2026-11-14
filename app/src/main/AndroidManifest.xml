@@ -87,16 +87,6 @@
             android:exported="false"
             android:theme="@style/Theme.KoveNav" />
 
-        <!-- Navigation UI that is launched on the virtual display mirroring the TFT -->
-        <activity
-            android:name=".TftActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity=".tft"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|layoutDirection|uiMode|screenLayout|density" />
-
         <!-- Orchestrates BLE + TCP servers + VirtualDisplay -->
         <service
             android:name=".mirror.MirrorService"

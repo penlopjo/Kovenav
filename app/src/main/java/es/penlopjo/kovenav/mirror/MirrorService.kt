@@ -10,7 +10,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import es.penlopjo.kovenav.MainActivity
-import es.penlopjo.kovenav.TftActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -67,7 +66,7 @@ class MirrorService : Service() {
      * The scope the TFT panel collectors run in. It belongs to the **service**, not to
      * the shell activity: the field log showed the overlay text, the route line and the
      * camera dying the moment the rider touched the phone UI, because every collector
-     * lived in `TftActivity.lifecycleScope` and the system destroyed that shell seconds
+     * lived in the shell's `lifecycleScope` and the system destroyed that shell seconds
      * after it went to the background.
      */
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -164,12 +163,15 @@ class MirrorService : Service() {
             openServersNow(ip, network)
         }
 
-        // The panel is a window on that display, hosted by this shell activity, which
-        // forwards the NavView lifecycle transitions (see [TftActivity]).
+        // No activity is launched at connect: the field log showed what the shell did
+        // to the rider. `TftActivity` was launched as the TFT shell, so joining the
+        // hotspot threw a blank page on the phone screen, and the panel window died with
+        // it when the system trimmed the shell. The service owns the window and drives
+        // the NavView transitions itself (see [TftWindow]), so the phone stays on the
+        // UI the rider was using.
         if (!Settings.canDrawOverlays(this)) {
             KoveLog.add("svc", "falta el permiso de superposición: la TFT no tendrá ventana")
         }
-        TftDisplayLauncher.launch(this, TftActivity::class.java)
 
         KoveState.mirroring.value = true
         scheduleFieldCheck()
@@ -378,15 +380,14 @@ class MirrorService : Service() {
         KoveRuntime.tbtSender = null
         starting = false
         ipWaits = 0
-        // The panel is closed here, the service that owns it. The shell activity is
-        // destroyed by the system whenever it goes to the background, and no longer
-        // takes the TFT window with it (see [TftActivity]).
+        // The panel is closed here, the service that owns it. There is no shell
+        // activity: the field log showed it as a blank page on the phone screen when
+        // the phone joined the hotspot, and it took the TFT window down with it when
+        // the system trimmed it (the «Desconectar» used to finish it through an intent,
+        // a background activity launch that showed the shell on the phone).
         KoveRuntime.panel?.close()
         KoveRuntime.panel = null
         KoveRuntime.frameRoute = null
-        // The shell closes itself by watching `serviceRunning` (see TftActivity).
-        // Launching an activity from here pulled the TFT shell to the front on every
-        // «Desconectar»: the phone jumped to the map screen with no rider action.
         ble?.disconnect()
         ble = null
         KoveRuntime.ble = null
