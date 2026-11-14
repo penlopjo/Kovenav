@@ -4,6 +4,8 @@ import android.Manifest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
@@ -776,17 +779,27 @@ private fun StatusCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The five link chips must never share one line: a plain Row gives each
+            // chip the width that is left, and the last one («Mirror») was squeezed to
+            // five dp, so its letters went down the screen one by one. FlowRow puts
+            // three on the first line and the rest below, each chip with the width it
+            // needs, and `maxLines = 1` makes any overflow an ellipsis, not a column.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                maxItemsInEachRow = 3,
+            ) {
                 Chip("BLE", ble)
                 Chip("Control", control)
                 Chip("Vídeo", video)
                 Chip("HB", heartbeat)
                 Chip("Mirror", mirroring)
+                Chip("Servicio", running)
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "IP ${ip} · gateway ${gateway} · ${bytes / 1024} KB · frames ${frames} · " +
-                    "servicio ${if (running) "activo" else "parado"}",
+                "IP ${ip} · gateway ${gateway} · ${bytes / 1024} KB · frames ${frames}",
                 fontSize = 12.sp,
             )
             Text(
@@ -826,6 +839,8 @@ private fun Chip(label: String, on: Boolean) {
         Text(
             "$label ${if (on) "✓" else "—"}",
             fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
     }
