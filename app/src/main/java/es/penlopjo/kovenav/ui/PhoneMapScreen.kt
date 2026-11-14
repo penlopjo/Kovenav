@@ -146,6 +146,9 @@ fun PhoneMapScreen(
     onNight: (Boolean) -> Unit,
     /** The camera mirror switch of the layers panel (see [CameraMirror]). */
     onMirrorCam: (Boolean) -> Unit,
+    /** The UI mirror switch: the planning UI is drawn on the Kove panel window too (see
+     *  [TftMirrorScreen]). */
+    onTftUi: (Boolean) -> Unit,
     onVoice: () -> Unit,
     onNorth: () -> Unit,
     onZoomIn: () -> Unit,
@@ -171,6 +174,8 @@ fun PhoneMapScreen(
     val cameraOwner by CameraMirror.owner.collectAsState()
     val cameraLine =
         if (cameraOwner == CameraMirror.OWNER_PHONE) "la cámara la manda el móvil" else "la cámara la manda la TFT"
+    // The UI mirror switch (see [TftMirrorScreen]).
+    val tftUi by KoveState.tftUiMirror.collectAsState()
     val roadPois by KoveRuntime.roadPois.collectAsState()
     val poiCats by KoveRuntime.roadPoiCats.collectAsState()
     // The radars of the corridor (OSM census), the radar watch switch, the radar ahead,
@@ -189,11 +194,16 @@ fun PhoneMapScreen(
     val barTotal = RouteProgress.totalKm(coords, route)
     val barKm = pos?.let { RouteProgress.kmAt(barPts, it.latitude, it.longitude) }
 
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
-    var chipQuery by remember { mutableStateOf("") }
-    /** The layers panel and the quick POI chips are switched by the left column. */
-    var layersOpen by remember { mutableStateOf(false) }
+    // The pill state is shared state, not local `remember`: the TFT mirror window draws
+    // the same pill, the same results and the same cards from the same source (see
+    // [TftMirrorScreen]). With local state, the panel window had a map and nothing else:
+    // the rider typed on the phone and the screen of the bike showed no list, no card.
+    val query by KoveState.searchQuery.collectAsState()
+    val results by KoveRuntime.searchResults.collectAsState()
+    val chipQuery by KoveState.searchChipQuery.collectAsState()
+    /** The layers panel and the quick POI chips are switches of the **same** state on
+     *  the phone and on the TFT mirror. */
+    val layersOpen by KoveState.layersOpen.collectAsState()
     /**
      * The POI UI is **closed by default**: on a bike screen the rider starts with the
      * map and the route, not with two rows of chips. `📍` opens the groups row and the
@@ -201,7 +211,7 @@ fun PhoneMapScreen(
      * the wrapper in the route card call), so every group button is a switch of its
      * list.
      */
-    var poisOpen by remember { mutableStateOf(false) }
+    val poisOpen by KoveState.poisOpen.collectAsState()
     /**
      * `📍` off, the `✕` of the chips row and unticking a group in the route card are the
      * same door: they close the **whole** POI UI. Closing only `poisOpen` left the list of
@@ -212,14 +222,14 @@ fun PhoneMapScreen(
      * billable `SearchNearby`, and closing a panel must not spend one.
      */
     fun closePois() {
-        poisOpen = false
+        KoveState.poisOpen.value = false
         // When the pill text comes from a group chip, it goes with the chip: closing the
         // POI UI and leaving `Gasolinero` in the pill re-fired the debounced search as a
         // free-text query, so the list came back (with `establishmentsOnly` off, and the
         // answer was a PEMEX 8925 km away). The typed text is not a chip, so it stays.
-        if (chipQuery.isNotEmpty()) query = ""
-        chipQuery = ""
-        results = emptyList()
+        if (chipQuery.isNotEmpty()) KoveState.searchQuery.value = ""
+        KoveState.searchChipQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
     }
     /** Place cards fetched per result (rating · address · status · photo), by place id. */
     var details by remember { mutableStateOf(mapOf<String, PlaceCard>()) }
@@ -230,7 +240,7 @@ fun PhoneMapScreen(
     LaunchedEffect(voice) {
         val v = voice
         if (v != null) {
-            query = v
+            KoveState.searchQuery.value = v
             KoveState.voiceSearch.value = null
         }
     }
@@ -239,11 +249,11 @@ fun PhoneMapScreen(
     LaunchedEffect(query, chipQuery) {
         val text = if (chipQuery.isNotEmpty()) chipQuery else query
         if (text.isBlank()) {
-            results = emptyList()
+            KoveRuntime.searchResults.value = emptyList()
             return@LaunchedEffect
         }
         delay(350)
-        onSearch(text, chipQuery.isNotEmpty()) { preds -> results = preds }
+        onSearch(text, chipQuery.isNotEmpty()) { preds -> KoveRuntime.searchResults.value = preds }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -263,9 +273,15 @@ fun PhoneMapScreen(
                     // Typing in the pill is always a free-text query: the active quick chip
                     // is dropped, so a chip query for `gasolinera` does not silently filter
                     // what the rider types.
-                    onQuery = { query = it; chipQuery = "" },
+                    // The pill writes the shared Flow, so the TFT mirror shows what the
+                    // rider is typing as they type it.
+                    onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
                     onVoice = onVoice,
-                    onClear = { query = ""; chipQuery = ""; results = emptyList() },
+                    onClear = {
+                        KoveState.searchQuery.value = ""
+                        KoveState.searchChipQuery.value = ""
+                        KoveRuntime.searchResults.value = emptyList()
+                    },
                     night = night,
                 )
                 if (poisOpen) {
@@ -287,9 +303,9 @@ fun PhoneMapScreen(
                                 // as doing nothing.
                                 onClick = {
                                     val wasOn = chipQuery == q
-                                    chipQuery = if (wasOn) "" else q
-                                    query = if (wasOn) "" else label
-                                    if (wasOn) results = emptyList()
+                                    KoveState.searchChipQuery.value = if (wasOn) "" else q
+                                    KoveState.searchQuery.value = if (wasOn) "" else label
+                                    if (wasOn) KoveRuntime.searchResults.value = emptyList()
                                 },
                             )
                         }
@@ -384,7 +400,7 @@ fun PhoneMapScreen(
                                 onPoiCat(key)
                                 // Unticking a group closes the POI UI as a whole, the same
                                 // door as `📍` and the `✕` of the chips row.
-                                if (wasOn) closePois() else poisOpen = true
+                                if (wasOn) closePois() else KoveState.poisOpen.value = true
                             },
                             onAddPoi,
                             { onRadarWatch(!radarWatch) },
@@ -472,12 +488,14 @@ fun PhoneMapScreen(
                     mirrorCam,
                     cameraLine,
                     onMirrorCam,
+                    tftUi,
+                    onTftUi,
                 )
             }
             MapBtn("N", night, onClick = onNorth)
             MapBtn("+", night, onClick = onZoomIn)
             MapBtn("−", night, onClick = onZoomOut)
-            MapBtn("🗺", night, layersOpen, { layersOpen = !layersOpen })
+            MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen })
             if (!navRunning) {
                 // `📍` opens **and** closes the POI lists (groups + individual POIs, in the
                 // pill row, the results and the route card): it is one switch for both, and
@@ -486,7 +504,7 @@ fun PhoneMapScreen(
                     "📍",
                     night,
                     poisOpen,
-                    { if (poisOpen) closePois() else poisOpen = true },
+                    { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
                 )
             }
             if (navRunning) {
@@ -640,6 +658,8 @@ private fun LayersPanel(
     mirrorCam: Boolean,
     cameraOwnerLine: String,
     onMirrorCam: (Boolean) -> Unit,
+    tftUi: Boolean,
+    onTftUi: (Boolean) -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -680,8 +700,13 @@ private fun LayersPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MapChip("Espejo", mirrorCam, night) { onMirrorCam(!mirrorCam) }
-                Text(cameraOwnerLine, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
+                // The UI mirror: the pill, the results, the route card, the radar card and
+                // the layers panel are drawn on the panel window, so the rider reads on the
+                // bike screen what they are doing on the phone. Off = only the map and the
+                // SDK cards travel to the TFT.
+                MapChip("UI en TFT", tftUi, night) { onTftUi(!tftUi) }
             }
+            Text(cameraOwnerLine, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             // The state of the radar dataset: the count and the age of the census. It is
             // the line that tells the rider whether the alerts are backed by today's data
             // (the census ships in the APK and is refreshed once a day by Overpass).

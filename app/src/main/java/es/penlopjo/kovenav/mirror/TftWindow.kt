@@ -8,6 +8,8 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import android.location.Location
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -72,6 +74,23 @@ class TftWindow(
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        // The phone planning state, drawn on the panel window (see [TftPanelOverlay]): the
+        // pill text, the results, the ordered waypoints, the radar ahead, the progress bar
+        // and the layers switches read the **same** Flows the phone reads, so what the rider
+        // does on the phone shows on the screen of the bike. Plain views, not Compose: the
+        // panel window is not an Activity window, so it has no `ViewTreeLifecycleOwner` in
+        // its view tree and a `ComposeView` cannot be composed against it. It is the **top**
+        // layer, and the window is never touchable, so the taps stay on the phone. The chip
+        // `UI en TFT` of the layers panel hides it.
+        addView(
+            TftPanelOverlay(windowContext).apply {
+                wireUi((base as? LifecycleOwner)?.lifecycleScope)
+            },
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
     private val windowManager =
@@ -112,7 +131,11 @@ class TftWindow(
             MirrorService.TFT_WIDTH,
             MirrorService.TFT_HEIGHT,
             LayoutParams.TYPE_APPLICATION_OVERLAY,
-            LayoutParams.FLAG_KEEP_SCREEN_ON or LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            // `NOT_FOCUSABLE | NOT_TOUCHABLE`: the panel is a window on a display nobody
+            // can touch. Without these flags the overlay (the pill, the cards) can take
+            // focus, and the map on the panel would eat the taps the rider never makes.
+            LayoutParams.FLAG_KEEP_SCREEN_ON or LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         )
         params.gravity = Gravity.TOP or Gravity.START

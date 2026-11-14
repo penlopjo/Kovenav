@@ -267,6 +267,13 @@ class MapPreviewActivity : ComponentActivity() {
                         prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()
                         KoveLog.add("espejo", "espejo de cámara ${if (on) "activado" else "apagado"}")
                     },
+                    // The UI mirror: the planning UI is drawn on the panel window too, so
+                    // the rider reads the pill, the results and the cards on the TFT.
+                    onTftUi = { on ->
+                        KoveState.tftUiMirror.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()
+                        KoveLog.add("TFT", "espejo de UI ${if (on) "activado" else "apagado"}")
+                    },
                     onVoice = { launchVoice() },
                     // The left column: north-up, one zoom step, and the stop. All of them
                     // go through the guarded map calls, the same way the SDK settings do.

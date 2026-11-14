@@ -101,6 +101,25 @@ object KoveState {
      *  expects the two maps to stay independent when the app is restarted mid-ride. */
     val mirrorOn = MutableStateFlow(true)
 
+    /** The planning UI is painted on the Kove panel window too (see [TftMirrorScreen]):
+     *  the pill, the results, the route card and the radar card read the same Flows, so
+     *  the rider sees on the bike screen what they are doing on the phone. Persisted.
+     */
+    val tftUiMirror = MutableStateFlow(true)
+
+    /**
+     * The search pill state, shared by the phone screen and the TFT mirror: the typed
+     * text, the quick chip active, and the results of the debounced autocomplete. On the
+     * phone they were local `remember` state, so the panel window had nothing to show
+     * (the TFT saw the map moving with no list, no card and no pill).
+     */
+    val searchQuery = MutableStateFlow("")
+    val searchChipQuery = MutableStateFlow("")
+
+    /** The `🗺` layers panel and the `📍` POI UI, open on both screens. */
+    val layersOpen = MutableStateFlow(false)
+    val poisOpen = MutableStateFlow(false)
+
     /** The phone screen is awake with the map in front: while this is true the phone
      *  owns the camera and the panel copies it (see [CameraMirror]). */
     val phoneAwake = MutableStateFlow(false)
@@ -207,6 +226,9 @@ object KoveRuntime {
 
     /** Destinations picked from the autocomplete, in order (last = final). */
     val route = MutableStateFlow<List<Prediction>>(emptyList())
+
+    /** The autocomplete answers, shared by the phone pill and the TFT mirror. */
+    val searchResults = MutableStateFlow<List<Prediction>>(emptyList())
 
     /** POIs found inside the corridor of the route, ordered by `kmAlong`. */
     val roadPois = MutableStateFlow<List<RoadPoi>>(emptyList())

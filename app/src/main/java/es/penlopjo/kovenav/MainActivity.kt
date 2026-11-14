@@ -121,6 +121,10 @@ class MainActivity : ComponentActivity() {
         // a ride (the escape hatch when the mirror misbehaves) gets the two maps
         // independent after the restart, not a mirror that came back by itself.
         KoveState.mirrorOn.value = prefs.getBoolean(KEY_MIRROR, true)
+        // The UI mirror survives the kill: a rider who turned it off to save battery (the
+        // panel window drawing costs a Compose composition at 600x1024) gets it off after
+        // a restart, not back on by itself.
+        KoveState.tftUiMirror.value = prefs.getBoolean(KEY_TFT_UI, true)
         // Which POIs the rider wants along the route also survives the kill: the corridor
         // is re-searched at startup with the restored route, so the list comes back.
         KoveRuntime.roadPoiCats.value = prefs.getString(KEY_POI_CATS, "").orEmpty()
@@ -419,5 +423,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
+        /** The UI mirror: the planning UI painted on the Kove panel window. */
+        const val KEY_TFT_UI = "tft_ui_mirror"
     }
 }
