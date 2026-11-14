@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +53,9 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.ProgressMark
+import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.ChipGrayDark
@@ -92,6 +98,13 @@ import com.google.android.gms.maps.GoogleMap
  *   and the metres left, in Google red. The 1 Hz radar watch computes it by projecting
  *   the road-snapped position on the route, and it is mirrored to the TFT as everything
  *   on this screen is.
+ * - the **progress bar** at top-left, under the radar card, **while guiding**: the whole
+ *   route as a line painted blue up to the rider, with one tick per mark at its kilometre
+ *   — `●` waypoint, `🏁` destination, `⛽` gas station, `📷` radar that faces the rider —
+ *   and the counts of what is ahead. The SDK's own trip progress bar cannot be marked
+ *   (`setTripProgressBarEnabled` only shows/hides it, `StylingOptions` only tints it), so
+ *   the marks of a Kove ride are laid out by the app on the same geometry the radar watch
+ *   uses ([RouteProgress]).
  *
  * The overlays are laid out inside `WindowInsets.safeDrawing` (the union of the
  * system bars, the display cutout and the keyboard), so **nothing is drawn under the
@@ -157,6 +170,15 @@ fun PhoneMapScreen(
     val radarWatch by KoveState.radarWatchOn.collectAsState()
     val radarAhead by KoveState.radarAhead.collectAsState()
     val census by RadarStore.census.collectAsState()
+    // The bar needs the two things the radar watch already uses: the road-snapped position
+    // (`KoveState.position`, written once by the SDK's road-snapped listener) and the
+    // waypoint coordinates Places resolved ([RouteStore.coords]).
+    val pos by KoveState.position.collectAsState()
+    val coords by RouteStore.coords.collectAsState()
+    val barPts = route.mapNotNull { p -> coords[p.placeId] }
+    val barMarks = RouteProgress.marks(route, coords, roadPois, radars)
+    val barTotal = RouteProgress.totalKm(coords, route)
+    val barKm = pos?.let { RouteProgress.kmAt(barPts, it.latitude, it.longitude) }
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
@@ -381,6 +403,27 @@ fun PhoneMapScreen(
                     .padding(start = 12.dp, top = if (navRunning) 12.dp else 72.dp),
             ) {
                 RadarCard(ahead, night, navRunning)
+            }
+        }
+
+        // ------------------------------------------------ the progress bar (guiding)
+        // The bar the rider asked for, on the **same geometry** the radar watch uses. The
+        // SDK's trip progress bar lives inside the `NavigationView`: its content is not
+        // readable and its marks are not ours to place, so the marks of a Kove ride (the
+        // waypoints, the gas stations, the radars that face us) go on a bar the app lays
+        // out. It hangs under the radar card, in the same top-left slot, because the SDK's
+        // cards and footer sit bottom-center.
+        if (navRunning && barTotal > 0 && barMarks.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(
+                        start = 12.dp,
+                        top = if (radarWatch && ahead != null) 96.dp else 12.dp,
+                    ),
+            ) {
+                GuidanceProgressStrip(barMarks, barTotal, barKm, night)
             }
         }
 
@@ -1027,5 +1070,88 @@ private fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
                 color = GoogleRed,
             )
         }
+    }
+}
+
+/**
+ * The ride as a progress bar: the line is the whole route, painted blue up to the rider,
+ * with one tick per mark at its kilometre — `●` waypoint, `🏁` destination, `⛽` gas
+ * station, `📷` radar that faces the rider. The summary line above says how far the rider
+ * is along it, the line below counts what is ahead, so a glance answers "how much is left
+ * and what do I pass on the way" without opening a card.
+ *
+ * It lives in the same slot as the radar card (top-left), not in the SDK's footer, which
+ * the app does not own: `setTripProgressBarEnabled(false)` hides the SDK bar, and
+ * `StylingOptions` can only tint it, never mark it.
+ */
+@Composable
+private fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, kmNow: Double?, night: Boolean) {
+    val wp = marks.count { it.kind == RouteProgress.WP }
+    val gas = marks.count { it.kind == RouteProgress.GAS }
+    val radar = marks.count { it.kind == RouteProgress.RADAR }
+    Column(
+        modifier = Modifier
+            .width(230.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(16.dp))
+            .border(1.5.dp, GoogleBlue, RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            if (kmNow != null) "${"%.1f".format(kmNow)} km de ${"%.1f".format(totalKm)}"
+            else "${"%.1f".format(totalKm)} km de ruta",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(26.dp)) {
+            val w = maxWidth
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .align(Alignment.Center)
+                    .background(if (night) SubtleDark else SubtleLight, RoundedCornerShape(3.dp)),
+            )
+            if (kmNow != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth((kmNow / totalKm).toFloat().coerceIn(0f, 1f))
+                        .height(5.dp)
+                        .align(Alignment.Center)
+                        .background(GoogleBlue, RoundedCornerShape(3.dp)),
+                )
+            }
+            marks.forEach { m ->
+                val frac = (m.km / totalKm).toFloat().coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .align(Alignment.Center)
+                        .offset(x = (w * frac) - 9.dp)
+                        .background(if (night) PillDark else PillLight, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        when (m.kind) {
+                            RouteProgress.DEST -> "🏁"
+                            RouteProgress.GAS -> "⛽"
+                            RouteProgress.RADAR -> "📷"
+                            else -> "●"
+                        },
+                        fontSize = 10.sp,
+                        color = if (m.kind == RouteProgress.DEST) GoogleRed else Color.Unspecified,
+                    )
+                }
+            }
+        }
+        Text(
+            "$wp paradas · $gas ⛽ · $radar 📷",
+            fontSize = 11.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
