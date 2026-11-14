@@ -171,6 +171,25 @@ fun PhoneMapScreen(
      * list.
      */
     var poisOpen by remember { mutableStateOf(false) }
+    /**
+     * `📍` off, the `✕` of the chips row and unticking a group in the route card are the
+     * same door: they close the **whole** POI UI. Closing only `poisOpen` left the list of
+     * the active group on screen with its row of groups gone, so the rider read a list of
+     * POIs with no group to explain it (the chip row is what says which category the list
+     * is). The pill text stays: closing the POI UI is not clearing a search the rider
+     * typed. The ticked categories of the card are **not** unticked here: a tick is a
+     * billable `SearchNearby`, and closing a panel must not spend one.
+     */
+    fun closePois() {
+        poisOpen = false
+        // When the pill text comes from a group chip, it goes with the chip: closing the
+        // POI UI and leaving `Gasolinero` in the pill re-fired the debounced search as a
+        // free-text query, so the list came back (with `establishmentsOnly` off, and the
+        // answer was a PEMEX 8925 km away). The typed text is not a chip, so it stays.
+        if (chipQuery.isNotEmpty()) query = ""
+        chipQuery = ""
+        results = emptyList()
+    }
     /** Place cards fetched per result (rating · address · status · photo), by place id. */
     var details by remember { mutableStateOf(mapOf<String, PlaceCard>()) }
 
@@ -248,7 +267,7 @@ fun PhoneMapScreen(
                         // and the ones of the route card). The `✕` at the end of the row
                         // closes them too, so closing has two doors and opening one.
                         item {
-                            MapChip("✕", false, night) { poisOpen = false }
+                            MapChip("✕", false, night) { closePois() }
                         }
                     }
                 }
@@ -332,7 +351,9 @@ fun PhoneMapScreen(
                             { key ->
                                 val wasOn = poiCats.contains(key)
                                 onPoiCat(key)
-                                poisOpen = !wasOn
+                                // Unticking a group closes the POI UI as a whole, the same
+                                // door as `📍` and the `✕` of the chips row.
+                                if (wasOn) closePois() else poisOpen = true
                             },
                             onAddPoi,
                             { onRadarWatch(!radarWatch) },
@@ -404,8 +425,14 @@ fun PhoneMapScreen(
             MapBtn("🗺", night, layersOpen, { layersOpen = !layersOpen })
             if (!navRunning) {
                 // `📍` opens **and** closes the POI lists (groups + individual POIs, in the
-                // pill row, the results and the route card): it is one switch for both.
-                MapBtn("📍", night, poisOpen, { poisOpen = !poisOpen })
+                // pill row, the results and the route card): it is one switch for both, and
+                // closing takes the active group and its list with it (`closePois`).
+                MapBtn(
+                    "📍",
+                    night,
+                    poisOpen,
+                    { if (poisOpen) closePois() else poisOpen = true },
+                )
             }
             if (navRunning) {
                 // The stop lives here, not in the SDK footer: the rider reaches it in the
