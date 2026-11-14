@@ -73,7 +73,8 @@ import com.google.android.gms.maps.GoogleMap
  * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
  *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Radares` + the census line, `Ver
- *   ruta`), `📍` (the quick POI chips on/off) and `■` (stop, shown while guiding). They
+ *   ruta`), `📍` (the quick POI chips **on**, never off: the row closes on its own `✕`)
+ *   and `■` (stop, shown while guiding). They
  *   stay on the **right** while guiding, because the SDK's cards and footer sit
  *   bottom-center, so the thumb reaches them without covering the turn card;
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
@@ -215,9 +216,18 @@ fun PhoneMapScreen(
                                 },
                             )
                         }
+                        // `📍` is the switch of **both** POI lists: the row of groups
+                        // (categories) and the list of individual POIs (the results here,
+                        // and the ones of the route card). The `✕` at the end of the row
+                        // closes them too, so closing has two doors and opening one.
+                        item {
+                            MapChip("✕", false, night) { poisOpen = false }
+                        }
                     }
                 }
-                if (results.isNotEmpty()) {
+                // The individual results are part of the POI lists: `📍` off hides them
+                // with the row of groups, so one button clears the whole POI UI.
+                if (poisOpen && results.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -284,6 +294,7 @@ fun PhoneMapScreen(
                     roadPois,
                     radars,
                     radarWatch,
+                    poisOpen,
                     onStartNav,
                     onClearRoute,
                     onRemove,
@@ -340,6 +351,8 @@ fun PhoneMapScreen(
             MapBtn("−", night, onClick = onZoomOut)
             MapBtn("🗺", night, layersOpen, { layersOpen = !layersOpen })
             if (!navRunning) {
+                // `📍` opens **and** closes the POI lists (groups + individual POIs, in the
+                // pill row, the results and the route card): it is one switch for both.
                 MapBtn("📍", night, poisOpen, { poisOpen = !poisOpen })
             }
             if (navRunning) {
@@ -623,6 +636,9 @@ private fun RouteCard(
     roadPois: List<RoadPoi>,
     radars: List<RadarOnRoute>,
     radarWatch: Boolean,
+    /** `📍` opens/closes **both** POI lists of the card: the groups (the category chips)
+     *  and the individual POIs (with the radar rows, searched on the same corridor). */
+    poisOpen: Boolean,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
@@ -706,6 +722,10 @@ private fun RouteCard(
             // `SearchNearby` per tick, in the corridor of the route), and the results
             // come in route order with the km of the corridor where they sit. `＋` drops
             // the POI into the route at its km, between the waypoints that bracket it.
+            // The whole section (groups + individual POIs + radar rows) is the `📍` list:
+            // one button opens it and the same button closes it, so the card can be
+            // cleared with one tap when the rider wants only the map.
+            if (poisOpen) {
             Text(
                 "POIs del camino",
                 fontSize = 11.sp,
@@ -784,6 +804,7 @@ private fun RouteCard(
                         }
                     }
                 }
+            }
             }
             Text(
                 "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta",

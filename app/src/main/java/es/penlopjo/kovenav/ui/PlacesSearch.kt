@@ -155,16 +155,26 @@ class PlacesSearch(context: Context) {
         }
         client.findAutocompletePredictions(request)
             .addOnSuccessListener { response ->
+                // Ordered by the distance **to the rider**, closest first: Places answers
+                // autocomplete by relevance to the text, so a chip query for `gasolinera`
+                // puts a 168 km station above a 54 km one, and the rider picks what is on
+                // the way. `distanceMeters` comes back because `setOrigin` was set; a
+                // result without a distance (no fix, or a place outside the bias) goes
+                // last, so a list never starts with an unknown.
                 callback(
-                    response.autocompletePredictions.map {
-                        Prediction(
-                            placeId = it.placeId,
-                            primary = it.getPrimaryText(null).toString(),
-                            secondary = it.getSecondaryText(null).toString(),
-                            distanceMeters = it.distanceMeters ?: -1,
-                            types = it.types,
-                        )
-                    },
+                    response.autocompletePredictions
+                        .map {
+                            Prediction(
+                                placeId = it.placeId,
+                                primary = it.getPrimaryText(null).toString(),
+                                secondary = it.getSecondaryText(null).toString(),
+                                distanceMeters = it.distanceMeters ?: -1,
+                                types = it.types,
+                            )
+                        }
+                        .sortedWith(
+                            compareBy { if (it.distanceMeters < 0) Int.MAX_VALUE else it.distanceMeters },
+                        ),
                 )
             }
             .addOnFailureListener { e ->
