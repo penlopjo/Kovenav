@@ -219,9 +219,18 @@ fun PhoneMapScreen(
                                 label = label,
                                 selected = chipQuery == q,
                                 night = night,
+                                // A group chip is a **switch**: tapping the active one
+                                // deactivates it and hides its list (the query and the
+                                // results go back to empty, so the debounced search stops
+                                // with them), tapping an off chip sets the query and the
+                                // list comes with the search. Before this, an active chip
+                                // re-set the same query on every press, so pressing it read
+                                // as doing nothing.
                                 onClick = {
-                                    chipQuery = q
-                                    query = label
+                                    val wasOn = chipQuery == q
+                                    chipQuery = if (wasOn) "" else q
+                                    query = if (wasOn) "" else label
+                                    if (wasOn) results = emptyList()
                                 },
                             )
                         }

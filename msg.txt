@@ -1,0 +1,9 @@
+Quick group chips are switches: pressing the active one deactivates it and hides the list
+
+The row of groups under the search pill was not a switch: every press set the same chip
+query, so pressing the active Gasolinero/Taller/Comida chip did nothing visible and the
+list stayed open. A press now reads the chip's own state, and the two directions are the
+two halves of the switch: off chip sets the query and the label, the debounced search
+brings the list; active chip clears the query, the pill and the results, so the chip
+goes off and its list disappears with it. The route card chips keep their own switch
+(the activity toggles the category set, and the wrapper opens/closes the corridor list).
