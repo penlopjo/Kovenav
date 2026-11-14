@@ -117,6 +117,10 @@ class MainActivity : ComponentActivity() {
         // The radar watch survives the kill: a rider who silences the radar alerts on a
         // ride expects them to stay silent when the app is restarted mid-ride.
         KoveState.radarWatchOn.value = prefs.getBoolean(KEY_RADAR_WATCH, true)
+        // The camera mirror survives the kill: the rider who turned it off in the middle of
+        // a ride (the escape hatch when the mirror misbehaves) gets the two maps
+        // independent after the restart, not a mirror that came back by itself.
+        KoveState.mirrorOn.value = prefs.getBoolean(KEY_MIRROR, true)
         // Which POIs the rider wants along the route also survives the kill: the corridor
         // is re-searched at startup with the restored route, so the list comes back.
         KoveRuntime.roadPoiCats.value = prefs.getString(KEY_POI_CATS, "").orEmpty()
@@ -413,5 +417,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_POI_CATS = "road_poi_cats"
         /** The radar watch switch of the layers panel (approach alerts on the 1 Hz feed). */
         const val KEY_RADAR_WATCH = "radar_watch"
+        /** The camera mirror switch: one camera for the phone map and the TFT panel. */
+        const val KEY_MIRROR = "mirror_camera"
     }
 }

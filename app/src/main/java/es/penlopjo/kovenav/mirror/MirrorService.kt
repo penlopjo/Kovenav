@@ -11,6 +11,7 @@ import android.os.Looper
 import android.provider.Settings
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.TftActivity
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -201,7 +202,8 @@ class MirrorService : Service() {
                 KoveLog.add(
                     "svc",
                     "frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value / 1024}KB " +
-                        "vídeo=${KoveState.videoConnected.value} ventana=${KoveState.tftWindow.value}",
+                        "vídeo=${KoveState.videoConnected.value} ventana=${KoveState.tftWindow.value} " +
+                        "${CameraMirror.ownerLine()} espejo=${KoveState.mirrorOn.value}",
                 )
             }
             handler.postDelayed(this, 1000L)

@@ -96,6 +96,15 @@ object KoveState {
      *  (works, closures). The phone shows it; the TFT panel follows the same Flow. */
     val trafficEnabled = MutableStateFlow(false)
 
+    /** The camera mirror switch (see [CameraMirror]): the phone map and the TFT panel
+     *  share one camera. Persisted, because a rider who turns the mirror off on a ride
+     *  expects the two maps to stay independent when the app is restarted mid-ride. */
+    val mirrorOn = MutableStateFlow(true)
+
+    /** The phone screen is awake with the map in front: while this is true the phone
+     *  owns the camera and the panel copies it (see [CameraMirror]). */
+    val phoneAwake = MutableStateFlow(false)
+
     /** The voice guidance switch of Google Maps (voice + alerts + vibration, to the
      *  Bluetooth the rider listens to). Off means silent: cards and Kove HUD only. */
     val voiceGuidance = MutableStateFlow(true)

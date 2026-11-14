@@ -155,21 +155,21 @@ class TftActivity : ComponentActivity() {
             KoveLog.add("TFT", "ajustes del mapa rechazados por el SDK: ${e.message}")
         }
 
-        // The blue dot and the follow camera need two things, not one: the location
-        // permission and a `Navigator` built by `NavigationApi.getNavigator`.
-        // `followMyLocation` throws `ApiIllegalStateException` ("Navigator must be
-        // initialized to follow location") when the navigator is not ready, which
-        // crashed the shell: the window opened blank and the process died. The
-        // callback runs when the navigator exists, and `followUser` is guarded.
+        // The blue dot and the panel's own GPS feed need the location permission. The
+        // **SDK** follow camera is deliberately not used on the panel: it re-centres at
+        // 1 Hz and fights the mirrored camera moves at 10 Hz (the panel camera
+        // oscillated between the rider and the phone), so the follow on the panel is
+        // painted by [CameraMirror], and only while the panel owns the camera.
         val granted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            KoveLog.add("TFT", "sin permiso de ubicación: el mapa no sigue al usuario")
+            KoveLog.add("TFT", "sin permiso de ubicación: el panel no tiene punto azul ni feed propio")
             return
         }
-        val nav = KoveRuntime.nav
-        if (nav != null) nav.onNavigatorReady { followUser(map) } else followUser(map)
+        navStep("myLocation") { map.isMyLocationEnabled = true }
 
         // The planned route is drawn on the panel, and redrawn when a waypoint is
         // added/removed or its coordinates arrive from Places.
@@ -219,15 +219,13 @@ class TftActivity : ComponentActivity() {
         o.draw(pts, labelled.map { it.primary })
     }
 
-    private fun followUser(map: GoogleMap) {
+    /** One SDK call, recorded instead of crashing the process (the shell owns the
+     *  panel window, so a rejection here left the TFT black). */
+    private fun navStep(name: String, block: () -> Unit) {
         try {
-            map.isMyLocationEnabled = true
-            map.followMyLocation(GoogleMap.CameraPerspective.TILTED)
-            KoveLog.add("TFT", "el mapa sigue al usuario (punto azul + cámara)")
-        } catch (e: SecurityException) {
-            KoveLog.add("TFT", "capa de ubicación denegada: ${e.message}")
+            block()
         } catch (e: Exception) {
-            KoveLog.add("TFT", "followMyLocation rechazado por el SDK: ${e.message}")
+            KoveLog.add("TFT", "$name rechazado: ${e.message}")
         }
     }
 

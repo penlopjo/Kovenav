@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarAhead
@@ -143,6 +144,8 @@ fun PhoneMapScreen(
     onNoHighways: (Boolean) -> Unit,
     onNoTolls: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
+    /** The camera mirror switch of the layers panel (see [CameraMirror]). */
+    onMirrorCam: (Boolean) -> Unit,
     onVoice: () -> Unit,
     onNorth: () -> Unit,
     onZoomIn: () -> Unit,
@@ -162,6 +165,12 @@ fun PhoneMapScreen(
     val noHighways by KoveState.avoidHighways.collectAsState()
     val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
+    // The camera mirror switch, and which screen owns the camera: the line tells the rider
+    // where the map they are looking at is driven from (see [CameraMirror]).
+    val mirrorCam by KoveState.mirrorOn.collectAsState()
+    val cameraOwner by CameraMirror.owner.collectAsState()
+    val cameraLine =
+        if (cameraOwner == CameraMirror.OWNER_PHONE) "la cámara la manda el móvil" else "la cámara la manda la TFT"
     val roadPois by KoveRuntime.roadPois.collectAsState()
     val poiCats by KoveRuntime.roadPoiCats.collectAsState()
     // The radars of the corridor (OSM census), the radar watch switch, the radar ahead,
@@ -460,6 +469,9 @@ fun PhoneMapScreen(
                     onOverview,
                     onRadarWatch,
                     onUpdateCensus,
+                    mirrorCam,
+                    cameraLine,
+                    onMirrorCam,
                 )
             }
             MapBtn("N", night, onClick = onNorth)
@@ -625,6 +637,9 @@ private fun LayersPanel(
     onOverview: () -> Unit,
     onRadarWatch: (Boolean) -> Unit,
     onUpdateCensus: () -> Unit,
+    mirrorCam: Boolean,
+    cameraOwnerLine: String,
+    onMirrorCam: (Boolean) -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -654,6 +669,18 @@ private fun LayersPanel(
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
                 MapChip("Radares", radarWatch, night) { onRadarWatch(!radarWatch) }
+            }
+            // The camera mirror: the phone map and the TFT panel share **one** camera, so
+            // what the rider does on the phone shows on the screen of the bike. Off = two
+            // independent maps, the escape hatch on the road when the mirror misbehaves.
+            // The line says which screen drives the camera: the phone while its screen is
+            // awake, the TFT when the phone sleeps (the handlebar keys act on it).
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MapChip("Espejo", mirrorCam, night) { onMirrorCam(!mirrorCam) }
+                Text(cameraOwnerLine, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             }
             // The state of the radar dataset: the count and the age of the census. It is
             // the line that tells the rider whether the alerts are backed by today's data

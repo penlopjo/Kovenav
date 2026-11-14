@@ -8,9 +8,13 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
+import android.location.Location
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.CamSnap
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.StylingOptions
@@ -39,12 +43,18 @@ import es.penlopjo.kovenav.ui.theme.GoogleBlue
  * The window is exactly the panel size (600x1024) so the H.264 encoder streams the
  * native resolution; the map is padded at the bottom for the Kove's own turn arrow +
  * distance HUD, painted over the video.
+ *
+ * The panel is the [CameraMirror.PanelMirror]: it applies the phone camera when the
+ * phone owns it, and paints its own follow camera when the phone sleeps. It does **not**
+ * use the SDK `followMyLocation`: that camera re-centres at 1 Hz and fights the
+ * mirrored moves at 10 Hz, so the panel camera oscillated between the rider and the
+ * phone. The padding the Kove HUD needs stays in force for both.
  */
 class TftWindow(
     base: Context,
     private val display: Display,
     private val onMapReady: (GoogleMap) -> Unit,
-) {
+) : CameraMirror.PanelMirror {
 
     /** One window context for the TFT display, type 2038. */
     private val windowContext: Context = base
@@ -118,6 +128,9 @@ class TftWindow(
         navigationView.getMapAsync { map ->
             mapRef = map
             navStep("onMapReady") { onMapReady(map) }
+            // The panel joins the camera mirror only once its map exists: the listeners
+            // belong to this map, and the window may be rebuilt on a new display.
+            wireMirror(map)
         }
         KoveState.tftDisplayId.value = displayId
         KoveState.tftWindow.value = "añadida en display $displayId"
@@ -177,6 +190,65 @@ class TftWindow(
                     0xFFC5221F.toInt(),
                     0xFFFFFFFF.toInt(),
                     0xFFFFFFFF.toInt(),
+                ),
+            )
+        }
+    }
+
+    /**
+     * The camera listeners of this panel, plus the first framing.
+     *
+     * `setOnMyLocationChangeListener` is the panel's **own** GPS feed: when the phone
+     * sleeps, the phone's road-snapped listener is paused with its activity, so this
+     * feed is what keeps `KoveState.position` alive for the radar watch, the progress
+     * bar and the follow camera. The panel is a live map, not a video of the phone.
+     */
+    private fun wireMirror(map: GoogleMap) {
+        CameraMirror.attachPanel(this)
+        runCatching {
+            map.setOnCameraMoveListener { CameraMirror.publishPanel(CameraMirror.snapOf(map), false) }
+            // The end of a fling is not published by the 10 Hz gate, so the idle listener
+            // publishes the final camera: without it the panel stayed a step behind the
+            // phone after every gesture.
+            map.setOnCameraIdleListener { CameraMirror.publishPanel(CameraMirror.snapOf(map), true) }
+            map.setOnMyLocationChangeListener { loc -> CameraMirror.panelLocation(loc) }
+        }.onFailure { e -> KoveLog.add("TFT", "listeners de cámara rechazados: ${e.message}") }
+        // Frame on the rider from the start, so the mirror has a camera to work with.
+        val pos = KoveState.position.value
+        if (pos != null) {
+            navStep("frame") { map.moveCamera(CameraUpdateFactory.newLatLngZoom(pos, CameraMirror.CENTER_ZOOM)) }
+        }
+        CameraMirror.publishPanel(CameraMirror.snapOf(map), true)
+    }
+
+    /** The phone camera, applied on the panel. `moveCamera`, not `animateCamera`: at
+     *  10 Hz an animation restarts every 100 ms and never lands. */
+    override fun applyMirror(s: CamSnap) {
+        val map = mapRef ?: return
+        if (!CameraMirror.agrees(CameraMirror.snapOf(map), s)) {
+            navStep("espejo") { map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraMirror.cameraOf(s))) }
+        }
+        // The camera we just moved is published back, so the phone converges on the same
+        // framing. The stamp in the snapshot is what stops the echo here.
+        CameraMirror.publishPanel(CameraMirror.snapOf(map), false)
+    }
+
+    /** The follow camera the panel paints while it owns: heading-up, the SDK's tilt. */
+    override fun followTo(loc: Location) {
+        val map = mapRef ?: return
+        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        // Heading-up like Google Maps: the camera turns with the rider only when the bike
+        // moves. A stopped bike with a wandering GPS bearing would spin the map.
+        val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else cp.bearing
+        navStep("follow") {
+            map.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(loc.latitude, loc.longitude))
+                        .zoom(cp.zoom)
+                        .bearing(bearing)
+                        .tilt(CameraMirror.FOLLOW_TILT)
+                        .build(),
                 ),
             )
         }
@@ -257,6 +329,9 @@ class TftWindow(
         if (resumed) navStep("onPause") { navigationView.onPause() }
         if (started) navStep("onStop") { navigationView.onStop() }
         navStep("onDestroy") { navigationView.onDestroy() }
+        // The mirror must forget this panel: a window on a dead display cannot be
+        // pushed, and a new mirroring session builds a new panel on a new display.
+        CameraMirror.detachPanel(this)
         resumed = false
         started = false
         try {

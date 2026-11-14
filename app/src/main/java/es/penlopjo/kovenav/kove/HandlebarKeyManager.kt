@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.kove
 
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -12,8 +13,10 @@ import java.util.concurrent.CopyOnWriteArraySet
  * with `func` KEY/MEDIA and `act` key), where status is 0 ESC, 1 ENTER, 2 UP, 3 DOWN.
  *
  * The phone UI lives on the phone, which the rider does not touch while riding, so
- * these keys are the only controls on the road. They act on the TFT panel: UP/DOWN
- * zoom the map, ENTER re-centres on the rider, ESC frames the whole route.
+ * these keys are the only controls on the road. They act on the map that **owns** the
+ * camera ([CameraMirror]): the phone map while its screen is awake (the mirror pushes the
+ * camera to the TFT, so the rider sees the zoom on the bike screen), and the TFT panel
+ * when the phone sleeps. UP/DOWN zoom, ENTER re-centres, ESC frames the whole route.
  */
 enum class HandlebarKey { ESC, ENTER, UP, DOWN }
 
@@ -74,12 +77,14 @@ object HandlebarKeyManager {
                 KoveLog.add("manillar", "${key.name} falló: ${e.message}")
             }
         }
-        // The panel is the default consumer; when no panel is alive the keys are only
-        // logged, which is what the rider sees on the phone UI.
+        // The key acts on the owner of the camera. When the phone owns, the action lands
+        // on the phone map and the mirror pushes it to the TFT; when the phone sleeps the
+        // panel takes the action directly (no phone map to push).
+        val phoneOwns = CameraMirror.phoneOwns()
         when (key) {
-            HandlebarKey.UP -> KoveRuntime.panel?.zoomIn()
-            HandlebarKey.DOWN -> KoveRuntime.panel?.zoomOut()
-            HandlebarKey.ENTER -> KoveRuntime.panel?.centerOnUser()
+            HandlebarKey.UP -> if (phoneOwns) CameraMirror.phoneZoom(true) else KoveRuntime.panel?.zoomIn()
+            HandlebarKey.DOWN -> if (phoneOwns) CameraMirror.phoneZoom(false) else KoveRuntime.panel?.zoomOut()
+            HandlebarKey.ENTER -> if (phoneOwns) CameraMirror.phoneCenter() else KoveRuntime.panel?.centerOnUser()
             HandlebarKey.ESC -> KoveRuntime.frameRoute?.invoke()
         }
     }

@@ -29,6 +29,7 @@ import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import com.google.android.libraries.navigation.SpeedometerUiOptions
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -258,6 +259,14 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveState.nightMode.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
                     },
+                    // The camera mirror switch: the phone map and the TFT panel share one
+                    // camera (see [CameraMirror]). Off = two independent maps, the old
+                    // behaviour, which is the escape hatch when the mirror misbehaves.
+                    onMirrorCam = { on ->
+                        KoveState.mirrorOn.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()
+                        KoveLog.add("espejo", "espejo de cámara ${if (on) "activado" else "apagado"}")
+                    },
                     onVoice = { launchVoice() },
                     // The left column: north-up, one zoom step, and the stop. All of them
                     // go through the guarded map calls, the same way the SDK settings do.
@@ -428,6 +437,23 @@ class MapPreviewActivity : ComponentActivity() {
         }.onFailure { e -> KoveLog.add("map", "zoom rechazado: ${e.message}") }
     }
 
+    /**
+     * The phone side of the camera mirror (see [CameraMirror]).
+     *
+     * The phone keeps the **SDK** follow camera: it is the screen the rider touches, and
+     * Google Maps' own pause-on-pan is what publishes the manual moves. Every camera move
+     * of the phone is published at ~10 Hz, and the idle listener publishes the final
+     * camera of a fling, which the 10 Hz gate would drop (the panel stayed a step behind
+     * the phone after every gesture).
+     */
+    private fun wireCameraMirror(map: GoogleMap) {
+        CameraMirror.attachPhone(map)
+        runCatching {
+            map.setOnCameraMoveListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), false) }
+            map.setOnCameraIdleListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), true) }
+        }.onFailure { e -> KoveLog.add("espejo", "listeners de cámara del móvil rechazados: ${e.message}") }
+    }
+
     /** UI settings + layers + camera follow, all guarded (the SDK throws on some calls). */
     private fun configureMap(map: GoogleMap) {
         mapRef = map
@@ -462,6 +488,7 @@ class MapPreviewActivity : ComponentActivity() {
         overlay = MapRouteOverlay(map)
         wireLongPress(map)
         drawRoute()
+        wireCameraMirror(map)
 
         // Waypoints added/removed (phone panel or map taps) redraw the line, and the
         // phone/night/traffic switches move the map: all Flows, no polling.
@@ -737,11 +764,17 @@ class MapPreviewActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         navStep("onResume") { navView?.onResume() }
+        // The phone screen is on and the map is in front: the phone owns the camera, and
+        // adopts the framing the TFT had while the phone slept.
+        CameraMirror.onPhoneResume()
     }
 
     override fun onPause() {
         navStep("onPause") { navView?.onPause() }
         super.onPause()
+        // The phone sleeps (screen off, in a pocket): the panel drives its own camera, and
+        // the handlebar keys act on it.
+        CameraMirror.onPhonePause()
     }
 
     override fun onStop() {
@@ -764,6 +797,8 @@ class MapPreviewActivity : ComponentActivity() {
         navView = null
         mapRef = null
         overlay = null
+        // The mirror cannot push a dead map: the phone map reference goes with the activity.
+        CameraMirror.detachPhone()
         super.onDestroy()
     }
 }

@@ -1,0 +1,245 @@
+package es.penlopjo.kovenav.core
+
+import android.location.Location
+import android.os.SystemClock
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.FollowMyLocationOptions
+import com.google.android.gms.maps.model.LatLng
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.math.abs
+
+/**
+ * The map camera as numbers that can be compared. `CameraPosition` has no usable
+ * equality, and the mirror has to answer "is this camera already the same?" twenty
+ * times a second, so the snapshot is plain numbers plus who moved it.
+ */
+data class CamSnap(
+    val lat: Double,
+    val lng: Double,
+    val zoom: Float,
+    val bearing: Float,
+    val tilt: Float,
+    /** The screen that moved the camera: [FROM_PHONE] / [FROM_PANEL]. Echo suppression. */
+    val from: Int,
+)
+
+/**
+ * One camera, two screens: the phone map and the TFT panel show the **same camera**.
+ *
+ * The TFT is not a touch screen, so the only doors are the phone screen (while it is
+ * awake) and the handlebar keys. That is what fixes the ownership rule:
+ *
+ * - [OWNER_PHONE]: the rider pans/zooms on the phone, and the panel copies the camera
+ *   within ~100 ms, so the TFT shows what the phone is doing while a route is built;
+ * - [OWNER_PANEL]: the phone sleeps (screen off, in a pocket). The panel drives its own
+ *   camera from the shared position, and the keys act on it. A phone nobody can see
+ *   must not drag a live map with the camera it had when it went to sleep.
+ *
+ * **Echo suppression is a stamp, not a flag.** Every snapshot records the screen that
+ * moved the camera, and a screen never applies a snapshot it published. A mirrored move
+ * makes the receiving map publish its own camera, so without the stamp the two maps push
+ * each other at 60 Hz forever (the map jittered on both screens).
+ *
+ * The panel does **not** use the SDK `followMyLocation`: the SDK follow camera re-centres
+ * on the rider at 1 Hz and a mirrored move at 10 Hz fights it, so the panel camera
+ * oscillated between the rider and the phone. The follow on the panel is painted by hand
+ * ([followPanel]) and only runs while the panel owns the camera. The phone keeps the SDK
+ * follow: it is the screen the rider touches, and Google Maps' own pause-on-pan behaviour
+ * is what publishes the manual moves.
+ *
+ * **Physical test required**: the mirrored camera lands on the Kove TFT, whose top and
+ * bottom strips are the bike HUD, so the panel camera has its own padding. Check the
+ * mirrored framing against the real screen, not the emulator.
+ */
+object CameraMirror {
+
+    const val FROM_PHONE = 1
+    const val FROM_PANEL = 2
+    const val OWNER_PHONE = 0
+    const val OWNER_PANEL = 1
+
+    /** ~10 Hz: a move every 100 ms reads as smooth; at 60 Hz it is only TCP noise. */
+    private const val PUBLISH_MS = 90L
+    // Epsilons the eye cannot see. A move below them is not sent, so the mirror stays
+    // quiet when both maps already agree (this is what ends the echo).
+    private const val EPS_POS = 1e-6 // ~0.11 m
+    private const val EPS_ZOOM = 0.04f
+    private const val EPS_ANGLE = 1.5f
+    /** The SDK's TILTED perspective is ~45°; the hand-made follow keeps the same look. */
+    const val FOLLOW_TILT = 45f
+    /** The zoom a re-centre lands at (the phone's `FollowMyLocationOptions(16f)`). */
+    const val CENTER_ZOOM = 16f
+
+    /** Which screen drives the camera. The phone takes it when its screen wakes. */
+    val owner = MutableStateFlow(OWNER_PANEL)
+
+    /** The cameras as published, for the log and the UI: one line per screen. */
+    val phoneCam = MutableStateFlow<CamSnap?>(null)
+    val panelCam = MutableStateFlow<CamSnap?>(null)
+
+    /** What the panel must implement: apply a phone camera, and paint its own follow. */
+    interface PanelMirror {
+        fun applyMirror(s: CamSnap)
+        fun followTo(loc: Location)
+    }
+
+    private var phoneMapRef: GoogleMap? = null
+    private var panelRef: PanelMirror? = null
+    private var followPanel = false
+    private var lastPhone = 0L
+    private var lastPanel = 0L
+
+    /** The phone map joins the mirror (called when the map is ready). */
+    fun attachPhone(map: GoogleMap) {
+        phoneMapRef = map
+        // A phone the rider can see owns the camera.
+        owner.value = OWNER_PHONE
+        phoneCam.value = snapOf(map)
+        KoveLog.add("espejo", "el móvil manda la cámara (mapa unido al espejo)")
+    }
+
+    fun detachPhone() {
+        phoneMapRef = null
+        owner.value = OWNER_PANEL
+    }
+
+    /** The panel window joins the mirror. It follows only when no phone owns. */
+    fun attachPanel(p: PanelMirror) {
+        panelRef = p
+        if (phoneMapRef == null) owner.value = OWNER_PANEL
+        followPanel = owner.value == OWNER_PANEL
+        KoveLog.add(
+            "espejo",
+            "panel unido: la cámara la manda ${if (owner.value == OWNER_PHONE) "el móvil" else "la TFT"}",
+        )
+    }
+
+    fun detachPanel(p: PanelMirror) {
+        if (panelRef === p) panelRef = null
+    }
+
+    fun phoneOwns(): Boolean = owner.value == OWNER_PHONE && phoneMapRef != null
+
+    fun snapOf(map: GoogleMap): CamSnap? {
+        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return null
+        val t = cp.target ?: return null
+        return CamSnap(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt, 0)
+    }
+
+    fun cameraOf(s: CamSnap): CameraPosition = CameraPosition(
+        LatLng(s.lat, s.lng),
+        s.zoom.coerceIn(3f, 21f),
+        s.tilt.coerceIn(0f, 75f),
+        ((s.bearing % 360f) + 360f) % 360f,
+    )
+
+    /** Two cameras the rider cannot tell apart: the mirror is silent below this. */
+    fun agrees(a: CamSnap?, b: CamSnap): Boolean {
+        a ?: return false
+        return abs(a.lat - b.lat) < EPS_POS &&
+            abs(a.lng - b.lng) < EPS_POS &&
+            abs(a.zoom - b.zoom) < EPS_ZOOM &&
+            abs(a.bearing - b.bearing) < EPS_ANGLE &&
+            abs(a.tilt - b.tilt) < EPS_ANGLE
+    }
+
+    /** A camera move on the phone: publish, and push the panel. `force` = camera idle. */
+    fun publishPhone(s: CamSnap?, force: Boolean) {
+        s ?: return
+        if (!KoveState.mirrorOn.value) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastPhone < PUBLISH_MS) return
+        lastPhone = now
+        val stamped = s.copy(from = FROM_PHONE)
+        phoneCam.value = stamped
+        panelRef?.applyMirror(stamped)
+    }
+
+    /** A camera move on the panel: publish, and push the phone, the visible viewer. */
+    fun publishPanel(s: CamSnap?, force: Boolean) {
+        s ?: return
+        if (!KoveState.mirrorOn.value) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastPanel < PUBLISH_MS) return
+        lastPanel = now
+        val stamped = s.copy(from = FROM_PANEL)
+        panelCam.value = stamped
+        // The phone is the only screen that can be looked at while the rider plans.
+        // A sleeping phone is not visible, so its camera is not dragged.
+        if (owner.value == OWNER_PHONE) applyToPhone(stamped)
+    }
+
+    fun applyToPhone(s: CamSnap) {
+        val map = phoneMapRef ?: return
+        // The echo rule: the phone never applies its own snapshot.
+        if (s.from == FROM_PHONE) return
+        if (agrees(snapOf(map), s)) return
+        runCatching { map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s))) }
+            .onFailure { e -> KoveLog.add("espejo", "el móvil no copió la cámara de la TFT: ${e.message}") }
+            .onSuccess { phoneCam.value = s.copy(from = FROM_PHONE) }
+    }
+
+    /** The phone wakes (screen on, the map in front): it takes the camera back. */
+    fun onPhoneResume() {
+        KoveState.phoneAwake.value = true
+        owner.value = OWNER_PHONE
+        followPanel = false
+        val map = phoneMapRef ?: return
+        val s = panelCam.value ?: return
+        runCatching {
+            map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
+            // The SDK follow is re-armed at the zoom the ride was framed at, so waking
+            // the phone continues the framing instead of jumping back to 16.
+            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(s.zoom))
+        }.onFailure { e ->
+            KoveLog.add("espejo", "adoptar la cámara de la TFT falló: ${e.message}")
+        }.onSuccess {
+            KoveLog.add("espejo", "el móvil adopta la cámara de la TFT (zoom ${"%.1f".format(s.zoom)})")
+        }
+    }
+
+    /** The phone sleeps (screen off, another app in front): the panel drives. */
+    fun onPhonePause() {
+        KoveState.phoneAwake.value = false
+        owner.value = OWNER_PANEL
+        followPanel = true
+        KoveLog.add("espejo", "el móvil duerme: la TFT manda su cámara")
+    }
+
+    /**
+     * The panel's own location feed. When the phone sleeps, its road-snapped listener is
+     * paused with the activity, so the panel's feed keeps [KoveState.position] alive for
+     * the radar watch, the progress bar and the cards, and paints the follow camera.
+     */
+    fun panelLocation(loc: Location?) {
+        loc ?: return
+        if (owner.value != OWNER_PANEL) return
+        val prev = KoveState.position.value
+        if (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7) {
+            KoveState.position.value = LatLng(loc.latitude, loc.longitude)
+        }
+        if (followPanel) panelRef?.followTo(loc)
+    }
+
+    /** Handlebar keys on the phone map, the owner: one zoom step. */
+    fun phoneZoom(zoomIn: Boolean) {
+        val map = phoneMapRef ?: return
+        runCatching {
+            map.animateCamera(if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut())
+        }.onFailure { e -> KoveLog.add("espejo", "zoom del móvil rechazado: ${e.message}") }
+    }
+
+    /** Handlebar ENTER on the phone map: re-centre on the shared position. */
+    fun phoneCenter() {
+        val map = phoneMapRef ?: return
+        val pos = KoveState.position.value ?: return
+        runCatching { map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM)) }
+            .onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
+    }
+
+    /** The owner in words, the line the rider reads in the layers panel. */
+    fun ownerLine(): String =
+        if (owner.value == OWNER_PHONE) "la cámara la manda el móvil" else "la cámara la manda la TFT"
+}
