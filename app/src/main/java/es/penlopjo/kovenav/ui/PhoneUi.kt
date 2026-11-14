@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -189,9 +192,15 @@ fun PhoneUi(
         }
     }
 
+    // Edge-to-edge is forced with `targetSdk 37`: the panel is drawn full-screen,
+    // behind the status bar (the notifications zone) and behind the system buttons.
+    // The insets padding goes **before** the scroll, so the viewport itself sits in
+    // the safe area and the rows scroll under neither bar; the 16 dp margin is the
+    // rider's margin, not the clearance of the bars.
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

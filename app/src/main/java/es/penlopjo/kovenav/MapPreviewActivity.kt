@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.location.Geocoder
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -81,6 +84,18 @@ class MapPreviewActivity : ComponentActivity() {
     private var snappedLogged = false
 
     /**
+     * The system bars and the display cutout (left, top, right, bottom), in pixels.
+     *
+     * The app is edge-to-edge by force (`targetSdk 37`), so the bars are handled by
+     * hand: the inset padding on the `NavigationView` pushes the SDK's own cards
+     * (turn header, ETA card, footer, recenter button) inside the safe area, and the
+     * same insets are added to the map camera padding, so the blue dot and the route
+     * stay inside what the rider can see, not under the notifications zone or the
+     * system buttons.
+     */
+    private val sysBar = Rect()
+
+    /**
      * The position the Navigation SDK reports **on the road** (the blue dot Google
      * Maps uses). It replaces the raw GPS as the map's own position: the search bias
      * and the recenter button use it, so a rider in a side street gets results and
@@ -121,6 +136,19 @@ class MapPreviewActivity : ComponentActivity() {
         val nv = NavigationView(this)
         navView = nv
         navStep("onCreate") { nv.onCreate(null) }
+        // Edge-to-edge: the insets are read once and applied on both layers (the SDK's
+        // layout and the map camera). The listener runs on the first layout and on
+        // every bar change (rotation, gesture nav ↔ 3-button nav, cutout), which is
+        // why the map padding is recomputed here and not baked in at inflation.
+        ViewCompat.setOnApplyWindowInsetsListener(nv) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            sysBar.set(bars.left, bars.top, bars.right, bars.bottom)
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            applyMapPadding()
+            insets
+        }
         // The Google Maps driving UI, drawn by the SDK in the SDK's own layout: the
         // turn card, ETA, trip progress, speedometer, speed limit, recenter button and
         // the traffic cards/prompts. They are positioned by the SDK, so the Compose
@@ -388,11 +416,13 @@ class MapPreviewActivity : ComponentActivity() {
             map.isBuildingsEnabled = true
             map.setMapType(KoveState.mapType.value)
             map.isTrafficEnabled = KoveState.trafficEnabled.value
-            // The cards at the bottom and the pill at the top take space: the camera
-            // keeps the blue dot inside what the rider can see.
-            val d = resources.displayMetrics.density
-            map.setPadding(0, (64 * d).toInt(), 0, (168 * d).toInt())
         }.onFailure { e -> KoveLog.add("map", "ajustes del mapa rechazados: ${e.message}") }
+
+        // The cards at the bottom and the pill at the top take space: the camera
+        // keeps the blue dot inside what the rider can see, and the system bars add
+        // their height on top of that space (`applyMapPadding` is also called on every
+        // insets dispatch, so a bar that changes mid-ride is followed).
+        applyMapPadding()
 
         enableMyLocation(map)
 
@@ -437,6 +467,25 @@ class MapPreviewActivity : ComponentActivity() {
                 if (running) overlay?.releaseForGuidance() else drawRoute()
             }
         }
+    }
+
+    /**
+     * The map camera padding: the room the SDK's cards take (the turn header at the
+     * top, the ETA card + footer at the bottom), plus the height of the system bars.
+     * `GoogleMap.setPadding` moves the camera target and the SDK's anchored UI, so
+     * the blue dot is never left under the notifications zone or the nav bar.
+     */
+    private fun applyMapPadding() {
+        val m = mapRef ?: return
+        val d = resources.displayMetrics.density
+        runCatching {
+            m.setPadding(
+                sysBar.left,
+                (64 * d).toInt() + sysBar.top,
+                sysBar.right,
+                (168 * d).toInt() + sysBar.bottom,
+            )
+        }.onFailure { e -> KoveLog.add("map", "padding del mapa rechazado: ${e.message}") }
     }
 
     /** Blue dot + the follow camera, both guarded (permission + navigator). */

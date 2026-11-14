@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -83,6 +86,16 @@ import com.google.android.gms.maps.GoogleMap
  *   and the metres left, in Google red. The 1 Hz radar watch computes it by projecting
  *   the road-snapped position on the route, and it is mirrored to the TFT as everything
  *   on this screen is.
+ *
+ * The overlays are laid out inside `WindowInsets.safeDrawing` (the union of the
+ * system bars, the display cutout and the keyboard), so **nothing is drawn under the
+ * status bar (the notifications zone) or under the navigation bar (the system
+ * buttons)**: with `targetSdk 37` the app is edge-to-edge by force, the map keeps
+ * full-bleed under the bars — as Google Maps does — and the Compose pills, chips,
+ * cards and buttons stay in the safe area. The SDK's own cards are moved by the
+ * insets padding the activity applies on the `NavigationView` (see
+ * [MapPreviewActivity]), and the map camera padding adds the bar heights on top of
+ * the space the cards take, so the blue dot stays in what the rider can see.
  *
  * Everything here is **planning UI**: the pill, chips, results and route card all
  * disappear while guiding, because during navigation Google Maps shows the map and the
@@ -172,8 +185,14 @@ fun PhoneMapScreen(
         map()
 
         // ------------------------------------------------ planning UI (hidden guiding)
+        // Insets first, then the 12 dp margins: the pill hangs below the status bar
+        // (the notifications shade) and the results list never eats the system buttons.
         if (!navRunning) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            ) {
                 SearchPill(
                     query = query,
                     onQuery = { query = it; chipQuery = "" },
@@ -234,6 +253,7 @@ fun PhoneMapScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(start = 12.dp, top = if (navRunning) 12.dp else 72.dp),
             ) {
                 RadarCard(ahead, night, navRunning)
@@ -251,6 +271,7 @@ fun PhoneMapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(0.62f)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
             ) {
                 RouteCard(
@@ -285,9 +306,13 @@ fun PhoneMapScreen(
         // instead of under it. The bottom padding clears the SDK's **recenter button**
         // (`Centrar`), which the NavigationView lays out in the corner: left uncovered,
         // it sits on top of the last button of the column and eats its taps.
+        // The inset padding lands **before** the 120 dp: the column is measured from
+        // the edge of the safe area, so the last button clears the system buttons of
+        // the navigation bar, not just the SDK footer.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.End,
