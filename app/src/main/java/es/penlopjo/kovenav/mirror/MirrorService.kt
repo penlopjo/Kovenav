@@ -14,7 +14,6 @@ import es.penlopjo.kovenav.TftActivity
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.TrackRecorder
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
 import es.penlopjo.kovenav.kove.NetworkBinding
@@ -53,7 +52,6 @@ class MirrorService : Service() {
     private var encoder: PresentationEncoder? = null
     private var ble: BleClient? = null
     private var wakeLock: CpuWakeLock? = null
-    private var recorder: TrackRecorder? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -109,12 +107,6 @@ class MirrorService : Service() {
         )
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
-
-        // The ride is recorded while mirroring runs: the GPX is shared when mirroring
-        // stops, so the rider keeps the day's track without touching the phone.
-        val rec = TrackRecorder(this)
-        recorder = rec
-        rec.start()
 
         val server = openServers(KoveState.wifiIp.value, network)
         tcp = server
@@ -283,13 +275,6 @@ class MirrorService : Service() {
         KoveRuntime.tcp = null
         wakeLock?.release()
         wakeLock = null
-
-        // The ride stays in the app's own folder; no share sheet is opened, so the
-        // chooser (which in MIUI lands on Google Maps) never appears on disconnect.
-        // The rider exports it on demand from «Gestión de tracks».
-        val ride = recorder?.stop()
-        recorder = null
-        if (ride != null) KoveLog.add("track", "rodada guardada en ${ride.absolutePath}")
         KoveLog.add("svc", "Mirror stopped")
     }
 

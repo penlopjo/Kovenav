@@ -1,14 +1,14 @@
 # KoveNav
 
 Android app (Kotlin + Compose) for Kove electric-bike handlebar integration:
-BLE handlebar key, Google Maps/Places/Navigation, GPS track recording, TFT
+BLE handlebar key, Google Maps/Places/Navigation, TFT
 screen mirroring, notification mirroring.
 
 Package: `es.penlopjo.kovenav`
 
 ## Layout
 
-- `app/src/main/java/es/penlopjo/kovenav/core/` — state, logging, GPX/KML, route store, track recorder
+- `app/src/main/java/es/penlopjo/kovenav/core/` — state, logging, GPX/KML, route store
 - `.../kove/` — BLE client, bonds, handlebar key, accessibility/notification services
 - `.../mirror/` — TFT window/display launcher, map route overlay, CPU wake lock
 - `.../nav/` — navigation steps services
