@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav.mirror
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.Bundle
 import android.view.Display
@@ -8,9 +10,8 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import android.location.Location
+import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
@@ -22,9 +23,17 @@ import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.StylingOptions
 import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 /**
  * The navigation panel shown on the Kove TFT: a window on the virtual display the app
@@ -51,11 +60,22 @@ import es.penlopjo.kovenav.ui.theme.GoogleBlue
  * use the SDK `followMyLocation`: that camera re-centres at 1 Hz and fights the
  * mirrored moves at 10 Hz, so the panel camera oscillated between the rider and the
  * phone. The padding the Kove HUD needs stays in force for both.
+ *
+ * **The panel is owned by the mirroring service, not by an Activity.** The field log
+ * proved why: with the panel hosted by `TftActivity` (`singleInstance` +
+ * `excludeFromRecents` + its own task affinity), the system destroyed the shell a few
+ * seconds after the rider went back to the phone UI — `shell onStop` at 22:19:14,
+ * `ventana del mapa cerrada` at 22:19:15, and from that moment `frames` froze (59) with
+ * `bytes=0KB`: a virtual display with no window renders nothing, so the encoder had
+ * nothing to stream and the TFT stayed black. An overlay window only needs the process,
+ * so the service creates it, drives the NavView transitions and closes it when mirroring
+ * stops. The shell activity is a status strip that forwards its lifecycle and never
+ * closes the panel.
  */
 class TftWindow(
     base: Context,
     private val display: Display,
-    private val onMapReady: (GoogleMap) -> Unit,
+    private val scope: CoroutineScope?,
 ) : CameraMirror.PanelMirror {
 
     /** One window context for the TFT display, type 2038. */
@@ -83,9 +103,7 @@ class TftWindow(
         // layer, and the window is never touchable, so the taps stay on the phone. The chip
         // `UI en TFT` of the layers panel hides it.
         addView(
-            TftPanelOverlay(windowContext).apply {
-                wireUi((base as? LifecycleOwner)?.lifecycleScope)
-            },
+            TftPanelOverlay(windowContext).apply { wireUi(scope) },
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -102,6 +120,7 @@ class TftWindow(
 
     private var created = false
     private var mapRef: GoogleMap? = null
+    private var overlay: MapRouteOverlay? = null
     private var closed = false
     /**
      * NavigationView lifecycle mirrors the host Activity's: `onCreate` → `onStart` →
@@ -146,11 +165,15 @@ class TftWindow(
         created = true
         navStep("onCreate") { navigationView.onCreate(null) }
         configureUi()
+        // The panel is the live map the handlebar keys act on, and the route the phone
+        // plans is drawn on it: both are set here, so they survive the shell activity.
+        KoveRuntime.panel = this
+        KoveRuntime.frameRoute = { drawRoute() }
         // onMapReady runs on the main looper: an exception there kills the process
         // (the window opened blank and closed), so it is recorded, not propagated.
         navigationView.getMapAsync { map ->
             mapRef = map
-            navStep("onMapReady") { onMapReady(map) }
+            navStep("onMapReady") { configureMap(map) }
             // The panel joins the camera mirror only once its map exists: the listeners
             // belong to this map, and the window may be rebuilt on a new display.
             wireMirror(map)
@@ -158,6 +181,84 @@ class TftWindow(
         KoveState.tftDisplayId.value = displayId
         KoveState.tftWindow.value = "añadida en display $displayId"
         KoveLog.add("TFT", "ventana del mapa añadida a display ${display.displayId}")
+    }
+
+    /**
+     * The Kove panel map, configured by the panel itself: the padding the Kove HUD
+     * needs, the SDK cards away from the strips the bike paints, the blue dot, the
+     * planned route and the layers the rider switches on the phone. Every collector runs
+     * in the **service** scope: with them in the shell activity, the route stopped
+     * redrawing the moment the rider touched the phone UI (in the log the window closed
+     * 1 s after `shell onStop`).
+     */
+    private fun configureMap(map: GoogleMap) {
+        // The Kove HUD paints its own strips over the video (the turn arrow at the top,
+        // the bike data at the bottom): the camera padding keeps the blue dot and the
+        // route inside the strip the rider actually sees.
+        map.setPadding(0, MirrorService.TFT_HEIGHT / 8, 0, MirrorService.TFT_HEIGHT / 4)
+        map.isBuildingsEnabled = false
+        map.isIndoorEnabled = false
+        map.uiSettings.isMyLocationButtonEnabled = false
+        map.uiSettings.isZoomControlsEnabled = false
+        map.uiSettings.isMapToolbarEnabled = false
+        map.uiSettings.isRotateGesturesEnabled = false
+        map.uiSettings.isCompassEnabled = false
+        map.setMapType(KoveState.mapType.value)
+        map.isTrafficEnabled = KoveState.trafficEnabled.value
+        KoveLog.add(
+            "TFT",
+            "mapa listo (padding top ${MirrorService.TFT_HEIGHT / 8} · bottom " +
+                "${MirrorService.TFT_HEIGHT / 4} px)",
+        )
+
+        // The blue dot and the panel's own GPS feed need the location permission. The
+        // **SDK** follow camera is deliberately not used on the panel: it re-centres at
+        // 1 Hz and fights the mirrored camera moves at 10 Hz, so the follow is painted
+        // by [CameraMirror].
+        val granted = ContextCompat.checkSelfPermission(
+            windowContext, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            windowContext, Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            KoveLog.add("TFT", "sin permiso de ubicación: el panel no tiene punto azul ni feed propio")
+        } else {
+            navStep("myLocation") { map.isMyLocationEnabled = true }
+        }
+
+        overlay = MapRouteOverlay(map)
+        drawRoute()
+        val s = scope ?: return
+        s.launch {
+            combine(KoveRuntime.route, RouteStore.coords) { r, _ -> r }.collect { drawRoute(it) }
+        }
+        // The phone preview's map-type bar moves the TFT map too: same Flow, no polling.
+        s.launch { KoveState.mapType.collectLatest { t -> runCatching { map.setMapType(t) } } }
+        // The traffic layer the rider switches on the phone shows on the TFT as well.
+        s.launch { KoveState.trafficEnabled.collectLatest { on -> runCatching { map.isTrafficEnabled = on } } }
+        // The rider picks day/night from the phone: the SDK style is a NavView setting.
+        s.launch { KoveState.nightMode.collectLatest { on -> setNightMode(on) } }
+        // Once guidance runs, the SDK paints the route over the roads: the manual
+        // overlay steps aside so the two lines do not stack.
+        s.launch {
+            KoveState.navRunning.collectLatest { running ->
+                if (running) overlay?.releaseForGuidance() else drawRoute()
+            }
+        }
+        // The gray trail already driven, from the 1 Hz feed.
+        s.launch { KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) } }
+    }
+
+    /** Waypoints with known coordinates, in order, as line + markers. */
+    private fun drawRoute(route: List<Prediction> = KoveRuntime.route.value) {
+        val o = overlay ?: return
+        val labelled = route.filter { RouteStore.coords.value[it.placeId] != null }
+        val pts = labelled.map { RouteStore.coords.value[it.placeId]!! }
+        if (pts.isEmpty()) {
+            KoveLog.add("route", "la ruta de la TFT aún no tiene coordenadas (${route.size} waypoint(s))")
+            return
+        }
+        o.draw(pts, labelled.map { it.primary })
     }
 
     /**
@@ -355,8 +456,12 @@ class TftWindow(
         // The mirror must forget this panel: a window on a dead display cannot be
         // pushed, and a new mirroring session builds a new panel on a new display.
         CameraMirror.detachPanel(this)
+        if (KoveRuntime.panel === this) KoveRuntime.panel = null
+        KoveRuntime.frameRoute = null
         resumed = false
         started = false
+        overlay?.clear()
+        overlay = null
         try {
             windowManager.removeView(root)
         } catch (_: Exception) {}

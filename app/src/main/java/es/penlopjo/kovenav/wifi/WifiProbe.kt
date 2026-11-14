@@ -243,14 +243,44 @@ object WifiProbe {
     /** Last bike hotspot the phone was joined to, to detect leaving it. */
     private var lastBike: String? = null
 
+    /**
+     * The bike hotspot has **no internet**, so Android marks it unwanted and drops it
+     * (in the field logcat: `CMD_UNWANTED_NETWORK "CQKY_…"` at 22:17:52 and
+     * `NETWORK_DISCONNECTION_EVENT` at 22:20:13, 1 s before the video `Broken pipe`).
+     * Leaving the hotspot is the end of the mirroring: the TFT cannot reach the phone.
+     * Re-sending the suggestion asks the system to join it again; the app cannot join a
+     * network silently, so this is the door that exists.
+     */
+    private fun resuggestBike(app: Context, ssid: String) {
+        KoveLog.add("wifi", "red de la moto perdida: se vuelve a sugerir unirse a $ssid")
+        try {
+            val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val suggestion = WifiNetworkSuggestion.Builder()
+                .setSsid(ssid)
+                .setIsAppInteractionRequired(true)
+                .build()
+            // The old suggestion is removed first: `add` on the same SSID returns
+            // ADD_DUPLICATE and the system never re-asks for the network.
+            wifi.removeNetworkSuggestions(listOf(suggestion))
+            val code = wifi.addNetworkSuggestions(listOf(suggestion))
+            KoveLog.add("wifi", "re-sugerencia de $ssid · código $code")
+        } catch (e: Exception) {
+            KoveLog.add("wifi", "re-sugerencia fallida: ${e.message}")
+        }
+    }
+
     /** Keys are the ones MainActivity stores (`ble_mac`, `hotspot_ssid`). */
     private fun maybeAutoMirror(app: Context, bike: WifiNetwork?) {
         // Leaving the bike hotspot: the TFT cannot reach the phone, so the mirroring
         // service is useless and the ports are on an interface with no TFT.
         if (bike == null || !bike.connected) {
-            if (lastBike != null && KoveState.serviceRunning.value) {
-                publish("Saliste del hotspot $lastBike: el mirroring se para")
-                KoveRuntime.stopMirror(app)
+            val gone = lastBike
+            if (gone != null) {
+                resuggestBike(app, gone)
+                if (KoveState.serviceRunning.value) {
+                    publish("Saliste del hotspot $gone: el mirroring se para")
+                    KoveRuntime.stopMirror(app)
+                }
             }
             lastBike = null
             return

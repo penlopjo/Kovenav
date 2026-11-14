@@ -18,6 +18,11 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
 import es.penlopjo.kovenav.kove.NetworkBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Orchestrates the link with the Kove 800X: BLE handshake (control + buttons),
@@ -44,6 +49,10 @@ class MirrorService : Service() {
         const val TFT_DPI = 320
         const val TFT_FPS = 30
 
+        /** Beats to wait for DHCP on the bike hotspot, and the beat to re-bind ports. */
+        private const val MAX_IP_WAITS = 15
+        private const val REBIND_DELAY_MS = 1200L
+
         private const val CHANNEL_ID = "kovenav_mirror"
         private const val NOTIFICATION_ID = 1001
     }
@@ -53,6 +62,18 @@ class MirrorService : Service() {
     private var encoder: PresentationEncoder? = null
     private var ble: BleClient? = null
     private var wakeLock: CpuWakeLock? = null
+
+    /**
+     * The scope the TFT panel collectors run in. It belongs to the **service**, not to
+     * the shell activity: the field log showed the overlay text, the route line and the
+     * camera dying the moment the rider touched the phone UI, because every collector
+     * lived in `TftActivity.lifecycleScope` and the system destroyed that shell seconds
+     * after it went to the background.
+     */
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
+    /** Guards a double start while the servers are waiting for the hotspot to give an IP. */
+    private var starting = false
 
     override fun onCreate() {
         super.onCreate()
@@ -84,13 +105,15 @@ class MirrorService : Service() {
     override fun onDestroy() {
         KoveLog.add("svc", "Service destroyed")
         stopMirror()
+        scope.cancel()
         super.onDestroy()
     }
 
     // ---------------- Mirror lifecycle ----------------
 
     private fun startMirror(bleMac: String, ssid: String) {
-        if (tcp != null) return
+        if (tcp != null || starting) return
+        starting = true
         KoveState.bleMac.value = bleMac
 
         // Bind every socket to the bike's hotspot, otherwise Android sends them
@@ -98,28 +121,27 @@ class MirrorService : Service() {
         val network = NetworkBinding.findWifiNetwork(this)
         KoveRuntime.wifiNetwork = network
         val bound = NetworkBinding.bindProcessToNetwork(this, network)
-        KoveState.wifiIp.value = NetworkBinding.wifiIpAddress(this, network)
+        val ip = NetworkBinding.wifiIpAddress(this, network)
+        KoveState.wifiIp.value = ip
         KoveState.gateway.value = NetworkBinding.gatewayAddress(this, network)
         KoveState.ssid.value = NetworkBinding.wifiSsid(this)
         KoveLog.add(
             "svc",
             "Hotspot: ssid=${KoveState.ssid.value} network=$network bound=$bound " +
-                "ip=${KoveState.wifiIp.value} gw=${KoveState.gateway.value}",
+                "ip=$ip gw=${KoveState.gateway.value}",
         )
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
 
-        val server = openServers(KoveState.wifiIp.value, network)
-        tcp = server
-        KoveRuntime.tcp = server
-
+        // The virtual display first: the panel window needs its Display object, and the
+        // encoder is what keeps the TFT stream alive.
         val enc = PresentationEncoder(
             context = this,
             width = TFT_WIDTH,
             height = TFT_HEIGHT,
             dpi = TFT_DPI,
             fps = TFT_FPS,
-            sink = { bytes -> server.writeVideo(bytes) },
+            sink = { bytes -> server()?.writeVideo(bytes) ?: false },
         )
         encoder = enc
         KoveRuntime.display = enc
@@ -127,13 +149,28 @@ class MirrorService : Service() {
         KoveRuntime.tftDisplay = enc.display
         KoveLog.add("svc", "Virtual display id=${enc.displayId} running=${enc.isRunning()}")
 
-        // The panel is a Presentation on that display, hosted by this shell activity.
+        // The panel is the service's window: the rider goes back to the phone UI, the
+        // shell is destroyed, and the TFT keeps the map (the encoder streams the content
+        // the display renders, so a window taken down = black screen).
+        openPanel(enc)
+
+        // The servers sit on the interface the TFT can reach. Right after joining the
+        // hotspot DHCP hands no IP yet (the log showed `ip=0.0.0.0` and the ports
+        // bound to 0.0.0.0), so the listeners are opened when a real IP arrives.
+        if (ip.isEmpty() || ip == "0.0.0.0") {
+            KoveLog.add("svc", "el hotspot aún no da IP: los puertos esperan a que llegue")
+            handler.postDelayed(::openServersWhenIp, 2000L)
+        } else {
+            openServersNow(ip, network)
+        }
+
+        // The panel is a window on that display, hosted by this shell activity, which
+        // forwards the NavView lifecycle transitions (see [TftActivity]).
         if (!Settings.canDrawOverlays(this)) {
             KoveLog.add("svc", "falta el permiso de superposición: la TFT no tendrá ventana")
         }
         TftDisplayLauncher.launch(this, TftActivity::class.java)
 
-        server.start()
         KoveState.mirroring.value = true
         scheduleFieldCheck()
         handler.postDelayed(ticker, 1000L)
@@ -150,6 +187,39 @@ class MirrorService : Service() {
             client.connect(bleMac)
         } else {
             KoveLog.add("svc", "No BLE MAC provided — starting the TCP side only")
+        }
+        starting = false
+    }
+
+    /**
+     * The map window on the TFT display, owned here. Created, started and resumed by the
+     * service, so the panel is live even with the shell activity gone, and it is closed
+     * only when mirroring stops.
+     */
+    private fun openPanel(enc: PresentationEncoder) {
+        val display = enc.display ?: run {
+            KoveLog.add("svc", "sin display TFT: el panel no se crea")
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            KoveLog.add("svc", "sin permiso de superposición: no se añade la ventana del mapa")
+            return
+        }
+        val p = TftWindow(this, display, scope)
+        try {
+            p.show()
+            p.start()
+            p.resume()
+            KoveRuntime.panel = p
+            KoveLog.add("svc", "panel del servicio: ${p.describe()}")
+        } catch (e: Exception) {
+            // A rejected window is the field case for a black TFT: the log says which
+            // exception, instead of the process dying in the SDK.
+            KoveLog.add(
+                "svc",
+                "la ventana del panel fue rechazada (${e.javaClass.simpleName}): ${e.message} " +
+                    "(revisa el permiso de superposición)",
+            )
         }
     }
 
@@ -217,6 +287,49 @@ class MirrorService : Service() {
      */
     private var tcpHost = ""
 
+    /** The current server, for the encoder sink (the ports are re-opened when the IP of
+     *  the hotspot changes, so the sink must not close over a dead server). */
+    private fun server(): KoveTcpServer? = tcp
+
+    /**
+     * Opening the ports the moment DHCP has not answered: the field log bound to
+     * `0.0.0.0` (`ip=0.0.0.0`), the TFT dialled the wrong interface, and 6 s later the
+     * re-open failed with `EADDRINUSE` on the three ports. This waits for a real IP.
+     */
+    private var ipWaits = 0
+
+    private fun openServersWhenIp() {
+        if (!KoveState.serviceRunning.value) return
+        val network = NetworkBinding.findWifiNetwork(this) ?: return
+        val ip = NetworkBinding.wifiIpAddress(this, network)
+        if (ip.isEmpty() || ip == "0.0.0.0") {
+            ipWaits += 1
+            if (ipWaits > MAX_IP_WAITS) {
+                KoveLog.add(
+                    "svc",
+                    "el hotspot no da IP tras ${MAX_IP_WAITS * 2} s: unióte al CQKY_… en " +
+                        "Ajustes WiFi y pulsa Conectar otra vez",
+                )
+                return
+            }
+            KoveLog.add("svc", "sigue sin IP del hotspot, reintento $ipWaits")
+            handler.postDelayed(::openServersWhenIp, 2000L)
+            return
+        }
+        ipWaits = 0
+        KoveState.wifiIp.value = ip
+        KoveRuntime.wifiNetwork = network
+        KoveLog.add("svc", "IP del hotspot: $ip, se abren los puertos")
+        openServersNow(ip, network)
+    }
+
+    private fun openServersNow(hostIp: String, network: android.net.Network?) {
+        val server = openServers(hostIp, network)
+        tcp = server
+        KoveRuntime.tcp = server
+        server.start()
+    }
+
     private fun openServers(hostIp: String, network: android.net.Network?): KoveTcpServer {
         tcpHost = hostIp
         return KoveTcpServer(
@@ -242,16 +355,17 @@ class MirrorService : Service() {
     private fun ensureServers() {
         val network = NetworkBinding.findWifiNetwork(this) ?: return
         val ip = NetworkBinding.wifiIpAddress(this, network)
-        if (ip.isEmpty() || ip == tcpHost) return
+        if (ip.isEmpty() || ip == "0.0.0.0" || ip == tcpHost) return
         KoveLog.add("svc", "la IP del hotspot cambió a $ip: los puertos se reabren")
+        // `stop()` closes the listening sockets now (it used to leave them for the accept
+        // loop to notice, up to 5 s), and the re-bind waits a beat + retries, so
+        // `cannot bind port 15456: EADDRINUSE` does not kill the link for the ride.
         tcp?.stop()
         tcp = null
+        KoveRuntime.tcp = null
         KoveRuntime.wifiNetwork = network
         KoveState.wifiIp.value = ip
-        val server = openServers(ip, network)
-        tcp = server
-        KoveRuntime.tcp = server
-        server.start()
+        handler.postDelayed({ openServersNow(ip, network) }, REBIND_DELAY_MS)
     }
 
     private fun stopMirror() {
@@ -262,6 +376,14 @@ class MirrorService : Service() {
         KoveState.videoConnected.value = false
         KoveState.controlConnected.value = false
         KoveRuntime.tbtSender = null
+        starting = false
+        ipWaits = 0
+        // The panel is closed here, the service that owns it. The shell activity is
+        // destroyed by the system whenever it goes to the background, and no longer
+        // takes the TFT window with it (see [TftActivity]).
+        KoveRuntime.panel?.close()
+        KoveRuntime.panel = null
+        KoveRuntime.frameRoute = null
         // The shell closes itself by watching `serviceRunning` (see TftActivity).
         // Launching an activity from here pulled the TFT shell to the front on every
         // «Desconectar»: the phone jumped to the map screen with no rider action.

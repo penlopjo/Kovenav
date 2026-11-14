@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -48,6 +49,16 @@ class KoveTcpServer(
 
     private val threads = mutableListOf<Thread>()
 
+    /**
+     * The listening sockets. They are closed **in `stop()`**: the accept loop only
+     * notices `running == false` when its `soTimeout` expires (up to 5 s), and the
+     * field check `la IP del hotspot cambió … los puertos se reabren` proved the
+     * re-bind ran while the old listeners were still open → `EADDRINUSE` on 15456,
+     * 15457 and 17818, i.e. from that moment the TFT had no port to dial and the
+     * panel screen was black for the rest of the ride.
+     */
+    private val servers = mutableListOf<ServerSocket>()
+
     fun start() {
         if (running.getAndSet(true)) return
         if (videoEnabled) {
@@ -64,7 +75,12 @@ class KoveTcpServer(
         handshakeDone.set(false)
         threads.forEach { it.interrupt() }
         threads.clear()
-        closeQuietly(videoSocket); closeQuietly(heartbeatSocket)
+        // Release the ports synchronously: the caller re-binds right after `stop()`
+        // (see `MirrorService.ensureServers`), so closing here is what makes the
+        // re-bind succeed.
+        servers.forEach { closeQuietly(it) }
+        servers.clear()
+        closeQuietly(videoSocket); closeQuietly(controlSocket); closeQuietly(heartbeatSocket)
         synchronized(videoLock) { videoOut = null }
         controlOut = null
         KoveLog.add("TCP: all servers closed")
@@ -116,12 +132,8 @@ class KoveTcpServer(
     }
 
     private fun runServer(port: Int, handler: (Socket) -> Unit) {
-        val server = try {
-            createBoundServerSocket(port)
-        } catch (e: IOException) {
-            KoveLog.add("TCP: cannot bind port $port: ${e.message}")
-            return
-        }
+        val server = bindWithRetry(port) ?: return
+        servers.add(server)
         KoveLog.add("TCP: listening on $hostIp:$port")
         while (running.get()) {
             try {
@@ -130,10 +142,41 @@ class KoveTcpServer(
                 handler(socket)
             } catch (e: IOException) {
                 if (!running.get()) break
-                try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
+                if (!sleep(1000L)) break
+            } catch (_: InterruptedException) {
+                break
             }
         }
         closeQuietly(server)
+    }
+
+    /**
+     * Binding is retried because the previous session may still be releasing the port
+     * (a socket only leaves the listen state when its thread notices the stop). One
+     * attempt was the field failure: `cannot bind port 15456: EADDRINUSE` and the
+     * TFT never got a video port again.
+     */
+    private fun bindWithRetry(port: Int): ServerSocket? {
+        var attempt = 0
+        while (running.get()) {
+            attempt++
+            try {
+                return createBoundServerSocket(port)
+            } catch (e: IOException) {
+                if (!running.get()) return null
+                if (attempt >= BIND_ATTEMPTS) {
+                    KoveLog.add(
+                        "TCP",
+                        "no se puede ligar el puerto $port en $hostIp: ${e.message} " +
+                            "(el hotspot aún no da IP o el puerto sigue ocupado)",
+                    )
+                    return null
+                }
+                KoveLog.add("TCP", "puerto $port ocupado, reintento $attempt")
+                if (!sleep(BIND_RETRY_MS)) return null
+            }
+        }
+        return null
     }
 
     private fun createBoundServerSocket(port: Int): ServerSocket {
@@ -141,6 +184,15 @@ class KoveTcpServer(
         server.reuseAddress = true
         server.bind(InetSocketAddress(hostIp, port))
         return server
+    }
+
+    /** A sleep that survives the interrupt `stop()` sends: the crash handler must not
+     *  see `InterruptedException` as a field crash (the log was full of them). */
+    private fun sleep(ms: Long): Boolean = try {
+        Thread.sleep(ms)
+        true
+    } catch (_: InterruptedException) {
+        false
     }
 
     private fun bindClient(socket: Socket) {
@@ -168,7 +220,7 @@ class KoveTcpServer(
         spawn("kove-video-reader") { readVideo(socket) }
         spawn("kove-video-heartbeat") {
             while (running.get() && videoConnected.get()) {
-                Thread.sleep(2000)
+                if (!sleep(2000L)) break
                 writeVideo(KoveProtocol.HEARTBEAT_PACKET)
             }
         }
@@ -176,7 +228,7 @@ class KoveTcpServer(
         onVideoConnected(os)
 
         while (running.get() && videoConnected.get()) {
-            Thread.sleep(200)
+            if (!sleep(200L)) break
         }
         synchronized(videoLock) { videoOut = null }
         videoConnected.set(false)
@@ -210,7 +262,7 @@ class KoveTcpServer(
         spawn("kove-control-reader") { readControl(socket, os) }
         spawn("kove-control-heartbeat") {
             while (running.get() && controlConnected.get()) {
-                Thread.sleep(450)
+                if (!sleep(HEARTBEAT_MS)) break
                 try {
                     os.write(KoveProtocol.HEARTBEAT_PACKET)
                     os.flush()
@@ -219,7 +271,9 @@ class KoveTcpServer(
                 }
             }
         }
-        while (running.get() && controlConnected.get()) Thread.sleep(200)
+        while (running.get() && controlConnected.get()) {
+            if (!sleep(200L)) break
+        }
 
         controlOut = null
         KoveState.controlConnected.value = false
@@ -359,10 +413,10 @@ class KoveTcpServer(
             try {
                 os.write(KoveProtocol.HEARTBEAT_PACKET)
                 os.flush()
-                Thread.sleep(HEARTBEAT_MS)
             } catch (e: Exception) {
                 break
             }
+            if (!sleep(HEARTBEAT_MS)) break
         }
         KoveState.heartbeatConnected.value = false
         closeQuietly(socket)
@@ -375,6 +429,9 @@ class KoveTcpServer(
     companion object {
         private const val ACCEPT_TIMEOUT_MS = 5000
         private const val HEARTBEAT_MS = 450L
+        /** Rebind attempts, 1.5 s apart: the ports free themselves within a few seconds. */
+        private const val BIND_ATTEMPTS = 8
+        private const val BIND_RETRY_MS = 1500L
     }
 }
 

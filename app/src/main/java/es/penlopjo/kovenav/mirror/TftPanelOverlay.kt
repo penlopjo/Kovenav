@@ -5,8 +5,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.lifecycle.LifecycleCoroutineScope
-import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -17,6 +15,7 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -206,9 +205,11 @@ class TftPanelOverlay(context: Context) : LinearLayout(context) {
             .joinToString(" · ")
 
     /** The collectors: each flow event repaints the panel with the current values. They
-     *  run in the shell Activity's scope (the window context has no lifecycle of its own),
-     *  so the mirror dies with the mirroring session. */
-    fun wireUi(scope: LifecycleCoroutineScope?) {
+     *  run in the **mirroring service** scope (the window context has no lifecycle of its
+     *  own), so the mirror lives exactly as long as the mirroring session: with them in
+     *  the shell activity, the overlay text froze the moment the rider touched the phone
+     *  UI and the shell was destroyed. */
+    fun wireUi(scope: CoroutineScope?) {
         scope ?: return
         scope.launch { KoveState.tftUiMirror.collect { renderAll() } }
         scope.launch { KoveState.searchQuery.collect { renderAll() } }
