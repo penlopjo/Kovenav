@@ -312,14 +312,15 @@ fun PhoneMapScreen(
                     { onNoHighways(!noHighways) },
                     { onNoTolls(!noTolls) },
                     // The group chips are **switches of the POI list**: ticking a group
-                    // opens the list (the rider has asked for that category), and
-                    // un-ticking the last one closes it, so the card goes back to the
-                    // route and the routing chips. `poiCats` is the Flow value read at
-                    // the press, so the next set is computed here, not read back.
+                    // opens the list (the rider has asked for that category), and tapping
+                    // a group that is **already active** unticks it and hides the list, so
+                    // one press on the chip is the whole switch. `poiCats` is the Flow
+                    // value read at the press, so the state is computed here, not read back
+                    // after `onPoiCat` (the Flow updates asynchronously).
                     { key ->
-                        val next = if (poiCats.contains(key)) poiCats - key else poiCats + key
+                        val wasOn = poiCats.contains(key)
                         onPoiCat(key)
-                        poisOpen = next.isNotEmpty()
+                        poisOpen = !wasOn
                     },
                     onAddPoi,
                     { onRadarWatch(!radarWatch) },

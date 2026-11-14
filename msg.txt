@@ -1,0 +1,8 @@
+Group POI chips are real switches: an active chip unticks and hides the POI list
+
+Tapping a group chip that is already ticked unticks its category and hides the list of
+POIs in one press (`poisOpen = !wasOn`), which is what a switch means on a bike screen:
+`Taller` on, tap `Taller`, `Taller` off and the list gone. Tapping a group that is off
+ticks it and opens the list, so the search of the corridor is what fills it. The state is
+computed from `poiCats` as read at the press, not read back after `onPoiCat`, because the
+Flow updates asynchronously and the second read would race with the search.
