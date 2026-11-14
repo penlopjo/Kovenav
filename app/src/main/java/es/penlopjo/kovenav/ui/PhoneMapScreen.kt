@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -726,23 +728,42 @@ private fun RouteCard(
             // The routing of a motorbike, as Google Maps' route options: the SDK travel
             // mode for a two-wheeler, avoid autovías, avoid tolls. They are applied on
             // the `RoutingOptions` of `setDestinations`.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip("Moto", moto, night, onMoto)
-                MapChip("Sin autovías", noHighways, night, onNoHighways)
-                MapChip("Sin peajes", noTolls, night, onNoTolls)
+            // **LazyRow, not a plain Row**: the card is 62% of the screen (≈180 dp of
+            // content) and these three chips need ≈260 dp, so a plain Row measured the
+            // last chip with 0 px of width. It wrapped one letter per line (a 300 dp tall
+            // column), ate the vertical space of the card, and the header line and the
+            // waypoint list below it were measured with 0 height, so the destination the
+            // rider had just picked was never drawn. The POI chips row is already a
+            // LazyRow; this row scrolls like that one.
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { MapChip("Moto", moto, night, onMoto) }
+                item { MapChip("Sin autovías", noHighways, night, onNoHighways) }
+                item { MapChip("Sin peajes", noTolls, night, onNoTolls) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "${route.size} waypoint(s) · el último es el destino",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
+            // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
+            // ≈180 dp card, so the header line had ≈10 dp left, wrapped into a narrow
+            // column and was clipped out of the tree (the rider saw the card without its
+            // header). The header gets **its own line**, where the full width is free, and
+            // it names the destination, so the rider reads *where* the route ends without
+            // counting rows.
+            Text(
+                "${route.size} waypoint(s) · destino: ${route.last().primary}",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "Seguir ruta",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = GoogleBlue,
+                    maxLines = 1,
                     modifier = Modifier
                         .background(GoogleBlueSoft, RoundedCornerShape(16.dp))
                         .clickable(onClick = onStart)
@@ -752,20 +773,32 @@ private fun RouteCard(
                     "Vaciar",
                     fontSize = 13.sp,
                     color = GoogleBlue,
+                    maxLines = 1,
                     modifier = Modifier
                         .clickable(onClick = onClear)
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }
-            LazyColumn(modifier = Modifier.height(150.dp)) {
-                items(route) { p ->
+            LazyColumn(
+                modifier = Modifier.height(150.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(route) { i, p ->
+                    // The last waypoint **is** the destination, and Google Maps marks it
+                    // as the end of the route (red flag, bold letter), so the rider reads
+                    // the destination in the card instead of guessing which row is it.
+                    val last = i == route.lastIndex
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            p.primary,
+                            (if (last) "🏁 " else "· ") + p.primary,
                             fontSize = 13.sp,
+                            fontWeight = if (last) FontWeight.Bold else FontWeight.Normal,
+                            color = if (last) GoogleRed else Color.Unspecified,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
