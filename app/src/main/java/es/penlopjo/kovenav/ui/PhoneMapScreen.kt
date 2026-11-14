@@ -49,9 +49,11 @@ import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.ui.theme.ChipGrayDark
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
 import es.penlopjo.kovenav.ui.theme.GoogleGreen
+import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
 import es.penlopjo.kovenav.ui.theme.SubtleLight
@@ -156,7 +158,14 @@ fun PhoneMapScreen(
     var chipQuery by remember { mutableStateOf("") }
     /** The layers panel and the quick POI chips are switched by the left column. */
     var layersOpen by remember { mutableStateOf(false) }
-    var poisOpen by remember { mutableStateOf(true) }
+    /**
+     * The POI UI is **closed by default**: on a bike screen the rider starts with the
+     * map and the route, not with two rows of chips. `📍` opens the groups row and the
+     * individual POI lists, and ticking a group in the route card opens them too (see
+     * the wrapper in the route card call), so every group button is a switch of its
+     * list.
+     */
+    var poisOpen by remember { mutableStateOf(false) }
     /** Place cards fetched per result (rating · address · status · photo), by place id. */
     var details by remember { mutableStateOf(mapOf<String, PlaceCard>()) }
 
@@ -302,7 +311,16 @@ fun PhoneMapScreen(
                     { onMoto(!motoRouting) },
                     { onNoHighways(!noHighways) },
                     { onNoTolls(!noTolls) },
-                    onPoiCat,
+                    // The group chips are **switches of the POI list**: ticking a group
+                    // opens the list (the rider has asked for that category), and
+                    // un-ticking the last one closes it, so the card goes back to the
+                    // route and the routing chips. `poiCats` is the Flow value read at
+                    // the press, so the next set is computed here, not read back.
+                    { key ->
+                        val next = if (poiCats.contains(key)) poiCats - key else poiCats + key
+                        onPoiCat(key)
+                        poisOpen = next.isNotEmpty()
+                    },
                     onAddPoi,
                     { onRadarWatch(!radarWatch) },
                     census,
@@ -414,7 +432,12 @@ private fun SearchPill(query: String, onQuery: (String) -> Unit, onVoice: () -> 
 @Composable
 private fun MapChip(label: String, selected: Boolean, night: Boolean, onClick: () -> Unit) {
     val bg = if (selected) GoogleBlueSoft else if (night) PillDark else PillLight
-    val fg = if (selected) GoogleBlue else if (night) SubtleDark else MaterialTheme.colorScheme.onSurface
+    // A chip that is **not** ticked is read before it is pressed, so its letter is the
+    // darkest value the palette has in each mode: Google's dark gray `#3C4043` on the
+    // white chip of the day map, and the near-white `#E8EAED` on the dark chip of the
+    // night map. The old `onSurface`/`SubtleDark` pair made an un-ticked group hard to
+    // read against its own chip.
+    val fg = if (selected) GoogleBlue else if (night) OnSurfaceDark else ChipGrayDark
     Text(
         label,
         fontSize = 13.sp,
