@@ -121,6 +121,7 @@ class PresentationEncoder(
     private fun pumpLoop() {
         val c = codec ?: return
         val info = MediaCodec.BufferInfo()
+        try {
         while (streaming) {
             val index = c.dequeueOutputBuffer(info, 10_000L)
             if (index >= 0) {
@@ -159,6 +160,13 @@ class PresentationEncoder(
                 }
                 c.releaseOutputBuffer(index, false)
             }
+        }
+        } catch (_: Exception) {
+            // `stop()` interrupts this thread while it is blocked in
+            // dequeueOutputBuffer: MediaCodec cancels the pending request and
+            // throws IllegalStateException. Uncaught, that killed the whole
+            // process (FATAL EXCEPTION: kove-encoder), so tapping
+            // "Desconectar" closed the app.
         }
         streaming = false
     }
