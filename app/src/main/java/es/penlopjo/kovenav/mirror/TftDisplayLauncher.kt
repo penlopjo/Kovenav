@@ -32,17 +32,4 @@ object TftDisplayLauncher {
             KoveLog.add("Mirror: launch falló: ${e.message}")
         }
     }
-
-    /** Close the shell when mirroring stops. */
-    fun finish(context: Context, activity: Class<out Activity>, action: String) {
-        val intent = Intent(context, activity).apply {
-            this.action = action
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            KoveLog.add("Mirror: cerrar shell falló: ${e.message}")
-        }
-    }
 }

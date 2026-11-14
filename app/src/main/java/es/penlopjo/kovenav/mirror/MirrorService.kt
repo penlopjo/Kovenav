@@ -268,7 +268,9 @@ class MirrorService : Service() {
         KoveState.videoConnected.value = false
         KoveState.controlConnected.value = false
         KoveRuntime.tbtSender = null
-        TftDisplayLauncher.finish(this, TftActivity::class.java, TftActivity.ACTION_FINISH)
+        // The shell closes itself by watching `serviceRunning` (see TftActivity).
+        // Launching an activity from here pulled the TFT shell to the front on every
+        // «Desconectar»: the phone jumped to the map screen with no rider action.
         ble?.disconnect()
         ble = null
         KoveRuntime.ble = null
@@ -282,9 +284,12 @@ class MirrorService : Service() {
         wakeLock?.release()
         wakeLock = null
 
+        // The ride stays in the app's own folder; no share sheet is opened, so the
+        // chooser (which in MIUI lands on Google Maps) never appears on disconnect.
+        // The rider exports it on demand from «Gestión de tracks».
         val ride = recorder?.stop()
         recorder = null
-        if (ride != null) KoveLog.shareFile(this, ride, "application/gpx+xml", "rodada KoveNav")
+        if (ride != null) KoveLog.add("track", "rodada guardada en ${ride.absolutePath}")
         KoveLog.add("svc", "Mirror stopped")
     }
 

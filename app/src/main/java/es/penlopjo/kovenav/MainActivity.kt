@@ -139,6 +139,12 @@ class MainActivity : ComponentActivity() {
                     KoveLog.add("wifi", "SSID guardado: $ssid")
                 },
                 onJoinNetwork = { ssid -> WifiProbe.suggestJoin(this, ssid) },
+                // One press for the whole link, in the order Android allows: first the
+                // phone joins the bike hotspot (the system shows the confirmation, the
+                // app cannot join silently), and only once inside, mirroring starts.
+                // Starting the TCP servers outside the hotspot is useless: the ports
+                // sit on mobile data and the TFT can never reach the phone.
+                onConnectBike = { mac, ssid -> connectBike(mac, ssid) },
                 onScanBle = { BleBonds.refresh(this) },
                 onRequestOverlay = {
                     val intent = Intent(
@@ -257,10 +263,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onStopNav = { KoveRuntime.nav?.stopNavigation() },
                 onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
-                onStartMirror = { mac, ssid ->
-                    prefs.edit().putString(KEY_MAC, mac).putString(KEY_SSID, ssid).apply()
-                    KoveRuntime.startMirror(this, mac.trim(), ssid.trim())
-                },
+                onStartMirror = { mac, ssid -> connectBike(mac, ssid) },
                 onStopMirror = { KoveRuntime.stopMirror(this) },
                 onToggleNight = {
                     val on = !KoveState.nightMode.value
@@ -304,6 +307,34 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         WifiProbe.stop(this)
         super.onStop()
+    }
+
+    /**
+     * The «Conectar moto» / «Iniciar mirroring» action, shared by both screens so
+     * they cannot drift: the bike hotspot first, because Android only joins a network
+     * through the system dialog (`addNetworkSuggestions` + Ajustes WiFi), then the
+     * mirroring service, which needs the phone inside `CQKY_…` for the TFT to reach
+     * the TCP ports. Starting the service outside the hotspot only produces a log
+     * line saying the TFT never opened port 17818.
+     */
+    private fun connectBike(mac: String, ssid: String) {
+        val m = mac.trim()
+        val s = ssid.trim()
+        prefs.edit().putString(KEY_MAC, m).putString(KEY_SSID, s).apply()
+        val bike = WifiProbe.networks.value.firstOrNull { it.connected && it.bikeHotspot }
+        if (bike != null) {
+            KoveLog.add("conectar", "dentro del hotspot ${bike.ssid} · IP ${bike.phoneIp}: mirroring")
+            KoveRuntime.startMirror(this, m, s)
+        } else {
+            KoveLog.add(
+                "conectar",
+                "el teléfono no está en el hotspot de la moto: se manda la sugerencia y se abre " +
+                    "Ajustes WiFi (acepta allí unirse a $s), y al estar dentro vuelve a pulsar",
+            )
+            if (s.isNotEmpty()) WifiProbe.suggestJoin(this, s)
+            WifiProbe.openWifiSettings(this)
+            WifiProbe.refresh(this)
+        }
     }
 
     private fun fetchLastLocation() {

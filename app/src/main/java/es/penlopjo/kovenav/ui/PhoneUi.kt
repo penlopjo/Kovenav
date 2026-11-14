@@ -80,6 +80,7 @@ fun PhoneUi(
     onOpenWifiSettings: () -> Unit,
     onUseNetwork: (String) -> Unit,
     onJoinNetwork: (String) -> Unit,
+    onConnectBike: (String, String) -> Unit,
     onScanBle: () -> Unit,
     onUseBondedMac: (String) -> Unit,
     onRequestOverlay: () -> Unit,
@@ -226,7 +227,10 @@ fun PhoneUi(
                     bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
                 )
 
-                // Connect / disconnect the bike: one press with the saved MAC/SSID.
+                // Connect / disconnect the bike: one press, in the honest order.
+                // The phone has to be inside the bike hotspot for the TFT to reach
+                // it, so the button first gets the rider into `CQKY_…` (Android only
+                // joins with a system dialog) and only mirrors once it is in.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
@@ -240,11 +244,19 @@ fun PhoneUi(
                                 ssid = connectSsid
                                 onUseNetwork(connectSsid)
                             }
-                            onStartMirror(connectMac, connectSsid)
+                            onConnectBike(connectMac, connectSsid)
                         },
-                        enabled = !running && connectMac.isNotEmpty() && connectSsid.isNotEmpty(),
+                        enabled = !running && (joinedBike != null || connectSsid.isNotEmpty()),
                         modifier = Modifier.weight(1f),
-                    ) { Text(if (running) "Conectado" else "Conectar moto") }
+                    ) {
+                        Text(
+                            when {
+                                running -> "Conectado"
+                                joinedBike == null -> "Conectar WiFi de la moto"
+                                else -> "Conectar moto"
+                            },
+                        )
+                    }
                     OutlinedButton(
                         onClick = onStopMirror,
                         enabled = running,
@@ -255,13 +267,17 @@ fun PhoneUi(
                 // without opening the log: which half is missing and how to fix it.
                 Text(
                     when {
+                        !wifiOn ->
+                            "El WiFi del teléfono está apagado: enciéndelo y vuelve a pulsar"
                         connectMac.isEmpty() && connectSsid.isEmpty() ->
                             "Falta el BLE (vincula la moto y pulsa «Detectar moto BLE») " +
                                 "y el hotspot (únete al CQKY_… en Ajustes WiFi)"
                         connectMac.isEmpty() ->
                             "Falta el MAC BLE: vincula la moto y pulsa «Detectar moto BLE»"
-                        connectSsid.isEmpty() ->
-                            "Falta el hotspot de la moto: únete al CQKY_… en Ajustes WiFi"
+                        joinedBike == null ->
+                            "No estás unido al hotspot $connectSsid: la app manda la sugerencia " +
+                                "y abre Ajustes WiFi, acepta allí unirse. Estando dentro, vuelve " +
+                                "a pulsar y arranca el mirroring."
                         else -> "Conectar usa BLE ${connectMac.uppercase()} · WiFi $connectSsid"
                     },
                     fontSize = 11.sp,

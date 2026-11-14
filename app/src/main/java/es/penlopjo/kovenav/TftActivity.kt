@@ -42,18 +42,20 @@ class TftActivity : ComponentActivity() {
     private var mapRef: GoogleMap? = null
     private var overlay: MapRouteOverlay? = null
 
-    companion object {
-        /** Sent by MirrorService when mirroring stops, so the shell closes itself. */
-        const val ACTION_FINISH = "es.penlopjo.kovenav.action.FINISH_TFT"
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (intent?.action == ACTION_FINISH) {
-            KoveLog.add("TFT", "shell cerrado por STOP")
-            finish()
-            return
+        // The shell watches the link and closes itself. The service used to send an
+        // ACTION_FINISH intent to bring it to the front and finish it, which is a
+        // background activity launch: every «Desconectar» showed the shell on the
+        // phone screen. Same Flow, no activity launch, no visible jump.
+        lifecycleScope.launch {
+            KoveState.serviceRunning.collect { running ->
+                if (!running) {
+                    KoveLog.add("TFT", "mirroring parado: el shell se cierra solo")
+                    finish()
+                }
+            }
         }
 
         val display = KoveRuntime.tftDisplay
@@ -85,11 +87,6 @@ class TftActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent?.action == ACTION_FINISH) {
-            KoveLog.add("TFT", "shell cerrado por STOP")
-            finish()
-            return
-        }
         val display = KoveRuntime.tftDisplay ?: return
         val old = panel?.displayId
         if (panel != null && panel?.displayId == display.displayId) {
