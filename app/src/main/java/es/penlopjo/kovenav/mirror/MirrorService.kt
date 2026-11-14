@@ -129,6 +129,8 @@ class MirrorService : Service() {
         KoveState.wifiIp.value = ip
         KoveState.gateway.value = NetworkBinding.gatewayAddress(this, network)
         KoveState.ssid.value = NetworkBinding.wifiSsid(this)
+        hotspotSsid = KoveState.ssid.value
+        offHotspotLogged = false
         KoveLog.add(
             "svc",
             "Hotspot: ssid=${KoveState.ssid.value} network=$network ip=$ip " +
@@ -306,6 +308,14 @@ class MirrorService : Service() {
      */
     private var ipWaits = 0
 
+    /** The SSID the mirroring started on (the bike hotspot `CQKY_…`). Android roams the
+     *  phone back to the home router a minute after joining the hotspot, and the ports
+     *  must not be re-opened there (the TFT cannot reach the home LAN). */
+    private var hotspotSsid = ""
+
+    /** Logs the «the phone left the hotspot» line once, not every 5 s tick. */
+    private var offHotspotLogged = false
+
     private fun openServersWhenIp() {
         if (!KoveState.serviceRunning.value) return
         val network = NetworkBinding.findWifiNetwork(this) ?: return
@@ -359,12 +369,42 @@ class MirrorService : Service() {
      * Reopening ports after a hotspot rejoin: when the phone re-joins `CQKY_…`, DHCP
      * can hand a different IP, and the old listeners (bound to the old IP) are dead.
      * Without this, the TFT never connects again and the mirroring looks frozen.
+     *
+     * **The check is the SSID, not the IP.** The field log shows what happens in every
+     * session: a minute after joining `CQKY_…`, Android roams the phone back to the home
+     * router (`la IP del hotspot cambió a 192.168.1.36`), and the ports were being
+     * re-opened **on the home WiFi**, where the TFT cannot dial them. The log then read as
+     * a normal re-bind, the TFT went black, and the rider had no idea the phone had left
+     * the bike. So: leaving the hotspot closes the ports and says it plainly; the ports are
+     * re-opened when the phone is back inside the hotspot with a new IP.
      */
     private fun ensureServers() {
+        val ssid = NetworkBinding.wifiSsid(this)
+        if (hotspotSsid.isNotEmpty() && ssid != hotspotSsid && ssid != "?") {
+            if (tcp != null) {
+                tcp?.stop()
+                tcp = null
+                KoveRuntime.tcp = null
+                tcpHost = ""
+                KoveState.videoConnected.value = false
+                KoveState.controlConnected.value = false
+            }
+            if (!offHotspotLogged) {
+                offHotspotLogged = true
+                KoveLog.add(
+                    "svc",
+                    "el móvil se ha ido del hotspot: está en $ssid (la moto es $hotspotSsid) · " +
+                        "los puertos TFT quedan fuera de la red de la moto, la pantalla quedará " +
+                        "negra hasta volver a unirse a $hotspotSsid",
+                )
+            }
+            return
+        }
+        if (ssid == hotspotSsid) offHotspotLogged = false
         val network = NetworkBinding.findWifiNetwork(this) ?: return
         val ip = NetworkBinding.wifiIpAddress(this, network)
         if (ip.isEmpty() || ip == "0.0.0.0" || ip == tcpHost) return
-        KoveLog.add("svc", "la IP del hotspot cambió a $ip: los puertos se reabren")
+        KoveLog.add("svc", "la IP dentro del hotspot cambió a $ip: los puertos se reabren")
         // `stop()` closes the listening sockets now (it used to leave them for the accept
         // loop to notice, up to 5 s), and the re-bind waits a beat + retries, so
         // `cannot bind port 15456: EADDRINUSE` does not kill the link for the ride.
@@ -386,6 +426,8 @@ class MirrorService : Service() {
         KoveRuntime.tbtSender = null
         starting = false
         ipWaits = 0
+        hotspotSsid = ""
+        offHotspotLogged = false
         // The panel is closed here, the service that owns it. There is no shell
         // activity: the field log showed it as a blank page on the phone screen when
         // the phone joined the hotspot, and it took the TFT window down with it when
