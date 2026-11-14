@@ -180,6 +180,15 @@ fun PhoneUi(
         }
     }
 
+    // «Conectar moto» in the main card uses what the app already knows, in this
+    // order: the pair saved in prefs (`ble_mac` / `hotspot_ssid`), the Kove TBox in
+    // the BLE bonds, the bike hotspot the phone is joined to. The rider presses one
+    // button; no typing, no trip to the Conexión screen.
+    val koveBond = bleDevices.firstOrNull { it.isKove }
+    val joinedBike = wifiNetworks.firstOrNull { it.connected && it.bikeHotspot }
+    val connectMac = mac.ifEmpty { koveBond?.mac.orEmpty() }
+    val connectSsid = ssid.ifEmpty { joinedBike?.ssid.orEmpty() }
+
     // Dictated phrase from the voice launcher: it lands in the search box and the
     // screen jumps to it (one-shot Flow, cleared here so it does not re-fire).
     val voice by KoveState.voiceSearch.collectAsState()
@@ -220,8 +229,20 @@ fun PhoneUi(
                 // Connect / disconnect the bike: one press with the saved MAC/SSID.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
-                        onClick = { onStartMirror(mac, ssid) },
-                        enabled = !running && mac.isNotEmpty() && ssid.isNotEmpty(),
+                        onClick = {
+                            // Persist the pair actually used, so the next press and
+                            // the auto-mirroring start from the same values.
+                            if (connectMac.isNotEmpty() && connectMac != mac) {
+                                mac = connectMac
+                                onUseBondedMac(connectMac)
+                            }
+                            if (connectSsid.isNotEmpty() && connectSsid != ssid) {
+                                ssid = connectSsid
+                                onUseNetwork(connectSsid)
+                            }
+                            onStartMirror(connectMac, connectSsid)
+                        },
+                        enabled = !running && connectMac.isNotEmpty() && connectSsid.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     ) { Text(if (running) "Conectado" else "Conectar moto") }
                     OutlinedButton(
@@ -230,6 +251,22 @@ fun PhoneUi(
                         modifier = Modifier.weight(1f),
                     ) { Text("Desconectar") }
                 }
+                // The pair used is shown, so a press that does nothing is diagnosable
+                // without opening the log: which half is missing and how to fix it.
+                Text(
+                    when {
+                        connectMac.isEmpty() && connectSsid.isEmpty() ->
+                            "Falta el BLE (vincula la moto y pulsa «Detectar moto BLE») " +
+                                "y el hotspot (únete al CQKY_… en Ajustes WiFi)"
+                        connectMac.isEmpty() ->
+                            "Falta el MAC BLE: vincula la moto y pulsa «Detectar moto BLE»"
+                        connectSsid.isEmpty() ->
+                            "Falta el hotspot de la moto: únete al CQKY_… en Ajustes WiFi"
+                        else -> "Conectar usa BLE ${connectMac.uppercase()} · WiFi $connectSsid"
+                    },
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
 
                 Tile("Buscar destino", "Escribe o dicta el lugar; se añade al track", { screen = Screen.Search })
                 Tile(
