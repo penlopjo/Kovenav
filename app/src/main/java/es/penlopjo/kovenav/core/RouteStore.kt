@@ -38,6 +38,52 @@ object RouteStore {
     fun pointsOf(route: List<Prediction>): List<Pair<Double, Double>> =
         route.mapNotNull { _coords.value[it.placeId] }
 
+    /**
+     * Append a picked place, **refusing two identical waypoints next to each other**: on
+     * gloves a double tap on the same result is one press too many, and a duplicate stop
+     * doubles the route, the corridor search and the guidance (`setDestinations` gets the
+     * same place twice and the rider rides back to it). Compares the **place id**, so the
+     * name is not the key (the same station picked with a different query carries the same
+     * id) and a map pin (`coord:lat,lng`) never collides with a Places place.
+     *
+     * Returns the route **unchanged** when the new place is the last waypoint, so the
+     * caller can tell it was a no-op (`next === route`).
+     */
+    fun appendUnique(route: List<Prediction>, p: Prediction): List<Prediction> =
+        if (route.isNotEmpty() && route.last().placeId == p.placeId) route else route + p
+
+    /**
+     * Insert a corridor POI at [index], **refusing a duplicate of the waypoint right
+     * above or below it**: `＋` on a POI that is already the neighbour of that spot in
+     * the route adds nothing, so the rider does not get the same station twice in a row.
+     * Returns the route unchanged when [p] duplicates a neighbour.
+     */
+    fun insertUnique(route: List<Prediction>, p: Prediction, index: Int): List<Prediction> {
+        val i = index.coerceAtMost(route.size)
+        val above = route.getOrNull(i - 1)?.placeId
+        val below = route.getOrNull(i)?.placeId
+        if (above == p.placeId || below == p.placeId) return route
+        val next = route.toMutableList()
+        next.add(i, p)
+        return next
+    }
+
+    /**
+     * Move one waypoint [delta] places (up = -1, down = +1) in a **swap with its
+     * neighbour**: the rider reorders the stops with the thumb, no drag-and-drop, which
+     * is what gloves allow. Out of range (moving the first up, the last down) returns
+     * the route unchanged.
+     */
+    fun move(route: List<Prediction>, p: Prediction, delta: Int): List<Prediction> {
+        val i = route.indexOf(p)
+        val j = i + delta
+        if (i < 0 || j < 0 || j > route.lastIndex) return route
+        val next = route.toMutableList()
+        next.removeAt(i)
+        next.add(j, p)
+        return next
+    }
+
     fun load(context: Context): List<Prediction> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_WAYPOINTS, "")

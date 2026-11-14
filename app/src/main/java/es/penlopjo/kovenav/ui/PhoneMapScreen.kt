@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -117,6 +118,8 @@ fun PhoneMapScreen(
     onPick: (Prediction) -> Unit,
     onDetail: (Prediction, (PlaceCard) -> Unit) -> Unit,
     onRemove: (Prediction) -> Unit,
+    /** `▲`/`▼` on a waypoint row: swap it with its neighbour (delta -1 / +1). */
+    onMove: (Prediction, Int) -> Unit,
     onClearRoute: () -> Unit,
     onStartNav: () -> Unit,
     onOverview: () -> Unit,
@@ -280,6 +283,64 @@ fun PhoneMapScreen(
                         }
                     }
                 }
+
+                // ------------------------------------------------ route card (left) + POIs of the way
+                // The planning card lives on the **left** and the map buttons on the right, the
+                // way Google Maps lays the phone out while riding: the thumb works on the right
+                // edge, the list of stops is read on the left. The POI section is part of the
+                // card: the categories are ticked here, and the POIs found in the corridor of
+                // the route are listed in route order, so a stop can be dropped mid-ride.
+                //
+                // It is the **last child of the same column** as the pill and the results, not
+                // a sibling aligned `BottomStart`: as a sibling the card is measured with the
+                // whole screen height and painted **over** the results list, so the rider
+                // picked a result that the card was covering. As a weighted child it gets the
+                // space the results leave (`fill = false`, so it never steals their 260 dp) and
+                // hangs at the bottom of the free area.
+                if (route.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth(0.62f)
+                            .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
+                    ) {
+                        RouteCard(
+                            route,
+                            night,
+                            motoRouting,
+                            noHighways,
+                            noTolls,
+                            poiCats,
+                            roadPois,
+                            radars,
+                            radarWatch,
+                            poisOpen,
+                            onStartNav,
+                            onClearRoute,
+                            onRemove,
+                            onMove,
+                            onOverview,
+                            { onMoto(!motoRouting) },
+                            { onNoHighways(!noHighways) },
+                            { onNoTolls(!noTolls) },
+                            // The group chips are **switches of the POI list**: ticking a group
+                            // opens the list (the rider has asked for that category), and tapping
+                            // a group that is **already active** unticks it and hides the list, so
+                            // one press on the chip is the whole switch. `poiCats` is the Flow
+                            // value read at the press, so the state is computed here, not read back
+                            // after `onPoiCat` (the Flow updates asynchronously).
+                            { key ->
+                                val wasOn = poiCats.contains(key)
+                                onPoiCat(key)
+                                poisOpen = !wasOn
+                            },
+                            onAddPoi,
+                            { onRadarWatch(!radarWatch) },
+                            census,
+                            onUpdateCensus,
+                        )
+                    }
+                }
             }
         }
 
@@ -299,57 +360,6 @@ fun PhoneMapScreen(
                     .padding(start = 12.dp, top = if (navRunning) 12.dp else 72.dp),
             ) {
                 RadarCard(ahead, night, navRunning)
-            }
-        }
-
-        // ------------------------------------------------ route card (left) + POIs of the way
-        // The planning card lives on the **left** and the map buttons on the right, the
-        // way Google Maps lays the phone out while riding: the thumb works on the right
-        // edge, the list of stops is read on the left. The POI section is part of the
-        // card: the categories are ticked here, and the POIs found in the corridor of
-        // the route are listed in route order, so a stop can be dropped mid-ride.
-        if (!navRunning) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth(0.62f)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
-            ) {
-                RouteCard(
-                    route,
-                    night,
-                    motoRouting,
-                    noHighways,
-                    noTolls,
-                    poiCats,
-                    roadPois,
-                    radars,
-                    radarWatch,
-                    poisOpen,
-                    onStartNav,
-                    onClearRoute,
-                    onRemove,
-                    onOverview,
-                    { onMoto(!motoRouting) },
-                    { onNoHighways(!noHighways) },
-                    { onNoTolls(!noTolls) },
-                    // The group chips are **switches of the POI list**: ticking a group
-                    // opens the list (the rider has asked for that category), and tapping
-                    // a group that is **already active** unticks it and hides the list, so
-                    // one press on the chip is the whole switch. `poiCats` is the Flow
-                    // value read at the press, so the state is computed here, not read back
-                    // after `onPoiCat` (the Flow updates asynchronously).
-                    { key ->
-                        val wasOn = poiCats.contains(key)
-                        onPoiCat(key)
-                        poisOpen = !wasOn
-                    },
-                    onAddPoi,
-                    { onRadarWatch(!radarWatch) },
-                    census,
-                    onUpdateCensus,
-                )
             }
         }
 
@@ -706,6 +716,7 @@ private fun RouteCard(
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
+    onMove: (Prediction, Int) -> Unit,
     onOverview: () -> Unit,
     onMoto: () -> Unit,
     onNoHighways: () -> Unit,
@@ -779,8 +790,11 @@ private fun RouteCard(
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }
+            // `heightIn`, not `height`: as a weighted child of the planning column the
+            // card gets the space the results leave, so a fixed 150 dp list would eat
+            // space the card does not have and clip what is below it.
             LazyColumn(
-                modifier = Modifier.height(150.dp),
+                modifier = Modifier.heightIn(max = 150.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(route) { i, p ->
@@ -801,13 +815,36 @@ private fun RouteCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        // `▲`/`▼` reorder with the thumb (swap with the neighbour): the
+                        // arrow that can only do nothing is not drawn, so the first row
+                        // has no `▲` and the destination has no `▼`.
+                        if (i > 0) {
+                            Text(
+                                "▲",
+                                fontSize = 13.sp,
+                                color = GoogleBlue,
+                                modifier = Modifier
+                                    .clickable { onMove(p, -1) }
+                                    .padding(horizontal = 5.dp),
+                            )
+                        }
+                        if (i < route.lastIndex) {
+                            Text(
+                                "▼",
+                                fontSize = 13.sp,
+                                color = GoogleBlue,
+                                modifier = Modifier
+                                    .clickable { onMove(p, 1) }
+                                    .padding(horizontal = 5.dp),
+                            )
+                        }
                         Text(
                             "✕",
                             fontSize = 14.sp,
                             color = GoogleBlue,
                             modifier = Modifier
                                 .clickable { onRemove(p) }
-                                .padding(horizontal = 8.dp),
+                                .padding(horizontal = 6.dp),
                         )
                     }
                 }
@@ -832,7 +869,7 @@ private fun RouteCard(
                 }
             }
             if (roadPois.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.height(120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(roadPois) { poi ->
                         Row(
                             modifier = Modifier
@@ -874,7 +911,7 @@ private fun RouteCard(
             }
             Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             if (radars.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.height(110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(radars) { r ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),

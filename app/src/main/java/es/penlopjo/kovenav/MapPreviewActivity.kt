@@ -211,6 +211,11 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveRuntime.route.value = next
                         RouteStore.save(this, next)
                     },
+                    // `▲`/`▼` in the card: the stop swaps with its neighbour, so the
+                    // rider can put a stop back in the road order (or change the
+                    // destination) without emptying the card. The corridor search follows
+                    // the new order by itself, because it is driven by the route Flow.
+                    onMove = { p, delta -> moveWaypoint(p, delta) },
                     onClearRoute = {
                         KoveRuntime.route.value = emptyList()
                         RouteStore.save(this, emptyList())
@@ -354,7 +359,11 @@ class MapPreviewActivity : ComponentActivity() {
             secondary = "%.1f km en el camino".format(poi.kmAlong),
         )
         if (pts.isEmpty()) {
-            val next = r + p
+            val next = RouteStore.appendUnique(r, p)
+            if (next === r) {
+                KoveLog.add("pois", "POI repetido: '${poi.name}' ya es el último, no se añade")
+                return
+            }
             KoveRuntime.route.value = next
             RouteStore.save(this, next)
             KoveLog.add("pois", "POI añadido al final (la ruta no tiene coordenadas): ${poi.name}")
@@ -362,11 +371,28 @@ class MapPreviewActivity : ComponentActivity() {
         }
         val cum = RoadPois.cumulative(pts)
         val idx = cum.indexOfFirst { it > poi.kmAlong }.takeIf { it >= 0 } ?: r.size
-        val next = r.toMutableList()
-        next.add(idx.coerceAtMost(r.size), p)
+        val next = RouteStore.insertUnique(r, p, idx)
+        if (next === r) {
+            KoveLog.add(
+                "pois",
+                "POI repetido: '${poi.name}' ya está en el km ${"%.1f".format(poi.kmAlong)}, no se añade",
+            )
+            return
+        }
         KoveRuntime.route.value = next
         RouteStore.save(this, next)
         KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
+    }
+
+    /** `▲`/`▼` from the route card: the stop swaps with its neighbour. The corridor POI
+     *  and radar search re-runs on the new polyline, because it is driven by the route Flow. */
+    private fun moveWaypoint(p: Prediction, delta: Int) {
+        val cur = KoveRuntime.route.value
+        val next = RouteStore.move(cur, p, delta)
+        if (next === cur) return
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+        KoveLog.add("route", "'${p.primary}' → posición ${next.indexOf(p) + 1}")
     }
 
     /** Google Maps' compass button: the camera goes back to north-up and flat, keeping
@@ -583,9 +609,17 @@ class MapPreviewActivity : ComponentActivity() {
         }
     }
 
-    /** A place picked from the results / the map goes into the route (last = destination). */
+    /** A place picked from the results / the map goes into the route (last = destination).
+     *  Two identical stops **next to each other** are refused: pressing the same result
+     *  twice with gloves adds one stop, not a duplicate that doubles the route and sends
+     *  the rider back to the same place. */
     private fun addToRoute(p: Prediction) {
-        val next = KoveRuntime.route.value + p
+        val cur = KoveRuntime.route.value
+        val next = RouteStore.appendUnique(cur, p)
+        if (next === cur) {
+            KoveLog.add("map", "waypoint repetido: '${p.primary}' ya es el último, no se añade")
+            return
+        }
         KoveRuntime.route.value = next
         RouteStore.save(this, next)
         // A map-dropped pin already has its coordinates; FetchPlace would fail on the
