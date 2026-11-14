@@ -205,8 +205,12 @@ fun PhoneMapScreen(
             ) {
                 SearchPill(
                     query = query,
+                    // Typing in the pill is always a free-text query: the active quick chip
+                    // is dropped, so a chip query for `gasolinera` does not silently filter
+                    // what the rider types.
                     onQuery = { query = it; chipQuery = "" },
                     onVoice = onVoice,
+                    onClear = { query = ""; chipQuery = ""; results = emptyList() },
                     night = night,
                 )
                 if (poisOpen) {
@@ -243,9 +247,17 @@ fun PhoneMapScreen(
                         }
                     }
                 }
-                // The individual results are part of the POI lists: `📍` off hides them
-                // with the row of groups, so one button clears the whole POI UI.
-                if (poisOpen && results.isNotEmpty()) {
+                // The typed results are **not** part of the `📍` switch: `poisOpen` defaults
+                // to false, so gating the results on it made the pill search with a list
+                // that was never drawn — typing dictated a `SearchNearby` session that read
+                // as doing nothing (the debounced `onSearch` fired, the answer landed in
+                // `results`, and the row list stayed closed). Google Maps shows suggestions
+                // as soon as you type, so the list opens on its own when there is a query
+                // (typed text or a quick chip); `poisOpen` keeps being the switch of the
+                // row of groups and of the POI lists of the route card, and the `✕` at the
+                // end of the chips row is the door that closes the results too.
+                val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
+                if (results.isNotEmpty() && (searching || poisOpen)) {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -394,7 +406,13 @@ fun PhoneMapScreen(
 }
 
 @Composable
-private fun SearchPill(query: String, onQuery: (String) -> Unit, onVoice: () -> Unit, night: Boolean) {
+private fun SearchPill(
+    query: String,
+    onQuery: (String) -> Unit,
+    onVoice: () -> Unit,
+    onClear: () -> Unit,
+    night: Boolean,
+) {
     Box(
         modifier = Modifier
             .padding(12.dp)
@@ -429,6 +447,17 @@ private fun SearchPill(query: String, onQuery: (String) -> Unit, onVoice: () -> 
                     inner()
                 },
             )
+            // `✕` clears the pill: the query and the results go back to empty, so the
+            // debounced search stops with them and the list closes. Without it, the only
+            // way to clear the pill was backspacing the text one char at a time.
+            if (query.isNotEmpty()) {
+                Text(
+                    "✕",
+                    fontSize = 16.sp,
+                    color = GoogleBlue,
+                    modifier = Modifier.clickable(onClick = onClear).padding(horizontal = 4.dp),
+                )
+            }
             Text(
                 "🎤",
                 fontSize = 16.sp,

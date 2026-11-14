@@ -193,8 +193,14 @@ class MapPreviewActivity : ComponentActivity() {
                         )
                     },
                     onSearch = { text, establishments, cb ->
+                        // The client is created in KoveNavApplication. If it is null the
+                        // pill silently returns an empty list, so the line is recorded:
+                        // this is the case where a search never reaches Places.
                         KoveRuntime.search?.predictions(text, lastLoc, cb, establishments)
-                            ?: cb(emptyList())
+                            ?: run {
+                                KoveLog.add("places", "cliente Places ausente: la búsqueda '$text' no se envió")
+                                cb(emptyList())
+                            }
                     },
                     onPick = { p -> addToRoute(p) },
                     onDetail = { p, cb ->

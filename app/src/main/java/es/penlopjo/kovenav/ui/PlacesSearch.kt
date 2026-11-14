@@ -153,6 +153,9 @@ class PlacesSearch(context: Context) {
             }
             if (establishmentsOnly) setTypeFilter(TypeFilter.ESTABLISHMENT)
         }
+        // One line per request: with no line the field log cannot tell whether the UI
+        // asked for a search at all (a pill that seems dead is this question).
+        KoveLog.add("places", "autocomplete '$text' (establecimientos=${establishmentsOnly})")
         client.findAutocompletePredictions(request)
             .addOnSuccessListener { response ->
                 // Ordered by the distance **to the rider**, closest first: Places answers
@@ -161,7 +164,7 @@ class PlacesSearch(context: Context) {
                 // the way. `distanceMeters` comes back because `setOrigin` was set; a
                 // result without a distance (no fix, or a place outside the bias) goes
                 // last, so a list never starts with an unknown.
-                callback(
+                val preds =
                     response.autocompletePredictions
                         .map {
                             Prediction(
@@ -174,8 +177,9 @@ class PlacesSearch(context: Context) {
                         }
                         .sortedWith(
                             compareBy { if (it.distanceMeters < 0) Int.MAX_VALUE else it.distanceMeters },
-                        ),
-                )
+                        )
+                KoveLog.add("places", "autocomplete '$text' → ${preds.size} resultado(s)")
+                callback(preds)
             }
             .addOnFailureListener { e ->
                 KoveLog.add("places", "Autocomplete failed: ${e.message}")
