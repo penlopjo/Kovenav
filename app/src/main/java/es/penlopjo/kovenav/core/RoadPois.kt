@@ -41,10 +41,11 @@ object RoadPois {
     /**
      * What can be ticked. The commercial ones are Places `Place.Type`s.
      *
-     * `Radar` is here as a **tick that says it has no source**: the Places API has no
-     * speed-camera type, and OSM has no `enforcement` features in Spain (an Overpass
-     * query over the Valladolid box returned 0), so ticking it logs the missing dataset
-     * (the DGT list of fixed radars) instead of silently returning an empty list.
+     * `Radar` has **no Places type** (the Places API has no speed-camera category), so it
+     * is ticked with `type = null`: [refresh] skips it, and the radar rows come from
+     * [RadarStore], the OSM census (`highway=speed_camera`), which is searched on the
+     * same route corridor. The old "no source" note was a query bug: `node(w)` returns
+     * only nodes that are members of a way, and speed cameras are stand-alone nodes.
      */
     val CATS = listOf(
         Cat("Gasolinera", "gas", "⛽", Place.Type.GAS_STATION),
@@ -64,8 +65,10 @@ object RoadPois {
             cb(emptyList())
             return
         }
+        // `radar` is in this list: it is not a Places category, [RadarStore] answers it
+        // on the same corridor, so `refresh` just does not search it.
         val noSource = wanted.filter { it.type == null }
-        noSource.forEach { KoveLog.add("pois", "${it.label}: sin fuente de datos (hace falta el censo de radares de la DGT)") }
+        noSource.forEach { KoveLog.add("pois", "${it.label}: no se busca en Places (la respuesta viene de ${it.key} en RadarStore)") }
         val searchable = wanted.filter { it.type != null }
         if (searchable.isEmpty()) {
             cb(emptyList())
@@ -104,8 +107,21 @@ object RoadPois {
 
     /** Where a point falls on the polyline: `(km along the route, km off the line)`. */
     fun project(points: List<Pair<Double, Double>>, lat: Double, lng: Double): Pair<Double, Double> {
+        val (km, off, _) = projectFull(points, lat, lng)
+        return km to off
+    }
+
+    /**
+     * The same projection, and the **bearing of the segment the point projects onto**:
+     * a radar's `direction` tag is a bearing, and to know whether the camera looks at
+     * the rider it has to be compared with the bearing of the road it stands on.
+     *
+     * Returns `(km along, km off, bearing of that segment, degrees 0..360)`.
+     */
+    fun projectFull(points: List<Pair<Double, Double>>, lat: Double, lng: Double): Triple<Double, Double, Double> {
         var bestOff = Double.MAX_VALUE
         var bestKm = 0.0
+        var bestBearing = 0.0
         var acc = 0.0
         for (i in 0 until points.size - 1) {
             val a = points[i]
@@ -119,14 +135,34 @@ object RoadPois {
                 0.0
             }
             val p = (a.first + t * dLat) to (a.second + t * dLng)
-            val off = km(a, p)
+            // Two distances, not one: `along` is how far the **foot of the projection** is
+            // from the start of the segment (that is the km of the route the POI sits at),
+            // `off` is the **perpendicular** distance from the POI to the segment (how far
+            // off the road it is). The version of this function that used `km(a, p)` for
+            // both made the corridor filter meaningless: a gas station 500 m off the road
+            // reported `off` = the length of the segment it projects on (42 km on a motorway
+            // stage), so it was thrown away as "too far from the route", and a POI 20 km
+            // away on the side was kept. The two numbers measure different things.
+            val along = km(a, p)
+            val off = km(p, lat to lng)
             if (off < bestOff) {
                 bestOff = off
-                bestKm = acc + off
+                bestKm = acc + along
+                bestBearing = bearing(a, b)
             }
             acc += km(a, b)
         }
-        return bestKm to bestOff
+        return Triple(bestKm, bestOff, bestBearing)
+    }
+
+    /** Compass bearing of a segment (0 = north), the same bearing OSM's `direction` uses. */
+    fun bearing(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val φ1 = Math.toRadians(a.first)
+        val φ2 = Math.toRadians(b.first)
+        val Δλ = Math.toRadians(b.second - a.second)
+        val y = Math.sin(Δλ) * Math.cos(φ2)
+        val x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ)
+        return (Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0
     }
 
     /** Cumulative kilometres at each route point, to insert a POI in route order. */
@@ -138,11 +174,21 @@ object RoadPois {
         return out
     }
 
-    /** Straight-line km, good enough at the scale of a ride (no arcs across continents). */
+    /**
+     * Straight-line km, good enough at the scale of a ride (no arcs across continents).
+     *
+     * The equirectangular approximation: the longitude step is scaled by `cos(lat)`, and
+     * the **scaled** value is what is squared. The previous form squared `dLng` and multiplied
+     * by `cos(lat)`, which inflates every east-west leg by `1/sqrt(cos(lat))` (+14 % at
+     * latitude 40): the km of the POI rows, the radar ordering, and the 1000/500/200 m
+     * bands of the radar alerts all read off this function, so a "500 m" alert fired at
+     * ~570 m real. The standard form is `sqrt(dLat² + (dLng·cos)²)`.
+     */
     private fun km(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
         val dLat = Math.toRadians(b.first - a.first)
         val dLng = Math.toRadians(b.second - a.second)
-        return 6371.0 * Math.sqrt(dLat * dLat + dLng * Math.cos(Math.toRadians((a.first + b.first) / 2)))
+        val x = dLng * Math.cos(Math.toRadians((a.first + b.first) / 2))
+        return 6371.0 * Math.sqrt(dLat * dLat + x * x)
     }
 
     private const val MARGIN_DEG = 0.06

@@ -50,7 +50,13 @@ object KoveLog {
     private val io = Executors.newSingleThreadExecutor { r ->
         Thread(r, "kove-log").apply { isDaemon = true }
     }
-    private val handler = Handler(Looper.getMainLooper())
+    /**
+     * The main-thread post of the share actions. It is **nullable and guarded**: on a JVM
+     * unit test there is no main looper, and `Handler(Looper.getMainLooper())` in a `val`
+     * initializer kills the `KoveLog` object (the corridor tests run the same `add` path
+     * the app runs, so the log must survive without a looper).
+     */
+    private val handler: Handler? = runCatching { Handler(Looper.getMainLooper()) }.getOrNull()
     private val writes = AtomicInteger(0)
 
     private var logDir: File? = null
@@ -108,7 +114,7 @@ object KoveLog {
         io.execute {
             val dir = logDir
             if (dir == null) {
-                handler.post { add("app", "el registro no está inicializado") }
+                handler?.post { add("app", "el registro no está inicializado") }
                 return@execute
             }
             val snap = File(dir, "kovenav-share-${fileFmt.format(Date())}.log")
@@ -122,17 +128,17 @@ object KoveLog {
                 )
                 true
             } catch (e: Exception) {
-                handler.post { add("app", "exportar log falló: ${e.message}") }
+                handler?.post { add("app", "exportar log falló: ${e.message}") }
                 false
             }
             if (!ok) return@execute
             val uri = try {
                 FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", snap)
             } catch (e: Exception) {
-                handler.post { add("app", "FileProvider rechazó el fichero: ${e.message}") }
+                handler?.post { add("app", "FileProvider rechazó el fichero: ${e.message}") }
                 null
             } ?: return@execute
-            handler.post {
+            handler?.post {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_STREAM, uri)
@@ -158,10 +164,10 @@ object KoveLog {
         val uri = try {
             FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
         } catch (e: Exception) {
-            handler.post { add("app", "FileProvider rechazó ${file.name}: ${e.message}") }
+            handler?.post { add("app", "FileProvider rechazó ${file.name}: ${e.message}") }
             null
         } ?: return
-        handler.post {
+        handler?.post {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)

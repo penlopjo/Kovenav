@@ -19,6 +19,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.ui.theme.RouteBlue
 import es.penlopjo.kovenav.ui.theme.RouteCasingDark
 import es.penlopjo.kovenav.ui.theme.RouteCasingLight
@@ -50,6 +51,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
     private var casing: Polyline? = null
     private var traveled: Polyline? = null
     private val markers = mutableListOf<Marker>()
+    private val radarMarkers = mutableListOf<Marker>()
 
     /** [points] are ordered `(lat, lng)` pairs, [names] the stop labels. */
     fun draw(points: List<Pair<Double, Double>>, names: List<String>) {
@@ -75,6 +77,44 @@ class MapRouteOverlay(private val map: GoogleMap) {
             line = addPolyline(pts, ROUTE_WIDTH, routeColor(), ROUTE_Z, JointType.ROUND, RoundCap(), SquareCap())
         }
         frame(pts)
+    }
+
+    /**
+     * The radars of the corridor as pins: a gray circle with the speed limit, so the
+     * rider can see the cameras of the route **before** getting on the bike, and tell
+     * where the ride is going to be tight.
+     *
+     * Drawn in planning only: while guiding the SDK owns the map
+     * ([releaseForGuidance]), and the radar ahead lives in the phone card. The pins are
+     * painted on the phone **and** on the virtual TFT display, since they are bitmaps
+     * (see [pinBitmap]), and a radar that looks the other way is drawn paler: the rider
+     * sees that it is not a risk on this ride.
+     */
+    fun paintRadars(radars: List<RadarOnRoute>) {
+        radarMarkers.forEach { it.remove() }
+        radarMarkers.clear()
+        if (KoveState.navRunning.value) return
+        radars.forEach { r ->
+            val glyph = r.radar.limitKmh?.toString() ?: "R"
+            val background = if (r.facing) RADAR_GRAY else RADAR_GRAY_PALE
+            try {
+                map.addMarker(
+                    MarkerOptions()
+                        .position(LatLng(r.radar.lat, r.radar.lng))
+                        .title(
+                            "Radar ${r.radar.limitKmh?.toString() ?: "¿"} · km ${"%.1f".format(r.kmAlong)} " +
+                                "· ${r.radar.label}".trimEnd(' '),
+                        )
+                        .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyph, background)))
+                        .anchor(0.5f, 0.5f),
+                )?.let { radarMarkers.add(it) }
+            } catch (e: Exception) {
+                KoveLog.add("radar", "marcador de radar rechazado por el mapa: ${e.message}")
+            }
+        }
+        if (radarMarkers.isNotEmpty()) {
+            KoveLog.add("radar", "${radarMarkers.size} pines de radar en el mapa")
+        }
     }
 
     /** Adds one pin: green start, red destination, numbered in between. */
@@ -226,6 +266,9 @@ class MapRouteOverlay(private val map: GoogleMap) {
     private companion object {
         /** Top and bottom HUD strips of the Kove 800X are ~256 px of the 1024 panel. */
         const val PADDING_PX = 260
+        // ARGB (the alpha byte is not optional): `0x4285F4` has alpha 0, and a Paint /
+        // Polyline with alpha 0 draws nothing, so these constants had to be widened to
+        // 8 digits to make the pins and the route line actually visible.
         const val ROUTE_WIDTH = 11
         const val CASING_WIDTH = 22
         const val ROUTE_Z = 2f
@@ -233,11 +276,15 @@ class MapRouteOverlay(private val map: GoogleMap) {
         /** The gray trail sits under the route line. */
         const val TRAVELED_Z = 0f
         const val TRAVELED_WIDTH = 8
-        const val ROUTE_COLOR = 0x4285F4
-        const val GOOGLE_GREEN = 0x34A853
-        const val GOOGLE_RED = 0xEA4335
+        val ROUTE_COLOR = 0xFF4285F4.toInt()
+        val GOOGLE_GREEN = 0xFF34A853.toInt()
+        val GOOGLE_RED = 0xFFEA4335.toInt()
         /** Pin size in pixels: the phone pins and the TFT panel pins are drawn at the
          *  same size, so both screens show the same pin. */
         const val PIN_PX = 100
+        /** The radar pin is gray (Google's own speed-camera icon is gray), and paler
+         *  when the camera looks the other way. */
+        val RADAR_GRAY = 0xFF707070.toInt()
+        val RADAR_GRAY_PALE = 0xFFB4B4B4.toInt()
     }
 }

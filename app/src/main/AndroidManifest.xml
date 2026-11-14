@@ -30,6 +30,10 @@
 
     <!-- Foreground service keeps BLE + TCP + encoding alive while the screen is off -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- The 200 m radar alert buzzes the phone (gloves, the phone in a pocket: the buzz
+         is what gets noticed on the bike). No runtime permission, declared only. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

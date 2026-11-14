@@ -29,6 +29,9 @@ import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
@@ -84,7 +87,11 @@ class MapPreviewActivity : ComponentActivity() {
      * recentering from the road they are on, not from a GPS point inside a building.
      */
     private val snappedListener = RoadSnappedLocationProvider.LocationListener { loc ->
-        lastLoc = LatLng(loc.latitude, loc.longitude)
+        val ll = LatLng(loc.latitude, loc.longitude)
+        lastLoc = ll
+        // The same point the radar watch measures on, so the card, the camera and the
+        // radar distances all agree on one position.
+        KoveState.position.value = ll
         if (!snappedLogged) {
             snappedLogged = true
             KoveLog.add("map", "punto pegado a la carretera: %.5f, %.5f".format(loc.latitude, loc.longitude))
@@ -234,6 +241,20 @@ class MapPreviewActivity : ComponentActivity() {
                         refreshRoadPois()
                     },
                     onAddPoi = { poi -> insertPoiInRoute(poi) },
+                    // The radar watch is the same kind of switch as the traffic layer and
+                    // the voice: the 1 Hz loop alerts on approach (1000/500/200 m), so the
+                    // chip only flips the switch; the radars of the corridor come from the
+                    // census in the APK, searched on the route polyline. The card, the list
+                    // and the census line are collected by the screen itself (Flows).
+                    onRadarWatch = { on ->
+                        KoveState.radarWatchOn.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()
+                        KoveLog.add("radar", "vigilancia ${if (on) "on" else "off"}")
+                    },
+                    onUpdateCensus = {
+                        RadarStore.refreshDaily(this, force = true)
+                        KoveLog.add("radar", "pedido de censo: Overpass en background")
+                    },
                 )
             }
         }
@@ -245,6 +266,11 @@ class MapPreviewActivity : ComponentActivity() {
             combine(KoveRuntime.route, KoveRuntime.roadPoiCats) { r, c -> r to c }
                 .collect { refreshRoadPois() }
         }
+        // The census state is collected by the UI; launching the daily refresh here
+        // covers the case where the app was started before the network came up.
+        lifecycleScope.launch {
+            RadarStore.census.collect { KoveLog.add("radar", it) }
+        }
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
     }
 
@@ -252,11 +278,23 @@ class MapPreviewActivity : ComponentActivity() {
     private fun refreshRoadPois() {
         val cats = KoveRuntime.roadPoiCats.value
         val search = KoveRuntime.search
-        if (cats.isEmpty() || search == null) {
+        val pts = routePoints()
+        // The radar tick is answered by the census, not by Places: the corridor is the
+        // same polyline, so the radar list follows the route in the same beat.
+        if (cats.contains("radar")) {
+            RadarStore.refresh(this, pts) { list ->
+                KoveRuntime.radars.value = list
+                RadarWatch.setRoute(pts, list)
+            }
+        } else {
+            KoveRuntime.radars.value = emptyList()
+            RadarWatch.setRoute(pts, emptyList())
+        }
+        if (cats.filter { it != "radar" }.isEmpty() || search == null) {
             KoveRuntime.roadPois.value = emptyList()
             return
         }
-        RoadPois.refresh(routePoints(), cats, search) { list -> KoveRuntime.roadPois.value = list }
+        RoadPois.refresh(pts, cats, search) { list -> KoveRuntime.roadPois.value = list }
     }
 
     /** The route as ordered `(lat,lng)` pairs. A waypoint whose coordinate is still
@@ -378,6 +416,12 @@ class MapPreviewActivity : ComponentActivity() {
         // The gray trail the rider has driven, from the 1 Hz feed.
         lifecycleScope.launch {
             KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) }
+        }
+        // The radars of the corridor as pins: the census is searched on the route polyline,
+        // and the pins are painted in planning (the SDK owns the map while guiding, and the
+        // radar ahead lives in the card, see [RadarWatch]).
+        lifecycleScope.launch {
+            KoveRuntime.radars.collectLatest { list -> overlay?.paintRadars(list) }
         }
         lifecycleScope.launch {
             KoveState.nightMode.collectLatest { on ->

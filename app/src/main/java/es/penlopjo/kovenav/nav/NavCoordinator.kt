@@ -14,6 +14,7 @@ import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
@@ -181,6 +182,15 @@ class NavCoordinator(private val app: Application) {
     }
 
     private fun configure(nav: Navigator) {
+        // The road-snapped position is shared: it goes into [KoveState.position] once, so
+        // the radar watch measures distance **along the road** the rider runs, not as the
+        // crow flies (a radar on a parallel service road is not 200 m away). Each SDK call
+        // is guarded: the SDK throws `ApiIllegalStateException` without a route.
+        runCatching {
+            roadSnapped?.addLocationListener { loc ->
+                KoveState.position.value = LatLng(loc.latitude, loc.longitude)
+            }
+        }.onFailure { e -> KoveLog.add("nav", "addLocationListener(road-snapped) rechazado: ${e.message}") }
         nav.addArrivalListener { event ->
             KoveLog.add(
                 "nav",
@@ -378,6 +388,10 @@ class NavCoordinator(private val app: Application) {
 
     private fun sendTbtNow() {
         if (!KoveState.navRunning.value) return
+        // The radar watch rides on the same 1 Hz beat as the HUD feed: the position is
+        // projected on the route, and the bands 1000/500/200 m are checked once a second,
+        // which is the rate a Kove covers 500 m at (50 km/h ≈ 4,6 s).
+        RadarWatch.tick(KoveState.position.value)
         val tcp = KoveRuntime.tcp ?: return
         if (!tcp.isVideoConnected()) return
         val t = KoveState.tbt.value

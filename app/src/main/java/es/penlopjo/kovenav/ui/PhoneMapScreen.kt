@@ -41,10 +41,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.RadarAhead
+import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
+import es.penlopjo.kovenav.ui.theme.GoogleGreen
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
 import es.penlopjo.kovenav.ui.theme.SubtleLight
@@ -65,14 +69,20 @@ import com.google.android.gms.maps.GoogleMap
  *   line (rating · address · open/closed);
  * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
- *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Ver ruta`), `📍` (the quick POI
- *   chips on/off) and `■` (stop, shown while guiding). They stay on the **right** while
- *   guiding, because the SDK's cards and footer sit bottom-center, so the thumb reaches
- *   them without covering the turn card;
+ *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Radares` + the census line, `Ver
+ *   ruta`), `📍` (the quick POI chips on/off) and `■` (stop, shown while guiding). They
+ *   stay on the **right** while guiding, because the SDK's cards and footer sit
+ *   bottom-center, so the thumb reaches them without covering the turn card;
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
  *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
  *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar`) and the
- *   results in route order, each at the km of the corridor where it sits.
+ *   results in route order, each at the km of the corridor where it sits. The radar rows
+ *   are not POI results: they come from the OSM census in the APK ([RadarStore]), and
+ *   they are **read-only** (a speed camera is not a stop the rider can add);
+ * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
+ *   and the metres left, in Google red. The 1 Hz radar watch computes it by projecting
+ *   the road-snapped position on the route, and it is mirrored to the TFT as everything
+ *   on this screen is.
  *
  * Everything here is **planning UI**: the pill, chips, results and route card all
  * disappear while guiding, because during navigation Google Maps shows the map and the
@@ -106,6 +116,8 @@ fun PhoneMapScreen(
     onStop: () -> Unit,
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
+    onRadarWatch: (Boolean) -> Unit,
+    onUpdateCensus: () -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -118,6 +130,12 @@ fun PhoneMapScreen(
     val night by KoveState.nightMode.collectAsState()
     val roadPois by KoveRuntime.roadPois.collectAsState()
     val poiCats by KoveRuntime.roadPoiCats.collectAsState()
+    // The radars of the corridor (OSM census), the radar watch switch, the radar ahead,
+    // and the state of the census dataset: all Flows, no polling.
+    val radars by KoveRuntime.radars.collectAsState()
+    val radarWatch by KoveState.radarWatchOn.collectAsState()
+    val radarAhead by KoveState.radarAhead.collectAsState()
+    val census by RadarStore.census.collectAsState()
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Prediction>>(emptyList()) }
@@ -204,6 +222,24 @@ fun PhoneMapScreen(
             }
         }
 
+        // ------------------------------------------------ the radar card (top-left, while guiding)
+        // Google Maps puts its speed-camera card at the top-left of the map, and this is
+        // the same slot: the radar ahead, its limit and the metres of route left to it.
+        // It is drawn **while guiding**, because the 1 Hz radar watch only runs on the
+        // guidance feed; the planning list lives in the route card. `radarAhead` is a
+        // delegated Flow value, so it is copied to a local before the null check (a smart
+        // cast on a delegate is not allowed).
+        val ahead = radarAhead
+        if (radarWatch && ahead != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 72.dp),
+            ) {
+                RadarCard(ahead, night, navRunning)
+            }
+        }
+
         // ------------------------------------------------ route card (left) + POIs of the way
         // The planning card lives on the **left** and the map buttons on the right, the
         // way Google Maps lays the phone out while riding: the thumb works on the right
@@ -225,6 +261,8 @@ fun PhoneMapScreen(
                     noTolls,
                     poiCats,
                     roadPois,
+                    radars,
+                    radarWatch,
                     onStartNav,
                     onClearRoute,
                     onRemove,
@@ -234,6 +272,9 @@ fun PhoneMapScreen(
                     { onNoTolls(!noTolls) },
                     onPoiCat,
                     onAddPoi,
+                    { onRadarWatch(!radarWatch) },
+                    census,
+                    onUpdateCensus,
                 )
             }
         }
@@ -258,11 +299,15 @@ fun PhoneMapScreen(
                     traffic,
                     voiceGuidance,
                     route.size > 1,
+                    radarWatch,
+                    census,
                     onMapType,
                     onTraffic,
                     onVoiceGuidance,
                     onNight,
                     onOverview,
+                    onRadarWatch,
+                    onUpdateCensus,
                 )
             }
             MapBtn("N", night, onClick = onNorth)
@@ -379,8 +424,9 @@ private fun MapBtn(
 }
 
 /** The layers panel the `🗺` button opens: the map type, the traffic layer, night, the
- *  SDK voice guidance, and `Ver ruta`. They are chips, the same shape as the rest of
- *  the planning UI, so the night palette and the selection state read the same. */
+ *  SDK voice guidance, the radar watch (with the state of the OSM census) and
+ *  `Ver ruta`. They are chips, the same shape as the rest of the planning UI, so the
+ *  night palette and the selection state read the same. */
 @Composable
 private fun LayersPanel(
     night: Boolean,
@@ -388,11 +434,15 @@ private fun LayersPanel(
     traffic: Boolean,
     voiceGuidance: Boolean,
     showOverview: Boolean,
+    radarWatch: Boolean,
+    census: String,
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
     onVoiceGuidance: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     onOverview: () -> Unit,
+    onRadarWatch: (Boolean) -> Unit,
+    onUpdateCensus: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -419,7 +469,23 @@ private fun LayersPanel(
                 // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
                 MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
                 MapChip("Noche", night, night) { onNight(!night) }
+                // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
+                // of the corridor. Off = the list stays in the card, no voice, no buzz.
+                MapChip("Radares", radarWatch, night) { onRadarWatch(!radarWatch) }
             }
+            // The state of the radar dataset: the count and the age of the census. It is
+            // the line that tells the rider whether the alerts are backed by today's data
+            // (the census ships in the APK and is refreshed once a day by Overpass).
+            Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
+            Text(
+                "Actualizar censo",
+                fontSize = 12.sp,
+                color = GoogleBlue,
+                modifier = Modifier
+                    .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onUpdateCensus)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
             if (showOverview) {
                 MapChip("Ver ruta", false, night) { onOverview() }
             }
@@ -519,7 +585,8 @@ private fun ResultRow(
 }
 
 /** The route card: the waypoints in order (last = destination), Google Maps style, with
- *  the routing chips and the POIs found in the corridor of the route. */
+ *  the routing chips, the POIs found in the corridor of the route, and the radars of the
+ *  corridor (the OSM census, read-only: a camera is an alert, not a stop). */
 @Composable
 private fun RouteCard(
     route: List<Prediction>,
@@ -529,6 +596,8 @@ private fun RouteCard(
     noTolls: Boolean,
     poiCats: Set<String>,
     roadPois: List<RoadPoi>,
+    radars: List<RadarOnRoute>,
+    radarWatch: Boolean,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
@@ -538,6 +607,9 @@ private fun RouteCard(
     onNoTolls: () -> Unit,
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
+    onRadarWatch: () -> Unit,
+    census: String,
+    onUpdateCensus: () -> Unit,
 ) {
     if (route.isEmpty()) return
     Box(
@@ -638,10 +710,116 @@ private fun RouteCard(
                     }
                 }
             }
+            Spacer(Modifier.height(2.dp))
+            // The radars of the corridor: the OSM census that ships in the APK
+            // (`highway=speed_camera`, ~3.100 in Spain), searched on the same corridor
+            // polyline the POIs are searched on, and ordered by the km they fall at.
+            // They are **read-only**: a speed camera is an alert, not a stop, so there is
+            // no `＋` here (`＋` on a POI inserts it between the waypoints that bracket its
+            // km; inserting a radar as a waypoint would send the rider to stop at a camera).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Radares del camino (${radars.size})",
+                    fontSize = 11.sp,
+                    color = if (night) SubtleDark else SubtleLight,
+                    modifier = Modifier.weight(1f),
+                )
+                // The same switch as the layers panel: it is here because the radar list is
+                // here, and the rider wants to see what the list does when it is flipped.
+                MapChip("Aviso", radarWatch, night, onRadarWatch)
+            }
+            Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
+            if (radars.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.height(110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(radars) { r ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km",
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            // `direction` in OSM is the bearing the camera looks at: a radar
+                            // that looks away from this ride is not announced (the watch
+                            // skips it), so the row must say why.
+                            Text(
+                                if (r.facing) "mira ✔" else "sentido contrario",
+                                fontSize = 11.sp,
+                                color = if (r.facing) GoogleGreen else GoogleRed,
+                            )
+                        }
+                        if (r.radar.label.isNotBlank()) {
+                            Text(r.radar.label, fontSize = 10.sp, maxLines = 1, color = if (night) SubtleDark else SubtleLight)
+                        }
+                    }
+                }
+            }
             Text(
                 "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta",
                 fontSize = 11.sp,
                 color = if (night) SubtleDark else SubtleLight,
+            )
+        }
+    }
+}
+
+/**
+ * Google Maps' speed-camera card, in the same slot (top-left): the limit in Google red,
+ * the metres of route left to the camera, and the OSM label (the road and the km the
+ * mapper wrote, e.g. `A-6 Km 171.09 DIR Coruña`).
+ *
+ * The card is what the rider sees **while guiding**: the 1 Hz radar watch projects the
+ * road-snapped position on the route, so `metros` is metres **of route**, not as the
+ * crow flies. Mirrored to the TFT with the rest of the phone screen, since the Kove HUD
+ * JSON has no radar fields.
+ */
+@Composable
+private fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
+    val meters = if (ahead.meters < 950) "${ahead.meters} m" else "%.1f km".format(ahead.meters / 1000.0)
+    Row(
+        modifier = Modifier
+            .width(230.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(16.dp))
+            .border(1.5.dp, GoogleRed, RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // The limit circle, the same red circle Google Maps puts on its camera card.
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .background(GoogleRed, RoundedCornerShape(21.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                ahead.limitKmh?.toString() ?: "📷",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFFFFF),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Radar · $meters",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            if (ahead.label.isNotBlank()) {
+                Text(ahead.label, fontSize = 11.sp, maxLines = 2, color = if (night) SubtleDark else SubtleLight)
+            }
+            // The warning is not a decorative tag: a camera that looks the other way is
+            // not a risk on this ride, so the rider must see why it is not being announced.
+            Text(
+                if (guiding) "aviso activo" else "lista de la ruta",
+                fontSize = 10.sp,
+                color = GoogleRed,
             )
         }
     }

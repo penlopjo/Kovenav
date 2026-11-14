@@ -127,6 +127,26 @@ object KoveState {
      */
     val traveledRoute = MutableStateFlow<List<LatLng>>(emptyList())
 
+    /**
+     * The position the Navigation SDK reports **on the road** (the blue dot), shared by
+     * the phone map, the radar watch and the recenter button: one point, not one copy per
+     * screen. It is what keeps the radar distances measured on the road the rider runs.
+     */
+    val position = MutableStateFlow<LatLng?>(null)
+
+    /**
+     * The radar watch switch: the 1 Hz loop turns the radars of the corridor into
+     * approach alerts (1000 m card, 500 m voice, 200 m voice + buzz). Persisted, because
+     * a rider turns it off once and expects it to stay off after a process kill.
+     */
+    val radarWatchOn = MutableStateFlow(true)
+
+    /** The radar ahead of the rider (the card on the phone map, mirrored to the TFT). */
+    val radarAhead = MutableStateFlow<RadarAhead?>(null)
+
+    /** The last radar alert fired, with the band crossed. */
+    val radarAlert = MutableStateFlow<RadarAlert?>(null)
+
     /** Mirroring starts by itself when the phone joins the bike hotspot. */
     val autoMirror = MutableStateFlow(false)
 
@@ -181,6 +201,13 @@ object KoveRuntime {
 
     /** POIs found inside the corridor of the route, ordered by `kmAlong`. */
     val roadPois = MutableStateFlow<List<RoadPoi>>(emptyList())
+
+    /**
+     * The OSM radars of the route corridor, in route order. A separate list, not merged
+     * into [roadPois]: a radar is not a stop the rider can add, it is an alert, and
+     * mixing them in one list would let `＋` insert a speed camera as a waypoint.
+     */
+    val radars = MutableStateFlow<List<RadarOnRoute>>(emptyList())
 
     /** Which POI categories the rider ticked in the route card (persisted in prefs). */
     val roadPoiCats = MutableStateFlow<Set<String>>(emptySet())
