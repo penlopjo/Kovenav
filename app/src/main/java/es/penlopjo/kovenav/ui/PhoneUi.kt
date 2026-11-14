@@ -273,10 +273,10 @@ fun PhoneUi(
                         !wifiOn ->
                             "El WiFi del teléfono está apagado: enciéndelo y vuelve a pulsar"
                         connectMac.isEmpty() && connectSsid.isEmpty() ->
-                            "Falta el BLE (vincula la moto y pulsa «Detectar moto BLE») " +
+                            "Falta el BLE (registra la moto y pulsa «Detectar moto BLE») " +
                                 "y el hotspot (únete al CQKY_… en Ajustes WiFi)"
                         connectMac.isEmpty() ->
-                            "Falta el MAC BLE: vincula la moto y pulsa «Detectar moto BLE»"
+                            "Falta el MAC BLE: registra la moto y pulsa «Detectar moto BLE»"
                         joinedBike == null ->
                             "No estás unido al hotspot $connectSsid: la app manda la sugerencia " +
                                 "y abre Ajustes WiFi, acepta allí unirse. Estando dentro, vuelve " +
@@ -554,7 +554,7 @@ fun PhoneUi(
                 )
                 Text(
                     "El SSID y el MAC se rellenan solos cuando la app ve el hotspot " +
-                        "CQKY_… y la moto vinculada por Bluetooth.",
+                        "CQKY_… y la moto registrada por Bluetooth.",
                     fontSize = 12.sp,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

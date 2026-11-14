@@ -195,13 +195,17 @@ class KoveTcpServer(
         false
     }
 
+    /**
+     * Bind the accepted TFT socket to the bike hotspot: the reply to the TFT must leave
+     * on the interface the bike can hear, not on mobile data. Per-socket binding is what
+     * does it, without taking the app's internet away (see `NetworkBinding`).
+     */
     private fun bindClient(socket: Socket) {
         val net = wifiNetwork ?: return
         try {
             net.bindSocket(socket)
-        } catch (_: Throwable) {
-            // Binding the accepted socket is best effort; the server socket is
-            // already bound to the hotspot IP.
+        } catch (e: Throwable) {
+            KoveLog.add("TCP", "el socket TFT no se pudo ligar a la red del hotspot: ${e.message}")
         }
     }
 

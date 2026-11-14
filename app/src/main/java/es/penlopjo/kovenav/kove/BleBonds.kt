@@ -66,11 +66,11 @@ object BleBonds {
         }
         _bonded.value = devices
         _status.value = when {
-            devices.none() -> "No hay dispositivos Bluetooth vinculados. Vincula la moto en " +
+            devices.none() -> "No hay dispositivos Bluetooth registrados. Registra la moto en " +
                 "Ajustes Bluetooth primero."
             devices.any { it.isKove } ->
-                "Moto vinculada: ${devices.first { it.isKove }.name} · ${devices.first { it.isKove }.mac}"
-            else -> "${devices.size} dispositivo(s) vinculados, ninguno con nombre Kove/CQKY"
+                "Moto registrada: ${devices.first { it.isKove }.name} · ${devices.first { it.isKove }.mac}"
+            else -> "${devices.size} dispositivo(s) registrados, ninguno con nombre Kove/CQKY"
         }
         KoveLog.add("ble", _status.value)
     }

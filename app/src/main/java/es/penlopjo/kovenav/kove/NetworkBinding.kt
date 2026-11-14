@@ -29,9 +29,16 @@ object NetworkBinding {
     }
 
     /**
-     * Route the whole process through the bike hotspot. Android refuses to route
-     * sockets over a WiFi network without internet unless the process is bound to
-     * it, otherwise traffic leaks to the mobile data interface.
+     * Route the whole process through one network. **Not used by the mirroring path**
+     * (kept for tools/experiments): binding the process to the bike hotspot leaves the
+     * app with no internet, because the Kove TBox has no uplink. With it, the Navigation
+     * SDK answers `Route status: NETWORK_ERROR`, Places autocomplete returns nothing and
+     * the traffic layer / Overpass radar census cannot refresh for the whole ride.
+     *
+     * The TFT link needs only two things, and both are done per socket:
+     * - the `ServerSocket` binds to the phone's own IP on the hotspot;
+     * - each accepted client is bound with `Network#bindSocket`, so the reply goes out
+     *   on the bike interface.
      */
     fun bindProcessToNetwork(context: Context, network: Network?): Boolean {
         val cm = connectivityManager(context)

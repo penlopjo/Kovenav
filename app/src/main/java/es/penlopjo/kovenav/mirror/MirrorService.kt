@@ -115,19 +115,25 @@ class MirrorService : Service() {
         starting = true
         KoveState.bleMac.value = bleMac
 
-        // Bind every socket to the bike's hotspot, otherwise Android sends them
-        // through mobile data and the TFT can't reach the phone.
+        // The TFT sockets stay on the bike hotspot; the **process is not bound** to it.
+        // `bindProcessToNetwork` on the hotspot routed the whole app through a network
+        // with no internet, and the field log shows the damage: `nav: Route status:
+        // NETWORK_ERROR` (the Navigation SDK cannot compute a route), and Places /
+        // Overpass / the traffic layer are blind for the whole mirroring session. The
+        // server socket binds to the hotspot IP and each accepted client is bound with
+        // `Network#bindSocket`, which keeps the TFT reply on the bike interface while
+        // Google keeps its normal route (mobile data / home WiFi).
         val network = NetworkBinding.findWifiNetwork(this)
         KoveRuntime.wifiNetwork = network
-        val bound = NetworkBinding.bindProcessToNetwork(this, network)
         val ip = NetworkBinding.wifiIpAddress(this, network)
         KoveState.wifiIp.value = ip
         KoveState.gateway.value = NetworkBinding.gatewayAddress(this, network)
         KoveState.ssid.value = NetworkBinding.wifiSsid(this)
         KoveLog.add(
             "svc",
-            "Hotspot: ssid=${KoveState.ssid.value} network=$network bound=$bound " +
-                "ip=$ip gw=${KoveState.gateway.value}",
+            "Hotspot: ssid=${KoveState.ssid.value} network=$network ip=$ip " +
+                "gw=${KoveState.gateway.value} (sólo los puertos TFT van a esta red; " +
+                "el proceso mantiene internet)",
         )
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
