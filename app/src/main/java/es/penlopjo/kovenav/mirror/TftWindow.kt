@@ -97,9 +97,11 @@ class TftWindow(
             ),
         )
         // The phone planning state, drawn on the panel window (see [TftPanelOverlay]): the
-        // pill text, the results, the ordered waypoints, the radar ahead, the progress bar
-        // and the layers switches read the **same** Flows the phone reads, so what the rider
-        // does on the phone shows on the screen of the bike. Plain views, not Compose: the
+        // pill, the results, the route card, the radar card, the progress bar and the layers
+        // panel read the **same** Flows the phone reads, and they are built with the **same
+        // shapes** the phone cards have (rounded corners, the 1 dp outline, the Google
+        // palette, the chip rows), so what the rider does on the phone shows on the screen of
+        // the bike as the same dialogs, not as a text dump. Plain views, not Compose: the
         // panel window is not an Activity window, so it has no `ViewTreeLifecycleOwner` in
         // its view tree and a `ComposeView` cannot be composed against it. It is the **top**
         // layer, and the window is never touchable, so the taps stay on the phone. The chip
