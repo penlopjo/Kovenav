@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- El servicio de accesibilidad de KoveNav sólo lee las sesiones de media activas
-     (título, artista, álbum) para mandarlas a la pantalla de la Kove 800X. -->
+<!-- El servicio de accesibilidad de KoveNav lee las sesiones de media activas
+     (título, artista, álbum) para mandarlas a la pantalla de la Kove 800X, y es el
+     oyente del mando QXS-001: ese mando se empareja como teclado Bluetooth y sus
+     pulsaciones llegan como key events (onKeyEvent). -->
 <accessibility-service
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged"

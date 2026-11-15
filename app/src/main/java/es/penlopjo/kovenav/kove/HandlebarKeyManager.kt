@@ -63,10 +63,15 @@ object HandlebarKeyManager {
         return handled
     }
 
-    private fun dispatch(key: HandlebarKey) {
+    /**
+     * Dispatches a key. `steps` is how many zoom steps it performs: the long press of the
+     * QXS-001 remote zooms several at once. It is public so the HID remote reuses this
+     * same rule instead of duplicating the owner-of-the-camera logic.
+     */
+    fun dispatch(key: HandlebarKey, steps: Int = 1) {
         val action = when (key) {
-            HandlebarKey.UP -> "zoom +1"
-            HandlebarKey.DOWN -> "zoom -1"
+            HandlebarKey.UP -> "zoom +$steps"
+            HandlebarKey.DOWN -> "zoom -$steps"
             HandlebarKey.ENTER -> "centrarse en el usuario"
             HandlebarKey.ESC -> "encuadrar la ruta"
         }
@@ -81,11 +86,13 @@ object HandlebarKeyManager {
         // on the phone map and the mirror pushes it to the TFT; when the phone sleeps the
         // panel takes the action directly (no phone map to push).
         val phoneOwns = CameraMirror.phoneOwns()
-        when (key) {
-            HandlebarKey.UP -> if (phoneOwns) CameraMirror.phoneZoom(true) else KoveRuntime.panel?.zoomIn()
-            HandlebarKey.DOWN -> if (phoneOwns) CameraMirror.phoneZoom(false) else KoveRuntime.panel?.zoomOut()
-            HandlebarKey.ENTER -> if (phoneOwns) CameraMirror.phoneCenter() else KoveRuntime.panel?.centerOnUser()
-            HandlebarKey.ESC -> KoveRuntime.frameRoute?.invoke()
+        repeat(steps) {
+            when (key) {
+                HandlebarKey.UP -> if (phoneOwns) CameraMirror.phoneZoom(true) else KoveRuntime.panel?.zoomIn()
+                HandlebarKey.DOWN -> if (phoneOwns) CameraMirror.phoneZoom(false) else KoveRuntime.panel?.zoomOut()
+                HandlebarKey.ENTER -> if (phoneOwns) CameraMirror.phoneCenter() else KoveRuntime.panel?.centerOnUser()
+                HandlebarKey.ESC -> KoveRuntime.frameRoute?.invoke()
+            }
         }
     }
 }
