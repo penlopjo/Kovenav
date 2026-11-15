@@ -236,6 +236,9 @@ class MapPreviewActivity : ComponentActivity() {
                         val next = KoveRuntime.route.value - p
                         KoveRuntime.route.value = next
                         RouteStore.save(this, next)
+                        // A stop removed changes the trip: the km/minutes in the variants list
+                        // were measured on the old waypoints, so the list goes with them.
+                        KoveRuntime.nav?.invalidateVariants()
                     },
                     // `▲`/`▼` in the card: the stop swaps with its neighbour, so the
                     // rider can put a stop back in the road order (or change the
@@ -245,6 +248,7 @@ class MapPreviewActivity : ComponentActivity() {
                     onClearRoute = {
                         KoveRuntime.route.value = emptyList()
                         RouteStore.save(this, emptyList())
+                        KoveRuntime.nav?.invalidateVariants()
                     },
                     onStartNav = { startGuidance() },
                     onOverview = { overview() },
@@ -337,6 +341,31 @@ class MapPreviewActivity : ComponentActivity() {
                         RadarStore.refreshDaily(this, force = true)
                         KoveLog.add("radar", "pedido de censo: Overpass en background")
                     },
+                    // `Calcular` in the card / the layers panel: the SDK is asked for the
+                    // routes of the stops **on the card right now**, with the three knobs,
+                    // one computation at a time. The rows land in the card and in the layers
+                    // panel as each route answers, because the list is a Flow.
+                    onCalcVariants = { KoveRuntime.nav?.sweepVariants(destinationsOf(KoveRuntime.route.value)) },
+                    // A row pressed: the chips move to the knobs that route was computed with
+                    // (persisted, as the chips are), and the trip is re-routed with them.
+                    onPickVariant = { v ->
+                        prefs().edit()
+                            .putBoolean(MainActivity.KEY_MOTO, v.flags.twoWheeler)
+                            .putBoolean(MainActivity.KEY_NO_HIGHWAYS, v.flags.avoidHighways)
+                            .putBoolean(MainActivity.KEY_NO_TOLL, v.flags.avoidTolls)
+                            .apply()
+                        KoveRuntime.nav?.applyVariant(v)
+                    },
+                    // The SDK's own switch: `SHOW_ALL` paints Google Maps' gray alternate
+                    // lines on the map. It lives in the `RoutingOptions` of
+                    // `setDestinations`, so a route that is being guided is recomputed for
+                    // the switch to take effect (a no-op with no route on screen).
+                    onShowAlt = { on ->
+                        KoveState.showAltRoutes.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_SHOW_ALT, on).apply()
+                        KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
+                        if (KoveState.navRunning.value) startGuidance()
+                    },
                 )
             }
         }
@@ -419,6 +448,7 @@ class MapPreviewActivity : ComponentActivity() {
             }
             KoveRuntime.route.value = next
             RouteStore.save(this, next)
+            KoveRuntime.nav?.invalidateVariants()
             KoveLog.add("pois", "POI añadido al final (la ruta no tiene coordenadas): ${poi.name}")
             return
         }
@@ -434,6 +464,7 @@ class MapPreviewActivity : ComponentActivity() {
         }
         KoveRuntime.route.value = next
         RouteStore.save(this, next)
+        KoveRuntime.nav?.invalidateVariants()
         KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
     }
 
@@ -445,6 +476,9 @@ class MapPreviewActivity : ComponentActivity() {
         if (next === cur) return
         KoveRuntime.route.value = next
         RouteStore.save(this, next)
+        // Reordering moves a stop to another km of the corridor: the variants were
+        // computed on the old order, so their numbers are no longer this route's.
+        KoveRuntime.nav?.invalidateVariants()
         KoveLog.add("route", "'${p.primary}' → posición ${next.indexOf(p) + 1}")
     }
 
@@ -681,21 +715,21 @@ class MapPreviewActivity : ComponentActivity() {
             .onFailure { e -> KoveLog.add("map", "addLocationListener(road-snapped) rechazado: ${e.message}") }
     }
 
+    /** The route card → SDK destinations: Places places go by place id (the SDK resolves
+     *  them on the road), a map pin carries its own coordinates. */
+    private fun destinationsOf(route: List<Prediction>) = route.map {
+        NavDestination(
+            title = it.primary,
+            placeId = if (it.isManualPin()) null else it.placeId,
+            latLng = it.coordPin(),
+        )
+    }
+
     /** `Seguir ruta` from the route card: the SDK paints the route over the roads. */
     private fun startGuidance() {
         val route = KoveRuntime.route.value
         if (route.isEmpty()) return
-        KoveRuntime.nav?.navigate(
-            route.map {
-                NavDestination(
-                    title = it.primary,
-                    placeId = if (it.isManualPin()) null else it.placeId,
-                    latLng = it.coordPin(),
-                )
-            },
-            simulate = false,
-            speedKmh = 60f,
-        )
+        KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
         KoveLog.add("map", "guiando ${route.size} waypoint(s) desde el preview")
     }
 
@@ -721,6 +755,7 @@ class MapPreviewActivity : ComponentActivity() {
         }
         KoveRuntime.route.value = next
         RouteStore.save(this, next)
+        KoveRuntime.nav?.invalidateVariants()
         // A map-dropped pin already has its coordinates; FetchPlace would fail on the
         // synthetic place id, so it is skipped.
         if (p.isManualPin()) {

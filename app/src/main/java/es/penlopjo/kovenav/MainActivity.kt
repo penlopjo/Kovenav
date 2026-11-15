@@ -114,6 +114,10 @@ class MainActivity : ComponentActivity() {
         KoveState.motoRouting.value = prefs.getBoolean(KEY_MOTO, true)
         KoveState.avoidHighways.value = prefs.getBoolean(KEY_NO_HIGHWAYS, false)
         KoveState.avoidTolls.value = prefs.getBoolean(KEY_NO_TOLL, false)
+        // The alternate lines survive the kill: a rider who cleared the extra lines from
+        // the map (the route is read cleaner without them) gets the map clean after a
+        // restart, not a map that came back with four gray lines.
+        KoveState.showAltRoutes.value = prefs.getBoolean(KEY_SHOW_ALT, true)
         // The radar watch survives the kill: a rider who silences the radar alerts on a
         // ride expects them to stay silent when the app is restarted mid-ride.
         KoveState.radarWatchOn.value = prefs.getBoolean(KEY_RADAR_WATCH, true)
@@ -425,5 +429,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_MIRROR = "mirror_camera"
         /** The UI mirror: the planning UI painted on the Kove panel window. */
         const val KEY_TFT_UI = "tft_ui_mirror"
+        /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray
+         *  Google Maps lines of the other routes of the same destination. */
+        const val KEY_SHOW_ALT = "show_alt_routes"
     }
 }

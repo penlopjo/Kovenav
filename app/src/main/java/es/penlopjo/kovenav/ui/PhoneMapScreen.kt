@@ -61,7 +61,10 @@ import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.ChipGrayDark
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
@@ -175,6 +178,13 @@ fun PhoneMapScreen(
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: (Boolean) -> Unit,
     onUpdateCensus: () -> Unit,
+    /** `Calcular` in the route card / the layers panel: the SDK is asked for the routes
+     *  of the same destination with other knobs (see NavCoordinator.sweepVariants). */
+    onCalcVariants: () -> Unit,
+    /** A row of the list is pressed: that route becomes the guided route. */
+    onPickVariant: (RouteVariant) -> Unit,
+    /** The SDK's own alternate-lines switch (`AlternateRoutesStrategy`). */
+    onShowAlt: (Boolean) -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -185,6 +195,13 @@ fun PhoneMapScreen(
     val noHighways by KoveState.avoidHighways.collectAsState()
     val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
+    // The routes the SDK computed for the same destination, the state of the probe sweep,
+    // and its own alternate-lines switch. The `✓` of the list is the route the chips are
+    // on, so the key is built from the same values the chips show.
+    val routeVariants by KoveState.routeVariants.collectAsState()
+    val variantsBusy by KoveState.variantsBusy.collectAsState()
+    val showAlt by KoveState.showAltRoutes.collectAsState()
+    val activeKey = RoutingFlags(motoRouting, noHighways, noTolls).key
     // The camera mirror switch, and which screen owns the camera: the line tells the rider
     // where the map they are looking at is driven from (see [CameraMirror]).
     val mirrorCam by KoveState.mirrorOn.collectAsState()
@@ -423,6 +440,13 @@ fun PhoneMapScreen(
                             { onRadarWatch(!radarWatch) },
                             census,
                             onUpdateCensus,
+                            routeVariants,
+                            variantsBusy,
+                            showAlt,
+                            activeKey,
+                            onCalcVariants,
+                            onPickVariant,
+                            { onShowAlt(!showAlt) },
                         )
                     }
                 }
@@ -527,6 +551,13 @@ fun PhoneMapScreen(
                     onMirrorCam,
                     tftUi,
                     onTftUi,
+                    routeVariants,
+                    variantsBusy,
+                    showAlt,
+                    activeKey,
+                    onCalcVariants,
+                    onPickVariant,
+                    { onShowAlt(!showAlt) },
                     maxW = panelW,
                     maxH = panelH,
                 )
@@ -745,6 +776,15 @@ private fun LayersPanel(
     onMirrorCam: (Boolean) -> Unit,
     tftUi: Boolean,
     onTftUi: (Boolean) -> Unit,
+    /** The alternatives of the route: the panel is openable **while guiding** (the route
+     *  card is planning-only), so picking a route mid-ride lives here. */
+    variants: List<RouteVariant>,
+    variantsBusy: Boolean,
+    showAlt: Boolean,
+    activeKey: String,
+    onCalcVariants: () -> Unit,
+    onPickVariant: (RouteVariant) -> Unit,
+    onShowAlt: () -> Unit,
     /** The screen room the panel is allowed to take (see the layout note in
      *  [PhoneMapScreen]): the width keeps the pills from wrapping, the height is the
      *  room left above the button column, and the content scrolls inside it. */
@@ -853,12 +893,141 @@ private fun LayersPanel(
             if (showOverview) {
                 MapChip("Ver ruta", false, night) { onOverview() }
             }
+            // The route list is drawn **last** in the panel: the panel scrolls inside the
+            // room the screen leaves above the button column, so the rows of the
+            // alternatives never push the map buttons off the screen (see the layout note).
+            VariantsSection(
+                variants,
+                variantsBusy,
+                showAlt,
+                activeKey,
+                night,
+                onCalcVariants,
+                onPickVariant,
+                onShowAlt,
+            )
         }
     }
 }
 
 /** Google red, the colour Google Maps uses for the stop and for over-limit. */
 private val GoogleRed = Color(0xFFEA4335)
+
+/**
+ * The alternatives of a destination: the routes the SDK computed for the **same** stops
+ * with the three knobs (moto / autovías / peajes), each with the km and the minutes the
+ * SDK reported for it, and `✓` on the route the chips are on.
+ *
+ * `Calcular` asks the SDK for up to 4 route computations on the same waypoints, chained
+ * (the SDK answers one `setDestinations` at a time). The Navigation SDK publishes no list
+ * of the routes it found, so an alternative is a route computed with other knobs: this
+ * app probes them and keeps the numbers, and `Alternativas` is the SDK's own switch that
+ * paints Google Maps' gray lines on the map so the rider sees the **shape** of the
+ * alternates, not only the kilometres.
+ *
+ * Pressing a row moves the chips to that route and re-computes the guided route. It is
+ * drawn in the route card (planning) and in the layers panel, which is openable **while
+ * guiding**, so a route can be swapped mid-ride with one panel open.
+ */
+@Composable
+private fun VariantsSection(
+    variants: List<RouteVariant>,
+    busy: Boolean,
+    showAlt: Boolean,
+    activeKey: String,
+    night: Boolean,
+    onCalc: () -> Unit,
+    onPick: (RouteVariant) -> Unit,
+    onShowAlt: () -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Rutas alternativas (${variants.size})",
+            fontSize = 11.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            modifier = Modifier.weight(1f),
+        )
+        MapChip("Alternativas", showAlt, night, onShowAlt)
+        Text(
+            "Calcular",
+            fontSize = 12.sp,
+            color = GoogleBlue,
+            maxLines = 1,
+            modifier = Modifier
+                .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
+                .clickable(onClick = onCalc)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+    if (busy) {
+        Text(
+            "pidiendo rutas al SDK…",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+        )
+    }
+    if (variants.isNotEmpty()) {
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(variants) { v ->
+                val active = v.flags.key == activeKey
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(v) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        // The two numbers the SDK reports for this route. A route the SDK
+                        // refused is named by its status, so `NO_ROUTE_FOUND` reads as the
+                        // answer it is, not as a route of 0 km.
+                        Text(
+                            if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}"
+                            else v.status,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            RouteVariants.label(v.flags),
+                            fontSize = 10.sp,
+                            color = if (night) SubtleDark else SubtleLight,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // `✓` is the route the chips are on; pressing a row moves the chips to
+                    // that route, so the check answers "which of these am I riding".
+                    Text(
+                        if (active) "✓" else if (v.ok) "usar" else "—",
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) GoogleGreen else GoogleBlue,
+                    )
+                }
+            }
+        }
+        Text(
+            "tocar una ruta la pone y arranca la guía · Alternativas pinta las líneas grises",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+        )
+    } else if (!busy) {
+        // The sweep takes the **route card as it is now**, so `Calcular` works before
+        // guidance: the routes of the stops on screen are compared without a trip started.
+        Text(
+            "Calcular compara las rutas de estos stops · tocar una arranca la guía",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+        )
+    }
+}
 
 @Composable
 private fun ResultRow(
@@ -978,6 +1147,15 @@ private fun RouteCard(
     onRadarWatch: () -> Unit,
     census: String,
     onUpdateCensus: () -> Unit,
+    /** The alternatives of this route, the state of the sweep, the SDK switch, and the key
+     *  of the route the chips are on (see [VariantsSection]). */
+    variants: List<RouteVariant>,
+    variantsBusy: Boolean,
+    showAlt: Boolean,
+    activeKey: String,
+    onCalcVariants: () -> Unit,
+    onPickVariant: (RouteVariant) -> Unit,
+    onShowAlt: () -> Unit,
 ) {
     if (route.isEmpty()) return
     Box(
@@ -1002,6 +1180,12 @@ private fun RouteCard(
                 item { MapChip("Moto", moto, night, onMoto) }
                 item { MapChip("Sin autovías", noHighways, night, onNoHighways) }
                 item { MapChip("Sin peajes", noTolls, night, onNoTolls) }
+                // The SDK's own alternate-lines switch: `SHOW_ALL` asks for every route
+                // Google Maps can find for this destination, drawn as the gray lines next
+                // to the route being followed. It is a chip because it is the same kind of
+                // switch as the three knobs next to it, and the numbers of the alternates
+                // (`Calcular`, below the stop list) are computed by the app.
+                item { MapChip("Alternativas", showAlt, night, onShowAlt) }
             }
             // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
             // ≈180 dp card, so the header line had ≈10 dp left, wrapped into a narrow
@@ -1101,6 +1285,21 @@ private fun RouteCard(
                     }
                 }
             }
+            Spacer(Modifier.height(2.dp))
+            // The alternatives of the route, one press: the same destination computed with
+            // the three knobs above, each route with the km and the minutes the SDK
+            // reports. The SDK publishes no list of the routes it found, so the app asks
+            // for them as a probe sweep (see NavCoordinator.sweepVariants).
+            VariantsSection(
+                variants,
+                variantsBusy,
+                showAlt,
+                activeKey,
+                night,
+                onCalcVariants,
+                onPickVariant,
+                onShowAlt,
+            )
             Spacer(Modifier.height(2.dp))
             // The POIs of the way: the categories are ticked here (one billable
             // `SearchNearby` per tick, in the corridor of the route), and the results

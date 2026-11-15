@@ -23,6 +23,8 @@ import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.RouteVariants
+import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
@@ -479,6 +481,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             KoveRuntime.roadPois.value.hashCode(), KoveRuntime.roadPoiCats.value.hashCode(),
             KoveRuntime.radars.value.hashCode(), RadarStore.census.value,
             CameraMirror.owner.value, KoveState.radarAhead.value?.hashCode(),
+            // The routes the SDK computed for this destination and the SDK's own
+            // alternate-lines switch: the list lands row by row as the probe sweep answers,
+            // so the panel must be rebuilt on each answer.
+            KoveState.routeVariants.value.hashCode(),
+            KoveState.variantsBusy.value, KoveState.showAltRoutes.value,
         ).joinToString("|")
         if (sig != lastLists) {
             lastLists = sig
@@ -590,6 +597,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 chip("Moto", KoveState.motoRouting.value, p, night),
                 chip("Sin autovías", KoveState.avoidHighways.value, p, night),
                 chip("Sin peajes", KoveState.avoidTolls.value, p, night),
+                // The SDK's own alternate-lines switch, the same chip the phone card has.
+                // The tick is the phone's: the panel window is **not touchable**, so the
+                // chip is drawn to be read (the rider sees which lines the map is asking
+                // for), and the press happens on the phone.
+                chip("Alternativas", KoveState.showAltRoutes.value, p, night),
             ),
             availW - dp(24),
         )
@@ -627,6 +639,64 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             if (i > 0) row.addView(tv("▲", 13f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             if (i < route.lastIndex) row.addView(tv("▼", 13f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             row.addView(tv("✕", 14f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+        }
+
+        // The alternatives of the route, **read-only** on the panel: the window has no
+        // touch, so `Calcular` and pressing a row are presses the rider makes on the
+        // phone. The `✓` is the route the chips are on, and the caption says where the
+        // press lives, so a list on the bike screen is not read as a dead button.
+        val variants = KoveState.routeVariants.value
+        val activeKey = RoutingFlags(
+            KoveState.motoRouting.value,
+            KoveState.avoidHighways.value,
+            KoveState.avoidTolls.value,
+        ).key
+        val varHead = addRow(routeCard)
+        varHead.addView(
+            tv("Rutas alternativas (${variants.size})", 11f, p.soft),
+            lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        varHead.addView(
+            chip("Alternativas", KoveState.showAltRoutes.value, p, night),
+            lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        varHead.addView(
+            tv("Calcular", 12f, p.blue),
+            lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) },
+        )
+        if (KoveState.variantsBusy.value) {
+            routeCard.addView(
+                tv("pidiendo rutas al SDK…", 10f, p.soft),
+                lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
+            )
+        }
+        variants.take(4).forEach { v ->
+            val active = v.flags.key == activeKey
+            val row = addRow(routeCard)
+            row.addView(
+                // A route the SDK refused is named by its status, not as 0 km.
+                tv(
+                    if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}" else v.status,
+                    12f,
+                    p.ink,
+                    bold = true,
+                ),
+                lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            row.addView(
+                tv(if (active) "✓" else if (v.ok) "usar" else "—", 11f, if (active) p.green else p.blue),
+                lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) },
+            )
+            routeCard.addView(
+                tv(RouteVariants.label(v.flags), 10f, p.soft),
+                lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+        }
+        if (variants.isNotEmpty()) {
+            routeCard.addView(
+                tv("Calcular y elegir se pulsan en el móvil", 10f, p.soft),
+                lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
+            )
         }
 
         // The POI section is the `📍` list of the card: one button opens it on the phone,

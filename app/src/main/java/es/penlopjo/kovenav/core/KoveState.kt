@@ -139,6 +139,25 @@ object KoveState {
     val avoidTolls = MutableStateFlow(false)
 
     /**
+     * The routes the SDK computed for the **same** waypoints, in the order they were
+     * asked for (the rider's own knobs first). The SDK has no public API that returns the
+     * alternates of a route, so each of these is a route computed with a different
+     * [RoutingFlags] set, and its stats come from `getCurrentTimeAndDistance` right after
+     * the SDK answered. Empty until the rider presses `Calcular`.
+     */
+    val routeVariants = MutableStateFlow<List<RouteVariant>>(emptyList())
+
+    /** The probe sweep is running: 4 route computations on the same waypoints, chained. */
+    val variantsBusy = MutableStateFlow(false)
+
+    /**
+     * Ask the SDK to **paint** the alternates on the map (`AlternateRoutesStrategy.SHOW_ALL`
+     * on the `RoutingOptions`): Google Maps' gray lines next to the route being followed.
+     * Persisted: a rider who turned the extra lines off for the read keeps them off.
+     */
+    val showAltRoutes = MutableStateFlow(true)
+
+    /**
      * The Nav SDK has a **two-wheeler** travel mode (`RoutingOptions.TravelMode.TWO_WHEELER`):
      * the route is computed for a motorcycle, not for a car. On a Kove that is the
      * right mode: the routing uses the two-wheeler road data, so it never sends the
