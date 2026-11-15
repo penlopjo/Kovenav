@@ -59,21 +59,24 @@ import kotlinx.coroutines.delay
  * The phone panel, organised as screens so the rider gets things done with the
  * bike gloves on:
  *
- * - **Main**: connect / disconnect the bike, open the destination search (typed
- *   or dictated), manage the tracks, open the settings; a compact link status
- *   card and the next-turn strip stay visible here.
+ * - **Main**: connect / disconnect the bike, then the six daily tiles in order —
+ *   map, destination search, tracks, bike connection, settings. The next-turn
+ *   strip stays here, where the rider glances at the phone.
  * - **Buscar destino**: text + voice search, add the predictions to the track.
  * - **Tracks**: the waypoint list, navigate / stop, simulate, GPX export/import,
  *   the phone map preview and the turn-by-turn readout.
  * - **Conexión con la moto**: WiFi hotspot, BLE bonding, MAC/SSID, mirroring
  *   start/stop, night/auto switches, bike telemetry.
  * - **Ajustes**: every permission in one place, each row showing granted/missing
- *   with its grant button, plus the log tools.
+ *   with its grant button, plus the log tools, and the entry to the info form.
+ * - **Información**: the link status panel (BLE, control, video, heartbeat, mirror,
+ *   service, IP, TFT window). It is a form of its own, opened from Ajustes, so the
+ *   main screen stays with only the buttons the rider presses with the gloves on.
  *
  * Everything is state-driven (StateFlow) so the UI always shows the real link
  * state while the service mirrors to the TFT.
  */
-private enum class Screen { Main, Search, Tracks, Connection, Settings }
+private enum class Screen { Main, Search, Tracks, Connection, Settings, Info }
 
 @Composable
 fun PhoneUi(
@@ -224,11 +227,9 @@ fun PhoneUi(
             Screen.Main -> {
                 Text("KoveNav · Kove 800X", style = MaterialTheme.typography.titleLarge)
 
-                StatusCard(
-                    ble = ble, control = control, video = video, heartbeat = heartbeat,
-                    mirroring = mirroring, running = running, ip = ip, gateway = gateway,
-                    bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
-                )
+                // The link status panel is not here: it lives in its own form, opened
+                // from Ajustes. The main screen keeps the buttons and the next-turn
+                // strip, nothing that is only read.
 
                 // Connect / disconnect the bike: one press, in the honest order.
                 // The phone has to be inside the bike hotspot for the TFT to reach
@@ -287,6 +288,7 @@ fun PhoneUi(
                     fontFamily = FontFamily.Monospace,
                 )
 
+                Tile("Mapa", "Tu posición y el track trazado, en la pantalla", onShowMap)
                 Tile("Buscar destino", "Escribe o dicta el lugar; se añade al track", { screen = Screen.Search })
                 Tile(
                     "Gestión de tracks",
@@ -295,8 +297,7 @@ fun PhoneUi(
                     { screen = Screen.Tracks },
                 )
                 Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = Screen.Connection })
-                Tile("Ajustes", "Permisos, permisos de acceso y registro", { screen = Screen.Settings })
-                Tile("Ver mapa en el teléfono", "Tu posición y el track trazado, en la pantalla", onShowMap)
+                Tile("Ajustes", "Permisos, acceso, registro y el panel de información", { screen = Screen.Settings })
 
                 // Next-turn strip: the rider glances at the phone, not the log.
                 if (navRunning) {
@@ -583,19 +584,25 @@ fun PhoneUi(
                         "las indicaciones sale por el Bluetooth de la moto.",
                     fontSize = 12.sp,
                 )
-
-                if (media.isNotEmpty()) Text("Suena: $media", fontSize = 11.sp)
-                if (call.isNotEmpty()) {
-                    Text("Llamada entrante: $call", fontSize = 11.sp, color = Color.Red)
-                }
-                if (handlebar.isNotEmpty()) {
-                    Text("Manillar: $handlebar", fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                }
+                Text(
+                    "La telemetría de la moto, la música y las llamadas se leen en el " +
+                        "panel de información (Ajustes → Panel de información).",
+                    fontSize = 12.sp,
+                )
             }
 
             // ------------------------------------------------------------------ SETTINGS
             Screen.Settings -> {
                 TopBar("Ajustes", { screen = Screen.Main })
+
+                // The link status panel moved out of the main screen: it is a form of
+                // its own, and the way in is this tile.
+                Tile(
+                    "Panel de información",
+                    if (running) "Servicio activo · IP $ip · frames $frames"
+                    else "Servicio parado · BLE ${if (ble) "conectado" else "cerrado"}",
+                    { screen = Screen.Info },
+                )
 
                 Title("Permisos")
                 PermRow(
@@ -666,6 +673,45 @@ fun PhoneUi(
                         "(github.com/nakturk/kovemirror).",
                     fontSize = 11.sp,
                 )
+            }
+
+            // ------------------------------------------------------------------ INFO
+            Screen.Info -> {
+                TopBar("Panel de información", { screen = Screen.Settings })
+
+                StatusCard(
+                    ble = ble, control = control, video = video, heartbeat = heartbeat,
+                    mirroring = mirroring, running = running, ip = ip, gateway = gateway,
+                    bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
+                )
+
+                Text(
+                    "Panel de estado del mirroring: se abre desde Ajustes para que la " +
+                        "pantalla principal quede sólo con los botones que se pulsan con " +
+                        "los guantes puestos.",
+                    fontSize = 12.sp,
+                )
+
+                Title("Moto (telemetría del BLE de control)")
+                if (bike.version.isNotEmpty() || bike.odometer >= 0 || bike.tirePressure >= 0) {
+                    Text(
+                        "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
+                            "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
+                            "autonomía ${bike.endurance} · firmware ${bike.version}",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                } else {
+                    Text("Sin datos: el BLE de control no está conectado.", fontSize = 12.sp)
+                }
+
+                if (media.isNotEmpty()) Text("Suena: $media", fontSize = 11.sp)
+                if (call.isNotEmpty()) {
+                    Text("Llamada entrante: $call", fontSize = 11.sp, color = Color.Red)
+                }
+                if (handlebar.isNotEmpty()) {
+                    Text("Manillar: $handlebar", fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
             }
         }
     }
