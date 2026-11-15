@@ -65,7 +65,7 @@ fun Prediction.distanceLabel(): String = when {
 }
 
 private val CATEGORY_LABELS = mapOf(
-    "gas_station" to "Gasolinero",
+    "gas_station" to "Gasolinera",
     "car_repair" to "Taller",
     "bicycle_store" to "Taller",
     "restaurant" to "Comida",
@@ -120,7 +120,7 @@ private fun cleanAttribution(html: String): String =
  * are biased around the rider so nearby places come first.
  *
  * The rider types the destination, and the [QUICK_CHIPS] row sets a category query
- * for a bike stop without typing anything: that is the Google Maps "Gasolinero /
+ * for a bike stop without typing anything: that is the Google Maps "Gasolinera /
  * Parada" row, and it is the fastest way to add a stop with gloves on.
  */
 class PlacesSearch(context: Context) {
@@ -301,7 +301,7 @@ class PlacesSearch(context: Context) {
          * (`es-ES`), and Places matches the local language better.
          */
         val QUICK_CHIPS = listOf(
-            "Gasolinero" to "gasolinera",
+            "Gasolinera" to "gasolinera",
             "Taller" to "taller de motos",
             "Comida" to "restaurante",
             "Café" to "cafetería",

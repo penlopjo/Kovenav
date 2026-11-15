@@ -225,7 +225,7 @@ fun PhoneMapScreen(
     fun closePois() {
         KoveState.poisOpen.value = false
         // When the pill text comes from a group chip, it goes with the chip: closing the
-        // POI UI and leaving `Gasolinero` in the pill re-fired the debounced search as a
+        // POI UI and leaving `Gasolinera` in the pill re-fired the debounced search as a
         // free-text query, so the list came back (with `establishmentsOnly` off, and the
         // answer was a PEMEX 8925 km away). The typed text is not a chip, so it stays.
         if (chipQuery.isNotEmpty()) KoveState.searchQuery.value = ""
