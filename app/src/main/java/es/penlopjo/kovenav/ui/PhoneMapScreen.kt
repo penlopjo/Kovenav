@@ -151,6 +151,7 @@ fun PhoneMapScreen(
     onTftUi: (Boolean) -> Unit,
     onVoice: () -> Unit,
     onNorth: () -> Unit,
+    onCenter: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onStop: () -> Unit,
@@ -493,6 +494,10 @@ fun PhoneMapScreen(
                 )
             }
             MapBtn("N", night, onClick = onNorth)
+            // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
+            // button is off on the phone (it lives in the column the rider reaches), and
+            // the handlebar ENTER does the same through `CameraMirror.phoneCenter`.
+            MapBtn("◎", night, onClick = onCenter)
             MapBtn("+", night, onClick = onZoomIn)
             MapBtn("−", night, onClick = onZoomOut)
             MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen })

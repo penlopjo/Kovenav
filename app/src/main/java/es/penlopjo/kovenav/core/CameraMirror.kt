@@ -42,6 +42,13 @@ data class CamSnap(
  * makes the receiving map publish its own camera, so without the stamp the two maps push
  * each other at 60 Hz forever (the map jittered on both screens).
  *
+ * **Only the owner moves the other screen.** The panel publishes its camera at 1 Hz (its
+ * own follow, the SDK navigation camera), and that camera reaches the phone map **only
+ * while the panel owns it** (the phone sleeping). With the phone owning, the panel is the
+ * copier and never pushes back: in the field the panel was pushing its own camera onto the
+ * phone map, so the phone map the rider was looking at moved by itself, the pan the rider
+ * made was answered by the panel, and the SDK follow never settled on the rider.
+ *
  * The panel does **not** use the SDK `followMyLocation`: the SDK follow camera re-centres
  * on the rider at 1 Hz and a mirrored move at 10 Hz fights it, so the panel camera
  * oscillated between the rider and the phone. The follow on the panel is painted by hand
@@ -71,6 +78,17 @@ object CameraMirror {
     const val FOLLOW_TILT = 45f
     /** The zoom a re-centre lands at (the phone's `FollowMyLocationOptions(16f)`). */
     const val CENTER_ZOOM = 16f
+
+    /** The panel framing the phone is allowed to adopt on waking. The panel follow keeps
+     *  the zoom it was handed, so a `zoom −` on the phone before the phone slept came back
+     *  in the field log as a whole-country view on waking (`zoom 4,8`): the rider read it
+     *  as the map moving by itself and losing them. Below this zoom the framing is not a
+     *  map to ride on, so waking re-centres on the rider at [CENTER_ZOOM]. */
+    const val MIN_ADOPT_ZOOM = 12f
+
+    /** How far (in degrees, ~2 km at this scale) the panel camera may be from the rider
+     *  for its framing to be adopted by the phone. */
+    const val MAX_ADOPT_DEG = 0.02
 
     /** Which screen drives the camera. The phone takes it when its screen wakes. */
     val owner = MutableStateFlow(OWNER_PANEL)
@@ -157,7 +175,18 @@ object CameraMirror {
         panelRef?.applyMirror(stamped)
     }
 
-    /** A camera move on the panel: publish, and push the phone, the visible viewer. */
+    /**
+     * A camera move on the panel: publish it, and push the phone **only when the panel
+     * owns the camera**.
+     *
+     * This is the rule the field test broke. With `owner == OWNER_PHONE`, the panel is the
+     * copier: the phone is the screen the rider touches, and every panel camera (the panel
+     * follow at 1 Hz, the SDK navigation camera on the panel) was being pushed onto the
+     * phone map, so the visible map moved by itself, the pan the rider made was answered by
+     * the panel, and the SDK follow never settled on the rider. When the panel owns, the
+     * phone is sleeping (not visible), so pushing it keeps the framing the phone will adopt
+     * on waking.
+     */
     fun publishPanel(s: CamSnap?, force: Boolean) {
         s ?: return
         if (!KoveState.mirrorOn.value) return
@@ -166,9 +195,7 @@ object CameraMirror {
         lastPanel = now
         val stamped = s.copy(from = FROM_PANEL)
         panelCam.value = stamped
-        // The phone is the only screen that can be looked at while the rider plans.
-        // A sleeping phone is not visible, so its camera is not dragged.
-        if (owner.value == OWNER_PHONE) applyToPhone(stamped)
+        if (owner.value == OWNER_PANEL) applyToPhone(stamped)
     }
 
     fun applyToPhone(s: CamSnap) {
@@ -181,22 +208,46 @@ object CameraMirror {
             .onSuccess { phoneCam.value = s.copy(from = FROM_PHONE) }
     }
 
-    /** The phone wakes (screen on, the map in front): it takes the camera back. */
+    /**
+     * The phone wakes (screen on, the map in front): it takes the camera back.
+     *
+     * The panel framing is adopted only when it is a framing the rider can ride on: near
+     * the rider, and not zoomed out to a continent. In the field log, waking handed the
+     * phone `zoom 4,8` and `zoom 13,3`, the zoom the panel had been left with, so the map
+     * jumped away from the rider exactly when the rider looked at it. Below the limits,
+     * waking re-centres on the rider at [CENTER_ZOOM] and the log says why.
+     *
+     * The SDK follow is re-armed at the zoom adopted, so waking continues the framing
+     * instead of jumping back to 16.
+     */
     fun onPhoneResume() {
         KoveState.phoneAwake.value = true
         owner.value = OWNER_PHONE
         followPanel = false
         val map = phoneMapRef ?: return
         val s = panelCam.value ?: return
+        val pos = KoveState.position.value
+        val near = pos == null ||
+            abs(s.lat - pos.latitude) + abs(s.lng - pos.longitude) < MAX_ADOPT_DEG
+        val usable = near && s.zoom >= MIN_ADOPT_ZOOM
         runCatching {
-            map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
-            // The SDK follow is re-armed at the zoom the ride was framed at, so waking
-            // the phone continues the framing instead of jumping back to 16.
-            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(s.zoom))
+            if (usable) {
+                map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
+                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(s.zoom))
+            } else {
+                val target = pos?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(s.lat, s.lng)
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, CENTER_ZOOM))
+                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
+            }
         }.onFailure { e ->
             KoveLog.add("espejo", "adoptar la cámara de la TFT falló: ${e.message}")
         }.onSuccess {
-            KoveLog.add("espejo", "el móvil adopta la cámara de la TFT (zoom ${"%.1f".format(s.zoom)})")
+            KoveLog.add(
+                "espejo",
+                if (usable) "el móvil adopta la cámara de la TFT (zoom ${"%.1f".format(s.zoom)})"
+                else "el móvil vuelve al rider: la cámara de la TFT no era adoptable (zoom " +
+                    "${"%.1f".format(s.zoom)}, centro ${"%.5f".format(s.lat)},${"%.5f".format(s.lng)})",
+            )
         }
     }
 

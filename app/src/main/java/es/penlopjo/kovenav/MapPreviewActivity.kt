@@ -275,9 +275,11 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveLog.add("TFT", "espejo de UI ${if (on) "activado" else "apagado"}")
                     },
                     onVoice = { launchVoice() },
-                    // The left column: north-up, one zoom step, and the stop. All of them
-                    // go through the guarded map calls, the same way the SDK settings do.
+                    // The left column: north-up, recenter on the rider, one zoom step, and
+                    // the stop. All of them go through the guarded map calls, the same way
+                    // the SDK settings do.
                     onNorth = { northUp() },
+                    onCenter = { recenter() },
                     onZoomIn = { zoom(zoomIn = true) },
                     onZoomOut = { zoom(zoomIn = false) },
                     onStop = { KoveRuntime.nav?.stopNavigation() },
@@ -429,6 +431,28 @@ class MapPreviewActivity : ComponentActivity() {
             )
             KoveLog.add("map", "la cámara vuelve al norte (tenía ${"%.0f".format(cp.bearing)}º, inclinada ${"%.0f".format(cp.tilt)}º)")
         }.onFailure { e -> KoveLog.add("map", "norte rechazado: ${e.message}") }
+    }
+
+    /**
+     * Google Maps' recenter: the camera goes back to the rider at the riding zoom, and the
+     * SDK follow is re-armed at that zoom, so the map keeps following the rider after the
+     * press instead of staying parked on the point. The handlebar ENTER does the same
+     * through [CameraMirror.phoneCenter].
+     */
+    private fun recenter() {
+        val pos = KoveState.position.value ?: run {
+            KoveLog.add("map", "centrar sin posición: el GPS aún no ha llegado")
+            return
+        }
+        val m = mapRef ?: return
+        runCatching {
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CameraMirror.CENTER_ZOOM))
+            m.followMyLocation(
+                GoogleMap.CameraPerspective.TILTED,
+                FollowMyLocationOptions(CameraMirror.CENTER_ZOOM),
+            )
+            KoveLog.add("map", "centrado en el rider (zoom ${CameraMirror.CENTER_ZOOM})")
+        }.onFailure { e -> KoveLog.add("map", "centrar rechazado: ${e.message}") }
     }
 
     /** Google Maps' `+` and `−`: one zoom step, animated, guarded at the map limits. */
