@@ -260,7 +260,22 @@ class MapPreviewActivity : ComponentActivity() {
                     },
                     onStartNav = { startGuidance() },
                     onOverview = { overview() },
-                    onMapType = { t -> applyMapType(t) },
+                    onMapType = { t ->
+                        applyMapType(t)
+                        // The switch is named after the chip word the rider rings (`Mapa`,
+                        // `Relieve`, `Foto`), so a press of `●` on the layers panel reads in
+                        // the field log as press + state, not as a silent write.
+                        KoveLog.add(
+                            "map",
+                            "capa del mapa: ${
+                                when (t) {
+                                    GoogleMap.MAP_TYPE_TERRAIN -> "Relieve"
+                                    GoogleMap.MAP_TYPE_SATELLITE -> "Foto"
+                                    else -> "Mapa"
+                                }
+                            }",
+                        )
+                    },
                     onTraffic = { on ->
                         KoveState.trafficEnabled.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()
@@ -270,6 +285,7 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveState.voiceGuidance.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()
                         KoveRuntime.nav?.applyAudioGuidance()
+                        KoveLog.add("map", "voz de guía ${if (on) "encendida" else "apagada"}")
                     },
                     // The routing chips are applied on the `RoutingOptions` of
                     // `setDestinations`, so a change recomputes the route that is being
@@ -295,6 +311,7 @@ class MapPreviewActivity : ComponentActivity() {
                     onNight = { on ->
                         KoveState.nightMode.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
+                        KoveLog.add("map", "paleta ${if (on) "noche" else "día"}")
                     },
                     // The camera mirror switch: the phone map and the TFT panel share one
                     // camera (see [CameraMirror]). Off = two independent maps, the old
