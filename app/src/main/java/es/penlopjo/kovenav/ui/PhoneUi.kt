@@ -416,7 +416,14 @@ fun PhoneUi(
                     }
                     Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
                     Button(
-                        onClick = { onStartNav(false, speed) },
+                        onClick = {
+                            onStartNav(false, speed)
+                            // `Seguir ruta` es el final de la búsqueda: la ruta se pinta
+                            // sobre las carreteras en el mapa del SDK, así que la pantalla
+                            // entrega al rider al mapa (el mismo que abre el tile «Mapa»)
+                            // en cuanto arranca la guía, no en esta lista de resultados.
+                            onShowMap()
+                        },
                         enabled = route.isNotEmpty() && !navRunning,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Seguir ruta") }
