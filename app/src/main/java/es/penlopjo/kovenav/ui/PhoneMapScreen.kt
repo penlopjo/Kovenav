@@ -185,6 +185,12 @@ fun PhoneMapScreen(
     onPickVariant: (RouteVariant) -> Unit,
     /** The SDK's own alternate-lines switch (`AlternateRoutesStrategy`). */
     onShowAlt: (Boolean) -> Unit,
+    /** `＋` on a result row: the stop goes **into** the route at the km it projects to
+     *  (the same rule as `＋` on a corridor POI), and the guided route is recomputed. */
+    onAddStop: (Prediction) -> Unit,
+    /** `🏁` on a result row: Google Maps' `Llegar aquí` — the place is the destination of
+     *  the ride, so guidance (re)starts on the card as it is now. */
+    onSetDestination: (Prediction) -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -293,6 +299,21 @@ fun PhoneMapScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         map()
 
+        // The typed results are **not** part of the `📍` switch: `poisOpen` defaults
+        // to false, so gating the results on it made the pill search with a list
+        // that was never drawn — typing dictated a `SearchNearby` session that read
+        // as doing nothing (the debounced `onSearch` fired, the answer landed in
+        // `results`, and the row list stayed closed). Google Maps shows suggestions
+        // as soon as you type, so the list opens on its own when there is a query
+        // (typed text or a quick chip); `poisOpen` keeps being the switch of the
+        // row of groups and of the POI lists of the route card, and the `✕` at the
+        // end of the chips row is the door that closes the results too.
+        //
+        // `searching` is read **outside** the planning gate: the pill, the quick chips
+        // and the results also live **while guiding** (see the guiding search block
+        // below), so the same condition drives the list in both modes.
+        val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
+
         // ------------------------------------------------ planning UI (hidden guiding)
         // Insets first, then the 12 dp margins: the pill hangs below the status bar
         // (the notifications shade) and the results list never eats the system buttons.
@@ -319,69 +340,22 @@ fun PhoneMapScreen(
                     night = night,
                 )
                 if (poisOpen) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
-                            MapChip(
-                                label = label,
-                                selected = chipQuery == q,
-                                night = night,
-                                // A group chip is a **switch**: tapping the active one
-                                // deactivates it and hides its list (the query and the
-                                // results go back to empty, so the debounced search stops
-                                // with them), tapping an off chip sets the query and the
-                                // list comes with the search. Before this, an active chip
-                                // re-set the same query on every press, so pressing it read
-                                // as doing nothing.
-                                onClick = {
-                                    val wasOn = chipQuery == q
-                                    KoveState.searchChipQuery.value = if (wasOn) "" else q
-                                    KoveState.searchQuery.value = if (wasOn) "" else label
-                                    if (wasOn) KoveRuntime.searchResults.value = emptyList()
-                                },
-                            )
-                        }
-                        // `📍` is the switch of **both** POI lists: the row of groups
-                        // (categories) and the list of individual POIs (the results here,
-                        // and the ones of the route card). The `✕` at the end of the row
-                        // closes them too, so closing has two doors and opening one.
-                        item {
-                            MapChip("✕", false, night) { closePois() }
-                        }
-                    }
+                    ChipsRow(night, chipQuery) { closePois() }
                 }
-                // The typed results are **not** part of the `📍` switch: `poisOpen` defaults
-                // to false, so gating the results on it made the pill search with a list
-                // that was never drawn — typing dictated a `SearchNearby` session that read
-                // as doing nothing (the debounced `onSearch` fired, the answer landed in
-                // `results`, and the row list stayed closed). Google Maps shows suggestions
-                // as soon as you type, so the list opens on its own when there is a query
-                // (typed text or a quick chip); `poisOpen` keeps being the switch of the
-                // row of groups and of the POI lists of the route card, and the `✕` at the
-                // end of the chips row is the door that closes the results too.
-                val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
                 if (results.isNotEmpty() && (searching || poisOpen)) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(260.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        items(results) { p ->
-                            ResultRow(
-                                p,
-                                night,
-                                details[p.placeId],
-                                onPick,
-                                // The place card is fetched on an explicit press: FetchPlace
-                                // is billable, so it never runs on the whole autocomplete list.
-                                { onDetail(p) { card -> details = details + (p.placeId to card) } },
-                            )
-                        }
-                    }
+                    ResultsList(
+                        results,
+                        details,
+                        night,
+                        route.isNotEmpty(),
+                        guiding = false,
+                        listH = 260.dp,
+                        // In planning, pressing a row adds the place to the route, as today.
+                        onPick,
+                        { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
+                        onAddStop,
+                        onSetDestination,
+                    )
                 }
 
                 // ------------------------------------------------ route card (left) + POIs of the way
@@ -493,6 +467,62 @@ fun PhoneMapScreen(
             }
         }
 
+        // ------------------------------------------------ the search **while guiding**
+        // The rider adds a stop mid-ride: `📍` in the button column opens this block, the
+        // same pill, the same quick chips and the same results the planning UI has, so a
+        // search while guiding answers in the same top-left slot. It is drawn **after**
+        // the radar card and the progress bar, so the search covers them, and the full-width
+        // list covers the SDK's own turn card while it is open: the radar alerts keep
+        // running (the 1 Hz watch, the voice, the buzz and the Kove HUD are not UI), the SDK
+        // keeps guiding in the background, and closing the search (`✕` in the chips row, or
+        // `📍` again, in the phone and on the TFT mirror) gives the turn card back. The list
+        // is capped at 200 dp so the pill, the chips and the list never reach the SDK's
+        // footer (the ETA card) at the bottom.
+        //
+        // With a route active, each row carries `＋` (the stop **in the km of the route**,
+        // the same `＋` the corridor POIs use) and `🏁` (the destination of the ride), and
+        // both re-compute the guided route. The SDK re-announces the turn card, the voice
+        // and the Kove HUD (NAVI JSON) on the new route, so pressing `＋` on the bike is a
+        // **physical-device test**, not a preview.
+        if (navRunning && poisOpen) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            ) {
+                SearchPill(
+                    query = query,
+                    onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
+                    onVoice = onVoice,
+                    onClear = {
+                        KoveState.searchQuery.value = ""
+                        KoveState.searchChipQuery.value = ""
+                        KoveRuntime.searchResults.value = emptyList()
+                    },
+                    night = night,
+                )
+                ChipsRow(night, chipQuery) { closePois() }
+                if (results.isNotEmpty()) {
+                    ResultsList(
+                        results,
+                        details,
+                        night,
+                        route.isNotEmpty(),
+                        guiding = true,
+                        listH = 200.dp,
+                        // Pressing a row while guiding **inserts** the stop in the route (at
+                        // its km), the same press as `＋`: appending a stop at the end of a
+                        // ride the rider is already on is not what a press on a result means
+                        // in the middle of a route.
+                        { p -> if (route.isNotEmpty()) onAddStop(p) else onPick(p) },
+                        { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
+                        onAddStop,
+                        onSetDestination,
+                    )
+                }
+            }
+        }
+
         // ------------------------------------------------ the layers panel (top-right)
         // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
         // and not as the column's first child. Measured on the bike phone (1080x2400 at
@@ -582,7 +612,12 @@ fun PhoneMapScreen(
         // clamped at 36 dp: 6×36 + 5×8 + 120 + the bars = 400 dp on a 384 dp screen, and
         // the last two glyphs came out of their tiles, squeezed. The glyph **follows** the
         // tile, so a small tile keeps its sign inside.
-        val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * 5) / 6).coerceIn(20.dp, 44.dp)
+        //
+        // **Seven** tiles while guiding: `📍` (the door of the guiding search block) is drawn
+        // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
+        // the tiles the column has in each mode, not a fixed six.
+        val tiles = if (navRunning) 7 else 6
+        val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -599,18 +634,20 @@ fun PhoneMapScreen(
             MapBtn("+", night, onClick = onZoomIn, tile = tile)
             MapBtn("−", night, onClick = onZoomOut, tile = tile)
             MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen }, tile = tile)
-            if (!navRunning) {
-                // `📍` opens **and** closes the POI lists (groups + individual POIs, in the
-                // pill row, the results and the route card): it is one switch for both, and
-                // closing takes the active group and its list with it (`closePois`).
-                MapBtn(
-                    "📍",
-                    night,
-                    poisOpen,
-                    { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
-                    tile = tile,
-                )
-            }
+            // `📍` is the switch of **both** POI lists (groups + individual POIs, in the pill
+            // row, the results and the route card): it is one switch for both, and closing
+            // takes the active group and its list with it (`closePois`).
+            //
+            // The tile is drawn **while guiding too**: it is the door of the guiding search
+            // block above, so a stop can be looked up and added mid-ride. The `✕` of the
+            // chips row closes the same state, so the two modes share one switch.
+            MapBtn(
+                "📍",
+                night,
+                poisOpen,
+                { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                tile = tile,
+            )
             if (navRunning) {
                 // The stop lives here, not in the SDK footer: the rider reaches it in the
                 // same column as the zoom, and the SDK's footer stays free for its own
@@ -683,6 +720,109 @@ private fun SearchPill(
                 modifier = Modifier.clickable(onClick = onVoice),
             )
         }
+    }
+}
+
+/**
+ * The row of quick POI chips (`📍`), the same in the two modes: the planning column and the
+ * guiding search block draw it from the same shared Flows, so a chip pressed on the phone
+ * (or on the TFT mirror) writes the query once. A group chip is a **switch**: tapping the
+ * active one deactivates it and hides its list, tapping an off chip sets the query and the
+ * list comes with the search. `✕` at the end is the door that closes the POI UI as a whole
+ * (the same door as `📍`).
+ */
+@Composable
+private fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
+            MapChip(
+                label = label,
+                selected = chipQuery == q,
+                night = night,
+                onClick = {
+                    val wasOn = chipQuery == q
+                    KoveState.searchChipQuery.value = if (wasOn) "" else q
+                    KoveState.searchQuery.value = if (wasOn) "" else label
+                    if (wasOn) KoveRuntime.searchResults.value = emptyList()
+                },
+            )
+        }
+        item {
+            MapChip("✕", false, night) { onClose() }
+        }
+    }
+}
+
+/**
+ * The autocomplete results as Google Maps' white cards. The list is drawn in the planning
+ * column (260 dp, as today) **and** in the guiding search block (200 dp, so the SDK's own
+ * cards and footer stay free at the bottom of the screen), and the rows carry the two
+ * route actions when a route is active:
+ *
+ * - `＋` drops the place **in the route**, at the km it projects to on the corridor (the
+ *   same `＋` the POI rows of the route card use), not at the end;
+ * - `🏁` is Google Maps' `Llegar aquí`: the place is the destination of the ride.
+ *
+ * Both re-compute the guided route (`startGuidance`), so the SDK line, the voice and the
+ * Kove HUD follow the new stops. The place card is fetched on an explicit press (`★`),
+ * because `FetchPlace` is billable and must never run on the whole autocomplete list.
+ */
+@Composable
+private fun ResultsList(
+    results: List<Prediction>,
+    details: Map<String, PlaceCard>,
+    night: Boolean,
+    routeActive: Boolean,
+    guiding: Boolean,
+    listH: Dp,
+    onPick: (Prediction) -> Unit,
+    /** `★` on a row: the place card is fetched on the explicit press. The **caller** owns
+     *  the `details` map (the phone screen keeps it as state), so the callback lands the
+     *  card there; a `val` parameter of this composable cannot be reassigned.
+     */
+    onShowDetail: (Prediction) -> Unit,
+    onAddStop: (Prediction) -> Unit,
+    onSetDestination: (Prediction) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(listH),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        items(results) { p ->
+            ResultRow(
+                p,
+                night,
+                details[p.placeId],
+                routeActive,
+                onPick,
+                // The place card is fetched on an explicit press: FetchPlace is billable, so
+                // it never runs on the whole autocomplete list.
+                { onShowDetail(p) },
+                onAddStop,
+                onSetDestination,
+            )
+        }
+    }
+    if (routeActive) {
+        Text(
+            "＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    } else if (guiding) {
+        Text(
+            "sin ruta activa: la fila añade el stop al final",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
     }
 }
 
@@ -1034,8 +1174,14 @@ private fun ResultRow(
     p: Prediction,
     night: Boolean,
     card: PlaceCard?,
+    /** A route is active: the row gets `＋` (stop in the km of the route) and `🏁` (the
+     *  destination of the ride). With no route, pressing the row adds the stop, as today.
+     */
+    routeActive: Boolean,
     onPick: (Prediction) -> Unit,
     onShowDetail: () -> Unit,
+    onAddStop: (Prediction) -> Unit,
+    onSetDestination: (Prediction) -> Unit,
 ) {
     val distance = p.distanceLabel()
     val category = p.categoryLabel()
@@ -1105,6 +1251,29 @@ private fun ResultRow(
                     )
                 }
             }
+        }
+        if (routeActive) {
+            // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
+            // destination. Both re-compute the guided route, so the SDK line, the voice and
+            // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
+            // gives the destination, so the two presses are not read as one.
+            Text(
+                "＋",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = GoogleBlue,
+                modifier = Modifier
+                    .clickable { onAddStop(p) }
+                    .padding(horizontal = 6.dp),
+            )
+            Text(
+                "🏁",
+                fontSize = 14.sp,
+                color = GoogleRed,
+                modifier = Modifier
+                    .clickable { onSetDestination(p) }
+                    .padding(horizontal = 6.dp),
+            )
         }
         Text(
             "★",

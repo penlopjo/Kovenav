@@ -491,7 +491,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             lastLists = sig
             // The planning UI lives **only while planning**: while guiding, Google Maps shows
             // the map and the SDK's own cards, and two turn cards stacked read as a bug.
-            planColumn.visibility = if (!nav) VISIBLE else GONE
+            // **The search is the exception**: `📍` opens the pill, the quick chips and the
+            // results while guiding (a stop can be added mid-ride), so the column stays
+            // visible with the route card closed (`renderRouteCard` hides it guiding).
+            planColumn.visibility = if (!nav || KoveState.poisOpen.value) VISIBLE else GONE
             renderPill(p)
             renderChips(p, night, availW)
             renderResults(p)
@@ -507,6 +510,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------------- the pill
     private fun renderPill(p: Pal) {
+        // While guiding, the pill belongs to the guiding search block, so it is drawn only
+        // when `📍` has it open; the rest of the time the map and the SDK cards are alone.
+        pill.visibility = if (!KoveState.navRunning.value || KoveState.poisOpen.value) VISIBLE else GONE
         pill.paint(p)
         pillLens.setTextColor(p.ink)
         val q = KoveState.searchQuery.value
@@ -571,12 +577,32 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 second.addView(tv(cat, 12f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             row.addView(col, lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // The two route actions the phone row carries when a route is active: `＋` drops
+            // the place **in the route** at its km, `🏁` makes it the destination. The panel
+            // window is **not touchable**, so the glyphs are drawn to be read and the press
+            // is made on the phone.
+            if (KoveRuntime.route.value.isNotEmpty()) {
+                val plus = tv("＋", 15f, p.blue, bold = true)
+                val plusLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                plusLp.marginStart = dp(6)
+                row.addView(plus, plusLp)
+                val flag = tv("🏁", 14f, p.red)
+                val flagLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                flagLp.marginStart = dp(6)
+                row.addView(flag, flagLp)
+            }
             val star = tv("★", 14f, p.blue)
             val starLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             starLp.marginStart = dp(6)
             starLp.marginEnd = dp(6)
             row.addView(star, starLp)
             resultsBox.addView(row)
+        }
+        if (KoveRuntime.route.value.isNotEmpty()) {
+            resultsBox.addView(
+                tv("＋ lo pone en el km · 🏁 como destino · se pulsa en el móvil", 10f, p.soft),
+                lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
+            )
         }
     }
 

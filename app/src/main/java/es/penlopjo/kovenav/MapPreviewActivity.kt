@@ -327,6 +327,18 @@ class MapPreviewActivity : ComponentActivity() {
                         refreshRoadPois()
                     },
                     onAddPoi = { poi -> insertPoiInRoute(poi) },
+                    // `＋` in a result row: the stop goes **into** the route at the km it
+                    // projects to, and the guided route is recomputed. `🏁` is Google Maps'
+                    // `Llegar aquí`: el sitio pasa a ser el último stop y la guía arranca.
+                    onAddStop = { p -> insertStopInRoute(p) },
+                    onSetDestination = { p ->
+                        val before = KoveRuntime.route.value.size
+                        addToRoute(p)
+                        if (KoveRuntime.route.value.size > before) {
+                            KoveLog.add("ruta", "destino: ${p.primary}")
+                            startGuidance()
+                        }
+                    },
                     // The radar watch is the same kind of switch as the traffic layer and
                     // the voice: the 1 Hz loop alerts on approach (1000/500/200 m), so the
                     // chip only flips the switch; the radars of the corridor come from the
@@ -466,6 +478,50 @@ class MapPreviewActivity : ComponentActivity() {
         RouteStore.save(this, next)
         KoveRuntime.nav?.invalidateVariants()
         KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
+    }
+
+    /**
+     * `＋` on a **search result**: the stop goes **into** the route at the km it projects to
+     * on the corridor, the same rule as `＋` on a corridor POI ([insertPoiInRoute]), and the
+     * guided route is recomputed (`startGuidance`): a stop in the middle of a ride only
+     * exists for the SDK once `setDestinations` sees it, so the SDK line, the voice card and
+     * the Kove HUD (NAVI JSON) restart on the new route. **Physical test required on the
+     * bike**: the re-route re-announces the turn card while the rider is moving.
+     *
+     * A Places autocomplete result has **no coordinates** until `FetchPlace` answers, and a
+     * stop without coordinates cannot be projected on the corridor: it is appended at the
+     * end, its coordinates are fetched, and the log names the case (the rider reads in the
+     * log why a station 2 km ahead landed at the end of the route).
+     */
+    private fun insertStopInRoute(p: Prediction) {
+        val r = KoveRuntime.route.value
+        val pts = routePoints()
+        val coord = RouteStore.coords.value[p.placeId]
+        if (coord == null || pts.size < 2) {
+            val before = r.size
+            addToRoute(p)
+            if (KoveRuntime.route.value.size == before) return
+            KoveLog.add("ruta", "'${p.primary}' no tiene coordenadas: se añade al final de la ruta")
+            if (KoveState.navRunning.value) startGuidance()
+            return
+        }
+        val (kmAlong, offKm) = RoadPois.project(pts, coord.first, coord.second)
+        val cum = RoadPois.cumulative(pts)
+        val idx = cum.indexOfFirst { it > kmAlong }.takeIf { it >= 0 } ?: r.size
+        val next = RouteStore.insertUnique(r, p, idx)
+        if (next === r) {
+            KoveLog.add("ruta", "'${p.primary}' ya está en el km ${"%.1f".format(kmAlong)}, no se añade")
+            return
+        }
+        KoveRuntime.route.value = next
+        RouteStore.save(this, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add(
+            "ruta",
+            "parada en el km ${"%.1f".format(kmAlong)} (${RoadPois.distLabel((offKm * 1000).toInt())} de la carretera) → posición ${idx + 1}: ${p.primary}",
+        )
+        // The guided route must see the new stop: `setDestinations` with the card as it is.
+        if (KoveState.navRunning.value) startGuidance()
     }
 
     /** `▲`/`▼` from the route card: the stop swaps with its neighbour. The corridor POI
