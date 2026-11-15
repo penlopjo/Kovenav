@@ -1,8 +1,6 @@
 package es.penlopjo.kovenav.core
 
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.model.RectangularBounds
 import es.penlopjo.kovenav.ui.PlacesSearch
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,20 +15,37 @@ data class RoadPoi(
     val icon: String,
     /** Kilometres of route at the point closest to this POI. */
     val kmAlong: Double,
+    /**
+     * Straight-line metres from the rider when the search ran (-1 = no fix). This is the
+     * number Google Maps puts next to a POI: the rider reads `2,7 km`, not `km 40 of the
+     * route`. Without it a station that is 2.7 km from the rider reads as a POI of a
+     * 40 km corridor and cannot be told from one 30 km away.
+     */
+    val distRiderM: Int = -1,
 )
 
 /**
  * The POIs **of the route**, not of the rider's surroundings: what the rider will pass,
  * so a stop can be dropped in the middle of the ride (a gas station, a coffee, a radar).
  *
- * The corridor is the route's bounding box with a 7 km margin, and a POI is kept only if
- * it is within 2 km of the polyline: the box is cheap to compute and the projection
+ * The corridor is **sampled in circles along the polyline, starting on the rider**: the
+ * first circle is the rider's own position, and the rest are laid every 3 km forward
+ * along the route. A POI is kept if it is within 3 km of the polyline: the projection
  * (`project`) is what says it is really on the way. The result is ordered by `kmAlong`,
  * which is also the order the waypoint is inserted in, so a POI added at km 40 lands
  * between the waypoints that bracket km 40, not at the end of the route.
  *
- * Each ticked category is **one billable `SearchNearby`** (Places API (New)), ranked by
- * distance, so the search runs on the tick, never on a timer. The console must have
+ * **Why circles and not the bounding box of the route** (the bug this replaces): Places
+ * API (New) `SearchNearby` ranks by `DISTANCE` **only for a circular bias** — with a
+ * rectangle the ranking falls back to prominence, so the 20 results of a 300 km route box
+ * are the 20 most famous places in the box, and the station 2.7 km from the rider is not
+ * among them. A circle returns the 20 closest to its centre, so the nearest POI is always
+ * in the answer, and the circle chain is what covers the corridor a rider will ride.
+ *
+ * Each ticked category is **one billable `SearchNearby` per circle**, so the search runs
+ * on the tick, never on a timer, and the circles of one refresh are capped
+ * ([MAX_CIRCLES]) and split across the ticked categories: `Gasolinera` alone gets 12
+ * circles (~36 km of corridor), six categories get 2 circles each. The console must have
  * Search Nearby enabled, or the log says the request was refused.
  */
 object RoadPois {
@@ -50,18 +65,30 @@ object RoadPois {
     val CATS = listOf(
         Cat("Gasolinera", "gas", "⛽", Place.Type.GAS_STATION),
         Cat("Taller", "taller", "🔧", Place.Type.CAR_REPAIR),
-        Cat("Comida", "🍽", "comida", Place.Type.RESTAURANT),
-        Cat("Café", "☕", "cafe", Place.Type.CAFE),
-        Cat("Super", "🛒", "super", Place.Type.SUPERMARKET),
-        Cat("Parking", "🅿", "parking", Place.Type.PARKING),
+        Cat("Comida", "comida", "🍽", Place.Type.RESTAURANT),
+        Cat("Café", "cafe", "☕", Place.Type.CAFE),
+        Cat("Super", "super", "🛒", Place.Type.SUPERMARKET),
+        Cat("Parking", "parking", "🅿", Place.Type.PARKING),
         Cat("Radar", "radar", "📷", null),
     )
 
-    /** One search per ticked category, merged when all of them have answered. */
-    fun refresh(points: List<Pair<Double, Double>>, cats: Set<String>, search: PlacesSearch, cb: (List<RoadPoi>) -> Unit) {
+    /** `2,7 km` / `480 m` for the POI rows; empty when the distance is unknown. */
+    fun distLabel(meters: Int): String = when {
+        meters < 0 -> ""
+        meters < 950 -> "$meters m"
+        else -> "%.1f km".format(meters / 1000.0)
+    }
+
+    /**
+     * One `SearchNearby` per (ticked category × circle of the corridor), merged when all
+     * of them have answered. [me] is the road-snapped position of the rider: it is the
+     * **first** circle, so the closest POI is always searched, route or no route.
+     */
+    fun refresh(points: List<Pair<Double, Double>>, cats: Set<String>, me: Pair<Double, Double>?, search: PlacesSearch, cb: (List<RoadPoi>) -> Unit) {
         KoveRuntime.roadPois.value = emptyList()
         val wanted = CATS.filter { cats.contains(it.key) }
-        if (points.size < 2 || wanted.isEmpty()) {
+        val hasRoute = points.size >= 2
+        if (wanted.isEmpty() || (!hasRoute && me == null)) {
             cb(emptyList())
             return
         }
@@ -74,35 +101,92 @@ object RoadPois {
             cb(emptyList())
             return
         }
-        val box = corridor(points)
+        // The circle budget of one refresh, split across the ticked categories: the cost
+        // is bounded by [MAX_CIRCLES] `SearchNearby` per tick, not by the length of the
+        // route, so ticking more categories buys less corridor each, never more requests.
+        val cap = (MAX_CIRCLES / searchable.size).coerceAtLeast(1)
+        val centers = corridorCenters(points, me, cap)
+        val requests = centers.size * searchable.size
+        KoveLog.add("pois", "$requests SearchNearby · ${centers.size} círculo(s) de ${RADIUS_KM} km · ${searchable.size} categoría(s)")
         val found = Collections.synchronizedList(mutableListOf<RoadPoi>())
-        val pending = AtomicInteger(searchable.size)
+        val pending = AtomicInteger(requests)
         searchable.forEach { cat ->
-            search.nearby(cat.type!!, box) { raw ->
-                raw.forEach { r ->
-                    val (km, off) = project(points, r.lat, r.lng)
-                    if (off <= MAX_OFF_KM) {
-                        found.add(RoadPoi(r.id, r.name, r.lat, r.lng, cat.key, cat.icon, km))
+            centers.forEach { c ->
+                // The REST type name is lowercase (`gas_station`), not the enum spelling.
+                search.nearby(cat.type!!.name.lowercase(), c, RADIUS_KM) { raw ->
+                    raw.forEach { r ->
+                        val (kmA, off) = if (hasRoute) project(points, r.lat, r.lng) else 0.0 to 0.0
+                        val dist = if (me == null) -1 else (km(me, r.lat to r.lng) * 1000).toInt()
+                        // With a route, `off` says it is on the way; without one, the
+                        // circle around the rider is the whole filter (Google Maps `cerca de mí`).
+                        if (off <= MAX_OFF_KM) {
+                            found.add(RoadPoi(r.id, r.name, r.lat, r.lng, cat.key, cat.icon, kmA, dist))
+                        }
                     }
-                }
-                if (pending.decrementAndGet() == 0) {
-                    val merged = found.sortedBy { it.kmAlong }.distinctBy { it.placeId }
-                    KoveLog.add("pois", "${merged.size} POI(s) en el camino · ${searchable.size} categoría(s) buscadas")
-                    cb(merged)
+                    if (pending.decrementAndGet() == 0) {
+                        val merged = found
+                            .sortedWith(compareBy({ it.kmAlong }, { it.distRiderM }))
+                            .distinctBy { it.placeId }
+                        KoveLog.add("pois", "${merged.size} POI(s) en el camino · $requests petición(es)")
+                        cb(merged)
+                    }
                 }
             }
         }
     }
 
-    /** The route's bounding box + 7 km, the corridor a rider can realistically reach. */
-    private fun corridor(points: List<Pair<Double, Double>>): RectangularBounds {
-        val lats = points.map { it.first }
-        val lngs = points.map { it.second }
-        // `RectangularBounds` takes corner `LatLng`s, not four numbers.
-        return RectangularBounds.newInstance(
-            LatLng(lats.min() - MARGIN_DEG, lngs.min() - MARGIN_DEG),
-            LatLng(lats.max() + MARGIN_DEG, lngs.max() + MARGIN_DEG),
-        )
+    /**
+     * How far the rider has to move for the list on screen to stop being the closest set:
+     * the corridor the circles of one refresh cover. [MapPreviewActivity] uses it as the
+     * door of the re-search, so **the cost is bounded by the coverage**: one category is
+     * 12 circles (36 km of corridor, so a re-search every 10 km), six categories are 2
+     * circles each (6 km, so a re-search every 6 km). Without this, 12 requests were
+     * spent every 3 km of travel, which is 12 times the requests the coverage needs.
+     */
+    fun researchKm(cats: Set<String>): Double {
+        val searchable = CATS.count { it.type != null && cats.contains(it.key) }
+        if (searchable == 0) return Double.MAX_VALUE // nothing ticked: never re-search
+        val cap = (MAX_CIRCLES / searchable).coerceAtLeast(1)
+        // Clamped both ways: a 36 km coverage does not mean a list that is stale for 36 km
+        // on a bike, and a coverage of 2 km is not worth a request every 2 km.
+        return (cap * STEP_KM).coerceIn(3.0, 10.0)
+    }
+
+    /**
+     * The circle centres of a refresh: **the rider first**, then one point of the
+     * polyline every [STEP_KM] forward from where the rider projects on the route, up to
+     * [cap], and the destination last so the end of the corridor is not left unsearched.
+     *
+     * With no route the answer is the rider alone, and the ticked categories become a
+     * `cerca de mí` search. Public: [corridorCenters] is what the JVM test runs, the
+     * sampling is a pure function of the polyline.
+     */
+    fun corridorCenters(points: List<Pair<Double, Double>>, me: Pair<Double, Double>?, cap: Int): List<Pair<Double, Double>> {
+        val out = mutableListOf<Pair<Double, Double>>()
+        if (me != null) out.add(me)
+        if (points.size < 2) return out
+        val cum = cumulative(points)
+        // The search walks **forward** from the rider, not from the start of the route: a
+        // rider at km 80 of a 200 km route gets the circles of km 83, 86, 89..., not of
+        // km 3, 6, 9..., which are behind them and will never be ridden again.
+        val start = if (me != null) projectFull(points, me.first, me.second).first else 0.0
+        var k = start + STEP_KM
+        while (out.size < cap && k < cum.last()) {
+            out.add(pointAtKm(points, cum, k))
+            k += STEP_KM
+        }
+        if (out.size < cap) out.add(points.last())
+        return out
+    }
+
+    /** The point of the polyline that falls at [km] of the route (circle centre). */
+    private fun pointAtKm(points: List<Pair<Double, Double>>, cum: List<Double>, km: Double): Pair<Double, Double> {
+        val i = (cum.indexOfFirst { it >= km }).coerceAtLeast(0)
+        val a = points[i]
+        val b = points[minOf(i + 1, points.lastIndex)]
+        val seg = cum[minOf(i + 1, cum.lastIndex)] - cum[i]
+        val t = if (seg > 1e-9) ((km - cum[i]) / seg).coerceIn(0.0, 1.0) else 0.0
+        return (a.first + t * (b.first - a.first)) to (a.second + t * (b.second - a.second))
     }
 
     /** Where a point falls on the polyline: `(km along the route, km off the line)`. */
@@ -184,13 +268,22 @@ object RoadPois {
      * bands of the radar alerts all read off this function, so a "500 m" alert fired at
      * ~570 m real. The standard form is `sqrt(dLat² + (dLng·cos)²)`.
      */
-    private fun km(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+    fun km(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
         val dLat = Math.toRadians(b.first - a.first)
         val dLng = Math.toRadians(b.second - a.second)
         val x = dLng * Math.cos(Math.toRadians((a.first + b.first) / 2))
         return 6371.0 * Math.sqrt(dLat * dLat + x * x)
     }
 
-    private const val MARGIN_DEG = 0.06
-    private const val MAX_OFF_KM = 2.0
+    /** Circle radius of a `SearchNearby`, in km. The Places API (New) cap is 50 km. */
+    private const val RADIUS_KM = 3.0
+    /** Spacing of the circle centres along the polyline: consecutive circles overlap, so
+     *  a POI between two of them is inside one of the two. */
+    private const val STEP_KM = 3.0
+    /** `SearchNearby` requests per refresh, split across the ticked categories. */
+    private const val MAX_CIRCLES = 12
+    /** Farther off the line than this, the POI is not on the road the rider will take. It
+     *  is the same as [RADIUS_KM]: a POI found by a circle on the line cannot be farther
+     *  off than the radius, so the filter never throws away what was searched. */
+    private const val MAX_OFF_KM = 3.0
 }

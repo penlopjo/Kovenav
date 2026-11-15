@@ -11,7 +11,6 @@ import com.google.android.libraries.places.api.net.kotlin.fetchPhotoRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.model.TypeFilter
-import com.google.android.libraries.places.api.model.RectangularBounds
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.SearchNearbyRequest
 import es.penlopjo.kovenav.core.KoveLog
@@ -215,19 +214,31 @@ class PlacesSearch(context: Context) {
     data class NearbyPoi(val id: String, val name: String, val lat: Double, val lng: Double)
 
     /**
-     * Places API (New) **`SearchNearby`** inside [box], ranked by distance: this is the
-     * billable request behind the POIs of the route, so it runs **on a category tick**
-     * and once per tick, never on a timer. The Cloud console must have *Search Nearby*
-     * enabled for the Places API (New) key, or the log records the refusal.
+     * Places API (New) **`SearchNearby`** in a **circle** around [center], ranked by
+     * distance: this is the billable request behind the POIs of the route and behind the
+     * quick chips, so it runs **on a tick** and once per tick, never on a timer.
+     *
+     * The bias has to be a circle: `RankPreference.DISTANCE` is only available for a
+     * circular bias, and with a rectangle the API falls back to prominence, so the answer
+     * is the set of most famous places of the region, not the closest. The rider that
+     * asks for `gasolinera` at 2.7 km gets the 20 closest to the point they are on, in
+     * that order, which is the Google Maps behaviour.
+     *
+     * [restType] is the REST type **name** in lowercase (`gas_station`), not the enum
+     * spelling; the console must have *Search Nearby* enabled for the Places API (New)
+     * key, or the log records the refusal.
      */
-    fun nearby(type: Place.Type, box: RectangularBounds, cb: (List<NearbyPoi>) -> Unit) {
-        // `SearchNearbyRequest.builder` takes the two **required** fields (the box and
-        // the fields the rows carry); the rest of the builder calls are optional.
+    fun nearby(restType: String, center: Pair<Double, Double>, radiusKm: Double, cb: (List<NearbyPoi>) -> Unit) {
         val request = SearchNearbyRequest
-            .builder(box, listOf(Place.Field.ID, Place.Field.NAME, Place.Field.LOCATION))
-            // `setIncludedPrimaryTypes` takes the REST type **names**, not the enum: in
-            // lowercase, as Places API (New) spells them (`gas_station`).
-            .setIncludedPrimaryTypes(listOf(type.name.lowercase()))
+            .builder(
+                // `circularBounds` is a `LocationRestriction`, so the circle is the bias.
+                circularBounds(LatLng(center.first, center.second), radiusKm * 1000.0),
+                // Fields **Basic** (`ID`, `NAME`, `LOCATION`): the list needs these three
+                // and nothing more, so the request stays in the cheapest tier. Adding
+                // `FORMATTED_ADDRESS` here would move every POI search to Fields Advanced.
+                listOf(Place.Field.ID, Place.Field.NAME, Place.Field.LOCATION),
+            )
+            .setIncludedPrimaryTypes(listOf(restType))
             .setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
             .setMaxResultCount(20)
             .build()
@@ -241,9 +252,46 @@ class PlacesSearch(context: Context) {
                 )
             }
             .addOnFailureListener { e ->
-                KoveLog.add("places", "SearchNearby '$type' falló: ${e.message}")
+                KoveLog.add("places", "SearchNearby '$restType' falló: ${e.message}")
                 cb(emptyList())
             }
+    }
+
+    /**
+     * A quick chip press: the **closest** places of the chip category, in distance order.
+     *
+     * A chip is a category, not a text to match, so it goes through `SearchNearby` and
+     * not through autocomplete: autocomplete answers by **relevance to the text** and
+     * returns ~10 predictions, so the station 2.7 km away is not in the answer when the
+     * region has 40 prominent ones, and sorting what came back by distance cannot put
+     * the missing one first. With `SearchNearby` the closest 20 come back already
+     * ordered, and the rider picks what is on the way.
+     *
+     * A chip text Places has no type for (`área de descanso`) falls back to the
+     * autocomplete, establishments only.
+     */
+    fun chipSearch(text: String, center: LatLng?, cb: (List<Prediction>) -> Unit) {
+        val rest = CHIP_TYPES[text.trim().lowercase()]
+        if (rest == null || center == null) {
+            predictions(text, center, cb, establishmentsOnly = true)
+            return
+        }
+        KoveLog.add("places", "chip '$text' → SearchNearby '$rest' · ${CHIP_RADIUS_KM} km a mí")
+        nearby(rest, center.latitude to center.longitude, CHIP_RADIUS_KM) { raw ->
+            val preds = raw.map { p ->
+                Prediction(
+                    placeId = p.id,
+                    primary = p.name,
+                    secondary = "",
+                    distanceMeters = (straightKm(center.latitude, center.longitude, p.lat, p.lng) * 1000).toInt(),
+                    // The REST type name is the key of `CATEGORY_LABELS`, so the row shows
+                    // `Gasolinera` like Google Maps does.
+                    types = listOf(rest),
+                )
+            }.sortedBy { it.distanceMeters }
+            KoveLog.add("places", "chip '$text' → ${preds.size} más cercanos")
+            cb(preds)
+        }
     }
 
     /**
@@ -312,5 +360,35 @@ class PlacesSearch(context: Context) {
             "Farmacia" to "farmacia",
             "Parking" to "parking",
         )
+
+        /**
+         * Chip query → Places API (New) **primary type name** (lowercase), the form
+         * `setIncludedPrimaryTypes` takes. `Place.Type` has no entry for
+         * `electric_vehicle_charging_station`, so the map is keyed on the REST names, not
+         * on the enum. `área de descanso` is deliberately absent: a rest area is not a
+         * Places type, so that chip stays an autocomplete query.
+         */
+        val CHIP_TYPES = mapOf(
+            "gasolinera" to "gas_station",
+            "taller de motos" to "car_repair",
+            "restaurante" to "restaurant",
+            "cafetería" to "cafe",
+            "supermercado" to "supermarket",
+            "hotel" to "lodging",
+            "electric vehicle charging station" to "electric_vehicle_charging_station",
+            "farmacia" to "pharmacy",
+            "parking" to "parking",
+        )
+
+        /** Radius of a chip search, in km: the rider on a bike reaches a 10 km detour. */
+        const val CHIP_RADIUS_KM = 10.0
     }
+}
+
+/** Straight-line km (the same equirectangular form [RoadPois] uses). */
+private fun straightKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLng = Math.toRadians(lng2 - lng1)
+    val x = dLng * Math.cos(Math.toRadians((lat1 + lat2) / 2))
+    return 6371.0 * Math.sqrt(dLat * dLat + x * x)
 }

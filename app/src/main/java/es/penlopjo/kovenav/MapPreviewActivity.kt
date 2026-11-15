@@ -112,6 +112,22 @@ class MapPreviewActivity : ComponentActivity() {
             snappedLogged = true
             KoveLog.add("map", "punto pegado a la carretera: %.5f, %.5f".format(loc.latitude, loc.longitude))
         }
+        // The corridor circles are centred on the place the search ran on, so the list
+        // goes stale as the ride advances: a station that was 2,7 km away is 8 km behind
+        // the rider after 8 km of road. Re-searching on every fix would be a billable
+        // `SearchNearby` at 1 Hz, so the door is **the coverage of the circles that were
+        // paid for** ([RoadPois.researchKm]): one category covers 36 km and is re-searched
+        // every 10 km, six categories cover 6 km and are re-searched every 6 km. That is
+        // the point where the list on screen stops being the closest set, and the request
+        // count stays proportional to the corridor, not to the kilometres ridden.
+        val meNow = loc.latitude to loc.longitude
+        val cats = KoveRuntime.roadPoiCats.value
+        val old = poiCenter
+        if (cats.isNotEmpty() && KoveRuntime.search != null && old != null && RoadPois.km(old, meNow) > RoadPois.researchKm(cats)) {
+            poiCenter = meNow
+            KoveLog.add("pois", "%.1f km fuera de la cobertura buscada: se repite el muestreo".format(RoadPois.km(old, meNow)))
+            refreshRoadPois()
+        }
     }
 
     /** The mic in the search pill: the dictated phrase goes to [KoveState.voiceSearch]. */
@@ -197,11 +213,20 @@ class MapPreviewActivity : ComponentActivity() {
                         // The client is created in KoveNavApplication. If it is null the
                         // pill silently returns an empty list, so the line is recorded:
                         // this is the case where a search never reaches Places.
-                        KoveRuntime.search?.predictions(text, lastLoc, cb, establishments)
-                            ?: run {
-                                KoveLog.add("places", "cliente Places ausente: la búsqueda '$text' no se envió")
-                                cb(emptyList())
-                            }
+                        val s = KoveRuntime.search
+                        if (s == null) {
+                            KoveLog.add("places", "cliente Places ausente: la búsqueda '$text' no se envió")
+                            cb(emptyList())
+                        } else if (establishments) {
+                            // A quick chip is a **category**, so it goes through
+                            // `SearchNearby` in a circle around the rider, not through
+                            // autocomplete: autocomplete answers by relevance to the text and
+                            // returns ~10, so the gas station at 2,7 km is not in the answer
+                            // when the region has a dozen prominent ones.
+                            s.chipSearch(text, lastLoc, cb)
+                        } else {
+                            s.predictions(text, lastLoc, cb)
+                        }
                     },
                     onPick = { p -> addToRoute(p) },
                     onDetail = { p, cb ->
@@ -351,8 +376,16 @@ class MapPreviewActivity : ComponentActivity() {
             KoveRuntime.roadPois.value = emptyList()
             return
         }
-        RoadPois.refresh(pts, cats, search) { list -> KoveRuntime.roadPois.value = list }
+        // The circles are centred on the rider's own position, which is what makes the
+        // closest POI part of the answer. With no route the rider is the whole corridor,
+        // and the list is `cerca de mí` (Google Maps), not an empty card.
+        val me = lastLoc?.let { it.latitude to it.longitude }
+        poiCenter = me
+        RoadPois.refresh(pts, cats, me, search) { list -> KoveRuntime.roadPois.value = list }
     }
+
+    /** The centre the last corridor search was run on. */
+    private var poiCenter: Pair<Double, Double>? = null
 
     /** The route as ordered `(lat,lng)` pairs. A waypoint whose coordinate is still
      *  unknown cannot take part in the corridor, so it is skipped: the corridor is then
@@ -374,7 +407,9 @@ class MapPreviewActivity : ComponentActivity() {
         val p = Prediction(
             placeId = poi.placeId,
             primary = "${poi.icon} ${poi.name}",
-            secondary = "%.1f km en el camino".format(poi.kmAlong),
+            // The two numbers the rider read in the POI row, kept in the waypoint: how far
+            // it is from them, and the km of the route where `＋` has dropped it.
+            secondary = "${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)} del camino",
         )
         if (pts.isEmpty()) {
             val next = RouteStore.appendUnique(r, p)

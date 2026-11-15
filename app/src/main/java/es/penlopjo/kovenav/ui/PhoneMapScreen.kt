@@ -100,7 +100,11 @@ import com.google.android.gms.maps.GoogleMap
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
  *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
  *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar`) and the
- *   results in route order, each at the km of the corridor where it sits. The radar rows
+ *   results in route order, each with the distance to the rider and the km of the corridor
+ *   where it sits. The corridor is sampled in **circles of 3 km along the polyline,
+ *   starting on the rider** (see [RoadPois]): `SearchNearby` ranks by distance only for a
+ *   circular bias, so the box of the route was answering with the most prominent places of
+ *   a 300 km region and never the station 2,7 km away. The radar rows
  *   are not POI results: they come from the OSM census in the APK ([RadarStore]), and
  *   they are **read-only** (a speed camera is not a stop the rider can add);
  * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
@@ -1116,11 +1120,22 @@ private fun RouteCard(
                                 .clickable { onAddPoi(poi) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                "${poi.icon} ${poi.name} · ${"%.1f".format(poi.kmAlong)} km",
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f),
-                            )
+                            // Two numbers, and they say different things: the distance to the
+                            // rider is what Google Maps puts next to a POI (and the reason a
+                            // 2,7 km station reads as "near me"), the km of the route is where
+                            // `＋` will drop it, between the waypoints that bracket that km.
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí",
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    "en el km ${"%.1f".format(poi.kmAlong)} de la ruta",
+                                    fontSize = 10.sp,
+                                    color = if (night) SubtleDark else SubtleLight,
+                                )
+                            }
                             Text("＋", fontSize = 14.sp, color = GoogleBlue, modifier = Modifier.padding(horizontal = 6.dp))
                         }
                     }

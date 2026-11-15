@@ -640,7 +640,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             KoveRuntime.roadPois.value.take(4).forEach { poi ->
                 val row = addRow(routeCard)
                 row.addView(
-                    tv("${poi.icon} ${poi.name} · ${"%.1f".format(poi.kmAlong)} km", 12f, p.ink),
+                    tv(
+                        "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)}",
+                        12f,
+                        p.ink,
+                    ),
                     lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 row.addView(tv("＋", 14f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
