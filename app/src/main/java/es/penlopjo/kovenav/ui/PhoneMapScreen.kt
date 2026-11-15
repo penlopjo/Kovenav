@@ -68,6 +68,7 @@ import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
 import es.penlopjo.kovenav.ui.theme.GoogleGreen
 import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
+import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
 import es.penlopjo.kovenav.ui.theme.SubtleLight
@@ -612,7 +613,9 @@ private fun SearchPill(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
-                    color = if (night) SubtleDark else MaterialTheme.colorScheme.onSurface,
+                    // Same rule as the map buttons: the ink follows the **map's** night
+                    // flag, because the pill is `PillLight`/`PillDark`, not the theme.
+                    color = if (night) OnSurfaceDark else OnSurfaceLight,
                 ),
                 cursorBrush = SolidColor(GoogleBlue),
                 modifier = Modifier.weight(1f),
@@ -692,11 +695,18 @@ private fun MapBtn(
             glyph,
             fontSize = (tile.value * 0.42f).sp,
             fontWeight = FontWeight.Bold,
+            // The letter is picked by the **map's** night flag, not by
+            // `MaterialTheme.onSurface`: the tile background is `PillLight`/`PillDark`
+            // (the app's own palette, driven by `night`), while the theme follows the
+            // **system** night mode. Measured on the phone (system night mode on, app day
+            // map): the tile was white `#FFFFFF` and the glyph came out `#E8EAED`, so the
+            // six buttons read as disabled. On the other pair (system day, app night map)
+            // it is the inverse: dark letter on a dark tile.
             color = when {
                 accent != Color.Unspecified -> accent
                 selected -> GoogleBlue
-                night -> SubtleDark
-                else -> MaterialTheme.colorScheme.onSurface
+                night -> OnSurfaceDark
+                else -> OnSurfaceLight
             },
         )
     }
