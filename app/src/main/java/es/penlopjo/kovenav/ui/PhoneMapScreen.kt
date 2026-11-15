@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,7 +94,8 @@ import com.google.android.gms.maps.GoogleMap
  *   line (rating · address · open/closed);
  * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
- *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Radares avisos` + the census line,
+ *   `Mapa`/`Relieve`/`Foto`, the icon tiles `🚗` (traffic), `🔊` (voice), `🌙` (night),
+ *   `📷` (radar alerts) + the census line,
  *   `Ver
  *   ruta`), `📍` (the quick POI chips **on**, never off: the row closes on its own `✕`)
  *   and `■` (stop, shown while guiding). They
@@ -537,9 +540,11 @@ fun PhoneMapScreen(
         // `heightIn` + `verticalScroll`: the panel gets the height the screen leaves
         // above the button block, and its chips scroll inside it, so the panel can never
         // push the buttons. The chip rows are `LazyRow` for the same reason the route
-        // card's row is: `Tráfico` `Voz` `Noche` `Radares` need 281 dp and the panel's
-        // inner width is 280 dp, so a plain `Row` squeezed `Radares` into four wrapped
-        // lines, the panel measured 369 dp, and that is what overflowed the column.
+        // card's row is: with the word chips, `Tráfico` `Voz` `Noche` `Radares` needed
+        // 281 dp against the panel's 280 dp inner width, so a plain `Row` squeezed the
+        // last chip into four wrapped lines, the panel measured 369 dp, and that is what
+        // overflowed the column. The switch row is icon tiles now (4 × 44 dp + 8 dp =
+        // 200 dp), the map-type row is words, so `LazyRow` stays for both.
         //
         // The bars are budgeted by hand (the insets are not readable in
         // `BoxWithConstraints`), and so is the 64 dp of the pill: the panel starts
@@ -852,7 +857,9 @@ private fun MapChip(label: String, selected: Boolean, night: Boolean, onClick: (
 
 /** Google Maps' square map button: white tile (dark pill at night), thin border, glyph
  *  centred. `selected` paints it in Google blue (the layers and POI switches), `accent`
- *  is the Google red of the stop. */
+ *  is the Google red of the stop. `desc` is the word the glyph stands for, read by
+ *  TalkBack (`contentDescription`): the icon-only switches are named by their glyph, so
+ *  the name lives in the accessibility tree, not on the screen. */
 @Composable
 private fun MapBtn(
     glyph: String,
@@ -861,13 +868,15 @@ private fun MapBtn(
     onClick: () -> Unit,
     accent: Color = Color.Unspecified,
     tile: Dp = 44.dp,
+    desc: String? = null,
 ) {
     Box(
         modifier = Modifier
             .size(tile)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(12.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .then(if (desc != null) Modifier.semantics { contentDescription = desc } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -933,9 +942,11 @@ private fun LayersPanel(
 ) {
     Box(
         modifier = Modifier
-            // The panel is as wide as its rows need (340 dp: row 2 `Tráfico` `Voz`
-            // `Noche` `Radares` measures 281 dp inside the 10 dp padding) and as much of
-            // that as the screen leaves, so the `LazyRow`s never clip a chip at the edge.
+            // The panel keeps its 340 dp cap and takes as much of it as the screen
+            // leaves, so the `LazyRow`s never clip a chip at the edge: the widest row is
+            // the census line + `Actualizar censo` (221 dp). The switch row is four 44 dp
+            // icon tiles (200 dp inside the 10 dp padding) after the words were replaced
+            // by glyphs, so it no longer overflows the panel.
             .widthIn(max = maxW.coerceAtMost(340.dp))
             .heightIn(max = maxH)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
@@ -966,20 +977,30 @@ private fun LayersPanel(
                     }
                 }
             }
+            // The four switches are **icon tiles**, not words: at 25 km/h a rider reads a
+            // glyph in a glance and cannot read a four-word chip, and the tile is the same
+            // 44 dp square as the button column under it, so the two blocks line up. The
+            // words are not lost: each tile carries its own name as `contentDescription`
+            // (TalkBack reads `Tráfico`, `Voz`, `Noche`, `Radares avisos`), and the TFT
+            // panel keeps the word chips — the screen of the bike has no touch and is read
+            // at a distance, so there the labels stay (see `TftPanelOverlay.renderLayers`).
+            // `selected` paints the tile in Google blue, exactly as `🗺`/`📍` do.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { MapChip("Tráfico", traffic, night) { onTraffic(!traffic) } }
+                // The traffic layer of the map.
+                item { MapBtn("🚗", night, traffic, { onTraffic(!traffic) }, desc = "Tráfico") }
                 // The Google Maps voice guidance switch: voice + alerts + vibration, to
                 // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
-                item { MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) } }
-                item { MapChip("Noche", night, night) { onNight(!night) } }
+                item { MapBtn("🔊", night, voiceGuidance, { onVoiceGuidance(!voiceGuidance) }, desc = "Voz") }
+                item { MapBtn("🌙", night, night, { onNight(!night) }, desc = "Noche") }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
-                // `Radares avisos` is the whole name of the switch: `Radar` as a POI
-                // category tick (`Radar (lista)` in the route card) is the census list, and
-                // the rider reads the two in the same session. The row is a `LazyRow`, so
-                // the longer label scrolls, it never squeezes `Noche` (the row already
-                // measured 281 dp inside the 280 dp panel).
-                item { MapChip("Radares avisos", radarWatch, night) { onRadarWatch(!radarWatch) } }
+                // `📷` is the camera glyph the progress bar and the radar rows already use
+                // for a speed camera, so the tile means the same thing here as everywhere
+                // else in the app. `Radar` as a POI category tick (`Radar (lista)` in the
+                // route card) is a **different** switch (the census list), and the two are
+                // read in the same session: only the tile is a glyph, the route card keeps
+                // `Avisos` as a word so the pair is not read as one thing.
+                item { MapBtn("📷", night, radarWatch, { onRadarWatch(!radarWatch) }, desc = "Radares avisos") }
             }
             // The camera mirror: the phone map and the TFT panel share **one** camera, so
             // what the rider does on the phone shows on the screen of the bike. Off = two
