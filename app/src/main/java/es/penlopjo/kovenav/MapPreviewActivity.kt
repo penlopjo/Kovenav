@@ -489,11 +489,17 @@ class MapPreviewActivity : ComponentActivity() {
     private fun configureMap(map: GoogleMap) {
         mapRef = map
         // Google Maps shows buildings in 3D when tilted; the controls are Google's:
-        // compass + pinch zoom, no zoom buttons, no map toolbar, no my-location button
-        // (the NavView recenter button replaces it).
+        // pinch zoom + rotate + tilt gestures, no zoom buttons, no map toolbar, no
+        // my-location button (the NavView recenter button replaces it).
+        // The **compass is off**: the phone's `N` tile in the right column is the north
+        // control the rider reaches with the thumb (`northUp()` fixes bearing and tilt
+        // and writes the press in the log), and the SDK compass sat at top-right
+        // (measured: x 305–369 dp, y 187–251 dp), **inside** the area the layers panel
+        // takes when `🗺` opens, so opening the panel covered the compass and its tap
+        // went to the panel. `TftWindow` already turns the compass off for the panel.
         runCatching {
             map.uiSettings.apply {
-                isCompassEnabled = true
+                isCompassEnabled = false
                 isZoomControlsEnabled = false
                 isMyLocationButtonEnabled = false
                 isMapToolbarEnabled = false
