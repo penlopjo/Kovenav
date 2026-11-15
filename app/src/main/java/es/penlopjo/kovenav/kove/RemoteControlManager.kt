@@ -127,6 +127,27 @@ object RemoteControlManager {
     fun isMappedKey(event: KeyEvent): Boolean = keyOf.containsKey(event.keyCode)
 
     /**
+     * The door of the focused window, shared by [MainActivity] and [MapPreviewActivity].
+     * Returns true when the press is taken, so the key does not scroll or play whatever is
+     * in front. The log line is written once per press (`repeatCount == 0`), so the rider
+     * can read out of the shared log which window answered the remote: the map screen and
+     * the main screen are two different activities, and only the one that has focus gets
+     * the media keys.
+     */
+    fun windowKey(event: KeyEvent): Boolean {
+        if (!isMappedKey(event)) return false
+        val handled = onKey(event)
+        if (handled && event.repeatCount == 0) {
+            KoveLog.add(
+                "mando",
+                "ventana: código ${event.keyCode} " +
+                    "(${KeyEvent.keyCodeToString(event.keyCode)}) acción=${event.action}",
+            )
+        }
+        return handled
+    }
+
+    /**
      * ▲▼ as reported by the remote volume provider of [QxsMediaRemote]: androidx.media
      * 1.7.0 gives the direction (`VOLUME_RELATIVE_HIGHER` / `VOLUME_RELATIVE_LOWER`), not
      * the `KeyEvent`, so the DOWN/UP pair is synthesized. The long press of ▲ is a stream

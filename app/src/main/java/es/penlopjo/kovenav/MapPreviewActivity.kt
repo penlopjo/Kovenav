@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.location.Geocoder
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,9 +31,11 @@ import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarWatch
@@ -43,6 +46,7 @@ import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
@@ -202,6 +206,10 @@ class MapPreviewActivity : ComponentActivity() {
 
         setContent {
             KoveNavTheme {
+                // The screen that owns the controls of this composition: the ring can only
+                // walk what the rider is looking at (see [RemoteUiFocus] and
+                // `ui/RemoteUiCompose.kt`).
+                RemoteUiScreen("map") {
                 PhoneMapScreen(
                     map = {
                         AndroidView(
@@ -379,6 +387,7 @@ class MapPreviewActivity : ComponentActivity() {
                         if (KoveState.navRunning.value) startGuidance()
                     },
                 )
+                }
             }
         }
 
@@ -930,6 +939,8 @@ class MapPreviewActivity : ComponentActivity() {
         // The phone screen is on and the map is in front: the phone owns the camera, and
         // adopts the framing the TFT had while the phone slept.
         CameraMirror.onPhoneResume()
+        // The map is the screen the rider sees: its chips and tiles are the ring.
+        RemoteUiFocus.activeOwner.value = "map"
     }
 
     override fun onPause() {
@@ -940,8 +951,24 @@ class MapPreviewActivity : ComponentActivity() {
         CameraMirror.onPhonePause()
     }
 
+    /**
+     * ◀ ▶ ● ▲▼ of the QXS-001 on the map screen. The map screen is its own activity
+     * ([MapPreviewActivity]), so it needs its own door: measured on the phone, the focused
+     * window is the only thing that gets the media keys, and here the focused window is the
+     * SDK `NavigationView` under the Compose overlay, so without this the press is answered
+     * by the map (or by whatever MIUI floaty is on top) and the focus ring in
+     * [RemoteUiFocus] never moves.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (RemoteControlManager.windowKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onStop() {
         navStep("onStop") { navView?.onStop() }
+        // The map is covered (the rider went back to the menu, the screen went off): its
+        // controls leave the ring, so `●` cannot press a chip that is behind.
+        RemoteUiFocus.dropOwner("map")
         super.onStop()
     }
 

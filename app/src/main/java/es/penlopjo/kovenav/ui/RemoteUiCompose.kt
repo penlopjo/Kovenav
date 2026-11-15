@@ -1,0 +1,111 @@
+package es.penlopjo.kovenav.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.ui.theme.GoogleRed
+
+/**
+ * The two Compose sides of the QXS-001 focus ring (see [RemoteUiFocus]).
+ *
+ * [remoteUiTarget] registers the control with the bounds it is measured at, and unregisters
+ * it when it leaves the screen, so the focus list is **the screen the rider is looking at**:
+ * a chip outside the scroll viewport is not composed, so it is not in the list, and a card
+ * that closes takes its buttons out of the ring with no manual table.
+ *
+ * The screen is namespaced by [LocalRemoteUiOwner], which each activity provides (`main`
+ * in [MainActivity], `map` in [MapPreviewActivity]) and answers in `onResume` / `onPause`
+ * with [RemoteUiFocus.activeOwner]. The gate is not decoration: measured on the phone, the
+ * composition of the activity behind keeps running, so the tiles of the main menu stayed in
+ * the ring while the rider was on the map (`modo UI: foco en Conexión con la moto`), and `●`
+ * pressed a tile nobody could see.
+ *
+ * [remoteUiRing] paints the red border on the ringed control, on the screen that is in
+ * front. The ring is drawn on the phone, which is where the rider can see what `●` is going
+ * to press.
+ */
+
+/** Provided once per activity, so the controls of each screen are namespaced. */
+@Composable
+fun RemoteUiScreen(owner: String, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalRemoteUiOwner provides owner) { content() }
+}
+
+/** The screen that owns the controls being composed. Provided once per activity. */
+val LocalRemoteUiOwner = compositionLocalOf { "" }
+
+@Composable
+fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): Modifier {
+    val owner = LocalRemoteUiOwner.current
+    val active by RemoteUiFocus.activeOwner.collectAsState()
+    // Namespaced id: the two screens share glyphs (`◎` in the map, `◎` in a future screen),
+    // and the label the rider hears (`modo UI: foco en Gasolinera`) stays the screen's word.
+    val fullId = "$owner::$id"
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    // The effect key carries `active`, so covering the screen (the activity pauses) runs the
+    // dispose and the whole screen leaves the ring; uncovering it re-registers on the next
+    // layout pass.
+    //
+    // The lambda the ring runs must be the lambda of **this** recomposition, not the one
+    // that was registered. A toggle chip captures the value it was composed with
+    // (`MapBtn("🚗", …, { onTraffic(!traffic) })`), and pressing it does not change its
+    // bounds, so the effect keys never change: the registered lambda kept writing the
+    // toggle with the value from **before** the press, and `●` on Tráfico read as nothing
+    // happening (traffic ON, ringed, press → `onTraffic(!false)` = ON, the panel answers
+    // no change). The holder is refreshed on every recomposition, and what is registered
+    // is a door that reads it, so `●` always presses the chip with the current state.
+    val action = remember { mutableStateOf(onActivate) }
+    LaunchedEffect(onActivate) { action.value = onActivate }
+    DisposableEffect(fullId, owner, active, bounds) {
+        val b = bounds
+        if (owner == active && b != null) {
+            RemoteUiFocus.register(
+                RemoteUiFocus.Target(
+                    id = fullId,
+                    label = label,
+                    left = b.left,
+                    top = b.top,
+                    right = b.right,
+                    bottom = b.bottom,
+                    // Read at the press, through the holder, so the stale capture is out
+                    // of the ring.
+                    onActivate = { action.value?.invoke() },
+                ),
+            )
+        }
+        onDispose { RemoteUiFocus.unregister(fullId) }
+    }
+    return this.then(
+        Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() },
+    )
+}
+
+@Composable
+fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
+    val owner = LocalRemoteUiOwner.current
+    val focused by RemoteUiFocus.focused.collectAsState()
+    return if (focused == "$owner::$id") {
+        // Google red, 3 dp: the ring has to read against the white chip of the day map and
+        // the dark chip of the night map with the same colour, and red is the accent the
+        // rider already associates with the stop.
+        this.then(Modifier.border(3.dp, GoogleRed, RoundedCornerShape(radius)))
+    } else {
+        this
+    }
+}

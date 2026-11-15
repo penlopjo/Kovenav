@@ -22,6 +22,7 @@ import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -30,6 +31,7 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.GpxKml
 import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.PhoneUi
+import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
@@ -149,6 +151,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             KoveNavTheme {
+                RemoteUiScreen("main") {
                 PhoneUi(
                 savedMac = prefs.getString(KEY_MAC, "").orEmpty(),
                 savedSsid = prefs.getString(KEY_SSID, "").orEmpty(),
@@ -312,6 +315,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onPerms = { perms -> grantMissing(perms) },
             )
+                }
             }
         }
     }
@@ -322,6 +326,8 @@ class MainActivity : ComponentActivity() {
         refreshPerms()
         WifiProbe.start(this)
         BleBonds.refresh(this)
+        // The menu screen is in front: its tiles are the ring.
+        RemoteUiFocus.activeOwner.value = "main"
     }
 
     /**
@@ -339,22 +345,15 @@ class MainActivity : ComponentActivity() {
      * background path.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (RemoteControlManager.isMappedKey(event)) {
-            val handled = RemoteControlManager.onKey(event)
-            if (handled && event.repeatCount == 0) {
-                KoveLog.add(
-                    "mando",
-                    "ventana: código ${event.keyCode} " +
-                        "(${KeyEvent.keyCodeToString(event.keyCode)}) acción=${event.action}",
-                )
-            }
-            return handled
-        }
+        if (RemoteControlManager.windowKey(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
     override fun onStop() {
         WifiProbe.stop(this)
+        // The screen the rider was looking at is covered: its controls leave the ring, so
+        // `●` cannot press a tile that is behind the map.
+        RemoteUiFocus.dropOwner("main")
         super.onStop()
     }
 

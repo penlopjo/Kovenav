@@ -752,7 +752,10 @@ private fun TopBar(title: String, onBack: () -> Unit) {
 private fun Tile(title: String, sub: String, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .remoteUiTarget(title, title, onClick)
+            .fillMaxWidth()
+            .remoteUiRing(title, 10.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
