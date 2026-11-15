@@ -1,15 +1,13 @@
 package es.penlopjo.kovenav.kove
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
-import androidx.preference.PreferenceManager
-import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
@@ -17,83 +15,101 @@ import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * The QXS-001 handlebar remote: 4 direction keys (click / long click) and a centre key
- * (click / double click / long click). It pairs as a **Bluetooth HID keyboard**, so
- * Android delivers its presses as `KeyEvent` to [KoveAccessibilityService.onKeyEvent] —
- * which is why the presses work with any app in front, not only with KoveNav visible.
+ * The QXS-001 handlebar remote, measured on a real unit with
+ * `adb shell getevent -l -t /dev/input/event6` ("QXS-001 Keyboard").
  *
- * The presses act on the same rule as the Kove handlebar keys (see [HandlebarKeyManager]):
- * zoom and centre key go to whoever owns the camera, so the rider sees the effect on the
- * bike screen whether the phone is awake in the hand or sleeping in the pocket.
+ * It sends **media keys, volume keys and the power key**, so the key codes are:
  *
- * ## Finding the key codes of a real unit
+ * | Button | Events the unit sends |
+ * |---|---|
+ * | ▲ click | `KEY_VOLUMEUP` (one down/up pair) |
+ * | ▲ long | `KEY_VOLUMEUP` repeated every ~155 ms: a long press is a **stream of short
+ * presses**, not a held key, so it becomes fast zoom, not one big zoom |
+ * | ▼ click / long | `KEY_VOLUMEDOWN`, same auto-repeat behaviour |
+ * | ◀ click | `KEY_PREVIOUSSONG` |
+ * | ▶ click | `KEY_NEXTSONG` |
+ * | ◀ long, ▶ long | `KEY_POWER` held ~2 s (the unit has no separate long code) |
+ * | ● click | `KEY_PLAYPAUSE` held ~1 ms |
+ * | ● double | **nothing**: the firmware swallows the second press, so there is no double
+ * click on this device |
+ * | ● long | `KEY_PLAYPAUSE` held ~2 s |
  *
- * Every HID remote sends its own codes (the centre key of some units is ENTER, of others
- * DPAD_CENTER, MEDIA_PLAY_PAUSE or even SPACE). A press of a code that is not in [keyOf]
- * is logged once as `mando: tecla sin mapear: código N`, so the mapping of a unit is
- * completed from the log the rider shares from the phone alone: no cable, no `getevent`.
+ * The presses reach us through [QxsMediaRemote] (a `MediaSession`), because media, volume
+ * and power keys are intercepted by the phone policy before they get to any app window.
+ * ▲▼ arrive as volume directions, not as key events, so [onVolumeDirection] is their door.
+ *
+ * ## Two modes
+ *
+ * `● long` switches between [Mode.MAP] (the camera: zoom, centred, layers, navigation)
+ * and [Mode.UI] (the ring of controls in [RemoteUiFocus]: ▲▼◀▶ move the ring, `●` runs the
+ * ringed control). `KEY_POWER` (any direction key held) guides or stops navigation in both
+ * modes, which is the useful answer to a key no app can swallow.
  */
 object RemoteControlManager {
 
-    /** A press held at least this long is a long click. */
+    /** A press held at least this long is a long click. The unit holds its long keys ~2 s,
+     *  and its auto-repeat stream is 155 ms per press, so 550 ms is safely between both. */
     const val LONG_MS = 550L
 
-    /** Gap that makes two presses of the centre key a double click. The single click is
-     *  delayed this long so the second press can be recognized; it is below the double
-     *  click gap of the QXS-001 and below [LONG_MS], so a long press never fires a click
-     *  first. */
-    const val DOUBLE_MS = 350L
+    /** The volume directions `android.media.VolumeProvider.onAdjustVolume` sends. The
+     *  framework has no named constants for them (only `-1` lower, `1` higher, `0` mute), so
+     *  the names live here, next to the mapping that uses them. */
+    const val DIR_LOWER = -1
+    const val DIR_HIGHER = 1
+    const val DIR_MUTE = 0
 
-    /** A long click zooms several steps at once, not one. */
-    const val ZOOM_STEPS = 4
+    enum class Mode { MAP, UI }
 
     /** Which physical key a key code is. */
-    enum class Key { UP, DOWN, LEFT, RIGHT, CENTER }
+    enum class Key { UP, DOWN, LEFT, RIGHT, CENTER, POWER }
 
-    /** The 11 actions of the remote. */
+    /** The actions of the remote. Only 7 channels exist on this unit: 4 short keys, the
+     *  held `●`, the held direction key (= power), and the auto-repeat streams. */
     enum class Action(val label: String, val desc: String) {
-        UP_CLICK("▲ click", "zoom +1"),
-        UP_LONG("▲ long", "zoom +4"),
+        UP_CLICK("▲ click", "zoom +1 (el long de ▲ es una ráfaga de estos)"),
         DOWN_CLICK("▼ click", "zoom -1"),
-        DOWN_LONG("▼ long", "zoom -4"),
-        LEFT_CLICK("◀ click", "panel de capas 🗺"),
-        LEFT_LONG("◀ long", "estilo nocturno"),
-        RIGHT_CLICK("▶ click", "chips de paradas 📍"),
-        RIGHT_LONG("▶ long", "capa de tráfico"),
-        CENTER_CLICK("● click", "centrarse en el usuario"),
-        CENTER_DOUBLE("● doble click", "encuadrar la ruta"),
-        CENTER_LONG("● long", "guiar / parar la navegación"),
+        LEFT_CLICK("◀ click", "capas 🗺 / foco a la izquierda"),
+        RIGHT_CLICK("▶ click", "chips de paradas 📍 / foco a la derecha"),
+        CENTER_CLICK("● click", "centrarse y silenciar voz / accionar el control focado"),
+        CENTER_LONG("● long", "cambiar modo mapa ↔ UI"),
+        POWER_LONG("long de ◀ o ▶", "guiar / parar la navegación"),
     }
 
-    /** Key codes the unit is known to send. The centre key of these HID remotes is
-     *  ENTER, DPAD_CENTER, MEDIA_PLAY_PAUSE (the "shutter" key) or SPACE. */
+    /** The key codes measured on the unit. */
     private val keyOf = mapOf(
+        KeyEvent.KEYCODE_VOLUME_UP to Key.UP,
+        KeyEvent.KEYCODE_VOLUME_DOWN to Key.DOWN,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS to Key.LEFT,
+        KeyEvent.KEYCODE_MEDIA_NEXT to Key.RIGHT,
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to Key.CENTER,
+        KeyEvent.KEYCODE_POWER to Key.POWER,
+        // Units that are remapped to a keyboard send DPAD and ENTER. Keeping them mapped
+        // means a re-mapped QXS-001 works with no code change.
         KeyEvent.KEYCODE_DPAD_UP to Key.UP,
         KeyEvent.KEYCODE_DPAD_DOWN to Key.DOWN,
         KeyEvent.KEYCODE_DPAD_LEFT to Key.LEFT,
         KeyEvent.KEYCODE_DPAD_RIGHT to Key.RIGHT,
         KeyEvent.KEYCODE_DPAD_CENTER to Key.CENTER,
         KeyEvent.KEYCODE_ENTER to Key.CENTER,
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to Key.CENTER,
-        KeyEvent.KEYCODE_MEDIA_PLAY to Key.CENTER,
         KeyEvent.KEYCODE_SPACE to Key.CENTER,
     )
 
+    val mode = MutableStateFlow(Mode.MAP)
+
     private val listeners = CopyOnWriteArraySet<(Action) -> Unit>()
     private val unmapped = mutableSetOf<Int>()
-    private var app: Context? = null
 
-    /** The main-thread post of the click / long / double timers. Nullable and guarded as
-     *  in [KoveLog]: a JVM unit test has no main looper, and the object must survive so
-     *  the key code mapping can be tested there. */
+    /** The main-thread post of the long-click timer. Nullable and guarded as in [KoveLog]:
+     *  a JVM unit test has no main looper, and the object must survive so the key code
+     *  mapping can be tested there. */
     private val handler: Handler? = runCatching { Handler(Looper.getMainLooper()) }.getOrNull()
 
     private var pressed: Key? = null
     private var downAt = 0L
     private var longFired = false
-    private var centerPending: Runnable? = null
+    private var lastCode = -1
 
-    /** The long-click timer, for units that send no key repeats. */
+    /** The long-click timer, for the held keys (`●` and the power stream). */
     private val longRunnable = Runnable {
         val key = pressed
         if (key != null && !longFired) {
@@ -102,22 +118,41 @@ object RemoteControlManager {
         }
     }
 
-    /** Called by the accessibility service, so the night-mode toggle can persist. */
-    fun init(context: Context) {
-        app = context.applicationContext
-    }
-
     fun addListener(block: (Action) -> Unit) = listeners.add(block)
 
     fun removeListener(block: (Action) -> Unit) = listeners.remove(block)
 
-    /** One key event of the remote. Returns true when consumed, so the DPAD presses do
-     *  not scroll the UI of whatever app is in front (music, the dialer). */
+    /** A key code this unit is known to send, so a foreground window can take the press
+     *  out of the app in front (see [MainActivity.dispatchKeyEvent]). */
+    fun isMappedKey(event: KeyEvent): Boolean = keyOf.containsKey(event.keyCode)
+
+    /**
+     * ▲▼ as reported by the remote volume provider of [QxsMediaRemote]: androidx.media
+     * 1.7.0 gives the direction (`VOLUME_RELATIVE_HIGHER` / `VOLUME_RELATIVE_LOWER`), not
+     * the `KeyEvent`, so the DOWN/UP pair is synthesized. The long press of ▲ is a stream
+     * of directions, which the [onDown]/[onUp] timers read as a stream of zoom clicks.
+     */
+    fun onVolumeDirection(direction: Int): Boolean {
+        val keyCode = when (direction) {
+            DIR_HIGHER -> KeyEvent.KEYCODE_VOLUME_UP
+            DIR_LOWER -> KeyEvent.KEYCODE_VOLUME_DOWN
+            else -> -1  // DIR_MUTE has no button on this unit
+        }
+        if (keyCode < 0) return false
+        lastCode = keyCode
+        onKey(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        onKey(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        return true
+    }
+
+    /** One key event of the remote. Returns true when consumed, so the keys do not change
+     *  the volume, skip the music, or move the UI of the app in front. */
     fun onKey(event: KeyEvent): Boolean {
+        lastCode = event.keyCode
         val key = keyOf[event.keyCode]
         if (key == null) {
-            // Once per code, not once per repeat: the rider presses every button once and
-            // the log shows the codes, which is the mapping table to complete.
+            // Once per code, not once per repeat, so the rider can read the mapping table
+            // out of the shared log.
             if (event.repeatCount == 0 && unmapped.add(event.keyCode)) {
                 KoveLog.add(
                     "mando",
@@ -135,8 +170,9 @@ object RemoteControlManager {
     }
 
     private fun onDown(key: Key): Boolean {
-        // Key repeats arrive as ACTION_DOWN with repeatCount > 0: the long press is decided
-        // by the time held, so a repeat must not restart the timer.
+        // The ▲/▼ long press arrives as a stream of short presses. Each pair is taken as a
+        // click, which is what gives the fast zoom, so the timer is only armed on the first
+        // press of a key and never restarted by a repeat.
         if (pressed != key) {
             pressed = key
             downAt = SystemClock.elapsedRealtime()
@@ -155,25 +191,7 @@ object RemoteControlManager {
             return true
         }
         if (SystemClock.elapsedRealtime() - downAt >= LONG_MS) return true
-        if (key != Key.CENTER) {
-            fire(shortOf(key))
-            return true
-        }
-        // The centre key is the only one with a double click, so its single click waits
-        // DOUBLE_MS: a second press inside that window answers the pair as one double.
-        val pending = centerPending
-        if (pending != null) {
-            handler?.removeCallbacks(pending)
-            centerPending = null
-            fire(Action.CENTER_DOUBLE)
-            return true
-        }
-        val click = Runnable {
-            centerPending = null
-            fire(Action.CENTER_CLICK)
-        }
-        centerPending = click
-        handler?.postDelayed(click, DOUBLE_MS)
+        fire(shortOf(key))
         return true
     }
 
@@ -183,18 +201,19 @@ object RemoteControlManager {
         Key.LEFT -> Action.LEFT_CLICK
         Key.RIGHT -> Action.RIGHT_CLICK
         Key.CENTER -> Action.CENTER_CLICK
+        // The unit has no short power press; if a re-mapped unit sends one, it is the same
+        // navigation action as the held one.
+        Key.POWER -> Action.POWER_LONG
     }
 
     private fun longOf(key: Key) = when (key) {
-        Key.UP -> Action.UP_LONG
-        Key.DOWN -> Action.DOWN_LONG
-        Key.LEFT -> Action.LEFT_LONG
-        Key.RIGHT -> Action.RIGHT_LONG
+        Key.UP, Key.DOWN -> shortOf(key)  // auto-repeat: the stream of short presses wins
+        Key.LEFT, Key.RIGHT, Key.POWER -> Action.POWER_LONG
         Key.CENTER -> Action.CENTER_LONG
     }
 
     private fun fire(action: Action) {
-        KoveLog.add("mando", "QXS-001 ${action.label} → ${action.desc}")
+        KoveLog.add("mando", "QXS-001 código $lastCode ${action.label} → ${action.desc}")
         listeners.forEach { l ->
             runCatching { l(action) }.onFailure { e ->
                 KoveLog.add("mando", "${action.label} falló: ${e.message}")
@@ -204,8 +223,8 @@ object RemoteControlManager {
             KoveLog.add("mando", "${action.label} no se aplicó: ${e.message}")
         }
         // Last, because the delegated keys write `KoveState.handlebarKey` inside
-        // [HandlebarKeyManager.dispatch] and the phone UI should show the remote name
-        // (▲, ●) of the press, not the internal key name.
+        // [HandlebarKeyManager.dispatch] and the phone UI should show the remote name (▲,
+        // ●) of the press, not the internal key name.
         KoveState.handlebarKey.value = "mando ${action.label} → ${action.desc}"
     }
 
@@ -213,22 +232,33 @@ object RemoteControlManager {
      *  that owns the camera and the panel that owns it when the phone sleeps keep one
      *  single rule, and the ENTER listener of the guidance mute is reused. */
     private fun apply(action: Action) {
+        val ui = mode.value == Mode.UI
         when (action) {
-            Action.UP_CLICK -> HandlebarKeyManager.dispatch(HandlebarKey.UP)
-            Action.UP_LONG -> HandlebarKeyManager.dispatch(HandlebarKey.UP, ZOOM_STEPS)
-            Action.DOWN_CLICK -> HandlebarKeyManager.dispatch(HandlebarKey.DOWN)
-            Action.DOWN_LONG -> HandlebarKeyManager.dispatch(HandlebarKey.DOWN, ZOOM_STEPS)
-            Action.CENTER_CLICK -> HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
-            Action.CENTER_DOUBLE -> HandlebarKeyManager.dispatch(HandlebarKey.ESC)
-            Action.CENTER_LONG -> toggleNavigation()
-            Action.LEFT_CLICK -> toggle(KoveState.layersOpen, "panel de capas")
-            Action.RIGHT_CLICK -> toggle(KoveState.poisOpen, "chips de paradas")
-            Action.RIGHT_LONG -> toggle(KoveState.trafficEnabled, "capa de tráfico")
-            Action.LEFT_LONG -> toggleNight()
+            Action.POWER_LONG -> toggleNavigation()
+            Action.CENTER_LONG -> switchMode()
+            Action.UP_CLICK -> if (ui) RemoteUiFocus.moveUp()
+                else HandlebarKeyManager.dispatch(HandlebarKey.UP)
+            Action.DOWN_CLICK -> if (ui) RemoteUiFocus.moveDown()
+                else HandlebarKeyManager.dispatch(HandlebarKey.DOWN)
+            Action.LEFT_CLICK -> if (ui) RemoteUiFocus.moveLeft()
+                else toggle(KoveState.layersOpen, "panel de capas")
+            Action.RIGHT_CLICK -> if (ui) RemoteUiFocus.moveRight()
+                else toggle(KoveState.poisOpen, "chips de paradas")
+            Action.CENTER_CLICK -> if (ui) RemoteUiFocus.activate()
+                else HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
         }
     }
 
-    /** `●` long: start guidance with the stops of the route card, stop it when it runs. */
+    private fun switchMode() {
+        mode.value = if (mode.value == Mode.UI) Mode.MAP else Mode.UI
+        KoveLog.add(
+            "mando",
+            "modo ${if (mode.value == Mode.UI) "UI (foco en los controles)" else "MAPA (cámara)"}",
+        )
+    }
+
+    /** `●` long in map mode: guide with the stops of the route card, stop when it runs.
+     *  `KEY_POWER` (a direction key held) does the same, in both modes. */
     private fun toggleNavigation() {
         val nav = KoveRuntime.nav
         if (KoveState.navRunning.value) {
@@ -259,17 +289,5 @@ object RemoteControlManager {
         val on = !state.value
         state.value = on
         KoveLog.add("mando", "$name ${if (on) "abierta" else "cerrada"}")
-    }
-
-    /** Night style, persisted with the same key the phone chip uses, so the rider's choice
-     *  survives an app restart. */
-    private fun toggleNight() {
-        val on = !KoveState.nightMode.value
-        KoveState.nightMode.value = on
-        app?.let {
-            PreferenceManager.getDefaultSharedPreferences(it)
-                .edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
-        }
-        KoveLog.add("mando", "estilo de mapa ${if (on) "nocturno" else "diurno"}")
     }
 }

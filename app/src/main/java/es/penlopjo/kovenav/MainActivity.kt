@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +23,8 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.kove.BleBonds
+import es.penlopjo.kovenav.kove.QxsMediaBrowserService
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.GpxKml
@@ -88,6 +91,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        // The session that hears the QXS-001 must live in a MediaBrowserService, and the
+        // service can only be started from the foreground: starting it from the Application
+        // threw BackgroundServiceStartNotAllowedException and killed the launch.
+        runCatching { startService(Intent(this, QxsMediaBrowserService::class.java)) }
+            .onFailure { e -> KoveLog.add("mando", "el servicio de media no arrancó: ${e.message}") }
         requestPermissions()
         fetchLastLocation()
         // The route and the map style survive the MIUI process kill, which is what
@@ -314,6 +322,35 @@ class MainActivity : ComponentActivity() {
         refreshPerms()
         WifiProbe.start(this)
         BleBonds.refresh(this)
+    }
+
+    /**
+     * ◀ ▶ ● of the QXS-001, measured on the phone: the phone policy sends the media keys to
+     * the **focused window**, so the KoveNav window gets `KEYCODE_MEDIA_PLAY_PAUSE`,
+     * `KEYCODE_MEDIA_PREVIOUS` and `KEYCODE_MEDIA_NEXT` from the HID device (`deviceId=17`),
+     * and `dispatchKeyEvent` is the only door a foreground app has for them. Returning true
+     * consumes the press, so a `●` of the remote does not pause the music app behind KoveNav.
+     *
+     * ▲▼ never come here: the volume keys are answered by the phone's own volume policy, and
+     * KoveNav receives them through the remote volume provider of [QxsMediaRemote].
+     *
+     * This is the foreground path. With the phone asleep in the pocket there is no focused
+     * window, so the media session of [QxsMediaRemote] and [QxsButtonReceiver] are the
+     * background path.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (RemoteControlManager.isMappedKey(event)) {
+            val handled = RemoteControlManager.onKey(event)
+            if (handled && event.repeatCount == 0) {
+                KoveLog.add(
+                    "mando",
+                    "ventana: código ${event.keyCode} " +
+                        "(${KeyEvent.keyCodeToString(event.keyCode)}) acción=${event.action}",
+                )
+            }
+            return handled
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onStop() {

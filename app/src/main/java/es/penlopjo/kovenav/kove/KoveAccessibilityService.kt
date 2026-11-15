@@ -23,13 +23,14 @@ import android.os.Looper
  * service is the media reader: it polls the active session every 2 s while mirroring
  * is on, and sends `{"msg_id":27,"func":"MUSIC","act":"ret_msg",…}` over BLE.
  *
- * It is also the **ear of the QXS-001 remote**: the remote pairs as a Bluetooth HID
- * keyboard, so its presses arrive as key events, and `onKeyEvent` is the only place
- * that sees them with any app in front (see [RemoteControlManager]).
+ * It also listens to the **QXS-001 remote**: `onKeyEvent` is the fallback for a unit that
+ * has been re-mapped to DPAD/ENTER keys. The unit measured on the bike sends media, volume
+ * and power keys, and those are intercepted by the phone policy before any window, so the
+ * real ear is the `MediaSession` of [QxsMediaRemote] (see [RemoteControlManager]).
  *
  * The rider enables it once in the system Accessibility page (the app has a button
  * that opens that page). Without the permission, KoveNav keeps mirroring and
- * navigation, only the music title and the remote buttons are missing.
+ * navigation, only the music title is missing.
  */
 class KoveAccessibilityService : AccessibilityService() {
 
@@ -38,7 +39,12 @@ class KoveAccessibilityService : AccessibilityService() {
 
     private val poll = object : Runnable {
         override fun run() {
-            if (KoveState.mirroring.value) readMedia()
+            if (KoveState.mirroring.value) {
+                readMedia()
+                // The music app takes the media buttons back when it starts playing, so
+                // KoveNav re-claims them on the same 2 s beat (see [QxsMediaRemote]).
+                QxsMediaRemote.reclaim()
+            }
             handler.postDelayed(this, 2000L)
         }
     }
@@ -52,13 +58,10 @@ class KoveAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         KoveState.accessibilityGranted.value = true
-        RemoteControlManager.init(applicationContext)
-        // Android 14 only hands key events to services that ask for them; without this
-        // flag the QXS-001 presses never reach onKeyEvent on a modern phone.
+        // Android 14 (API 34) made the key-event filter opt-in: without this flag the
+        // service sees the presses but cannot consume them, so a direction key of the
+        // remote also scrolls whatever app is in front.
         serviceInfo?.let { info ->
-            // Android 14 (API 34) made the key-event filter opt-in: without this flag the
-            // service sees the presses but cannot consume them, so a direction key of the
-            // remote also scrolls whatever app is in front.
             if (Build.VERSION.SDK_INT >= 34) {
                 info.flags = info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
             }
@@ -69,8 +72,9 @@ class KoveAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * One press of the QXS-001 remote. Returning true consumes it, so the direction keys
-     * do not scroll the UI of the app the rider has in front (music, the dialer).
+     * One press of the remote, for a unit that has been re-mapped to DPAD / ENTER keys.
+     * Returning true consumes it, so the direction keys do not scroll the UI of the app
+     * the rider has in front. The media-key units are handled by [QxsMediaRemote].
      */
     override fun onKeyEvent(event: KeyEvent): Boolean = RemoteControlManager.onKey(event)
 
@@ -91,7 +95,8 @@ class KoveAccessibilityService : AccessibilityService() {
             return
         }
         val best = controllers.firstOrNull { c ->
-            c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) != null
+            c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) != null &&
+                c.packageName != applicationContext.packageName
         } ?: return
         val m = best.metadata ?: return
         val title = m.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()

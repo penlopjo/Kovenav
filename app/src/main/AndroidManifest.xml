@@ -124,5 +124,30 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- The media keys of the QXS-001: Android only gives them to a session owned by a
+             MediaBrowserService (or an async MediaButtonReceiver), so the session lives in
+             this service. `dumpsys media_session` on the bike phone said `Media button
+             session is null` while the session was a plain Application object, and the keys
+             went to the last MediaButtonReceiver (YouTube). -->
+        <service
+            android:name=".kove.QxsMediaBrowserService"
+            android:exported="true"
+            android:label="KoveNav · mando QXS-001">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- The answer of the media buttons: the press arrives as a MEDIA_BUTTON broadcast.
+             `android:isAsync` is not available in the SDK attrs of this build, so the
+             receiver stays synchronous, which is fine for 5 key presses a ride. -->
+        <receiver
+            android:name=".kove.QxsButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
