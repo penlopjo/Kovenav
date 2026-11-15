@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -16,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.theme.GoogleRed
 
 /**
@@ -37,13 +40,32 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
  * pressed a tile nobody could see.
  *
  * [remoteUiRing] paints the red border on the ringed control, on the screen that is in
- * front. The ring is drawn on the phone, which is where the rider can see what `●` is going
- * to press.
+ * front, and **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the layers, so a red
+ * border sitting on a tile says the ring is live when it is not. The ringed control is
+ * remembered, so going back to UI mode repaints the border where it was.
+ *
+ * [RemoteUiScreen] announces the mode with a toast, because `●` long is the only way
+ * between the two modes and the rider reads the switch on the phone, not in the app log.
  */
 
 /** Provided once per activity, so the controls of each screen are namespaced. */
 @Composable
 fun RemoteUiScreen(owner: String, content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val mode by RemoteControlManager.mode.collectAsState()
+    // The toast is the mode switch under the gloves: the rider is on the bike, and the line
+    // that says what ▲▼◀▶ and `●` do next has to be on the screen at the moment of the
+    // switch, not in a log the rider reads at home.
+    LaunchedEffect(mode) {
+        Toast.makeText(
+            ctx,
+            if (mode == RemoteControlManager.Mode.UI)
+                "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
+            else
+                "Modo mapa: ▲▼ zoom · ◀▶ capas / paradas · ● centrar y voz",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
     CompositionLocalProvider(LocalRemoteUiOwner provides owner) { content() }
 }
 
@@ -100,7 +122,11 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
 fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
     val owner = LocalRemoteUiOwner.current
     val focused by RemoteUiFocus.focused.collectAsState()
-    return if (focused == "$owner::$id") {
+    val mode by RemoteControlManager.mode.collectAsState()
+    // The border is drawn **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the
+    // layers, so a red border on a tile says the ring is live when it is not. The ringed
+    // control is kept, so returning to UI mode paints the border where it was.
+    return if (mode == RemoteControlManager.Mode.UI && focused == "$owner::$id") {
         // Google red, 3 dp: the ring has to read against the white chip of the day map and
         // the dark chip of the night map with the same colour, and red is the accent the
         // rider already associates with the stop.

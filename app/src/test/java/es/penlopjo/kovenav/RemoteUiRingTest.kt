@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -168,6 +169,13 @@ class RemoteUiRingTest {
         RemoteUiFocus.ringTheFirst()
         assertEquals("pill", focused())
         assertTrue(KoveLog.dump().contains("modo UI: anillo en pill"))
+    }
+
+    @Test
+    fun theRemoteStartsInUiModeBecauseTheRingIsTheDefault() {
+        // With gloves, the ring is what the rider uses (pill, results, route card), and the
+        // zoom lives inside the ring as the `+` / `−` tiles. `●` long goes to modo mapa.
+        assertEquals(RemoteControlManager.Mode.UI, RemoteControlManager.mode.value)
     }
 
     @Test

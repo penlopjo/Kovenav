@@ -44,6 +44,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * and [Mode.UI] (the ring of controls in [RemoteUiFocus]: ▲▼◀▶ move the ring, `●` runs the
  * ringed control). `KEY_POWER` (any direction key held) guides or stops navigation in both
  * modes, which is the useful answer to a key no app can swallow.
+ *
+ * The default is [Mode.UI]: with gloves on, the ring is what the rider uses (the pill, the
+ * results, the route card), and the zoom lives inside the ring as the `+` / `−` tiles. The
+ * switch is announced with a toast on the phone (see `ui/RemoteUiCompose.kt`).
  */
 object RemoteControlManager {
 
@@ -97,7 +101,11 @@ object RemoteControlManager {
         KeyEvent.KEYCODE_SPACE to Key.CENTER,
     )
 
-    val mode = MutableStateFlow(Mode.MAP)
+    /** The mode the rider is in. **UI by default** (see the class docs): the ring, with the
+     *  zoom inside it as the `+` / `−` tiles. The UI side reads this flow, so the border of
+     *  the ring is painted only in UI mode, and the switch is announced with a toast.
+     */
+    val mode = MutableStateFlow(Mode.UI)
 
     private val listeners = CopyOnWriteArraySet<(Action) -> Unit>()
     private val unmapped = mutableSetOf<Int>()
