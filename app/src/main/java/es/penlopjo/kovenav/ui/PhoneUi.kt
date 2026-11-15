@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,16 +68,19 @@ import kotlinx.coroutines.delay
  *   the phone map preview and the turn-by-turn readout.
  * - **Conexión con la moto**: WiFi hotspot, BLE bonding, MAC/SSID, mirroring
  *   start/stop, night/auto switches, bike telemetry.
- * - **Ajustes**: every permission in one place, each row showing granted/missing
- *   with its grant button, plus the log tools, and the entry to the info form.
- * - **Información**: the link status panel (BLE, control, video, heartbeat, mirror,
- *   service, IP, TFT window). It is a form of its own, opened from Ajustes, so the
- *   main screen stays with only the buttons the rider presses with the gloves on.
+ * - **Ajustes**: organised as the info panel, with the same card sections as every
+ *   other screen — the link status card first (BLE, control, video, heartbeat,
+ *   mirror, service, IP, TFT window), then the bike telemetry, every permission
+ *   with its grant button, the log tools and the attributions.
+ *
+ * Every screen uses the same primitives: `TopBar` with the back button, `Section`
+ * (the card with the title and the rows inside) and `Tile` for the entries, so the
+ * panels read the same with the gloves on.
  *
  * Everything is state-driven (StateFlow) so the UI always shows the real link
  * state while the service mirrors to the TFT.
  */
-private enum class Screen { Main, Search, Tracks, Connection, Settings, Info }
+private enum class Screen { Main, Search, Tracks, Connection, Settings }
 
 @Composable
 fun PhoneUi(
@@ -227,9 +231,9 @@ fun PhoneUi(
             Screen.Main -> {
                 Text("KoveNav · Kove 800X", style = MaterialTheme.typography.titleLarge)
 
-                // The link status panel is not here: it lives in its own form, opened
-                // from Ajustes. The main screen keeps the buttons and the next-turn
-                // strip, nothing that is only read.
+                // The link status card is not here: it opens Ajustes, which is organised
+                // as the info panel. Main keeps only what the rider presses with the
+                // gloves on, plus the next-turn strip.
 
                 // Connect / disconnect the bike: one press, in the honest order.
                 // The phone has to be inside the bike hotspot for the TFT to reach
@@ -297,7 +301,7 @@ fun PhoneUi(
                     { screen = Screen.Tracks },
                 )
                 Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = Screen.Connection })
-                Tile("Ajustes", "Permisos, acceso, registro y el panel de información", { screen = Screen.Settings })
+                Tile("Ajustes", "Enlace, telemetría, permisos, acceso y registro", { screen = Screen.Settings })
 
                 // Next-turn strip: the rider glances at the phone, not the log.
                 if (navRunning) {
@@ -324,159 +328,170 @@ fun PhoneUi(
             // ------------------------------------------------------------------ SEARCH
             Screen.Search -> {
                 TopBar("Buscar destino", { screen = Screen.Main })
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text("Lugar (Places Autocomplete)") },
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(onClick = onVoiceSearch) { Text("Voz") }
-                }
 
-                // The Google Maps quick row for a bike stop: one press writes the query
-                // and the debounced autocomplete fires, so the rider types nothing.
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
-                        OutlinedButton(
-                            onClick = { query = label },
-                            shape = RoundedCornerShape(22.dp),
-                        ) { Text(label, fontSize = 13.sp) }
-                    }
-                }
-
-                predictions.forEach { p ->
+                Section("Buscar lugar") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    p.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                // Google Maps shows how far each result is.
-                                val d = p.distanceLabel()
-                                if (d.isNotEmpty()) {
-                                    Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = { Text("Lugar (Places Autocomplete)") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(onClick = onVoiceSearch) { Text("Voz") }
+                    }
+
+                    // The Google Maps quick row for a bike stop: one press writes the query
+                    // and the debounced autocomplete fires, so the rider types nothing.
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
+                            OutlinedButton(
+                                onClick = { query = label },
+                                shape = RoundedCornerShape(22.dp),
+                            ) { Text(label, fontSize = 13.sp) }
+                        }
+                    }
+
+                    predictions.forEach { p ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        p.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    // Google Maps shows how far each result is.
+                                    val d = p.distanceLabel()
+                                    if (d.isNotEmpty()) {
+                                        Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    val c = p.categoryLabel()
+                                    if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                val c = p.categoryLabel()
-                                if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
-                            }
+                            OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                         }
-                        OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                     }
-                }
-                if (query.isNotBlank() && predictions.isEmpty()) {
-                    Text("Sin coincidencias…", fontSize = 12.sp)
+                    if (query.isNotBlank() && predictions.isEmpty()) {
+                        Text("Sin coincidencias…", fontSize = 12.sp)
+                    }
                 }
 
-                // Waypoints added from the predictions, in order (last = final
-                // destination): sortable with arrows, invertible, and one press
-                // away from following the route.
-                Title("Waypoints añadidos")
-                if (route.isEmpty()) {
-                    Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = 12.sp)
-                }
-                route.forEachIndexed { i, p ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${i + 1}. ${p.primary}",
-                            modifier = Modifier.weight(1f),
-                            fontSize = 13.sp,
-                        )
-                        OutlinedButton(onClick = { onMoveUp(p) }, enabled = i > 0) { Text("↑") }
-                        OutlinedButton(onClick = { onMoveDown(p) }, enabled = i < route.lastIndex) { Text("↓") }
-                        OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("✕") }
+                Section("Waypoints añadidos") {
+                    // Waypoints added from the predictions, in order (last = final
+                    // destination): sortable with arrows, invertible, and one press
+                    // away from following the route.
+                    if (route.isEmpty()) {
+                        Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = 12.sp)
                     }
-                }
-                Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
-                Button(
-                    onClick = { onStartNav(false, speed) },
-                    enabled = route.isNotEmpty() && !navRunning,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Seguir ruta") }
-                OutlinedButton(
-                    onClick = onInvertRoute,
-                    enabled = route.size > 1,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Invertir orden (invierte el rumbo de la lista)") }
-                if (navRunning) {
-                    Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+                    route.forEachIndexed { i, p ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${i + 1}. ${p.primary}",
+                                modifier = Modifier.weight(1f),
+                                fontSize = 13.sp,
+                            )
+                            OutlinedButton(onClick = { onMoveUp(p) }, enabled = i > 0) { Text("↑") }
+                            OutlinedButton(onClick = { onMoveDown(p) }, enabled = i < route.lastIndex) { Text("↓") }
+                            OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("✕") }
+                        }
+                    }
+                    Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
+                    Button(
+                        onClick = { onStartNav(false, speed) },
+                        enabled = route.isNotEmpty() && !navRunning,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Seguir ruta") }
+                    OutlinedButton(
+                        onClick = onInvertRoute,
+                        enabled = route.size > 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Invertir orden (invierte el rumbo de la lista)") }
+                    if (navRunning) {
+                        Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+                    }
                 }
             }
 
             // ------------------------------------------------------------------ TRACKS
             Screen.Tracks -> {
                 TopBar("Gestión de tracks", { screen = Screen.Main })
-                if (route.isEmpty()) {
-                    Text("Track vacío: usa la búsqueda para añadir lugares.")
-                }
-                route.forEachIndexed { i, p ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("Quitar") }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { onStartNav(simulate, speed) }, enabled = route.isNotEmpty()) {
-                        Text("Navegar")
-                    }
-                    OutlinedButton(onClick = onStopNav, enabled = navRunning) { Text("Parar") }
-                    OutlinedButton(onClick = onClearRoute) { Text("Vaciar") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onShowMap, modifier = Modifier.weight(1f)) {
-                        Text("Ver mapa en el teléfono")
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onExportGpx, enabled = route.isNotEmpty()) {
-                        Text("Exportar GPX")
-                    }
-                    OutlinedButton(onClick = onImportRoute) { Text("Importar GPX/KML") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = simulate, onCheckedChange = { simulate = it })
-                    Text("Simular (prueba sin mover la moto)", fontSize = 13.sp)
-                }
-                if (simulate) {
-                    Slider(
-                        value = speed,
-                        onValueChange = { speed = it },
-                        valueRange = 10f..120f,
-                        onValueChangeFinished = {},
-                    )
-                    Text("Velocidad simulada: ${speed.toInt()} km/h", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = onAcceptTerms) { Text("Aceptar términos Navigation SDK") }
 
-                Title("Indicaciones")
-                Text(navStatus, fontWeight = FontWeight.Bold)
-                Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
-                if (stepsKeys.isNotEmpty()) {
-                    Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = 11.sp)
+                Section("Waypoints del track") {
+                    if (route.isEmpty()) {
+                        Text("Track vacío: usa la búsqueda para añadir lugares.")
+                    }
+                    route.forEachIndexed { i, p ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("Quitar") }
+                        }
+                    }
+                }
+
+                Section("Acciones del track") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { onStartNav(simulate, speed) }, enabled = route.isNotEmpty()) {
+                            Text("Navegar")
+                        }
+                        OutlinedButton(onClick = onStopNav, enabled = navRunning) { Text("Parar") }
+                        OutlinedButton(onClick = onClearRoute) { Text("Vaciar") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = onShowMap, modifier = Modifier.weight(1f)) {
+                            Text("Ver mapa en el teléfono")
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = onExportGpx, enabled = route.isNotEmpty()) {
+                            Text("Exportar GPX")
+                        }
+                        OutlinedButton(onClick = onImportRoute) { Text("Importar GPX/KML") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = simulate, onCheckedChange = { simulate = it })
+                        Text("Simular (prueba sin mover la moto)", fontSize = 13.sp)
+                    }
+                    if (simulate) {
+                        Slider(
+                            value = speed,
+                            onValueChange = { speed = it },
+                            valueRange = 10f..120f,
+                            onValueChangeFinished = {},
+                        )
+                        Text("Velocidad simulada: ${speed.toInt()} km/h", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = onAcceptTerms) { Text("Aceptar términos Navigation SDK") }
+                }
+
+                Section("Indicaciones") {
+                    Text(navStatus, fontWeight = FontWeight.Bold)
+                    Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+                    if (stepsKeys.isNotEmpty()) {
+                        Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = 11.sp)
+                    }
                 }
             }
 
@@ -484,233 +499,221 @@ fun PhoneUi(
             Screen.Connection -> {
                 TopBar("Conexión con la moto", { screen = Screen.Main })
 
-                Text("WiFi del hotspot", style = MaterialTheme.typography.titleSmall)
-                val joined = wifiNetworks.firstOrNull { it.connected }
-                Text(
-                    "WiFi: ${if (wifiOn) "encendido" else "apagado"} · " +
-                        "red ${joined?.ssid ?: "ninguna"}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                )
-                Text(wifiStatus, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onLocateWifi, enabled = !wifiScanning) {
-                        Text(if (wifiScanning) "Buscando…" else "Localizar WiFi")
-                    }
-                    OutlinedButton(onClick = onOpenWifiSettings) {
-                        Text("Ajustes WiFi")
-                    }
-                }
-                if (wifiNetworks.isEmpty()) {
+                Section("WiFi del hotspot") {
+                    val joined = wifiNetworks.firstOrNull { it.connected }
                     Text(
-                        "Ninguna red: Android ya no deja escanear desde la app. Únete al " +
-                            "hotspot de la moto en Ajustes WiFi; la app lo detecta sola.",
-                        fontSize = 12.sp,
+                        "WiFi: ${if (wifiOn) "encendido" else "apagado"} · " +
+                            "red ${joined?.ssid ?: "ninguna"}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
                     )
+                    Text(wifiStatus, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = onLocateWifi, enabled = !wifiScanning) {
+                            Text(if (wifiScanning) "Buscando…" else "Localizar WiFi")
+                        }
+                        OutlinedButton(onClick = onOpenWifiSettings) {
+                            Text("Ajustes WiFi")
+                        }
+                    }
+                    if (wifiNetworks.isEmpty()) {
+                        Text(
+                            "Ninguna red: Android ya no deja escanear desde la app. Únete al " +
+                                "hotspot de la moto en Ajustes WiFi; la app lo detecta sola.",
+                            fontSize = 12.sp,
+                        )
+                    }
+                    wifiNetworks.forEach { n -> WifiRow(n, onUseNetwork, onJoinNetwork) }
                 }
-                wifiNetworks.forEach { n -> WifiRow(n, onUseNetwork, onJoinNetwork) }
 
-                Text("Bluetooth de la moto", style = MaterialTheme.typography.titleSmall)
-                OutlinedButton(onClick = onScanBle) { Text("Detectar moto BLE") }
-                Text(bleStatus, fontSize = 12.sp)
-                if (bike.version.isNotEmpty() || bike.odometer >= 0 || bike.tirePressure >= 0) {
-                    Text(
-                        "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
-                            "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
-                            "autonomía ${bike.endurance} · firmware ${bike.version}",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                Section("Bluetooth de la moto") {
+                    OutlinedButton(onClick = onScanBle) { Text("Detectar moto BLE") }
+                    Text(bleStatus, fontSize = 12.sp)
+                    bleDevices.forEach { d ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    (if (d.isKove) "★ " else "") + d.name,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                                Text(d.mac, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                            }
+                            OutlinedButton(onClick = { mac = d.mac; onUseBondedMac(d.mac) }) {
+                                Text("Usar")
+                            }
+                        }
+                    }
                 }
-                bleDevices.forEach { d ->
-                    Row(
+
+                Section("Par de la conexión") {
+                    TextField(
+                        value = mac,
+                        onValueChange = { mac = it },
+                        label = { Text("BLE MAC de la moto (CQKY_…)") },
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                (if (d.isKove) "★ " else "") + d.name,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                            )
-                            Text(d.mac, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                        }
-                        OutlinedButton(onClick = { mac = d.mac; onUseBondedMac(d.mac) }) {
-                            Text("Usar")
-                        }
-                    }
+                    )
+                    TextField(
+                        value = ssid,
+                        onValueChange = { ssid = it },
+                        label = { Text("SSID del hotspot WiFi") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "El SSID y el MAC se rellenan solos cuando la app ve el hotspot " +
+                            "CQKY_… y la moto registrada por Bluetooth.",
+                        fontSize = 12.sp,
+                    )
                 }
 
-                TextField(
-                    value = mac,
-                    onValueChange = { mac = it },
-                    label = { Text("BLE MAC de la moto (CQKY_…)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextField(
-                    value = ssid,
-                    onValueChange = { ssid = it },
-                    label = { Text("SSID del hotspot WiFi") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "El SSID y el MAC se rellenan solos cuando la app ve el hotspot " +
-                        "CQKY_… y la moto registrada por Bluetooth.",
-                    fontSize = 12.sp,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { onStartMirror(mac, ssid) }, enabled = !running) {
-                        Text("Iniciar mirroring")
+                Section("Mirroring en la TFT") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { onStartMirror(mac, ssid) }, enabled = !running) {
+                            Text("Iniciar mirroring")
+                        }
+                        OutlinedButton(onClick = onStopMirror, enabled = running) {
+                            Text("Parar")
+                        }
                     }
-                    OutlinedButton(onClick = onStopMirror, enabled = running) {
-                        Text("Parar")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Modo noche en la TFT", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Switch(checked = night, onCheckedChange = { onToggleNight() })
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Modo noche en la TFT", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Switch(checked = night, onCheckedChange = { onToggleNight() })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Arrancar mirroring solo al unirse al hotspot de la moto",
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(checked = auto, onCheckedChange = { onToggleAuto() })
+                    }
                     Text(
-                        "Arrancar mirroring solo al unirse al hotspot de la moto",
+                        "El teléfono no se apaga por completo: su pantalla sí puede " +
+                            "apagarse (el servicio mantiene el CPU despierto). El audio de " +
+                            "las indicaciones sale por el Bluetooth de la moto.",
                         fontSize = 12.sp,
-                        modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = auto, onCheckedChange = { onToggleAuto() })
+                    Text(
+                        "La telemetría de la moto, la música, las llamadas y el estado del " +
+                            "enlace se leen en Ajustes.",
+                        fontSize = 12.sp,
+                    )
                 }
-                Text(
-                    "El teléfono no se apaga por completo: su pantalla sí puede " +
-                        "apagarse (el servicio mantiene el CPU despierto). El audio de " +
-                        "las indicaciones sale por el Bluetooth de la moto.",
-                    fontSize = 12.sp,
-                )
-                Text(
-                    "La telemetría de la moto, la música y las llamadas se leen en el " +
-                        "panel de información (Ajustes → Panel de información).",
-                    fontSize = 12.sp,
-                )
             }
 
             // ------------------------------------------------------------------ SETTINGS
             Screen.Settings -> {
                 TopBar("Ajustes", { screen = Screen.Main })
 
-                // The link status panel moved out of the main screen: it is a form of
-                // its own, and the way in is this tile.
-                Tile(
-                    "Panel de información",
-                    if (running) "Servicio activo · IP $ip · frames $frames"
-                    else "Servicio parado · BLE ${if (ble) "conectado" else "cerrado"}",
-                    { screen = Screen.Info },
-                )
-
-                Title("Permisos")
-                PermRow(
-                    "Ubicación (GPS para el SDK y el punto azul)",
-                    permsLoc,
-                    { onPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-                )
-                PermRow(
-                    "Bluetooth (vínculo y escaneo BLE)",
-                    permsBle,
-                    { onPerms(listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)) },
-                )
-                PermRow(
-                    "Notificaciones y WiFi cercano (API 33+)",
-                    permsNotif,
-                    {
-                        onPerms(
-                            listOf(
-                                Manifest.permission.POST_NOTIFICATIONS,
-                                Manifest.permission.NEARBY_WIFI_DEVICES,
-                            ),
-                        )
-                    },
-                )
-                PermRow(
-                    "Mostrar encima de otras apps (ventana del mapa en la TFT)",
-                    overlayGranted,
-                    { onRequestOverlay() },
-                )
-                PermRow(
-                    "Acceso de accesibilidad (música en la TFT)",
-                    acc,
-                    { onOpenAccessibility() },
-                )
-                PermRow(
-                    "Acceso a notificaciones (llamadas en la TFT)",
-                    nacc,
-                    { onOpenNotificationAccess() },
-                )
-
-                Title("Registro")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onShareLog) { Text("Compartir log") }
-                    OutlinedButton(onClick = { showAll = !showAll }) {
-                        Text(if (showAll) "Ver menos" else "Ver todo")
-                    }
-                    OutlinedButton(onClearLog) { Text("Vaciar pantalla") }
-                }
-                Text(
-                    "Fichero en el teléfono: ${KoveLog.filePath()}\n" +
-                        "(rota a kovenav-fecha.log al llegar a 2 MB, se guardan 12 sesiones)",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-                val shown = (if (showAll) log.takeLast(200) else log.takeLast(24)).reversed()
-                Text(
-                    "${log.size} líneas en memoria · de más nueva a más vieja (${shown.size} visibles)",
-                    fontSize = 11.sp,
-                )
-                Column {
-                    shown.forEach { Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
-                }
-                Text(
-                    "Atribuciones: los componentes de Google Navigation SDK, Maps SDK y " +
-                        "Places API incluidos en la app están bajo la licencia de Google " +
-                        "(ver NOTICE.txt del SDK). El protocolo de la pantalla Kove se " +
-                        "implementó a partir del proyecto open source KoveMirror " +
-                        "(github.com/nakturk/kovemirror).",
-                    fontSize = 11.sp,
-                )
-            }
-
-            // ------------------------------------------------------------------ INFO
-            Screen.Info -> {
-                TopBar("Panel de información", { screen = Screen.Settings })
-
+                // Ajustes is organised as the info panel: the same card sections the other
+                // screens use, starting with the link status card. The rider opens one
+                // screen and reads everything (enlace, telemetría, permisos, registro) in
+                // the same shapes, so diagnosing a ride needs no new learning.
                 StatusCard(
                     ble = ble, control = control, video = video, heartbeat = heartbeat,
                     mirroring = mirroring, running = running, ip = ip, gateway = gateway,
                     bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
                 )
 
-                Text(
-                    "Panel de estado del mirroring: se abre desde Ajustes para que la " +
-                        "pantalla principal quede sólo con los botones que se pulsan con " +
-                        "los guantes puestos.",
-                    fontSize = 12.sp,
-                )
+                Section("Moto (telemetría del BLE de control)") {
+                    if (bike.version.isNotEmpty() || bike.odometer >= 0 || bike.tirePressure >= 0) {
+                        Text(
+                            "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
+                                "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
+                                "autonomía ${bike.endurance} · firmware ${bike.version}",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    } else {
+                        Text("Sin datos: el BLE de control no está conectado.", fontSize = 12.sp)
+                    }
+                    if (media.isNotEmpty()) Text("Suena: $media", fontSize = 11.sp)
+                    if (call.isNotEmpty()) {
+                        Text("Llamada entrante: $call", fontSize = 11.sp, color = Color.Red)
+                    }
+                    if (handlebar.isNotEmpty()) {
+                        Text(
+                            "Manillar: $handlebar",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
 
-                Title("Moto (telemetría del BLE de control)")
-                if (bike.version.isNotEmpty() || bike.odometer >= 0 || bike.tirePressure >= 0) {
+                Section("Permisos") {
+                    PermRow(
+                        "Ubicación (GPS para el SDK y el punto azul)",
+                        permsLoc,
+                        { onPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+                    )
+                    PermRow(
+                        "Bluetooth (vínculo y escaneo BLE)",
+                        permsBle,
+                        { onPerms(listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)) },
+                    )
+                    PermRow(
+                        "Notificaciones y WiFi cercano (API 33+)",
+                        permsNotif,
+                        {
+                            onPerms(
+                                listOf(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                    Manifest.permission.NEARBY_WIFI_DEVICES,
+                                ),
+                            )
+                        },
+                    )
+                    PermRow(
+                        "Mostrar encima de otras apps (ventana del mapa en la TFT)",
+                        overlayGranted,
+                        { onRequestOverlay() },
+                    )
+                    PermRow(
+                        "Acceso de accesibilidad (música en la TFT)",
+                        acc,
+                        { onOpenAccessibility() },
+                    )
+                    PermRow(
+                        "Acceso a notificaciones (llamadas en la TFT)",
+                        nacc,
+                        { onOpenNotificationAccess() },
+                    )
+                }
+
+                Section("Registro") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onShareLog) { Text("Compartir log") }
+                        OutlinedButton(onClick = { showAll = !showAll }) {
+                            Text(if (showAll) "Ver menos" else "Ver todo")
+                        }
+                        OutlinedButton(onClearLog) { Text("Vaciar pantalla") }
+                    }
                     Text(
-                        "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
-                            "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
-                            "autonomía ${bike.endurance} · firmware ${bike.version}",
+                        "Fichero en el teléfono: ${KoveLog.filePath()}\n" +
+                            "(rota a kovenav-fecha.log al llegar a 2 MB, se guardan 12 sesiones)",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                     )
-                } else {
-                    Text("Sin datos: el BLE de control no está conectado.", fontSize = 12.sp)
+                    val shown = (if (showAll) log.takeLast(200) else log.takeLast(24)).reversed()
+                    Text(
+                        "${log.size} líneas en memoria · de más nueva a más vieja (${shown.size} visibles)",
+                        fontSize = 11.sp,
+                    )
+                    shown.forEach { Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
                 }
 
-                if (media.isNotEmpty()) Text("Suena: $media", fontSize = 11.sp)
-                if (call.isNotEmpty()) {
-                    Text("Llamada entrante: $call", fontSize = 11.sp, color = Color.Red)
-                }
-                if (handlebar.isNotEmpty()) {
-                    Text("Manillar: $handlebar", fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Section("Atribuciones") {
+                    Text(
+                        "Atribuciones: los componentes de Google Navigation SDK, Maps SDK y " +
+                            "Places API incluidos en la app están bajo la licencia de Google " +
+                            "(ver NOTICE.txt del SDK). El protocolo de la pantalla Kove se " +
+                            "implementó a partir del proyecto open source KoveMirror " +
+                            "(github.com/nakturk/kovemirror).",
+                        fontSize = 11.sp,
+                    )
                 }
             }
         }
@@ -767,9 +770,22 @@ private fun PermRow(label: String, ok: Boolean, action: () -> Unit) {
     }
 }
 
+/**
+ * One card section, the same shape in every screen: title on top, rows inside. The
+ * Ajustes panel, the track lists, the WiFi rows and the permissions all use it, so the
+ * rider reads the same layout everywhere.
+ */
 @Composable
-private fun Title(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
 }
 
 @Composable
@@ -823,54 +839,53 @@ private fun StatusCard(
     tftWindow: String,
     tftDisplay: Int,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // The five link chips must never share one line: a plain Row gives each
-            // chip the width that is left, and the last one («Mirror») was squeezed to
-            // five dp, so its letters went down the screen one by one. FlowRow puts
-            // three on the first line and the rest below, each chip with the width it
-            // needs, and `maxLines = 1` makes any overflow an ellipsis, not a column.
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                maxItemsInEachRow = 3,
-            ) {
-                Chip("BLE", ble)
-                Chip("Control", control)
-                Chip("Vídeo", video)
-                Chip("HB", heartbeat)
-                Chip("Mirror", mirroring)
-                Chip("Servicio", running)
-            }
-            Spacer(Modifier.height(6.dp))
+    // Ajustes opens with this card, so the panel and the settings read the same.
+    Section("Enlace con la moto · TFT y TCP") {
+        // The five link chips must never share one line: a plain Row gives each
+        // chip the width that is left, and the last one («Mirror») was squeezed to
+        // five dp, so its letters went down the screen one by one. FlowRow puts
+        // three on the first line and the rest below, each chip with the width it
+        // needs, and `maxLines = 1` makes any overflow an ellipsis, not a column.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = 3,
+        ) {
+            Chip("BLE", ble)
+            Chip("Control", control)
+            Chip("Vídeo", video)
+            Chip("HB", heartbeat)
+            Chip("Mirror", mirroring)
+            Chip("Servicio", running)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "IP ${ip} · gateway ${gateway} · ${bytes / 1024} KB · frames ${frames}",
+            fontSize = 12.sp,
+        )
+        Text(
+            "Ventana TFT: display $tftDisplay · $tftWindow",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        // Field diagnosis: the rider reads the missing step in words, no PC needed.
+        if (running && !video) {
             Text(
-                "IP ${ip} · gateway ${gateway} · ${bytes / 1024} KB · frames ${frames}",
-                fontSize = 12.sp,
+                "La moto no abre el puerto de vídeo (15456): el teléfono tiene que estar " +
+                    "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
+                    "recibir la orden de mirroring.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
             )
+        }
+        if (running && tftWindow == "sin ventana") {
             Text(
-                "Ventana TFT: display $tftDisplay · $tftWindow",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                "No hay ventana del mapa en el display de la TFT: revisa el permiso " +
+                    "«mostrar encima de otras apps».",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
             )
-            // Field diagnosis: the rider reads the missing step in words, no PC needed.
-            if (running && !video) {
-                Text(
-                    "La moto no abre el puerto de vídeo (15456): el teléfono tiene que estar " +
-                        "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
-                        "recibir la orden de mirroring.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (running && tftWindow == "sin ventana") {
-                Text(
-                    "No hay ventana del mapa en el display de la TFT: revisa el permiso " +
-                        "«mostrar encima de otras apps».",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 }
