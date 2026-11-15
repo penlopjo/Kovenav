@@ -20,12 +20,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -88,7 +92,10 @@ import com.google.android.gms.maps.GoogleMap
  *   ruta`), `📍` (the quick POI chips **on**, never off: the row closes on its own `✕`)
  *   and `■` (stop, shown while guiding). They
  *   stay on the **right** while guiding, because the SDK's cards and footer sit
- *   bottom-center, so the thumb reaches them without covering the turn card;
+ *   bottom-center, so the thumb reaches them without covering the turn card. `🗺` opens
+ *   the panel as an **overlay pinned to the top-right**, never inside the column: as a
+ *   column child the tiles slid down and off the bottom of the screen when the panel
+ *   opened (see the layout note in the code);
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
  *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
  *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar`) and the
@@ -257,7 +264,7 @@ fun PhoneMapScreen(
         onSearch(text, chipQuery.isNotEmpty()) { preds -> KoveRuntime.searchResults.value = preds }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         map()
 
         // ------------------------------------------------ planning UI (hidden guiding)
@@ -453,24 +460,44 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ the right button column
-        // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
-        // POIs and stop. **Drawn last**, so the layers panel paints over the route card
-        // instead of under it. The bottom padding clears the SDK's **recenter button**
-        // (`Centrar`), which the NavigationView lays out in the corner: left uncovered,
-        // it sits on top of the last button of the column and eats its taps.
-        // The inset padding lands **before** the 120 dp: the column is measured from
-        // the edge of the safe area, so the last button clears the system buttons of
-        // the navigation bar, not just the SDK footer.
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            if (layersOpen) {
+        // ------------------------------------------------ the layers panel (top-right)
+        // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
+        // and not as the column's first child. Measured on the bike phone (1080x2400 at
+        // 450 dpi, 853 dp tall): as a child of the bottom-aligned column, opening the
+        // panel grew the column; the column clamps its own height to the screen and
+        // lays its children from the top, so the tiles that come after the panel are
+        // painted **below** the bottom edge — `N` slid from y 1093 to y 1240 and `■` went
+        // out of the screen when `🗺` opened. As a sibling, the panel drops under the
+        // pill like Google Maps' layers card, and the tiles keep their fixed bottom
+        // anchor whatever the panel measures.
+        //
+        // `heightIn` + `verticalScroll`: the panel gets the height the screen leaves
+        // above the button block, and its chips scroll inside it, so the panel can never
+        // push the buttons. The chip rows are `LazyRow` for the same reason the route
+        // card's row is: `Tráfico` `Voz` `Noche` `Radares` need 281 dp and the panel's
+        // inner width is 280 dp, so a plain `Row` squeezed `Radares` into four wrapped
+        // lines, the panel measured 369 dp, and that is what overflowed the column.
+        //
+        // The bars are budgeted by hand (the insets are not readable in
+        // `BoxWithConstraints`), and so is the 64 dp of the pill: the panel starts
+        // **under** the pill, so it never covers the search box.
+        if (layersOpen) {
+            // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
+            // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
+            // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
+            // access inside it (the compile error is exactly this).
+            // The bars are budgeted at their real size on the bike phone (48 dp of status
+            // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
+            // panel bottom landed **on top** of the `N` tile.
+            val btnBlock = 44.dp * 6 + 8.dp * 5 + 120.dp + 96.dp
+            val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
+            val panelH = (maxHeight - btnBlock - 64.dp - 8.dp).coerceAtLeast(96.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 64.dp, start = 12.dp, end = 12.dp),
+            ) {
                 LayersPanel(
                     night,
                     mapType,
@@ -491,16 +518,47 @@ fun PhoneMapScreen(
                     onMirrorCam,
                     tftUi,
                     onTftUi,
+                    maxW = panelW,
+                    maxH = panelH,
                 )
             }
-            MapBtn("N", night, onClick = onNorth)
+        }
+
+        // ------------------------------------------------ the right button column
+        // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
+        // POIs and stop. **Drawn last**, so they paint over the layers panel and the
+        // route card. The bottom padding clears the SDK's **recenter button**
+        // (`Centrar`), which the NavigationView lays out in the corner: left uncovered,
+        // it sits on top of the last button of the column and eats its taps.
+        // The inset padding lands **before** the 120 dp: the column is measured from
+        // the edge of the safe area, so the last button clears the system buttons of
+        // the navigation bar, not just the SDK footer.
+        //
+        // The tiles **shrink** when the screen is not tall enough for six 44 dp tiles,
+        // their spacing, the 120 dp and the bars (a landscape phone is 384 dp tall): as
+        // with the panel, fixed tiles overflow the bottom-aligned column and the last
+        // tiles are drawn under the bottom edge, so the tile size is the height the
+        // screen leaves divided by the six tiles, capped at 44 dp. Measured with the size
+        // clamped at 36 dp: 6×36 + 5×8 + 120 + the bars = 400 dp on a 384 dp screen, and
+        // the last two glyphs came out of their tiles, squeezed. The glyph **follows** the
+        // tile, so a small tile keeps its sign inside.
+        val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * 5) / 6).coerceIn(20.dp, 44.dp)
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            MapBtn("N", night, onClick = onNorth, tile = tile)
             // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
             // button is off on the phone (it lives in the column the rider reaches), and
             // the handlebar ENTER does the same through `CameraMirror.phoneCenter`.
-            MapBtn("◎", night, onClick = onCenter)
-            MapBtn("+", night, onClick = onZoomIn)
-            MapBtn("−", night, onClick = onZoomOut)
-            MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen })
+            MapBtn("◎", night, onClick = onCenter, tile = tile)
+            MapBtn("+", night, onClick = onZoomIn, tile = tile)
+            MapBtn("−", night, onClick = onZoomOut, tile = tile)
+            MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen }, tile = tile)
             if (!navRunning) {
                 // `📍` opens **and** closes the POI lists (groups + individual POIs, in the
                 // pill row, the results and the route card): it is one switch for both, and
@@ -510,13 +568,14 @@ fun PhoneMapScreen(
                     night,
                     poisOpen,
                     { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                    tile = tile,
                 )
             }
             if (navRunning) {
                 // The stop lives here, not in the SDK footer: the rider reaches it in the
                 // same column as the zoom, and the SDK's footer stays free for its own
                 // ETA card.
-                MapBtn("■", night, false, onStop, GoogleRed)
+                MapBtn("■", night, false, onStop, GoogleRed, tile = tile)
             }
         }
     }
@@ -599,6 +658,8 @@ private fun MapChip(label: String, selected: Boolean, night: Boolean, onClick: (
         fontSize = 13.sp,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         color = fg,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .background(bg, RoundedCornerShape(18.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
@@ -617,10 +678,11 @@ private fun MapBtn(
     selected: Boolean = false,
     onClick: () -> Unit,
     accent: Color = Color.Unspecified,
+    tile: Dp = 44.dp,
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(tile)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(12.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
@@ -628,7 +690,7 @@ private fun MapBtn(
     ) {
         Text(
             glyph,
-            fontSize = 18.sp,
+            fontSize = (tile.value * 0.42f).sp,
             fontWeight = FontWeight.Bold,
             color = when {
                 accent != Color.Unspecified -> accent
@@ -665,66 +727,106 @@ private fun LayersPanel(
     onMirrorCam: (Boolean) -> Unit,
     tftUi: Boolean,
     onTftUi: (Boolean) -> Unit,
+    /** The screen room the panel is allowed to take (see the layout note in
+     *  [PhoneMapScreen]): the width keeps the pills from wrapping, the height is the
+     *  room left above the button column, and the content scrolls inside it. */
+    maxW: Dp,
+    maxH: Dp,
 ) {
     Box(
         modifier = Modifier
-            .width(300.dp)
+            // The panel is as wide as its rows need (340 dp: row 2 `Tráfico` `Voz`
+            // `Noche` `Radares` measures 281 dp inside the 10 dp padding) and as much of
+            // that as the screen leaves, so the `LazyRow`s never clip a chip at the edge.
+            .widthIn(max = maxW.coerceAtMost(340.dp))
+            .heightIn(max = maxH)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
             .padding(10.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
-                    onMapType(GoogleMap.MAP_TYPE_NORMAL)
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // `LazyRow`, not `Row`: see the comment of the panel — the rows overflow the
+            // 300 dp card, and a `Row` squeezes the last chip into wrapped lines, which
+            // is what made the panel tall enough to overflow the button column.
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
+                        onMapType(GoogleMap.MAP_TYPE_NORMAL)
+                    }
                 }
-                MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
-                    onMapType(GoogleMap.MAP_TYPE_TERRAIN)
+                item {
+                    MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
+                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
+                    }
                 }
-                MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
-                    onMapType(GoogleMap.MAP_TYPE_SATELLITE)
+                item {
+                    MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
+                        onMapType(GoogleMap.MAP_TYPE_SATELLITE)
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip("Tráfico", traffic, night) { onTraffic(!traffic) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { MapChip("Tráfico", traffic, night) { onTraffic(!traffic) } }
                 // The Google Maps voice guidance switch: voice + alerts + vibration, to
                 // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
-                MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) }
-                MapChip("Noche", night, night) { onNight(!night) }
+                item { MapChip("Voz", voiceGuidance, night) { onVoiceGuidance(!voiceGuidance) } }
+                item { MapChip("Noche", night, night) { onNight(!night) } }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
-                MapChip("Radares", radarWatch, night) { onRadarWatch(!radarWatch) }
+                item { MapChip("Radares", radarWatch, night) { onRadarWatch(!radarWatch) } }
             }
             // The camera mirror: the phone map and the TFT panel share **one** camera, so
             // what the rider does on the phone shows on the screen of the bike. Off = two
             // independent maps, the escape hatch on the road when the mirror misbehaves.
             // The line says which screen drives the camera: the phone while its screen is
             // awake, the TFT when the phone sleeps (the handlebar keys act on it).
-            Row(
+            LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MapChip("Espejo", mirrorCam, night) { onMirrorCam(!mirrorCam) }
+                item { MapChip("Espejo", mirrorCam, night) { onMirrorCam(!mirrorCam) } }
                 // The UI mirror: the pill, the results, the route card, the radar card and
                 // the layers panel are drawn on the panel window, so the rider reads on the
                 // bike screen what they are doing on the phone. Off = only the map and the
                 // SDK cards travel to the TFT.
-                MapChip("UI en TFT", tftUi, night) { onTftUi(!tftUi) }
+                item { MapChip("UI en TFT", tftUi, night) { onTftUi(!tftUi) } }
             }
-            Text(cameraOwnerLine, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
-            // The state of the radar dataset: the count and the age of the census. It is
-            // the line that tells the rider whether the alerts are backed by today's data
-            // (the census ships in the APK and is refreshed once a day by Overpass).
-            Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
-            Text(
-                "Actualizar censo",
-                fontSize = 12.sp,
-                color = GoogleBlue,
-                modifier = Modifier
-                    .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
-                    .clickable(onClick = onUpdateCensus)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+            // The two info lines and `Actualizar censo` share **one row**: the panel gets
+            // the height the screen leaves above the button column, and on this phone
+            // (853 dp, bars 84 dp, 120 dp of recenter clearance, 304 dp of tiles) that
+            // room is 279 dp, while the panel with one row per line measured 297 dp — the
+            // census line ended clipped and the panel had to scroll. One row is 221 dp.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The camera mirror: the phone map and the TFT panel share **one** camera,
+                // so what the rider does on the phone shows on the screen of the bike. Off
+                // = two independent maps, the escape hatch on the road when the mirror
+                // misbehaves. The state of the radar dataset: the count and the age of the
+                // census, the line that tells the rider whether the alerts are backed by
+                // today's data (the census ships in the APK and is refreshed once a day by
+                // Overpass). Which screen drives the camera: the phone while its screen is
+                // awake, the TFT when the phone sleeps (the handlebar keys act on it).
+                Text(
+                    "$cameraOwnerLine · $census",
+                    fontSize = 10.sp,
+                    color = if (night) SubtleDark else SubtleLight,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Actualizar censo",
+                    fontSize = 12.sp,
+                    color = GoogleBlue,
+                    modifier = Modifier
+                        .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
+                        .clickable(onClick = onUpdateCensus)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             if (showOverview) {
                 MapChip("Ver ruta", false, night) { onOverview() }
             }
