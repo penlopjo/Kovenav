@@ -89,9 +89,24 @@ object RemoteUiFocus {
             KoveLog.add("mando", "modo UI: no hay controles que accionar en pantalla")
             return
         }
+        // The press is named: the rider reads this log in the field, and the line has to
+        // say which control `●` fired (the label is the word on the chip).
+        KoveLog.add("mando", "modo UI: ● acciona ${t.label}")
         runCatching { t.onActivate() }.onFailure { e ->
             KoveLog.add("mando", "${t.label} falló: ${e.message}")
         }
+    }
+
+    /**
+     * Puts the ring on the first control of the screen and names it in the log. Entering
+     * UI mode must leave the ring **drawn**: the ring is painted on the phone, so if it is
+     * on nothing, a rider looking at the bike screen sees a dead remote until the first
+     * ▲▼◀▶, and the mode line in the log named no control.
+     */
+    fun ringTheFirst() {
+        val t = focusedTarget() ?: targets.firstOrNull() ?: return
+        focused.value = t.id
+        KoveLog.add("mando", "modo UI: anillo en ${t.label}")
     }
 
     fun moveUp() = move(-1, 0)

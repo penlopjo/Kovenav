@@ -66,8 +66,11 @@ object RemoteControlManager {
     /** The actions of the remote. Only 7 channels exist on this unit: 4 short keys, the
      *  held `●`, the held direction key (= power), and the auto-repeat streams. */
     enum class Action(val label: String, val desc: String) {
-        UP_CLICK("▲ click", "zoom +1 (el long de ▲ es una ráfaga de estos)"),
-        DOWN_CLICK("▼ click", "zoom -1"),
+        // ▲▼ mean two things, and the log line has to say both: in modo mapa they are the
+        // zoom; in modo UI they are the ring (the rider reads this log in the field, and
+        // needs to know which mode answered).
+        UP_CLICK("▲ click", "zoom +1 / foco arriba (UI) · el long de ▲ es una ráfaga de estos"),
+        DOWN_CLICK("▼ click", "zoom -1 / foco abajo (UI)"),
         LEFT_CLICK("◀ click", "capas 🗺 / foco a la izquierda"),
         RIGHT_CLICK("▶ click", "chips de paradas 📍 / foco a la derecha"),
         CENTER_CLICK("● click", "centrarse y silenciar voz / accionar el control focado"),
@@ -276,6 +279,9 @@ object RemoteControlManager {
             "mando",
             "modo ${if (mode.value == Mode.UI) "UI (foco en los controles)" else "MAPA (cámara)"}",
         )
+        // Entering UI mode draws the ring on the first control of the screen, so the rider
+        // sees a control ringed at once and `●` has something to press.
+        if (mode.value == Mode.UI) RemoteUiFocus.ringTheFirst()
     }
 
     /** `●` long in map mode: guide with the stops of the route card, stop when it runs.

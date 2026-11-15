@@ -1,8 +1,10 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -156,5 +158,25 @@ class RemoteUiRingTest {
         RemoteUiFocus.moveUp()
         RemoteUiFocus.activate()
         assertNull(focused())
+    }
+
+    @Test
+    fun enteringUiModeDrawsTheRingOnTheFirstControlAndNamesIt() {
+        fixtureRow()
+        // The ring is not drawn on anything (the mode line in the field named no control).
+        RemoteUiFocus.focused.value = null
+        RemoteUiFocus.ringTheFirst()
+        assertEquals("pill", focused())
+        assertTrue(KoveLog.dump().contains("modo UI: anillo en pill"))
+    }
+
+    @Test
+    fun thePressNamesTheControlItFired() {
+        fixtureRow()
+        RemoteUiFocus.moveDown()
+        RemoteUiFocus.moveRight()
+        RemoteUiFocus.activate()
+        // The rider reads this log in the field: it has to say which chip `●` pressed.
+        assertTrue(KoveLog.dump().contains("modo UI: ● acciona Taller"))
     }
 }
