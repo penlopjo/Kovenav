@@ -87,29 +87,51 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     /**
      * The panel density: the virtual display is created at 320 dpi ([MirrorService.TFT_DPI]),
-     * so its density is 2.0 and **every dp/sp of the phone layout lands at the same physical
-     * size on the panel** (a phone at 440 dpi has the same dp→inch ratio). That is what makes
-     * the dialogs read as the same app on both screens.
+     * so its density is 2.0. dp/sp at a fixed density land at a fixed **physical** size, and
+     * that is not what the rider compares: what is compared is the size of the dialog on the
+     * screen it is on, so the sizes are scaled by [PANEL_SCALE] (see the field reading there).
      *
      * The guard is the field case: a window context that reports density 1.0 (the display
-     * metrics not applied to the window context) drew every card at half its size, and the
-     * rider read the panel dialogs as small text blocks. If the density is not the panel's,
-     * the dp math uses the dpi the display was created with, and the log line says which one
-     * was used, so the rider can tell it on the bike.
+     * metrics not applied to the window context) drew every card at half its size. If the
+     * density is not the panel's, the dp math uses the dpi the display was created with, and
+     * the log line says which one was used, so the rider can tell it on the bike.
      */
     private val density: Float =
         context.resources.displayMetrics.density.takeIf { it >= 1.5f }
             ?: (MirrorService.TFT_DPI / 160f)
 
-    private fun dp(v: Int) = (v * density).toInt()
-    private fun dpf(v: Float) = v * density
+    /** Every dp/sp of the overlay goes through this factor. */
+    private val scale: Float = PANEL_SCALE
+
+    private fun dp(v: Int) = (v * density * scale).toInt()
+    private fun dpf(v: Float) = v * density * scale
     /** `LinearLayout.VERTICAL`/`HORIZONTAL` as locals: the Java statics are not imported, and
      *  the plain-view code reads better with the names the Compose layout uses. */
     private val VERTICAL = LinearLayout.VERTICAL
     private val HORIZONTAL = LinearLayout.HORIZONTAL
     /** A dp length as whole px (the stroke widths need ints). */
-    private fun px(v: Float) = (v * density).toInt()
-    private fun sp(v: Float) = v * density
+    private fun px(v: Float) = (v * density * scale).toInt()
+    private fun sp(v: Float) = v * density * scale
+
+    companion object {
+        /**
+         * The panel size scale, the knob the field calibration turns.
+         *
+         * The phone is ≈1080 px wide at density 2.75 (440 dpi); the panel canvas is 600 px
+         * wide at density 2.0. A 15 sp card letter is 41 px on the phone (3.8 % of its
+         * canvas) and 30 px on the panel (5 % of its canvas), and the Kove head unit screen
+         * is physically smaller than the phone screen, so on the bike every card, chip and
+         * button came out **twice the size** of the same dialog on the phone, and the strip
+         * of 640 px the rider can see only held a pill and two rows.
+         *
+         * One factor multiplies every dp/sp of the overlay (widths, paddings, corner radii,
+         * strokes, chips, text), so the panel keeps the phone shapes at the relative size the
+         * rider reads as the same app. The Kove HUD strips (turn arrow, bike data) are window
+         * geometry, so they are **not** scaled. Calibrate by eye on the real screen: the log
+         * prints the factor in force, and the rider says if it is big or small.
+         */
+        const val PANEL_SCALE = 0.5f
+    }
 
     // ---------------------------------------------------------------- palette
     // The phone palette, read from the Compose theme ([es.penlopjo.kovenav.ui.theme]),
@@ -143,7 +165,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     private fun tv(text: String, sizeSp: Float, color: Int, bold: Boolean = false, lines: Int = 1) =
         TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            // The sp of the phone, scaled to the panel canvas: `setTextSize` multiplies by the
+            // display density (2.0), so the factor has to be in the sp asked for.
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * scale)
             setTextColor(color)
             typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
             maxLines = lines
@@ -312,8 +336,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // says what the overlay is measuring its dp with.
         KoveLog.add(
             "TFT",
-            "densidad del panel $density (pill 26 dp = ${dp(26)} px, letra de tarjeta " +
-                "15 sp = ${sp(15f)} px, radar 230 dp = ${dp(230)} px)",
+            "densidad del panel $density · escala $scale (pill 26 dp = ${dp(26)} px, letra de " +
+                "tarjeta 15 sp = ${sp(15f)} px, radar 230 dp = ${dp(230)} px, píldora 52 dp = " +
+                "${dp(52)} px)",
         )
         pillRow.addView(pillLens, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pillRow.addView(pillText, lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
