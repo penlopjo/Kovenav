@@ -658,7 +658,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 tv("Radares del camino (${radars.size})", 11f, p.soft),
                 lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            radarHead.addView(chip("Aviso", KoveState.radarWatchOn.value, p, night), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            radarHead.addView(chip("Avisos", KoveState.radarWatchOn.value, p, night), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // The caption that tells the two radar words apart on the phone, drawn on the
+            // panel too: `Radar (lista)` in the category chips is the census list, `Avisos`
+            // is the 1 Hz watch (tarjeta a 1 km, voz a 500 m, vibración a 200 m).
+            routeCard.addView(
+                tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", 10f, p.soft),
+                lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
+            )
             routeCard.addView(tv(RadarStore.census.value, 10f, p.soft), lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
             radars.take(3).forEach { r ->
                 val row = addRow(routeCard)
@@ -744,7 +751,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 chip("Tráfico", KoveState.trafficEnabled.value, p, night),
                 chip("Voz", KoveState.voiceGuidance.value, p, night),
                 chip("Noche", night, p, night),
-                chip("Radares", KoveState.radarWatchOn.value, p, night),
+                chip("Radares avisos", KoveState.radarWatchOn.value, p, night),
                 chip("Espejo", KoveState.mirrorOn.value, p, night),
                 chip("UI en TFT", KoveState.tftUiMirror.value, p, night),
             ),

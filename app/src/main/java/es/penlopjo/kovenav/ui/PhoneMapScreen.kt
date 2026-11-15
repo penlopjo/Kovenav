@@ -89,7 +89,8 @@ import com.google.android.gms.maps.GoogleMap
  *   line (rating · address · open/closed);
  * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
- *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Radares` + the census line, `Ver
+ *   `Mapa`/`Relieve`/`Foto`, `Tráfico`, `Noche`, `Voz`, `Radares avisos` + the census line,
+ *   `Ver
  *   ruta`), `📍` (the quick POI chips **on**, never off: the row closes on its own `✕`)
  *   and `■` (stop, shown while guiding). They
  *   stay on the **right** while guiding, because the SDK's cards and footer sit
@@ -99,7 +100,7 @@ import com.google.android.gms.maps.GoogleMap
  *   opened (see the layout note in the code);
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
  *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
- *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar`) and the
+ *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar (lista)`) and the
  *   results in route order, each with the distance to the rider and the km of the corridor
  *   where it sits. The corridor is sampled in **circles of 3 km along the polyline,
  *   starting on the rider** (see [RoadPois]): `SearchNearby` ranks by distance only for a
@@ -108,9 +109,12 @@ import com.google.android.gms.maps.GoogleMap
  *   are not POI results: they come from the OSM census in the APK ([RadarStore]), and
  *   they are **read-only** (a speed camera is not a stop the rider can add);
  * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
- *   and the metres left, in Google red. The 1 Hz radar watch computes it by projecting
- *   the road-snapped position on the route, and it is mirrored to the TFT as everything
- *   on this screen is.
+ *   and the metres left, in Google red. It is the **1000 m band** of the 1 Hz radar watch
+ *   ([RadarWatch]), the switch of `Radares avisos` / `Avisos`: **500 m** adds the voice
+ *   (`Radar 50, 500 metros`, only when `Voz` is on) and **200 m** the voice + the buzz.
+ *   Each band is announced once per radar per ride, radars that look the other way are
+ *   skipped, and the watch runs on the projected route metres, not as the crow flies. The
+ *   card is mirrored to the TFT as everything on this screen is.
  * - the **progress bar** at top-left, under the radar card, **while guiding**: the whole
  *   route as a line painted blue up to the rider, with one tick per mark at its kilometre
  *   — `●` waypoint, `🏁` destination, `⛽` gas station, `📷` radar that faces the rider —
@@ -790,7 +794,12 @@ private fun LayersPanel(
                 item { MapChip("Noche", night, night) { onNight(!night) } }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
-                item { MapChip("Radares", radarWatch, night) { onRadarWatch(!radarWatch) } }
+                // `Radares avisos` is the whole name of the switch: `Radar` as a POI
+                // category tick (`Radar (lista)` in the route card) is the census list, and
+                // the rider reads the two in the same session. The row is a `LazyRow`, so
+                // the longer label scrolls, it never squeezes `Noche` (the row already
+                // measured 281 dp inside the 280 dp panel).
+                item { MapChip("Radares avisos", radarWatch, night) { onRadarWatch(!radarWatch) } }
             }
             // The camera mirror: the phone map and the TFT panel share **one** camera, so
             // what the rider does on the phone shows on the screen of the bike. Off = two
@@ -1108,7 +1117,13 @@ private fun RouteCard(
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(RoadPois.CATS) { cat ->
-                    MapChip(cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
+                    // `Radar` is the **list** of the corridor (the OSM census), not the
+                    // watch, and both words sit in the same card. On the phone the label
+                    // says it: `Radar (lista)` ticks the census search, `Avisos` below is
+                    // the 1 Hz watch. The TFT panel keeps `RoadPois.CATS` with the short
+                    // label: `TftPanelOverlay.chipFlow` **drops** the chips that do not fit
+                    // in its 2 rows, so a longer word can make `Parking`/`Radar` vanish.
+                    MapChip(if (cat.key == "radar") "Radar (lista)" else cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
                 }
             }
             if (roadPois.isNotEmpty()) {
@@ -1161,8 +1176,21 @@ private fun RouteCard(
                 )
                 // The same switch as the layers panel: it is here because the radar list is
                 // here, and the rider wants to see what the list does when it is flipped.
-                MapChip("Aviso", radarWatch, night, onRadarWatch)
+                // `Avisos` names the **switch**, not the list: the list above is the ticked
+                // `Radar (lista)` category, and the caption under this row says what the
+                // switch does, so the two radar words are not read as one thing.
+                MapChip("Avisos", radarWatch, night, onRadarWatch)
             }
+            // One line, and short on purpose: the card is 62 % of the screen (≈180 dp of
+            // content), the header row has to fit `Radares del camino (N)` + the chip in
+            // one line, and a caption that wraps eats the vertical space of the radar rows
+            // below (`weight(1f, fill = false)` gives the card what is left, and the last
+            // rows are clipped when it runs out).
+            Text(
+                "avisos 1 km / 500 m / 200 m · ${if (radarWatch) "ON" else "OFF"}",
+                fontSize = 10.sp,
+                color = if (night) SubtleDark else SubtleLight,
+            )
             Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             if (radars.isNotEmpty()) {
                 LazyColumn(modifier = Modifier.heightIn(max = 110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
