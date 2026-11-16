@@ -45,7 +45,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * The default is [Mode.UI]: with gloves on, the ring is what the rider uses (the pill, the
  * results, the route card), and the zoom lives inside the ring as the `+` / `−` tiles. The
- * switch is announced with a toast on the phone (see `ui/RemoteUiCompose.kt`).
+ * switch is announced with a toast on the phone, **on the press** (see [switchMode]), not on
+ * composition.
  */
 object RemoteControlManager {
 
@@ -101,9 +102,25 @@ object RemoteControlManager {
 
     /** The mode the rider is in. **UI by default** (see the class docs): the ring, with the
      *  zoom inside it as the `+` / `−` tiles. The UI side reads this flow, so the border of
-     *  the ring is painted only in UI mode, and the switch is announced with a toast.
+     *  the ring is painted only in UI mode. The switch is announced with a toast **on the
+     *  press** (see [switchMode]): when the toast was shown from the composition, the line of
+     *  the default mode jumped at launch and at every screen change.
      */
     val mode = MutableStateFlow(Mode.UI)
+
+    /**
+     * The toast door, installed once by `KoveNavApplication`.
+     *
+     * The mode is announced **on the press of `● long`** (see [switchMode]), not from the UI:
+     * the mode is one global state, and `RemoteUiScreen` composes on the main screen, on the
+     * map screen and on the panel, so announcing it on composition showed the toast of the mode
+     * the rider was **already in** (the default, at launch) and of the screen they had just
+     * changed to, not the switch they made.
+     *
+     * Nullable and guarded as [handler]: a JVM unit test has no context, no main looper, and no
+     * toast.
+     */
+    var toast: ((String) -> Unit)? = null
 
     private val listeners = CopyOnWriteArraySet<(Action) -> Unit>()
     private val unmapped = mutableSetOf<Int>()
@@ -279,12 +296,30 @@ object RemoteControlManager {
         }
     }
 
+    /** What the rider reads on the phone at the press of `● long` (see [switchMode]). */
+    private fun modeToast() = if (mode.value == Mode.UI)
+        "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
+    else
+        "Modo mapa: ▲▼ zoom · ◀▶ capas / paradas · ● centrar y voz"
+
+    private fun announce(text: String) {
+        val show = toast ?: return
+        // The press can arrive on the binder thread of the volume provider (see QxsMediaRemote),
+        // and a Toast needs a looper, so the toast is posted to the main thread.
+        val h = handler
+        if (h != null) h.post { runCatching { show(text) } } else runCatching { show(text) }
+    }
+
     private fun switchMode() {
         mode.value = if (mode.value == Mode.UI) Mode.MAP else Mode.UI
         KoveLog.add(
             "mando",
             "modo ${if (mode.value == Mode.UI) "UI (foco en los controles)" else "MAPA (cámara)"}",
         )
+        // The toast belongs to the press: [switchMode] is the only door that changes the mode, so
+        // the line read is the switch made with `● long`, not the default mode at launch, and not
+        // the mode of the screen the rider has just changed to.
+        announce(modeToast())
         // Entering UI mode draws the ring on the first control of the screen, so the rider
         // sees a control ringed at once and `●` has something to press.
         if (mode.value == Mode.UI) RemoteUiFocus.ringTheFirst()

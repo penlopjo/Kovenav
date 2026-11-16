@@ -1,6 +1,5 @@
 package es.penlopjo.kovenav.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -24,7 +23,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -61,8 +59,13 @@ import kotlinx.coroutines.launch
  * border sitting on a tile says the ring is live when it is not. The ringed control is
  * remembered, so going back to UI mode repaints the border where it was.
  *
- * [RemoteUiScreen] announces the mode with a toast, because `●` long is the only way
- * between the two modes and the rider reads the switch on the phone, not in the app log.
+ * The mode toast is **not** painted here: `●` long is the only way between the two modes, and
+ * the only door that changes them is `RemoteControlManager.switchMode`, so the toast lives on the
+ * press (see `RemoteControlManager.toast`). Announcing the mode from the composition made the
+ * toast of the default mode jump at launch and at every screen change, because
+ * [RemoteUiScreen] composes on the main screen, on the map screen and on the panel, and each one
+ * re-read the mode that was already set.
+ *
  * When the phone sleeps, the toast is invisible, so the panel prints the mode on its own
  * canvas (see `TftPanelOverlay.paintRing`).
  */
@@ -70,21 +73,6 @@ import kotlinx.coroutines.launch
 /** Provided once per activity, so the controls of each screen are namespaced. */
 @Composable
 fun RemoteUiScreen(owner: String, content: @Composable () -> Unit) {
-    val ctx = LocalContext.current
-    val mode by RemoteControlManager.mode.collectAsState()
-    // The toast is the mode switch under the gloves: the rider is on the bike, and the line
-    // that says what ▲▼◀▶ and `●` do next has to be on the screen at the moment of the
-    // switch, not in a log the rider reads at home.
-    LaunchedEffect(mode) {
-        Toast.makeText(
-            ctx,
-            if (mode == RemoteControlManager.Mode.UI)
-                "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
-            else
-                "Modo mapa: ▲▼ zoom · ◀▶ capas / paradas · ● centrar y voz",
-            Toast.LENGTH_SHORT,
-        ).show()
-    }
     CompositionLocalProvider(LocalRemoteUiOwner provides owner) { content() }
 }
 

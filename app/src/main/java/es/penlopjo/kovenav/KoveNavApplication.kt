@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import android.app.Application
+import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
 import es.penlopjo.kovenav.core.KoveLog
@@ -8,6 +9,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.ui.PlacesSearch
 
@@ -15,7 +17,9 @@ import es.penlopjo.kovenav.ui.PlacesSearch
  * Creates the shared singletons: the logging sinks (UI, logcat and the rotating
  * file), the Navigation SDK controller (API key, navigator, guidance, TBT feed), the
  * Places API (New) client used for destination search, and the radar watch (the OSM
- * census loaded from the APK, the TTS voice, the buzz) with its daily Overpass refresh.
+ * census loaded from the APK, the TTS voice, the buzz) with its daily Overpass refresh, and the
+ * toast door of the handlebar remote (the mode switch of `● long` is announced on the press, see
+ * `RemoteControlManager.switchMode`).
  */
 class KoveNavApplication : Application() {
 
@@ -35,6 +39,14 @@ class KoveNavApplication : Application() {
         KoveLog.add("app", "KoveNav starting (API key " + (if (key.isNotBlank()) "loaded" else "MISSING") + ")")
         Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
         KoveRuntime.search = PlacesSearch(applicationContext)
+        // The toast door of the remote: `● long` is the only door that changes the mode, so the
+        // line is read at the press. It is not announced from the UI: the mode is the default at
+        // launch, and `RemoteUiScreen` re-composes on the main screen, the map screen and the
+        // panel, so a toast on composition jumped at launch and at every screen change with a
+        // mode the rider was already in.
+        RemoteControlManager.toast = { text ->
+            Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
+        }
         NavCoordinator(this)
         // The radar census ships in the APK, so it is read on launch (the first corridor
         // search must not wait for a file), and Overpass refreshes it in background,
