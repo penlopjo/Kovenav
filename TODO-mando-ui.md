@@ -68,14 +68,20 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
       `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre` fija la cadena
       `coord:40.00000,-1.50000` (el `secondary` se deja local, que es la palabra que el jinete lee, no
       la clave). El commit sale con el de P3.
-- [ ] **`RadarStore.geom()` sigue el locale del móvil** (`core/RadarStore.kt:283`): la polilínea del
-      censo se manda a Overpass con `"%.5f,%.5f".format(...)`, y en un móvil español sale con comas,
-      que Overpass no lee → el censo de radares no se refresca nunca en el móvil del rider, y el aviso
-      de radares queda muerto sin que el log lo diga. Arreglo: `Locale.US` en `geom`, y la función
-      `internal` para fijarla en un test JVM. El formato TSV del censo **no** está afectado (`toTsv`
+- [x] **`RadarStore.geom()` ya no sigue el locale del móvil** (`core/RadarStore.kt:283`): la polilínea
+      del censo se mandaba a Overpass con `"%.5f,%.5f".format(...)`, y en un móvil español sale con
+      comas, que Overpass no lee → el censo de radares no se refresca nunca en el móvil del rider, y el
+      aviso de radares queda muerto sin que el log lo diga (sólo `chunk sin respuesta de Overpass
+      (cola / rate limit)`, que suena a cola del servidor).
+      **Hecho**: `geom` es `internal` y escribe con `Locale.US`, y
+      `RadarCorridorTest.theOverpassPolylineUsesDotsNotTheLocaleOfThePhone` pone el locale del móvil en
+      `es` y fija la cadena con puntos (`40.00000,-3.00000`) y el número **impar** de argumentos del
+      `around:400` que manda `fetchChunks`. El formato TSV del censo **no** estaba afectado (`toTsv`
       escribe con interpolación y `parseTsv` parte por tabs, y `RadarCorridorTest` lo prueba), y el GPX
-      exportado tampoco (`RouteStore.kt:164, 171` usa interpolación). Lectura de campo: `Actualizar
-      censo` en el móvil con locale español, y el conteo de radares ha de cambiar.
+      exportado tampoco (`RouteStore.kt:164, 171` usa interpolación).
+      commit: `radares: la polilínea de Overpass se escribe con Locale.US, y el test la fija con el locale del móvil`
+      evidencia pendiente de campo (no es TFT/BLE/cámara): `Actualizar censo` en el móvil con locale
+      español, y el conteo de radares ha de cambiar en el log.
 
 ## P1 — Nada se desplaza con el mando (el hueco gordo) `[hardware]`
 
@@ -158,7 +164,7 @@ Dos huecos medidos, y la comprobación de claves los lista como gaps conocidos
       `SECTION_LAYERS` está en la allowlist. Si la TFT pinta la tarjeta más larga, la entrada
       se borra.
 
-Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests del anillo, y 89 tests de la suite en verde con `gradlew.bat test`):
+Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests del anillo, y 90 tests de la suite en verde con `gradlew.bat test`):
 - [x] Scroll al borde de fila y de columna, el anillo que se queda en su clave cuando la lista
       no tiene más páginas, y el log honesto (`no hay nada más en esa dirección`). commit: "P1 la puerta de scroll"
 - [x] El anillo cae en la fila que llega debajo (`theRingLandsOnTheRowThatArrivesUnderIt`), y
@@ -237,7 +243,7 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       sección registrada en el móvil y en la TFT (63 claves del móvil, 57 de la TFT).
       Commit: `P2 la raíz del menú y la cabecera de la ruta publican su rect medido`.
 
-  El código de P2 y sus tests JVM están en verde (`test` 89 tests, `ring-keys.ps1` OK). Las lecturas en
+  El código de P2 y sus tests JVM están en verde (`test` 90 tests, `ring-keys.ps1` OK). Las lecturas en
   la Kove real son las que cierran las entradas `[~]` de esta sección (protocolo: `[hardware]`).
 
   **todo** (2026-11-16, la lectura de campo se hizo con el mando emparejado al móvil, no a la moto):
@@ -253,7 +259,7 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       `RemoteUiKeys`, `KoveState.panMode`, `RemoteControlManager` (el modo paneo, y `●` en paneo =
       añadir el centro), `HandlebarKeyManager` (▲▼◀▶ mueven la cámara, el log nombra el paso),
       `CameraMirror.pan`, `TftUiOps.addCentre` / `TftUiOps.pan`, los dos tiles en `PhoneMapScreen` y en
-      `renderTiles` de la TFT. `test` en verde (89 tests) y `ring-keys.ps1` en verde.
+      `renderTiles` de la TFT. `test` en verde (90 tests) y `ring-keys.ps1` en verde.
       Falta: el commit en español, y la lectura en la Kove real (el tile pintado en la columna de la
       moto, el paso de ~150 m cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el
       paneo ha de dejar fuera: el centro paneado bajo el salpicadero no se ve).

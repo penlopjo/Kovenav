@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
+import java.util.Locale
 
 /**
  * The corridor search against the **real census** bundled in the APK
@@ -88,6 +89,28 @@ class RadarCorridorTest {
             val pts = east.take(2).map { it.lat to it.lng }
             val placed = RadarStore.place(pts, c).filter { it.radar.id == east[0].id }
             assertTrue(placed.first().facing)
+        }
+    }
+
+    /** El locale del móvil del rider es español, y el de la máquina que corre los tests también
+     *  (`es-ES`), así que `"%.5f"` escribiría comas: Overpass no lee la polilínea, el censo de
+     *  radares no se refresca nunca, y el log del móvil dice `chunk sin respuesta de Overpass
+     *  (cola / rate limit)`, que suena a cola del servidor y no a un formato roto (P0 de
+     *  `TODO-mando-ui.md`). La polilínea es una cadena de protocolo, no la palabra que el rider lee,
+     *  así que el test pone el locale del móvil en `es` y exige puntos. */
+    @Test
+    fun theOverpassPolylineUsesDotsNotTheLocaleOfThePhone() {
+        val prev = Locale.getDefault()
+        // `Locale("es")` está deprecado en Java 19; `forLanguageTag` es la forma viva.
+        Locale.setDefault(Locale.forLanguageTag("es"))
+        try {
+            val g = RadarStore.geom(listOf(40.0 to -3.0, 40.123456 to -2.9))
+            assertEquals("40.00000,-3.00000,40.12346,-2.90000", g)
+            // El `around:400` de la consulta de `fetchChunks` toma el radio y luego pares `lat,lng`:
+            // número **impar** de argumentos, que es la forma que Overpass acepta.
+            assertEquals(1, "400,$g".split(",").size % 2)
+        } finally {
+            Locale.setDefault(prev)
         }
     }
 }

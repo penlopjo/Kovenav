@@ -279,9 +279,16 @@ object RadarStore {
         return (points.filterIndexed { i, _ -> i % step == 0 } + points.last()).distinctBy { it }
     }
 
-    /** Overpass wants the polyline as comma-separated `lat,lng` pairs (odd argument count). */
-    private fun geom(pts: List<Pair<Double, Double>>): String =
-        pts.joinToString(",") { "%.5f,%.5f".format(it.first, it.second) }
+    /** Overpass wants the polyline as comma-separated `lat,lng` pairs (odd argument count).
+     *
+     *  `Locale.US`: `"%.5f"` sigue el locale del teléfono, y en un móvil español escribe
+     *  `40,00000,-3,00000`, que Overpass no lee → el censo de radares no se refresca nunca en el
+     *  móvil del rider, y el log sólo dice `chunk sin respuesta de Overpass (cola / rate limit)`, que
+     *  suena a cola del servidor y no a un formato roto. La polilínea es una cadena de protocolo, no
+     *  una palabra que el rider lee, así que se escribe con puntos. `internal` para que
+     *  `RadarCorridorTest` fije la cadena con el locale del móvil puesto en `es`. */
+    internal fun geom(pts: List<Pair<Double, Double>>): String =
+        pts.joinToString(",") { "%.5f,%.5f".format(Locale.US, it.first, it.second) }
 
     /** POST to the Overpass interpreter. `null` when the server refuses / the network is off. */
     private fun overpass(query: String): String? = runCatching {
