@@ -1,0 +1,506 @@
+package es.penlopjo.kovenav.ui
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.RadarAhead
+import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.ProgressMark
+import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.RouteVariants
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RoutingFlags
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.ui.theme.ChipGrayDark
+import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
+import es.penlopjo.kovenav.ui.theme.GoogleGreen
+import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
+import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
+import es.penlopjo.kovenav.ui.theme.PillDark
+import es.penlopjo.kovenav.ui.theme.PillLight
+import es.penlopjo.kovenav.ui.theme.SubtleLight
+import es.penlopjo.kovenav.ui.theme.SubtleDark
+import kotlinx.coroutines.delay
+import com.google.android.gms.maps.GoogleMap
+import es.penlopjo.kovenav.ui.theme.GoogleRed
+
+@Composable
+internal fun SearchPill(
+    query: String,
+    onQuery: (String) -> Unit,
+    onVoice: () -> Unit,
+    onClear: () -> Unit,
+    /** The pill with `●` on the remote: the pill is a **door**, not a keyboard. Pressing the
+     *  ringed pill opens the quick chips (`📍`), because a rider with gloves cannot type on
+     *  the phone, and the chip row is what a ring can reach without a keyboard. */
+    onOpenChips: () -> Unit,
+    night: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .remoteUiTarget(RemoteUiKeys.PILL, "Buscar lugar", onOpenChips)
+            .padding(12.dp)
+            .fillMaxWidth()
+            .height(52.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(26.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(26.dp))
+            .remoteUiRing(RemoteUiKeys.PILL, 26.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("🔍", fontSize = 16.sp)
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    // Same rule as the map buttons: the ink follows the **map's** night
+                    // flag, because the pill is `PillLight`/`PillDark`, not the theme.
+                    color = if (night) OnSurfaceDark else OnSurfaceLight,
+                ),
+                cursorBrush = SolidColor(GoogleBlue),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text("Buscar lugar…", fontSize = 15.sp, color = SubtleLight)
+                    }
+                    inner()
+                },
+            )
+            // `✕` clears the pill: the query and the results go back to empty, so the
+            // debounced search stops with them and the list closes. Without it, the only
+            // way to clear the pill was backspacing the text one char at a time.
+            if (query.isNotEmpty()) {
+                Text(
+                    "✕",
+                    fontSize = 16.sp,
+                    color = GoogleBlue,
+                    modifier = Modifier
+                        .remoteUiTarget(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", onClear)
+                        .remoteUiRing(RemoteUiKeys.PILL_CLEAR, 8.dp)
+                        .clickable(onClick = onClear)
+                        .padding(horizontal = 4.dp),
+                )
+            }
+            Text(
+                "🎤",
+                fontSize = 16.sp,
+                color = GoogleBlue,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoice)
+                    .remoteUiRing(RemoteUiKeys.PILL_VOICE, 8.dp)
+                    .clickable(onClick = onVoice),
+            )
+        }
+    }
+}
+
+/**
+ * The row of quick POI chips (`📍`), the same in the two modes: the planning column and the
+ * guiding search block draw it from the same shared Flows, so a chip pressed on the phone
+ * (or on the TFT mirror) writes the query once. A group chip is a **switch**: tapping the
+ * active one deactivates it and hides its list, tapping an off chip sets the query and the
+ * list comes with the search. `✕` at the end is the door that closes the POI UI as a whole
+ * (the same door as `📍`).
+ */
+@Composable
+internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
+    // The row is a **lazy** row: the quick chips are 11 controls and the phone composes ~5, so
+    // `Farmacia`, `Parking` and the `✕` que cierra la UI de paradas no entran en el anillo
+    // mientras la fila no se desplazara (see `remoteUiSection`, the scroll door of
+    // `RemoteUiFocus`, and `TODO-mando-ui.md` P1).
+    val chipsState = rememberLazyListState()
+    LazyRow(
+        state = chipsState,
+        modifier = Modifier.remoteUiSection(
+            RemoteUiKeys.SECTION_CHIPS,
+            "chips de paradas",
+            chipsState,
+            vertical = false,
+            // The rows of the section, in the order the LazyRow draws them, with the `✕` at the
+            // end: the row that arrives under the ring is the chip the rider wants to read.
+            rowsOf = { RemoteUiKeys.rowsOfChips(PlacesSearch.QUICK_CHIPS.map { it.first }) },
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
+            MapChip(
+                label = label,
+                selected = chipQuery == q,
+                night = night,
+                onClick = {
+                    val wasOn = chipQuery == q
+                    KoveState.searchChipQuery.value = if (wasOn) "" else q
+                    KoveState.searchQuery.value = if (wasOn) "" else label
+                    if (wasOn) KoveRuntime.searchResults.value = emptyList()
+                },
+            )
+        }
+        item {
+            MapChip(RemoteUiKeys.CHIPS_CLOSE, false, night) { onClose() }
+        }
+    }
+    RemoteUiScrollHint(chipsState, night, "chips")
+}
+
+/**
+ * The autocomplete results as Google Maps' white cards. The list is drawn in the planning
+ * column (260 dp, as today) **and** in the guiding search block (200 dp, so the SDK's own
+ * cards and footer stay free at the bottom of the screen), and the rows carry the two
+ * route actions when a route is active:
+ *
+ * - `＋` drops the place **in the route**, at the km it projects to on the corridor (the
+ *   same `＋` the POI rows of the route card use), not at the end;
+ * - `🏁` is Google Maps' `Llegar aquí`: the place is the destination of the ride.
+ *
+ * Both re-compute the guided route (`startGuidance`), so the SDK line, the voice and the
+ * Kove HUD follow the new stops. The place card is fetched on an explicit press (`★`),
+ * because `FetchPlace` is billable and must never run on the whole autocomplete list.
+ */
+@Composable
+internal fun ResultsList(
+    results: List<Prediction>,
+    details: Map<String, PlaceCard>,
+    night: Boolean,
+    routeActive: Boolean,
+    guiding: Boolean,
+    listH: Dp,
+    onPick: (Prediction) -> Unit,
+    /** `★` on a row: the place card is fetched on the explicit press. The **caller** owns
+     *  the `details` map (the phone screen keeps it as state), so the callback lands the
+     *  card there; a `val` parameter of this composable cannot be reassigned.
+     */
+    onShowDetail: (Prediction) -> Unit,
+    onAddStop: (Prediction) -> Unit,
+    onSetDestination: (Prediction) -> Unit,
+) {
+    val resultsState = rememberLazyListState()
+    LazyColumn(
+        state = resultsState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(listH)
+            .remoteUiSection(
+                RemoteUiKeys.SECTION_RESULTS,
+                "resultados",
+                resultsState,
+                rowsOf = { RemoteUiKeys.rowsOfResults(results, routeActive, starRung = true) },
+            ),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        items(results) { p ->
+            ResultRow(
+                p,
+                night,
+                details[p.placeId],
+                routeActive,
+                onPick,
+                // The place card is fetched on an explicit press: FetchPlace is billable, so
+                // it never runs on the whole autocomplete list.
+                { onShowDetail(p) },
+                onAddStop,
+                onSetDestination,
+            )
+        }
+    }
+    RemoteUiScrollHint(resultsState, night, "resultados")
+    if (routeActive) {
+        Text(
+            "＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    } else if (guiding) {
+        Text(
+            "sin ruta activa: la fila añade el stop al final",
+            fontSize = 10.sp,
+            color = if (night) SubtleDark else SubtleLight,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+}
+
+@Composable
+internal fun MapChip(
+    label: String,
+    selected: Boolean,
+    night: Boolean,
+    /** The id the ring walks on. It defaults to the label, which is unique inside a screen,
+     *  and is a parameter because the **same** chip lives in two places at the same time:
+     *  `Alternativas` is drawn in the route card **and** in the layers panel, and two
+     *  targets with one id replace each other in the ring list, so the rider rings the
+     *  chip they see and `●` presses the one they cannot see. */
+    id: String = label,
+    onClick: () -> Unit,
+) {
+    val bg = if (selected) GoogleBlueSoft else if (night) PillDark else PillLight
+    // A chip that is **not** ticked is read before it is pressed, so its letter is the
+    // darkest value the palette has in each mode: Google's dark gray `#3C4043` on the
+    // white chip of the day map, and the near-white `#E8EAED` on the dark chip of the
+    // night map. The old `onSurface`/`SubtleDark` pair made an un-ticked group hard to
+    // read against its own chip.
+    val fg = if (selected) GoogleBlue else if (night) OnSurfaceDark else ChipGrayDark
+    Text(
+        label,
+        fontSize = 13.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        color = fg,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .remoteUiTarget(id, label, onClick)
+            .background(bg, RoundedCornerShape(18.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
+            .remoteUiRing(id, 18.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+}
+
+/** Google Maps' square map button: white tile (dark pill at night), thin border, glyph
+ *  centred. `selected` paints it in Google blue (the layers and POI switches), `accent`
+ *  is the Google red of the stop. `desc` is the word the glyph stands for, read by
+ *  TalkBack (`contentDescription`): the icon-only switches are named by their glyph, so
+ *  the name lives in the accessibility tree, not on the screen. */
+@Composable
+internal fun MapBtn(
+    glyph: String,
+    night: Boolean,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    accent: Color = Color.Unspecified,
+    tile: Dp = 44.dp,
+    desc: String? = null,
+) {
+    Box(
+        modifier = Modifier
+            .remoteUiTarget(glyph, desc ?: glyph, onClick)
+            .size(tile)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(12.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp))
+            .remoteUiRing(glyph, 12.dp)
+            .clickable(onClick = onClick)
+            .then(if (desc != null) Modifier.semantics { contentDescription = desc } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            glyph,
+            fontSize = (tile.value * 0.42f).sp,
+            fontWeight = FontWeight.Bold,
+            // The letter is picked by the **map's** night flag, not by
+            // `MaterialTheme.onSurface`: the tile background is `PillLight`/`PillDark`
+            // (the app's own palette, driven by `night`), while the theme follows the
+            // **system** night mode. Measured on the phone (system night mode on, app day
+            // map): the tile was white `#FFFFFF` and the glyph came out `#E8EAED`, so the
+            // six buttons read as disabled. On the other pair (system day, app night map)
+            // it is the inverse: dark letter on a dark tile.
+            color = when {
+                accent != Color.Unspecified -> accent
+                selected -> GoogleBlue
+                night -> OnSurfaceDark
+                else -> OnSurfaceLight
+            },
+        )
+    }
+}
+
+@Composable
+internal fun ResultRow(
+    p: Prediction,
+    night: Boolean,
+    card: PlaceCard?,
+    /** A route is active: the row gets `＋` (stop in the km of the route) and `🏁` (the
+     *  destination of the ride). With no route, pressing the row adds the stop, as today.
+     */
+    routeActive: Boolean,
+    onPick: (Prediction) -> Unit,
+    onShowDetail: () -> Unit,
+    onAddStop: (Prediction) -> Unit,
+    onSetDestination: (Prediction) -> Unit,
+) {
+    val distance = p.distanceLabel()
+    val category = p.categoryLabel()
+    // The row is a control of the ring: `▲▼` walk the autocomplete list (only the rows
+    // that are composed, inside the scroll viewport, are in the list), and `●` runs the
+    // press the row would get with a thumb: add the stop in planning, insert it at the km
+    // of the route while guiding (the caller picks). The id is the place id, so the row
+    // keeps its ring when the list is re-ordered by a new search.
+    val rowId = RemoteUiKeys.resRow(p.placeId)
+    Row(
+        modifier = Modifier
+            .remoteUiTarget(rowId, p.primary, { onPick(p) })
+            .fillMaxWidth()
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(14.dp))
+            .remoteUiRing(rowId, 14.dp)
+            .clickable { onPick(p) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // The place's own photo (FetchPhoto), in the square Google Maps puts at the
+        // left of each result row.
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(GoogleBlueSoft, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val photo = card?.photo
+            if (photo != null) {
+                Image(
+                    bitmap = photo.asImageBitmap(),
+                    contentDescription = "Foto de ${p.primary}",
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+            } else {
+                Text("📍", fontSize = 20.sp)
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (distance.isNotEmpty()) {
+                    Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    p.secondary,
+                    fontSize = 12.sp,
+                    color = if (night) SubtleDark else SubtleLight,
+                    modifier = Modifier.weight(1f),
+                )
+                if (category.isNotEmpty()) {
+                    Text(category, fontSize = 12.sp, color = GoogleBlue)
+                }
+            }
+            if (card != null) {
+                Text(
+                    "${card.rating} · ${card.address} · ${card.status}",
+                    fontSize = 11.sp,
+                    color = GoogleBlue,
+                    maxLines = 2,
+                )
+                // The Places Terms oblige showing the photo attribution, so the credit
+                // line travels with the photo (the HTML links are stripped, no clicks).
+                if (card.photo != null) {
+                    Text(
+                        "Foto: ${card.photoCredit}",
+                        fontSize = 9.sp,
+                        color = if (night) SubtleDark else SubtleLight,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (routeActive) {
+            // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
+            // destination. Both re-compute the guided route, so the SDK line, the voice and
+            // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
+            // gives the destination, so the two presses are not read as one.
+            Text(
+                "＋",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = GoogleBlue,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.resAddStop(p.placeId), "＋ ${p.primary}", { onAddStop(p) })
+                    .remoteUiRing(RemoteUiKeys.resAddStop(p.placeId), 8.dp)
+                    .clickable { onAddStop(p) }
+                    .padding(horizontal = 6.dp),
+            )
+            Text(
+                "🏁",
+                fontSize = 14.sp,
+                color = GoogleRed,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.resFlag(p.placeId), "🏁 ${p.primary}", { onSetDestination(p) })
+                    .remoteUiRing(RemoteUiKeys.resFlag(p.placeId), 8.dp)
+                    .clickable { onSetDestination(p) }
+                    .padding(horizontal = 6.dp),
+            )
+        }
+        Text(
+            "★",
+            fontSize = 14.sp,
+            color = GoogleBlue,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), "★ ${p.primary}", onShowDetail)
+                .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 8.dp)
+                .clickable(onClick = onShowDetail)
+                .padding(horizontal = 6.dp),
+        )
+    }
+}

@@ -1,0 +1,351 @@
+package es.penlopjo.kovenav.mirror
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.gms.maps.GoogleMap
+import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.ProgressMark
+import es.penlopjo.kovenav.core.RadarStore
+import kotlin.math.min
+import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.RouteVariants
+import es.penlopjo.kovenav.core.RoutingFlags
+import es.penlopjo.kovenav.kove.HandlebarKey
+import es.penlopjo.kovenav.kove.HandlebarKeyManager
+import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.ui.PlacesSearch
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.ui.categoryLabel
+import es.penlopjo.kovenav.ui.distanceLabel
+import es.penlopjo.kovenav.ui.theme.ChipGrayDark
+import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
+import es.penlopjo.kovenav.ui.theme.GoogleGreen
+import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
+import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
+import es.penlopjo.kovenav.ui.theme.PillDark
+import es.penlopjo.kovenav.ui.theme.PillLight
+import es.penlopjo.kovenav.ui.theme.SubtleDark
+import es.penlopjo.kovenav.ui.theme.SubtleLight
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * The **ring of the remote** on the panel window: the key registration of the chips
+ * (the same keys the phone controls carry, see [RemoteUiFocus]), the page windows of the
+ * paginated lists, and the red ring painted on the overlay canvas after layout.
+ *
+ * Split from [TftPanelOverlay]: the overlay calls [ringSpec] when it builds a control,
+ * [pageStart]/[sectionViewport] when it draws a paginated section, [syncRing] after its
+ * own layout pass, and [paintRing] on its own canvas. The `onLayout`/`dispatchDraw`
+ * overrides stay in the overlay (they are view-tree overrides), and the page-turn
+ * callback ([rerender]) rebuilds the cards when ▲▼◀▶ moves a window.
+ */
+internal class PanelRing(
+    private val root: FrameLayout,
+    private val skin: PanelSkin,
+    private val topStrip: Int,
+    private val bottomStrip: Int,
+    private val rerender: () -> Unit,
+) {
+    // ---------------------------------------------------------- the ring of the remote
+    //
+    // The panel is a **screen of the ring**, not a picture of the phone: `RemoteUiScreen("tft")`
+    // (see `TftRemoteUi.kt`) names this window [RemoteUiFocus.OWNER_TFT], and every control the
+    // panel draws registers itself with the key the phone control of the same word carries, so
+    // the ring the rider sees on the phone **is** the ring the rider sees on the bike screen
+    // (one key, two screens, see [RemoteUiFocus]), and when the phone sleeps the panel is the
+    // screen the ring walks and `●` fires.
+    //
+    // The keys are filled on every render (the chips are rebuilt, so a chip that is not drawn
+    // is not in the ring), the bounds are the rects of the view tree **after layout**, and the
+    // ring is painted on this canvas: the panel window is a plain view tree, so the ring is
+    // drawn by `dispatchDraw`, not by a Compose `Modifier.border`.
+
+    internal class RingSpec(val key: String, val label: String, val view: View, val action: () -> Unit)
+
+    /** The keys of the chips rebuilt on every render, and the keys of the tile column, which
+     *  is a static view tree repainted on every render. */
+    internal val ringDynamic = LinkedHashMap<String, RingSpec>()
+    internal val ringStatic = LinkedHashMap<String, RingSpec>()
+    /** The two maps merged, so `paintRing` does not build a map on every frame. */
+    internal val ringAll = LinkedHashMap<String, RingSpec>()
+    private val ringRegistered = HashSet<String>()
+
+    internal fun ringSpec(key: String, label: String, v: View, action: () -> Unit, static: Boolean = false) {
+        val spec = RingSpec(key, label, v, action)
+        if (static) ringStatic[key] = spec else ringDynamic[key] = spec
+    }
+
+    /** A glyph of a row that `●` can press on the panel (`＋`, `🏁`, `▲`, `▼`, `✕`). */
+    internal fun glyph(v: TextView, key: String, label: String, action: () -> Unit): TextView {
+        ringSpec(key, label, v, action)
+        return v
+    }
+
+    /** The position of a view in this overlay's coordinates: the chips live inside the cards
+     *  and the rows, so the ring rect is the view's rect **plus** the offsets of its parents
+     *  (minus their scroll). */
+    private fun rectInOverlay(v: View): Rect {
+        val r = Rect(v.left, v.top, v.right, v.bottom)
+        var p = v.parent
+        while (p is View && p !== root) {
+            r.offset(p.left - p.scrollX, p.top - p.scrollY)
+            p = p.parent
+        }
+        return r
+    }
+
+    /** Registers the keys of this render with their measured bounds, and takes out the keys of
+     *  the cards that closed. */
+    internal fun syncRing() {
+        // The tile column is static, the chips are rebuilt on every render, and a chip that is
+        // drawn twice in the same render (the `Alternativas` chip of the card head and of the
+        // routing row) keeps the **last** spec, exactly the rule `●` runs on the phone.
+        ringAll.clear()
+        ringAll.putAll(ringStatic)
+        ringAll.putAll(ringDynamic)
+        if (root.visibility != View.VISIBLE) {
+            // The panel is not on the bike screen: its controls leave the ring, so `●` cannot
+            // press a chip the rider cannot see, and `modo UI: no hay controles` is the honest
+            // answer of the log. The page windows of its lists go out with them.
+            ringRegistered.forEach { RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it) }
+            ringRegistered.clear()
+            sectionRegistered.forEach { RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it) }
+            sectionRegistered.clear()
+            return
+        }
+        ringRegistered.filter { k ->
+            val spec = ringAll[k]
+            spec == null || !spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE
+        }.forEach {
+            RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
+            ringRegistered.remove(it)
+        }
+        // The sections whose window is not drawn go out of the viewport list: a list that
+        // closed (a search with no results) cannot be scrolled, and the ring that was in it has
+        // no door.
+        sectionRegistered.filter { k ->
+            val s = sections[k]
+            s == null || !s.view.isAttachedToWindow || s.view.visibility != View.VISIBLE
+        }.forEach {
+            RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it)
+            sectionRegistered.remove(it)
+        }
+        ringAll.forEach { (key, spec) ->
+            if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return@forEach
+            val r = rectInOverlay(spec.view)
+            // A view that has not been measured has no ring. A key registered with a 0-size
+            // rect would let `●` press a chip the rider cannot see, and ▲▼◀▶ would measure a
+            // jump to a point that is not on the screen.
+            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            RemoteUiFocus.register(
+                RemoteUiFocus.Target(
+                    owner = RemoteUiFocus.OWNER_TFT,
+                    key = key,
+                    label = spec.label,
+                    left = r.left.toFloat(),
+                    top = r.top.toFloat(),
+                    right = r.right.toFloat(),
+                    bottom = r.bottom.toFloat(),
+                    onActivate = spec.action,
+                ),
+            )
+            ringRegistered.add(key)
+        }
+        // The page windows, registered with their **measured** rect: the window of a section is
+        // the viewport the ring is in, and ▲▼◀▶ at its edge moves the page (see `scrollPage`).
+        // The rect is taken after layout, exactly like the rects of the chips.
+        sections.forEach { (key, s) ->
+            if (!s.view.isAttachedToWindow || s.view.visibility != View.VISIBLE) return@forEach
+            val r = rectInOverlay(s.view)
+            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            RemoteUiFocus.registerViewport(
+                RemoteUiFocus.Viewport(
+                    owner = RemoteUiFocus.OWNER_TFT,
+                    key = s.key,
+                    label = s.label,
+                    left = r.left.toFloat(),
+                    top = r.top.toFloat(),
+                    right = r.right.toFloat(),
+                    bottom = r.bottom.toFloat(),
+                    onScroll = { dRow, dCol -> scrollPage(s, dRow, dCol) },
+                    pageLabel = {
+                        val lastPage = (s.total - 1) / s.perPage
+                        "pág ${((pages[s.key] ?: 0) + 1).coerceAtMost(lastPage + 1)} de ${lastPage + 1}"
+                    },
+                    keyAt = { fromKey, dRow, dCol ->
+                        // The window moves a whole page, and the rows shift by one at the ring's
+                        // screen position: the row that arrives there is the row the rider reads.
+                        RemoteUiFocus.keyUnderRing(s.rowsOf(), fromKey, if (s.vertical) dRow else dCol)
+                    },
+                )
+            )
+            sectionRegistered.add(key)
+        }
+        // The ring rects are the rects of this layout pass, and the ring is painted on this
+        // canvas: when a chip moves (the rows wrap), the ring must follow it on the next frame.
+        root.invalidate()
+    }
+    private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = GoogleRed.toArgb()
+        strokeWidth = skin.dpf(2.5f)
+    }
+    private val ringLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = GoogleRed.toArgb()
+        textSize = skin.sp(10f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    /**
+     * The ring on the screen of the bike.
+     *
+     * It is painted on the measured rect of the panel view that carries the ringed key, so the
+     * ring is drawn **on the two screens at the same time**: with the phone awake, the phone
+     * paints a border on its chip and the panel paints one on the chip of the same key, and the
+     * rider reads the ring on the bike screen while looking at the phone; with the phone asleep,
+     * the panel is the screen the ring walks and the screen `●` fires.
+     *
+     * The line at the top names the mode and **who fires `●`** (`la TFT` / `el móvil`): with
+     * the phone in the pocket, the toast of `●` long is invisible, so the switch is read on the
+     * bike screen. In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde rojo
+     * sobre un glyph dice que el anillo vive cuando no vive.
+     */
+    internal fun paintRing(canvas: Canvas) {
+        if (RemoteControlManager.mode.value != RemoteControlManager.Mode.UI) return
+        val key = RemoteUiFocus.focused.value ?: return
+        val spec = ringAll[key] ?: return
+        if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return
+        val r = Rect(rectInOverlay(spec.view))
+        r.inset(-skin.px(1.5f), -skin.px(1.5f))
+        canvas.drawRoundRect(
+            r.left.toFloat(),
+            r.top.toFloat(),
+            r.right.toFloat(),
+            r.bottom.toFloat(),
+            skin.dpf(10f),
+            skin.dpf(10f),
+            ringStroke,
+        )
+        // The word the rider reads, painted above the ring: the ringed control is named on the
+        // bike screen too, so `●` says what it is about to press.
+        val label = RemoteUiFocus.labelOf(key)
+        val w = ringLabel.measureText(label)
+        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(8f)).coerceAtLeast(skin.dpf(12f))
+        val y = (r.top - skin.dpf(4f)).coerceAtLeast(topStrip + skin.dpf(14f))
+        canvas.drawText(label, x, y, ringLabel)
+        // The page of the section the ring is in, painted under the ring: the panel window has
+        // **no scroll**, so the rider has to read that the list continues past the rows drawn,
+        // and that ▲▼ at the edge of the section brings them in. The phone prints its own window
+        // line (`RemoteUiScrollHint`), so the rider reads the same rule on both screens.
+        val ft = RemoteUiFocus.focusedTarget()
+        val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
+        if (!page.isNullOrEmpty()) {
+            val pw = ringLabel.measureText(page)
+            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(12f)).coerceAtMost(root.width - pw - skin.dpf(12f))
+            val py = (r.bottom + skin.dpf(13f)).coerceAtMost(root.height - bottomStrip - skin.dpf(3f))
+            canvas.drawText(page, pxx, py, ringLabel)
+        }
+        // The mode line: the toast the rider can see with the phone in the pocket.
+        val owner = RemoteUiFocus.activeOwner.value
+        canvas.drawText(
+            "modo UI · ● en ${if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil"}",
+            skin.dpf(12f),
+            topStrip + skin.dpf(12f),
+            ringLabel,
+        )
+    }
+
+    /** A paginated section drawn on this render: the container that gives the measured rect, and
+     *  the window math. Registered as a viewport in [syncRing], after layout. */
+    internal class SectionSpec(
+        val key: String,
+        val label: String,
+        val view: View,
+        val total: Int,
+        val perPage: Int,
+        val vertical: Boolean,
+        val rowsOf: () -> List<List<String>>,
+    )
+
+    /** The page of every paginated section, and the sections drawn on this render. */
+    internal val pages = HashMap<String, Int>()
+    internal val sections = LinkedHashMap<String, SectionSpec>()
+    private val sectionRegistered = HashSet<String>()
+
+    /** The first row of the page window, clamped to the last page: a list that got shorter (a
+     *  search with fewer results) cannot leave the window pointing at rows that do not exist. */
+    internal fun pageStart(key: String, total: Int, perPage: Int): Int {
+        val lastPage = maxOf(0, (total - 1) / perPage)
+        val page = (pages[key] ?: 0).coerceIn(0, lastPage)
+        pages[key] = page
+        return page * perPage
+    }
+
+    /** Registers the page window of a section. A section that fits in its window has no rows
+     *  outside, so it registers nothing: the log line at its edge is then the honest `no hay
+     *  nada más en esa dirección` and not a silent press. */
+    internal fun sectionViewport(
+        key: String,
+        label: String,
+        v: View,
+        total: Int,
+        perPage: Int,
+        vertical: Boolean,
+        rowsOf: () -> List<List<String>>,
+    ) {
+        if (total <= perPage) {
+            sections.remove(key)
+            return
+        }
+        sections[key] = SectionSpec(key, label, v, total, perPage, vertical, rowsOf)
+    }
+
+    /** Moves the page window of a section one page in the pressed direction. The ring stays on
+     *  its key (see [RemoteUiFocus.keyUnderRing]): the rows shift by one, so the row that arrives
+     *  at the ring's screen position is the row the rider wants to read. */
+    private fun scrollPage(s: SectionSpec, dRow: Int, dCol: Int): Boolean {
+        val d = if (s.vertical) dRow else dCol
+        if (d == 0) return false
+        val lastPage = (s.total - 1) / s.perPage
+        val next = (pages[s.key] ?: 0) + d
+        if (next < 0 || next > lastPage) return false
+        pages[s.key] = next
+        rerender()
+        return true
+    }
+
+    /** The chips rebuilt on this render and the sections drawn on it: their keys and
+     *  page windows go out of the ring until the next [syncRing]. */
+    internal fun clearDynamic() {
+        ringDynamic.clear()
+        sections.clear()
+    }
+
+    /** The keys are registered **after layout**; the overlay asks for the post at the end
+     *  of every render. */
+    internal fun postSync() {
+        root.post { syncRing() }
+    }
+}

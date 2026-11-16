@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * The phone screen is namespaced by `RemoteUiScreen("main")` and `RemoteUiScreen("map")`
  * (the Compose wrapper in `ui/RemoteUiCompose.kt`), and the ring the remote moves is drawn on
  * the control those compositions register. The panel window is a plain view tree, so its
- * controls register from the view tree itself (see [TftPanelOverlay.syncRing]) under
+ * controls register from the view tree itself (see [PanelRing.syncRing]) under
  * [RemoteUiFocus.OWNER_TFT], with the key each phone control carries.
  *
  * This is the door that changes **who commands**:
