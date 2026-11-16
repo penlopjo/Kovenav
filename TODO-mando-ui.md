@@ -57,6 +57,25 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
         cadenas medidas, las dos copias de la sección de alternativas son dos claves, y
         `Seguir ruta` **no** es una clave.
       commit: `test: la paridad de claves del anillo móvil ↔ TFT se comprueba en la JVM y en ring-keys.ps1`
+- [~] **La regla del locale en las claves que se escriben y se vuelven a leer**: un id que se guarda
+      y se parsea después (el `coord:lat,lng` del centro del mapa, la polilínea que se manda a
+      Overpass) no puede seguir el locale del teléfono. En un móvil español
+      `"%.5f".format(-1.5)` escribe `-1,50000`, y `coordPin()` parte el id por `,` → da 4 trozos →
+      `null`: la parada del centro pierde sus coordenadas al exportar el GPX y al guiar, y la
+      inserción por kilómetro se queda sin punto donde insertarla.
+      **Hecho en código** (`core/MapCentre.kt`, dentro del trabajo de P3 que aún no está
+      comprometido): la clave se escribe con `Locale.US`, y
+      `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre` fija la cadena
+      `coord:40.00000,-1.50000` (el `secondary` se deja local, que es la palabra que el jinete lee, no
+      la clave). El commit sale con el de P3.
+- [ ] **`RadarStore.geom()` sigue el locale del móvil** (`core/RadarStore.kt:283`): la polilínea del
+      censo se manda a Overpass con `"%.5f,%.5f".format(...)`, y en un móvil español sale con comas,
+      que Overpass no lee → el censo de radares no se refresca nunca en el móvil del rider, y el aviso
+      de radares queda muerto sin que el log lo diga. Arreglo: `Locale.US` en `geom`, y la función
+      `internal` para fijarla en un test JVM. El formato TSV del censo **no** está afectado (`toTsv`
+      escribe con interpolación y `parseTsv` parte por tabs, y `RadarCorridorTest` lo prueba), y el GPX
+      exportado tampoco (`RouteStore.kt:164, 171` usa interpolación). Lectura de campo: `Actualizar
+      censo` en el móvil con locale español, y el conteo de radares ha de cambiar.
 
 ## P1 — Nada se desplaza con el mando (el hueco gordo) `[hardware]`
 
@@ -228,6 +247,16 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
 
 ## P3 — El mapa de la moto no es un control `[hardware]`
 
+- [~] **El código de P3 está en el árbol de trabajo, sin comprometer** (la sesión que lo escribió dejó
+      el commit sin hacer, y `MapCentreTest` estaba en rojo por el locale de arriba):
+      `core/MapCentre.kt` y `app/src/test/.../MapCentreTest.kt` (nuevas), las dos claves `＋` / `✥` en
+      `RemoteUiKeys`, `KoveState.panMode`, `RemoteControlManager` (el modo paneo, y `●` en paneo =
+      añadir el centro), `HandlebarKeyManager` (▲▼◀▶ mueven la cámara, el log nombra el paso),
+      `CameraMirror.pan`, `TftUiOps.addCentre` / `TftUiOps.pan`, los dos tiles en `PhoneMapScreen` y en
+      `renderTiles` de la TFT. `test` en verde (89 tests) y `ring-keys.ps1` en verde.
+      Falta: el commit en español, y la lectura en la Kove real (el tile pintado en la columna de la
+      moto, el paso de ~150 m cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el
+      paneo ha de dejar fuera: el centro paneado bajo el salpicadero no se ve).
 - [ ] Añadir un punto en el mapa es **sólo long-press táctil**
       (`MapPreviewActivity.kt:863`), no hay `setOnMapClickListener`: con guantes no hay
       puerta.
@@ -329,6 +358,10 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       anillo que no se queda en la clave que salió de la ventana, la fila de la TFT bajo el
       salpicadero (`topStrip`/`bottomStrip`) y los clips anidados de una sección dentro de otra.
       commit: `mando QXS-001: el anillo sólo registra el rect visible (P2)`
+- [ ] **Las líneas `commit:` de P0 y de P1 llevan hashes que no están en el historial**
+      (`6345808`, `c17395b`, `13168d0`): el protocolo de arriba dice que la línea `commit:` lleva el
+      **mensaje** y que el hash se lee con `git log --oneline`, así que los hashes escritos en la lista
+      son un error de sesiones anteriores. Las entradas de P0 y P1 se limpian dejando el mensaje.
 - [ ] `.\gradlew.bat installDebug` + sesión de campo: pegar en el commit las líneas
       `mando:` (modo UI, foco, accionada) y `TFT:` del log, porque el anillo se lee en la
       pantalla de la moto, no en el emulador.
