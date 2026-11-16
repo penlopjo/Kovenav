@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -15,16 +16,21 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.GoogleMap
+import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
+import es.penlopjo.kovenav.kove.HandlebarKey
+import es.penlopjo.kovenav.kove.HandlebarKeyManager
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
@@ -68,12 +74,19 @@ import kotlinx.coroutines.launch
  * ≈360 dp wide, so the same cards read in the same type size, just a little wider for the
  * bike screen.
  *
- * It is **read-only**: the TFT has no touch, so the taps, the keyboard and the typing live
- * on the phone (the window is `FLAG_NOT_TOUCHABLE`, see [TftWindow]). This panel draws the
- * **same state** the phone draws, from the same Flows, so what the rider does on the phone
- * shows on the screen of the bike as it happens: the pill, the quick chips, the
- * autocomplete rows, the route card with its routing chips and POI/radar sections, the
- * radar card, the progress bar and the layers panel.
+ * It is **read-only for touch**: the TFT has no touch, so the taps, the keyboard and the
+ * typing live on the phone (the window is `FLAG_NOT_TOUCHABLE`, see [TftWindow]). This panel
+ * draws the **same state** the phone draws, from the same Flows, so what the rider does on the
+ * phone shows on the screen of the bike as it happens: the pill, the quick chips, the
+ * autocomplete rows, the route card with its routing chips and POI/radar sections, the radar
+ * card, the progress bar and the layers panel.
+ *
+ * It is **not** read-only for the remote. The panel registers its controls as
+ * [RemoteUiFocus.OWNER_TFT] (see `RemoteUiScreen("tft")` in `TftRemoteUi.kt`) with the key the
+ * phone control of the same word carries, so the ring is drawn on the bike screen as well, and
+ * `●` can press a chip here when the phone sleeps. The presses are the state writes of
+ * [TftUiOps], and the two presses that need an Activity (`🎤` and `★`) are not drawn on the
+ * panel, because there is no door for them with the phone asleep.
  *
  * The Kove HUD paints its own strips over the video (the turn arrow occupies
  * `TFT_HEIGHT / 8` = 128 px at the top, the bike data `TFT_HEIGHT / 4` = 256 px at the
@@ -210,16 +223,198 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     }
 
     /** `MapChip` of the phone: `GoogleBlueSoft` + blue bold when ticked, the chip outline
-     *  always, so a chip that is **off** reads as a chip on a white card. */
-    private fun chip(label: String, selected: Boolean, p: Pal, night: Boolean, radiusDp: Float = 18f) =
-        TextView(context).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.create(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            setTextColor(if (selected) p.blue else if (night) p.ink else ChipGrayDark.toArgb())
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(radiusDp, if (selected) p.blueSoft else p.fill, 1f, p.border)
+     *  always, so a chip that is **off** reads as a chip on a white card.
+     *
+     * [key] is the ring key, the **same word** the phone chip of the same control carries (the
+     *  phone tiles ring by glyph, so `Tráfico` carries the key `🚗`), and [action] is the press
+     *  `●` runs **on the panel**, the screen the ring fires when the phone sleeps. A chip drawn
+     *  with no action is not in the ring: the panel has no touch, so a word that cannot be
+     *  pressed with `●` is drawn to be read, not to be rung. */
+    private fun chip(
+        label: String,
+        selected: Boolean,
+        p: Pal,
+        night: Boolean,
+        radiusDp: Float = 18f,
+        key: String = label,
+        action: (() -> Unit)? = null,
+    ) = TextView(context).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.create(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        setTextColor(if (selected) p.blue else if (night) p.ink else ChipGrayDark.toArgb())
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = rounded(radiusDp, if (selected) p.blueSoft else p.fill, 1f, p.border)
+        if (action != null) ringSpec(key, label, this, action)
+    }
+
+    // ---------------------------------------------------------- the ring of the remote
+    //
+    // The panel is a **screen of the ring**, not a picture of the phone: `RemoteUiScreen("tft")`
+    // (see `TftRemoteUi.kt`) names this window [RemoteUiFocus.OWNER_TFT], and every control the
+    // panel draws registers itself with the key the phone control of the same word carries, so
+    // the ring the rider sees on the phone **is** the ring the rider sees on the bike screen
+    // (one key, two screens, see [RemoteUiFocus]), and when the phone sleeps the panel is the
+    // screen the ring walks and `●` fires.
+    //
+    // The keys are filled on every render (the chips are rebuilt, so a chip that is not drawn
+    // is not in the ring), the bounds are the rects of the view tree **after layout**, and the
+    // ring is painted on this canvas: the panel window is a plain view tree, so the ring is
+    // drawn by `dispatchDraw`, not by a Compose `Modifier.border`.
+
+    private class RingSpec(val key: String, val label: String, val view: View, val action: () -> Unit)
+
+    /** The keys of the chips rebuilt on every render, and the keys of the tile column, which
+     *  is a static view tree repainted on every render. */
+    private val ringDynamic = LinkedHashMap<String, RingSpec>()
+    private val ringStatic = LinkedHashMap<String, RingSpec>()
+    /** The two maps merged, so `paintRing` does not build a map on every frame. */
+    private val ringAll = LinkedHashMap<String, RingSpec>()
+    private val ringRegistered = HashSet<String>()
+
+    private fun ringSpec(key: String, label: String, v: View, action: () -> Unit, static: Boolean = false) {
+        val spec = RingSpec(key, label, v, action)
+        if (static) ringStatic[key] = spec else ringDynamic[key] = spec
+    }
+
+    /** A glyph of a row that `●` can press on the panel (`＋`, `🏁`, `▲`, `▼`, `✕`). */
+    private fun glyph(v: TextView, key: String, label: String, action: () -> Unit): TextView {
+        ringSpec(key, label, v, action)
+        return v
+    }
+
+    /** The position of a view in this overlay's coordinates: the chips live inside the cards
+     *  and the rows, so the ring rect is the view's rect **plus** the offsets of its parents
+     *  (minus their scroll). */
+    private fun rectInOverlay(v: View): Rect {
+        val r = Rect(v.left, v.top, v.right, v.bottom)
+        var p = v.parent
+        while (p is View && p !== this) {
+            r.offset(p.left - p.scrollX, p.top - p.scrollY)
+            p = p.parent
         }
+        return r
+    }
+
+    /** Registers the keys of this render with their measured bounds, and takes out the keys of
+     *  the cards that closed. */
+    private fun syncRing() {
+        // The tile column is static, the chips are rebuilt on every render, and a chip that is
+        // drawn twice in the same render (the `Alternativas` chip of the card head and of the
+        // routing row) keeps the **last** spec, exactly the rule `●` runs on the phone.
+        ringAll.clear()
+        ringAll.putAll(ringStatic)
+        ringAll.putAll(ringDynamic)
+        if (visibility != VISIBLE) {
+            // The panel is not on the bike screen: its controls leave the ring, so `●` cannot
+            // press a chip the rider cannot see, and `modo UI: no hay controles` is the honest
+            // answer of the log.
+            ringRegistered.forEach { RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it) }
+            ringRegistered.clear()
+            return
+        }
+        ringRegistered.filter { k ->
+            val spec = ringAll[k]
+            spec == null || !spec.view.isAttachedToWindow || spec.view.visibility != VISIBLE
+        }.forEach {
+            RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
+            ringRegistered.remove(it)
+        }
+        ringAll.forEach { (key, spec) ->
+            if (!spec.view.isAttachedToWindow || spec.view.visibility != VISIBLE) return@forEach
+            val r = rectInOverlay(spec.view)
+            // A view that has not been measured has no ring. A key registered with a 0-size
+            // rect would let `●` press a chip the rider cannot see, and ▲▼◀▶ would measure a
+            // jump to a point that is not on the screen.
+            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            RemoteUiFocus.register(
+                RemoteUiFocus.Target(
+                    owner = RemoteUiFocus.OWNER_TFT,
+                    key = key,
+                    label = spec.label,
+                    left = r.left.toFloat(),
+                    top = r.top.toFloat(),
+                    right = r.right.toFloat(),
+                    bottom = r.bottom.toFloat(),
+                    onActivate = spec.action,
+                ),
+            )
+            ringRegistered.add(key)
+        }
+        // The ring rects are the rects of this layout pass, and the ring is painted on this
+        // canvas: when a chip moves (the rows wrap), the ring must follow it on the next frame.
+        invalidate()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // The ring rect is the **measured** rect: the chips wrap and the rows are measured on
+        // every render, so the registration runs after layout, not at render time.
+        syncRing()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        paintRing(canvas)
+    }
+
+    private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = GoogleRed.toArgb()
+        strokeWidth = dpf(2.5f)
+    }
+    private val ringLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = GoogleRed.toArgb()
+        textSize = sp(10f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    /**
+     * The ring on the screen of the bike.
+     *
+     * It is painted on the measured rect of the panel view that carries the ringed key, so the
+     * ring is drawn **on the two screens at the same time**: with the phone awake, the phone
+     * paints a border on its chip and the panel paints one on the chip of the same key, and the
+     * rider reads the ring on the bike screen while looking at the phone; with the phone asleep,
+     * the panel is the screen the ring walks and the screen `●` fires.
+     *
+     * The line at the top names the mode and **who fires `●`** (`la TFT` / `el móvil`): with
+     * the phone in the pocket, the toast of `●` long is invisible, so the switch is read on the
+     * bike screen. In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde rojo
+     * sobre un glyph dice que el anillo vive cuando no vive.
+     */
+    private fun paintRing(canvas: Canvas) {
+        if (RemoteControlManager.mode.value != RemoteControlManager.Mode.UI) return
+        val key = RemoteUiFocus.focused.value ?: return
+        val spec = ringAll[key] ?: return
+        if (!spec.view.isAttachedToWindow || spec.view.visibility != VISIBLE) return
+        val r = Rect(rectInOverlay(spec.view))
+        r.inset(-px(1.5f), -px(1.5f))
+        canvas.drawRoundRect(
+            r.left.toFloat(),
+            r.top.toFloat(),
+            r.right.toFloat(),
+            r.bottom.toFloat(),
+            dpf(10f),
+            dpf(10f),
+            ringStroke,
+        )
+        // The word the rider reads, painted above the ring: the ringed control is named on the
+        // bike screen too, so `●` says what it is about to press.
+        val label = RemoteUiFocus.labelOf(key)
+        val w = ringLabel.measureText(label)
+        val x = r.left.toFloat().coerceAtMost(width - w - dpf(8f)).coerceAtLeast(dpf(12f))
+        val y = (r.top - dpf(4f)).coerceAtLeast(topStrip + dpf(14f))
+        canvas.drawText(label, x, y, ringLabel)
+        // The mode line: the toast the rider can see with the phone in the pocket.
+        val owner = RemoteUiFocus.activeOwner.value
+        canvas.drawText(
+            "modo UI · ● en ${if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil"}",
+            dpf(12f),
+            topStrip + dpf(12f),
+            ringLabel,
+        )
+    }
 
     /** Chips in rows that wrap: the phone scrolls them in a `LazyRow` with a thumb, the
      *  panel has no touch, so a row that is too long is continued on the line below. The
@@ -291,9 +486,17 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // The phone layout: pill, quick chips, results, and the route card hanging at the
     // bottom of the free space (the phone uses a weighted child, `fill = false`).
 
+    /** The width the tile column takes at the right edge, so the cards of the planning column
+     *  do not slide under it (the phone keeps its tile column outside the planning column). */
+    private val tilesW = dp(44) + dp(8)
+
+    /** The presses the ring runs on the panel: the state writes of [TftUiOps], in the same
+     *  keys the phone writes, so the phone shows the same chip ticked when it wakes. */
+    private val ops = TftUiOps(context)
+
     private val planColumn = LinearLayout(context).apply {
         orientation = VERTICAL
-        setPadding(dp(12), 0, dp(12), 0)
+        setPadding(dp(12), 0, dp(12) + tilesW, 0)
     }
     private val planClip = Clip()
     private val chipsBox = LinearLayout(context).apply { orientation = VERTICAL }
@@ -332,6 +535,44 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ----------------------------------------------------- the layers panel (bottom)
     private val layersCard = Card(18f, 1f, 10)
+
+    // ------------------------------------------------------- the tile column of the ring
+    //
+    // The phone's right column (`N`, `◎`, `+`, `−`, `🗺`, `📍`, `■`) is drawn on the panel too,
+    // so the ring can reach the camera and the two panels with the phone asleep in the pocket:
+    // when the phone sleeps, the panel owns its own camera (see [CameraMirror]), and the phone
+    // adopts this framing when it wakes. The keys are the **glyphs** the phone tiles ring by.
+    private val tilesBox = LinearLayout(context).apply { orientation = VERTICAL }
+
+    /** `MapBtn` of the phone: the 44 dp square tile with the glyph, repainted on every render
+     *  by [renderTiles], registered with the key the phone tile carries. */
+    private fun tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
+        TextView(context).apply {
+            text = glyph
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale)
+            gravity = Gravity.CENTER
+            ringSpec(key, label, this, action, static = true)
+        }
+
+    /** The tiles are a static view tree, so they are **repainted** on every render: the
+     *  day/night palette, the Google blue of `🗺`/`📍` when the panel is open, the Google red of
+     *  `■`, which lives only while guiding (the same rule the phone column has). */
+    private fun renderTiles(p: Pal, night: Boolean) {
+        tilesBox.visibility = if (KoveState.tftUiMirror.value) VISIBLE else GONE
+        if (tilesBox.visibility != VISIBLE) return
+        for (i in 0 until tilesBox.childCount) {
+            val v = tilesBox.getChildAt(i) as? TextView ?: continue
+            val g = v.text.toString()
+            val sel = when (g) {
+                "🗺" -> KoveState.layersOpen.value
+                "📍" -> KoveState.poisOpen.value
+                else -> false
+            }
+            v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
+            v.background = rounded(12f, p.fill, 1f, p.border)
+            v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
+        }
+    }
 
     init {
         // Field diagnosis: the card sizes depend on the density of the panel, so the log
@@ -390,6 +631,36 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             marginEnd = dp(12)
             bottomMargin = bottomStrip + dp(12)
         })
+        // The tile column, at the right edge under the top strip: the phone's column, so the
+        // ring reaches the camera and the two panels with the phone asleep in the pocket. The
+        // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
+        // the ring on the panel tile are one ring.
+        listOf(
+            tile("N", "N", "Norte (subir la cámara al norte)") { ops.north() },
+            tile("◎", "◎", "Centrar en el rider") { ops.center() },
+            tile("+", "+", "Zoom más") { ops.zoomIn() },
+            tile("−", "−", "Zoom menos") { ops.zoomOut() },
+            tile("🗺", "🗺", "Panel de capas") { ops.layers() },
+            tile("📍", "📍", "Chips de paradas") { ops.pois() },
+            tile("■", "■", "Parar la guía") { ops.stopNav() },
+        ).forEach { t ->
+            val lp = lin(dp(44), dp(44))
+            if (tilesBox.childCount > 0) lp.topMargin = dp(8)
+            tilesBox.addView(t, lp)
+        }
+        addView(
+            tilesBox,
+            fl(tilesW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
+                topMargin = topStrip + dp(12)
+                marginEnd = dp(12)
+            },
+        )
+        // The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row,
+        // because a rider with gloves cannot type on the bike screen. Its `✕` clears the query.
+        // The two keys are static (the views of the pill live the whole session), and `✕` goes
+        // out of the ring when the pill is empty, because its view is GONE.
+        ringSpec("pill", "Buscar lugar", pill, { ops.openChips() }, static = true)
+        ringSpec("pill-clear", "Borrar búsqueda", pillClear, { ops.clearQuery() }, static = true)
     }
 
     /** The progress bar the app draws, in the view tree: the same geometry
@@ -463,13 +734,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         visibility = if (KoveState.tftUiMirror.value) VISIBLE else GONE
         if (visibility != VISIBLE) {
             lastLists = ""
+            // The panel is not on the bike screen: its keys go out of the ring, so `●` cannot
+            // press a chip that is not drawn.
+            post { syncRing() }
             return
         }
+        // The chips are rebuilt on every render, so the keys of the ring are rebuilt with
+        // them: a chip that is not drawn is not in the ring. The tile column is static.
+        ringDynamic.clear()
 
         val night = KoveState.nightMode.value
         val p = pal(night)
         val nav = KoveState.navRunning.value
-        val availW = if (width > 0) width - dp(24) else resources.displayMetrics.widthPixels - dp(24)
+        // The tile column lives at the right edge, so the cards of the planning column and of
+        // the layers panel wrap **before** it, not under it.
+        val availW =
+            if (width > 0) width - dp(24) - tilesW else resources.displayMetrics.widthPixels - dp(24) - tilesW
 
         val sig = listOf(
             night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value,
@@ -501,6 +781,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRouteCard(p, night, availW)
             renderRadar(p)
             renderLayers(p, night, availW)
+            renderTiles(p, night)
+            // The ring rects are the rects measured on **this** layout pass: the chips wrap and
+            // the rows are measured after they are added, so the keys are registered after
+            // layout, not while the views are being built.
+            post { syncRing() }
         }
         renderBar(p)
     }
@@ -529,10 +814,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         if (chipsBox.visibility != VISIBLE) return
         chipsBox.removeAllViews()
         val active = KoveState.searchChipQuery.value
-        val chips = PlacesSearch.QUICK_CHIPS.map { (label, q) -> chip(label, active == q, p, night) }
-        // The `✕` of the row is the door that closes the POI UI on the phone; here it is
-        // drawn as the last chip of the row, so the panel shows the same row the phone has.
-        chipFlow(chipsBox, chips + listOf(chip("✕", false, p, night)), availW, maxRows = 2)
+        // A chip is a **switch**, and the ring presses it: the row is the door of the search
+        // with gloves (the rider cannot type on the bike screen), so the chip is rung and
+        // `●` runs the `SearchNearby` of that category on the shared position.
+        val chips = PlacesSearch.QUICK_CHIPS.map {
+            (label, q) ->
+            chip(label, active == q, p, night, key = label, action = { ops.chip(label, q) })
+        }
+        // The `✕` of the row is the door that closes the POI UI: on the panel it closes the
+        // same state the phone closes (one switch, two screens).
+        chipFlow(
+            chipsBox,
+            chips + listOf(chip("✕", false, p, night, key = "✕", action = { ops.closePois() })),
+            availW,
+            maxRows = 2,
+        )
     }
 
     // ------------------------------------------------------ the autocomplete rows
@@ -546,6 +842,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         resultsBox.removeAllViews()
         results.take(4).forEachIndexed { i, r ->
             val row = rowCard(p, 14f, 12, 10, if (i > 0) 6 else 0)
+            // The row is a control of the ring: `▲▼` walk the autocomplete list (only the rows
+            // drawn in the strip are in the list), and `●` runs the press the row would get
+            // with a thumb. The key is the place id, so the row keeps its ring when the list
+            // is re-ordered by a new search.
+            ringSpec("res::${r.placeId}", r.primary, row, { ops.addStop(r) })
             // The place photo square Google Maps puts at the left of every row. The
             // photo itself is a billable `FetchPhoto` asked for on an explicit press on
             // the phone, so the panel draws the placeholder square it shows before.
@@ -578,19 +879,32 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             }
             row.addView(col, lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             // The two route actions the phone row carries when a route is active: `＋` drops
-            // the place **in the route** at its km, `🏁` makes it the destination. The panel
-            // window is **not touchable**, so the glyphs are drawn to be read and the press
-            // is made on the phone.
+            // the place **in the route** at its km, `🏁` makes it the destination. The two
+            // presses live on the panel too: with the phone asleep, `●` runs them through
+            // [TftUiOps], which writes the same route the phone card writes.
             if (KoveRuntime.route.value.isNotEmpty()) {
-                val plus = tv("＋", 15f, p.blue, bold = true)
+                val plus = glyph(
+                    tv("＋", 15f, p.blue, bold = true),
+                    "res+::${r.placeId}",
+                    "＋ ${r.primary}",
+                    { ops.addStop(r) },
+                )
                 val plusLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 plusLp.marginStart = dp(6)
                 row.addView(plus, plusLp)
-                val flag = tv("🏁", 14f, p.red)
+                val flag = glyph(
+                    tv("🏁", 14f, p.red),
+                    "res-flag::${r.placeId}",
+                    "🏁 ${r.primary}",
+                    { ops.setDestination(r) },
+                )
                 val flagLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 flagLp.marginStart = dp(6)
                 row.addView(flag, flagLp)
             }
+            // `★` (the place card, `FetchPlace`) is **not** rung on the panel: its map lives in
+            // the phone screen's state, so there is no door for it with the phone asleep, and a
+            // ring on a glyph that cannot be pressed is the lie the rider reads as a dead button.
             val star = tv("★", 14f, p.blue)
             val starLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             starLp.marginStart = dp(6)
@@ -600,7 +914,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
         if (KoveRuntime.route.value.isNotEmpty()) {
             resultsBox.addView(
-                tv("＋ lo pone en el km · 🏁 como destino · se pulsa en el móvil", 10f, p.soft),
+                tv("＋ lo pone en el km · 🏁 como destino · se pulsan con ● en la TFT", 10f, p.soft),
                 lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
             )
         }
@@ -620,14 +934,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         chipFlow(
             chipBox,
             listOf(
-                chip("Moto", KoveState.motoRouting.value, p, night),
-                chip("Sin autovías", KoveState.avoidHighways.value, p, night),
-                chip("Sin peajes", KoveState.avoidTolls.value, p, night),
-                // The SDK's own alternate-lines switch, the same chip the phone card has.
-                // The tick is the phone's: the panel window is **not touchable**, so the
-                // chip is drawn to be read (the rider sees which lines the map is asking
-                // for), and the press happens on the phone.
-                chip("Alternativas", KoveState.showAltRoutes.value, p, night),
+                // The three knobs of a motorbike, rung on the panel: the ring presses the chip
+                // and the guided route is recomputed with the new knobs, the same press the
+                // phone card has.
+                chip("Moto", KoveState.motoRouting.value, p, night, action = { ops.moto() }),
+                chip("Sin autovías", KoveState.avoidHighways.value, p, night, action = { ops.noHighways() }),
+                chip("Sin peajes", KoveState.avoidTolls.value, p, night, action = { ops.noTolls() }),
+                // The SDK's own alternate-lines switch: the key is the phone card's key, so the
+                // ring on the phone chip and the ring on the panel chip are one ring.
+                chip(
+                    "Alternativas",
+                    KoveState.showAltRoutes.value,
+                    p,
+                    night,
+                    key = "card/alt-knob",
+                    action = { ops.showAlt(!KoveState.showAltRoutes.value) },
+                ),
             ),
             availW - dp(24),
         )
@@ -642,19 +964,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // `Seguir ruta` + `Vaciar`: the action chip in Google blue, the second one in
         // plain blue letters (the phone's `Text` with no background).
         val actions = addRow(routeCard)
-        val go = chip("Seguir ruta", false, p, night, radiusDp = 16f).apply {
+        val go = chip("Seguir ruta", false, p, night, radiusDp = 16f, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = rounded(16f, p.blueSoft, 0f, 0)
             setTextColor(p.blue)
         }
         actions.addView(go, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val empty = tv("Vaciar", 13f, p.blue).apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        ringSpec("card-clear", "Vaciar ruta", empty, { ops.clearRoute() })
         val emptyLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         emptyLp.marginStart = dp(10)
         actions.addView(empty, emptyLp)
 
         // The waypoints in ride order, the last one as the destination (Google red, bold,
-        // `🏁`), with the reorder/cancel glyphs the phone row draws.
+        // `🏁`), with the reorder/cancel glyphs the phone row draws. The three glyphs are rung
+        // with the place id, so the ring keeps its row when the order changes.
         route.take(6).forEachIndexed { i, pt ->
             val last = i == route.lastIndex
             val row = addRow(routeCard)
@@ -662,15 +986,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 tv((if (last) "🏁 " else "· ") + pt.primary, 13f, if (last) p.red else p.ink, bold = last),
                 lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            if (i > 0) row.addView(tv("▲", 13f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
-            if (i < route.lastIndex) row.addView(tv("▼", 13f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
-            row.addView(tv("✕", 14f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+            if (i > 0) {
+                val up = glyph(tv("▲", 13f, p.blue), "way-up::${pt.placeId}", "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
+                row.addView(up, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
+            }
+            if (i < route.lastIndex) {
+                val down = glyph(tv("▼", 13f, p.blue), "way-down::${pt.placeId}", "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
+                row.addView(down, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
+            }
+            val del = glyph(tv("✕", 14f, p.blue), "way-del::${pt.placeId}", "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
+            row.addView(del, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
         }
 
-        // The alternatives of the route, **read-only** on the panel: the window has no
-        // touch, so `Calcular` and pressing a row are presses the rider makes on the
-        // phone. The `✓` is the route the chips are on, and the caption says where the
-        // press lives, so a list on the bike screen is not read as a dead button.
+        // The alternatives of the route: `Calcular` and pressing a row are ring presses here
+        // too, with the phone's keys (`card/calc`, `card/var::<flags>`), so the ring the rider
+        // has on the phone card is the ring the rider has on the bike card. The `✓` is the
+        // route the chips are on.
         val variants = KoveState.routeVariants.value
         val activeKey = RoutingFlags(
             KoveState.motoRouting.value,
@@ -683,13 +1014,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         varHead.addView(
-            chip("Alternativas", KoveState.showAltRoutes.value, p, night),
+            chip(
+                "Alternativas",
+                KoveState.showAltRoutes.value,
+                p,
+                night,
+                key = "card/alt",
+                action = { ops.showAlt(!KoveState.showAltRoutes.value) },
+            ),
             lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
-        varHead.addView(
-            tv("Calcular", 12f, p.blue),
-            lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) },
-        )
+        val calc = tv("Calcular", 12f, p.blue)
+        ringSpec("card/calc", "Calcular rutas", calc, { ops.calcVariants() })
+        val calcLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        calcLp.marginStart = dp(10)
+        varHead.addView(calc, calcLp)
         if (KoveState.variantsBusy.value) {
             routeCard.addView(
                 tv("pidiendo rutas al SDK…", 10f, p.soft),
@@ -699,6 +1038,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         variants.take(4).forEach { v ->
             val active = v.flags.key == activeKey
             val row = addRow(routeCard)
+            // The row is the press: `●` moves the chips to that route and re-computes the
+            // guided route, the same press the phone row has.
+            ringSpec(
+                "card/var::${v.flags.key}",
+                if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}" else v.status,
+                row,
+                { ops.pickVariant(v) },
+            )
             row.addView(
                 // A route the SDK refused is named by its status, not as 0 km.
                 tv(
@@ -720,7 +1067,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
         if (variants.isNotEmpty()) {
             routeCard.addView(
-                tv("Calcular y elegir se pulsan en el móvil", 10f, p.soft),
+                tv("Calcular y elegir se pulsan con ●", 10f, p.soft),
                 lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
             )
         }
@@ -732,7 +1079,25 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             val cats = KoveRuntime.roadPoiCats.value
             val catBox = LinearLayout(context).apply { orientation = VERTICAL }
             routeCard.addView(catBox, lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            chipFlow(catBox, RoadPois.CATS.map { chip(it.label, cats.contains(it.key), p, night) }, availW - dp(24), maxRows = 2)
+            chipFlow(
+                catBox,
+                RoadPois.CATS.map {
+                    // The key is the phone chip's key: the phone card writes `Radar (lista)`
+                    // for the census category, and the panel keeps the short label (the panel
+                    // rows drop the chips that do not fit, so a longer word can make
+                    // `Parking`/`Radar` vanish).
+                    chip(
+                        it.label,
+                        cats.contains(it.key),
+                        p,
+                        night,
+                        key = if (it.key == "radar") "Radar (lista)" else it.label,
+                        action = { ops.poiCat(it.key) },
+                    )
+                },
+                availW - dp(24),
+                maxRows = 2,
+            )
             KoveRuntime.roadPois.value.take(4).forEach { poi ->
                 val row = addRow(routeCard)
                 row.addView(
@@ -743,7 +1108,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                     ),
                     lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
-                row.addView(tv("＋", 14f, p.blue), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+                val plus = glyph(tv("＋", 14f, p.blue), "poi::${poi.placeId}", "＋ ${poi.name}", { ops.addPoi(poi) })
+                row.addView(plus, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
             }
 
             // The radars of the corridor: the OSM census, read-only, with the `mira ✔` /
@@ -754,7 +1120,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 tv("Radares del camino (${radars.size})", 11f, p.soft),
                 lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            radarHead.addView(chip("Avisos", KoveState.radarWatchOn.value, p, night), lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            radarHead.addView(
+                // The key is the phone card's key (`card/avisos`), so the ring the rider has on
+                // the phone card is the ring the rider has on the bike card.
+                chip("Avisos", KoveState.radarWatchOn.value, p, night, key = "card/avisos", action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+                lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
             // The caption that tells the two radar words apart on the phone, drawn on the
             // panel too: `Radar (lista)` in the category chips is the census list, `Avisos`
             // is the 1 Hz watch (tarjeta a 1 km, voz a 500 m, vibración a 200 m).
@@ -777,7 +1148,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
 
         routeCard.addView(
-            tv("Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta", 11f, p.soft),
+            tv("● acciona el anillo · Ver ruta encuadra la ruta en la TFT", 11f, p.soft),
             lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
         )
     }
@@ -841,19 +1212,33 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         chipFlow(
             box,
             listOf(
-                chip("Mapa", KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, night),
-                chip("Relieve", KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, night),
-                chip("Foto", KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, night),
-                chip("Tráfico", KoveState.trafficEnabled.value, p, night),
-                chip("Voz", KoveState.voiceGuidance.value, p, night),
-                chip("Noche", night, p, night),
-                chip("Radares avisos", KoveState.radarWatchOn.value, p, night),
-                chip("Espejo", KoveState.mirrorOn.value, p, night),
-                chip("UI en TFT", KoveState.tftUiMirror.value, p, night),
+                // Every chip is a control of the ring, with the key the phone control carries
+                // (the phone's four switches are 44 dp glyph tiles, so `Tráfico` carries the
+                // key `🚗`, `Voz` the key `🔊`, `Noche` `🌙` and the radar watch `📷`), and the
+                // press is the state write of [TftUiOps] with the phone's prefs key, so the
+                // phone shows the same chip ticked when it wakes.
+                chip("Mapa", KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
+                chip("Relieve", KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
+                chip("Foto", KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
+                chip("Tráfico", KoveState.trafficEnabled.value, p, night, key = "🚗", action = { ops.traffic(!KoveState.trafficEnabled.value) }),
+                chip("Voz", KoveState.voiceGuidance.value, p, night, key = "🔊", action = { ops.voice(!KoveState.voiceGuidance.value) }),
+                chip("Noche", night, p, night, key = "🌙", action = { ops.night(!night) }),
+                chip("Radares avisos", KoveState.radarWatchOn.value, p, night, key = "📷", action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+                chip("Espejo", KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
+                chip("UI en TFT", KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
             ),
             availW - dp(20),
             maxRows = 4,
         )
+        // `Ver ruta` frames the route on the **panel** map: the phone card is planning-only, so
+        // the chip is drawn here when the rider is planning, and `●` frames the panel camera
+        // (the phone frames its own map when it is awake).
+        if (!KoveState.navRunning.value) {
+            box.addView(
+                chip("Ver ruta", false, p, night, action = { ops.overview() }),
+                lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
+            )
+        }
         // Which screen drives the camera, and the state of the radar census: the two lines
         // the phone panel prints under its chips.
         box.addView(tv(CameraMirror.ownerLine(), 10f, p.soft), lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -862,6 +1247,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = rounded(14f, p.blueSoft, 0f, 0)
         }
+        ringSpec("panel/census", "Actualizar censo", update, { ops.updateCensus() })
         box.addView(update, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
     }
 
@@ -896,5 +1282,17 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveState.avoidTolls.collect { renderAll() } }
         scope.launch { KoveState.voiceGuidance.collect { renderAll() } }
         scope.launch { KoveState.mirrorOn.collect { renderAll() } }
+        // The alternatives and the SDK's own switch: the probe sweep answers row by row, and
+        // `Calcular` pressed on the panel is answered by the SDK, so the list must be rebuilt
+        // on each answer. Without these three the panel showed `Calcular` as a dead word.
+        scope.launch { KoveState.routeVariants.collect { renderAll() } }
+        scope.launch { KoveState.variantsBusy.collect { renderAll() } }
+        scope.launch { KoveState.showAltRoutes.collect { renderAll() } }
+        // The ring is painted on this canvas, so it repaints when the ring moves, when the
+        // mode changes, and when the screen that is in front changes (the phone asleep, the
+        // phone awake).
+        scope.launch { RemoteUiFocus.focused.collect { invalidate() } }
+        scope.launch { RemoteUiFocus.activeOwner.collect { invalidate() } }
+        scope.launch { RemoteControlManager.mode.collect { invalidate() } }
     }
 }

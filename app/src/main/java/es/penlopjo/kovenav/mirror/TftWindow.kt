@@ -25,6 +25,7 @@ import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
@@ -87,6 +88,17 @@ class TftWindow(
 
     private val navigationView = NavigationView(windowContext)
 
+    /** The planning UI of the panel, as a view tree. It is the control layer of the ring on
+     *  the bike screen (see [TftPanelOverlay]). */
+    private val panel = TftPanelOverlay(windowContext).apply { wireUi(scope) }
+
+    /** `RemoteUiScreen("tft")`: the panel is the screen whose controls the ring walks when the
+     *  phone sleeps, and the ring is painted on its chips while the phone is awake, so the
+     *  ring the rider has on the phone map is drawn on the screen of the bike too
+     *  (see [TftRemoteUi]). */
+    private val ringHost: TftRemoteUi? =
+        scope?.let { RemoteUiScreen(RemoteUiFocus.OWNER_TFT, panel, windowContext, it) }
+
     private val root = FrameLayout(windowContext).apply {
         setBackgroundColor(0xff000000.toInt())
         addView(
@@ -104,10 +116,11 @@ class TftWindow(
         // the bike as the same dialogs, not as a text dump. Plain views, not Compose: the
         // panel window is not an Activity window, so it has no `ViewTreeLifecycleOwner` in
         // its view tree and a `ComposeView` cannot be composed against it. It is the **top**
-        // layer, and the window is never touchable, so the taps stay on the phone. The chip
+        // layer, and the window is never touchable, so the taps stay on the phone; the presses
+        // that reach the panel are the ones the QXS-001 ring fires ([TftRemoteUi]). The chip
         // `UI en TFT` of the layers panel hides it.
         addView(
-            TftPanelOverlay(windowContext).apply { wireUi(scope) },
+            panel,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -449,6 +462,33 @@ class TftWindow(
         }
     }
 
+    /**
+     * Google Maps' compass button on the panel: north-up and flat, keeping the centre it is
+     * on. The tile is drawn on the panel (see [TftPanelOverlay]) so the ring can reach the
+     * camera with the phone asleep, and the phone adopts this framing when it wakes
+     * ([CameraMirror.onPhoneResume]).
+     */
+    fun northUp() {
+        val map = mapRef ?: return
+        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        navStep("norte") {
+            map.animateCamera(
+                CameraPosition.Builder()
+                    .target(cp.target)
+                    .zoom(cp.zoom)
+                    .bearing(0f)
+                    .tilt(0f)
+                    .build()
+                    .let { CameraUpdateFactory.newCameraPosition(it) },
+            )
+        }
+    }
+
+    /** `Ver ruta` on the panel map: the whole route framed. */
+    fun frameNow() {
+        overlay?.frameNow()
+    }
+
     fun save(out: Bundle) {
         if (created) navStep("onSaveInstanceState") { navigationView.onSaveInstanceState(out) }
     }
@@ -464,6 +504,9 @@ class TftWindow(
         CameraMirror.detachPanel(this)
         if (KoveRuntime.panel === this) KoveRuntime.panel = null
         KoveRuntime.frameRoute = null
+        // The screen of the ring goes with the window: the panel's controls leave the ring
+        // list, so `●` cannot press a chip of a window that is not there.
+        ringHost?.close()
         resumed = false
         started = false
         overlay?.clear()

@@ -8,9 +8,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
-import es.penlopjo.kovenav.nav.NavDestination
-import es.penlopjo.kovenav.ui.coordPin
-import es.penlopjo.kovenav.ui.isManualPin
+import es.penlopjo.kovenav.core.RouteOps
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -293,31 +291,16 @@ object RemoteControlManager {
     }
 
     /** `●` long in map mode: guide with the stops of the route card, stop when it runs.
-     *  `KEY_POWER` (a direction key held) does the same, in both modes. */
+     *  `KEY_POWER` (a direction key held) does the same, in both modes. `Seguir ruta` on the
+     *  ring (the phone card or the panel card) is the same press: one rule and one door on
+     *  [RouteOps.guide]. */
     private fun toggleNavigation() {
-        val nav = KoveRuntime.nav
         if (KoveState.navRunning.value) {
-            nav?.stopNavigation()
+            KoveRuntime.nav?.stopNavigation()
             KoveLog.add("mando", "navegación parada")
             return
         }
-        val route = KoveRuntime.route.value
-        if (route.isEmpty()) {
-            KoveLog.add("mando", "no hay ruta: elige destinos en la pill antes de guiar")
-            return
-        }
-        nav?.navigate(
-            route.map {
-                NavDestination(
-                    title = it.primary,
-                    placeId = if (it.isManualPin()) null else it.placeId,
-                    latLng = it.coordPin(),
-                )
-            },
-            simulate = false,
-            speedKmh = 60f,
-        )
-        KoveLog.add("mando", "guiando ${route.size} waypoint(s) desde el mando")
+        RouteOps.guide()
     }
 
     private fun toggle(state: MutableStateFlow<Boolean>, name: String) {

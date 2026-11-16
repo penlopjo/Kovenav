@@ -121,8 +121,14 @@ object KoveState {
     val poisOpen = MutableStateFlow(false)
 
     /** The phone screen is awake with the map in front: while this is true the phone
-     *  owns the camera and the panel copies it (see [CameraMirror]). */
-    val phoneAwake = MutableStateFlow(false)
+     *  owns the camera and the panel copies it (see [CameraMirror]).
+     *
+     *  It starts **awake**: the app is in front with the screen on when the rider uses it, and
+     *  the flag is written by `onPhoneResume`/`onPhonePause` (the activity lifecycle) and by
+     *  the screen on/off receiver of `TftRemoteUi`. A flag that started `false` would let the
+     *  panel take the ring at the start of a mirroring session with the phone in the rider's
+     *  hand, and ▲▼◀▶ would walk the bike screen while the rider was on the phone map. */
+    val phoneAwake = MutableStateFlow(true)
 
     /** The voice guidance switch of Google Maps (voice + alerts + vibration, to the
      *  Bluetooth the rider listens to). Off means silent: cards and Kove HUD only. */

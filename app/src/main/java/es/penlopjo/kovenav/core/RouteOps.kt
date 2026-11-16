@@ -1,0 +1,208 @@
+package es.penlopjo.kovenav.core
+
+import android.content.Context
+import androidx.preference.PreferenceManager
+import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.PlacesSearch
+import es.penlopjo.kovenav.ui.coordPin
+import es.penlopjo.kovenav.ui.isManualPin
+
+/**
+ * The route actions as **state**, not as UI.
+ *
+ * These are the presses the rider makes on a result row, a POI row, a waypoint row or the
+ * `Seguir ruta` chip. They were written inside [es.penlopjo.kovenav.MapPreviewActivity],
+ * because the phone was the only screen that could press. The Kove panel takes the ring when
+ * the phone sleeps (see [RemoteUiFocus] and `mirror/TftRemoteUi.kt`), so the same presses
+ * have to run with **no activity in front**: the panel window lives in the mirroring service,
+ * its `windowContext` is not an Activity, and its actions are these functions.
+ *
+ * The phone keeps its own copies of the two corridor searches
+ * ([es.penlopjo.kovenav.MapPreviewActivity.refreshRoadPois]), because the phone version
+ * tracks the coverage of the circles it paid for and re-searches when the rider drives out of
+ * them; the panel version runs on the shared position. One rule per action, two doors.
+ */
+object RouteOps {
+
+    /** The route as ordered `(lat,lng)` pairs. A waypoint whose coordinate is still unknown
+     *  cannot take part in the corridor, so it is skipped. */
+    fun routePoints(): List<Pair<Double, Double>> =
+        KoveRuntime.route.value.mapNotNull { p -> RouteStore.coords.value[p.placeId] }
+
+    /** The card's stops as SDK destinations: Places places go by place id (the SDK resolves
+     *  them on the road), a map pin carries its own coordinates. */
+    fun destinationsOf(route: List<Prediction>): List<NavDestination> = route.map {
+        NavDestination(
+            title = it.primary,
+            placeId = if (it.isManualPin()) null else it.placeId,
+            latLng = it.coordPin(),
+        )
+    }
+
+    /** Start guidance on the route as it is on the card. `false` when the card is empty: the
+     *  log says so, because the rider pressed `Seguir ruta` on a card with no stops. */
+    fun guide(tag: String = "mando"): Boolean {
+        val route = KoveRuntime.route.value
+        if (route.isEmpty()) {
+            KoveLog.add("mando", "no hay ruta: elige destinos en la pill antes de guiar")
+            return false
+        }
+        KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
+        KoveLog.add("mando", "guiando ${route.size} waypoint(s) desde $tag")
+        return true
+    }
+
+    /** A place picked from the results: appended as the last stop (the destination), with the
+     *  duplicate of the last stop refused. Returns true when the route changed. */
+    fun appendWp(ctx: Context, p: Prediction): Boolean {
+        val next = RouteStore.appendUnique(KoveRuntime.route.value, p)
+        if (next === KoveRuntime.route.value) {
+            KoveLog.add("ruta", "'${p.primary}' ya es el último stop: no se añade")
+            return false
+        }
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "stop añadido al final: ${p.primary}")
+        return true
+    }
+
+    /** `✕` on a waypoint row. */
+    fun removeWp(ctx: Context, p: Prediction) {
+        val next = KoveRuntime.route.value - p
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        // The km/minutes in the variants list were measured on the old waypoints.
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "'${p.primary}' sale de la ruta")
+    }
+
+    /** `▲`/`▼` on a waypoint row: swap with the neighbour. The corridor search follows the
+     *  new order by itself, because it is driven by the route Flow. */
+    fun moveWp(ctx: Context, p: Prediction, delta: Int) {
+        val cur = KoveRuntime.route.value
+        val next = RouteStore.move(cur, p, delta)
+        if (next === cur) return
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "'${p.primary}' → posición ${next.indexOf(p) + 1}")
+    }
+
+    /** `Vaciar`: the card is emptied (the guide stops being recomputed on the empty card). */
+    fun clearRoute(ctx: Context) {
+        KoveRuntime.route.value = emptyList()
+        RouteStore.save(ctx, emptyList())
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "la ruta se vacía")
+    }
+
+    /**
+     * `＋` on a corridor POI: the stop goes **into** the route at the km it sits at, between
+     * the waypoints that bracket it, so a station at km 40 becomes stop 2 of 4, not the last.
+     */
+    fun insertPoiInRoute(ctx: Context, poi: RoadPoi) {
+        val r = KoveRuntime.route.value
+        val pts = routePoints()
+        RouteStore.rememberCoord(poi.placeId, poi.lat, poi.lng)
+        val p = Prediction(
+            placeId = poi.placeId,
+            primary = "${poi.icon} ${poi.name}",
+            // The two numbers the rider read in the POI row, kept in the waypoint.
+            secondary = "${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)} del camino",
+        )
+        if (pts.isEmpty()) {
+            if (!appendWp(ctx, p)) return
+            KoveLog.add("pois", "POI añadido al final (la ruta no tiene coordenadas): ${poi.name}")
+            return
+        }
+        val cum = RoadPois.cumulative(pts)
+        val idx = cum.indexOfFirst { it > poi.kmAlong }.takeIf { it >= 0 } ?: r.size
+        val next = RouteStore.insertUnique(r, p, idx)
+        if (next === r) {
+            KoveLog.add("pois", "POI repetido: '${poi.name}' ya está en el km ${"%.1f".format(poi.kmAlong)}, no se añade")
+            return
+        }
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
+    }
+
+    /**
+     * `＋` on a **search result**: the same rule as `＋` on a corridor POI. A Places
+     * autocomplete result has **no coordinates** until `FetchPlace` answers, so it is appended
+     * at the end and its coordinate is fetched. When guidance is running, the route is
+     * recomputed: a stop in the middle of a ride only exists for the SDK once
+     * `setDestinations` sees it.
+     */
+    fun insertStopInRoute(ctx: Context, p: Prediction) {
+        val r = KoveRuntime.route.value
+        val pts = routePoints()
+        val coord = RouteStore.coords.value[p.placeId]
+        if (coord == null || pts.size < 2) {
+            if (!appendWp(ctx, p)) return
+            KoveLog.add("ruta", "'${p.primary}' no tiene coordenadas: se añade al final de la ruta")
+            // The guided route must see the new stop.
+            if (KoveState.navRunning.value) guide()
+            return
+        }
+        val (kmAlong, offKm) = RoadPois.project(pts, coord.first, coord.second)
+        val cum = RoadPois.cumulative(pts)
+        val idx = cum.indexOfFirst { it > kmAlong }.takeIf { it >= 0 } ?: r.size
+        val next = RouteStore.insertUnique(r, p, idx)
+        if (next === r) {
+            KoveLog.add("ruta", "'${p.primary}' ya está en el km ${"%.1f".format(kmAlong)}, no se añade")
+            return
+        }
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add(
+            "ruta",
+            "parada en el km ${"%.1f".format(kmAlong)} (${RoadPois.distLabel((offKm * 1000).toInt())} de la carretera) → posición ${idx + 1}: ${p.primary}",
+        )
+        if (KoveState.navRunning.value) guide()
+    }
+
+    /** `🏁` on a result row: the place becomes the destination of the ride. */
+    fun setDestination(ctx: Context, p: Prediction) {
+        val before = KoveRuntime.route.value.size
+        if (appendWp(ctx, p) && KoveRuntime.route.value.size > before) {
+            KoveLog.add("ruta", "destino: ${p.primary}")
+            guide()
+        }
+    }
+
+    /**
+     * The corridor search of the ring on the panel: the ticked categories are searched in the
+     * circles of the route, and the `radar` tick is answered by the OSM census on the same
+     * corridor. [es.penlopjo.kovenav.MapPreviewActivity] keeps its own version, which adds the
+     * re-search when the rider drives out of the circles that were paid for.
+     */
+    fun refreshCorridor(ctx: Context) {
+        val cats = KoveRuntime.roadPoiCats.value
+        val pts = routePoints()
+        if (cats.contains("radar")) {
+            RadarStore.refresh(ctx, pts) { list ->
+                KoveRuntime.radars.value = list
+                RadarWatch.setRoute(pts, list)
+            }
+        } else {
+            KoveRuntime.radars.value = emptyList()
+            RadarWatch.setRoute(pts, emptyList())
+        }
+        val search: PlacesSearch? = KoveRuntime.search
+        if (cats.filter { it != "radar" }.isEmpty() || search == null) {
+            KoveRuntime.roadPois.value = emptyList()
+            return
+        }
+        val me = KoveState.position.value?.let { it.latitude to it.longitude }
+        RoadPois.refresh(pts, cats, me, search) { list -> KoveRuntime.roadPois.value = list }
+    }
+
+    /** The rider's knobs, persisted with the same keys the phone writes, so a chip pressed on
+     *  the bike screen is the same setting the phone shows on waking. */
+    fun prefs(ctx: Context) = PreferenceManager.getDefaultSharedPreferences(ctx)
+}

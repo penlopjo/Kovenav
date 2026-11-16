@@ -39,6 +39,12 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
  * the ring while the rider was on the map (`modo UI: foco en Conexión con la moto`), and `●`
  * pressed a tile nobody could see.
  *
+ * The control is registered as **(owner, key)**, and the key is the word the same control
+ * carries on the Kove panel (see `mirror/TftRemoteUi.kt`), so [remoteUiRing] painting on the
+ * key draws **one ring on two screens**: with the phone awake the rider sees the ring on the
+ * phone and, mirrored, on the screen of the bike; with the phone asleep the panel is the
+ * screen the ring walks and `●` fires.
+ *
  * [remoteUiRing] paints the red border on the ringed control, on the screen that is in
  * front, and **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the layers, so a red
  * border sitting on a tile says the ring is live when it is not. The ringed control is
@@ -46,6 +52,8 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
  *
  * [RemoteUiScreen] announces the mode with a toast, because `●` long is the only way
  * between the two modes and the rider reads the switch on the phone, not in the app log.
+ * When the phone sleeps, the toast is invisible, so the panel prints the mode on its own
+ * canvas (see `TftPanelOverlay.paintRing`).
  */
 
 /** Provided once per activity, so the controls of each screen are namespaced. */
@@ -99,7 +107,11 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
         if (owner == active && b != null) {
             RemoteUiFocus.register(
                 RemoteUiFocus.Target(
-                    id = fullId,
+                    owner = owner,
+                    // The key is the word **without** the screen prefix, and it is the same
+                    // word the panel's chip of the same control carries, so the ring is drawn
+                    // on the phone and on the TFT with one state.
+                    key = id,
                     label = label,
                     left = b.left,
                     top = b.top,
@@ -111,7 +123,7 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
                 ),
             )
         }
-        onDispose { RemoteUiFocus.unregister(fullId) }
+        onDispose { RemoteUiFocus.unregister(owner, id) }
     }
     return this.then(
         Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() },
@@ -120,13 +132,16 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
 
 @Composable
 fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
-    val owner = LocalRemoteUiOwner.current
     val focused by RemoteUiFocus.focused.collectAsState()
     val mode by RemoteControlManager.mode.collectAsState()
     // The border is drawn **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the
     // layers, so a red border on a tile says the ring is live when it is not. The ringed
     // control is kept, so returning to UI mode paints the border where it was.
-    return if (mode == RemoteControlManager.Mode.UI && focused == "$owner::$id") {
+    //
+    // The match is on the **key**, not on the namespaced id: the same key is painted on the
+    // phone chip and on the panel chip, so the ring travels with the mirror and the rider
+    // reads it on the bike screen while the phone is awake.
+    return if (mode == RemoteControlManager.Mode.UI && focused == id) {
         // Google red, 3 dp: the ring has to read against the white chip of the day map and
         // the dark chip of the night map with the same colour, and red is the accent the
         // rider already associates with the stop.

@@ -1,0 +1,111 @@
+package es.penlopjo.kovenav.mirror
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.kove.RemoteControlManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * `RemoteUiScreen("tft")`: the Kove panel window as a **screen of the ring**.
+ *
+ * The phone screen is namespaced by `RemoteUiScreen("main")` and `RemoteUiScreen("map")`
+ * (the Compose wrapper in `ui/RemoteUiCompose.kt`), and the ring the remote moves is drawn on
+ * the control those compositions register. The panel window is a plain view tree, so its
+ * controls register from the view tree itself (see [TftPanelOverlay.syncRing]) under
+ * [RemoteUiFocus.OWNER_TFT], with the key each phone control carries.
+ *
+ * This is the door that changes **who commands**:
+ *
+ * - **the phone screen awake** — the activity in front is the active owner (`map`/`main`),
+ *   ▲▼◀▶ walk the phone's measured bounds and `●` fires the phone's action. The ring is
+ *   **sent to the map as well**: the panel paints the ring on its own chip of the same key, so
+ *   the rider reads the same ring on the bike screen while they look at the phone.
+ * - **the phone asleep** (screen off, in the pocket) — the panel takes the ring: the phone
+ *   activity is stopped and its controls leave the list, the panel's controls are the list, and
+ *   `●` runs the panel's press ([TftUiOps]). The camera is the panel's own camera
+ *   ([CameraMirror.OWNER_PANEL]), so the zoom and the framing the rider makes on the bike screen
+ *   is what the phone adopts when it wakes.
+ *
+ * The screen is watched with `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`, not with the activity
+ * lifecycle: the rider sleeps the phone by letting the screen go off, and the activity that is
+ * stopped does not know whether the screen is on. [KoveState.phoneAwake] is the state the
+ * camera mirror uses for the same rule, so one flag answers for both.
+ */
+class TftRemoteUi(
+    /** The owner string this window answers with (see [RemoteUiFocus.OWNER_TFT]). */
+    private val owner: String = RemoteUiFocus.OWNER_TFT,
+    private val overlay: TftPanelOverlay,
+    private val scope: CoroutineScope,
+    private val ctx: Context,
+) {
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            val on = intent?.action == Intent.ACTION_SCREEN_ON
+            KoveState.phoneAwake.value = on
+            gate(quiet = false)
+        }
+    }
+
+    /**
+     * The owner gate: the panel takes the ring when the phone sleeps with the UI mirror on, and
+     * gives it back to the phone activity that is in front when it wakes (the activity answers
+     * its own owner in `onResume`, so this gate does not write the phone's owner).
+     */
+    private fun gate(quiet: Boolean = true) {
+        val awake = KoveState.phoneAwake.value
+        val panel = KoveState.tftUiMirror.value
+        if (!awake && panel && RemoteUiFocus.activeOwner.value != owner) {
+            RemoteUiFocus.activeOwner.value = owner
+            RemoteUiFocus.normalize()
+            if (!quiet) {
+                KoveLog.add(
+                    "mando",
+                    "pantalla apagada: el anillo anda por la TFT y ● acciona en la TFT",
+                )
+            }
+        }
+        overlay.invalidate()
+    }
+
+    fun start() {
+        ctx.registerReceiver(screen, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        })
+        scope.launch { KoveState.phoneAwake.collect { gate() } }
+        scope.launch { KoveState.tftUiMirror.collect { gate() } }
+        scope.launch { RemoteUiFocus.activeOwner.collect { gate() } }
+        scope.launch { RemoteUiFocus.focused.collect { overlay.invalidate() } }
+        scope.launch { RemoteControlManager.mode.collect { overlay.invalidate() } }
+        KoveLog.add("TFT", "RemoteUiScreen(\"tft\"): los controles de la TFT entran en el anillo")
+    }
+
+    fun close() {
+        runCatching { ctx.unregisterReceiver(screen) }
+        // The window is gone: its controls leave the ring, so `●` cannot press a chip of a
+        // screen that is not there.
+        RemoteUiFocus.dropOwner(owner)
+        if (RemoteUiFocus.activeOwner.value == owner) {
+            RemoteUiFocus.activeOwner.value = ""
+        }
+    }
+}
+
+/**
+ * The panel-side sibling of the Compose `RemoteUiScreen(owner)`: the owner string is the same
+ * idea (the screen whose controls the ring walks), and the view tree of the panel registers
+ * its controls with the keys the phone controls carry.
+ */
+fun RemoteUiScreen(owner: String, overlay: TftPanelOverlay, ctx: Context, scope: CoroutineScope): TftRemoteUi {
+    val ui = TftRemoteUi(owner, overlay, scope, ctx)
+    ui.start()
+    return ui
+}
