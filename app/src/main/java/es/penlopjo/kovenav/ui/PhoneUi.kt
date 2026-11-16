@@ -635,50 +635,165 @@ fun PhoneUi(
                     if (route.isEmpty()) {
                         Text("Track vacío: usa la búsqueda para añadir lugares.")
                     }
-                    route.forEachIndexed { i, p ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("Quitar") }
+                    // The same lazy rule as «Buscar destino»: inside the screen's
+                    // `verticalScroll` a plain `forEach` composes **every** waypoint, so the ring
+                    // walked rows below the fold the rider cannot see, and `●` quit a stop nobody
+                    // was looking at. This screen draws only `Quitar` (the order of a saved track
+                    // is edited in the search screen), so the door knows `rowsOfWayDel`.
+                    val wayState = rememberLazyListState()
+                    LazyColumn(
+                        state = wayState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_WAYPOINTS,
+                                "waypoints del track",
+                                wayState,
+                                rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(route) { i, p ->
+                            val delKey = RemoteUiKeys.wayDel(p.placeId)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
+                                OutlinedButton(
+                                    onClick = { onRemoveFromRoute(p) },
+                                    modifier = Modifier
+                                        .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
+                                        .remoteUiRing(delKey, 8.dp),
+                                ) { Text("Quitar") }
+                            }
                         }
                     }
+                    RemoteUiScrollHint(wayState, night, "waypoints")
                 }
 
                 Section("Acciones del track") {
+                    // Every button registers **only when it is enabled**: a ring sitting on a
+                    // disabled button is a press that answers nothing, and the rider reads the
+                    // ring, so the ring has to be on what can be pressed.
+                    val canNav = route.isNotEmpty()
+                    val navAction: () -> Unit = { onStartNav(simulate, speed) }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { onStartNav(simulate, speed) }, enabled = route.isNotEmpty()) {
+                        Button(
+                            onClick = navAction,
+                            enabled = canNav,
+                            // `Navegar` is the start of the guide, the same control as `Seguir
+                            // ruta` in the card, so the same key (`card-start`).
+                            modifier = Modifier.then(
+                                if (canNav) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Navegar", navAction)
+                                        .remoteUiRing(RemoteUiKeys.CARD_START, 8.dp)
+                                } else Modifier,
+                            ),
+                        ) {
                             Text("Navegar")
                         }
-                        OutlinedButton(onClick = onStopNav, enabled = navRunning) { Text("Parar") }
-                        OutlinedButton(onClick = onClearRoute) { Text("Vaciar") }
+                        OutlinedButton(
+                            onClick = onStopNav,
+                            enabled = navRunning,
+                            // `Parar` is the stop of the guide, the same key as the `■` tile.
+                            modifier = Modifier.then(
+                                if (navRunning) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.TILE_STOP, "Parar la guía", onStopNav)
+                                        .remoteUiRing(RemoteUiKeys.TILE_STOP, 8.dp)
+                                } else Modifier,
+                            ),
+                        ) { Text("Parar") }
+                        OutlinedButton(
+                            onClick = onClearRoute,
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar track", onClearRoute)
+                                .remoteUiRing(RemoteUiKeys.CARD_CLEAR, 8.dp),
+                        ) { Text("Vaciar") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = onShowMap, modifier = Modifier.weight(1f)) {
-                            Text("Ver mapa en el teléfono")
+                        OutlinedButton(
+                            onClick = onShowMap,
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(RemoteUiKeys.MAIN_SHOW_MAP, "Ver mapa en el teléfono", onShowMap)
+                                .remoteUiRing(RemoteUiKeys.MAIN_SHOW_MAP, 8.dp),
+                        ) {
+                            Text("Ver mapa en el teléfono", maxLines = 1)
+                        }
+                    }
+                    // `Exportar GPX` + `Importar GPX/KML` eat ≈330 dp of the ≈304 dp the card
+                    // leaves: on one line the last button was measured with the little width
+                    // that remained and its letters went down the screen one by one (the same
+                    // overflow of the log row). Two rows, each button in its own line.
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = onExportGpx,
+                            enabled = canNav,
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (canNav) {
+                                        Modifier
+                                            .remoteUiTarget(RemoteUiKeys.MAIN_EXPORT_GPX, "Exportar GPX", onExportGpx)
+                                            .remoteUiRing(RemoteUiKeys.MAIN_EXPORT_GPX, 8.dp)
+                                    } else Modifier,
+                                ),
+                        ) {
+                            Text("Exportar GPX", maxLines = 1)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = onExportGpx, enabled = route.isNotEmpty()) {
-                            Text("Exportar GPX")
-                        }
-                        OutlinedButton(onClick = onImportRoute) { Text("Importar GPX/KML") }
+                        OutlinedButton(
+                            onClick = onImportRoute,
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(RemoteUiKeys.MAIN_IMPORT_GPX, "Importar GPX/KML", onImportRoute)
+                                .remoteUiRing(RemoteUiKeys.MAIN_IMPORT_GPX, 8.dp),
+                        ) { Text("Importar GPX/KML", maxLines = 1) }
                     }
+                    // A switch is a **toggle**: `●` writes the opposite of the value being
+                    // drawn, so the log line is the press the rider sees, not the value the
+                    // lambda captured when the row was composed.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = simulate, onCheckedChange = { simulate = it })
+                        Switch(
+                            checked = simulate,
+                            onCheckedChange = { simulate = it },
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_SIMULATE, "Simular", { simulate = !simulate })
+                                .remoteUiRing(RemoteUiKeys.MAIN_SIMULATE, 8.dp),
+                        )
                         Text("Simular (prueba sin mover la moto)", fontSize = 13.sp)
                     }
                     if (simulate) {
+                        // A `Slider` cannot be dragged with the remote, so the ring on it is a
+                        // **step**: `●` sube 10 km/h and volta a empezar en el techo. The label
+                        // names the value being set, so the log says the speed the rider chose.
                         Slider(
                             value = speed,
                             onValueChange = { speed = it },
                             valueRange = 10f..120f,
                             onValueChangeFinished = {},
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_SPEED, "Simular a ${speed.toInt()} km/h", {
+                                    speed = if (speed + 10f > 120f) 10f else speed + 10f
+                                })
+                                .remoteUiRing(RemoteUiKeys.MAIN_SPEED, 8.dp),
                         )
-                        Text("Velocidad simulada: ${speed.toInt()} km/h", fontSize = 12.sp)
+                        Text(
+                            "Velocidad simulada: ${speed.toInt()} km/h · ● sube 10 km/h y volta a empezar",
+                            fontSize = 12.sp,
+                        )
                     }
-                    OutlinedButton(onClick = onAcceptTerms) { Text("Aceptar términos Navigation SDK") }
+                    OutlinedButton(
+                        onClick = onAcceptTerms,
+                        modifier = Modifier
+                            .remoteUiTarget(RemoteUiKeys.MAIN_ACCEPT_TERMS, "Aceptar términos del SDK", onAcceptTerms)
+                            .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, 8.dp),
+                    ) { Text("Aceptar términos Navigation SDK") }
                 }
 
                 Section("Indicaciones") {

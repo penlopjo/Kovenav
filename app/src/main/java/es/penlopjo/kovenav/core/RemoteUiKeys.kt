@@ -134,6 +134,20 @@ object RemoteUiKeys {
     const val SEARCH_FIELD = "search-field"
     /** `Invertir orden` de la lista de paradas del menú. */
     const val MAIN_INVERT = "main-invert"
+    /** `Ver mapa en el teléfono`: la puerta de `MapPreviewActivity` desde el menú. */
+    const val MAIN_SHOW_MAP = "main-show-map"
+    /** `Exportar GPX` del track. */
+    const val MAIN_EXPORT_GPX = "main-export-gpx"
+    /** `Importar GPX/KML`: el track se reemplaza con el fichero elegido. */
+    const val MAIN_IMPORT_GPX = "main-import-gpx"
+    /** El interruptor `Simular` (guía sin mover la moto). */
+    const val MAIN_SIMULATE = "main-simulate"
+    /** La velocidad de la simulación. Un `Slider` no se arrastra con el mando, así que
+     *  `●` es un **paso**: sube 10 km/h y volta a empezar en el techo. */
+    const val MAIN_SPEED = "main-speed"
+    /** `Aceptar términos Navigation SDK`: la pantalla del SDK que la app no puede aceptar
+     *  sola (el rider tiene que leerla y pulsar). */
+    const val MAIN_ACCEPT_TERMS = "main-accept-terms"
 
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
@@ -217,6 +231,11 @@ object RemoteUiKeys {
             add(wayDel(p.placeId))
         }
     }
+
+    /** Un row of the track list of the menu: **only** `Quitar`. The menu's «Gestión de
+     *  tracks» has no arrows (the order of a saved track is edited in the search screen), so
+     *  the rows the scroll door knows are exactly the rows drawn. */
+    fun rowsOfWayDel(route: List<Prediction>) = route.map { listOf(wayDel(it.placeId)) }
 
     /** A POI row of the corridor: the `＋` that drops it at its km. */
     fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }

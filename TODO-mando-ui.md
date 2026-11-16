@@ -193,9 +193,19 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
       `heightIn`: antes eran `forEach` dentro del `verticalScroll` de la pantalla, así que
       **todas** las filas estaban compuestas y el anillo andaba por filas bajo el pliegue que
       el rider no ve, y `●` añadía un stop que nadie estaba mirando.
+- [x] Owner `main` (Gestión de tracks): la pantalla entera en el anillo — la lista de waypoints
+      (`way-del::<placeId>`, puerta `waypoints` con `rowsOfWayDel`, `LazyColumn` con `heightIn`
+      por el mismo motivo del pliegue), `Navegar` (`card-start`), `Parar` (`■`), `Vaciar`
+      (`card-clear`), `Ver mapa en el teléfono` (`main-show-map`), `Exportar GPX`
+      (`main-export-gpx`), `Importar GPX/KML` (`main-import-gpx`), el interruptor `Simular`
+      (`main-simulate`: `●` escribe el valor contrario al que está dibujado) y el `Slider` de
+      velocidad (`main-speed`: `●` = paso de 10 km/h, que un slider no se arrastra con el
+      mando), y `Aceptar términos` (`main-accept-terms`). Cada botón se registra **sólo cuando
+      está habilitado**. `Exportar` + `Importar` pasan a dos líneas: en una sola el último botón
+      se medía con la poca anchura que quedaba y las letras bajaban una por línea.
 - [ ] Owner `main` (el resto): `Switch`, `PermRow`, `WifiRow`, `Chip` y los `OutlinedButton` de
-      Tracks / Conexión / Ajustes siguen fuera del anillo → el anillo anda por los 5 tiles, la
-      pantalla de búsqueda y el `← Main`.
+      Conexión / Ajustes siguen fuera del anillo → el anillo anda por los 5 tiles, la pantalla de
+      búsqueda, la de tracks y el `← Main`.
 - [ ] Mientras guía: la tarjeta de ruta (`Seguir ruta`, `Vaciar`, ▲▼✕ de waypoints) está
       oculta en las dos pantallas, así que no se pueden editar paradas a mitad de viaje.
       Decidir: abrir la tarjeta guiando, o una sección "lista de paradas" en el anillo.

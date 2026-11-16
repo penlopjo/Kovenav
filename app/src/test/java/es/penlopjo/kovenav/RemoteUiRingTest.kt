@@ -650,6 +650,12 @@ class RemoteUiRingTest {
             RemoteUiKeys.rowsOfQuickChips(listOf("Gasolinera", "Taller")),
         )
         assertEquals(emptyList<List<String>>(), RemoteUiKeys.rowsOfQuickChips(emptyList()))
+        // The menu's «Gestión de tracks» draws only `Quitar` per row (the order is edited in
+        // the search screen), so its scroll door knows exactly the keys drawn.
+        assertEquals(
+            listOf(listOf("way-del::A"), listOf("way-del::B")),
+            RemoteUiKeys.rowsOfWayDel(w),
+        )
         assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
         assertEquals(
             listOf(listOf("card/var::true/false/false")),
