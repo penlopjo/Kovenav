@@ -5,6 +5,8 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.kove.BleBonds
+import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RoutingFlags
@@ -656,6 +658,23 @@ class RemoteUiRingTest {
             listOf(listOf("way-del::A"), listOf("way-del::B")),
             RemoteUiKeys.rowsOfWayDel(w),
         )
+        // La lista WiFi dibuja un solo botón por fila (`Usar` si está conectada, `Unirse` si no),
+        // y la lista Bluetooth el `Usar` de cada enlace: las puertas de scroll conocen la clave
+        // exacta de cada fila, y el anillo sobrevive a la fila que llega.
+        assertEquals(
+            listOf(listOf("wifi-usar::CQKY_MOTO"), listOf("wifi-unir::Casa")),
+            RemoteUiKeys.rowsOfWifi(
+                listOf(
+                    WifiNetwork("CQKY_MOTO", connected = true),
+                    WifiNetwork("Casa"),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(listOf("ble-usar::AA:BB")),
+            RemoteUiKeys.rowsOfBle(listOf(BleBonds.BondedDevice("Kove", "AA:BB", true))),
+        )
+        assertEquals("perm::acc", RemoteUiKeys.perm("acc"))
         assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
         assertEquals(
             listOf(listOf("card/var::true/false/false")),

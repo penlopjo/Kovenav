@@ -819,11 +819,29 @@ fun PhoneUi(
                     )
                     Text(wifiStatus, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onLocateWifi, enabled = !wifiScanning) {
-                            Text(if (wifiScanning) "Buscando…" else "Localizar WiFi")
+                        // Botones registrados **sólo cuando están habilitados** (la misma regla
+                        // de Tracks): un anillo sobre un botón disabled es un press que no
+                        // responde, y el rider lee el anillo.
+                        Button(
+                            onClick = onLocateWifi,
+                            enabled = !wifiScanning,
+                            modifier = Modifier.then(
+                                if (!wifiScanning) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_WIFI_SCAN, "Localizar WiFi", onLocateWifi)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SCAN, 8.dp)
+                                } else Modifier,
+                            ),
+                        ) {
+                            Text(if (wifiScanning) "Buscando…" else "Localizar WiFi", maxLines = 1)
                         }
-                        OutlinedButton(onClick = onOpenWifiSettings) {
-                            Text("Ajustes WiFi")
+                        OutlinedButton(
+                            onClick = onOpenWifiSettings,
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_WIFI_SETTINGS, "Ajustes WiFi", onOpenWifiSettings)
+                                .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SETTINGS, 8.dp),
+                        ) {
+                            Text("Ajustes WiFi", maxLines = 1)
                         }
                     }
                     if (wifiNetworks.isEmpty()) {
@@ -833,44 +851,110 @@ fun PhoneUi(
                             fontSize = 12.sp,
                         )
                     }
-                    wifiNetworks.forEach { n -> WifiRow(n, onUseNetwork, onJoinNetwork) }
+                    // La lista de redes es **lazy** (`SECTION_WIFI`): con `forEach` dentro del
+                    // `verticalScroll` de la pantalla, todas las filas estaban compuestas y el
+                    // anillo andaba por redes bajo el pliegue que el rider no ve. Cada fila
+                    // dibuja un solo botón, así que `rowsOfWifi` es la lista exacta de claves.
+                    val wifiState = rememberLazyListState()
+                    LazyColumn(
+                        state = wifiState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_WIFI,
+                                "redes WiFi",
+                                wifiState,
+                                rowsOf = { RemoteUiKeys.rowsOfWifi(wifiNetworks) },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(wifiNetworks) { _, n ->
+                            WifiRow(n, onUseNetwork, onJoinNetwork)
+                        }
+                    }
+                    RemoteUiScrollHint(wifiState, night, "redes")
                 }
 
                 Section("Bluetooth de la moto") {
-                    OutlinedButton(onClick = onScanBle) { Text("Detectar moto BLE") }
+                    OutlinedButton(
+                        onClick = onScanBle,
+                        modifier = Modifier
+                            .remoteUiTarget(RemoteUiKeys.MAIN_BLE_SCAN, "Detectar moto BLE", onScanBle)
+                            .remoteUiRing(RemoteUiKeys.MAIN_BLE_SCAN, 8.dp),
+                    ) { Text("Detectar moto BLE", maxLines = 1) }
                     Text(bleStatus, fontSize = 12.sp)
-                    bleDevices.forEach { d ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    (if (d.isKove) "★ " else "") + d.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                )
-                                Text(d.mac, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                            }
-                            OutlinedButton(onClick = { mac = d.mac; onUseBondedMac(d.mac) }) {
-                                Text("Usar")
+                    val bleState = rememberLazyListState()
+                    LazyColumn(
+                        state = bleState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_BLE,
+                                "enlaces Bluetooth",
+                                bleState,
+                                rowsOf = { RemoteUiKeys.rowsOfBle(bleDevices) },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(bleDevices) { _, d ->
+                            val key = RemoteUiKeys.bleUse(d.mac)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        (if (d.isKove) "★ " else "") + d.name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                    )
+                                    Text(d.mac, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                }
+                                OutlinedButton(
+                                    onClick = { mac = d.mac; onUseBondedMac(d.mac) },
+                                    modifier = Modifier
+                                        .remoteUiTarget(key, "Usar ${d.name}", { mac = d.mac; onUseBondedMac(d.mac) })
+                                        .remoteUiRing(key, 8.dp),
+                                ) {
+                                    Text("Usar")
+                                }
                             }
                         }
                     }
+                    RemoteUiScrollHint(bleState, night, "enlaces")
                 }
 
                 Section("Par de la conexión") {
+                    // Los dos campos son puertas de teclado: `●` los enfoca, porque el
+                    // auto-relleno escribe solo, y la corrección de un MAC mal copiado sin
+                    // foco es imposible con el mando.
+                    val macFocus = remember { FocusRequester() }
+                    val ssidFocus = remember { FocusRequester() }
                     TextField(
                         value = mac,
                         onValueChange = { mac = it },
                         label = { Text("BLE MAC de la moto (CQKY_…)") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .remoteUiTarget(RemoteUiKeys.MAIN_MAC_FIELD, "MAC BLE de la moto", {
+                                macFocus.requestFocus()
+                            })
+                            .focusRequester(macFocus)
+                            .remoteUiRing(RemoteUiKeys.MAIN_MAC_FIELD, 8.dp),
                     )
                     TextField(
                         value = ssid,
                         onValueChange = { ssid = it },
                         label = { Text("SSID del hotspot WiFi") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .remoteUiTarget(RemoteUiKeys.MAIN_SSID_FIELD, "SSID del hotspot", {
+                                ssidFocus.requestFocus()
+                            })
+                            .focusRequester(ssidFocus)
+                            .remoteUiRing(RemoteUiKeys.MAIN_SSID_FIELD, 8.dp),
                     )
                     Text(
                         "El SSID y el MAC se rellenan solos cuando la app ve el hotspot " +
@@ -880,17 +964,48 @@ fun PhoneUi(
                 }
 
                 Section("Mirroring en la TFT") {
+                    val startMirrorAction: () -> Unit = { onStartMirror(mac, ssid) }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { onStartMirror(mac, ssid) }, enabled = !running) {
-                            Text("Iniciar mirroring")
+                        Button(
+                            onClick = startMirrorAction,
+                            enabled = !running,
+                            // `Iniciar mirroring` y `Parar` de la ventana TFT son controles
+                            // **distintos** de `■` (la guía), así que cada uno tiene su clave:
+                            // un anillo que compartiera la clave de parar pararía la guía al
+                            // rider que quería apagar la ventana.
+                            modifier = Modifier.then(
+                                if (!running) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_START, "Iniciar mirroring", startMirrorAction)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_START, 8.dp)
+                                } else Modifier,
+                            ),
+                        ) {
+                            Text("Iniciar mirroring", maxLines = 1)
                         }
-                        OutlinedButton(onClick = onStopMirror, enabled = running) {
-                            Text("Parar")
-                        }
+                        OutlinedButton(
+                            onClick = onStopMirror,
+                            enabled = running,
+                            modifier = Modifier.then(
+                                if (running) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_STOP, "Parar mirroring", onStopMirror)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, 8.dp)
+                                } else Modifier,
+                            ),
+                        ) { Text("Parar") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Modo noche en la TFT", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Switch(checked = night, onCheckedChange = { onToggleNight() })
+                        // El mismo control que el `🌙` del panel de capas (la bandera de noche),
+                        // así que la misma clave.
+                        Switch(
+                            checked = night,
+                            onCheckedChange = { onToggleNight() },
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.LAYERS_NIGHT, "Noche en la TFT", { onToggleNight() })
+                                .remoteUiRing(RemoteUiKeys.LAYERS_NIGHT, 8.dp),
+                        )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -898,7 +1013,13 @@ fun PhoneUi(
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
                         )
-                        Switch(checked = auto, onCheckedChange = { onToggleAuto() })
+                        Switch(
+                            checked = auto,
+                            onCheckedChange = { onToggleAuto() },
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_AUTO_MIRROR, "Mirroring solo al unirse", { onToggleAuto() })
+                                .remoteUiRing(RemoteUiKeys.MAIN_AUTO_MIRROR, 8.dp),
+                        )
                     }
                     Text(
                         "El teléfono no se apaga por completo: su pantalla sí puede " +
@@ -954,17 +1075,26 @@ fun PhoneUi(
                 }
 
                 Section("Permisos") {
+                    // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el
+                    // texto cambia con el estado (`✓ …` / `… — falta`), y el anillo tiene que
+                    // seguir en la misma fila después de conceder el permiso. La fila completa
+                    // es la que el rider lee, así que `●` es la puerta del permiso (Ajustes del
+                    // sistema, el launcher, el recognizador: puertas de Activity, que sólo el
+                    // teléfono puede abrir).
                     PermRow(
+                        "loc",
                         "Ubicación (GPS para el SDK y el punto azul)",
                         permsLoc,
                         { onPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
                     )
                     PermRow(
+                        "ble",
                         "Bluetooth (vínculo y escaneo BLE)",
                         permsBle,
                         { onPerms(listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)) },
                     )
                     PermRow(
+                        "notif",
                         "Notificaciones y WiFi cercano (API 33+)",
                         permsNotif,
                         {
@@ -977,16 +1107,19 @@ fun PhoneUi(
                         },
                     )
                     PermRow(
+                        "overlay",
                         "Mostrar encima de otras apps (ventana del mapa en la TFT)",
                         overlayGranted,
                         { onRequestOverlay() },
                     )
                     PermRow(
+                        "acc",
                         "Acceso de accesibilidad (música en la TFT)",
                         acc,
                         { onOpenAccessibility() },
                     )
                     PermRow(
+                        "nacc",
                         "Acceso a notificaciones (llamadas en la TFT)",
                         nacc,
                         { onOpenNotificationAccess() },
@@ -1000,18 +1133,37 @@ fun PhoneUi(
                     // (a tall vertical column). Two rows with `weight(1f)`: each button
                     // gets half the free width, so the words stay on one line.
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onShareLog, modifier = Modifier.weight(1f)) {
+                        Button(
+                            onShareLog,
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(RemoteUiKeys.MAIN_SHARE_LOG, "Compartir log", onShareLog)
+                                .remoteUiRing(RemoteUiKeys.MAIN_SHARE_LOG, 8.dp),
+                        ) {
                             Text("Compartir log", maxLines = 1)
                         }
                         OutlinedButton(
                             onClick = { showAll = !showAll },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(
+                                    RemoteUiKeys.MAIN_LOG_EXPAND,
+                                    if (showAll) "Ver menos" else "Ver todo",
+                                    { showAll = !showAll },
+                                )
+                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_EXPAND, 8.dp),
                         ) {
                             Text(if (showAll) "Ver menos" else "Ver todo", maxLines = 1)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClearLog, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClearLog,
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(RemoteUiKeys.MAIN_LOG_CLEAR, "Vaciar pantalla", onClearLog)
+                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_CLEAR, 8.dp),
+                        ) {
                             Text("Vaciar pantalla", maxLines = 1)
                         }
                     }
@@ -1091,8 +1243,15 @@ private fun Tile(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * One permission row: the state word and its grant door. The row carries the ring, keyed on
+ * the short id (not on the label, which changes with `✓` / `— falta`), so the ring stays on the
+ * permission after it is granted, and `●` opens the door of the permission (Ajustes, el launcher
+ * de overlays, el recognizador: puertas de Activity, que sólo el teléfono puede abrir).
+ */
 @Composable
-private fun PermRow(label: String, ok: Boolean, action: () -> Unit) {
+private fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) {
+    val key = RemoteUiKeys.perm(id)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1103,7 +1262,12 @@ private fun PermRow(label: String, ok: Boolean, action: () -> Unit) {
             modifier = Modifier.weight(1f),
             color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
-        OutlinedButton(onClick = action) { Text(if (ok) "Revisar" else "Conceder") }
+        OutlinedButton(
+            onClick = action,
+            modifier = Modifier
+                .remoteUiTarget(key, (if (ok) "Revisar " else "Conceder ") + label, action)
+                .remoteUiRing(key, 8.dp),
+        ) { Text(if (ok) "Revisar" else "Conceder", maxLines = 1) }
     }
 }
 
@@ -1154,9 +1318,21 @@ private fun WifiRow(
             Text(detail, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
         if (n.connected) {
-            OutlinedButton(onClick = { onUseNetwork(n.ssid) }) { Text("Usar") }
+            val key = RemoteUiKeys.wifiUsar(n.ssid)
+            OutlinedButton(
+                onClick = { onUseNetwork(n.ssid) },
+                modifier = Modifier
+                    .remoteUiTarget(key, "Usar ${n.ssid}", { onUseNetwork(n.ssid) })
+                    .remoteUiRing(key, 8.dp),
+            ) { Text("Usar") }
         } else {
-            OutlinedButton(onClick = { onJoinNetwork(n.ssid) }) { Text("Unirse") }
+            val key = RemoteUiKeys.wifiJoin(n.ssid)
+            OutlinedButton(
+                onClick = { onJoinNetwork(n.ssid) },
+                modifier = Modifier
+                    .remoteUiTarget(key, "Unirse a ${n.ssid}", { onJoinNetwork(n.ssid) })
+                    .remoteUiRing(key, 8.dp),
+            ) { Text("Unirse") }
         }
     }
 }

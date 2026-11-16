@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav.core
 
+import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.wifi.WifiNetwork
 
 /**
  * The **one source** of the keys of the QXS-001 focus ring (see [RemoteUiFocus]).
@@ -148,6 +150,27 @@ object RemoteUiKeys {
     /** `Aceptar términos Navigation SDK`: la pantalla del SDK que la app no puede aceptar
      *  sola (el rider tiene que leerla y pulsar). */
     const val MAIN_ACCEPT_TERMS = "main-accept-terms"
+    /** `Localizar WiFi`: el escaneo de redes (Android ya no deja escanear desde la app, la
+     *  puerta abre Ajustes WiFi, así que el botón sólo refresca lo que el sistema conoce). */
+    const val MAIN_WIFI_SCAN = "main-wifi-scan"
+    /** `Ajustes WiFi`: la puerta del sistema, la única forma de unirse al hotspot `CQKY_…`. */
+    const val MAIN_WIFI_SETTINGS = "main-wifi-settings"
+    /** `Detectar moto BLE`: el barrido de enlaces de Bluetooth. */
+    const val MAIN_BLE_SCAN = "main-ble-scan"
+    /** Los dos campos del par, puertas de teclado (la misma regla que `search-field`: sin
+     *  foco no se corrige lo que escribió el auto-relleno). */
+    const val MAIN_MAC_FIELD = "main-mac-field"
+    const val MAIN_SSID_FIELD = "main-ssid-field"
+    /** `Iniciar mirroring` / `Parar` de la ventana TFT. Son controles distintos de `■` (la
+     *  guía), así que cada uno lleva su clave. */
+    const val MAIN_MIRROR_START = "main-mirror-start"
+    const val MAIN_MIRROR_STOP = "main-mirror-stop"
+    /** El interruptor de arrancar el mirroring solo al unirse al hotspot de la moto. */
+    const val MAIN_AUTO_MIRROR = "main-auto-mirror"
+    /** Las tres puertas del registro: `Compartir log`, `Ver todo`/`Ver menos`, `Vaciar pantalla`. */
+    const val MAIN_SHARE_LOG = "main-share-log"
+    const val MAIN_LOG_EXPAND = "main-log-expand"
+    const val MAIN_LOG_CLEAR = "main-log-clear"
 
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
@@ -183,6 +206,10 @@ object RemoteUiKeys {
      *  the same prefixes the rows of the section carry. */
     fun sectionVariants(prefix: String) = "$prefix/variants"
     const val SECTION_POI_CATS = "poi-cats"
+    /** Las dos listas de la pantalla de conexión (redes WiFi, enlaces Bluetooth): la TFT no
+     *  las dibuja (el menú nunca se espeja), así que son puertas sólo del móvil. */
+    const val SECTION_WIFI = "wifi"
+    const val SECTION_BLE = "ble"
 
     // ------------------------------------------------------- the rows of a scrollable section
     //
@@ -236,6 +263,25 @@ object RemoteUiKeys {
      *  tracks» has no arrows (the order of a saved track is edited in the search screen), so
      *  the rows the scroll door knows are exactly the rows drawn. */
     fun rowsOfWayDel(route: List<Prediction>) = route.map { listOf(wayDel(it.placeId)) }
+
+    /** `Usar` en una fila WiFi: el SSID se guarda como el par de la conexión. */
+    fun wifiUsar(ssid: String) = "wifi-usar::$ssid"
+    /** `Unirse` en una fila WiFi: Android manda la sugerencia y pide el pacto en Ajustes. */
+    fun wifiJoin(ssid: String) = "wifi-unir::$ssid"
+    /** `Usar` en una fila de la lista de enlaces de Bluetooth: el MAC se guarda como el par. */
+    fun bleUse(mac: String) = "ble-usar::$mac"
+    /** `Conceder` / `Revisar` de una fila de permisos. La clave es el id corto (`loc`, `ble`,
+     *  `notif`, `overlay`, `acc`, `nacc`), **no** el texto, que cambia con el estado
+     *  (`✓ …` / `… — falta`), y el anillo tiene que sobrevivir a conceder el permiso. */
+    fun perm(id: String) = "perm::$id"
+
+    /** Las filas de la lista WiFi: cada fila dibuja **un** botón (`Usar` si está conectada,
+     *  `Unirse` si no), así que la puerta de scroll conoce exactamente la fila dibujada. */
+    fun rowsOfWifi(networks: List<WifiNetwork>) =
+        networks.map { listOf(if (it.connected) wifiUsar(it.ssid) else wifiJoin(it.ssid)) }
+
+    /** Las filas de la lista de enlaces Bluetooth: el `Usar` de cada dispositivo. */
+    fun rowsOfBle(devices: List<BleBonds.BondedDevice>) = devices.map { listOf(bleUse(it.mac)) }
 
     /** A POI row of the corridor: the `＋` that drops it at its km. */
     fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }

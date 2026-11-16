@@ -203,9 +203,20 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
       mando), y `Aceptar términos` (`main-accept-terms`). Cada botón se registra **sólo cuando
       está habilitado**. `Exportar` + `Importar` pasan a dos líneas: en una sola el último botón
       se medía con la poca anchura que quedaba y las letras bajaban una por línea.
-- [ ] Owner `main` (el resto): `Switch`, `PermRow`, `WifiRow`, `Chip` y los `OutlinedButton` de
-      Conexión / Ajustes siguen fuera del anillo → el anillo anda por los 5 tiles, la pantalla de
-      búsqueda, la de tracks y el `← Main`.
+- [x] Owner `main` (Conexión y Ajustes): las dos pantallas enteras en el anillo — `Localizar WiFi`
+      (`main-wifi-scan`), `Ajustes WiFi` (`main-wifi-settings`), las filas de red (`wifi-usar::` /
+      `wifi-unir::<ssid>`, puerta `wifi` con `rowsOfWifi`), `Detectar moto BLE` (`main-ble-scan`),
+      las filas de enlaces (`ble-usar::<mac>`, puerta `ble` con `rowsOfBle`), los dos campos del
+      par (`main-mac-field` / `main-ssid-field`, `●` = foco y teclado), `Iniciar mirroring` / `Parar`
+      de la ventana TFT (`main-mirror-start` / `main-mirror-stop`, **claves distintas** de `■`: con
+      una sola clave, el rider que quería apagar la ventana paraba la guía), el `🌙` de noche
+      (`layers-night`, la misma clave que el panel de capas), el auto-mirroring
+      (`main-auto-mirror`), las seis filas de permisos (`perm::loc`, `perm::ble`, `perm::notif`,
+      `perm::overlay`, `perm::acc`, `perm::nacc`: la clave es el id, **no** el texto, que cambia
+      con `✓` / `— falta`, y el anillo tiene que seguir en la fila tras conceder) y las tres
+      puertas del registro (`main-share-log`, `main-log-expand`, `main-log-clear`).
+- [ ] Owner `main` (lo que no tiene puerta): los `Chip` de la tarjeta de enlace de Ajustes son
+      estado, no control (no hay nada que accionar), y siguen sin anillo a propósito.
 - [ ] Mientras guía: la tarjeta de ruta (`Seguir ruta`, `Vaciar`, ▲▼✕ de waypoints) está
       oculta en las dos pantallas, así que no se pueden editar paradas a mitad de viaje.
       Decidir: abrir la tarjeta guiando, o una sección "lista de paradas" en el anillo.
