@@ -62,35 +62,87 @@ El anillo sólo ve lo que está **compuesto**; lo que está fuera del viewport n
 lista, y hoy no hay ninguna puerta de scroll. El anillo se queda en el último ítem visible y
 `●` responde "no hay controles que accionar" → el rider lee un mando muerto.
 
-Móvil (viewport que recorta y no compone):
-- [ ] `ui/PhoneMapScreen.kt:761` `LazyRow` de chips rápidos: 10 chips + `✕` → sólo ~5
-      compuestos. `Farmacia`, `Parking` y el `✕` que cierra la UI de paradas **nunca entran
-      en el anillo**.
-- [ ] `ui/PhoneMapScreen.kt:815` resultados `LazyColumn` 260 dp / 200 dp (guiando).
-- [ ] `ui/PhoneMapScreen.kt:1494` waypoints `LazyColumn` 150 dp.
-- [ ] `ui/PhoneMapScreen.kt:1600` POIs del camino `LazyColumn` 120 dp.
-- [ ] `ui/PhoneMapScreen.kt:1672` radares del camino `LazyColumn` 110 dp.
-- [ ] `ui/PhoneMapScreen.kt:1180` rutas alternativas `LazyColumn` 120 dp.
+**La puerta que se construyó** (una sola, para las dos pantallas):
+
+- `core/RemoteUiFocus.kt`: `Viewport(owner, key, label, rect, onScroll, pageLabel, keyAt)`
+      registrado por sección. `move()`, cuando no hay candidato en la dirección pulsada, busca
+      la sección que **contiene** el anillo y desplaza una fila/página; `LONG_MS` no dispara
+      scroll. La clave `keyAt` dice **la fila que llega debajo del anillo** (`keyUnderRing`):
+      las filas se desplazan, el anillo no se mueve, y el anillo se pinta en la fila que llega
+      (un anillo que se queda en la clave que salió de la pantalla es un anillo que el rider
+      no ve). El desplazamiento se nombra en el log: `modo UI: chips de paradas se desplaza a
+      la derecha (pág 2/3)`.
+- `core/RemoteUiKeys.kt`: los **constructores de filas** (`rowsOfChips`, `rowsOfResults`,
+      `rowsOfWaypoints`, `rowsOfPois`, `rowsOfCats`, `rowsOfVariants`, `catKey`) escriben las
+      filas **una sola vez**, en el orden que las dos pantallas dibujan. Los constructores son
+      parte del contrato: si la TFT no dibuja una fila, esa fila no puede ser la que llega
+      debajo del anillo. Las dos diferencias medidas: `★` no lleva anillo en la moto
+      (`starRung = false`), y `Radar` es una clave con dos etiquetas.
+- `ui/RemoteUiCompose.kt`: `Modifier.remoteUiSection(key, label, state, vertical, rowsOf)`
+      sobre `LazyListState`, y `RemoteUiScrollHint` que escribe en el móvil
+      `▲▼◀▶ traen las filas de chips: 1–5 de 11`.
+- `mirror/TftPanelOverlay.kt`: la TFT **no tiene scroll**, así que cada lista es una ventana de
+      página (`pageStart`, `scrollPage`, `SectionSpec`), con un contenedor por sección para que
+      el rect registrado sea el de la ventana, y el indicador `pág 2/3` pintado en el canvas
+      debajo del anillo. El número de página entra en la firma de `renderAll`, así que ▲▼ en el
+      borde reconstruye la tarjeta. El anillo se pinta en `dispatchDraw` (la ventana de la TFT
+      es un árbol de vistas, y un `Modifier.border` en el contenedor no se pinta).
+
+Móvil (viewport que recorta y no compone) — los 7 sitios, con `remoteUiSection` y hint:
+- [~] `ui/PhoneMapScreen.kt` `LazyRow` de chips rápidos (`SECTION_CHIPS`, `rowsOfChips`, el `✕`
+      al final de la lista): las 11 chips y el `✕` que cierra la UI de paradas entran por
+      páginas. commit: `P1 la puerta de scroll`
+- [~] resultados (`SECTION_RESULTS`, `rowsOfResults` con `starRung = true`). commit: "P1 la puerta de scroll"
+- [~] waypoints (`SECTION_WAYPOINTS`, `rowsOfWaypoints`). commit: "P1 la puerta de scroll"
+- [~] POIs del camino (`SECTION_POIS`, `rowsOfPois`). commit: "P1 la puerta de scroll"
+- [~] categorías de paradas `LazyRow` (`SECTION_POI_CATS`, `rowsOfCats`): la fila de 7 chips
+      también estaba fuera del anillo. commit: "P1 la puerta de scroll"
+- [~] radares (`SECTION_RADARS`): el viewport del móvil está registrado y el hint se pinta, pero
+      las filas no llevan clave, así que el anillo nunca está dentro y la ventana no se mueve
+      (el hueco está listado abajo y en la allowlist). commit: "P1 la puerta de scroll"
+- [~] rutas alternativas (`sectionVariants(prefix)`, `rowsOfVariants`), en las dos copias de la
+      sección (tarjeta de ruta y panel de capas). commit: "P1 la puerta de scroll"
+- [~] Ronda de campo: anillo por las 7 secciones, móvil despierto y dormido. commit: "P1 la puerta de scroll"
 
 TFT (recorte + truncado, sin scroll en absoluto):
-- [ ] `mirror/TftPanelOverlay.kt:424` `chipFlow(… maxRows = 2)`: 11 chips rápidos necesitan
-      3 filas, así que el `✕` de cerrar **no se dibuja nunca en la moto** (el comentario lo
-      admite: "the tick is done on the phone").
-- [ ] `mirror/TftPanelOverlay.kt:843` `results.take(4)`, `982` `route.take(6)`,
-      `1101` `roadPois.take(4)`, `1137` `radars.take(3)`, `1038` `variants.take(4)`.
+- [~] `chipFlow` de chips rápidos: ventana de 6 chips en 2 filas, y el `✕` de cerrar se dibuja
+      en **todas** las páginas, porque con el móvil en el bolsillo es la única puerta de salir
+      de los chips. El `take(n)` que recortaba la fila es el hueco que se midió. commit: "P1 la puerta de scroll"
+- [~] ventanas de página medidas en la firma del render: resultados 4, waypoints 6, POIs 4,
+      alternativas 4, categorías 6. commit: "P1 la puerta de scroll"
+- [x] El anillo se pinta en la TFT por `dispatchDraw`, con la clave que `RemoteUiFocus` dio, y
+      el indicador `pág X/Y` debajo del anillo cuando el anillo está en una sección paginada.
+      commit: "P1 la puerta de scroll"
+- [~] Pendiente en la bici: el número de filas que cabe en la franja libre de 320 dp (el
+      `PANEL_SCALE` de la Kove), y que la ráfaga de auto-repeat (~155 ms) no haga saltar
+      páginas de una en una hasta el final de la lista. commit: "P1 la puerta de scroll"
 
-Diseño que hay que construir:
-- [ ] `core/RemoteUiFocus.kt`: registrar **viewport** por owner
-      (`registerViewport(owner, bounds, onScroll)`) y, cuando `move()` no encuentra candidato
-      en la dirección pulsada, desplazar una fila/página en esa dirección. La ráfaga de
-      auto-repeat de ▲▼ (~155 ms) es el scroll natural; `LONG_MS` no dispara scroll.
-- [ ] `ui/RemoteUiCompose.kt`: `Modifier.remoteUiScroll` sobre `LazyListState` /
-      `ScrollState`, aplicado en los 6 sitios del móvil de arriba.
-- [ ] `mirror/TftPanelOverlay.kt`: paginación por sección (lista completa, ventana de N
-      filas, estado `page`), y **indicador `pág. 2/4`** en las dos pantallas, para que el
-      rider sepa que hay más filas.
-- [ ] Test JVM: scroll al borde de fila y de columna, y el anillo que se queda en la clave
-      cuando la lista no tiene más páginas.
+Dos huecos medidos, y la comprobación de claves los lista como gaps conocidos
+(`tools/ring-keys.ps1`):
+- [ ] **Radares**: las filas del censo no llevan clave (son lectura), así que el anillo no está
+      dentro de la sección y la ventana no se puede mover con ▲▼. El recorte `radars.take(3)`
+      se queda, y la cabecera dice el total. La puerta que llega al resto es P4 (voz/teclas).
+      `SECTION_RADARS` está en la allowlist.
+- [ ] **Panel de capas**: la tarjeta de la TFT cabe en una página, así que su puerta de scroll
+      no hace falta. El móvil desplaza el panel en píxeles (`remoteUiScrollable`).
+      `SECTION_LAYERS` está en la allowlist. Si la TFT pinta la tarjeta más larga, la entrada
+      se borra.
+
+Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests en verde):
+- [x] Scroll al borde de fila y de columna, el anillo que se queda en su clave cuando la lista
+      no tiene más páginas, y el log honesto (`no hay nada más en esa dirección`). commit: "P1 la puerta de scroll"
+- [x] El anillo cae en la fila que llega debajo (`theRingLandsOnTheRowThatArrivesUnderIt`), y
+      el **mismo glifo** de la fila que llega (`theRingKeepsTheGlyphOfTheRowThatArrives`: `✕`
+      debajo de `✕`, `▼` debajo de `▼`, filas de desigual longitud). commit: "P1 la puerta de scroll"
+- [x] La sección que desplaza es la que **contiene** el anillo, no la registrada primero, y una
+      fila horizontal no corre en vertical. commit: "P1 la puerta de scroll"
+- [x] El viewport de una pantalla dormida sale del anillo con sus controles, y un control fuera
+      de toda sección no se desplaza. commit: "P1 la puerta de scroll"
+- [x] Los constructores de filas son las claves que las dos pantallas dibujan
+      (`theRowsOfASectionAreTheKeysTheTwoScreensDraw`). commit: "P1 la puerta de scroll"
+- [x] `tools/ring-keys.ps1` en verde, y las 4 mutaciones medidas: clave literal, clave que
+      sólo tiene la TFT, sección que el móvil deja de registrar, y clave phone-only no permitida.
+      commit: "P1 la puerta de scroll"
 
 ## P2 — El anillo miente: controles recortados sí se registran `[hardware]`
 

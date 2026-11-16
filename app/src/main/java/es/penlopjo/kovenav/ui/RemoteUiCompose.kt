@@ -1,8 +1,13 @@
 package es.penlopjo.kovenav.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -12,17 +17,23 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.SubtleDark
+import es.penlopjo.kovenav.ui.theme.SubtleLight
+import kotlinx.coroutines.launch
 
 /**
  * The two Compose sides of the QXS-001 focus ring (see [RemoteUiFocus]).
@@ -149,4 +160,153 @@ fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
     } else {
         this
     }
+}
+
+/**
+ * The **scroll door** of a section (see the scroll fallback of [RemoteUiFocus]).
+ *
+ * A section registers its visible rect and one step. When the ring is at the edge of the
+ * section, the rows that are not composed are not in the ring, and pressing the direction that
+ * has no control is the rider's request to bring them in, so the list scrolls one row and the
+ * rows outside enter the ring.
+ *
+ * [key] is the **section** id (`chips`, `results`, `waypoints`…), and it is not a ring key: the
+ * ring lands on a row **inside** a section, never on the section. The id is shared with the
+ * panel's page window, so the section that scrolls on the phone is the section that paginates on
+ * the bike screen.
+ *
+ * Lazy lists scroll **one item per press**, which is the rhythm the rider feels: the ▲▼ of the
+ * QXS-001 auto-repeat at ~155 ms, so holding ▲ walks the list at ~6 rows per second. The step
+ * returns true when the list moved, so the log answers `no hay nada más en esa dirección` at the
+ * end of the list instead of a silent press.
+ *
+ * [rowsOf] is the rows of the section in list order (see `RemoteUiKeys.rowsOf*`), so the press of
+ * a direction that has no row answers with the key that arrives **under the ring**: the rows shift
+ * by one, the ring keeps its screen position, and the ring is painted on the row that arrives.
+ */
+@Composable
+fun Modifier.remoteUiSection(
+    key: String,
+    label: String,
+    state: LazyListState,
+    vertical: Boolean = true,
+    rowsOf: () -> List<List<String>> = { emptyList() },
+): Modifier {
+    val owner = LocalRemoteUiOwner.current
+    val active = RemoteUiFocus.activeOwner.collectAsState().value == owner
+    val scope = rememberCoroutineScope()
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    /** The row the list is about to draw first: the page words the rider reads are the page that
+     *  arrives, not the page the list is on when the press lands. */
+    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }
+    val step: (Int, Int) -> Boolean = { dRow, dCol ->
+        val d = if (vertical) dRow else dCol
+        val li = state.layoutInfo
+        val visible = li.visibleItemsInfo.size
+        if (d == 0 || li.totalItemsCount <= visible) {
+            false
+        } else {
+            val cur = state.firstVisibleItemIndex
+            val next = (cur + d).coerceIn(0, li.totalItemsCount - visible)
+            if (next == cur) {
+                false
+            } else {
+                target = next
+                scope.launch { state.animateScrollToItem(next) }
+                true
+            }
+        }
+    }
+    val keyAt: (String, Int, Int) -> String? = { fromKey, dRow, dCol ->
+        RemoteUiFocus.keyUnderRing(rowsOf(), fromKey, if (vertical) dRow else dCol)
+    }
+    DisposableEffect(owner, key, label, bounds, active, step, keyAt) {
+        if (active && bounds != Rect.Zero) {
+            RemoteUiFocus.registerViewport(
+                RemoteUiFocus.Viewport(
+                    owner = owner,
+                    key = key,
+                    label = label,
+                    left = bounds.left,
+                    top = bounds.top,
+                    right = bounds.right,
+                    bottom = bounds.bottom,
+                    onScroll = step,
+                    // The page words the rider reads, and the section knows them: RemoteUiFocus
+                    // has no idea of the size of a Compose list.
+                    pageLabel = {
+                        val li = state.layoutInfo
+                        val first = target + 1
+                        val last = (target + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
+                        "filas $first–$last de ${li.totalItemsCount}"
+                    },
+                    keyAt = keyAt,
+                )
+            )
+        }
+        onDispose { RemoteUiFocus.unregisterViewport(owner, key) }
+    }
+    return this.then(Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() })
+}
+
+/** The same door for a section that scrolls in a `ScrollState` (the layers panel), with a step
+ *  of [stepPx] pixels (one row of the panel). */
+@Composable
+fun Modifier.remoteUiSection(key: String, label: String, state: ScrollState, stepPx: Int): Modifier {
+    val owner = LocalRemoteUiOwner.current
+    val active = RemoteUiFocus.activeOwner.collectAsState().value == owner
+    val scope = rememberCoroutineScope()
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val step: (Int, Int) -> Boolean = { dRow, dCol ->
+        val d = if (dRow != 0) dRow else dCol
+        val next = (state.value + d * stepPx).coerceIn(0, state.maxValue)
+        if (next == state.value) {
+            false
+        } else {
+            scope.launch { state.animateScrollTo(next) }
+            true
+        }
+    }
+    DisposableEffect(owner, key, label, bounds, active, step) {
+        if (active && bounds != Rect.Zero) {
+            RemoteUiFocus.registerViewport(
+                RemoteUiFocus.Viewport(
+                    owner = owner,
+                    key = key,
+                    label = label,
+                    left = bounds.left,
+                    top = bounds.top,
+                    right = bounds.right,
+                    bottom = bounds.bottom,
+                    onScroll = step,
+                    pageLabel = {
+                        // The panel scrolls in pixels, so the page words are the pixel window: the
+                        // rider reads `recorrido 120 px de 480 px`.
+                        "${state.value}–${state.value + (bounds.height).toInt()} de ${state.maxValue + bounds.height.toInt()}"
+                    },
+                )
+            )
+        }
+        onDispose { RemoteUiFocus.unregisterViewport(owner, key) }
+    }
+    return this.then(Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() })
+}
+
+/**
+ * The page line a lazy section prints when it has rows outside the viewport: the rider (and the
+ * log) has to know that the list continues, and that ▲▼ bring the rows in. Nothing is printed
+ * when every row fits, because then the section is the whole list and the ring covers it.
+ */
+@Composable
+fun RemoteUiScrollHint(state: LazyListState, night: Boolean, label: String) {
+    val li = state.layoutInfo
+    if (li.totalItemsCount <= li.visibleItemsInfo.size) return
+    val first = state.firstVisibleItemIndex + 1
+    val last = (state.firstVisibleItemIndex + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
+    Text(
+        "▲▼◀▶ traen las filas de $label: $first–$last de ${li.totalItemsCount}",
+        fontSize = 10.sp,
+        color = if (night) SubtleDark else SubtleLight,
+        modifier = Modifier.padding(horizontal = 12.dp),
+    )
 }

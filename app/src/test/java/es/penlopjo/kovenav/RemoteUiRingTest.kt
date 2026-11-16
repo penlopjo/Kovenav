@@ -3,7 +3,11 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -293,6 +297,235 @@ class RemoteUiRingTest {
         assertTrue(KoveLog.dump().contains("modo UI: no hay controles que accionar en pantalla"))
     }
 
+    // -------------------------------------------------------------- the scroll door
+    //
+    // A control is in the ring only while it is composed, so a lazy section gives the ring the
+    // rows inside its viewport and keeps the rows outside out. The press of a direction with no
+    // control is the rider's request to bring them in, and the section that answers is the one
+    // that contains the ringed control (measured: the 11 quick chips and the phone composing ~5,
+    // with `Farmacia`, `Parking` and the `✕` que cierra unreachable, see `TODO-mando-ui.md` P1).
+
+    private val scrolls = mutableListOf<String>()
+
+    /** A section with [pages] pages: `onScroll` moves one page and says whether it moved, which
+     *  is exactly the contract a `LazyListState` and a panel page window have to answer. [rows]
+     *  is the section in list order (the same builders the two screens call), so the fixture
+     *  answers with the row that arrives **under the ring**. [vertical] is the axis of the
+     *  section: a horizontal row ignores ▲▼ and a vertical list ignores ◀▶, so the press of a
+     *  direction the section does not run answers `no hay nada más en esa dirección`.
+     */
+    private fun section(
+        owner: String,
+        key: String,
+        label: String,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        pages: Int,
+        vertical: Boolean = true,
+        rows: List<List<String>> = emptyList(),
+    ) {
+        var page = 0
+        RemoteUiFocus.registerViewport(
+            RemoteUiFocus.Viewport(
+                owner = owner,
+                key = key,
+                label = label,
+                left = left,
+                top = top,
+                right = right,
+                bottom = bottom,
+                onScroll = { dRow, dCol ->
+                    val d = if (vertical) dRow else dCol
+                    if (d == 0) {
+                        // The press is not on the axis of the section (▲ on a chips row): the
+                        // section does not run in that direction, so it cannot bring rows in.
+                        false
+                    } else {
+                        val next = page + d
+                        if (next < 0 || next >= pages) {
+                            false
+                        } else {
+                            page = next
+                            scrolls.add("$key pág$page")
+                            true
+                        }
+                    }
+                },
+                pageLabel = { "pág ${page + 1}/$pages" },
+                keyAt = { fromKey, dRow, dCol ->
+                    RemoteUiFocus.keyUnderRing(rows, fromKey, if (vertical) dRow else dCol)
+                },
+            )
+        )
+    }
+
+    @Test
+    fun theRingAtTheEdgeOfASectionScrollsItAndStaysOnItsKey() {
+        section(
+            "map", RemoteUiKeys.SECTION_CHIPS, "chips de paradas", 0f, 20f, 520f, 60f,
+            pages = 3, vertical = false,
+        )
+        chip("map", "Gasolinera", 0f, 20f, 100f, 60f)
+        chip("map", "Taller", 105f, 20f, 205f, 60f)
+        chip("map", "Comida", 210f, 20f, 310f, 60f)
+        RemoteUiFocus.moveRight()
+        RemoteUiFocus.moveRight()
+        assertEquals("Comida", focused())
+        // ▶ on the last chip composed: no control to the right, so the row scrolls one page and
+        // the ring stays where it is (the row that arrives under the ring is the row to read).
+        RemoteUiFocus.moveRight()
+        assertEquals("Comida", focused())
+        assertEquals(listOf("chips pág1"), scrolls)
+        assertTrue(KoveLog.dump().contains("modo UI: chips de paradas se desplaza a la derecha (pág 2/3)"))
+    }
+
+    @Test
+    fun aSectionAtTheEndSaysTheTruthInsteadOfASilentPress() {
+        // One page: every row fits, so ▼ at the edge has nothing to bring in, and the log line is
+        // the honest one, not a silent press.
+        section("map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 0f, 300f, 260f, pages = 1)
+        chip("map", "res::P1", 0f, 200f, 300f, 260f)
+        RemoteUiFocus.moveDown()
+        assertTrue(scrolls.isEmpty())
+        assertTrue(KoveLog.dump().contains("modo UI: no hay nada más en esa dirección"))
+    }
+
+    @Test
+    fun theSectionThatScrollsIsTheOneTheRingIsIn() {
+        // Two lists on the same screen, and the chips row is registered **first**: the section that
+        // answers a press of a direction with no control is the one that **contains** the ringed
+        // control, not the first registered.
+        section(
+            "map", RemoteUiKeys.SECTION_CHIPS, "chips de paradas", 320f, 100f, 520f, 140f,
+            pages = 2, vertical = false,
+        )
+        section("map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 100f, 300f, 360f, pages = 2)
+        chip("map", "Gasolinera", 320f, 100f, 420f, 140f) // inside the chips row
+        chip("map", "res::P1", 0f, 300f, 300f, 360f) // inside the results, outside the chips row
+        // ▶ from the chip: the chips row (horizontal, the axis it runs) scrolls, and the results
+        // section is not touched because the ringed chip is not in it.
+        RemoteUiFocus.moveRight()
+        assertEquals(listOf("chips pág1"), scrolls)
+        RemoteUiFocus.moveDown()
+        assertEquals("res::P1", focused())
+        // ▼ at the bottom row of the results: the row that arrives is brought in by the results
+        // section, the one the ring is in.
+        RemoteUiFocus.moveDown()
+        assertEquals(listOf("chips pág1", "results pág1"), scrolls)
+        RemoteUiFocus.moveDown()
+        // The last page: no silent press.
+        assertEquals(listOf("chips pág1", "results pág1"), scrolls)
+        assertTrue(KoveLog.dump().contains("modo UI: no hay nada más en esa dirección"))
+    }
+
+    @Test
+    fun aControlOutsideEverySectionCannotBeScrolled() {
+        // The tile column is not a list: ▲ on the top tile has nothing to bring in, and the log
+        // line stays the honest one.
+        section("map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 100f, 300f, 360f, pages = 2)
+        chip("map", RemoteUiKeys.TILE_ZOOM_IN, 320f, 0f, 360f, 44f)
+        RemoteUiFocus.moveUp()
+        assertTrue(scrolls.isEmpty())
+        assertTrue(KoveLog.dump().contains("modo UI: no hay nada más en esa dirección"))
+    }
+
+    @Test
+    fun theViewportOfASleepingScreenLeavesTheRingWithIt() {
+        section(
+            "map", RemoteUiKeys.SECTION_CHIPS, "chips de paradas", 0f, 0f, 520f, 60f,
+            pages = 2, vertical = false,
+        )
+        chip("map", "Gasolinera", 0f, 0f, 100f, 60f)
+        chip("map", "Taller", 105f, 0f, 205f, 60f)
+        chip("map", "Comida", 210f, 0f, 310f, 60f)
+        RemoteUiFocus.moveRight()
+        RemoteUiFocus.moveRight()
+        RemoteUiFocus.moveRight()
+        assertEquals(listOf("chips pág1"), scrolls)
+        // The ring stays on its key: the row that arrives under the ring is the row the rider
+        // wants to read, and a row outside the chips has no key, so the ring does not move.
+        assertEquals("Comida", focused())
+        assertTrue(KoveLog.dump().contains("modo UI: chips de paradas se desplaza a la derecha (pág 2/2)"))
+        // The phone sleeps: its viewports leave with its controls, so the ring cannot scroll a
+        // list of a screen that is not in front.
+        RemoteUiFocus.activeOwner.value = RemoteUiFocus.OWNER_TFT
+        RemoteUiFocus.dropOwner("map")
+        RemoteUiFocus.moveRight()
+        // The chips page stays where it was: no new page moved, because the viewport of a screen
+        // that is not in front is not a door.
+        assertEquals(listOf("chips pág1"), scrolls)
+        assertTrue(KoveLog.dump().contains("modo UI: pantalla de la moto no registra controles en pantalla"))
+    }
+
+    @Test
+    fun theRingStaysOnItsKeyWhenTheLastPageIsAlreadyDrawn() {
+        // One page: every row fits, so ▲▼ at the edge has nothing to bring in, and the log line
+        // is the honest one, not a silent press.
+        section("map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 0f, 300f, 260f, pages = 1)
+        chip("map", RemoteUiKeys.resRow("P1"), 0f, 20f, 300f, 100f)
+        RemoteUiFocus.moveDown()
+        assertTrue(scrolls.isEmpty())
+        assertEquals("res::P1", focused())
+        assertTrue(KoveLog.dump().contains("modo UI: no hay nada más en esa dirección"))
+    }
+
+    @Test
+    fun theRingLandsOnTheRowThatArrivesUnderIt() {
+        val all = listOf(
+            Prediction("P1", "Gasolinera", ""),
+            Prediction("P2", "Taller", ""),
+            Prediction("P3", "Comida", ""),
+        )
+        section(
+            "map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 0f, 300f, 260f, pages = 2,
+            rows = RemoteUiKeys.rowsOfResults(all, routeActive = false, starRung = true),
+        )
+        // The window draws two rows; the third is outside, so it is not in the ring.
+        chip("map", RemoteUiKeys.resRow("P1"), 0f, 20f, 300f, 100f)
+        chip("map", RemoteUiKeys.resRow("P2"), 0f, 110f, 300f, 190f)
+        RemoteUiFocus.moveDown()
+        assertEquals("res::P2", focused())
+        // ▼ on the last row of the window: there is no row composed below, so the window moves
+        // and the ring lands on the row that arrives at its screen position.
+        RemoteUiFocus.moveDown()
+        assertEquals(listOf("results pág1"), scrolls)
+        assertEquals("res::P3", focused())
+        assertTrue(KoveLog.dump().contains("modo UI: resultados se desplaza abajo (pág 2/2)"))
+    }
+
+    @Test
+    fun theRingKeepsTheGlyphOfTheRowThatArrives() {
+        val route = listOf(
+            Prediction("A", "A", ""),
+            Prediction("B", "B", ""),
+            Prediction("C", "C", ""),
+            Prediction("D", "D", ""),
+        )
+        section(
+            "map", RemoteUiKeys.SECTION_WAYPOINTS, "paradas", 0f, 0f, 300f, 200f, pages = 2,
+            rows = RemoteUiKeys.rowsOfWaypoints(route),
+        )
+        // The window draws the two first rows: `▼ ✕` on the first (no `▲`), `▲ ▼ ✕` on the
+        // second. The ring tracks a horizontal position, so the glyph that arrives is the one at
+        // the same distance from the right edge: `✕` under `✕`, `▼` under `▼`.
+        chip("map", RemoteUiKeys.wayDown("A"), 200f, 20f, 240f, 60f)
+        chip("map", RemoteUiKeys.wayDel("A"), 245f, 20f, 285f, 60f)
+        chip("map", RemoteUiKeys.wayUp("B"), 155f, 70f, 195f, 110f)
+        chip("map", RemoteUiKeys.wayDown("B"), 200f, 70f, 240f, 110f)
+        chip("map", RemoteUiKeys.wayDel("B"), 245f, 70f, 285f, 110f)
+        RemoteUiFocus.moveDown()
+        assertEquals("way-down::B", focused())
+        RemoteUiFocus.moveRight()
+        assertEquals("way-del::B", focused())
+        RemoteUiFocus.moveDown()
+        // `✕` of the last row of the window: the page moves, and the `✕` of the row that arrives
+        // (row C, drawn as `▲ ▼ ✕`) lands under the ringed `✕`.
+        assertEquals(listOf("waypoints pág1"), scrolls)
+        assertEquals("way-del::C", focused())
+    }
+
     // -------------------------------------------------------------- the key parity
     //
     // A key is the contract between the phone composition and the panel's view tree, and the two
@@ -361,5 +594,52 @@ class RemoteUiRingTest {
         // A word is a label, not a key: the labels live in the layout, and `Seguir ruta` as a key
         // means a second control the phone does not draw.
         assertTrue("`Seguir ruta` no es una clave", "Seguir ruta" !in words)
+    }
+
+    @Test
+    fun theRowsOfASectionAreTheKeysTheTwoScreensDraw() {
+        // The rows of a scrollable section are drawn by the two screens, and the row that arrives
+        // under the ring is read from them (see `RemoteUiFocus.keyUnderRing`), so the row lists
+        // are part of the contract. The two differences the screens have are measured here: `★`
+        // is not rung on the bike screen (its door is an Activity), and the `Radar` category is
+        // one key with two labels.
+        val r = listOf(Prediction("P1", "Gasolinera", ""))
+        assertEquals(
+            listOf(listOf("res::P1", "res+::P1", "res-flag::P1", "res-card::P1")),
+            RemoteUiKeys.rowsOfResults(r, routeActive = true, starRung = true),
+        )
+        assertEquals(
+            listOf(listOf("res::P1", "res+::P1", "res-flag::P1")),
+            RemoteUiKeys.rowsOfResults(r, routeActive = true, starRung = false),
+        )
+        assertEquals(
+            listOf(listOf("res::P1")),
+            RemoteUiKeys.rowsOfResults(r, routeActive = false, starRung = false),
+        )
+        val w = listOf(Prediction("A", "A", ""), Prediction("B", "B", ""))
+        assertEquals(
+            listOf(listOf("way-down::A", "way-del::A"), listOf("way-up::B", "way-del::B")),
+            RemoteUiKeys.rowsOfWaypoints(w),
+        )
+        // The panel labels the census category `Radar` and the phone `Radar (lista)`; the key is
+        // one, so the row that arrives under the ring is the same row on the two screens.
+        assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar")))
+        assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar (lista)")))
+        assertEquals(listOf(listOf("Gasolinera")), RemoteUiKeys.rowsOfCats(listOf("Gasolinera")))
+        // The `✕` that closes the chips row is a row of its own, at the end, drawn on **every**
+        // page: the door that closes has to be reachable from any page of the chips.
+        assertEquals(
+            listOf(listOf("Gasolinera"), listOf("Taller"), listOf("✕")),
+            RemoteUiKeys.rowsOfChips(listOf("Gasolinera", "Taller")),
+        )
+        assertEquals(listOf(listOf("✕")), RemoteUiKeys.rowsOfChips(emptyList()))
+        assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
+        assertEquals(
+            listOf(listOf("card/var::true/false/false")),
+            RemoteUiKeys.rowsOfVariants(
+                RemoteUiKeys.PREFIX_CARD,
+                listOf(RouteVariant(RoutingFlags(true, false, false), 1000, 60, "OK")),
+            ),
+        )
     }
 }

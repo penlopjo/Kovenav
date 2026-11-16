@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -759,7 +761,22 @@ private fun SearchPill(
  */
 @Composable
 private fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
+    // The row is a **lazy** row: the quick chips are 11 controls and the phone composes ~5, so
+    // `Farmacia`, `Parking` and the `✕` que cierra la UI de paradas no entran en el anillo
+    // mientras la fila no se desplazara (see `remoteUiSection`, the scroll door of
+    // `RemoteUiFocus`, and `TODO-mando-ui.md` P1).
+    val chipsState = rememberLazyListState()
     LazyRow(
+        state = chipsState,
+        modifier = Modifier.remoteUiSection(
+            RemoteUiKeys.SECTION_CHIPS,
+            "chips de paradas",
+            chipsState,
+            vertical = false,
+            // The rows of the section, in the order the LazyRow draws them, with the `✕` at the
+            // end: the row that arrives under the ring is the chip the rider wants to read.
+            rowsOf = { RemoteUiKeys.rowsOfChips(PlacesSearch.QUICK_CHIPS.map { it.first }) },
+        ),
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -780,6 +797,7 @@ private fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
             MapChip(RemoteUiKeys.CHIPS_CLOSE, false, night) { onClose() }
         }
     }
+    RemoteUiScrollHint(chipsState, night, "chips")
 }
 
 /**
@@ -813,10 +831,18 @@ private fun ResultsList(
     onAddStop: (Prediction) -> Unit,
     onSetDestination: (Prediction) -> Unit,
 ) {
+    val resultsState = rememberLazyListState()
     LazyColumn(
+        state = resultsState,
         modifier = Modifier
             .fillMaxWidth()
-            .height(listH),
+            .height(listH)
+            .remoteUiSection(
+                RemoteUiKeys.SECTION_RESULTS,
+                "resultados",
+                resultsState,
+                rowsOf = { RemoteUiKeys.rowsOfResults(results, routeActive, starRung = true) },
+            ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     ) {
@@ -835,6 +861,7 @@ private fun ResultsList(
             )
         }
     }
+    RemoteUiScrollHint(resultsState, night, "resultados")
     if (routeActive) {
         Text(
             "＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula",
@@ -989,8 +1016,20 @@ private fun LayersPanel(
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
             .padding(10.dp),
     ) {
+        val layersScroll = rememberScrollState()
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            // `verticalScroll` **composes every child**, so the chips the panel clips are in the
+            // ring with bounds outside the visible card: the scroll door scrolls the visible part
+            // of the panel, and the ring line names the section (P2 of the TODO list keeps the
+            // invisible registration out).
+            modifier = Modifier
+                .verticalScroll(layersScroll)
+                .remoteUiSection(
+                    RemoteUiKeys.SECTION_LAYERS,
+                    "panel de capas",
+                    layersScroll,
+                    with(LocalDensity.current) { 44.dp.toPx().toInt() },
+                ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // `LazyRow`, not `Row`: see the comment of the panel — the rows overflow the
@@ -1178,8 +1217,17 @@ private fun VariantsSection(
         )
     }
     if (variants.isNotEmpty()) {
+        val varState = rememberLazyListState()
         LazyColumn(
-            modifier = Modifier.heightIn(max = 120.dp),
+            state = varState,
+            modifier = Modifier
+                .heightIn(max = 120.dp)
+                .remoteUiSection(
+                    RemoteUiKeys.sectionVariants(prefix),
+                    "rutas alternativas",
+                    varState,
+                    rowsOf = { RemoteUiKeys.rowsOfVariants(prefix, variants) },
+                ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(variants) { v ->
@@ -1229,6 +1277,7 @@ private fun VariantsSection(
                 }
             }
         }
+        RemoteUiScrollHint(varState, night, "rutas alternativas")
         Text(
             "tocar una ruta la pone y arranca la guía · Alternativas pinta las líneas grises",
             fontSize = 10.sp,
@@ -1492,8 +1541,17 @@ private fun RouteCard(
             // `heightIn`, not `height`: as a weighted child of the planning column the
             // card gets the space the results leave, so a fixed 150 dp list would eat
             // space the card does not have and clip what is below it.
+            val wayState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.heightIn(max = 150.dp),
+                state = wayState,
+                modifier = Modifier
+                    .heightIn(max = 150.dp)
+                    .remoteUiSection(
+                        RemoteUiKeys.SECTION_WAYPOINTS,
+                        "paradas de la ruta",
+                        wayState,
+                        rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
+                    ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(route) { i, p ->
@@ -1554,6 +1612,7 @@ private fun RouteCard(
                     }
                 }
             }
+            RemoteUiScrollHint(wayState, night, "paradas")
             Spacer(Modifier.height(2.dp))
             // The alternatives of the route, one press: the same destination computed with
             // the three knobs above, each route with the km and the minutes the SDK
@@ -1586,7 +1645,24 @@ private fun RouteCard(
                 fontSize = 11.sp,
                 color = if (night) SubtleDark else SubtleLight,
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val catsState = rememberLazyListState()
+            LazyRow(
+                state = catsState,
+                modifier = Modifier.remoteUiSection(
+                    RemoteUiKeys.SECTION_POI_CATS,
+                    "categorias de paradas",
+                    catsState,
+                    vertical = false,
+                    rowsOf = {
+                        RemoteUiKeys.rowsOfCats(
+                            RoadPois.CATS.map {
+                                if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label
+                            },
+                        )
+                    },
+                ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 items(RoadPois.CATS) { cat ->
                     // `Radar` is the **list** of the corridor (the OSM census), not the
                     // watch, and both words sit in the same card. On the phone the label
@@ -1597,8 +1673,21 @@ private fun RouteCard(
                     MapChip(if (cat.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
                 }
             }
+            RemoteUiScrollHint(catsState, night, "categorias")
             if (roadPois.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.heightIn(max = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val poiState = rememberLazyListState()
+                LazyColumn(
+                    state = poiState,
+                    modifier = Modifier
+                        .heightIn(max = 120.dp)
+                        .remoteUiSection(
+                            RemoteUiKeys.SECTION_POIS,
+                            "POIs del camino",
+                            poiState,
+                            rowsOf = { RemoteUiKeys.rowsOfPois(roadPois) },
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     items(roadPois) { poi ->
                         Row(
                             modifier = Modifier
@@ -1632,6 +1721,7 @@ private fun RouteCard(
                         }
                     }
                 }
+                RemoteUiScrollHint(poiState, night, "POIs")
             }
             Spacer(Modifier.height(2.dp))
             // The radars of the corridor: the OSM census that ships in the APK
@@ -1670,7 +1760,14 @@ private fun RouteCard(
             )
             Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             if (radars.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.heightIn(max = 110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val radarState = rememberLazyListState()
+                LazyColumn(
+                    state = radarState,
+                    modifier = Modifier
+                        .heightIn(max = 110.dp)
+                        .remoteUiSection(RemoteUiKeys.SECTION_RADARS, "radares del camino", radarState),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     items(radars) { r ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1695,6 +1792,7 @@ private fun RouteCard(
                         }
                     }
                 }
+                RemoteUiScrollHint(radarState, night, "radares")
             }
             }
             Text(

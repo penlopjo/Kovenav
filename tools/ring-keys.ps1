@@ -17,7 +17,8 @@
 # 2. the panel's key set is a **subset** of the phone's: a key only the panel draws has no ring
 #    to paint on the phone, so it is a key the rider cannot follow;
 # 3. the keys the phone has and the panel does not are listed as phone-only, and the list is
-#    explicit (the voice launcher and `★` need an Activity, so the panel cannot draw them).
+#    explicit (the voice launcher and `★` need an Activity, so the panel cannot draw them; the
+#    section ids of a list the panel does not paginate are the same kind of known gap).
 #
 # Run it after touching any of the three files:
 #
@@ -84,16 +85,42 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 # `Calcular` / `Alternativas` / route rows, and the rider cannot swap a route mid-ride on the
 # bike screen. It is allowed **as a known gap**, not as a rule: the day the panel draws the
 # section, the allowlist entry is deleted and the check is strict again.
-$phoneOnlyAllowed = @('PILL_VOICE', 'resCard', 'PREFIX_PANEL')
+#
+# `CHIP_RADAR_LIST` is not a gap: the panel draws the **same** key with the short `Radar` word,
+# and it reaches the key through `catKey` (the builder), so the constant appears only on the
+# phone, where the label is the long `Radar (lista)`.
+$phoneOnlyAllowed = @('PILL_VOICE', 'resCard', 'PREFIX_PANEL', 'CHIP_RADAR_LIST')
+
+# The ids of the scrollable sections (`SECTION_*`) are part of the contract of the scroll door
+# too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The two
+# gaps, both listed in `TODO-mando-ui.md`:
+#
+# - `SECTION_LAYERS`: the layers card of the bike screen fits in one page, so its door is not
+#   needed (the phone's layers panel scrolls in pixels, see `remoteUiScrollable`);
+# - `SECTION_RADARS`: the radar rows draw **no key**, so the ring is never inside that section and
+#   a page window there cannot be moved with ▲▼. The rider reads the radar list on the phone.
+$sectionPhoneOnly = @('SECTION_LAYERS', 'SECTION_RADARS')
+
+# A builder that maps a **label** to a key is not a key: the panel calling `catKey` is the panel
+# using the phone's key for the `Radar` category (the panel shows the short word, the phone the
+# long one, and one key carries both), not a key the phone does not draw.
+$knownBuilders = @('catKey')
 
 # `-contains` on a `HashSet[string]` is not reliable in PowerShell; `.Contains` is the method
 # the set answers with.
-$missingOnPanel = $phone | Where-Object { -not $panel.Contains($_) -and $phoneOnlyAllowed -notcontains $_ }
-$missingOnPhone = $panel | Where-Object { -not $phone.Contains($_) }
-$phoneOnly = $phone | Where-Object { -not $panel.Contains($_) -and $phoneOnlyAllowed -contains $_ }
+$missingOnPanel = $phone | Where-Object {
+    -not $panel.Contains($_) -and $phoneOnlyAllowed -notcontains $_ -and
+    -not ($_ -like 'SECTION_*' -and $sectionPhoneOnly -contains $_)
+}
+$missingOnPhone = $panel | Where-Object { -not $phone.Contains($_) -and $knownBuilders -notcontains $_ }
+$phoneOnly = $phone | Where-Object {
+    -not $panel.Contains($_) -and ($phoneOnlyAllowed -contains $_) -or
+    ($_ -like 'SECTION_*' -and $sectionPhoneOnly -contains $_)
+}
 
 Write-Host "claves del anillo: movil $($phone.Count) · TFT $($panel.Count)"
 Write-Host "shared by data source (labels, one list): $($knownSharedByData -join ', ')"
+Write-Host "known builders (label to key): $($knownBuilders -join ', ')"
 
 $fail = $false
 
@@ -113,7 +140,7 @@ if ($missingOnPhone.Count -gt 0) {
     foreach ($k in $missingOnPhone) { Write-Host "  $k" }
 }
 if ($phoneOnly.Count -gt 0) {
-    Write-Host "phone-only (la TFT no las puede dibujar, puerta de Activity): $($phoneOnly -join ', ')"
+    Write-Host "phone-only (la TFT no las dibuja, o las dibuja por un builder): $($phoneOnly -join ', ')"
 }
 
 if ($fail) { exit 1 }

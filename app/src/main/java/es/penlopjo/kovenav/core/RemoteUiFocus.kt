@@ -43,6 +43,20 @@ import java.util.concurrent.CopyOnWriteArrayList
  * rects on the panel), not a `row`/`col` grid: the controls live in lazy rows and columns,
  * so a fixed grid would be a table to maintain. The ring moves to the nearest control in the
  * direction pressed.
+ *
+ * ## What the ring cannot reach, and the scroll door
+ *
+ * A control is in the ring only while it is **composed**: a lazy row keeps the chips inside its
+ * viewport registered and takes the ones outside out (`ui/RemoteUiCompose.kt`). So the ring
+ * walks to the end of a row and stops, and `●` answers "no hay nada más en esa dirección": the
+ * 10 quick chips of `📍` are 11 controls and the phone composes ~5, so `Farmacia`, `Parking` and
+ * the `✕` that closes the POI UI were never in the ring (see `TODO-mando-ui.md` P1).
+ *
+ * The door is a **viewport**: each scrollable section registers its visible rect and one
+ * `onScroll` step, and when the ring is at the edge of a section and there is no control in the
+ * pressed direction, the section that **contains the ringed control** scrolls one row in that
+ * direction, so the rows that were outside get composed and enter the ring. The ring stays on
+ * its key: the row that arrives under the ring is the row the rider wants to read.
  */
 object RemoteUiFocus {
 
@@ -71,6 +85,45 @@ object RemoteUiFocus {
     private val targets = CopyOnWriteArrayList<Target>()
 
     /**
+     * A scrollable section the ring can be in: the list the rider is reading.
+     *
+     * [key] is the section (`ResultsList`, `RouteCardWaypoints`, `ChipsRow`…), the bounds are
+     * its **visible** rect, and [onScroll] moves one row/item in the pressed direction, returning
+     * true when it moved (false at the end of the list, so the log says the truth instead of a
+     * silent no-op). [pageLabel] is the words the rider reads (`2/4`): the viewport knows its own
+     * size and page count, [RemoteUiFocus] does not.
+     *
+     * On the phone the viewport is a `LazyListState` / `ScrollState`; on the panel it is a page
+     * window over the full list (the panel window has no scroll at all, see
+     * `mirror/TftPanelOverlay.kt`).
+     */
+    data class Viewport(
+        val owner: String,
+        val key: String,
+        val label: String,
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float,
+        val onScroll: (dRow: Int, dCol: Int) -> Boolean,
+        val pageLabel: () -> String = { "" },
+        /**
+         * The key that arrives **under the ring** when the section moves in the pressed
+         * direction. The rows shift, so the ringed screen position now shows the row that was
+         * outside, and the ring has to be painted on it: a ring that stays on the key that
+         * scrolled out is a ring the rider cannot see, and `●` on it answers nothing.
+         *
+         * [rowsOf] is the section in list order (each row with the keys it draws: a results row
+         * draws 4 keys, a chip row 1), and the viewport knows its own step, so the phone answers
+         * with a one row shift and the panel with a page shift. A section whose rows carry no
+         * keys (the radar list) answers `null`, and the ring stays on its key.
+         */
+        val keyAt: (fromKey: String, dRow: Int, dCol: Int) -> String? = { _, _, _ -> null },
+    )
+
+    private val viewports = CopyOnWriteArrayList<Viewport>()
+
+    /**
      * The screen whose controls the ring walks and `●` fires: `main` (the menu of
      * [MainActivity]), `map` (the overlay of [MapPreviewActivity]) or [OWNER_TFT] (the Kove
      * panel). The ring can only walk what the rider is looking at: the composition of the
@@ -87,6 +140,7 @@ object RemoteUiFocus {
      */
     fun dropOwner(owner: String) {
         targets.removeAll { it.owner == owner }
+        viewports.removeAll { it.owner == owner }
         normalize()
     }
 
@@ -115,11 +169,59 @@ object RemoteUiFocus {
 
     fun clear() {
         targets.clear()
+        viewports.clear()
         focused.value = null
     }
 
     /** The controls of the screen that is in front, in the order they are drawn. */
     fun activeTargets(): List<Target> = targets.filter { it.owner == activeOwner.value }
+
+    /**
+     * Registers a scrollable section, replacing the entry of the same section: the viewport
+     * rect is re-measured on every layout pass, and a section that is not drawn goes out with
+     * `unregisterViewport`.
+     */
+    fun registerViewport(v: Viewport) {
+        val i = viewports.indexOfFirst { it.owner == v.owner && it.key == v.key }
+        if (i >= 0) viewports[i] = v else viewports.add(v)
+    }
+
+    fun unregisterViewport(owner: String, key: String) {
+        viewports.removeAll { it.owner == owner && it.key == key }
+    }
+
+    /** The sections of the screen that is in front. */
+    fun activeViewports(): List<Viewport> = viewports.filter { it.owner == activeOwner.value }
+
+    /**
+     * The key that arrives under the ring. Pressing d rows shifts the section by d, so the
+     * ringed screen position shows row `i + d`, and the ring keeps the **same glyph** of that
+     * row, which is what the rider sees: the list moves, the ring does not.
+     *
+     * The glyphs of a row are drawn left to right, and the ring tracks a **horizontal** position,
+     * so the glyph that arrives is the one at the same distance **from the right edge**: the `✕`
+     * of the row that arrives lands under the `✕` that was ringed, and the `▲` under the `▲`. A
+     * row with fewer glyphs than the ringed one (the first waypoint has no `▲`) takes the first
+     * glyph it has, so the ring never lands on nothing.
+     */
+    fun keyUnderRing(rows: List<List<String>>, fromKey: String, d: Int): String? {
+        if (rows.isEmpty() || d == 0) return null
+        val i = rows.indexOfFirst { it.contains(fromKey) }
+        if (i < 0) return null
+        val nr = (i + d).coerceIn(0, rows.lastIndex)
+        val row = rows[i]
+        val fromEnd = row.lastIndex - row.indexOf(fromKey)
+        return rows[nr].getOrNull((rows[nr].lastIndex - fromEnd).coerceAtLeast(0))
+    }
+
+    /** The section that **contains** a control: the ring scrolls the list the rider is
+     *  reading, not whatever section was registered first. A control outside every section
+     *  (the tile column, the pill) is not in a list, so it cannot be scrolled. */
+    fun viewportOf(t: Target): Viewport? = activeViewports().firstOrNull { v ->
+        val cx = (t.left + t.right) / 2f
+        val cy = (t.top + t.bottom) / 2f
+        cx >= v.left && cx <= v.right && cy >= v.top && cy <= v.bottom
+    }
 
     /** The ringed control, `null` when the screen in front has nothing ringed. */
     fun focusedTarget(): Target? = activeTargets().firstOrNull { it.key == focused.value }
@@ -223,6 +325,35 @@ object RemoteUiFocus {
             }
         }
         if (cand.isEmpty()) {
+            // The ring is at the edge of its section: the rows outside the viewport are not
+            // composed, so they are not candidates, and the press is a request to bring them
+            // in. The section that scrolls is the one that contains the ringed control, and the
+            // ring stays on its key: the row that arrives under the ring is the row the rider
+            // wants to read, and its bounds re-register when it moves.
+            val v = viewportOf(cur)
+            if (v != null && v.onScroll(dRow, dCol)) {
+                // The section moved: the ringed screen position now shows the row that was
+                // outside, so the ring lands on it. A viewport that cannot say which key
+                // arrives (the layers panel scrolls in pixels) leaves the ring on its key.
+                val land = v.keyAt(cur.key, dRow, dCol)
+                val page = v.pageLabel()
+                KoveLog.add(
+                    "mando",
+                    "modo UI: ${v.label} se desplaza ${dirWord(dRow, dCol)}" +
+                        (if (page.isNotEmpty()) " ($page)" else ""),
+                )
+                if (land != null && land != cur.key) {
+                    focused.value = land
+                    // The ring is named only when the row that arrives is already drawn: the
+                    // phone animates the scroll, so the row registers on the next layout pass,
+                    // and a log line naming a row that is not on screen yet is not the truth.
+                    val name = activeTargets().firstOrNull { it.key == land }?.label
+                    if (name != null) {
+                        KoveLog.add("mando", "modo UI: foco en $name (${screenName(activeOwner.value)})")
+                    }
+                }
+                return
+            }
             KoveLog.add("mando", "modo UI: no hay nada más en esa dirección")
             return
         }
@@ -246,5 +377,14 @@ object RemoteUiFocus {
         "main" -> "menú del móvil"
         "" -> "sin pantalla en frente"
         else -> owner
+    }
+
+    /** The direction the section scrolled, in words, so the log is the answer the rider reads. */
+    private fun dirWord(dRow: Int, dCol: Int) = when {
+        dRow > 0 -> "abajo"
+        dRow < 0 -> "arriba"
+        dCol > 0 -> "a la derecha"
+        dCol < 0 -> "a la izquierda"
+        else -> ""
     }
 }

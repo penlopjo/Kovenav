@@ -23,6 +23,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
+import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
@@ -147,6 +148,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
          * prints the factor in force, and the rider says if it is big or small.
          */
         const val PANEL_SCALE = 0.5f
+
+        /**
+         * Rows per page of each paginated section. They are the truncation the panel already
+         * measured on the real screen (`results.take(4)`, `route.take(6)`, `roadPois.take(4)`,
+         * `variants.take(4)`, two rows of chips): the page window draws the same rows the rider
+         * was reading, and the rows that were dropped are the rows ▲▼ bring in, so no page is
+         * taller than the 320 dp strip the Kove HUD leaves free. The radar rows are not
+         * paginated: they draw no key, so the ring is never inside that section.
+         */
+        const val CHIPS_PAGE = 6
+        const val RESULTS_PAGE = 4
+        const val WAY_PAGE = 6
+        const val POIS_PAGE = 4
+        const val VARIANTS_PAGE = 4
+        const val CATS_PAGE = 6
     }
 
     // ---------------------------------------------------------------- palette
@@ -309,9 +325,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         if (visibility != VISIBLE) {
             // The panel is not on the bike screen: its controls leave the ring, so `●` cannot
             // press a chip the rider cannot see, and `modo UI: no hay controles` is the honest
-            // answer of the log.
+            // answer of the log. The page windows of its lists go out with them.
             ringRegistered.forEach { RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it) }
             ringRegistered.clear()
+            sectionRegistered.forEach { RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it) }
+            sectionRegistered.clear()
             return
         }
         ringRegistered.filter { k ->
@@ -320,6 +338,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }.forEach {
             RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
             ringRegistered.remove(it)
+        }
+        // The sections whose window is not drawn go out of the viewport list: a list that
+        // closed (a search with no results) cannot be scrolled, and the ring that was in it has
+        // no door.
+        sectionRegistered.filter { k ->
+            val s = sections[k]
+            s == null || !s.view.isAttachedToWindow || s.view.visibility != VISIBLE
+        }.forEach {
+            RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it)
+            sectionRegistered.remove(it)
         }
         ringAll.forEach { (key, spec) ->
             if (!spec.view.isAttachedToWindow || spec.view.visibility != VISIBLE) return@forEach
@@ -341,6 +369,36 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 ),
             )
             ringRegistered.add(key)
+        }
+        // The page windows, registered with their **measured** rect: the window of a section is
+        // the viewport the ring is in, and ▲▼◀▶ at its edge moves the page (see `scrollPage`).
+        // The rect is taken after layout, exactly like the rects of the chips.
+        sections.forEach { (key, s) ->
+            if (!s.view.isAttachedToWindow || s.view.visibility != VISIBLE) return@forEach
+            val r = rectInOverlay(s.view)
+            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            RemoteUiFocus.registerViewport(
+                RemoteUiFocus.Viewport(
+                    owner = RemoteUiFocus.OWNER_TFT,
+                    key = s.key,
+                    label = s.label,
+                    left = r.left.toFloat(),
+                    top = r.top.toFloat(),
+                    right = r.right.toFloat(),
+                    bottom = r.bottom.toFloat(),
+                    onScroll = { dRow, dCol -> scrollPage(s, dRow, dCol) },
+                    pageLabel = {
+                        val lastPage = (s.total - 1) / s.perPage
+                        "pág ${((pages[s.key] ?: 0) + 1).coerceAtMost(lastPage + 1)} de ${lastPage + 1}"
+                    },
+                    keyAt = { fromKey, dRow, dCol ->
+                        // The window moves a whole page, and the rows shift by one at the ring's
+                        // screen position: the row that arrives there is the row the rider reads.
+                        RemoteUiFocus.keyUnderRing(s.rowsOf(), fromKey, if (s.vertical) dRow else dCol)
+                    },
+                )
+            )
+            sectionRegistered.add(key)
         }
         // The ring rects are the rects of this layout pass, and the ring is painted on this
         // canvas: when a chip moves (the rows wrap), the ring must follow it on the next frame.
@@ -407,6 +465,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         val x = r.left.toFloat().coerceAtMost(width - w - dpf(8f)).coerceAtLeast(dpf(12f))
         val y = (r.top - dpf(4f)).coerceAtLeast(topStrip + dpf(14f))
         canvas.drawText(label, x, y, ringLabel)
+        // The page of the section the ring is in, painted under the ring: the panel window has
+        // **no scroll**, so the rider has to read that the list continues past the rows drawn,
+        // and that ▲▼ at the edge of the section brings them in. The phone prints its own window
+        // line (`RemoteUiScrollHint`), so the rider reads the same rule on both screens.
+        val ft = RemoteUiFocus.focusedTarget()
+        val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
+        if (!page.isNullOrEmpty()) {
+            val pw = ringLabel.measureText(page)
+            val pxx = (r.right - pw).coerceAtLeast(dpf(12f)).coerceAtMost(width - pw - dpf(12f))
+            val py = (r.bottom + dpf(13f)).coerceAtMost(height - bottomStrip - dpf(3f))
+            canvas.drawText(page, pxx, py, ringLabel)
+        }
         // The mode line: the toast the rider can see with the phone in the pocket.
         val owner = RemoteUiFocus.activeOwner.value
         canvas.drawText(
@@ -445,6 +515,86 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         val r = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         parent.addView(r, lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return r
+    }
+
+    /** A paginated section emptied and re-added to its card: the card is rebuilt on every
+     *  render, so the container goes out of the view tree with it. */
+    private fun addBox(parent: LinearLayout, box: LinearLayout) {
+        box.removeAllViews()
+        parent.addView(box, lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    // ------------------------------------------------------- the page window of the lists
+    //
+    // The panel has **no scroll at all**: no touch, no thumb, and the strip the rider can see is
+    // 320 dp tall, so the lists were drawn as a truncation (`results.take(4)`), and the rows
+    // outside the truncation were never in the ring: the `✕` that closes the POI UI needed a third
+    // row of chips, so it never appeared on the bike screen (see `TODO-mando-ui.md` P1).
+    //
+    // A page window is the same door as the phone's scroll: the window draws N rows, the rows
+    // outside are not drawn (so not in the ring), and ▲▼◀▶ at the edge of the section moves the
+    // window one page, which brings them in. The page number is part of the list signature, so
+    // pressing the edge rebuilds the card, and the page indicator is painted on the panel canvas
+    // (see [paintRing]) while the phone prints its own window line, so the rider knows the list
+    // continues on both screens.
+
+    /** A paginated section drawn on this render: the container that gives the measured rect, and
+     *  the window math. Registered as a viewport in [syncRing], after layout. */
+    private class SectionSpec(
+        val key: String,
+        val label: String,
+        val view: View,
+        val total: Int,
+        val perPage: Int,
+        val vertical: Boolean,
+        val rowsOf: () -> List<List<String>>,
+    )
+
+    /** The page of every paginated section, and the sections drawn on this render. */
+    private val pages = HashMap<String, Int>()
+    private val sections = LinkedHashMap<String, SectionSpec>()
+    private val sectionRegistered = HashSet<String>()
+
+    /** The first row of the page window, clamped to the last page: a list that got shorter (a
+     *  search with fewer results) cannot leave the window pointing at rows that do not exist. */
+    private fun pageStart(key: String, total: Int, perPage: Int): Int {
+        val lastPage = maxOf(0, (total - 1) / perPage)
+        val page = (pages[key] ?: 0).coerceIn(0, lastPage)
+        pages[key] = page
+        return page * perPage
+    }
+
+    /** Registers the page window of a section. A section that fits in its window has no rows
+     *  outside, so it registers nothing: the log line at its edge is then the honest `no hay
+     *  nada más en esa dirección` and not a silent press. */
+    private fun sectionViewport(
+        key: String,
+        label: String,
+        v: View,
+        total: Int,
+        perPage: Int,
+        vertical: Boolean,
+        rowsOf: () -> List<List<String>>,
+    ) {
+        if (total <= perPage) {
+            sections.remove(key)
+            return
+        }
+        sections[key] = SectionSpec(key, label, v, total, perPage, vertical, rowsOf)
+    }
+
+    /** Moves the page window of a section one page in the pressed direction. The ring stays on
+     *  its key (see [RemoteUiFocus.keyUnderRing]): the rows shift by one, so the row that arrives
+     *  at the ring's screen position is the row the rider wants to read. */
+    private fun scrollPage(s: SectionSpec, dRow: Int, dCol: Int): Boolean {
+        val d = if (s.vertical) dRow else dCol
+        if (d == 0) return false
+        val lastPage = (s.total - 1) / s.perPage
+        val next = (pages[s.key] ?: 0) + d
+        if (next < 0 || next > lastPage) return false
+        pages[s.key] = next
+        post { renderAll() }
+        return true
     }
 
     private fun lin(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
@@ -502,6 +652,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private val planClip = Clip()
     private val chipsBox = LinearLayout(context).apply { orientation = VERTICAL }
     private val resultsBox = LinearLayout(context).apply { orientation = VERTICAL }
+    /** One container per paginated section, so the **measured rect of the window** is what
+     *  [RemoteUiFocus] sees as the viewport (the rows are added to the container, not to the
+     *  card, so the container's rect is the section the ring is in). */
+    private fun vBox() = LinearLayout(context).apply { orientation = VERTICAL }
+    private val wayBox = vBox()
+    private val varBox = vBox()
+    private val poiCatsBox = vBox()
+    private val poiBox = vBox()
+    private val radarBox = vBox()
 
     // The pill: `🔍` + the text the rider is typing + `✕` (when there is text) + `🎤`.
     private val pill = Card(26f, 1f, 0)
@@ -741,8 +900,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             return
         }
         // The chips are rebuilt on every render, so the keys of the ring are rebuilt with
-        // them: a chip that is not drawn is not in the ring. The tile column is static.
+        // them: a chip that is not drawn is not in the ring. The tile column is static. The
+        // page windows are rebuilt too: a section that is not drawn has no viewport.
         ringDynamic.clear()
+        sections.clear()
 
         val night = KoveState.nightMode.value
         val p = pal(night)
@@ -767,6 +928,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // so the panel must be rebuilt on each answer.
             KoveState.routeVariants.value.hashCode(),
             KoveState.variantsBusy.value, KoveState.showAltRoutes.value,
+            // The page of every paginated section: ▲▼◀▶ at the edge of a section moves its
+            // window, and the card has to be rebuilt for the rows of the new page to be drawn.
+            pages.toSortedMap().toString(),
         ).joinToString("|")
         if (sig != lastLists) {
             lastLists = sig
@@ -818,17 +982,33 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // A chip is a **switch**, and the ring presses it: the row is the door of the search
         // with gloves (the rider cannot type on the bike screen), so the chip is rung and
         // `●` runs the `SearchNearby` of that category on the shared position.
-        val chips = PlacesSearch.QUICK_CHIPS.map {
+        //
+        // The row is drawn as a **page window** (11 chips in 2 rows of 3): the old truncation
+        // dropped the chips of the third row, so `Farmacia`, `Parking` and the `✕` que cierra la
+        // UI de paradas were never on the bike screen. ▶ at the last chip of the window
+        // moves the window, and the chips that arrive are rung. The `✕` is drawn on **every**
+        // page: it is the door that closes, and with the phone in the pocket it is the only way
+        // to leave the chips.
+        val all = PlacesSearch.QUICK_CHIPS
+        val start = pageStart(RemoteUiKeys.SECTION_CHIPS, all.size, CHIPS_PAGE)
+        val chips = all.slice(start until min(all.size, start + CHIPS_PAGE)).map {
             (label, q) ->
             chip(label, active == q, p, night, key = label, action = { ops.chip(label, q) })
         }
-        // The `✕` of the row is the door that closes the POI UI: on the panel it closes the
-        // same state the phone closes (one switch, two screens).
         chipFlow(
             chipsBox,
             chips + listOf(chip(RemoteUiKeys.CHIPS_CLOSE, false, p, night, key = RemoteUiKeys.CHIPS_CLOSE, action = { ops.closePois() })),
             availW,
             maxRows = 2,
+        )
+        sectionViewport(
+            RemoteUiKeys.SECTION_CHIPS,
+            "chips de paradas",
+            chipsBox,
+            all.size,
+            CHIPS_PAGE,
+            vertical = false,
+            rowsOf = { RemoteUiKeys.rowsOfChips(all.map { it.first }) },
         )
     }
 
@@ -836,12 +1016,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private fun renderResults(p: Pal) {
         val q = KoveState.searchQuery.value
         val searching = q.isNotEmpty() || KoveState.searchChipQuery.value.isNotEmpty()
-        val results = KoveRuntime.searchResults.value
+        val all = KoveRuntime.searchResults.value
         resultsBox.visibility =
-            if (results.isNotEmpty() && (searching || KoveState.poisOpen.value)) VISIBLE else GONE
+            if (all.isNotEmpty() && (searching || KoveState.poisOpen.value)) VISIBLE else GONE
         if (resultsBox.visibility != VISIBLE) return
         resultsBox.removeAllViews()
-        results.take(4).forEachIndexed { i, r ->
+        val routeActive = KoveRuntime.route.value.isNotEmpty()
+        val start = pageStart(RemoteUiKeys.SECTION_RESULTS, all.size, RESULTS_PAGE)
+        all.slice(start until min(all.size, start + RESULTS_PAGE)).forEachIndexed { i, r ->
             val row = rowCard(p, 14f, 12, 10, if (i > 0) 6 else 0)
             // The row is a control of the ring: `▲▼` walk the autocomplete list (only the rows
             // drawn in the strip are in the list), and `●` runs the press the row would get
@@ -913,6 +1095,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             row.addView(star, starLp)
             resultsBox.addView(row)
         }
+        sectionViewport(
+            RemoteUiKeys.SECTION_RESULTS,
+            "resultados",
+            resultsBox,
+            all.size,
+            RESULTS_PAGE,
+            vertical = true,
+            // `★` is drawn un-rung on the panel (its door is an Activity), so the rows of the
+            // panel have one key less than the rows of the phone: the ring keeps the glyph it
+            // is on, and `★` is never the row that arrives under it.
+            rowsOf = { RemoteUiKeys.rowsOfResults(all, routeActive, starRung = false) },
+        )
         if (KoveRuntime.route.value.isNotEmpty()) {
             resultsBox.addView(
                 tv("＋ lo pone en el km · 🏁 como destino · se pulsan con ● en la TFT", 10f, p.soft),
@@ -984,24 +1178,41 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The waypoints in ride order, the last one as the destination (Google red, bold,
         // `🏁`), with the reorder/cancel glyphs the phone row draws. The three glyphs are rung
         // with the place id, so the ring keeps its row when the order changes.
-        route.take(6).forEachIndexed { i, pt ->
-            val last = i == route.lastIndex
-            val row = addRow(routeCard)
+        //
+        // The rows are a **page window**: `route.take(6)` left the stops of a long ride out of
+        // the ring for good, and a rider guiding cannot open this card (P4 of the TODO list).
+        // ▲ on the first row of the window / ▼ on the last moves the window, and the ring keeps
+        // the **same glyph** of the row that arrives (`▲` stays `▲`).
+        val wayStart = pageStart(RemoteUiKeys.SECTION_WAYPOINTS, route.size, WAY_PAGE)
+        addBox(routeCard, wayBox)
+        route.slice(wayStart until min(route.size, wayStart + WAY_PAGE)).forEachIndexed { i, pt ->
+            val n = wayStart + i
+            val last = n == route.lastIndex
+            val row = addRow(wayBox)
             row.addView(
                 tv((if (last) "🏁 " else "· ") + pt.primary, 13f, if (last) p.red else p.ink, bold = last),
                 lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            if (i > 0) {
+            if (n > 0) {
                 val up = glyph(tv("▲", 13f, p.blue), RemoteUiKeys.wayUp(pt.placeId), "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
                 row.addView(up, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             }
-            if (i < route.lastIndex) {
+            if (n < route.lastIndex) {
                 val down = glyph(tv("▼", 13f, p.blue), RemoteUiKeys.wayDown(pt.placeId), "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
                 row.addView(down, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             }
             val del = glyph(tv("✕", 14f, p.blue), RemoteUiKeys.wayDel(pt.placeId), "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
             row.addView(del, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
         }
+        sectionViewport(
+            RemoteUiKeys.SECTION_WAYPOINTS,
+            "paradas de la ruta",
+            wayBox,
+            route.size,
+            WAY_PAGE,
+            vertical = true,
+            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
+        )
 
         // The alternatives of the route: `Calcular` and pressing a row are ring presses here
         // too, with the phone's keys (`card/calc`, `card/var::<flags>`), so the ring the rider
@@ -1040,9 +1251,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
             )
         }
-        variants.take(4).forEach { v ->
+        val varStart = pageStart(
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+            variants.size,
+            VARIANTS_PAGE,
+        )
+        addBox(routeCard, varBox)
+        variants.slice(varStart until min(variants.size, varStart + VARIANTS_PAGE)).forEach { v ->
             val active = v.flags.key == activeKey
-            val row = addRow(routeCard)
+            val row = addRow(varBox)
             // The row is the press: `●` moves the chips to that route and re-computes the
             // guided route, the same press the phone row has.
             ringSpec(
@@ -1065,11 +1282,20 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 tv(if (active) "✓" else if (v.ok) "usar" else "—", 11f, if (active) p.green else p.blue),
                 lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) },
             )
-            routeCard.addView(
+            varBox.addView(
                 tv(RouteVariants.label(v.flags), 10f, p.soft),
                 lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
+        sectionViewport(
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+            "rutas alternativas",
+            varBox,
+            variants.size,
+            VARIANTS_PAGE,
+            vertical = true,
+            rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
+        )
         if (variants.isNotEmpty()) {
             routeCard.addView(
                 tv("Calcular y elegir se pulsan con ●", 10f, p.soft),
@@ -1081,30 +1307,43 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // and the panel draws it when the phone has it open.
         if (KoveState.poisOpen.value) {
             routeCard.addView(tv("POIs del camino", 11f, p.soft), lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-            val cats = KoveRuntime.roadPoiCats.value
-            val catBox = LinearLayout(context).apply { orientation = VERTICAL }
-            routeCard.addView(catBox, lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val ticked = KoveRuntime.roadPoiCats.value
+            val catsAll = RoadPois.CATS
+            val catStart = pageStart(RemoteUiKeys.SECTION_POI_CATS, catsAll.size, CATS_PAGE)
+            addBox(routeCard, poiCatsBox)
             chipFlow(
-                catBox,
-                RoadPois.CATS.map {
+                poiCatsBox,
+                catsAll.slice(catStart until min(catsAll.size, catStart + CATS_PAGE)).map {
                     // The key is the phone chip's key: the phone card writes `Radar (lista)`
                     // for the census category, and the panel keeps the short label (the panel
                     // rows drop the chips that do not fit, so a longer word can make
                     // `Parking`/`Radar` vanish).
                     chip(
                         it.label,
-                        cats.contains(it.key),
+                        ticked.contains(it.key),
                         p,
                         night,
-                        key = if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label,
+                        key = RemoteUiKeys.catKey(it.label),
                         action = { ops.poiCat(it.key) },
                     )
                 },
                 availW - dp(24),
                 maxRows = 2,
             )
-            KoveRuntime.roadPois.value.take(4).forEach { poi ->
-                val row = addRow(routeCard)
+            sectionViewport(
+                RemoteUiKeys.SECTION_POI_CATS,
+                "categorias de paradas",
+                poiCatsBox,
+                catsAll.size,
+                CATS_PAGE,
+                vertical = false,
+                rowsOf = { RemoteUiKeys.rowsOfCats(catsAll.map { it.label }) },
+            )
+            val poisAll = KoveRuntime.roadPois.value
+            val poiStart = pageStart(RemoteUiKeys.SECTION_POIS, poisAll.size, POIS_PAGE)
+            addBox(routeCard, poiBox)
+            poisAll.slice(poiStart until min(poisAll.size, poiStart + POIS_PAGE)).forEach { poi ->
+                val row = addRow(poiBox)
                 row.addView(
                     tv(
                         "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)}",
@@ -1116,6 +1355,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 val plus = glyph(tv("＋", 14f, p.blue), RemoteUiKeys.poiRow(poi.placeId), "＋ ${poi.name}", { ops.addPoi(poi) })
                 row.addView(plus, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
             }
+            sectionViewport(
+                RemoteUiKeys.SECTION_POIS,
+                "POIs del camino",
+                poiBox,
+                poisAll.size,
+                POIS_PAGE,
+                vertical = true,
+                rowsOf = { RemoteUiKeys.rowsOfPois(poisAll) },
+            )
 
             // The radars of the corridor: the OSM census, read-only, with the `mira ✔` /
             // `sentido contrario` note that says why each one is (or is not) announced.
@@ -1139,6 +1387,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) },
             )
             routeCard.addView(tv(RadarStore.census.value, 10f, p.soft), lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+            // The radar rows are **read-only**: they draw no key, so the ring is never inside
+            // this section, and a page window here cannot be moved with ▲▼ (the door that
+            // reaches the rest of the list is P4 of the TODO list). The truncation stays, and
+            // the head names the total, so the rider knows the list is longer than the rows drawn.
             radars.take(3).forEach { r ->
                 val row = addRow(routeCard)
                 row.addView(

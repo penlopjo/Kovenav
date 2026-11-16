@@ -1,5 +1,7 @@
 package es.penlopjo.kovenav.core
 
+import es.penlopjo.kovenav.ui.Prediction
+
 /**
  * The **one source** of the keys of the QXS-001 focus ring (see [RemoteUiFocus]).
  *
@@ -135,4 +137,72 @@ object RemoteUiKeys {
 
     /** `＋` on a POI row of the corridor: the stop drops at the km it projects to. */
     fun poiRow(placeId: String) = "poi::$placeId"
+
+    // --------------------------------------------------------- the scrollable sections
+    // The ids of the scrollable sections (see `RemoteUiFocus.Viewport`). They are **not** ring
+    // keys: the ring lands on a row inside a section, never on the section itself, so a section
+    // id can never collide with a control key. The id is shared by the phone's lazy list and the
+    // panel's page window, so the section that scrolls on the phone is the section that
+    // paginates on the bike screen (see `TODO-mando-ui.md` P1).
+    const val SECTION_CHIPS = "chips"
+    const val SECTION_RESULTS = "results"
+    const val SECTION_WAYPOINTS = "waypoints"
+    const val SECTION_POIS = "pois"
+    const val SECTION_RADARS = "radars"
+    const val SECTION_LAYERS = "layers"
+    /** The alternatives section is drawn twice on the phone (route card and layers panel), with
+     *  the same prefixes the rows of the section carry. */
+    fun sectionVariants(prefix: String) = "$prefix/variants"
+    const val SECTION_POI_CATS = "poi-cats"
+
+    // ------------------------------------------------------- the rows of a scrollable section
+    //
+    // A section scrolls by rows, and the row that arrives **under the ring** is the row the rider
+    // wants to read (see `RemoteUiFocus.keyUnderRing`). So the rows of a section have to be
+    // written **once**, in the order the two screens draw them, or the ring lands on a glyph the
+    // rider is not looking at. Every entry is the list of keys one row draws, in layout order.
+    //
+    // The panel draws the same rows, so it calls the same builders, with the two differences the
+    // panels have: `★` is not rung on the bike screen (its door is an Activity), and the `Radar`
+    // label of the category chips is the short word on the same key.
+
+    /** The quick chips of `📍`, with the `✕` that closes the POI UI at the end. */
+    fun rowsOfChips(labels: List<String>) = labels.map { listOf(it) } + listOf(listOf(CHIPS_CLOSE))
+
+    /** The key of a POI category chip: the phone shows `Radar (lista)`, the panel `Radar` (the
+     *  rows drop the chips that do not fit), and both words carry one key. */
+    fun catKey(label: String) = if (label == "Radar") CHIP_RADAR_LIST else label
+
+    /** The category chips of the `📍` section. */
+    fun rowsOfCats(labels: List<String>) = labels.map { listOf(catKey(it)) }
+
+    /** An autocomplete row: the row itself, then `＋`, `🏁` (only with a route active) and `★`
+     *  (only on the phone, the panel draws it un-rung). */
+    fun rowsOfResults(results: List<Prediction>, routeActive: Boolean, starRung: Boolean) =
+        results.map { p ->
+            buildList {
+                add(resRow(p.placeId))
+                if (routeActive) {
+                    add(resAddStop(p.placeId))
+                    add(resFlag(p.placeId))
+                }
+                if (starRung) add(resCard(p.placeId))
+            }
+        }
+
+    /** A waypoint row: `▲` (not on the first), `▼` (not on the last), `✕`. */
+    fun rowsOfWaypoints(route: List<Prediction>) = route.mapIndexed { i, p ->
+        buildList {
+            if (i > 0) add(wayUp(p.placeId))
+            if (i < route.lastIndex) add(wayDown(p.placeId))
+            add(wayDel(p.placeId))
+        }
+    }
+
+    /** A POI row of the corridor: the `＋` that drops it at its km. */
+    fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }
+
+    /** A row of the alternatives list: the route the row selects. */
+    fun rowsOfVariants(prefix: String, variants: List<RouteVariant>) =
+        variants.map { listOf(variant(prefix, it.flags.key)) }
 }
