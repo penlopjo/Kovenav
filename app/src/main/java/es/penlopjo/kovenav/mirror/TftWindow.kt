@@ -463,7 +463,7 @@ class TftWindow(
     }
 
     /**
-     * The pan step of `✥` mode on the panel camera (see [MapCentre]): the camera walks a quarter
+     * The pan step of modo mapa(paneo) on the panel camera (see [MapCentre]): the camera walks a quarter
      * of the visible screen, keeping zoom, bearing and tilt. The panel owns its camera when the
      * phone sleeps, so this is the only camera the rider with gloves can move on the bike screen,
      * and the phone adopts the framing on waking ([CameraMirror.onPhoneResume]).

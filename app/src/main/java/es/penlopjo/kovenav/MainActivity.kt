@@ -468,9 +468,9 @@ class MainActivity : ComponentActivity() {
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
-         *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, the `✥` of the two screens). Written by
-         *  the door `RemoteControlManager.modePersist` at the press of `● long` and at the press
-         *  of the `✥` tile, and read at launch by `KoveNavApplication` (the manager is a singleton
+         *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
+         *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch
+         *  by `KoveNavApplication` (the manager is a singleton
          *  with no context), so a rider who left the camera in modo mapa(paneo) mid-ride gets the
          *  paneo back after the process kill, not the ring. A name that is not a mode of the enum
          *  (an old pref, a renamed mode) is modo UI. */

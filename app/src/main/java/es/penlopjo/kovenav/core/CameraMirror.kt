@@ -297,7 +297,7 @@ object CameraMirror {
             map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM))
             // The SDK follow is **re-armed** here, as `◎` does in [MapPreviewCamera.recenter]:
             // with the SDK recenter button off, this is the only door that can resume the
-            // follower after a manual pan (`✥`), and a centring that left the follow paused
+            // follower after a manual pan (modo paneo), and a centring that left the follow paused
             // would park the map on the point the rider panned to and never follow again.
             map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
         }
@@ -306,7 +306,7 @@ object CameraMirror {
     }
 
     /**
-     * The pan door of the phone map (`✥` mode, see [MapCentre]): the camera walks to [target]
+     * The pan door of the phone map (modo mapa(paneo), see [MapCentre]): the camera walks to [target]
      * keeping its zoom, bearing and tilt, because a pan that zoomed would change the size of the
      * next step. The move goes through the camera listeners, so the panel copies the framing as it
      * copies a zoom.

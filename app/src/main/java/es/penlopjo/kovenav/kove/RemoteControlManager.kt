@@ -46,9 +46,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * `●` the recenter and the voice mute, and ◀▶ **hace nada**: the layers and the chips of paradas
  * have their own tile in the column of the two screens, so the remote does not duplicate them);
  * [Mode.MAP_PAN] is the same camera walked a quarter of the visible screen per direction key,
- * so `●` drops that centre as a stop (see [MapCentre]). The `✥` tile of the two screens is the
- * short cut that **enters** [Mode.MAP_PAN] from wherever the rider is, which is the door with
- * gloves. `KEY_POWER` (a direction key held) guides or stops navigation in every mode, which is
+ * so `●` drops that centre as a stop (see [MapCentre]). With gloves the map door **is** the
+ * cycle: there is no `✥` tile, the way into modo mapa(paneo) is `● long`. `KEY_POWER` (a direction
+ * key held) guides or stops navigation in every mode, which is
  * the useful answer to a key no app can swallow.
  *
  * ## Escape
@@ -65,7 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * `MainActivity.KEY_MODE` at launch and calls [startMode], and the door [modePersist] writes it
  * back at the press, so a rider who left the camera in modo mapa(paneo) mid-ride gets paneo
  * back, not the ring. The switch is announced with a toast on the phone, **on the press** (see
- * [switchMode] and [enterPanMode]), not on composition.
+ * [switchMode]), not on composition.
  */
 object RemoteControlManager {
 
@@ -102,15 +102,15 @@ object RemoteControlManager {
      *  held `●`, the held direction key (= power), the `●` doble, and the auto-repeat streams. */
     enum class Action(val label: String, val desc: String) {
         // ▲▼◀▶ mean three things, and the log line has to say all of them: in modo mapa(zoom)
-        // ▲▼ are the zoom and ◀▶ hace nada; in modo mapa(paneo) (`✥`, see [MapCentre]) the four
+        // ▲▼ are the zoom and ◀▶ hace nada; in modo mapa(paneo) (see [MapCentre]) the four
         // of them move the camera a quarter of the screen, which is the only way a rider with
         // gloves can put the centre of the map on a point to add it; in modo UI they move the
         // ring (the rider reads this log in the field, and needs to know which mode answered).
-        UP_CLICK("▲ click", "zoom +1 (mapa zoom) / paneo norte (mapa ✥) / foco arriba (UI) · el long de ▲ es una ráfaga de estos"),
-        DOWN_CLICK("▼ click", "zoom -1 (mapa zoom) / paneo sur (mapa ✥) / foco abajo (UI)"),
-        LEFT_CLICK("◀ click", "nada en modo mapa(zoom) / paneo oeste (mapa ✥) / foco a la izquierda"),
-        RIGHT_CLICK("▶ click", "nada en modo mapa(zoom) / paneo este (mapa ✥) / foco a la derecha"),
-        CENTER_CLICK("● click", "centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa ✥) / accionar el control focado (UI)"),
+        UP_CLICK("▲ click", "zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos"),
+        DOWN_CLICK("▼ click", "zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)"),
+        LEFT_CLICK("◀ click", "nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda"),
+        RIGHT_CLICK("▶ click", "nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha"),
+        CENTER_CLICK("● click", "centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa paneo) / accionar el control focado (UI)"),
         CENTER_LONG("● long", "cambiar modo UI → mapa(zoom) → mapa(paneo) → UI"),
         POWER_LONG("long de ◀ o ▶", "guiar / parar la navegación"),
         ESCAPE("● doble", "pantalla atrás: un nivel de la pantalla en frente"),
@@ -138,8 +138,8 @@ object RemoteControlManager {
     /** The mode the rider is in. **UI by default** (see the class docs): the ring, with the
      *  zoom inside it as the `+` / `−` tiles. The UI side reads this flow, so the border of
      *  the ring is painted only in UI mode, and the two screens and the panel read the same
-     *  value (the `✥` tile is painted blue only in [Mode.MAP_PAN]). The switch is announced with
-     *  a toast **on the press** (see [switchMode] and [enterPanMode]): when the toast was shown
+     *  value. The switch is announced with
+     *  a toast **on the press** (see [switchMode]): when the toast was shown
      *  from the composition, the line of the default mode jumped at launch and at every screen
      *  change. At launch the mode is the one the prefs hold, restored by [startMode].
      */
@@ -148,8 +148,8 @@ object RemoteControlManager {
     /**
      * The prefs door of the mode, installed once by `KoveNavApplication` (it writes
      *  `MainActivity.KEY_MODE` with the enum name): the manager is a singleton with no context,
-     *  so it cannot open prefs on its own. Called by the two presses that change the mode
-     *  ([switchMode] and [enterPanMode]), never from the UI.
+     *  so it cannot open prefs on its own. Called by the press that changes the mode
+     *  ([switchMode]), never from the UI.
      *
      *  The value written is the **enum name**, so the pref is readable in a `SharedPreferences`
      *  dump, and a mode that stops existing in the enum falls back to [Mode.UI] at the next
@@ -184,9 +184,10 @@ object RemoteControlManager {
 
     /**
      * La puerta de `●` **en modo paneo**: **añadir el centro de la cámara como parada**
-     * (see [MapCentre]). No hay tile propio para añadir: la pulsación es la del tile `✥` que el
-     * rider está mirando, y un tile más en una columna que ya tenía ocho se midió como otro botón
-     * más. No es una clave del anillo, así que no está en `RemoteUiKeys`.
+     * (see [MapCentre]). No hay tile propio ni para entrar paneo ni para añadir: la pulsación
+     * para added is the `●` of the paneo the rider is in (the `✥` tile that used to enter paneo
+     * went out of the column, and it was midió as another button in a column that ya tenía
+     * ocho). No es una clave del anillo, así que no está en `RemoteUiKeys`.
      *
      * Installed by `KoveNavApplication`, for the same reason as [toast]: this object is a
      * singleton with no context, and `RouteOps.insertStopInRoute` needs the app context to save
@@ -420,7 +421,7 @@ object RemoteControlManager {
             Action.POWER_LONG -> toggleNavigation()
             Action.CENTER_LONG -> switchMode()
             // ▲▼ are the zoom in modo mapa(zoom), they move the ring in modo UI, and in modo
-            // mapa(paneo) — the `✥` of the two screens, see [MapCentre] — the four direction keys
+            // mapa(paneo) (see [MapCentre]) the four direction keys
             // walk the camera a quarter of the visible screen, which is the only way a rider with
             // gloves can put the centre of the map on a point to add it.
             Action.UP_CLICK -> when (mode.value) {
@@ -462,12 +463,12 @@ object RemoteControlManager {
         }
     }
 
-    /** What the rider reads on the phone when a press changes the mode (see [switchMode] and
-     *  [enterPanMode]). The line names the mode the rider has **entered**, and what ▲▼◀▶ and
+    /** What the rider reads on the phone when a press changes the mode (see [switchMode]).
+     *  The line names the mode the rider has **entered**, and what ▲▼◀▶ and
      *  `●` do in it: the rider reads the toast in the field, with gloves on. */
     private fun modeToast() = when (mode.value) {
         Mode.UI -> "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
-        Mode.MAP_PAN -> "Modo mapa(paneo) ✥: ▲▼◀▶ mueven la cámara · ● añade el centro"
+        Mode.MAP_PAN -> "Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● añade el centro"
         Mode.MAP_ZOOM -> "Modo mapa(zoom): ▲▼ zoom · ◀▶ nada · ● centrar y voz"
     }
 
@@ -505,29 +506,13 @@ object RemoteControlManager {
         }
         persistMode()
         KoveLog.add("mando", "modo ${modeLabel(mode.value)}")
-        // The toast belongs to the press: [switchMode] and [enterPanMode] are the doors that
-        // change the mode, so the line read is the switch made at the press, not the default
+        // The toast belongs to the press: [switchMode] is the only door that changes
+        // the mode, so the line read is the switch made at the press, not the default
         // mode at launch, and not the mode of the screen the rider has just changed to.
         announce(modeToast())
         // Entering UI mode draws the ring on the first control of the screen, so the rider
         // sees a control ringed at once and `●` has something to press.
         if (mode.value == Mode.UI) RemoteUiFocus.ringTheFirst()
-    }
-
-    /** The `✥` tile of the two screens (see [MapCentre]): it **enters** modo mapa(paneo) from
-     *  wherever the rider is, because the tile is the door with gloves and it is the tile the
-     *  rider is already looking at. It does not toggle: the way out of paneo is `● long`, the
-     *  cycle above, so a tap on the tile never leaves the rider in a mode the screen cannot
-     *  read. A press inside paneo answers nothing: the tile is already painted blue.
-     *
-     *  Public: [MapPreviewActivity] and [TftUiOps] call it from the onClick of the `✥` tile of
-     *  the two screens. The persistence is the door [modePersist], installed by the app. */
-    fun enterPanMode() {
-        if (mode.value == Mode.MAP_PAN) return
-        mode.value = Mode.MAP_PAN
-        persistMode()
-        KoveLog.add("mando", "modo mapa(paneo) desde el tile ✥")
-        announce(modeToast())
     }
 
     /** `●` long in map mode: guide with the stops of the route card, stop when it runs.

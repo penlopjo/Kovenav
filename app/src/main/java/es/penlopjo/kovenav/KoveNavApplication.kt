@@ -41,8 +41,8 @@ class KoveNavApplication : Application() {
         val key = BuildConfig.MAPS_API_KEY
         KoveLog.add("app", "KoveNav starting (API key " + (if (key.isNotBlank()) "loaded" else "MISSING") + ")")
         Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
-        // The toast door of the remote: `● long` cycles the mode and the `✥` tile enters modo mapa(paneo),
-        // so the two of them are the doors that change it, and the line is read at the press.
+        // The toast door of the remote: `● long` cycles the three modes — there is no `✥` tile —, so it
+        // is the only press that changes the mode, and the line is read at the press.
         // It is not announced from the UI: `RemoteUiScreen` composes on the main screen, on the map
         // screen and on the panel, so a toast on composition showed the mode the rider was **already**
         // in — the default at launch, or the mode of the screen just changed — instead of the switch
@@ -60,8 +60,8 @@ class KoveNavApplication : Application() {
         }
         // The mode of the remote survives the process kill: the manager is a singleton with no
         // context, so the door that writes the pref (`MainActivity.KEY_MODE`, with the enum name)
-        // and the read of the mode at launch live here, not in the manager. The press that changes
-        // the mode calls the door (`RemoteControlManager.switchMode` and `enterPanMode`), and the
+        // and the read of the mode at launch live here, not in the manager. The only press that changes
+        // the mode is `● long` (`RemoteControlManager.switchMode`), and the
         // value read at launch is the one the rider had in the middle of the ride that killed the
         // process: modo UI, modo mapa(zoom) or modo mapa(paneo).
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)

@@ -259,14 +259,16 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       `core/MapCentre.kt` y `app/src/test/.../MapCentreTest.kt` (nuevas), la clave `✥` en
       `RemoteUiKeys`, `KoveState.panMode`, `RemoteControlManager` (el modo paneo, y `●` en paneo =
       añadir el centro), `HandlebarKeyManager` (▲▼◀▶ mueven la cámara, el log nombra el paso),
-      `CameraMirror.pan`, `TftUiOps.pan`, el tile `✥` en `PhoneMapScreen` y en `renderTiles` de la TFT.
-      `test` en verde y `ring-keys.ps1` en verde (62 claves del móvil, 56 de la TFT).
-      Falta: la lectura en la Kove real (el tile `✥` pintado en la columna de la moto, el paso de
+      `CameraMirror.pan`, `TftUiOps.pan`, el tile `✥` en `PhoneMapScreen` y en `renderTiles` de la TFT
+      (the tile `✥` later went out of the two columnas, see the entry below).
+      `test` en verde y `ring-keys.ps1` en verde (62 keys del móvil, 56 de la TFT; they fall
+      one with the tile `✥`).
+      Falta: la lectura en la Kove real (el paso de
       ~150 m cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el paneo ha de
       dejar fuera: el centro paneado bajo el salpicadero no se ve).
 - [ ] Añadir un punto en el mapa es **sólo long-press táctil**
       (`MapPreviewActivity.kt:863`), no hay `setOnMapClickListener`: con guantes no hay
-      puerta. La puerta es `●` en modo paneo (tras el paneo de `✥`), y la long-press sigue
+      puerta. La puerta es `●` en modo paneo (tras el cycle `● long`), y la long-press sigue
       siendo sólo táctil.
 - [x] **El tile `＋` sale de las dos columnas**: la puerta de añadir el centro es `●` **en modo
       paneo**, que es la pulsación del tile `✥` que el rider está mirando, y un tile más para la
@@ -276,21 +278,35 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       `MapPreviewCamera.addCentre` y `TftUiOps.addCentre` (puertas sin llamador). El `＋` de las
       **filas** (POI del corredor, resultado de búsqueda) es otro control y sigue vivo.
       commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
+- [x] **El tile `✥` sale de las dos columnas**: with gloves, the door of the map is
+      the mode cycle `● long` **by itself** (in modo mapa(paneo) the cursors pan, and `●` in
+      modo paneo suelta el centre as a parada), so `✥` was the second door of the same rider,
+      and it was measured as one more button in a column that already had eight (nine when guiding).
+      Van: `TILE_PAN` in `RemoteUiKeys`, the `MapBtn` of the mobile, the parameter `onPanMode`
+      in `PhoneMapScreen` (and its `val mode` and its `RemoteControlManager`), the tile
+      of the TFT and the case `"✥"` in `renderTiles`, `panMode` in `TftUiOps` (and its import),
+      `enterPanMode` in `RemoteControlManager` (the only door of the mode is now `switchMode`),
+      the argument `onPanMode` in `MapPreviewActivity`. The budget goes back to `if (navRunning)
+      7 else 6`, the KDocs say the cycle `● long`, and the JVM test
+      `thePanTileIsNotTheZoomKey` becomes `theColumnHasNoPanTileAndTheTileKeysAreDistinct`
+      (no key in the column is the glyph `✥`).
+      commit: `tile ✥ fuera de la columna: el cycle ● long entra paneo, and ● in paneo suelta el centre`
 - [~] Modo **paneo** (the state moved out of `KoveState`): the mode of the remote is now one
       Flow of three values, `RemoteControlManager.Mode` = `UI` → `MAP_ZOOM` → `MAP_PAN`, and
-      `● long` **cycles** the three. The tile `✥` **enters** `MAP_PAN` (`enterPanMode`, the same
-      door on the mobile and on the TFT), `●` in `MAP_PAN` suelta el centre as a stop, and ◀▶
+      `● long` **cycles** the three — the tile `✥` **went out** of the two columnas (see the
+      entry above): the way to enter `MAP_PAN` is only the cycle (`switchMode`), the same door on mobile
+      and on the TFT, `●` in `MAP_PAN` suelta el centre as a stop, and ◀▶
       **hace nada** in `MAP_ZOOM` (the capas / paradas panels have their own tiles in the column,
       so the remote no duplicate them). The mode survives the process kill: `MainActivity.KEY_MODE`
       (the enum name) is written by the door `RemoteControlManager.modePersist` at the press and
       read at launch by `KoveNavApplication` (`startMode`). `KoveState.panMode` **gó out**: two
       booleans that could disagree (mapa + paneo) were the bug, one enum cannot.
-      `[hardware]` falta: la franja de HUD que el paneo ha de dejar fuera, y el blue del tile
-      `✥` en la columna de la moto (now it reads `mode == MAP_PAN`).
+      `[hardware]` falta: la franja de HUD que el paneo ha de dejar fuera (the blue of the tile
+      `✥` no longer exists, the tile went out).
       commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
-- [x] Test JVM de la clave `✥` (que no sea la de zoom ni la de capas/POIs) y del orden centro →
-      añadir (`MapCentreTest.thePanTileIsNotTheZoomKey` +
-      `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
+- [x] Test JVM of the paneo door without tile (`MapCentreTest.theColumnHasNoPanTileAndTheTileKeysAreDistinct`:
+      the key `✥` went out, and no key of the column is the glyph `✥`) and of the order centro →
+      añadir (`MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
       commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
 - [~] **`◎` recentrado no hacía nada en planificación**: el tile leía `KoveState.position`, que
       **sólo** la escriben el feed road-snapped del preview (`MapPreviewActivity.snappedListener`),

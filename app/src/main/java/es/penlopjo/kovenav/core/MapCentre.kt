@@ -15,16 +15,18 @@ import kotlin.math.pow
  * control of the bike screen with no door on the remote (P3 of `TODO-mando-ui.md`). So the door
  * is the ring plus one media key:
  *
- * - `✥` ([RemoteUiKeys.TILE_PAN]) **enters** modo mapa(paneo) from modo mapa(zoom) (see
- *   [RemoteControlManager.mode]): ▲▼◀▶ move the camera [PAN_FRACTION] of the visible screen per
- *   press, so the rider walks the centre onto a station without touching the phone;
+ * - `● long` **cycles** the modes UI → modo mapa(zoom) → modo mapa(paneo) (see
+ *   [RemoteControlManager.mode]): the cycle **enters** modo mapa(paneo) from wherever the rider
+ *   is — there is no `✥` tile —, and **in modo mapa(paneo)** ▲▼◀▶ move the camera [PAN_FRACTION] of
+ *   the visible screen per press, so the rider walks the centre onto a station without touching the phone;
  * - `●` **in modo mapa(paneo)** drops that centre as a stop (`RemoteControlManager.addCentre`), on
  *   the phone and on the panel, reading the camera of the screen that owns it.
  *
- * There is **no tile of its own** for adding: the press is `●` in modo mapa(paneo), the key the rider is
- * already looking at (the `✥` tile), and a second tile for the same press was measured as one
- * more button in a column that already has eight. The `＋` of the **rows** (a corridor POI, a
- * search result) is a different control and lives on. 
+ * There is **no tile** for entering paneo nor for adding: entering paneo is the mode cycle of
+ * `● long`, and the press that adds is `●` **in modo mapa(paneo)**, the mode the rider is already
+ * in (the `✥` tile was measured as one more button in a column that already had eight, and it
+ * went out). The `＋` of the **rows** (a corridor POI, a
+ * search result) is a different control and lives on.
  *
  * The step is measured in **degrees of the camera**, so the same key moves a quarter of the
  * screen at any zoom: `360 / 2^zoom` is the height of the visible screen in degrees, so a pan

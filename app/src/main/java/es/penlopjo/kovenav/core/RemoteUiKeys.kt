@@ -65,6 +65,10 @@ object RemoteUiKeys {
     const val CHIPS_CLOSE = "✕"
 
     // ------------------------------------------------------ the tile column (glyph = key)
+    // There is **no** tile for paneo: the map door with gloves is the mode cycle `● long`
+    // (`RemoteControlManager.Mode`), and **in modo mapa(paneo)** `●` adds that centre as a
+    // stop (`RemoteControlManager.addCentre` → `MapCentre`), so the column has no ✥ of its
+    // own — the ✥ tile was measured as one more button in a column that already had eight.
     const val TILE_NORTH = "N"
     const val TILE_CENTER = "◎"
     const val TILE_ZOOM_IN = "+"
@@ -72,13 +76,6 @@ object RemoteUiKeys {
     const val TILE_LAYERS = "🗺"
     const val TILE_POIS = "📍"
     const val TILE_STOP = "■"
-    /** `✥` in the tile column: the **modo mapa(paneo)** entry of the map. With gloves there is no
-     *  finger to long-press the map, so the tile **enters** modo mapa(paneo) from modo mapa(zoom)
-     *  (or from modo UI), and there ▲▼◀▶ move the camera a quarter of the visible screen, while `●`
-     *  **in modo mapa(paneo)** drops that centre as a stop (`RemoteControlManager.enterPanMode` →
-     *  `MapCentre`, a door of the media key, not a ring key, so it has no key of its own). The tile
-     *  is painted blue while the mode is modo mapa(paneo), on the phone and on the panel. */
-    const val TILE_PAN = "✥"
 
     // ------------------------------------------- the layers switches (glyph = key, word = label)
     // The phone paints these four as 44 dp glyph tiles, the panel paints them as word chips

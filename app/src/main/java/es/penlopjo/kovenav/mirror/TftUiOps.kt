@@ -2,7 +2,6 @@ package es.penlopjo.kovenav.mirror
 
 import android.content.Context
 import es.penlopjo.kovenav.MainActivity
-import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -269,21 +268,6 @@ class TftUiOps(private val ctx: Context) {
         val on = !KoveState.layersOpen.value
         KoveState.layersOpen.value = on
         KoveLog.add("map", "panel de capas ${if (on) "abierta" else "cerrada"} (desde la TFT)")
-    }
-
-    /**
-     * `✥`: **enters** modo mapa(paneo) (`RemoteControlManager.Mode.MAP_PAN`, see [MapCentre]).
-     * With the phone asleep in the pocket, ▲▼◀▶ move the panel camera a quarter of the visible
-     * screen instead of zooming and opening panels, which is the only way a rider with gloves
-     * can put the centre of the map on a point and add it.
-     *
-     * The mode is the one the remote owns, so the panel, the phone screen and the handlebar key
-     * read one only state: the press enters the mode, and the log, the toast and the pref
-     * (`MainActivity.KEY_MODE`, written through the door `RemoteControlManager.modePersist`)
-     * belong to the manager, never to this screen.
-     */
-    fun panMode() {
-        RemoteControlManager.enterPanMode()
     }
 
     fun pois() {
