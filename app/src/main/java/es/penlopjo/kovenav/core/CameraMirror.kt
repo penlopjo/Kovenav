@@ -293,8 +293,15 @@ object CameraMirror {
             KoveLog.add("map", "ENTER sin posición: el GPS aún no ha llegado")
             return
         }
-        runCatching { map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM)) }
-            .onSuccess { KoveLog.add("map", "ENTER centra el móvil (zoom $CENTER_ZOOM)") }
+        runCatching {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM))
+            // The SDK follow is **re-armed** here, as `◎` does in [MapPreviewCamera.recenter]:
+            // with the SDK recenter button off, this is the only door that can resume the
+            // follower after a manual pan (`✥`), and a centring that left the follow paused
+            // would park the map on the point the rider panned to and never follow again.
+            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
+        }
+            .onSuccess { KoveLog.add("map", "ENTER centra el móvil y rearma el seguidor (zoom $CENTER_ZOOM)") }
             .onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
     }
 

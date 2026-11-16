@@ -304,6 +304,48 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       la carretera)` guiando.
       commit: `◎ recentrado: el tile cae al GPS raw cuando el preview no tiene proveedor road-snapped`
 
+      **Decisión, leída en el móvil (medida): el tile `◎` queda, el botón del SDK queda off.**
+      Se midió que `◎` centra y que el botón del SDK desaparece, y la pregunta fue si el botón del
+      SDK podía sustituir al tile. **No puede, en la moto**: la ventana del panel es
+      `FLAG_NOT_TOUCHABLE` (`TftWindow.kt:174`) y el botón del SDK **ya estaba off en la TFT desde
+      siempre** (`TftWindow.kt:317`), así que la pantalla de la Kove nunca ha tenido botón de
+      centrado del SDK. Y el botón del SDK es una vista del layout del `NavigationView`, **no
+      registrada en el anillo**, así que `▲▼◀▶` nunca caen sobre él y `●` no puede accionarlo;
+      borrar el tile obligaría a borrar el tile de la TFT (`tools/ring-keys.ps1` exige que la TFT
+      sea subconjunto del móvil) y el anillo perdería el centrado. Tampoco se puede medir en
+      campo: no hay forma de pinchar su click, así que no escribe línea en el log. La puerta es
+      **una, registrada en las dos pantallas, loggeada, y con rearme del `followMyLocation`**:
+      `◎` (móvil y TFT) + `ENTER` (manillar), y el `padding` de 120 dp se queda para el
+      footer del SDK.
+
+- [~] `ENTER` del manillar **rearma el seguidor** como `◎`: `CameraMirror.phoneCenter` centraba y
+      no re-arma, así que tras un paneo de `✥` el mapa quedaba **parked** en el punto paneado y no
+      volvía a seguir, y con el botón del SDK off ya no hay otra puerta de rearme. La línea que
+      hay que ver: `ENTER centra el móvil y rearma el seguidor (zoom 16,0)`.
+      `[hardware]`: paneo con `✥`, `ENTER`, y que el mapa vuelva a seguir.
+- [ ] **Una sola puerta de centrado en las tres**: `MapPreviewCamera.recenter()` (móvil, snapped →
+      raw, rearma), `CameraMirror.phoneCenter()` (manillar, raw, rearma) y `TftWindow.centerOnUser()`
+      (TFT, **sólo raw**, `mapRef.myLocation`, zoom mágico `16f`). La regla que tiene que estar
+      escrita una vez: «snapped si hay, raw si no, rearmar, y la log line nombra la puerta».
+      `[hardware]`: qué hace `◎` de la TFT con el móvil dormido, donde el snapped del preview no
+      existe (el feed que mantiene `KoveState.position` viva es `CameraMirror.panelLocation`).
+- [ ] **El proveedor road-snapped se pide una sola vez y no se repite**: `NavCoordinator.roadSnapped`
+      es un `val` leído al construir (`NavCoordinator.kt:67`), `wireSnapped()` corre una sola vez en
+      `configureMap` (`MapPreviewCamera.kt:180`), y en **todas** las sesiones del log de campo
+      escribió `sin proveedor road-snapped: el preview usa el GPS raw`. Hay que repedirlo en
+      `onNavigatorReady` (la puerta que `MapPreviewCamera.kt:310` ya usa para `followMyLocation`).
+      La evidencia de que cae: la línea `el preview escucha la posición pegada a la carretera`, que
+      **no aparece en ningún log** hoy. Con eso, el raw queda sólo como fallback y el radar, la
+      barra de progreso y el sesgo de búsqueda coinciden en el punto pegado a la carretera.
+- [ ] **Sobran copias del mismo número, y se tiran con lectura**: `lastLoc` (campo del activity,
+      `MapPreviewActivity.kt:87`, leído por `chipSearch`/`predictions`, líneas 240 y 242) es hoy una
+      segunda copia de `KoveState.position`; `centered` (`MapPreviewActivity.kt:88`) y el
+      `animateCamera` de la primera fix (`MapPreviewCamera.kt:296-301`) son la cuarta copia de
+      centrar, con `16f` mágico (el mismo número que `CameraMirror.CENTER_ZOOM`, que también está
+      mágico en `MapPreviewCamera.kt:300` y `:313`). El fallback `snapped ?: lastLoc` de `recenter()` se
+      va cuando la lectura de `map.myLocation` de `configureMap` (línea 283) publique también en la
+      Flow.
+
 ## P4 — Texto, voz y cobertura de pantallas `[hardware]`
 
 - [x] El campo de la pill es **puerta de teclado del móvil**: `pill-field` (`●` enfoca el
