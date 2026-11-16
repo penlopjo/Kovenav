@@ -80,6 +80,12 @@ class TftRemoteUi(
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
         })
+        // `● doble` on the bike screen: the panel draws the layers panel and the POI UI from the
+        // same Flows the phone draws, so the same ladder closes them on the TFT (see
+        // [KoveState.escapePanels]). The panel has **no root**: it is an overlay window, not a
+        // screen you go back from, so at the root the door answers false and the log says that
+        // there is nothing to close, instead of being silent.
+        RemoteUiFocus.registerEscape(owner) { KoveState.escapePanels("la TFT") }
         scope.launch { KoveState.phoneAwake.collect { gate() } }
         scope.launch { KoveState.tftUiMirror.collect { gate() } }
         scope.launch { RemoteUiFocus.activeOwner.collect { gate() } }
@@ -90,6 +96,9 @@ class TftRemoteUi(
 
     fun close() {
         runCatching { ctx.unregisterReceiver(screen) }
+        // The window is gone: its doors go out with it, so `● doble` cannot close a panel of a
+        // screen that is not there.
+        RemoteUiFocus.unregisterEscape(owner)
         // The window is gone: its controls leave the ring, so `●` cannot press a chip of a
         // screen that is not there.
         RemoteUiFocus.dropOwner(owner)

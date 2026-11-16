@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RoadPoi
@@ -9,6 +11,7 @@ import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,6 +49,9 @@ import org.junit.Test
  * - when the phone sleeps, the key the rider had is **kept** if the panel draws it, and lands
  *   on the first control of the panel when it does not.
  *
+ * - `● doble` is the arrow atrás of **the screen in front**: the door runs on the owner that is
+ *   active, and the root answers in the log (see the escape door tests).
+ *
  * Bounds are the measured pixels, so the fixtures are rectangles, not a grid.
  */
 class RemoteUiRingTest {
@@ -54,6 +60,10 @@ class RemoteUiRingTest {
     fun cleanRing() {
         RemoteUiFocus.clear()
         RemoteUiFocus.activeOwner.value = "map"
+        // The doors are per owner, and a test that registers one must not leak into the next.
+        RemoteUiFocus.unregisterEscape("main")
+        RemoteUiFocus.unregisterEscape("map")
+        RemoteUiFocus.unregisterEscape(RemoteUiFocus.OWNER_TFT)
     }
 
     private val presses = mutableListOf<String>()
@@ -641,5 +651,71 @@ class RemoteUiRingTest {
                 listOf(RouteVariant(RoutingFlags(true, false, false), 1000, 60, "OK")),
             ),
         )
+    }
+
+    // ------------------------------------------------------------- escape (● doble)
+
+    /** `● doble` is the arrow atrás of the screen in front, so the door runs on the owner that is
+     *  active, never on the composition of the activity behind (the same gate that keeps the ring
+     *  on the visible screen: the menu keeps composing under the map). */
+    @Test
+    fun theEscapeDoorRunsOnTheScreenInTheFront() {
+        var mainLevels = 0
+        var mapLevels = 0
+        RemoteUiFocus.registerEscape("main") { mainLevels++; true }
+        RemoteUiFocus.registerEscape("map") { mapLevels++; true }
+        RemoteUiFocus.escape()
+        assertEquals(0, mainLevels)
+        assertEquals(1, mapLevels)
+        // Going back to the menu takes the map door out with `onStop`, and the menu's door answers.
+        RemoteUiFocus.unregisterEscape("map")
+        RemoteUiFocus.activeOwner.value = "main"
+        RemoteUiFocus.escape()
+        assertEquals(1, mainLevels)
+        assertEquals(1, mapLevels)
+    }
+
+    /** The root answers in the log, not in silence: the rider reads why a press did nothing. The
+     *  panel window has no root (it is an overlay, not a screen you go back from), so `● doble` on
+     *  the bike screen with every panel closed is this case. */
+    @Test
+    fun theRootOfAScreenSaysThereIsNothingToClose() {
+        RemoteUiFocus.registerEscape("main") { false }
+        RemoteUiFocus.activeOwner.value = "main"
+        assertFalse(RemoteUiFocus.escape())
+        assertTrue(KoveLog.dump().contains("está en su raíz, nada que cerrar"))
+        // A screen with no door at all is the same honest answer.
+        RemoteUiFocus.unregisterEscape("main")
+        RemoteUiFocus.activeOwner.value = ""
+        assertFalse(RemoteUiFocus.escape())
+        assertTrue(KoveLog.dump().contains("sin pantalla en frente"))
+    }
+
+    /** The ladder of the shared panels (the map and the TFT draw them from the same Flows): the
+     *  layers panel is a level of its own, then the **whole** POI UI closes, because closing only
+     *  `poisOpen` left a list of paradas with no group row to explain it. A chip query goes with
+     *  the chip; typed text is not a chip, so it stays. */
+    @Test
+    fun theEscapeLadderClosesTheLayersThenThePoiUi() {
+        KoveState.layersOpen.value = true
+        KoveState.poisOpen.value = true
+        KoveState.searchChipQuery.value = "Gasolinera"
+        KoveState.searchQuery.value = "Gasolinera"
+        KoveRuntime.searchResults.value = listOf(Prediction("P1", "Gasolinera A", "", 1000))
+        assertTrue(KoveState.escapePanels("la TFT"))
+        assertEquals(false, KoveState.layersOpen.value)
+        // The POI UI is still open: one press closed one level, and the rider sees which.
+        assertEquals(true, KoveState.poisOpen.value)
+        assertTrue(KoveState.escapePanels("la TFT"))
+        assertEquals(false, KoveState.poisOpen.value)
+        assertEquals("", KoveState.searchQuery.value)
+        assertEquals(emptyList<Any>(), KoveRuntime.searchResults.value)
+        // At the root, the ladder answers false, so the screen says the truth in the log.
+        assertFalse(KoveState.escapePanels("la TFT"))
+        // Typed text is not a chip: closing a panel must not clear a search the rider typed.
+        KoveState.searchQuery.value = "gasolinera azul"
+        KoveRuntime.searchResults.value = listOf(Prediction("P2", "Gas", "", 2000))
+        assertTrue(KoveState.escapePanels("el mando en el mapa"))
+        assertEquals("gasolinera azul", KoveState.searchQuery.value)
     }
 }

@@ -120,6 +120,36 @@ object KoveState {
     val layersOpen = MutableStateFlow(false)
     val poisOpen = MutableStateFlow(false)
 
+    /**
+     * The escape ladder of the shared panels (`● doble` on the remote, see the escape door of
+     * [RemoteUiFocus]): the layers panel closes first, then the **whole** POI UI (the row of
+     * groups, the lists, the chip query and the results), because closing only `poisOpen` left a
+     * list of paradas on screen with no group row to explain it (see `ui/PhoneMapScreen.kt`).
+     *
+     * One door for the phone and the panel: the two screens draw these panels from the same
+     * Flows, so `●●` on the bike screen closes what the rider is looking at. Returns true when a
+     * level was closed, false at the root, so the screen answers in the log.
+     */
+    fun escapePanels(from: String): Boolean {
+        if (layersOpen.value) {
+            layersOpen.value = false
+            KoveLog.add("mando", "escape: el panel de capas se cierra desde $from")
+            return true
+        }
+        val poiUi = poisOpen.value || searchChipQuery.value.isNotEmpty() ||
+            (searchQuery.value.isNotEmpty() && KoveRuntime.searchResults.value.isNotEmpty())
+        if (!poiUi) return false
+        poisOpen.value = false
+        // A query that came from a quick chip goes with the chip: leaving `Gasolinera` in the pill
+        // re-fired the debounced search as free text (see `PhoneMapScreen.closePois`). Typed text
+        // is not a chip, so it stays: escape is not a cleared search the rider typed.
+        if (searchChipQuery.value.isNotEmpty()) searchQuery.value = ""
+        searchChipQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
+        KoveLog.add("mando", "escape: la UI de paradas se cierra desde $from")
+        return true
+    }
+
     /** The phone screen is awake with the map in front: while this is true the phone
      *  owns the camera and the panel copies it (see [CameraMirror]).
      *

@@ -958,6 +958,18 @@ class MapPreviewActivity : ComponentActivity() {
         CameraMirror.onPhoneResume()
         // The map is the screen the rider sees: its chips and tiles are the ring.
         RemoteUiFocus.activeOwner.value = "map"
+        // `● doble` on the map: the arrow atrás closes one level of this screen. The layers
+        // panel first, then the whole POI UI (the same shared Flows the TFT draws, see
+        // [KoveState.escapePanels]), and at the root the map preview goes back to the menu, which
+        // is the arrow the rider would tap with a finger.
+        RemoteUiFocus.registerEscape("map") {
+            if (KoveState.escapePanels("el mando en el mapa")) true
+            else {
+                KoveLog.add("mando", "escape: el mapa vuelve al menú")
+                finish()
+                true
+            }
+        }
     }
 
     override fun onPause() {
@@ -983,8 +995,10 @@ class MapPreviewActivity : ComponentActivity() {
 
     override fun onStop() {
         navStep("onStop") { navView?.onStop() }
-        // The map is covered (the rider went back to the menu, the screen went off): its
-        // controls leave the ring, so `●` cannot press a chip that is behind.
+        // The screen the rider was looking at is covered, so its doors go out: the map cannot
+        // close a panel the rider is not looking at, and its controls leave the ring, so `●`
+        // cannot press a chip that is behind.
+        RemoteUiFocus.unregisterEscape("map")
         RemoteUiFocus.dropOwner("map")
         super.onStop()
     }

@@ -18,11 +18,13 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 ## Estado de la maquinaria (lo que ya vive, no hay que tocar)
 
 - `core/RemoteUiFocus.kt` — el anillo es una **clave**, no una posición; los controles se
-  registran solos al medirse, ▲▼◀▶ mueven al vecino más cercano, `●` acciona.
+  registran solos al medirse, ▲▼◀▶ mueven al vecino más cercano, `●` acciona. Puerta de
+  **escape por owner** (`registerEscape` / `escape`): `● doble` cierra un nivel de la pantalla
+  que está en frente, y la raíz contesta en el log.
 - `ui/RemoteUiCompose.kt` — `remoteUiTarget` / `remoteUiRing` / `RemoteUiScreen(owner)` con
   lambda fresco y gate por owner.
-- `kove/RemoteControlManager.kt` — modo UI por defecto, `●` long = modo mapa ↔ UI, toast,
-  7 canales del mando, `KEY_POWER` = guiar/parar.
+- `kove/RemoteControlManager.kt` — modo UI por defecto, `●` long = modo mapa ↔ UI, toast al
+  pulsar, 8 canales del mando (`●` doble = escape), `KEY_POWER` = guiar/parar.
 - `MapPreviewActivity.kt` (212, 960, 988) y `MainActivity.kt` (154, 330, 356) — owner
   `map` / `main`, `dispatchKeyEvent`.
 - `mirror/TftRemoteUi.kt` + `TftPanelOverlay.syncRing()` (289-339) + `paintRing` — la TFT es
@@ -196,8 +198,14 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
 
 ## P5 — Presupuesto de teclas y ergonomia (decisiones, no código)
 
-- [ ] 5 botones físicos: hoy UI = ▲▼◀▶ mueven + `●` acciona, `●` long = modo, ◀/▶ long =
-      POWER = guiar/parar. Falta una puerta de **volver/cerrar** global y una de **página**.
+- [x] 5 botones físicos: hoy UI = ▲▼◀▶ mueven + `●` acciona, `●` long = modo, ◀/▶ long =
+      POWER = guiar/parar, y `●` **doble** = escape global (una nivel atrás en la pantalla en
+      frente: sub-pantalla del menú, panel de capas, UI de paradas, mapa → menú; la raíz del
+      menú se va al launcher y la TFT no tiene raíz). La puerta de **página** sigue sin tecla.
+      `[hardware]` **pendiente de medir en el manillar**: el firmware traga la segunda pulsación
+      de un doble rápido, así que hay que comprobar que el doble con pausa de 350 ms llega; si
+      no llega, hay que asignar el escape a otra tecla (ESC del manillar, que hoy encuadra la
+      ruta).
 - [ ] Decidir: el `✕` de la fila de chips es la puerta de cerrar hoy; ¿hace falta una tecla
       "cerrar el panel que está abierto" (ESC del manillar, `HandlebarKey.ESC`, está
       asignada a encuadrar la ruta)?

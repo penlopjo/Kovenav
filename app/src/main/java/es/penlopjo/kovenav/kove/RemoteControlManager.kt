@@ -28,8 +28,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * | ▶ click | `KEY_NEXTSONG` |
  * | ◀ long, ▶ long | `KEY_POWER` held ~2 s (the unit has no separate long code) |
  * | ● click | `KEY_PLAYPAUSE` held ~1 ms |
- * | ● double | **nothing**: the firmware swallows the second press, so there is no double
- * click on this device |
+ * | ● double | dos pares down/up de `KEY_PLAYPAUSE`, **con una pausa clara entre ellos**: el
+ * firmware traga la segunda pulsación de un doble rápido, así que el doble se lee como dos
+ * pulsaciones cortas de ● que caen dentro de [DOUBLE_MS] → **escape de la pantalla** (see
+ * [RemoteUiFocus.escape]) |
  * | ● long | `KEY_PLAYPAUSE` held ~2 s |
  *
  * The presses reach us through [QxsMediaRemote] (a `MediaSession`), because media, volume
@@ -43,6 +45,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * ringed control). `KEY_POWER` (any direction key held) guides or stops navigation in both
  * modes, which is the useful answer to a key no app can swallow.
  *
+ * ## Escape
+ *
+ * `● doble` is the arrow atrás: it closes **one level of the screen the rider is looking at**
+ * (the layers panel, the POI UI, the sub-screen of the menu, the map preview). The doors live
+ * with the screens that own their levels (see the escape door of [RemoteUiFocus]), so `main`,
+ * `map` and the TFT panel answer the same press in their own way, and the root of each answers
+ * in the log instead of being silent.
+ *
  * The default is [Mode.UI]: with gloves on, the ring is what the rider uses (the pill, the
  * results, the route card), and the zoom lives inside the ring as the `+` / `−` tiles. The
  * switch is announced with a toast on the phone, **on the press** (see [switchMode]), not on
@@ -53,6 +63,16 @@ object RemoteControlManager {
     /** A press held at least this long is a long click. The unit holds its long keys ~2 s,
      *  and its auto-repeat stream is 155 ms per press, so 550 ms is safely between both. */
     const val LONG_MS = 550L
+
+    /** The window of `● doble`: two short presses of `●` released inside this time are the
+     *  escape, not two presses of the ring (see [centerDouble]).
+     *
+     *  The single press of `●` is **delayed** by this time, so a doble does not press the
+     *  ringed control and then close the card it has just opened. 350 ms is the pause the rider
+     *  can make with gloves on, and it reads as the normal latency of a press: the firmware
+     *  traga los pulsos que llegan más rápido, así que un doble más cerrado no es medible.
+     */
+    const val DOUBLE_MS = 350L
 
     /** The volume directions `android.media.VolumeProvider.onAdjustVolume` sends. The
      *  framework has no named constants for them (only `-1` lower, `1` higher, `0` mute), so
@@ -66,8 +86,8 @@ object RemoteControlManager {
     /** Which physical key a key code is. */
     enum class Key { UP, DOWN, LEFT, RIGHT, CENTER, POWER }
 
-    /** The actions of the remote. Only 7 channels exist on this unit: 4 short keys, the
-     *  held `●`, the held direction key (= power), and the auto-repeat streams. */
+    /** The actions of the remote. Only 8 channels exist on this unit: 4 short keys, the
+     *  held `●`, the held direction key (= power), the `●` doble, and the auto-repeat streams. */
     enum class Action(val label: String, val desc: String) {
         // ▲▼ mean two things, and the log line has to say both: in modo mapa they are the
         // zoom; in modo UI they are the ring (the rider reads this log in the field, and
@@ -79,6 +99,7 @@ object RemoteControlManager {
         CENTER_CLICK("● click", "centrarse y silenciar voz / accionar el control focado"),
         CENTER_LONG("● long", "cambiar modo mapa ↔ UI"),
         POWER_LONG("long de ◀ o ▶", "guiar / parar la navegación"),
+        ESCAPE("● doble", "pantalla atrás: un nivel de la pantalla en frente"),
     }
 
     /** The key codes measured on the unit. */
@@ -134,12 +155,22 @@ object RemoteControlManager {
     private var downAt = 0L
     private var longFired = false
     private var lastCode = -1
+    /** When the last short press of `●` was released, and the single press waiting for the double
+     *  window (see [centerDouble]). */
+    private var centerUpAt = 0L
+    private var pendingCenter: Runnable? = null
 
     /** The long-click timer, for the held keys (`●` and the power stream). */
     private val longRunnable = Runnable {
         val key = pressed
         if (key != null && !longFired) {
             longFired = true
+            // A held `●` is the mode switch, not the first press of a doble: the single press
+            // that is waiting for the double window goes out of the queue, so the rider who
+            // presses `●` long does not also press a control 350 ms afterwards.
+            pendingCenter?.let { handler?.removeCallbacks(it) }
+            pendingCenter = null
+            centerUpAt = 0L
             fire(longOf(key))
         }
     }
@@ -238,8 +269,62 @@ object RemoteControlManager {
             return true
         }
         if (SystemClock.elapsedRealtime() - downAt >= LONG_MS) return true
+        // `●` is the only key with a doble, so only its press waits for the double window. The
+        // direction keys must answer at once: ▲▼ of a long press is a stream of zoom steps, and
+        // delaying each by [DOUBLE_MS] would kill the fast zoom the rider feels.
+        if (key == Key.CENTER) return centerDouble()
         fire(shortOf(key))
         return true
+    }
+
+    /**
+     * `● doble` = the arrow atrás of the screen in front.
+     *
+     * The second short press of `●` released inside [DOUBLE_MS] is the escape, and the pending
+     * single press is taken out of the queue: firing the single at once would make `●●` press the
+     * ringed control and then close the card it has just opened, so the rider never went back
+     * (a chip toggled, no level closed, and the log silent).
+     *
+     * With no main looper (a JVM unit test) there is no queue to delay, so the press fires at
+     * once and the single-press tests keep their behaviour.
+     */
+    private fun centerDouble(): Boolean {
+        val h = handler
+        val now = SystemClock.elapsedRealtime()
+        val prev = centerUpAt
+        if (prev != 0L && now - prev <= DOUBLE_MS) {
+            pendingCenter?.let { h?.removeCallbacks(it) }
+            pendingCenter = null
+            centerUpAt = 0L
+            fire(Action.ESCAPE)
+            return true
+        }
+        val r = Runnable {
+            pendingCenter = null
+            centerUpAt = 0L
+            fire(Action.CENTER_CLICK)
+        }
+        pendingCenter = r
+        centerUpAt = now
+        return if (h != null) {
+            h.postDelayed(r, DOUBLE_MS)
+            true
+        } else {
+            fire(Action.CENTER_CLICK)
+            true
+        }
+    }
+
+    /** A post to the main thread, for the actions that write Compose state, show a `Toast`, or
+     *  finish activities: the press can arrive on the binder thread of the media session / the
+     *  volume provider (see [QxsMediaRemote]). Guarded as [handler]: no looper in a JVM test. */
+    private fun runOnMain(block: () -> Unit) {
+        val h = handler
+        if (h == null) {
+            runCatching { block() }
+        } else {
+            h.post { runCatching { block() } }
+        }
     }
 
     private fun shortOf(key: Key) = when (key) {
@@ -293,6 +378,11 @@ object RemoteControlManager {
                 else toggle(KoveState.poisOpen, "chips de paradas")
             Action.CENTER_CLICK -> if (ui) RemoteUiFocus.activate()
                 else HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
+            // `● doble` is the arrow atrás of the screen in front, and the door belongs to the
+            // screen (see [RemoteUiFocus.escape]): the menu knows its sub-screens, the map knows
+            // the shared panels, the panel knows its own. The door writes Compose state and
+            // finishes activities, so it runs on the main thread.
+            Action.ESCAPE -> runOnMain { RemoteUiFocus.escape() }
         }
     }
 
@@ -304,10 +394,9 @@ object RemoteControlManager {
 
     private fun announce(text: String) {
         val show = toast ?: return
-        // The press can arrive on the binder thread of the volume provider (see QxsMediaRemote),
-        // and a Toast needs a looper, so the toast is posted to the main thread.
-        val h = handler
-        if (h != null) h.post { runCatching { show(text) } } else runCatching { show(text) }
+        // A Toast needs a looper, and the press can arrive on the binder thread of the volume
+        // provider, so the toast goes through the same main-thread post as the escape.
+        runOnMain { show(text) }
     }
 
     private fun switchMode() {

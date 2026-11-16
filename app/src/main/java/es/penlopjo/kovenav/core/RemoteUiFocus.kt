@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -57,6 +58,13 @@ import java.util.concurrent.CopyOnWriteArrayList
  * pressed direction, the section that **contains the ringed control** scrolls one row in that
  * direction, so the rows that were outside get composed and enter the ring. The ring stays on
  * its key: the row that arrives under the ring is the row the rider wants to read.
+ *
+ * ## The escape door
+ *
+ * `● doble` on the remote is **one level back on the screen the rider is looking at** (see
+ * [registerEscape] and [escape]). Each screen registers the door with the levels it owns, so the
+ * same press is the arrow atrás in the menu, in the map and on the panel, and the door answers
+ * true when it took a level, so the log says the truth at the root instead of being silent.
  */
 object RemoteUiFocus {
 
@@ -143,6 +151,56 @@ object RemoteUiFocus {
         viewports.removeAll { it.owner == owner }
         normalize()
     }
+
+    /**
+     * The escape door of each screen (`● doble` in the remote, see `kove/RemoteControlManager`):
+     * **one level back** on the screen that is in front.
+     *
+     * The door is registered by the screen that owns its own levels:
+     *
+     * - `main` knows its sub-screens (buscar destino, tracks, conexión, ajustes), and at its root
+     *   the door is the arrow of the system (the activity goes back);
+     * - `map` closes the shared panels (see [KoveState.escapePanels]) and, at its root, returns to
+     *   the menu;
+     * - [OWNER_TFT] closes the same panels (the panel draws them from the same Flows) and has no
+     *   root: the panel window is an overlay, not a screen you go back from, so there the door
+     *   answers false.
+     *
+     * One door per owner, in the same screen namespace as the ring: [escape] runs the door of
+     * [activeOwner], so `● doble` backs the screen the rider sees, never the composition of the
+     * activity behind.
+     */
+    private val escapes = ConcurrentHashMap<String, () -> Boolean>()
+
+    fun registerEscape(owner: String, door: () -> Boolean) {
+        escapes[owner] = door
+    }
+
+    fun unregisterEscape(owner: String) {
+        escapes.remove(owner)
+    }
+
+    /**
+     * The door of the screen in front. It must be called **on the main thread**: the doors write
+     * Compose state and finish activities, and the press can arrive on the binder thread of the
+     * media session (see the main-thread post in `RemoteControlManager`).
+     *
+     * Returns true when a level was taken, so the root case can be read in the log.
+     */
+    fun escape(): Boolean {
+        val owner = activeOwner.value
+        val door = escapes[owner]
+        if (door == null) {
+            KoveLog.add("mando", "● doble: ${screenName(owner)} no tiene pantalla que cerrar")
+            return false
+        }
+        val took = runCatching { door() }.getOrDefault(false)
+        if (!took) {
+            KoveLog.add("mando", "● doble: ${screenName(owner)} está en su raíz, nada que cerrar")
+        }
+        return took
+    }
+
 
     /**
      * The ringed control, as its **key**. Both screens paint the ring on the control with

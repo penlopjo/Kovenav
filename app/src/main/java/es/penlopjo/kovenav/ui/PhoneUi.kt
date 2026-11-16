@@ -33,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.wifi.WifiProbe
@@ -117,6 +119,9 @@ fun PhoneUi(
     onShowMap: () -> Unit,
     onVoiceSearch: () -> Unit,
     onPerms: (List<String>) -> Unit,
+    /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
+     *  registered below). */
+    onBack: () -> Unit,
 ) {
     var screen by remember { mutableStateOf(Screen.Main) }
     var mac by remember { mutableStateOf(savedMac) }
@@ -126,6 +131,38 @@ fun PhoneUi(
     var simulate by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(60f) }
     var showAll by remember { mutableStateOf(false) }
+
+    /**
+     * `● doble` on the remote is the arrow atrás of this screen (see [RemoteUiFocus.escape],
+     * which runs the door of the screen in front). The menu owns its own levels, so it registers
+     * the door with them: a sub-screen goes back to `Main`, the expanded log closes, and at the
+     * root the door is the arrow of the system, so the menu goes to the launcher. Going back is
+     * **not** stopping the ride: the mirroring service keeps running with the phone in the pocket,
+     * and the panel takes the ring when the screen sleeps (see `mirror/TftRemoteUi.kt`).
+     */
+    DisposableEffect(Unit) {
+        RemoteUiFocus.registerEscape("main") {
+            when {
+                showAll -> {
+                    showAll = false
+                    KoveLog.add("mando", "escape: el log pasa de Ver todo a Ver menos")
+                    true
+                }
+                screen != Screen.Main -> {
+                    val from = screen
+                    screen = Screen.Main
+                    KoveLog.add("mando", "escape: la pantalla '$from' vuelve a la raíz del menú")
+                    true
+                }
+                else -> {
+                    KoveLog.add("mando", "escape: el menú se va al launcher (el espejo sigue vivo)")
+                    onBack()
+                    true
+                }
+            }
+        }
+        onDispose { RemoteUiFocus.unregisterEscape("main") }
+    }
 
     val ble by KoveState.bleConnected.collectAsState()
     val control by KoveState.controlConnected.collectAsState()

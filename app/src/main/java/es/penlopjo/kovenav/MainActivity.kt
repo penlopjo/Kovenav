@@ -314,6 +314,10 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onPerms = { perms -> grantMissing(perms) },
+                // `● doble` at the root of the menu is the arrow atrás of the system, and the
+                // door lives in the composition of the menu (see `RemoteUiFocus.registerEscape`
+                // in `ui/PhoneUi.kt`): this is the root case, the activity goes back.
+                onBack = { finish() },
             )
                 }
             }
