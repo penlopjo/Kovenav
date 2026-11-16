@@ -24,6 +24,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
@@ -636,13 +637,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
         // the ring on the panel tile are one ring.
         listOf(
-            tile("N", "N", "Norte (subir la cámara al norte)") { ops.north() },
-            tile("◎", "◎", "Centrar en el rider") { ops.center() },
-            tile("+", "+", "Zoom más") { ops.zoomIn() },
-            tile("−", "−", "Zoom menos") { ops.zoomOut() },
-            tile("🗺", "🗺", "Panel de capas") { ops.layers() },
-            tile("📍", "📍", "Chips de paradas") { ops.pois() },
-            tile("■", "■", "Parar la guía") { ops.stopNav() },
+            tile(RemoteUiKeys.TILE_NORTH, RemoteUiKeys.TILE_NORTH, "Norte (subir la cámara al norte)") { ops.north() },
+            tile(RemoteUiKeys.TILE_CENTER, RemoteUiKeys.TILE_CENTER, "Centrar en el rider") { ops.center() },
+            tile(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_IN, "Zoom más") { ops.zoomIn() },
+            tile(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ZOOM_OUT, "Zoom menos") { ops.zoomOut() },
+            tile(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_LAYERS, "Panel de capas") { ops.layers() },
+            tile(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_POIS, "Chips de paradas") { ops.pois() },
+            tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
             val lp = lin(dp(44), dp(44))
             if (tilesBox.childCount > 0) lp.topMargin = dp(8)
@@ -659,8 +660,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // because a rider with gloves cannot type on the bike screen. Its `✕` clears the query.
         // The two keys are static (the views of the pill live the whole session), and `✕` goes
         // out of the ring when the pill is empty, because its view is GONE.
-        ringSpec("pill", "Buscar lugar", pill, { ops.openChips() }, static = true)
-        ringSpec("pill-clear", "Borrar búsqueda", pillClear, { ops.clearQuery() }, static = true)
+        ringSpec(RemoteUiKeys.PILL, "Buscar lugar", pill, { ops.openChips() }, static = true)
+        ringSpec(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", pillClear, { ops.clearQuery() }, static = true)
     }
 
     /** The progress bar the app draws, in the view tree: the same geometry
@@ -825,7 +826,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // same state the phone closes (one switch, two screens).
         chipFlow(
             chipsBox,
-            chips + listOf(chip("✕", false, p, night, key = "✕", action = { ops.closePois() })),
+            chips + listOf(chip(RemoteUiKeys.CHIPS_CLOSE, false, p, night, key = RemoteUiKeys.CHIPS_CLOSE, action = { ops.closePois() })),
             availW,
             maxRows = 2,
         )
@@ -846,7 +847,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // drawn in the strip are in the list), and `●` runs the press the row would get
             // with a thumb. The key is the place id, so the row keeps its ring when the list
             // is re-ordered by a new search.
-            ringSpec("res::${r.placeId}", r.primary, row, { ops.addStop(r) })
+            ringSpec(RemoteUiKeys.resRow(r.placeId), r.primary, row, { ops.addStop(r) })
             // The place photo square Google Maps puts at the left of every row. The
             // photo itself is a billable `FetchPhoto` asked for on an explicit press on
             // the phone, so the panel draws the placeholder square it shows before.
@@ -885,7 +886,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             if (KoveRuntime.route.value.isNotEmpty()) {
                 val plus = glyph(
                     tv("＋", 15f, p.blue, bold = true),
-                    "res+::${r.placeId}",
+                    RemoteUiKeys.resAddStop(r.placeId),
                     "＋ ${r.primary}",
                     { ops.addStop(r) },
                 )
@@ -894,7 +895,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 row.addView(plus, plusLp)
                 val flag = glyph(
                     tv("🏁", 14f, p.red),
-                    "res-flag::${r.placeId}",
+                    RemoteUiKeys.resFlag(r.placeId),
                     "🏁 ${r.primary}",
                     { ops.setDestination(r) },
                 )
@@ -937,9 +938,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 // The three knobs of a motorbike, rung on the panel: the ring presses the chip
                 // and the guided route is recomputed with the new knobs, the same press the
                 // phone card has.
-                chip("Moto", KoveState.motoRouting.value, p, night, action = { ops.moto() }),
-                chip("Sin autovías", KoveState.avoidHighways.value, p, night, action = { ops.noHighways() }),
-                chip("Sin peajes", KoveState.avoidTolls.value, p, night, action = { ops.noTolls() }),
+                chip(RemoteUiKeys.CHIP_MOTO, KoveState.motoRouting.value, p, night, action = { ops.moto() }),
+                chip(RemoteUiKeys.CHIP_NO_HIGHWAYS, KoveState.avoidHighways.value, p, night, action = { ops.noHighways() }),
+                chip(RemoteUiKeys.CHIP_NO_TOLL, KoveState.avoidTolls.value, p, night, action = { ops.noTolls() }),
                 // The SDK's own alternate-lines switch: the key is the phone card's key, so the
                 // ring on the phone chip and the ring on the panel chip are one ring.
                 chip(
@@ -947,7 +948,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                     KoveState.showAltRoutes.value,
                     p,
                     night,
-                    key = "card/alt-knob",
+                    key = RemoteUiKeys.CARD_ALT_KNOB,
                     action = { ops.showAlt(!KoveState.showAltRoutes.value) },
                 ),
             ),
@@ -964,14 +965,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // `Seguir ruta` + `Vaciar`: the action chip in Google blue, the second one in
         // plain blue letters (the phone's `Text` with no background).
         val actions = addRow(routeCard)
-        val go = chip("Seguir ruta", false, p, night, radiusDp = 16f, action = { ops.guide() }).apply {
+        // The key is the phone card's key, and **not** the label: the phone rings `card-start`,
+        // so with the label as key the ring never appears on the chip of the bike screen, and
+        // the ring the rider had on `Seguir ruta` is lost when the panel takes control (this was
+        // the drift `RemoteUiKeys` exists to kill).
+        val go = chip("Seguir ruta", false, p, night, radiusDp = 16f, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = rounded(16f, p.blueSoft, 0f, 0)
             setTextColor(p.blue)
         }
         actions.addView(go, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val empty = tv("Vaciar", 13f, p.blue).apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        ringSpec("card-clear", "Vaciar ruta", empty, { ops.clearRoute() })
+        ringSpec(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", empty, { ops.clearRoute() })
         val emptyLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         emptyLp.marginStart = dp(10)
         actions.addView(empty, emptyLp)
@@ -987,14 +992,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             if (i > 0) {
-                val up = glyph(tv("▲", 13f, p.blue), "way-up::${pt.placeId}", "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
+                val up = glyph(tv("▲", 13f, p.blue), RemoteUiKeys.wayUp(pt.placeId), "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
                 row.addView(up, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             }
             if (i < route.lastIndex) {
-                val down = glyph(tv("▼", 13f, p.blue), "way-down::${pt.placeId}", "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
+                val down = glyph(tv("▼", 13f, p.blue), RemoteUiKeys.wayDown(pt.placeId), "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
                 row.addView(down, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
             }
-            val del = glyph(tv("✕", 14f, p.blue), "way-del::${pt.placeId}", "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
+            val del = glyph(tv("✕", 14f, p.blue), RemoteUiKeys.wayDel(pt.placeId), "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
             row.addView(del, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
         }
 
@@ -1019,13 +1024,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 KoveState.showAltRoutes.value,
                 p,
                 night,
-                key = "card/alt",
+                key = RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD),
                 action = { ops.showAlt(!KoveState.showAltRoutes.value) },
             ),
             lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         val calc = tv("Calcular", 12f, p.blue)
-        ringSpec("card/calc", "Calcular rutas", calc, { ops.calcVariants() })
+        ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
         val calcLp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         calcLp.marginStart = dp(10)
         varHead.addView(calc, calcLp)
@@ -1041,7 +1046,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // The row is the press: `●` moves the chips to that route and re-computes the
             // guided route, the same press the phone row has.
             ringSpec(
-                "card/var::${v.flags.key}",
+                RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.flags.key),
                 if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}" else v.status,
                 row,
                 { ops.pickVariant(v) },
@@ -1091,7 +1096,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                         cats.contains(it.key),
                         p,
                         night,
-                        key = if (it.key == "radar") "Radar (lista)" else it.label,
+                        key = if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label,
                         action = { ops.poiCat(it.key) },
                     )
                 },
@@ -1108,7 +1113,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                     ),
                     lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
-                val plus = glyph(tv("＋", 14f, p.blue), "poi::${poi.placeId}", "＋ ${poi.name}", { ops.addPoi(poi) })
+                val plus = glyph(tv("＋", 14f, p.blue), RemoteUiKeys.poiRow(poi.placeId), "＋ ${poi.name}", { ops.addPoi(poi) })
                 row.addView(plus, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
             }
 
@@ -1123,7 +1128,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             radarHead.addView(
                 // The key is the phone card's key (`card/avisos`), so the ring the rider has on
                 // the phone card is the ring the rider has on the bike card.
-                chip("Avisos", KoveState.radarWatchOn.value, p, night, key = "card/avisos", action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+                chip(RemoteUiKeys.CHIP_AVISOS, KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.CARD_AVISOS, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
                 lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
             // The caption that tells the two radar words apart on the phone, drawn on the
@@ -1217,15 +1222,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 // key `🚗`, `Voz` the key `🔊`, `Noche` `🌙` and the radar watch `📷`), and the
                 // press is the state write of [TftUiOps] with the phone's prefs key, so the
                 // phone shows the same chip ticked when it wakes.
-                chip("Mapa", KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
-                chip("Relieve", KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
-                chip("Foto", KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
-                chip("Tráfico", KoveState.trafficEnabled.value, p, night, key = "🚗", action = { ops.traffic(!KoveState.trafficEnabled.value) }),
-                chip("Voz", KoveState.voiceGuidance.value, p, night, key = "🔊", action = { ops.voice(!KoveState.voiceGuidance.value) }),
-                chip("Noche", night, p, night, key = "🌙", action = { ops.night(!night) }),
-                chip("Radares avisos", KoveState.radarWatchOn.value, p, night, key = "📷", action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
-                chip("Espejo", KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
-                chip("UI en TFT", KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
+                chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
+                chip(RemoteUiKeys.CHIP_TERRAIN, KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
+                chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
+                chip("Tráfico", KoveState.trafficEnabled.value, p, night, key = RemoteUiKeys.LAYERS_TRAFFIC, action = { ops.traffic(!KoveState.trafficEnabled.value) }),
+                chip("Voz", KoveState.voiceGuidance.value, p, night, key = RemoteUiKeys.LAYERS_VOICE, action = { ops.voice(!KoveState.voiceGuidance.value) }),
+                chip("Noche", night, p, night, key = RemoteUiKeys.LAYERS_NIGHT, action = { ops.night(!night) }),
+                chip("Radares avisos", KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.LAYERS_RADAR_WATCH, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+                chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
+                chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
             ),
             availW - dp(20),
             maxRows = 4,
@@ -1235,7 +1240,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // (the phone frames its own map when it is awake).
         if (!KoveState.navRunning.value) {
             box.addView(
-                chip("Ver ruta", false, p, night, action = { ops.overview() }),
+                chip(RemoteUiKeys.CHIP_OVERVIEW, false, p, night, action = { ops.overview() }),
                 lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) },
             )
         }
@@ -1247,7 +1252,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = rounded(14f, p.blueSoft, 0f, 0)
         }
-        ringSpec("panel/census", "Actualizar censo", update, { ops.updateCensus() })
+        ringSpec(RemoteUiKeys.CENSUS, "Actualizar censo", update, { ops.updateCensus() })
         box.addView(update, lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
     }
 

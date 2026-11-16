@@ -1,0 +1,138 @@
+package es.penlopjo.kovenav.core
+
+/**
+ * The **one source** of the keys of the QXS-001 focus ring (see [RemoteUiFocus]).
+ *
+ * The ring is a key, not a pixel position, and a key is shared by two screens: the phone
+ * paints its border on the chip with this key (`ui/RemoteUiCompose.kt`) and the Kove panel
+ * paints its border on its own chip of the **same** key (`mirror/TftPanelOverlay.kt`), so the
+ * ring the rider sees on the phone is the ring the rider sees on the bike screen. That makes
+ * the key a **contract between two files that never compile against each other**: when the
+ * panel registered `Seguir ruta` with its label, the phone's `card-start` was the ringed key,
+ * and the ring never appeared on the bike screen for the most important button on the card
+ * (measured in the field, and the reason this object exists).
+ *
+ * So every key is written **here**, and the two screens call it:
+ *
+ * - `const val` for a control that always exists (`card-start`, `pill`, `🗺`);
+ * - a `fun` for a control whose key carries an id (`res+::<placeId>`, `card/var::<flags>`),
+ *   so the prefix cannot drift either — the builder is the same code on both screens;
+ * - a `prefix` for a section drawn twice on the **same** screen (the route card and the layers
+ *   panel both draw `Calcular` and the route rows, and `●` must press the one the rider is
+ *   looking at, so the two copies are two keys).
+ *
+ * The labels are **not** here: a label is the word the log line prints
+ * (`modo UI: foco en Gasolinera`) and the word the chip shows, and it is written once in the
+ * layout. The key is the identity, the label is the name, and the two are separate on purpose
+ * (`Radar (lista)` is the label of the key `CHIP_RADAR_LIST`, and the panel keeps the short
+ * `Radar` word on the same key).
+ *
+ * Two families of keys are **not** listed here, and are equal by construction:
+ *
+ * - the quick chips of `📍` and the POI categories: the two screens iterate the same data
+ *   ([es.penlopjo.kovenav.ui.PlacesSearch.QUICK_CHIPS] /
+ *   [es.penlopjo.kovenav.core.RoadPois.CATS]) and use the label as the key, so one list,
+ *   one key. The `Radar` category is the exception: the phone's label is `Radar (lista)`, the
+ *   panel's is `Radar` (the panel rows drop the chips that do not fit, so a longer word can
+ *   make a category vanish), so its key is [CHIP_RADAR_LIST];
+ * - the tiles of the button column: the glyph **is** the key (`🗺`, `📍`, `+`), listed below as
+ *   `TILE_*` so the panel's `tile(glyph, key, …)` cannot invent a second key for one glyph.
+ *
+ * `tools/ring-keys.ps1` reads the two source files, extracts every key they reference, and
+ * fails when a registration site uses a literal, or when the panel references a key the phone
+ * does not (the panel must be a **subset** of the phone: a key the phone does not draw has no
+ * ring to paint on the phone, so the ring the rider reads on the bike is a lie).
+ */
+object RemoteUiKeys {
+
+    // --------------------------------------------------------------- the pill row
+    /** The pill is a **door**, not a keyboard: `●` on it opens the quick chips. */
+    const val PILL = "pill"
+    const val PILL_CLEAR = "pill-clear"
+    /** The voice launcher: its door is an Activity, so the panel cannot run it and does not
+     *  draw a ring on it. A known **phone-only** key (see `tools/ring-keys.ps1`). */
+    const val PILL_VOICE = "pill-voice"
+    /** The `✕` at the end of the quick chips row: the door that closes the whole POI UI. */
+    const val CHIPS_CLOSE = "✕"
+
+    // ------------------------------------------------------ the tile column (glyph = key)
+    const val TILE_NORTH = "N"
+    const val TILE_CENTER = "◎"
+    const val TILE_ZOOM_IN = "+"
+    const val TILE_ZOOM_OUT = "−"
+    const val TILE_LAYERS = "🗺"
+    const val TILE_POIS = "📍"
+    const val TILE_STOP = "■"
+
+    // ------------------------------------------- the layers switches (glyph = key, word = label)
+    // The phone paints these four as 44 dp glyph tiles, the panel paints them as word chips
+    // (the bike screen is read at a distance and has no touch), so the key is the glyph and the
+    // label is the word.
+    const val LAYERS_TRAFFIC = "🚗"
+    const val LAYERS_VOICE = "🔊"
+    const val LAYERS_NIGHT = "🌙"
+    const val LAYERS_RADAR_WATCH = "📷"
+
+    // --------------------------------------------------------- word chips (label = key)
+    const val CHIP_MAP = "Mapa"
+    const val CHIP_TERRAIN = "Relieve"
+    const val CHIP_SATELLITE = "Foto"
+    const val CHIP_MIRROR = "Espejo"
+    const val CHIP_UI_IN_TFT = "UI en TFT"
+    /** `Ver ruta` frames the route on the camera that owns it. */
+    const val CHIP_OVERVIEW = "Ver ruta"
+    const val CHIP_MOTO = "Moto"
+    const val CHIP_NO_HIGHWAYS = "Sin autovías"
+    const val CHIP_NO_TOLL = "Sin peajes"
+    /** The census category chip. The phone shows the long word, the panel shows `Radar`: the
+     *  key is one, the label is not. */
+    const val CHIP_RADAR_LIST = "Radar (lista)"
+    /** The 1 Hz radar **watch** switch, a different control from the census list above. */
+    const val CHIP_AVISOS = "Avisos"
+
+    // ---------------------------------------------------------------- the route card
+    const val CARD_START = "card-start"
+    const val CARD_CLEAR = "card-clear"
+    /** The SDK's own `SHOW_ALL` chip in the head of the card. It is a different control from
+     *  the `Alternativas` chip of the alternatives section, and both can be on screen. */
+    const val CARD_ALT_KNOB = "card/alt-knob"
+    /** The 1 Hz radar watch switch **in the card** (the same switch as the `📷` tile of the
+     *  layers panel, drawn in a second place because the radar list is in the card). */
+    const val CARD_AVISOS = "card/avisos"
+
+    // ---------------------------------------------------------------- the prefixes
+    // The route card and the layers panel draw the same alternatives section, and the rider can
+    // have both open, so the key carries which copy is being rung.
+    const val PREFIX_CARD = "card"
+    const val PREFIX_PANEL = "panel"
+
+    /** `Calcular` in a section (the probe sweep of the route with the other knobs). */
+    fun calc(prefix: String) = "$prefix/calc"
+
+    /** The `Alternativas` chip of a section (the SDK's `SHOW_ALL` switch). */
+    fun alt(prefix: String) = "$prefix/alt"
+
+    /** A row of the alternatives list, keyed on the knobs the route was computed with. */
+    fun variant(prefix: String, flagsKey: String) = "$prefix/var::$flagsKey"
+
+    /** `Actualizar censo`: the Overpass refresh, in the layers panel. */
+    const val CENSUS = "panel/census"
+
+    // -------------------------------------------------- the rows (id = key of the row family)
+    /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
+     *  its km (guiding), which is the press the row gets with a thumb. */
+    fun resRow(placeId: String) = "res::$placeId"
+    fun resAddStop(placeId: String) = "res+::$placeId"
+    fun resFlag(placeId: String) = "res-flag::$placeId"
+    /** `★`: the `FetchPlace` place card. Its map lives in the phone's state, so the panel does
+     *  not ring it. A known **phone-only** key. */
+    fun resCard(placeId: String) = "res-card::$placeId"
+
+    /** `▲`/`▼` on a waypoint row: swap with the neighbour. */
+    fun wayUp(placeId: String) = "way-up::$placeId"
+    fun wayDown(placeId: String) = "way-down::$placeId"
+    fun wayDel(placeId: String) = "way-del::$placeId"
+
+    /** `＋` on a POI row of the corridor: the stop drops at the km it projects to. */
+    fun poiRow(placeId: String) = "poi::$placeId"
+}

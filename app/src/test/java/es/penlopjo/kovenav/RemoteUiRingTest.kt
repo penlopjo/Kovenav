@@ -2,8 +2,10 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -289,5 +291,75 @@ class RemoteUiRingTest {
         RemoteUiFocus.activate()
         assertTrue(presses.isEmpty())
         assertTrue(KoveLog.dump().contains("modo UI: no hay controles que accionar en pantalla"))
+    }
+
+    // -------------------------------------------------------------- the key parity
+    //
+    // A key is the contract between the phone composition and the panel's view tree, and the two
+    // files never compile against each other, so the contract has to be checked on the JVM. The
+    // field case: the panel labelled its `Seguir ruta` chip with its own word, the phone rings
+    // `card-start`, and the ring never appeared on the bike screen for the button the rider
+    // wants to press. `tools/ring-keys.ps1` reads the two source files; these are the rules the
+    // key table itself has to satisfy.
+
+    @Test
+    fun noTwoControlsOfTheRingShareOneKey() {
+        // `register` replaces by key, so two names with the same string are one control with two
+        // meanings, and the lambda that was registered last wins (the traffic toggle field case).
+        val seen = mutableMapOf<String, String>()
+        RemoteUiKeys::class.java.fields
+            .filter { it.type == String::class.java && !it.isSynthetic }
+            .forEach { f ->
+                val v = f.get(RemoteUiKeys) as String
+                val prev = seen[v]
+                assertTrue(
+                    "la clave '$v' la llevan ${prev ?: ""} y ${f.name}",
+                    prev == null,
+                )
+                seen[v] = f.name
+            }
+    }
+
+    @Test
+    fun theKeyBuildersAreTheSameCodeOnTheTwoScreens() {
+        // The prefixes are measured strings: the panel's registration is a view tree on a virtual
+        // display, so it cannot be instantiated here, and the strings are what the two screens
+        // must agree on.
+        assertEquals("res::P1", RemoteUiKeys.resRow("P1"))
+        assertEquals("res+::P1", RemoteUiKeys.resAddStop("P1"))
+        assertEquals("res-flag::P1", RemoteUiKeys.resFlag("P1"))
+        assertEquals("res-card::P1", RemoteUiKeys.resCard("P1"))
+        assertEquals("way-up::P1", RemoteUiKeys.wayUp("P1"))
+        assertEquals("way-down::P1", RemoteUiKeys.wayDown("P1"))
+        assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
+        assertEquals("poi::P1", RemoteUiKeys.poiRow("P1"))
+        assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
+        assertEquals("panel/alt", RemoteUiKeys.alt(RemoteUiKeys.PREFIX_PANEL))
+        assertEquals("card/var::mtt", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"))
+    }
+
+    @Test
+    fun theTwoCopiesOfTheAlternativesSectionAreTwoKeys() {
+        // The route card and the layers panel draw the same section, and the rider can have both
+        // open: `●` must press the copy the rider is looking at, so the prefix is part of the key.
+        assertNotEquals(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.calc(RemoteUiKeys.PREFIX_PANEL))
+        assertNotEquals(RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.alt(RemoteUiKeys.PREFIX_PANEL))
+        assertNotEquals(
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"),
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_PANEL, "mtt"),
+        )
+    }
+
+    @Test
+    fun seguirRutaIsRungByKeyAndNotByItsLabel() {
+        // The drift that was measured on the bike: the panel labelled its chip with the word, and
+        // the ring the phone had on `card-start` was lost the moment the panel took control.
+        assertEquals("card-start", RemoteUiKeys.CARD_START)
+        val words = RemoteUiKeys::class.java.fields
+            .filter { it.type == String::class.java && !it.isSynthetic }
+            .map { it.get(RemoteUiKeys) as String }
+        // A word is a label, not a key: the labels live in the layout, and `Seguir ruta` as a key
+        // means a second control the phone does not draw.
+        assertTrue("`Seguir ruta` no es una clave", "Seguir ruta" !in words)
     }
 }

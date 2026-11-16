@@ -60,6 +60,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
@@ -638,14 +639,14 @@ fun PhoneMapScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            MapBtn("N", night, onClick = onNorth, tile = tile)
+            MapBtn(RemoteUiKeys.TILE_NORTH, night, onClick = onNorth, tile = tile)
             // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
             // button is off on the phone (it lives in the column the rider reaches), and
             // the handlebar ENTER does the same through `CameraMirror.phoneCenter`.
-            MapBtn("◎", night, onClick = onCenter, tile = tile)
-            MapBtn("+", night, onClick = onZoomIn, tile = tile)
-            MapBtn("−", night, onClick = onZoomOut, tile = tile)
-            MapBtn("🗺", night, layersOpen, { KoveState.layersOpen.value = !layersOpen }, tile = tile)
+            MapBtn(RemoteUiKeys.TILE_CENTER, night, onClick = onCenter, tile = tile)
+            MapBtn(RemoteUiKeys.TILE_ZOOM_IN, night, onClick = onZoomIn, tile = tile)
+            MapBtn(RemoteUiKeys.TILE_ZOOM_OUT, night, onClick = onZoomOut, tile = tile)
+            MapBtn(RemoteUiKeys.TILE_LAYERS, night, layersOpen, { KoveState.layersOpen.value = !layersOpen }, tile = tile)
             // `📍` is the switch of **both** POI lists (groups + individual POIs, in the pill
             // row, the results and the route card): it is one switch for both, and closing
             // takes the active group and its list with it (`closePois`).
@@ -654,7 +655,7 @@ fun PhoneMapScreen(
             // block above, so a stop can be looked up and added mid-ride. The `✕` of the
             // chips row closes the same state, so the two modes share one switch.
             MapBtn(
-                "📍",
+                RemoteUiKeys.TILE_POIS,
                 night,
                 poisOpen,
                 { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
@@ -664,7 +665,7 @@ fun PhoneMapScreen(
                 // The stop lives here, not in the SDK footer: the rider reaches it in the
                 // same column as the zoom, and the SDK's footer stays free for its own
                 // ETA card.
-                MapBtn("■", night, false, onStop, GoogleRed, tile = tile)
+                MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile)
             }
         }
     }
@@ -684,13 +685,13 @@ private fun SearchPill(
 ) {
     Box(
         modifier = Modifier
-            .remoteUiTarget("pill", "Buscar lugar", onOpenChips)
+            .remoteUiTarget(RemoteUiKeys.PILL, "Buscar lugar", onOpenChips)
             .padding(12.dp)
             .fillMaxWidth()
             .height(52.dp)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(26.dp))
             .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(26.dp))
-            .remoteUiRing("pill", 26.dp),
+            .remoteUiRing(RemoteUiKeys.PILL, 26.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
@@ -729,8 +730,8 @@ private fun SearchPill(
                     fontSize = 16.sp,
                     color = GoogleBlue,
                     modifier = Modifier
-                        .remoteUiTarget("pill-clear", "Borrar búsqueda", onClear)
-                        .remoteUiRing("pill-clear", 8.dp)
+                        .remoteUiTarget(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", onClear)
+                        .remoteUiRing(RemoteUiKeys.PILL_CLEAR, 8.dp)
                         .clickable(onClick = onClear)
                         .padding(horizontal = 4.dp),
                 )
@@ -740,8 +741,8 @@ private fun SearchPill(
                 fontSize = 16.sp,
                 color = GoogleBlue,
                 modifier = Modifier
-                    .remoteUiTarget("pill-voice", "Voz para buscar", onVoice)
-                    .remoteUiRing("pill-voice", 8.dp)
+                    .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoice)
+                    .remoteUiRing(RemoteUiKeys.PILL_VOICE, 8.dp)
                     .clickable(onClick = onVoice),
             )
         }
@@ -776,7 +777,7 @@ private fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
             )
         }
         item {
-            MapChip("✕", false, night) { onClose() }
+            MapChip(RemoteUiKeys.CHIPS_CLOSE, false, night) { onClose() }
         }
     }
 }
@@ -997,17 +998,17 @@ private fun LayersPanel(
             // is what made the panel tall enough to overflow the button column.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    MapChip("Mapa", mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
+                    MapChip(RemoteUiKeys.CHIP_MAP, mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
                         onMapType(GoogleMap.MAP_TYPE_NORMAL)
                     }
                 }
                 item {
-                    MapChip("Relieve", mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
+                    MapChip(RemoteUiKeys.CHIP_TERRAIN, mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
                         onMapType(GoogleMap.MAP_TYPE_TERRAIN)
                     }
                 }
                 item {
-                    MapChip("Foto", mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
+                    MapChip(RemoteUiKeys.CHIP_SATELLITE, mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
                         onMapType(GoogleMap.MAP_TYPE_SATELLITE)
                     }
                 }
@@ -1022,11 +1023,11 @@ private fun LayersPanel(
             // `selected` paints the tile in Google blue, exactly as `🗺`/`📍` do.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // The traffic layer of the map.
-                item { MapBtn("🚗", night, traffic, { onTraffic(!traffic) }, desc = "Tráfico") }
+                item { MapBtn(RemoteUiKeys.LAYERS_TRAFFIC, night, traffic, { onTraffic(!traffic) }, desc = "Tráfico") }
                 // The Google Maps voice guidance switch: voice + alerts + vibration, to
                 // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
-                item { MapBtn("🔊", night, voiceGuidance, { onVoiceGuidance(!voiceGuidance) }, desc = "Voz") }
-                item { MapBtn("🌙", night, night, { onNight(!night) }, desc = "Noche") }
+                item { MapBtn(RemoteUiKeys.LAYERS_VOICE, night, voiceGuidance, { onVoiceGuidance(!voiceGuidance) }, desc = "Voz") }
+                item { MapBtn(RemoteUiKeys.LAYERS_NIGHT, night, night, { onNight(!night) }, desc = "Noche") }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
                 // `📷` is the camera glyph the progress bar and the radar rows already use
@@ -1035,7 +1036,7 @@ private fun LayersPanel(
                 // route card) is a **different** switch (the census list), and the two are
                 // read in the same session: only the tile is a glyph, the route card keeps
                 // `Avisos` as a word so the pair is not read as one thing.
-                item { MapBtn("📷", night, radarWatch, { onRadarWatch(!radarWatch) }, desc = "Radares avisos") }
+                item { MapBtn(RemoteUiKeys.LAYERS_RADAR_WATCH, night, radarWatch, { onRadarWatch(!radarWatch) }, desc = "Radares avisos") }
             }
             // The camera mirror: the phone map and the TFT panel share **one** camera, so
             // what the rider does on the phone shows on the screen of the bike. Off = two
@@ -1046,12 +1047,12 @@ private fun LayersPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                item { MapChip("Espejo", mirrorCam, night) { onMirrorCam(!mirrorCam) } }
+                item { MapChip(RemoteUiKeys.CHIP_MIRROR, mirrorCam, night) { onMirrorCam(!mirrorCam) } }
                 // The UI mirror: the pill, the results, the route card, the radar card and
                 // the layers panel are drawn on the panel window, so the rider reads on the
                 // bike screen what they are doing on the phone. Off = only the map and the
                 // SDK cards travel to the TFT.
-                item { MapChip("UI en TFT", tftUi, night) { onTftUi(!tftUi) } }
+                item { MapChip(RemoteUiKeys.CHIP_UI_IN_TFT, tftUi, night) { onTftUi(!tftUi) } }
             }
             // The two info lines and `Actualizar censo` share **one row**: the panel gets
             // the height the screen leaves above the button column, and on this phone
@@ -1081,15 +1082,15 @@ private fun LayersPanel(
                     fontSize = 12.sp,
                     color = GoogleBlue,
                     modifier = Modifier
-                        .remoteUiTarget("panel/census", "Actualizar censo", onUpdateCensus)
+                        .remoteUiTarget(RemoteUiKeys.CENSUS, "Actualizar censo", onUpdateCensus)
                         .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
-                        .remoteUiRing("panel/census", 14.dp)
+                        .remoteUiRing(RemoteUiKeys.CENSUS, 14.dp)
                         .clickable(onClick = onUpdateCensus)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
             if (showOverview) {
-                MapChip("Ver ruta", false, night) { onOverview() }
+                MapChip(RemoteUiKeys.CHIP_OVERVIEW, false, night) { onOverview() }
             }
             // The route list is drawn **last** in the panel: the panel scrolls inside the
             // room the screen leaves above the button column, so the rows of the
@@ -1105,7 +1106,7 @@ private fun LayersPanel(
                 onShowAlt,
                 // Ring ids of the panel, so the rows of the card (which can be on screen at
                 // the same time) are not mixed with these.
-                "panel",
+                RemoteUiKeys.PREFIX_PANEL,
             )
         }
     }
@@ -1155,16 +1156,16 @@ private fun VariantsSection(
             color = if (night) SubtleDark else SubtleLight,
             modifier = Modifier.weight(1f),
         )
-        MapChip("Alternativas", showAlt, night, id = "$prefix/alt", onClick = onShowAlt)
+        MapChip("Alternativas", showAlt, night, id = RemoteUiKeys.alt(prefix), onClick = onShowAlt)
         Text(
             "Calcular",
             fontSize = 12.sp,
             color = GoogleBlue,
             maxLines = 1,
             modifier = Modifier
-                .remoteUiTarget("$prefix/calc", "Calcular rutas", onCalc)
+                .remoteUiTarget(RemoteUiKeys.calc(prefix), "Calcular rutas", onCalc)
                 .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
-                .remoteUiRing("$prefix/calc", 14.dp)
+                .remoteUiRing(RemoteUiKeys.calc(prefix), 14.dp)
                 .clickable(onClick = onCalc)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         )
@@ -1183,7 +1184,7 @@ private fun VariantsSection(
         ) {
             items(variants) { v ->
                 val active = v.flags.key == activeKey
-                val varId = "$prefix/var::${v.flags.key}"
+                val varId = RemoteUiKeys.variant(prefix, v.flags.key)
                 Row(
                     modifier = Modifier
                         .remoteUiTarget(
@@ -1265,7 +1266,7 @@ private fun ResultRow(
     // press the row would get with a thumb: add the stop in planning, insert it at the km
     // of the route while guiding (the caller picks). The id is the place id, so the row
     // keeps its ring when the list is re-ordered by a new search.
-    val rowId = "res::${p.placeId}"
+    val rowId = RemoteUiKeys.resRow(p.placeId)
     Row(
         modifier = Modifier
             .remoteUiTarget(rowId, p.primary, { onPick(p) })
@@ -1346,8 +1347,8 @@ private fun ResultRow(
                 fontWeight = FontWeight.Bold,
                 color = GoogleBlue,
                 modifier = Modifier
-                    .remoteUiTarget("res+::${p.placeId}", "＋ ${p.primary}", { onAddStop(p) })
-                    .remoteUiRing("res+::${p.placeId}", 8.dp)
+                    .remoteUiTarget(RemoteUiKeys.resAddStop(p.placeId), "＋ ${p.primary}", { onAddStop(p) })
+                    .remoteUiRing(RemoteUiKeys.resAddStop(p.placeId), 8.dp)
                     .clickable { onAddStop(p) }
                     .padding(horizontal = 6.dp),
             )
@@ -1356,8 +1357,8 @@ private fun ResultRow(
                 fontSize = 14.sp,
                 color = GoogleRed,
                 modifier = Modifier
-                    .remoteUiTarget("res-flag::${p.placeId}", "🏁 ${p.primary}", { onSetDestination(p) })
-                    .remoteUiRing("res-flag::${p.placeId}", 8.dp)
+                    .remoteUiTarget(RemoteUiKeys.resFlag(p.placeId), "🏁 ${p.primary}", { onSetDestination(p) })
+                    .remoteUiRing(RemoteUiKeys.resFlag(p.placeId), 8.dp)
                     .clickable { onSetDestination(p) }
                     .padding(horizontal = 6.dp),
             )
@@ -1367,8 +1368,8 @@ private fun ResultRow(
             fontSize = 14.sp,
             color = GoogleBlue,
             modifier = Modifier
-                .remoteUiTarget("res-card::${p.placeId}", "★ ${p.primary}", onShowDetail)
-                .remoteUiRing("res-card::${p.placeId}", 8.dp)
+                .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), "★ ${p.primary}", onShowDetail)
+                .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 8.dp)
                 .clickable(onClick = onShowDetail)
                 .padding(horizontal = 6.dp),
         )
@@ -1435,15 +1436,15 @@ private fun RouteCard(
             // rider had just picked was never drawn. The POI chips row is already a
             // LazyRow; this row scrolls like that one.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { MapChip("Moto", moto, night, onClick = onMoto) }
-                item { MapChip("Sin autovías", noHighways, night, onClick = onNoHighways) }
-                item { MapChip("Sin peajes", noTolls, night, onClick = onNoTolls) }
+                item { MapChip(RemoteUiKeys.CHIP_MOTO, moto, night, onClick = onMoto) }
+                item { MapChip(RemoteUiKeys.CHIP_NO_HIGHWAYS, noHighways, night, onClick = onNoHighways) }
+                item { MapChip(RemoteUiKeys.CHIP_NO_TOLL, noTolls, night, onClick = onNoTolls) }
                 // The SDK's own alternate-lines switch: `SHOW_ALL` asks for every route
                 // Google Maps can find for this destination, drawn as the gray lines next
                 // to the route being followed. It is a chip because it is the same kind of
                 // switch as the three knobs next to it, and the numbers of the alternates
                 // (`Calcular`, below the stop list) are computed by the app.
-                item { MapChip("Alternativas", showAlt, night, id = "card/alt-knob", onClick = onShowAlt) }
+                item { MapChip("Alternativas", showAlt, night, id = RemoteUiKeys.CARD_ALT_KNOB, onClick = onShowAlt) }
             }
             // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
             // ≈180 dp card, so the header line had ≈10 dp left, wrapped into a narrow
@@ -1470,9 +1471,9 @@ private fun RouteCard(
                     color = GoogleBlue,
                     maxLines = 1,
                     modifier = Modifier
-                        .remoteUiTarget("card-start", "Seguir ruta", onStart)
+                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", onStart)
                         .background(GoogleBlueSoft, RoundedCornerShape(16.dp))
-                        .remoteUiRing("card-start", 16.dp)
+                        .remoteUiRing(RemoteUiKeys.CARD_START, 16.dp)
                         .clickable(onClick = onStart)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
@@ -1482,8 +1483,8 @@ private fun RouteCard(
                     color = GoogleBlue,
                     maxLines = 1,
                     modifier = Modifier
-                        .remoteUiTarget("card-clear", "Vaciar ruta", onClear)
-                        .remoteUiRing("card-clear", 10.dp)
+                        .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", onClear)
+                        .remoteUiRing(RemoteUiKeys.CARD_CLEAR, 10.dp)
                         .clickable(onClick = onClear)
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
@@ -1522,8 +1523,8 @@ private fun RouteCard(
                                 fontSize = 13.sp,
                                 color = GoogleBlue,
                                 modifier = Modifier
-                                    .remoteUiTarget("way-up::${p.placeId}", "▲ ${p.primary}", { onMove(p, -1) })
-                                    .remoteUiRing("way-up::${p.placeId}", 8.dp)
+                                    .remoteUiTarget(RemoteUiKeys.wayUp(p.placeId), "▲ ${p.primary}", { onMove(p, -1) })
+                                    .remoteUiRing(RemoteUiKeys.wayUp(p.placeId), 8.dp)
                                     .clickable { onMove(p, -1) }
                                     .padding(horizontal = 5.dp),
                             )
@@ -1534,8 +1535,8 @@ private fun RouteCard(
                                 fontSize = 13.sp,
                                 color = GoogleBlue,
                                 modifier = Modifier
-                                    .remoteUiTarget("way-down::${p.placeId}", "▼ ${p.primary}", { onMove(p, 1) })
-                                    .remoteUiRing("way-down::${p.placeId}", 8.dp)
+                                    .remoteUiTarget(RemoteUiKeys.wayDown(p.placeId), "▼ ${p.primary}", { onMove(p, 1) })
+                                    .remoteUiRing(RemoteUiKeys.wayDown(p.placeId), 8.dp)
                                     .clickable { onMove(p, 1) }
                                     .padding(horizontal = 5.dp),
                             )
@@ -1545,8 +1546,8 @@ private fun RouteCard(
                             fontSize = 14.sp,
                             color = GoogleBlue,
                             modifier = Modifier
-                                .remoteUiTarget("way-del::${p.placeId}", "✕ ${p.primary}", { onRemove(p) })
-                                .remoteUiRing("way-del::${p.placeId}", 8.dp)
+                                .remoteUiTarget(RemoteUiKeys.wayDel(p.placeId), "✕ ${p.primary}", { onRemove(p) })
+                                .remoteUiRing(RemoteUiKeys.wayDel(p.placeId), 8.dp)
                                 .clickable { onRemove(p) }
                                 .padding(horizontal = 6.dp),
                         )
@@ -1569,7 +1570,7 @@ private fun RouteCard(
                 onShowAlt,
                 // The ring ids of the card: the same section is drawn in the layers panel,
                 // and the rider can have both open (see the `prefix` parameter).
-                "card",
+                RemoteUiKeys.PREFIX_CARD,
             )
             Spacer(Modifier.height(2.dp))
             // The POIs of the way: the categories are ticked here (one billable
@@ -1593,7 +1594,7 @@ private fun RouteCard(
                     // the 1 Hz watch. The TFT panel keeps `RoadPois.CATS` with the short
                     // label: `TftPanelOverlay.chipFlow` **drops** the chips that do not fit
                     // in its 2 rows, so a longer word can make `Parking`/`Radar` vanish.
-                    MapChip(if (cat.key == "radar") "Radar (lista)" else cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
+                    MapChip(if (cat.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
                 }
             }
             if (roadPois.isNotEmpty()) {
@@ -1602,12 +1603,12 @@ private fun RouteCard(
                         Row(
                             modifier = Modifier
                                 .remoteUiTarget(
-                                    "poi::${poi.placeId}",
+                                    RemoteUiKeys.poiRow(poi.placeId),
                                     "${poi.icon} ${poi.name} · km ${"%.1f".format(poi.kmAlong)}",
                                     { onAddPoi(poi) },
                                 )
                                 .fillMaxWidth()
-                                .remoteUiRing("poi::${poi.placeId}", 10.dp)
+                                .remoteUiRing(RemoteUiKeys.poiRow(poi.placeId), 10.dp)
                                 .clickable { onAddPoi(poi) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1655,7 +1656,7 @@ private fun RouteCard(
                 // `Avisos` names the **switch**, not the list: the list above is the ticked
                 // `Radar (lista)` category, and the caption under this row says what the
                 // switch does, so the two radar words are not read as one thing.
-                MapChip("Avisos", radarWatch, night, id = "card/avisos", onClick = onRadarWatch)
+                MapChip(RemoteUiKeys.CHIP_AVISOS, radarWatch, night, id = RemoteUiKeys.CARD_AVISOS, onClick = onRadarWatch)
             }
             // One line, and short on purpose: the card is 62 % of the screen (≈180 dp of
             // content), the header row has to fit `Radares del camino (N)` + the chip in
