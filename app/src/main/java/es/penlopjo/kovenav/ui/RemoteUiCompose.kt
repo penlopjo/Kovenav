@@ -65,9 +65,10 @@ import kotlinx.coroutines.launch
  * screen the ring walks and `●` fires.
  *
  * [remoteUiRing] paints the red border on the ringed control, on the screen that is in
- * front, and **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the layers, so a red
- * border sitting on a tile says the ring is live when it is not. The ringed control is
- * remembered, so going back to UI mode repaints the border where it was.
+ * front, and **only in modo UI**: in modo mapa(zoom) ▲▼ are the zoom and in modo mapa(paneo) the
+ * four cursor keys walk the camera, so a red border sitting on a tile says the ring is live when it
+ * is not. The ringed control is remembered, so going back to UI mode repaints the border where it
+ * was.
  *
  * **The visible rect, not the composed rect** (see the rule in [RemoteUiFocus]): a section
  * publishes its own visible rect as [LocalUiClip], and a control registers the rect that
@@ -77,9 +78,10 @@ import kotlinx.coroutines.launch
  * panel, and a row composed in the lazy buffer of a list, are the two measured holes (P2 of
  * `TODO-mando-ui.md`), and the clip is what closes them.
  *
- * The mode toast is **not** painted here: `●` long is the only way between the two modes, and
- * the only door that changes them is `RemoteControlManager.switchMode`, so the toast lives on the
- * press (see `RemoteControlManager.toast`). Announcing the mode from the composition made the
+ * The mode toast is **not** painted here: `● long` cycles the three modes (and the `✥` tile only
+ * **enters** modo mapa(paneo)), and the doors that change them are `RemoteControlManager.switchMode`
+ * and `RemoteControlManager.enterPanMode`, so the toast lives on the press (see
+ * `RemoteControlManager.toast`). Announcing the mode from the composition made the
  * toast of the default mode jump at launch and at every screen change, because
  * [RemoteUiScreen] composes on the main screen, on the map screen and on the panel, and each one
  * re-read the mode that was already set.

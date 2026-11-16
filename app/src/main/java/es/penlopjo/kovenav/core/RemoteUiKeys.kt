@@ -72,10 +72,12 @@ object RemoteUiKeys {
     const val TILE_LAYERS = "🗺"
     const val TILE_POIS = "📍"
     const val TILE_STOP = "■"
-    /** `✥` in the tile column: the **paneo** switch of modo mapa. With gloves there is no finger
-     *  to long-press the map, so ▲▼◀▶ move the camera a quarter of the visible screen, and `●`
-     *  **in pan mode** drops that centre as a stop (`RemoteControlManager` → `MapCentre`, a door
-     *  of the media key, not a ring key, so it has no key of its own). */
+    /** `✥` in the tile column: the **modo mapa(paneo)** entry of the map. With gloves there is no
+     *  finger to long-press the map, so the tile **enters** modo mapa(paneo) from modo mapa(zoom)
+     *  (or from modo UI), and there ▲▼◀▶ move the camera a quarter of the visible screen, while `●`
+     *  **in modo mapa(paneo)** drops that centre as a stop (`RemoteControlManager.enterPanMode` →
+     *  `MapCentre`, a door of the media key, not a ring key, so it has no key of its own). The tile
+     *  is painted blue while the mode is modo mapa(paneo), on the phone and on the panel. */
     const val TILE_PAN = "✥"
 
     // ------------------------------------------- the layers switches (glyph = key, word = label)

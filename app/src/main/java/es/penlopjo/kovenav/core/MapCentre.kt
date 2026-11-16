@@ -15,13 +15,13 @@ import kotlin.math.pow
  * control of the bike screen with no door on the remote (P3 of `TODO-mando-ui.md`). So the door
  * is the ring plus one media key:
  *
- * - `✥` ([RemoteUiKeys.TILE_PAN]) switches modo mapa from zoom to **paneo**: ▲▼◀▶ move the
- *   camera [PAN_FRACTION] of the visible screen per press, so the rider walks the centre onto a
- *   station without touching the phone;
- * - `●` **in pan mode** drops that centre as a stop (`RemoteControlManager.addCentre`), on the
- *   phone and on the panel, reading the camera of the screen that owns it.
+ * - `✥` ([RemoteUiKeys.TILE_PAN]) **enters** modo mapa(paneo) from modo mapa(zoom) (see
+ *   [RemoteControlManager.mode]): ▲▼◀▶ move the camera [PAN_FRACTION] of the visible screen per
+ *   press, so the rider walks the centre onto a station without touching the phone;
+ * - `●` **in modo mapa(paneo)** drops that centre as a stop (`RemoteControlManager.addCentre`), on
+ *   the phone and on the panel, reading the camera of the screen that owns it.
  *
- * There is **no tile of its own** for adding: the press is `●` in pan mode, the key the rider is
+ * There is **no tile of its own** for adding: the press is `●` in modo mapa(paneo), the key the rider is
  * already looking at (the `✥` tile), and a second tile for the same press was measured as one
  * more button in a column that already has eight. The `＋` of the **rows** (a corridor POI, a
  * search result) is a different control and lives on. 
@@ -76,7 +76,7 @@ object MapCentre {
     )
 
     /**
-     * `●` in pan mode: the centre of the camera goes **into** the route at the
+     * `●` in modo mapa(paneo): the centre of the camera goes **into** the route at the
      * km it projects to, with the same rule as `＋` on a POI row (not appended at the end), and
      * the guided route is recomputed by [RouteOps.insertStopInRoute].
      *

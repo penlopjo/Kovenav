@@ -276,9 +276,17 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       `MapPreviewCamera.addCentre` y `TftUiOps.addCentre` (puertas sin llamador). El `＋` de las
       **filas** (POI del corredor, resultado de búsqueda) es otro control y sigue vivo.
       commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
-- [~] Modo **paneo**: el tile `✥` (`KoveState.panMode`) convierte ▲▼◀▶ en desplazamiento de
-      cámara por una fracción de pantalla, con `●` = añadir el centro, en el móvil y en la TFT.
-      `[hardware]`: la franja de HUD que el paneo ha de dejar fuera.
+- [~] Modo **paneo** (the state moved out of `KoveState`): the mode of the remote is now one
+      Flow of three values, `RemoteControlManager.Mode` = `UI` → `MAP_ZOOM` → `MAP_PAN`, and
+      `● long` **cycles** the three. The tile `✥` **enters** `MAP_PAN` (`enterPanMode`, the same
+      door on the mobile and on the TFT), `●` in `MAP_PAN` suelta el centre as a stop, and ◀▶
+      **hace nada** in `MAP_ZOOM` (the capas / paradas panels have their own tiles in the column,
+      so the remote no duplicate them). The mode survives the process kill: `MainActivity.KEY_MODE`
+      (the enum name) is written by the door `RemoteControlManager.modePersist` at the press and
+      read at launch by `KoveNavApplication` (`startMode`). `KoveState.panMode` **gó out**: two
+      booleans that could disagree (mapa + paneo) were the bug, one enum cannot.
+      `[hardware]` falta: la franja de HUD que el paneo ha de dejar fuera, y el blue del tile
+      `✥` en la columna de la moto (now it reads `mode == MAP_PAN`).
       commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
 - [x] Test JVM de la clave `✥` (que no sea la de zoom ni la de capas/POIs) y del orden centro →
       añadir (`MapCentreTest.thePanTileIsNotTheZoomKey` +

@@ -21,7 +21,8 @@ import es.penlopjo.kovenav.ui.PlacesSearch
  * Places API (New) client used for destination search, and the radar watch (the OSM
  * census loaded from the APK, the TTS voice, the buzz) with its daily Overpass refresh, and the
  * toast door of the handlebar remote (the mode switch of `● long` is announced on the press, see
- * `RemoteControlManager.switchMode`).
+ * `RemoteControlManager.switchMode`), and the mode door of that same remote (the mode is restored
+ * from prefs at launch and written back at the press, see `RemoteControlManager.modePersist`).
  */
 class KoveNavApplication : Application() {
 
@@ -40,12 +41,12 @@ class KoveNavApplication : Application() {
         val key = BuildConfig.MAPS_API_KEY
         KoveLog.add("app", "KoveNav starting (API key " + (if (key.isNotBlank()) "loaded" else "MISSING") + ")")
         Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
-        KoveRuntime.search = PlacesSearch(applicationContext)
-        // The toast door of the remote: `● long` is the only door that changes the mode, so the
-        // line is read at the press. It is not announced from the UI: the mode is the default at
-        // launch, and `RemoteUiScreen` re-composes on the main screen, the map screen and the
-        // panel, so a toast on composition jumped at launch and at every screen change with a
-        // mode the rider was already in.
+        // The toast door of the remote: `● long` cycles the mode and the `✥` tile enters modo mapa(paneo),
+        // so the two of them are the doors that change it, and the line is read at the press.
+        // It is not announced from the UI: `RemoteUiScreen` composes on the main screen, on the map
+        // screen and on the panel, so a toast on composition showed the mode the rider was **already**
+        // in — the default at launch, or the mode of the screen just changed — instead of the switch
+        // made at the press.
         RemoteControlManager.toast = { text ->
             Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
         }
@@ -57,6 +58,23 @@ class KoveNavApplication : Application() {
             val s = if (CameraMirror.phoneOwns()) CameraMirror.phoneCam.value else CameraMirror.panelCam.value
             MapCentre.addCentre(applicationContext, s, "el mando QXS-001")
         }
+        // The mode of the remote survives the process kill: the manager is a singleton with no
+        // context, so the door that writes the pref (`MainActivity.KEY_MODE`, with the enum name)
+        // and the read of the mode at launch live here, not in the manager. The press that changes
+        // the mode calls the door (`RemoteControlManager.switchMode` and `enterPanMode`), and the
+        // value read at launch is the one the rider had in the middle of the ride that killed the
+        // process: modo UI, modo mapa(zoom) or modo mapa(paneo).
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }
+        // The mode read at launch is logged here, not toasted: the toast belongs to the press (see
+        // the door above), and the line of the mode read is the launch diagnosis the rider reads
+        // in the field. A pref that names no mode of the enum — a first launch, an old pref,
+        // a mode renamed — is modo UI, the default the ring lives in.
+        val savedMode = prefs.getString(MainActivity.KEY_MODE, "")
+        val modeAtLaunch = RemoteControlManager.Mode.values().firstOrNull { it.name == savedMode }
+            ?: RemoteControlManager.Mode.UI
+        RemoteControlManager.startMode(modeAtLaunch)
+        KoveLog.add("mando", "modo al Start: ${modeAtLaunch.name} (pref KEY_MODE saved: '$savedMode')")
         NavCoordinator(this)
         // The radar census ships in the APK, so it is read on launch (the first corridor
         // search must not wait for a file), and Overpass refreshes it in background,

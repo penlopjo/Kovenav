@@ -71,6 +71,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.theme.ChipGrayDark
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
@@ -180,9 +181,11 @@ fun PhoneMapScreen(
     onCenter: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
-    /** `✥`: the **paneo** switch of modo mapa (▲▼◀▶ move the camera a quarter of the screen).
-     *  One state with the Kove panel, so the switch is the same on the two screens. */
-    onPanMode: (Boolean) -> Unit,
+    /** `✥`: **enters** modo mapa(paneo) (▲▼◀▶ move the camera a quarter of the screen).
+     *  One state with the Kove panel and the remote — the door is `RemoteControlManager.enterPanMode`,
+     *  which persists the mode — so the tile of the phone and the tile of the panel are the same
+     *  answer, and the blue of the two is the mode the cursors have. */
+    onPanMode: () -> Unit,
     onStop: () -> Unit,
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
@@ -211,9 +214,10 @@ fun PhoneMapScreen(
     val noHighways by KoveState.avoidHighways.collectAsState()
     val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
-    // `✥` pan mode, shared with the Kove panel and the remote: the tile is a switch, so the
-    // rider reads on both screens whether ▲▼◀▶ are the zoom / the panels or the camera.
-    val panMode by KoveState.panMode.collectAsState()
+    // The mode of the handlebar remote, shared with the Kove panel: the `✥` tile is painted blue
+    // only in modo mapa(paneo), so the rider reads on both screens whether ▲▼◀▶ are the zoom / the
+    // panels or the camera, and `●` is the ring, the centre of the map, or the stop to add.
+    val mode by RemoteControlManager.mode.collectAsState()
     // The routes the SDK computed for the same destination, the state of the probe sweep,
     // and its own alternate-lines switch. The `✓` of the list is the route the chips are
     // on, so the key is built from the same values the chips show.
@@ -641,10 +645,10 @@ fun PhoneMapScreen(
         // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
         // the tiles the column has in each mode, not a fixed six.
         // **Eight** tiles (nine while guiding), **seven** (eight) after `＋` went out of the
-        // column: `✥` (pan mode) is the door of the map with gloves, and `●` **in pan mode** is
-        // the press that drops the panned centre as a stop (`RemoteControlManager` → `MapCentre`),
-        // so the centre has a door and does not need a tile of its own. The budget counts the
-        // tiles the column has in each mode, as the `📍` / `■` rule above does.
+        // column: `✥` (modo mapa(paneo)) is the door of the map with gloves, and `●` **in modo
+        // mapa(paneo)** is the press que suelta el centre paneado as a stop (`RemoteControlManager`
+        // → `MapCentre`), so the centre has a door and does not need a tile of its own. The budget
+        // counts the tiles the column has in each mode, as the `📍` / `■` rule above does.
         val tiles = if (navRunning) 8 else 7
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         Column(
@@ -681,14 +685,18 @@ fun PhoneMapScreen(
                 tile = tile,
                 desc = "Chips de paradas",
             )
-            // `✥`: el paneo de modo mapa. Es un switch, como `🗺` y `📍`: el anillo lo pinta en
-            // azul cuando los cursores mueven la cámara. `●` en paneo es la puerta que suelta el
-            // centro como parada (`MapCentre`), así que el centro no necesita tile propio.
+            // `✥`: el paneo de modo mapa. Es **no** un switch, como `🗺` y `📍`: el tile **entra**
+            // modo mapa(paneo) (from modo mapa(zoom), or from modo UI), y la way out is `● long`,
+            // que cycle the three modes (`RemoteControlManager.switchMode`). The blue of the tile
+            // is the mode the cursors have, read from the same flow the remote writes, so the tile
+            // of the phone and the tile of the panel paint one only answer. `●` en paneo is the
+            // door que suelta el centre como parada (`MapCentre`), así que el centre no necesita
+            // tile propio.
             MapBtn(
                 RemoteUiKeys.TILE_PAN,
                 night,
-                panMode,
-                { onPanMode(!panMode) },
+                mode == RemoteControlManager.Mode.MAP_PAN,
+                { onPanMode() },
                 tile = tile,
                 desc = "Paneo (▲▼◀▶ mueven la cámara)",
             )

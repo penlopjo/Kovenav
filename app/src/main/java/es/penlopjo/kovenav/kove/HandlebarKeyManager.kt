@@ -65,7 +65,8 @@ object HandlebarKeyManager {
     }
 
     /**
-     * `✥` pan mode (see [MapCentre] and [KoveState.panMode]): the direction keys move the camera
+     * `✥` **modo mapa(paneo)** (`RemoteControlManager.Mode.MAP_PAN`, see [MapCentre] and
+     * [RemoteControlManager.mode]): the direction keys of the remote move the camera
      * of the screen that owns it, one quarter of the visible screen per press. The camera read is
      * the snapshot that screen published, so the step is the step of **its own** screen: the phone
      * map and the Kove panel pan the same fraction of their own display, and the mirror carries

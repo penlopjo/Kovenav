@@ -342,13 +342,13 @@ class MapPreviewActivity : ComponentActivity() {
                     onCenter = { recenter() },
                     onZoomIn = { zoom(zoomIn = true) },
                     onZoomOut = { zoom(zoomIn = false) },
-                    // `✥`: la puerta del mapa con guantes. El paneo es el estado que la TFT
-                    // comparte, y `●` en paneo añade el centro de la cámara (`RemoteControlManager`).
-                    onPanMode = { on ->
-                        KoveState.panMode.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_PAN, on).apply()
-                        KoveLog.add("map", "paneo ${if (on) "activado: ▲▼◀▶ mueven la cámara" else "apagado: ▲▼◀▶ son zoom y capas"}")
-                    },
+                    // `✥`: la puerta del mapa con guantes. El paneo is the mode the TFT shares
+                    // (`RemoteControlManager.Mode.MAP_PAN`), and `●` in paneo adds the centre of the
+                    // camera (`RemoteControlManager.addCentre`). The press only **enters** the mode:
+                    // the mode, the log and the pref (`MainActivity.KEY_MODE`, written through the
+                    // door `RemoteControlManager.modePersist`) live in the manager, so the phone
+                    // screen and the panel of the bike read one only state.
+                    onPanMode = { RemoteControlManager.enterPanMode() },
                     onStop = { KoveRuntime.nav?.stopNavigation() },
                     // The POIs of the way: ticking a category searches the corridor of
                     // the route (one billable `SearchNearby` per tick), and `＋` drops the

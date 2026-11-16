@@ -121,16 +121,6 @@ object KoveState {
     val poisOpen = MutableStateFlow(false)
 
     /**
-     * **Pan mode** of the map keys (`✥` in the tile column of the two screens, see
-     * [MapCentre]): in modo mapa, ▲▼◀▶ move the camera a quarter of the visible screen
-     * instead of zooming / opening panels, so the rider with gloves can walk the centre onto
-     * a point and add it with `●` (the press of the `✥` tile in pan mode) without touching the
-     * phone. Persisted:
-     * a rider who sets pan mode for a ride expects it to stay set when the phone sleeps.
-     */
-    val panMode = MutableStateFlow(false)
-
-    /**
      * The escape ladder of the shared panels (`● doble` on the remote, see the escape door of
      * [RemoteUiFocus]): the layers panel closes first, then the **whole** POI UI (the row of
      * groups, the lists, the chip query and the results), because closing only `poisOpen` left a

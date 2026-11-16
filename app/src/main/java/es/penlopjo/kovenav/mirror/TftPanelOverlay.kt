@@ -268,8 +268,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             val sel = when (g) {
                 "🗺" -> KoveState.layersOpen.value
                 "📍" -> KoveState.poisOpen.value
-                // `✥` is a **switch**: the blue of the tile is the paneo of modo mapa encendido.
-                "✥" -> KoveState.panMode.value
+                // `✥` is not a **switch**: the blue of the tile is the mode the cursors have,
+                // modo mapa(paneo). The mode is the flow the remote owns, so the tile of the
+                // panel and the tile of the phone paint one only answer.
+                "✥" -> RemoteControlManager.mode.value == RemoteControlManager.Mode.MAP_PAN
                 else -> false
             }
             v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
@@ -350,7 +352,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // guantes (no hay dedo para la pulsación larga de Google Maps), así que la puerta es el
             // anillo: `✥` pone los cursores de modo mapa en paneo, y `●` en paneo suelta el centro
             // como parada (`RemoteControlManager` → [MapCentre]), que es la misma puerta del móvil.
-            tile(RemoteUiKeys.TILE_PAN, RemoteUiKeys.TILE_PAN, "Paneo (▲▼◀▶ mueven la cámara)") { ops.panMode(!KoveState.panMode.value) },
+            tile(RemoteUiKeys.TILE_PAN, RemoteUiKeys.TILE_PAN, "Paneo (▲▼◀▶ mueven la cámara)") { ops.panMode() },
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
             val lp = skin.lin(skin.dp(44), skin.dp(44))

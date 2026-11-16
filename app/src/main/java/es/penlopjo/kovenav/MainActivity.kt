@@ -467,8 +467,14 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
-        /** `✥` pan mode of modo mapa: ▲▼◀▶ move the camera, `●` en paneo añade su centro. */
-        const val KEY_PAN = "pan_mode"
+        /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
+         *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, the `✥` of the two screens). Written by
+         *  the door `RemoteControlManager.modePersist` at the press of `● long` and at the press
+         *  of the `✥` tile, and read at launch by `KoveNavApplication` (the manager is a singleton
+         *  with no context), so a rider who left the camera in modo mapa(paneo) mid-ride gets the
+         *  paneo back after the process kill, not the ring. A name that is not a mode of the enum
+         *  (an old pref, a renamed mode) is modo UI. */
+        const val KEY_MODE = "remote_mode"
         /** The UI mirror: the planning UI painted on the Kove panel window. */
         const val KEY_TFT_UI = "tft_ui_mirror"
         /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray
