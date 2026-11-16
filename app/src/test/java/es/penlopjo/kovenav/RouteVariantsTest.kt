@@ -61,6 +61,19 @@ class RouteVariantsTest {
     }
 
     @Test
+    fun onceTheZoneHasNoTwoWheelerRoutingNoTwoWheelerRouteIsAsked() {
+        // `NO_ROUTE_FOUND` on `TWO_WHEELER` outside the US (the field log of Spain): the
+        // sweep must not spend billable computations on a route the SDK can never give.
+        val base = RoutingFlags(twoWheeler = true, avoidHighways = true, avoidTolls = true)
+        val cands = RouteVariants.candidates(base, allowTwoWheeler = false)
+        assertTrue(cands.none { it.twoWheeler })
+        // The rider's own knobs are the chip the rider has on, and the chip is on moto, so
+        // the first candidate asked is the same road computed as a car.
+        assertEquals(RoutingFlags(false, true, true), cands[0])
+        assertTrue(cands.size <= 4)
+    }
+
+    @Test
     fun theLabelsAreTheWordsTheRiderUsesOnTheChips() {
         assertEquals(
             "moto · sin autovías · sin peajes",

@@ -463,6 +463,28 @@ class TftWindow(
     }
 
     /**
+     * The pan step of `✥` mode on the panel camera (see [MapCentre]): the camera walks a quarter
+     * of the visible screen, keeping zoom, bearing and tilt. The panel owns its camera when the
+     * phone sleeps, so this is the only camera the rider with gloves can move on the bike screen,
+     * and the phone adopts the framing on waking ([CameraMirror.onPhoneResume]).
+     */
+    fun panTo(target: LatLng) {
+        val map = mapRef ?: return
+        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        navStep("paneo") {
+            map.animateCamera(
+                CameraPosition.Builder()
+                    .target(target)
+                    .zoom(cp.zoom)
+                    .bearing(cp.bearing)
+                    .tilt(cp.tilt)
+                    .build()
+                    .let { CameraUpdateFactory.newCameraPosition(it) },
+            )
+        }
+    }
+
+    /**
      * Google Maps' compass button on the panel: north-up and flat, keeping the centre it is
      * on. The tile is drawn on the panel (see [TftPanelOverlay]) so the ring can reach the
      * camera with the phone asleep, and the phone adopts this framing when it wakes

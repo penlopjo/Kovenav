@@ -336,6 +336,14 @@ class MapPreviewActivity : ComponentActivity() {
                     onCenter = { recenter() },
                     onZoomIn = { zoom(zoomIn = true) },
                     onZoomOut = { zoom(zoomIn = false) },
+                    // `＋` y `✥`: la puerta del mapa con guantes. El centro de la cámara del móvil
+                    // es el punto que se añade, y el paneo es el estado que la TFT comparte.
+                    onAddCentre = { addCentre() },
+                    onPanMode = { on ->
+                        KoveState.panMode.value = on
+                        prefs().edit().putBoolean(MainActivity.KEY_PAN, on).apply()
+                        KoveLog.add("map", "paneo ${if (on) "activado: ▲▼◀▶ mueven la cámara" else "apagado: ▲▼◀▶ son zoom y capas"}")
+                    },
                     onStop = { KoveRuntime.nav?.stopNavigation() },
                     // The POIs of the way: ticking a category searches the corridor of
                     // the route (one billable `SearchNearby` per tick), and `＋` drops the

@@ -268,6 +268,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             val sel = when (g) {
                 "🗺" -> KoveState.layersOpen.value
                 "📍" -> KoveState.poisOpen.value
+                // `✥` is a **switch**: the blue of the tile is the paneo of modo mapa encendido.
+                "✥" -> KoveState.panMode.value
                 else -> false
             }
             v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
@@ -344,6 +346,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             tile(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ZOOM_OUT, "Zoom menos") { ops.zoomOut() },
             tile(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_LAYERS, "Panel de capas") { ops.layers() },
             tile(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_POIS, "Chips de paradas") { ops.pois() },
+            // `＋` y `✥`: el mapa es el único control de la pantalla de la moto que no tiene
+            // puerta con guantes (no hay dedo para el pulsación larga de Google Maps), así que la
+            // puerta es el anillo: `✥` pone los cursores de modo mapa en paneo, y `＋` suelta el
+            // centro como parada (see [MapCentre]).
+            tile(RemoteUiKeys.TILE_ADD_STOP, RemoteUiKeys.TILE_ADD_STOP, "Añadir el centro del mapa") { ops.addCentre() },
+            tile(RemoteUiKeys.TILE_PAN, RemoteUiKeys.TILE_PAN, "Paneo (▲▼◀▶ mueven la cámara)") { ops.panMode(!KoveState.panMode.value) },
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
             val lp = skin.lin(skin.dp(44), skin.dp(44))

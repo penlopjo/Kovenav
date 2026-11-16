@@ -253,28 +253,36 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
 
 ## P3 — El mapa de la moto no es un control `[hardware]`
 
-- [~] **El código de P3 está en el árbol de trabajo, sin comprometer** (la sesión que lo escribió dejó
-      el commit sin hacer, y `MapCentreTest` estaba en rojo por el locale de arriba):
+- [~] **El código de P3 está comprometido; falta la lectura en la Kove**.
+      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
       `core/MapCentre.kt` y `app/src/test/.../MapCentreTest.kt` (nuevas), las dos claves `＋` / `✥` en
       `RemoteUiKeys`, `KoveState.panMode`, `RemoteControlManager` (el modo paneo, y `●` en paneo =
       añadir el centro), `HandlebarKeyManager` (▲▼◀▶ mueven la cámara, el log nombra el paso),
       `CameraMirror.pan`, `TftUiOps.addCentre` / `TftUiOps.pan`, los dos tiles en `PhoneMapScreen` y en
-      `renderTiles` de la TFT. `test` en verde (90 tests) y `ring-keys.ps1` en verde.
-      Falta: el commit en español, y la lectura en la Kove real (el tile pintado en la columna de la
-      moto, el paso de ~150 m cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el
-      paneo ha de dejar fuera: el centro paneado bajo el salpicadero no se ve).
+      `renderTiles` de la TFT. `test` en verde y `ring-keys.ps1` en verde (63 claves del móvil, 57 de
+      la TFT).
+      Falta: la lectura en la Kove real (el tile pintado en la columna de la moto, el paso de ~150 m
+      cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el paneo ha de dejar fuera:
+      el centro paneado bajo el salpicadero no se ve).
 - [ ] Añadir un punto en el mapa es **sólo long-press táctil**
       (`MapPreviewActivity.kt:863`), no hay `setOnMapClickListener`: con guantes no hay
-      puerta.
-- [ ] Tile `＋` **"añadir el centro del mapa como parada"** en las dos columnas
-      (`ui/PhoneMapScreen.kt` ~646, `mirror/TftPanelOverlay.kt` renderTiles 639-645). Clave
-      distinta de `+` (zoom), para que el anillo no pulse el zoom.
-- [ ] `mirror/TftUiOps.kt`: `addCentre()` (snap de `CameraMirror` + `RouteOps`) y la puerta
-      del móvil equivalente en `MapPreviewActivity`.
-- [ ] Modo **paneo**: en modo mapa ▲▼ = zoom, `◎` = centrar, ESC = encuadrar; hoy no se puede
-      mover la cámara a un punto para añadirlo. Tile `✥` (paneo) que convierte ▲▼◀▶ en
-      desplazamiento de cámara por una fracción de pantalla, y `●` = añadir el centro.
-- [ ] Test JVM de la clave `＋` (que no sea la de zoom) y del orden centro → añadir.
+      puerta. La puerta nueva es `＋` / `●` en paneo, y la long-press sigue siendo sólo táctil.
+- [~] Tile `＋` **"añadir el centro del mapa como parada"** en las dos columnas
+      (`ui/PhoneMapScreen.kt`, `mirror/TftPanelOverlay.kt` `renderTiles`). Clave
+      distinta de `+` (zoom), para que el anillo no pulse el zoom (`RemoteUiKeys.TILE_ADD_STOP`,
+      el `＋` de ancho completo). `[hardware]`: el tile en la columna de la moto.
+      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+- [~] `mirror/TftUiOps.kt`: `addCentre()` (snap de `CameraMirror` + `RouteOps`) y la puerta
+      del móvil equivalente (`MapPreviewCamera.addCentre`, que lee la cámara del móvil, no el
+      snap publicado).
+      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+- [~] Modo **paneo**: el tile `✥` (`KoveState.panMode`) convierte ▲▼◀▶ en desplazamiento de
+      cámara por una fracción de pantalla, con `●` = añadir el centro, en el móvil y en la TFT.
+      `[hardware]`: la franja de HUD que el paneo ha de dejar fuera.
+      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+- [x] Test JVM de la clave `＋` (que no sea la de zoom) y del orden centro → añadir
+      (`RemoteUiRingTest` + `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
+      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
 
 ## P4 — Texto, voz y cobertura de pantallas `[hardware]`
 

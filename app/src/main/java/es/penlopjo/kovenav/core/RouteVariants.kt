@@ -38,8 +38,16 @@ data class RouteVariant(
  */
 object RouteVariants {
 
-    /** The candidates asked to the SDK, deduped, capped: 4 routes = 4 route computations. */
-    fun candidates(base: RoutingFlags): List<RoutingFlags> {
+    /**
+     * The candidates asked to the SDK, deduped, capped: 4 routes = 4 route computations.
+     *
+     * [allowTwoWheeler] is the SDK's own answer of the session: outside the US
+     * `TWO_WHEELER` answers `NO_ROUTE_FOUND` (this app runs in Spain), so once that answer
+     * has been read the two-wheeler knob is not asked again — a candidate that can never
+     * answer is a billable route computation that paints a `NO_ROUTE_FOUND` row the rider
+     * cannot ride. With the mode allowed, the rider's own knobs come first.
+     */
+    fun candidates(base: RoutingFlags, allowTwoWheeler: Boolean = true): List<RoutingFlags> {
         val out = LinkedHashSet<RoutingFlags>()
         out.add(base)
         // The car route first: `TWO_WHEELER` answers `NO_ROUTE_FOUND` outside the US
@@ -51,7 +59,18 @@ object RouteVariants {
         out.add(base.copy(avoidHighways = false))
         out.add(base.copy(avoidTolls = false))
         out.add(base.copy(avoidHighways = true, avoidTolls = true))
-        return out.take(4).toList()
+        if (allowTwoWheeler) return out.take(4).toList()
+        // The zone has no two-wheeler routing, so the sweep is asked in car mode with the
+        // same avoid knobs: the fast road, the cheap road, the rider's own. Filtering the
+        // list alone would leave 1 candidate (the copies of a moto base are moto routes),
+        // and a rider who presses `Calcular` in Spain expects the lines of the ride.
+        val car = base.copy(twoWheeler = false)
+        val outCar = LinkedHashSet<RoutingFlags>()
+        outCar.add(car)
+        outCar.add(car.copy(avoidHighways = false))
+        outCar.add(car.copy(avoidTolls = false))
+        outCar.add(car.copy(avoidHighways = true, avoidTolls = true))
+        return outCar.take(4).toList()
     }
 
     /** The knobs in Spanish, the words the rider uses on the chips. */

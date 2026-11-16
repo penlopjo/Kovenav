@@ -4,9 +4,11 @@ import android.app.Application
 import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -46,6 +48,14 @@ class KoveNavApplication : Application() {
         // mode the rider was already in.
         RemoteControlManager.toast = { text ->
             Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
+        }
+        // `＋` con el mando: `●` en modo paneo añade el centro de la cámara que manda el mapa.
+        // El manager es un singleton sin contexto, así que la puerta se instala aquí, sobre el
+        // contexto de la app, y la instantánea leída es la cámara del dueño del mapa
+        // ([CameraMirror.phoneOwns]), el mismo dueño que [HandlebarKeyManager] desplaza.
+        RemoteControlManager.addCentre = {
+            val s = if (CameraMirror.phoneOwns()) CameraMirror.phoneCam.value else CameraMirror.panelCam.value
+            MapCentre.addCentre(applicationContext, s, "el mando QXS-001")
         }
         NavCoordinator(this)
         // The radar census ships in the APK, so it is read on launch (the first corridor

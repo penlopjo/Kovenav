@@ -2,9 +2,11 @@ package es.penlopjo.kovenav.mirror
 
 import android.content.Context
 import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteOps
@@ -267,6 +269,29 @@ class TftUiOps(private val ctx: Context) {
         val on = !KoveState.layersOpen.value
         KoveState.layersOpen.value = on
         KoveLog.add("map", "panel de capas ${if (on) "abierta" else "cerrada"} (desde la TFT)")
+    }
+
+    /**
+     * `✥`: the **paneo** switch of modo mapa (see [MapCentre] and [KoveState.panMode]). With the
+     * phone asleep in the pocket, ▲▼◀▶ move the panel camera a quarter of the visible screen
+     * instead of zooming and opening panels, which is the only way a rider with gloves can put the
+     * centre of the map on a point and add it.
+     */
+    fun panMode(on: Boolean) {
+        KoveState.panMode.value = on
+        prefs().edit().putBoolean(MainActivity.KEY_PAN, on).apply()
+        KoveLog.add(
+            "map",
+            "paneo ${if (on) "activado: ▲▼◀▶ mueven la cámara, ● añade el centro" else "apagado: ▲▼◀▶ son zoom y capas"} (desde la TFT)",
+        )
+    }
+
+    /** `＋`: the centre of the **panel** camera becomes a stop, with the same rule as `＋` on a
+     *  corridor POI row (`RouteOps.insertStopInRoute`, into the route at its km, not at the end).
+     *  With the phone asleep the panel camera is the camera the rider is looking at, so this is
+     *  the point they panned to. */
+    fun addCentre() {
+        MapCentre.addCentre(ctx, CameraMirror.panelCam.value, "la TFT")
     }
 
     fun pois() {

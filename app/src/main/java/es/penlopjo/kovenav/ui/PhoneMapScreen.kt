@@ -180,6 +180,13 @@ fun PhoneMapScreen(
     onCenter: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
+    /** `＋` in the tile column: **añadir el centro del mapa como parada** (see [MapCentre]).
+     *  With gloves there is no long press of the map, so the camera centre is the point the
+     *  rider can add. */
+    onAddCentre: () -> Unit,
+    /** `✥`: the **paneo** switch of modo mapa (▲▼◀▶ move the camera a quarter of the screen).
+     *  One state with the Kove panel, so the switch is the same on the two screens. */
+    onPanMode: (Boolean) -> Unit,
     onStop: () -> Unit,
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
@@ -208,6 +215,9 @@ fun PhoneMapScreen(
     val noHighways by KoveState.avoidHighways.collectAsState()
     val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
+    // `✥` pan mode, shared with the Kove panel and the remote: the tile is a switch, so the
+    // rider reads on both screens whether ▲▼◀▶ are the zoom / the panels or the camera.
+    val panMode by KoveState.panMode.collectAsState()
     // The routes the SDK computed for the same destination, the state of the probe sweep,
     // and its own alternate-lines switch. The `✓` of the list is the route the chips are
     // on, so the key is built from the same values the chips show.
@@ -568,7 +578,7 @@ fun PhoneMapScreen(
             // The bars are budgeted at their real size on the bike phone (48 dp of status
             // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
             // panel bottom landed **on top** of the `N` tile.
-            val btnBlock = 44.dp * 6 + 8.dp * 5 + 120.dp + 96.dp
+            val btnBlock = 44.dp * 8 + 8.dp * 7 + 120.dp + 96.dp
             val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
             val panelH = (maxHeight - btnBlock - 64.dp - 8.dp).coerceAtLeast(96.dp)
             Box(
@@ -632,7 +642,11 @@ fun PhoneMapScreen(
         // **Seven** tiles while guiding: `📍` (the door of the guiding search block) is drawn
         // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
         // the tiles the column has in each mode, not a fixed six.
-        val tiles = if (navRunning) 7 else 6
+        // **Eight** tiles (nine while guiding): `＋` (add the map centre as a stop) and `✥` (pan
+        // mode) join the column, because the map is the one control of the bike screen with no
+        // door with gloves, and these two tiles are the door. The budget counts the tiles the
+        // column has in each mode, as the `📍` / `■` rule above does.
+        val tiles = if (navRunning) 9 else 8
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         Column(
             modifier = Modifier
@@ -663,12 +677,34 @@ fun PhoneMapScreen(
                 poisOpen,
                 { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
                 tile = tile,
+                desc = "Chips de paradas",
+            )
+            // `＋`: el centro de la cámara es la parada. La puerta es la misma en las dos
+            // pantallas (`MapCentre`), así que la fila del anillo dice lo mismo en el móvil y en
+            // la TFT, y la clave `＋` (plus de ancho completo) **no** es la del zoom `+`.
+            MapBtn(
+                RemoteUiKeys.TILE_ADD_STOP,
+                night,
+                false,
+                onAddCentre,
+                tile = tile,
+                desc = "Añadir el centro del mapa",
+            )
+            // `✥`: el paneo de modo mapa. Es un switch, como `🗺` y `📍`: el anillo lo pinta en
+            // azul cuando los cursores mueven la cámara.
+            MapBtn(
+                RemoteUiKeys.TILE_PAN,
+                night,
+                panMode,
+                { onPanMode(!panMode) },
+                tile = tile,
+                desc = "Paneo (▲▼◀▶ mueven la cámara)",
             )
             if (navRunning) {
                 // The stop lives here, not in the SDK footer: the rider reaches it in the
                 // same column as the zoom, and the SDK's footer stays free for its own
                 // ETA card.
-                MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile)
+                MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile, desc = "Parar la guía")
             }
         }
     }

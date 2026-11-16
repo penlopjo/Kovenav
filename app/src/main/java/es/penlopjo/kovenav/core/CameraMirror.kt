@@ -290,6 +290,28 @@ object CameraMirror {
             .onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
     }
 
+    /**
+     * The pan door of the phone map (`✥` mode, see [MapCentre]): the camera walks to [target]
+     * keeping its zoom, bearing and tilt, because a pan that zoomed would change the size of the
+     * next step. The move goes through the camera listeners, so the panel copies the framing as it
+     * copies a zoom.
+     */
+    fun phonePanTo(target: LatLng) {
+        val map = phoneMapRef ?: return
+        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        runCatching {
+            map.animateCamera(
+                CameraPosition.Builder()
+                    .target(target)
+                    .zoom(cp.zoom)
+                    .bearing(cp.bearing)
+                    .tilt(cp.tilt)
+                    .build()
+                    .let { CameraUpdateFactory.newCameraPosition(it) },
+            )
+        }.onFailure { e -> KoveLog.add("espejo", "paneo del móvil rechazado: ${e.message}") }
+    }
+
     /** The owner in words, the line the rider reads in the layers panel. */
     fun ownerLine(): String =
         if (owner.value == OWNER_PHONE) "la cámara la manda el móvil" else "la cámara la manda la TFT"

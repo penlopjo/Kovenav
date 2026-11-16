@@ -467,6 +467,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
+        /** `✥` pan mode of modo mapa: ▲▼◀▶ move the camera, `●` (and `＋`) add its centre. */
+        const val KEY_PAN = "pan_mode"
         /** The UI mirror: the planning UI painted on the Kove panel window. */
         const val KEY_TFT_UI = "tft_ui_mirror"
         /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray

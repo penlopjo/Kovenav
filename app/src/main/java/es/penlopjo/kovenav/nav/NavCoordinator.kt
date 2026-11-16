@@ -271,6 +271,20 @@ class NavCoordinator(private val app: Application) {
         avoidTolls = KoveState.avoidTolls.value,
     )
 
+    /**
+     * The SDK's own answer of this session: `NO_ROUTE_FOUND` on `TWO_WHEELER`. Outside the
+     * US the SDK has no two-wheeler routing, which is what a Kove rider gets in Spain, and
+     * the field log of the last ride shows the cost of not remembering it: the rider pressed
+     * `Moto` three times, three `NO_ROUTE_FOUND` of ≈1 s each, three recomputes as a car,
+     * and the `Calcular` sweep asked for two-wheeler routes that can never answer.
+     *
+     * Once the answer has been read, the mode is not asked again: the chip goes to car and
+     * the log says why, so the rider reads a route in the first second instead of a status
+     * that is not on the map. It is a session flag, not a setting: on the US ride of the
+     * same app it starts false, the moto mode is tried, and the chip stays on.
+     */
+    @Volatile private var twoWheelerDead = false
+
     /** The SDK waypoints of a destination list (one press = one stop, in order). */
     private fun waypointsOf(destinations: List<NavDestination>): List<Waypoint> =
         destinations.mapNotNull { d ->
@@ -375,7 +389,9 @@ class NavCoordinator(private val app: Application) {
         // The waypoints of the card become the trip the list belongs to, so pressing a row
         // re-computes exactly these stops.
         lastWaypoints = wps
-        val cands = RouteVariants.candidates(currentFlags())
+        // A two-wheeler probe in Spain asks for a route the SDK can never give, so once
+        // the zone is known the sweep spends its 4 computations on routes that exist.
+        val cands = RouteVariants.candidates(currentFlags(), allowTwoWheeler = !twoWheelerDead)
         KoveState.variantsBusy.value = true
         KoveState.routeVariants.value = emptyList()
         KoveLog.add("ruta", "se piden ${cands.size} rutas al mismo destino")
@@ -475,6 +491,20 @@ class NavCoordinator(private val app: Application) {
         flags: RoutingFlags,
         allowFallback: Boolean,
     ) {
+        if (flags.twoWheeler && twoWheelerDead) {
+            // The mode is known dead in this zone: the rider pressing `Moto` a second time
+            // is not sent through a `NO_ROUTE_FOUND` that will never give a route. The car
+            // route is asked directly, the chip moves to what can be ridden, and the log
+            // names the reason.
+            KoveLog.add(
+                "nav",
+                "el modo moto no da ruta en esta zona (el SDK sólo lo soporta en EE. UU.), " +
+                    "ya lo sabemos: se pide coche directo",
+            )
+            KoveState.motoRouting.value = false
+            computeRoute(nav, waypoints, simulate, speedKmh, flags.copy(twoWheeler = false), allowFallback = false)
+            return
+        }
         val routingOptions = routingOptions(flags, KoveState.showAltRoutes.value)
         KoveLog.add(
             "nav",
@@ -510,6 +540,7 @@ class NavCoordinator(private val app: Application) {
                 KoveState.navStatus.value = "Guiding · ${waypoints.size} stop(s)"
                 startTbtLoop()
             } else if (status == Navigator.RouteStatus.NO_ROUTE_FOUND && flags.twoWheeler && allowFallback) {
+                twoWheelerDead = true
                 KoveLog.add(
                     "nav",
                     "el modo moto no da ruta (el SDK sólo lo soporta en EE. UU.): se reintenta como coche",

@@ -72,6 +72,17 @@ object RemoteUiKeys {
     const val TILE_LAYERS = "🗺"
     const val TILE_POIS = "📍"
     const val TILE_STOP = "■"
+    /**
+     * `＋` in the tile column of the two screens: **añadir el centro del mapa como parada**
+     * (see [MapCentre]). The glyph is a **fullwidth** plus, so the key is *not*
+     * [TILE_ZOOM_IN] (`+`): the phone column rings `+` as zoom, and a ring that shared its key
+     * would zoom when the rider wanted a stop. The distinction is fixed in `RemoteUiRingTest`.
+     */
+    const val TILE_ADD_STOP = "＋"
+    /** `✥` in the tile column: the **paneo** switch of modo mapa. With gloves there is no finger
+     *  to long-press the map, so ▲▼◀▶ move the camera a quarter of the visible screen and `＋`
+     *  (or `●` in pan mode) drops the centre as a stop. */
+    const val TILE_PAN = "✥"
 
     // ------------------------------------------- the layers switches (glyph = key, word = label)
     // The phone paints these four as 44 dp glyph tiles, the panel paints them as word chips

@@ -91,12 +91,14 @@ object RemoteControlManager {
     enum class Action(val label: String, val desc: String) {
         // ▲▼ mean two things, and the log line has to say both: in modo mapa they are the
         // zoom; in modo UI they are the ring (the rider reads this log in the field, and
-        // needs to know which mode answered).
-        UP_CLICK("▲ click", "zoom +1 / foco arriba (UI) · el long de ▲ es una ráfaga de estos"),
-        DOWN_CLICK("▼ click", "zoom -1 / foco abajo (UI)"),
-        LEFT_CLICK("◀ click", "capas 🗺 / foco a la izquierda"),
-        RIGHT_CLICK("▶ click", "chips de paradas 📍 / foco a la derecha"),
-        CENTER_CLICK("● click", "centrarse y silenciar voz / accionar el control focado"),
+        // needs to know which mode answered). In modo mapa with `✥` pan mode they are the
+        // **paneo** of the camera, which is the only way a rider with gloves can put the
+        // centre of the map on a point to add it (see [MapCentre]).
+        UP_CLICK("▲ click", "zoom +1 / paneo norte (✥) / foco arriba (UI) · el long de ▲ es una ráfaga de estos"),
+        DOWN_CLICK("▼ click", "zoom -1 / paneo sur (✥) / foco abajo (UI)"),
+        LEFT_CLICK("◀ click", "capas 🗺 / paneo oeste (✥) / foco a la izquierda"),
+        RIGHT_CLICK("▶ click", "chips de paradas 📍 / paneo este (✥) / foco a la derecha"),
+        CENTER_CLICK("● click", "centrarse y silenciar voz / añadir el centro del mapa (✥) / accionar el control focado"),
         CENTER_LONG("● long", "cambiar modo mapa ↔ UI"),
         POWER_LONG("long de ◀ o ▶", "guiar / parar la navegación"),
         ESCAPE("● doble", "pantalla atrás: un nivel de la pantalla en frente"),
@@ -142,6 +144,16 @@ object RemoteControlManager {
      * toast.
      */
     var toast: ((String) -> Unit)? = null
+
+    /**
+     * The `＋` door: **añadir el centro de la cámara como parada** (see [MapCentre]).
+     *
+     * Installed by `KoveNavApplication`, for the same reason as [toast]: this object is a
+     * singleton with no context, and `RouteOps.insertStopInRoute` needs the app context to save
+     * the route. The press arrives on the binder thread of the media session, so the door runs
+     * through [runOnMain].
+     */
+    var addCentre: (() -> Unit)? = null
 
     private val listeners = CopyOnWriteArraySet<(Action) -> Unit>()
     private val unmapped = mutableSetOf<Int>()
@@ -365,19 +377,41 @@ object RemoteControlManager {
      *  single rule, and the ENTER listener of the guidance mute is reused. */
     private fun apply(action: Action) {
         val ui = mode.value == Mode.UI
+        // `✥` pan mode (see [KoveState.panMode]): in modo mapa, the four direction keys move the
+        // camera a quarter of the visible screen, and `●` drops the centre as a stop. Without it,
+        // ▲▼ are the zoom, ◀▶ the two panels and `●` the recenter, as always.
+        val pan = !ui && KoveState.panMode.value
         when (action) {
             Action.POWER_LONG -> toggleNavigation()
             Action.CENTER_LONG -> switchMode()
-            Action.UP_CLICK -> if (ui) RemoteUiFocus.moveUp()
-                else HandlebarKeyManager.dispatch(HandlebarKey.UP)
-            Action.DOWN_CLICK -> if (ui) RemoteUiFocus.moveDown()
-                else HandlebarKeyManager.dispatch(HandlebarKey.DOWN)
-            Action.LEFT_CLICK -> if (ui) RemoteUiFocus.moveLeft()
-                else toggle(KoveState.layersOpen, "panel de capas")
-            Action.RIGHT_CLICK -> if (ui) RemoteUiFocus.moveRight()
-                else toggle(KoveState.poisOpen, "chips de paradas")
-            Action.CENTER_CLICK -> if (ui) RemoteUiFocus.activate()
-                else HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
+            Action.UP_CLICK -> when {
+                ui -> RemoteUiFocus.moveUp()
+                pan -> HandlebarKeyManager.dispatchPan(1, 0)
+                else -> HandlebarKeyManager.dispatch(HandlebarKey.UP)
+            }
+            Action.DOWN_CLICK -> when {
+                ui -> RemoteUiFocus.moveDown()
+                pan -> HandlebarKeyManager.dispatchPan(-1, 0)
+                else -> HandlebarKeyManager.dispatch(HandlebarKey.DOWN)
+            }
+            Action.LEFT_CLICK -> when {
+                ui -> RemoteUiFocus.moveLeft()
+                pan -> HandlebarKeyManager.dispatchPan(0, -1)
+                else -> toggle(KoveState.layersOpen, "panel de capas")
+            }
+            Action.RIGHT_CLICK -> when {
+                ui -> RemoteUiFocus.moveRight()
+                pan -> HandlebarKeyManager.dispatchPan(0, 1)
+                else -> toggle(KoveState.poisOpen, "chips de paradas")
+            }
+            Action.CENTER_CLICK -> when {
+                ui -> RemoteUiFocus.activate()
+                // In pan mode the centre key is the door of `＋`: the point the camera is on goes
+                // into the route. It writes Compose state and saves the route, so it runs on the
+                // main thread.
+                pan -> runOnMain { addCentre?.invoke() }
+                else -> HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
+            }
             // `● doble` is the arrow atrás of the screen in front, and the door belongs to the
             // screen (see [RemoteUiFocus.escape]): the menu knows its sub-screens, the map knows
             // the shared panels, the panel knows its own. The door writes Compose state and
@@ -386,9 +420,13 @@ object RemoteControlManager {
         }
     }
 
-    /** What the rider reads on the phone at the press of `● long` (see [switchMode]). */
+    /** What the rider reads on the phone at the press of `● long` (see [switchMode]). The line
+     *  says the mode the rider has **entered**, and in modo mapa it says whether `✥` pan mode is
+     *  on, because in that mode ▲▼◀▶ move the camera and `●` adds the centre. */
     private fun modeToast() = if (mode.value == Mode.UI)
         "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
+    else if (KoveState.panMode.value)
+        "Modo mapa con paneo ✥: ▲▼◀▶ mueven la cámara · ● añade el centro"
     else
         "Modo mapa: ▲▼ zoom · ◀▶ capas / paradas · ● centrar y voz"
 

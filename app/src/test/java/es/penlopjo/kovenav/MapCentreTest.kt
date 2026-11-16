@@ -1,0 +1,147 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.isManualPin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * P3 of `TODO-mando-ui.md`: the map as a control the rider can reach with gloves.
+ *
+ * The two doors of the tile column are `＋` (add the camera centre as a stop) and `✥` (pan mode:
+ * the direction keys of modo mapa move the camera a quarter of the visible screen). Both rules
+ * are pure math, so they are checked on the JVM:
+ *
+ * - `＋` is **not** the zoom key: the phone column rings `+` as zoom, and a ring that shared the
+ *   key would zoom when the rider wanted a stop. The fullwidth plus is a distinct string, and the
+ *   test fixes it.
+ * - the pan step is a **quarter of the screen in degrees**, so the same key moves ~150 m at the
+ *   riding zoom 16 and 8× that at zoom 11; ▲ is north, ▶ is east, and the longitude step keeps the
+ *   metres of the step as the rider goes north (`cos(lat)`), so the pan is not a diagonal squeeze.
+ *   The centre never wraps around the world.
+ * - the centre the remote adds is the **same synthetic pin** a long press drops (`coord:lat,lng`),
+ *   and it goes **into** the route at the km it projects to, not at the end, with the same rule
+ *   `StopInsertionTest` fixes for a search result.
+ *
+ * The physical side (the tile painted on the Kove panel, the pan landing on the real screen, the
+ * strip band the pan has to clear) is `[hardware]`: it is measured on the bike.
+ */
+class MapCentreTest {
+
+    private fun cam(lat: Double, lng: Double, zoom: Float) =
+        CamSnap(lat, lng, zoom, 0f, 45f, 0)
+
+    @Test
+    fun theAddCentreKeyIsNotTheZoomKey() {
+        // `＋` (fullwidth plus) and `+` are two strings, so the ring that adds a stop cannot
+        // press the zoom, and `tools/ring-keys.ps1` sees two tile keys.
+        assertEquals("+", RemoteUiKeys.TILE_ZOOM_IN)
+        assertEquals("−", RemoteUiKeys.TILE_ZOOM_OUT)
+        assertNotEquals(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ADD_STOP)
+        assertNotEquals(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ADD_STOP)
+        // `✥` is its own tile, and neither of the two is a glyph a row carries.
+        assertNotEquals(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_PAN)
+        assertNotEquals(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_PAN)
+        assertNotEquals(RemoteUiKeys.CHIPS_CLOSE, RemoteUiKeys.TILE_ADD_STOP)
+    }
+
+    @Test
+    fun aPanStepIsAQuarterOfTheVisibleScreen() {
+        // The screen is `360 / 2^zoom` degrees tall, so a quarter of it at zoom 16 is ~0.0014°:
+        // ~150 m. The rider walks the camera to a station with the ▲▼ auto-repeat (~6 presses/s).
+        val d16 = MapCentre.panDeg(16f)
+        assertEquals(0.00137f, d16, 0.0001f)
+        // Zoom 11 shows 32 times the ground, so the same press moves 32 times the distance.
+        val d11 = MapCentre.panDeg(11f)
+        assertEquals(d16 * 32f, d11, 0.001f)
+        // Half the screen is twice the step: the fraction is a parameter, not a constant.
+        assertEquals(d16 * 2f, MapCentre.panDeg(16f, 0.5f), 0.0001f)
+    }
+
+    @Test
+    fun theDirectionKeysMoveTheCameraNorthSouthEastWest() {
+        val c = cam(40.0, -3.0, 16f)
+        val d = MapCentre.panDeg(16f)
+        // ▲ (dRow = +1) moves the camera north: the centre goes up the map.
+        val north = MapCentre.panTarget(c, 1, 0)
+        assertEquals(40.0 + d, north.latitude, 0.0001)
+        assertEquals(-3.0, north.longitude, 0.0001)
+        // ▼ moves it south, ▶ east, ◀ west.
+        val south = MapCentre.panTarget(c, -1, 0)
+        assertEquals(40.0 - d, south.latitude, 0.0001)
+        val east = MapCentre.panTarget(c, 0, 1)
+        assertTrue(east.longitude > -3.0)
+        val west = MapCentre.panTarget(c, 0, -1)
+        assertTrue(west.longitude < -3.0)
+        // The longitude step keeps the **metres** of the step: a degree of longitude is shorter
+        // as the rider goes north, so the degrees of the step grow with cos(lat), and the pan
+        // stays a square on the ground, not a diagonal squeeze.
+        val eastAt60 = MapCentre.panTarget(cam(60.0, -3.0, 16f), 0, 1)
+        val step60 = eastAt60.longitude - (-3.0)
+        val step40 = east.longitude - (-3.0)
+        assertTrue(step60 > step40)
+        assertEquals(d / Math.cos(Math.toRadians(40.0)), step40, 0.0001)
+    }
+
+    @Test
+    fun aPanAtTheEdgeOfTheWorldDoesNotJumpToTheOtherSide() {
+        // The centre must stay in the world: a camera at 179,9° E that pans east lands west of
+        // the date line, and a map that jumps to −180° is a framing the rider cannot read.
+        val east = MapCentre.panTarget(cam(0.0, 179.99, 12f), 0, 1)
+        assertTrue(east.longitude < -179.0)
+        assertTrue(kotlin.math.abs(east.longitude - (-180.0)) < 0.05)
+        // The latitude stays inside the map's own limits, so a pan north of the pole does not
+        // invert the map.
+        val pole = MapCentre.panTarget(cam(84.9, 0.0, 8f), 1, 0)
+        assertTrue(pole.latitude <= 85.0)
+    }
+
+    @Test
+    fun theCentreGoesIntoTheRouteAtItsKilometre() {
+        // The corridor StopInsertionTest uses: four stops on 40º N, 1º of longitude apart
+        // (~85 km each). The rule of `＋` is the same as `＋` on a POI row: the stop is inserted
+        // at the km of the corridor it projects to, not at the end of the ride.
+        val pts = listOf(40.0 to -3.0, 40.0 to -2.0, 40.0 to -1.0, 40.0 to 0.0)
+        val route = listOf(
+            Prediction("a", "a", ""),
+            Prediction("b", "b", ""),
+            Prediction("c", "c", ""),
+            Prediction("d", "d", ""),
+        )
+
+        fun slotOf(lat: Double, lng: Double): Int {
+            val (kmAlong, _) = RoadPois.project(pts, lat, lng)
+            val cum = RoadPois.cumulative(pts)
+            return cum.indexOfFirst { it > kmAlong }.takeIf { it >= 0 } ?: pts.size
+        }
+
+        // The centre the rider panned to with ▶ (half a screen at zoom 8): ~0,9º of longitude
+        // east of stop 2, so ~163 km into the corridor, between stop 2 and stop 3: it is inserted
+        // **before** stop 3, and never at the end of the ride.
+        val panned = MapCentre.panTarget(cam(40.0, -2.0, 8f), 0, 1, fraction = 0.5f)
+        val p1 = MapCentre.pinOf(panned.latitude, panned.longitude)
+        assertTrue(p1.isManualPin())
+        val i1 = slotOf(panned.latitude, panned.longitude)
+        assertEquals(2, i1)
+        val next1 = RouteStore.insertUnique(route, p1, i1)
+        assertEquals(5, next1.size)
+        assertEquals(p1.placeId, next1[2].placeId)
+        assertEquals("d", next1.last().primary)
+
+        // A centre ~128 km into the corridor (between stop 2 and stop 3) lands before stop 3.
+        val mid = MapCentre.pinOf(40.0, -1.5)
+        assertTrue(mid.placeId.startsWith("coord:40.00000,-1.50000"))
+        val i2 = slotOf(40.0, -1.5)
+        assertEquals(2, i2)
+        val next2 = RouteStore.insertUnique(route, mid, i2)
+        assertEquals("coord:40.00000,-1.50000", next2[2].placeId)
+        assertEquals("d", next2.last().primary)
+    }
+}
