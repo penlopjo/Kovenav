@@ -175,13 +175,19 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
 
 ## P4 — Texto, voz y cobertura de pantallas `[hardware]`
 
-- [ ] Escribir es imposible, y la voz es sólo del móvil: `pill-voice` se registra en el móvil
-      y la TFT dibuja `🎤` sin anillo a propósito (`mirror/TftPanelOverlay.kt`), y
-      `TftUiOps` no tiene voz ni teclado. Con el móvil en el bolsillo el rider sólo tiene los
-      chips rápidos, y esos están recortados (P1).
+- [x] El campo de la pill es **puerta de teclado del móvil**: `pill-field` (`●` enfoca el
+      `BasicTextField` de la pill y el teclado del teléfono aparece), la misma familia que
+      `pill-voice`: la TFT dibuja la pill sin anillo en esos dos controles, porque el teclado de
+      la pantalla de la moto no existe (`TftUiOps` no tiene voz ni teclado). Con el móvil en el
+      bolsillo el rider sólo tiene los chips rápidos, y esos están recortados (P1).
 - [ ] Puerta de voz en la TFT: el servicio de mirroring arranca una actividad que corre el
      recognizador y escribe `KoveState.voiceSearch`; la pill de la TFT se pinta desde el Flow,
       así que el dictado se lee en la pantalla de la moto.
+- [x] Owner `main` (la raíz): `Conectar moto` / `Conectar WiFi de la moto` (`main-connect`, la
+      label es la palabra que el rider ve, así que el log nombra la puerta que abre) y
+      `Desconectar` (`main-mirror-stop`: es la misma puerta que `Parar` de la ventana TFT en
+      Conexión, escribe la misma bandera). Los seis `Tile` ya estaban anillados (clave = título),
+      y la tira de siguiente giro es texto, no control.
 - [x] Owner `main` (la pantalla de búsqueda): `ui/PhoneUi.kt` anilla entera «Buscar destino» —
       el campo (`search-field`: `●` lo enfoca y abre el teclado, la única puerta de escritura
       del menú), `Voz` (`pill-voice`), los chips rápidos (clave = etiqueta, puerta de scroll

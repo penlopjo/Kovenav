@@ -41,6 +41,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +117,12 @@ internal fun SearchPill(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("🔍", fontSize = 16.sp)
+            // El campo de la pill es la **puerta de teclado** del móvil: `●` lo enfoca y el
+            // teclado aparece, la misma familia que `pill-voice` (la pill se pinta en la TFT, y
+            // el teclado de la pantalla de la moto no existe, así que la puerta la abre sólo el
+            // teléfono y el panel la dibuja sin anillo). Sin foco, `●` en la pill abre los chips
+            // y la palabra dictada no se puede corregir.
+            val pillFocus = remember { FocusRequester() }
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
@@ -126,7 +134,11 @@ internal fun SearchPill(
                     color = if (night) OnSurfaceDark else OnSurfaceLight,
                 ),
                 cursorBrush = SolidColor(GoogleBlue),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .remoteUiTarget(RemoteUiKeys.PILL_FIELD, "Campo de la pill", { pillFocus.requestFocus() })
+                    .focusRequester(pillFocus)
+                    .remoteUiRing(RemoteUiKeys.PILL_FIELD, 8.dp),
                 decorationBox = { inner ->
                     if (query.isEmpty()) {
                         Text("Buscar lugar…", fontSize = 15.sp, color = SubtleLight)

@@ -105,7 +105,10 @@ foreach ($m in $rawPhone) { $rawKeys += "phone: $($m.Groups[1].Value) con litera
 foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal" }
 
 # Known phone-only keys: their door is an Activity, so the panel cannot draw them, and the
-# panel is documented to draw them un-rung.
+# panel is documented to draw them un-rung. Their doors are **activities** (`pill-voice` abre el
+# recognizador) y la **puerta de teclado** (`pill-field`: `●` enfoca el campo de la pill y el
+# teclado del teléfono aparece; la TFT no tiene teclado), así que ninguna de las dos tiene
+# paridad que mantener: el panel dibuja la pill sin anillo en esos dos controles.
 #
 # `PREFIX_PANEL` is the second known gap, and it is listed in `TODO-mando-ui.md` (P4): the panel
 # layers card draws no alternatives section, so the layers panel of the bike screen has no
@@ -116,7 +119,7 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 # `CHIP_RADAR_LIST` is not a gap: the panel draws the **same** key with the short `Radar` word,
 # and it reaches the key through `catKey` (the builder), so the constant appears only on the
 # phone, where the label is the long `Radar (lista)`.
-$phoneOnlyAllowed = @('PILL_VOICE', 'resCard', 'PREFIX_PANEL', 'CHIP_RADAR_LIST')
+$phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'PREFIX_PANEL', 'CHIP_RADAR_LIST')
 
 # The ids of the scrollable sections (`SECTION_*`) are part of the contract of the scroll door
 # too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The two

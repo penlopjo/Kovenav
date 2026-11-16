@@ -56,6 +56,11 @@ object RemoteUiKeys {
     /** The voice launcher: its door is an Activity, so the panel cannot run it and does not
      *  draw a ring on it. A known **phone-only** key (see `tools/ring-keys.ps1`). */
     const val PILL_VOICE = "pill-voice"
+    /** El campo de texto de la pill: **puerta de teclado** del móvil (enfoca y abre el teclado),
+     *  la misma familia que `pill-voice`: la pill se pinta en la TFT, y el teclado de la
+     *  pantalla de la moto no existe, así que la puerta la puede abrir `●` en el móvil y el
+     *  panel la dibuja sin anillo. */
+    const val PILL_FIELD = "pill-field"
     /** The `✕` at the end of the quick chips row: the door that closes the whole POI UI. */
     const val CHIPS_CLOSE = "✕"
 
@@ -161,6 +166,9 @@ object RemoteUiKeys {
      *  foco no se corrige lo que escribió el auto-relleno). */
     const val MAIN_MAC_FIELD = "main-mac-field"
     const val MAIN_SSID_FIELD = "main-ssid-field"
+    /** `Conectar moto` del tile de la raíz: une al hotspot `CQKY_…` y arranca el mirroring en
+     *  el orden que Android permite. */
+    const val MAIN_CONNECT = "main-connect"
     /** `Iniciar mirroring` / `Parar` de la ventana TFT. Son controles distintos de `■` (la
      *  guía), así que cada uno lleva su clave. */
     const val MAIN_MIRROR_START = "main-mirror-start"

@@ -285,36 +285,59 @@ fun PhoneUi(
                 // it, so the button first gets the rider into `CQKY_…` (Android only
                 // joins with a system dialog) and only mirrors once it is in.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = {
-                            // Persist the pair actually used, so the next press and
-                            // the auto-mirroring start from the same values.
-                            if (connectMac.isNotEmpty() && connectMac != mac) {
-                                mac = connectMac
-                                onUseBondedMac(connectMac)
-                            }
-                            if (connectSsid.isNotEmpty() && connectSsid != ssid) {
-                                ssid = connectSsid
-                                onUseNetwork(connectSsid)
-                            }
-                            onConnectBike(connectMac, connectSsid)
-                        },
-                        enabled = !running && (joinedBike != null || connectSsid.isNotEmpty()),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            when {
-                                running -> "Conectado"
-                                joinedBike == null -> "Conectar WiFi de la moto"
-                                else -> "Conectar moto"
-                            },
-                        )
+                    // El anillo llega hasta estos dos botones (P4 de `TODO-mando-ui.md`: eran la
+                    // raíz del menú sin anillo, y el rider con guantes no podía conectar la moto
+                    // desde la raíz). Se registran **sólo cuando están habilitados**, y la label
+                    // es la palabra que el rider ve, así que el log nombra la puerta que abre.
+                    val connectAction: () -> Unit = {
+                        // Persist the pair actually used, so the next press and
+                        // the auto-mirroring start from the same values.
+                        if (connectMac.isNotEmpty() && connectMac != mac) {
+                            mac = connectMac
+                            onUseBondedMac(connectMac)
+                        }
+                        if (connectSsid.isNotEmpty() && connectSsid != ssid) {
+                            ssid = connectSsid
+                            onUseNetwork(connectSsid)
+                        }
+                        onConnectBike(connectMac, connectSsid)
                     }
+                    val canConnect = !running && (joinedBike != null || connectSsid.isNotEmpty())
+                    val connectLabel = when {
+                        running -> "Conectado"
+                        joinedBike == null -> "Conectar WiFi de la moto"
+                        else -> "Conectar moto"
+                    }
+                    Button(
+                        onClick = connectAction,
+                        enabled = canConnect,
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (canConnect) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_CONNECT, connectLabel, connectAction)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_CONNECT, 8.dp)
+                                } else Modifier,
+                            ),
+                    ) {
+                        Text(connectLabel, maxLines = 1)
+                    }
+                    // `Desconectar` de la raíz es la misma puerta que `Parar` de la ventana TFT
+                    // en Conexión (escribe la misma bandera de mirroring), así que la misma clave.
                     OutlinedButton(
                         onClick = onStopMirror,
                         enabled = running,
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Desconectar") }
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (running) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_STOP, "Desconectar moto", onStopMirror)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, 8.dp)
+                                } else Modifier,
+                            ),
+                    ) { Text("Desconectar", maxLines = 1) }
                 }
                 // The pair used is shown, so a press that does nothing is diagnosable
                 // without opening the log: which half is missing and how to fix it.
