@@ -76,13 +76,13 @@ object MapCentre {
     )
 
     /**
-     * `＋` on the tile, `●` in pan mode: the centre of the camera goes **into** the route at the
+     * `●` in pan mode: the centre of the camera goes **into** the route at the
      * km it projects to, with the same rule as `＋` on a POI row (not appended at the end), and
      * the guided route is recomputed by [RouteOps.insertStopInRoute].
      *
      * [s] is the camera of the screen that pressed: the phone's own camera when the phone is
      * awake, the panel camera when the phone sleeps. With no camera snapshot the press answers
-     * in the log, because a `＋` that added nothing and stayed silent is the dead remote.
+     * in the log, because a press that added nothing and stayed silent is the dead remote.
      */
     fun addCentre(ctx: Context, s: CamSnap?, tag: String) {
         if (s == null) {
