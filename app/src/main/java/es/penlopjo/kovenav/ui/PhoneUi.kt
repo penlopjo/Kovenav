@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.ui
 
 import android.Manifest
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,13 +14,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
@@ -52,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
@@ -367,6 +375,11 @@ fun PhoneUi(
                 TopBar("Buscar destino", { screen = Screen.Main })
 
                 Section("Buscar lugar") {
+                    // The field is a **keyboard door**: `●` focuses it and the phone's keyboard
+                    // opens. Writing with gloves does not exist, so the door that matters is
+                    // the correction of the word the dictation left in the field, and without
+                    // focus the field cannot be corrected with the remote.
+                    val fieldFocus = remember { FocusRequester() }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -375,55 +388,125 @@ fun PhoneUi(
                             value = query,
                             onValueChange = { query = it },
                             label = { Text("Lugar (Places Autocomplete)") },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .remoteUiTarget(RemoteUiKeys.SEARCH_FIELD, "Campo de búsqueda", {
+                                    fieldFocus.requestFocus()
+                                })
+                                .focusRequester(fieldFocus)
+                                .remoteUiRing(RemoteUiKeys.SEARCH_FIELD, 8.dp),
                         )
-                        OutlinedButton(onClick = onVoiceSearch) { Text("Voz") }
+                        OutlinedButton(
+                            onClick = onVoiceSearch,
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoiceSearch)
+                                .remoteUiRing(RemoteUiKeys.PILL_VOICE, 8.dp),
+                        ) { Text("Voz") }
                     }
 
                     // The Google Maps quick row for a bike stop: one press writes the query
                     // and the debounced autocomplete fires, so the rider types nothing.
+                    // The row is **lazy**: it has 11 chips and the phone composes ~5, so the
+                    // chips outside the viewport are not in the ring until ◀▶ bring them in
+                    // (the scroll door, see `TODO-mando-ui.md` P1). The label **is** the key
+                    // (the shared quick-chip family), so the ring walks the chip being read.
+                    val chipsState = rememberLazyListState()
                     LazyRow(
+                        state = chipsState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
+                            .height(46.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_CHIPS,
+                                "chips de paradas",
+                                chipsState,
+                                vertical = false,
+                                rowsOf = {
+                                    RemoteUiKeys.rowsOfQuickChips(
+                                        PlacesSearch.QUICK_CHIPS.map { it.first },
+                                    )
+                                },
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
                             OutlinedButton(
                                 onClick = { query = label },
                                 shape = RoundedCornerShape(22.dp),
+                                modifier = Modifier
+                                    .remoteUiTarget(label, label, { query = label })
+                                    .remoteUiRing(label, 22.dp),
                             ) { Text(label, fontSize = 13.sp) }
                         }
                     }
+                    RemoteUiScrollHint(chipsState, night, "chips")
 
-                    predictions.forEach { p ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        p.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.weight(1f),
+                    // The results as a **lazy** list, not as the `forEach` this screen used:
+                    // inside the screen's `verticalScroll` every row is composed, so the ring
+                    // walked rows below the fold the rider cannot see, and `●` added a stop
+                    // nobody was looking at. Here the rows outside the card are not composed,
+                    // and the door of `SECTION_RESULTS` brings them in.
+                    //
+                    // `●` on a row is the press the row gets with a thumb: **añadir al track**,
+                    // the same press as its `Añadir`, so the row carries `res::<placeId>`.
+                    val resultsState = rememberLazyListState()
+                    LazyColumn(
+                        state = resultsState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_RESULTS,
+                                "resultados",
+                                resultsState,
+                                // One key per row: this screen draws no `🏁` and no `★`, so the
+                                // rows the door knows (`routeActive = false`, `starRung = false`)
+                                // are exactly the rows drawn.
+                                rowsOf = {
+                                    RemoteUiKeys.rowsOfResults(
+                                        predictions,
+                                        routeActive = false,
+                                        starRung = false,
                                     )
-                                    // Google Maps shows how far each result is.
-                                    val d = p.distanceLabel()
-                                    if (d.isNotEmpty()) {
-                                        Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(predictions) { p ->
+                            val rowKey = RemoteUiKeys.resRow(p.placeId)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .remoteUiTarget(rowKey, p.primary, { onAddToRoute(p) })
+                                    .remoteUiRing(rowKey, 14.dp)
+                                    .clickable { onAddToRoute(p) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            p.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        // Google Maps shows how far each result is.
+                                        val d = p.distanceLabel()
+                                        if (d.isNotEmpty()) {
+                                            Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        val c = p.categoryLabel()
+                                        if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                    val c = p.categoryLabel()
-                                    if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
-                                }
+                                OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                             }
-                            OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                         }
                     }
+                    RemoteUiScrollHint(resultsState, night, "resultados")
                     if (query.isNotBlank() && predictions.isEmpty()) {
                         Text("Sin coincidencias…", fontSize = 12.sp)
                     }
@@ -436,38 +519,106 @@ fun PhoneUi(
                     if (route.isEmpty()) {
                         Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = 12.sp)
                     }
-                    route.forEachIndexed { i, p ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${i + 1}. ${p.primary}",
-                                modifier = Modifier.weight(1f),
-                                fontSize = 13.sp,
-                            )
-                            OutlinedButton(onClick = { onMoveUp(p) }, enabled = i > 0) { Text("↑") }
-                            OutlinedButton(onClick = { onMoveDown(p) }, enabled = i < route.lastIndex) { Text("↓") }
-                            OutlinedButton(onClick = { onRemoveFromRoute(p) }) { Text("✕") }
+                    // The list is **lazy** for the same reason as the results: with the plain
+                    // `forEach` inside the screen's scroll, every waypoint was composed, so the
+                    // ring walked rows below the fold. The arrows register **only when they are
+                    // enabled** (the first row has no `↑`, the last no `↓`): `rowsOfWaypoints`
+                    // describes the rows as they are drawn, and a ring on a disabled arrow
+                    // would press nothing, so the rider reads a ring that answers nothing.
+                    val wayState = rememberLazyListState()
+                    LazyColumn(
+                        state = wayState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .remoteUiSection(
+                                RemoteUiKeys.SECTION_WAYPOINTS,
+                                "paradas del menú",
+                                wayState,
+                                rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(route) { i, p ->
+                            val upKey = RemoteUiKeys.wayUp(p.placeId)
+                            val downKey = RemoteUiKeys.wayDown(p.placeId)
+                            val delKey = RemoteUiKeys.wayDel(p.placeId)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${i + 1}. ${p.primary}",
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 13.sp,
+                                )
+                                OutlinedButton(
+                                    onClick = { onMoveUp(p) },
+                                    enabled = i > 0,
+                                    modifier = if (i > 0) {
+                                        Modifier
+                                            .remoteUiTarget(upKey, "Subir ${p.primary}", { onMoveUp(p) })
+                                            .remoteUiRing(upKey, 8.dp)
+                                    } else Modifier,
+                                ) { Text("↑") }
+                                OutlinedButton(
+                                    onClick = { onMoveDown(p) },
+                                    enabled = i < route.lastIndex,
+                                    modifier = if (i < route.lastIndex) {
+                                        Modifier
+                                            .remoteUiTarget(downKey, "Bajar ${p.primary}", { onMoveDown(p) })
+                                            .remoteUiRing(downKey, 8.dp)
+                                    } else Modifier,
+                                ) { Text("↓") }
+                                OutlinedButton(
+                                    onClick = { onRemoveFromRoute(p) },
+                                    modifier = Modifier
+                                        .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
+                                        .remoteUiRing(delKey, 8.dp),
+                                ) { Text("✕") }
+                            }
                         }
                     }
+                    RemoteUiScrollHint(wayState, night, "paradas")
                     Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
+                    // `Seguir ruta` is the same control as the card's, so it is the same key
+                    // (`card-start`): the ring the rider reads on the phone is the ring the
+                    // panel paints, and the label is the word of this screen.
+                    val canStart = route.isNotEmpty() && !navRunning
+                    val startAction: () -> Unit = {
+                        onStartNav(false, speed)
+                        // `Seguir ruta` es el final de la búsqueda: la ruta se pinta
+                        // sobre las carreteras en el mapa del SDK, así que la pantalla
+                        // entrega al rider al mapa (el mismo que abre el tile «Mapa»)
+                        // en cuanto arranca la guía, no en esta lista de resultados.
+                        onShowMap()
+                    }
                     Button(
-                        onClick = {
-                            onStartNav(false, speed)
-                            // `Seguir ruta` es el final de la búsqueda: la ruta se pinta
-                            // sobre las carreteras en el mapa del SDK, así que la pantalla
-                            // entrega al rider al mapa (el mismo que abre el tile «Mapa»)
-                            // en cuanto arranca la guía, no en esta lista de resultados.
-                            onShowMap()
-                        },
-                        enabled = route.isNotEmpty() && !navRunning,
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = startAction,
+                        enabled = canStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (canStart) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", startAction)
+                                        .remoteUiRing(RemoteUiKeys.CARD_START, 8.dp)
+                                } else Modifier,
+                            ),
                     ) { Text("Seguir ruta") }
+                    val canInvert = route.size > 1
                     OutlinedButton(
                         onClick = onInvertRoute,
-                        enabled = route.size > 1,
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = canInvert,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (canInvert) {
+                                    Modifier
+                                        .remoteUiTarget(RemoteUiKeys.MAIN_INVERT, "Invertir orden", onInvertRoute)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_INVERT, 8.dp)
+                                } else Modifier,
+                            ),
                     ) { Text("Invertir orden (invierte el rumbo de la lista)") }
                     if (navRunning) {
                         Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -793,7 +944,17 @@ private fun TopBar(title: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OutlinedButton(onClick = onBack) { Text("← Main") }
+        // The back arrow is a control of the ring, not just a touch target: with the phone in
+        // the pocket, the ring has to be able to walk out of a sub-screen (`P4` in
+        // `TODO-mando-ui.md`: the arrow was not in the ring, so the ring walked 5 tiles).
+        // `● doble` is the same level (see the escape door above), and the rider reads the
+        // arrow, so the arrow is what gets ringed.
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.MAIN_BACK, "Volver al menú", onBack)
+                .remoteUiRing(RemoteUiKeys.MAIN_BACK, 8.dp),
+        ) { Text("← Main") }
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
     HorizontalDivider()

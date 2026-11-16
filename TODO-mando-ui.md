@@ -182,9 +182,20 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
 - [ ] Puerta de voz en la TFT: el servicio de mirroring arranca una actividad que corre el
      recognizador y escribe `KoveState.voiceSearch`; la pill de la TFT se pinta desde el Flow,
       así que el dictado se lee en la pantalla de la moto.
-- [ ] Owner `main`: `ui/PhoneUi.kt:756` registra sólo `Tile`. Los `OutlinedButton`
-      (`PhoneUi.kt:481, 590, 598, …`), `Switch`, `PermRow`, el `← Main` de `TopBar` y los
-      botones de la pantalla de búsqueda no están en el anillo → el anillo anda por 5 tiles.
+- [x] Owner `main` (la pantalla de búsqueda): `ui/PhoneUi.kt` anilla entera «Buscar destino» —
+      el campo (`search-field`: `●` lo enfoca y abre el teclado, la única puerta de escritura
+      del menú), `Voz` (`pill-voice`), los chips rápidos (clave = etiqueta, puerta de scroll
+      `chips` con `rowsOfQuickChips`), cada fila de resultado (`res::<placeId>` = añadir, puerta
+      `results`), `▲`/`▼`/`✕` de las paradas (puerta `waypoints`, registradas **sólo** cuando
+      están habilitadas, porque `rowsOfWaypoints` describe las filas como se dibujan),
+      `Seguir ruta` (`card-start`), `Invertir orden` (`main-invert`) y el `← Main` de `TopBar`
+      (`main-back`, en todas las sub-pantallas). Las dos listas son `LazyColumn` con
+      `heightIn`: antes eran `forEach` dentro del `verticalScroll` de la pantalla, así que
+      **todas** las filas estaban compuestas y el anillo andaba por filas bajo el pliegue que
+      el rider no ve, y `●` añadía un stop que nadie estaba mirando.
+- [ ] Owner `main` (el resto): `Switch`, `PermRow`, `WifiRow`, `Chip` y los `OutlinedButton` de
+      Tracks / Conexión / Ajustes siguen fuera del anillo → el anillo anda por los 5 tiles, la
+      pantalla de búsqueda y el `← Main`.
 - [ ] Mientras guía: la tarjeta de ruta (`Seguir ruta`, `Vaciar`, ▲▼✕ de waypoints) está
       oculta en las dos pantallas, así que no se pueden editar paradas a mitad de viaje.
       Decidir: abrir la tarjeta guiando, o una sección "lista de paradas" en el anillo.

@@ -2,13 +2,19 @@
 #
 # The parity check of the QXS-001 focus ring keys (see core/RemoteUiKeys.kt).
 #
-# The ring is a KEY, and a key is a contract between two files that never compile against
-# each other: `ui/PhoneMapScreen.kt` registers and rings by it in Compose, and
-# `mirror/TftPanelOverlay.kt` registers and rings by it in the panel's view tree. When the
+# The ring is a KEY, and a key is a contract between two **sets** of files that never compile
+# against each other: the phone registers and rings in Compose (`ui/PhoneMapScreen.kt`,
+# `ui/PhoneMapControls.kt`, `ui/PhoneRouteCard.kt`, `ui/PhoneLayersPanel.kt`, split out of one
+# file when the screen passed 1000 lines), and the panel registers and rings in its view tree
+# (`mirror/TftPanelOverlay.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelRing.kt`). When the
 # panel rings a key the phone does not draw, the ring the rider reads on the bike screen is a
 # lie, and when the phone rings a key the panel labels differently (the `Seguir ruta` case:
 # key `card-start` on the phone, key `Seguir ruta` on the panel), the ring disappears from the
 # bike screen on the most important button of the card.
+#
+# Scanning **one** file of each side is the bug the file lists exist to kill: on a clean tree the
+# script reported `PILL` and `PILL_CLEAR` as keys the phone did not register, because the pill
+# lives in `PhoneMapControls.kt` and the panel's cards live in `TftPanelRender.kt`.
 #
 # The rule the script enforces:
 #
@@ -20,16 +26,17 @@
 #    explicit (the voice launcher and `★` need an Activity, so the panel cannot draw them; the
 #    section ids of a list the panel does not paginate are the same kind of known gap).
 #
-# Run it after touching any of the three files:
+# Run it after touching any of the phone ring files, any of the panel files, or `RemoteUiKeys`:
 #
 #   powershell -File tools/ring-keys.ps1
 #
 # Exit code 1 = drift. The JVM unit test (`app/src/test/.../RemoteUiRingTest.kt`) covers the
 # builders and the uniqueness of the constants; this script covers the call sites.
 #
-# `ui/PhoneUi.kt` is **not** checked: its keys are the titles of the main-screen tiles (owner
-# `main`), and the panel never draws the main screen, so there is no parity to keep. Its
-# coverage gap (only tiles are rung) lives in `TODO-mando-ui.md` (P4).
+# `ui/PhoneUi.kt` is **not** checked: its keys are the titles of the main-screen tiles and the
+# keys of the menu's search screen (owner `main`, see `RemoteUiKeys`), and the panel never draws
+# the main screen, so there is no parity to keep. Its coverage gap (the switches, permissions and
+# permission rows of Tracks / Conexión / Ajustes) lives in `TODO-mando-ui.md` (P4).
 
 param(
     # The two source files, overridable so the check can be run against a mutated copy (the
@@ -41,10 +48,30 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
 $keysFile = Join-Path $root "app/src/main/java/es/penlopjo/kovenav/core/RemoteUiKeys.kt"
-$phoneFile = if ($PhoneFile) { $PhoneFile } else { Join-Path $root "app/src/main/java/es/penlopjo/kovenav/ui/PhoneMapScreen.kt" }
-$panelFile = if ($PanelFile) { $PanelFile } else { Join-Path $root "app/src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt" }
+# The phone screen is **not one file**: it was split (`PhoneMapScreen` + `PhoneMapControls` +
+# `PhoneRouteCard` + `PhoneLayersPanel`), and the pill lives in `PhoneMapControls`, so scanning
+# only `PhoneMapScreen` reported drift on a clean tree (`PILL`, `PILL_CLEAR` as keys the phone
+# registers and the script never looked at). The phone side is the whole ring package, and
+# `ui/PhoneUi.kt` stays out for the rule written in the header of this script.
+$uiDir = "app/src/main/java/es/penlopjo/kovenav/ui"
+$phoneFiles = if ($PhoneFile) {
+    @($PhoneFile)
+} else {
+    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt') |
+        ForEach-Object { Join-Path $root "$uiDir\$_" }
+}
+# The panel is **not one file** either (`TftPanelOverlay` = the window and the tile column,
+# `TftPanelRender` = the cards, chips and rows), and the cards live in `TftPanelRender`, so
+# scanning only the overlay reported drift on a clean tree (`PILL`, `PILL_CLEAR`).
+$mirrorDir = "app/src/main/java/es/penlopjo/kovenav/mirror"
+$panelFiles = if ($PanelFile) {
+    @($PanelFile)
+} else {
+    @('TftPanelOverlay.kt', 'TftPanelRender.kt', 'TftPanelRing.kt') |
+        ForEach-Object { Join-Path $root "$mirrorDir\$_" }
+}
 
-foreach ($f in @($keysFile, $phoneFile, $panelFile)) {
+foreach ($f in ($phoneFiles + $panelFiles + @($keysFile))) {
     if (-not (Test-Path $f)) { Write-Host "no existe $f"; exit 2 }
 }
 
@@ -57,8 +84,8 @@ function KeysOf($text) {
     return $set
 }
 
-$phoneText = Get-Content -Raw $phoneFile
-$panelText = Get-Content -Raw $panelFile
+$phoneText = ($phoneFiles | ForEach-Object { Get-Content -Raw $_ }) -join "`n"
+$panelText = ($panelFiles | ForEach-Object { Get-Content -Raw $_ }) -join "`n"
 $phone = KeysOf $phoneText
 $panel = KeysOf $panelText
 

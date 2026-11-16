@@ -643,6 +643,13 @@ class RemoteUiRingTest {
             RemoteUiKeys.rowsOfChips(listOf("Gasolinera", "Taller")),
         )
         assertEquals(listOf(listOf("✕")), RemoteUiKeys.rowsOfChips(emptyList()))
+        // The menu's «Buscar destino» draws the same shared chips and **no** `✕`: its door of
+        // closing is the `← Main` arrow, so the rows the door knows are the chips drawn.
+        assertEquals(
+            listOf(listOf("Gasolinera"), listOf("Taller")),
+            RemoteUiKeys.rowsOfQuickChips(listOf("Gasolinera", "Taller")),
+        )
+        assertEquals(emptyList<List<String>>(), RemoteUiKeys.rowsOfQuickChips(emptyList()))
         assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
         assertEquals(
             listOf(listOf("card/var::true/false/false")),

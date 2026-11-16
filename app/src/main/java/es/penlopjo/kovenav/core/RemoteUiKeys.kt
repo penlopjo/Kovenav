@@ -120,6 +120,21 @@ object RemoteUiKeys {
     /** `Actualizar censo`: the Overpass refresh, in the layers panel. */
     const val CENSUS = "panel/census"
 
+    // ------------------------------------------------------ el menú del móvil (owner `main`)
+    // `main` es el menú, y el panel nunca lo dibuja, así que estas claves no tienen paridad
+    // que mantener (`tools/ring-keys.ps1` no comprueba `ui/PhoneUi.kt`). Viven aquí por la
+    // misma razón que el resto: una clave escrita en el layout es una clave que nadie puede
+    // buscar, y la pantalla de búsqueda del menú ya anilla controles.
+    /** `← Main`: la flecha atrás de las sub-pantallas del menú. Es el control que el rider
+     *  ve; `● doble` es la puerta de escape, y las dos hacen el mismo nivel. */
+    const val MAIN_BACK = "main-back"
+    /** El campo de «Buscar destino»: una **puerta de teclado**. `●` lo enfoca y el teclado
+     *  del teléfono aparece, porque escribir con guantes no existe, y sin foco el campo no
+     *  admite la corrección de la palabra que llegó del dictado. */
+    const val SEARCH_FIELD = "search-field"
+    /** `Invertir orden` de la lista de paradas del menú. */
+    const val MAIN_INVERT = "main-invert"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
      *  its km (guiding), which is the press the row gets with a thumb. */
@@ -168,6 +183,10 @@ object RemoteUiKeys {
 
     /** The quick chips of `📍`, with the `✕` that closes the POI UI at the end. */
     fun rowsOfChips(labels: List<String>) = labels.map { listOf(it) } + listOf(listOf(CHIPS_CLOSE))
+
+    /** Los chips rápidos de «Buscar destino» del menú: la misma lista compartida, y **sin**
+     *  el `✕` de cerrar, que el menú no dibuja (su puerta de cerrar es `← Main`). */
+    fun rowsOfQuickChips(labels: List<String>) = labels.map { listOf(it) }
 
     /** The key of a POI category chip: the phone shows `Radar (lista)`, the panel `Radar` (the
      *  rows drop the chips that do not fit), and both words carry one key. */
