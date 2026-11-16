@@ -728,12 +728,26 @@ fun PhoneUi(
                 }
 
                 Section("Registro") {
+                    // Same overflow as the route card: `Compartir log` + `Ver todo` +
+                    // `Vaciar pantalla` eat ≈350 dp of the ≈304 dp the card leaves, so the
+                    // last button was measured with 0 px and wrapped one word per line
+                    // (a tall vertical column). Two rows with `weight(1f)`: each button
+                    // gets half the free width, so the words stay on one line.
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onShareLog) { Text("Compartir log") }
-                        OutlinedButton(onClick = { showAll = !showAll }) {
-                            Text(if (showAll) "Ver menos" else "Ver todo")
+                        Button(onShareLog, modifier = Modifier.weight(1f)) {
+                            Text("Compartir log", maxLines = 1)
                         }
-                        OutlinedButton(onClearLog) { Text("Vaciar pantalla") }
+                        OutlinedButton(
+                            onClick = { showAll = !showAll },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(if (showAll) "Ver menos" else "Ver todo", maxLines = 1)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClearLog, modifier = Modifier.weight(1f)) {
+                            Text("Vaciar pantalla", maxLines = 1)
+                        }
                     }
                     Text(
                         "Fichero en el teléfono: ${KoveLog.filePath()}\n" +
