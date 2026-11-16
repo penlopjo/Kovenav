@@ -143,7 +143,22 @@ internal fun RouteCard(
             // waypoint list below it were measured with 0 height, so the destination the
             // rider had just picked was never drawn. The POI chips row is already a
             // LazyRow; this row scrolls like that one.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            //
+            // It is a **section** (`route-chips`), not a bare LazyRow: the four chips are wider
+            // than the card, so the lazy row composes chips in the buffer outside the row, and
+            // those chips had bounds outside the card the rider is looking at → they entered the
+            // ring, and `●` pressed a knob that is not drawn (P2 de `TODO-mando-ui.md`). La
+            // sección publica su rect visible, el chip cortado por él no entra en el anillo, y ▶
+            // en el último chip que cabe desplaza la fila y el anillo cae sobre el chip que llega
+            // (las filas son las mismas que la TFT dibuja en su `chipFlow`).
+            val routeChipsState = rememberLazyListState()
+            RemoteUiLazyRow(
+                RemoteUiKeys.SECTION_ROUTE_CHIPS,
+                "chips de la ruta",
+                routeChipsState,
+                rowsOf = { RemoteUiKeys.rowsOfRouteChips() },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 item { MapChip(RemoteUiKeys.CHIP_MOTO, moto, night, onClick = onMoto) }
                 item { MapChip(RemoteUiKeys.CHIP_NO_HIGHWAYS, noHighways, night, onClick = onNoHighways) }
                 item { MapChip(RemoteUiKeys.CHIP_NO_TOLL, noTolls, night, onClick = onNoTolls) }
@@ -154,6 +169,9 @@ internal fun RouteCard(
                 // (`Calcular`, below the stop list) are computed by the app.
                 item { MapChip("Alternativas", showAlt, night, id = RemoteUiKeys.CARD_ALT_KNOB, onClick = onShowAlt) }
             }
+            // The row does not fit in the card, so the rider reads that it continues and that ◀▶
+            // bring the chip that is out of the window (see `RemoteUiScrollHint`).
+            RemoteUiScrollHint(routeChipsState, night, "chips de ruta")
             // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
             // ≈180 dp card, so the header line had ≈10 dp left, wrapped into a narrow
             // column and was clipped out of the tree (the rider saw the card without its

@@ -234,6 +234,20 @@ import kotlinx.coroutines.launch
             ),
             availW - skin.dp(24),
         )
+        // La misma sección que la tarjeta del móvil (`route-chips`): en la TFT los cuatro chips
+        // caben en las dos filas de `chipFlow`, así que la ventana de página es una sola página y
+        // `sectionViewport` no registra nada (el log dice entonces la verdad: no hay nada más en
+        // esa dirección). El rect de `chipBox` entra en la lista de secciones sólo cuando hay más
+        // chips que filas, y los chips que `chipFlow` no dibuja no están en el anillo (P2).
+        ring.sectionViewport(
+            RemoteUiKeys.SECTION_ROUTE_CHIPS,
+            "chips de la ruta",
+            chipBox,
+            4,
+            4,
+            vertical = false,
+            rowsOf = { RemoteUiKeys.rowsOfRouteChips() },
+        )
 
         // The header names the destination, so the rider reads where the route ends
         // without counting rows.

@@ -102,6 +102,12 @@ Móvil (viewport que recorta y no compone) — los 7 sitios, con las secciones (
 - [~] POIs del camino (`SECTION_POIS`, `rowsOfPois`). commit: "P1 la puerta de scroll"
 - [~] categorías de paradas `LazyRow` (`SECTION_POI_CATS`, `rowsOfCats`): la fila de 7 chips
       también estaba fuera del anillo. commit: "P1 la puerta de scroll"
+- [~] cabecera de la tarjeta de ruta (`SECTION_ROUTE_CHIPS`, `rowsOfRouteChips`): los cuatro chips
+      (`Moto`, `Sin autovías`, `Sin peajes`, `Alternativas`) no caben en los ≈180 dp de la tarjeta, y
+      la raíz del menú (`SECTION_MENU`) es el octavo sitio: el `verticalScroll` de la raíz compone
+      todas sus filas. La puerta se hizo con la regla de P2 (el rect medido), no con la lista de
+      arriba, así que se registra en la misma comprobación de `tools/ring-keys.ps1`.
+      Commit: `P2 la raíz del menú y la cabecera de la ruta publican su rect medido`
 - [~] radares (`SECTION_RADARS`): el viewport del móvil está registrado y el hint se pinta, pero
       las filas no llevan clave, así que el anillo nunca está dentro y la ventana no se mueve
       (el hueco está listado abajo y en la allowlist). commit: "P1 la puerta de scroll"
@@ -133,7 +139,7 @@ Dos huecos medidos, y la comprobación de claves los lista como gaps conocidos
       `SECTION_LAYERS` está en la allowlist. Si la TFT pinta la tarjeta más larga, la entrada
       se borra.
 
-Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests en verde):
+Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests del anillo, y 89 tests de la suite en verde con `gradlew.bat test`):
 - [x] Scroll al borde de fila y de columna, el anillo que se queda en su clave cuando la lista
       no tiene más páginas, y el log honesto (`no hay nada más en esa dirección`). commit: "P1 la puerta de scroll"
 - [x] El anillo cae en la fila que llega debajo (`theRingLandsOnTheRowThatArrivesUnderIt`), y
@@ -176,9 +182,49 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
       clip padre publica el rect vacío, que corta todas sus filas.
       mando: panel de capas, lista WiFi, lista de paradas
       TFT: panel de capas, paradas de la ruta, fila que asoma bajo el salpicadero
+- [~] **La sección de `ScrollState` no medía su rect** (móvil): las dos lazy sí medían el suyo
+      (`onGloballyPositioned`), y `RemoteUiScrollColumn` no: `bounds` se quedaba en `Rect.Zero`, la
+      tarjeta de capas no publicaba ventana y los chips del `heightIn` seguían registrados, así que
+      la regla de la entrada anterior estaba escrita y el agujero seguía abierto. Se mide el
+      contenedor de `verticalScroll` (la ventana que el contenido recorre), y ese rect es el que
+      corta. mando: `🗺` con un panel más largo que el hueco, `●` en un chip de dentro de la tarjeta
+      y `▶` al final de la fila `Mapa/Relieve/Foto`: `●` ha de nombrar un chip que se ve, y la línea
+      del scroll ha de decir `recorrido X de Y`.
+- [~] **La raíz del menú del móvil es una sección** (`SECTION_MENU`): un `verticalScroll` compone
+      **todas** sus filas, así que los seis `Tile`, `Conectar moto`, `Ver mapa en el teléfono`,
+      `Exportar GPX`, `Aceptar términos`, las filas de permisos y el registro debajo del pliegue
+      tenían bounds y entraban en el anillo: `●` pulsaba un tile que el jinete no veía y ▲▼ medían un
+      salto a un punto fuera de la pantalla. La raíz publica su ventana, y ▲▼ en el borde desplazan el
+      menú una fila de botones (el paso de 44 dp, el mismo ritmo que la tarjeta de capas). La TFT nunca
+      pinta el menú, así que es una puerta sólo del móvil (no hay paridad que mantener).
+      mando: con el mando emparejado y mirando la pantalla del móvil, el anillo no ha de caer en un
+      tile que no se ve, y ▼ en el borde ha de traer la fila siguiente.
+- [~] **La cabecera de la tarjeta de ruta es una sección** (`SECTION_ROUTE_CHIPS`): los cuatro chips
+      (`Moto`, `Sin autovías`, `Sin peajes`, `Alternativas`) necesitan ≈260 dp en los ≈180 dp de
+      contenido de la tarjeta, así que el `LazyRow` compone en su buffer chips que no dibuja, y esos
+      chips estaban en el anillo. La sección publica su rect, `RemoteUiKeys.rowsOfRouteChips` escribe
+      las filas que pintan las dos pantallas, ▶ al final de la fila que cabe desplaza la fila y el
+      anillo cae sobre el chip que llega, y la línea `traen las filas de chips de ruta` se lee en el
+      móvil. La TFT pinta los cuatro en las dos filas de su `chipFlow`, así que su ventana es una sola
+      página (su log dice `no hay nada más en esa dirección`), y los chips que `chipFlow` no pinta no
+      entran en el anillo.
+      mando: tarjeta con las cuatro opciones, anillo en `Moto`, ▶ hasta el final de la fila.
+      TFT: los cuatro chips anillados en la tarjeta de la moto.
+- [x] **Las dos secciones nuevas, cerradas en JVM**: la ventana de la raíz corta los controles debajo
+      del pliegue (el anillo no cae en un tile que no se ve, ▼ en el borde desplaza el menú y el log
+      nombra la sección: `modo UI: menú del móvil se desplaza abajo`), y la fila de chips de la
+      tarjeta corta el chip de su buffer, desplaza la fila con ▶ y el anillo cae sobre el chip que
+      llega; `rowsOfRouteChips` fija las filas de las dos pantallas, y `tools/ring-keys.ps1` ve la
+      sección registrada en el móvil y en la TFT (63 claves del móvil, 57 de la TFT).
+      Commit: `P2 la raíz del menú y la cabecera de la ruta publican su rect medido`.
 
-  Las tres quedan `[~]`: el código, `test` y `ring-keys.ps1` pasan, y la lectura en la Kove real es
-  la que las cierra (protocolo: `[hardware]`).
+  El código de P2 y sus tests JVM están en verde (`test` 89 tests, `ring-keys.ps1` OK). Las lecturas en
+  la Kove real son las que cierran las entradas `[~]` de esta sección (protocolo: `[hardware]`).
+
+  **todo** (2026-11-16, la lectura de campo se hizo con el mando emparejado al móvil, no a la moto):
+  la raíz del menú es una puerta sólo del móvil (la TFT nunca pinta el menú), y la cabecera de la
+  ruta sí se pinta en la tarjeta de la moto, donde los cuatro chips caben en las dos filas de su
+  `chipFlow`. Las dos entradas `[~]` de arriba se cierran mirando la pantalla de la moto.
 
 ## P3 — El mapa de la moto no es un control `[hardware]`
 

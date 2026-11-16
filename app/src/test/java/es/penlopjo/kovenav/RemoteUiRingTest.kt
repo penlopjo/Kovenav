@@ -544,6 +544,40 @@ class RemoteUiRingTest {
         assertEquals("way-del::C", focused())
     }
 
+    @Test
+    fun theRouteChipRowIsASectionAndLandsOnTheChipThatArrives() {
+        // La cabecera de la tarjeta de ruta: la tarjeta tiene ≈180 dp de contenido y los cuatro
+        // chips necesitan ≈260 dp, así que el `LazyRow` compone en su buffer chips que no dibuja.
+        // Es la segunda forma del agujero P2 (la primera es el `verticalScroll` de la tarjeta de
+        // capas): el chip del buffer tiene bounds, y un registro en esos bounds es un chip que `●`
+        // pulsa sin nada en pantalla. La sección `route-chips` publica su rect visible.
+        val row = RemoteUiFocus.UiRect(0f, 0f, 180f, 40f)
+        section(
+            "map", RemoteUiKeys.SECTION_ROUTE_CHIPS, "chips de la ruta", 0f, 0f, 180f, 40f,
+            pages = 2, vertical = false,
+            rows = RemoteUiKeys.rowsOfRouteChips(),
+        )
+        chipIn("map", RemoteUiKeys.CHIP_MOTO, 0f, 0f, 60f, 40f, row)
+        chipIn("map", RemoteUiKeys.CHIP_NO_HIGHWAYS, 68f, 0f, 156f, 40f, row)
+        // `Sin peajes` empieza más allá del borde de la fila: el buffer lo compone, la fila no lo
+        // dibuja, y su clave no entra en el anillo.
+        chipIn("map", RemoteUiKeys.CHIP_NO_TOLL, 184f, 0f, 260f, 40f, row)
+        assertEquals(RemoteUiKeys.CHIP_MOTO, focused())
+        RemoteUiFocus.moveRight()
+        assertEquals(RemoteUiKeys.CHIP_NO_HIGHWAYS, focused())
+        // ▶ en el último chip que cabe en la tarjeta: no hay chip compuesto a la derecha, así que
+        // la fila se desplaza y el anillo cae sobre el chip que llega a su posición.
+        RemoteUiFocus.moveRight()
+        assertEquals(listOf("route-chips pág1"), scrolls)
+        assertEquals(RemoteUiKeys.CHIP_NO_TOLL, focused())
+        assertTrue(KoveLog.dump().contains("modo UI: chips de la ruta se desplaza a la derecha (pág 2/2)"))
+        // La fila se ha desplazado: el chip que llega se compone dentro de la ventana, y `●` lo
+        // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en una fila horizontal).
+        chipIn("map", RemoteUiKeys.CHIP_NO_TOLL, 0f, 0f, 76f, 40f, row)
+        RemoteUiFocus.activate()
+        assertEquals(listOf("map::Sin peajes"), presses)
+    }
+
     // -------------------------------------------------------------- the visible rect
     //
     // P2 of `TODO-mando-ui.md`: two measured holes where a control was **composed** and never
@@ -668,6 +702,34 @@ class RemoteUiRingTest {
         assertEquals(RemoteUiKeys.LAYERS_TRAFFIC, focused())
         RemoteUiFocus.activate()
         assertEquals(listOf("tft::🚗"), presses)
+    }
+
+    @Test
+    fun theMenuRootScrollTakesTheControlsBelowTheFoldOutOfTheRing() {
+        // La raíz del menú es un `verticalScroll` y compone **todas** sus filas: los seis `Tile`,
+        // los botones de Conexión, las filas de permisos y el registro debajo del pliegue tenían
+        // bounds, y el anillo los registraba. La sección `menu` publica su ventana, y un control
+        // cortado por ella no entra en el anillo, igual que un chip de la tarjeta de capas.
+        // La raíz del menú vive en el owner `main` (el `RemoteUiScreen("main")` de MainActivity), así
+        // que el anillo camina sus bounds y `●` firea sus lambda sólo cuando el menú está en frente.
+        RemoteUiFocus.activeOwner.value = "main"
+        val window = RemoteUiFocus.UiRect(0f, 0f, 360f, 640f)
+        section("main", RemoteUiKeys.SECTION_MENU, "menú del móvil", 0f, 0f, 360f, 640f, pages = 3)
+        chipIn("main", RemoteUiKeys.MAIN_CONNECT, 12f, 20f, 348f, 68f, window)
+        // Media fila debajo del pliegue: se registra en la mitad que el rider ve.
+        chipIn("main", RemoteUiKeys.MAIN_SHOW_MAP, 12f, 600f, 348f, 648f, window)
+        // Entera debajo del pliegue: no entra.
+        chipIn("main", RemoteUiKeys.MAIN_INVERT, 12f, 700f, 348f, 748f, window)
+        assertEquals(RemoteUiKeys.MAIN_CONNECT, focused())
+        RemoteUiFocus.moveDown()
+        assertEquals(RemoteUiKeys.MAIN_SHOW_MAP, focused())
+        RemoteUiFocus.moveDown()
+        // No hay nada compuesto debajo: la raíz desplaza una fila de botones (el paso de 44 dp), y
+        // el log dice que la puerta la hizo la sección, no un salto a un punto fuera de la pantalla.
+        assertEquals(listOf("menu pág1"), scrolls)
+        assertTrue(KoveLog.dump().contains("modo UI: menú del móvil se desplaza abajo (pág 2/3)"))
+        RemoteUiFocus.activate()
+        assertEquals(listOf("main::main-show-map"), presses)
     }
 
     @Test
@@ -821,6 +883,13 @@ class RemoteUiRingTest {
         )
         assertEquals("perm::acc", RemoteUiKeys.perm("acc"))
         assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
+        // Los cuatro chips de la cabecera de la tarjeta: la misma fila en las dos pantallas, y la
+        // última es el knob `Alternativas` del SDK (su clave, no su label, que es la palabra que
+        // también lleva el chip de la sección de alternativas).
+        assertEquals(
+            listOf(listOf("Moto"), listOf("Sin autovías"), listOf("Sin peajes"), listOf("card/alt-knob")),
+            RemoteUiKeys.rowsOfRouteChips(),
+        )
         assertEquals(
             listOf(listOf("card/var::true/false/false")),
             RemoteUiKeys.rowsOfVariants(

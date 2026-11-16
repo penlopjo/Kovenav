@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,11 +262,25 @@ fun PhoneUi(
     // The insets padding goes **before** the scroll, so the viewport itself sits in
     // the safe area and the rows scroll under neither bar; the 16 dp margin is the
     // rider's margin, not the clearance of the bars.
-    Column(
+    //
+    // The root is a **scroll section** (`menu`), not a bare `verticalScroll`: a
+    // `verticalScroll` composes **every** child of the screen, so the six tiles of the main
+    // screen, the buttons of Conexión and the log lines below the fold had bounds, and the
+    // bounds below the fold were registered: `●` pressed a tile the rider could not see, and ▲▼
+    // measured a jump to a point off the screen (P2 de `TODO-mando-ui.md`, la misma regla que la
+    // tarjeta de capas: la sección publica su rect visible, y un control cortado por él no entra
+    // en el anillo). ▲▼ en el borde de la pantalla desplazan el menú una fila.
+    val menuScroll = rememberScrollState()
+    RemoteUiScrollColumn(
+        RemoteUiKeys.SECTION_MENU,
+        "menú del móvil",
+        menuScroll,
+        // One row of the rider's buttons: the step ▲▼ lands per press, the same step the layers
+        // panel uses, so the rhythm is the same on the two sections of the phone.
+        with(LocalDensity.current) { 44.dp.toPx().toInt() },
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

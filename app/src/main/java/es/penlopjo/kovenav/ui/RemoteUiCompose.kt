@@ -377,11 +377,18 @@ fun RemoteUiLazyRow(
     }
 }
 
-/** The same door for a section that scrolls in a `ScrollState` (the layers panel), with a step
- *  of [stepPx] pixels (one row of the panel). Its rows carry no keys, so `keyAt` answers `null`
- *  and the ring stays on its key. The clip is what closes the hole P2 measured: the panel is
- *  `heightIn(max = maxH)` + `verticalScroll`, so the chips below the card were composed, measured
- *  and **registered**, and the ring pressed them with no answer on screen. */
+/** The same door for a section that scrolls in a `ScrollState` (the layers panel, the root of the
+ *  menu), with a step of [stepPx] pixels (one row of the panel). Its rows carry no keys, so `keyAt`
+ *  answers `null` and the ring stays on its key. The clip is what closes the hole P2 measured: the
+ *  panel is `heightIn(max = maxH)` + `verticalScroll`, so the chips below the card were composed,
+ *  measured and **registered**, and the ring pressed them with no answer on screen.
+ *
+ * The rect is **measured** by `onGloballyPositioned` on the scroll container itself (the viewport
+ * the content scrolls inside, not the content), exactly as the two lazy sections measure theirs.
+ * Without this measurement `bounds` stays `Rect.Zero`, the section publishes no clip and registers
+ * no viewport, and `verticalScroll` keeps composing every child below the card into the ring — the
+ * chip below the fold is registered and `●` presses it with nothing on screen. That is P2, and it
+ * is the difference between a section that publishes its window and a `verticalScroll` with a name. */
 @Composable
 fun RemoteUiScrollColumn(
     key: String,
@@ -389,6 +396,7 @@ fun RemoteUiScrollColumn(
     state: ScrollState,
     stepPx: Int,
     modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(0.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -417,7 +425,15 @@ fun RemoteUiScrollColumn(
         keyAt = { _, _, _ -> null },
     )
     CompositionLocalProvider(LocalUiClip provides clip) {
-        Column(modifier = modifier.verticalScroll(state), content = content)
+        Column(
+            modifier = modifier
+                // The **viewport** of the scroll, measured on the container: `boundsInRoot` of the
+                // node that `verticalScroll` constrains is the window the content scrolls inside.
+                .onGloballyPositioned { coords -> bounds = coords.boundsInRoot() }
+                .verticalScroll(state),
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
     }
 }
 

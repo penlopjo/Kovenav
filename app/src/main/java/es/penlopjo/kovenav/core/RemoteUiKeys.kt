@@ -218,6 +218,17 @@ object RemoteUiKeys {
      *  las dibuja (el menú nunca se espeja), así que son puertas sólo del móvil. */
     const val SECTION_WIFI = "wifi"
     const val SECTION_BLE = "ble"
+    /** Los cuatro chips de la cabecera de la tarjeta de ruta. En la tarjeta (180 dp de contenido)
+     *  los cuatro chips necesitan ≈260 dp, así que el `LazyRow` compone en su buffer chips fuera
+     *  de la fila: la sección publica su rect visible y corta esos chips del anillo (P2 de
+     *  `TODO-mando-ui.md`), y ▶ en el último chip que cabe desplaza la fila. La TFT los dibuja
+     *  todos en las dos filas de su `chipFlow`, así que su ventana de página cabe entera. */
+    const val SECTION_ROUTE_CHIPS = "route-chips"
+    /** La raíz del menú del móvil: un `verticalScroll` compone **todas** las filas de la pantalla
+     *  (los seis `Tile`, los botones, las filas de permisos, el registro), así que la sección
+     *  publica el rect de la ventana y lo que está debajo del pliegue no entra en el anillo, igual
+     *  que el panel de capas. La TFT nunca dibuja el menú, así que es una puerta sólo del móvil. */
+    const val SECTION_MENU = "menu"
 
     // ------------------------------------------------------- the rows of a scrollable section
     //
@@ -290,6 +301,16 @@ object RemoteUiKeys {
 
     /** Las filas de la lista de enlaces Bluetooth: el `Usar` de cada dispositivo. */
     fun rowsOfBle(devices: List<BleBonds.BondedDevice>) = devices.map { listOf(bleUse(it.mac)) }
+
+    /** Las filas de la cabecera de la tarjeta de ruta, en el orden que las dos pantallas dibujan:
+     *  `Moto`, `Sin autovías`, `Sin peajes` y el `Alternativas` del SDK (la clave del knob, no su
+     *  label, que es la misma palabra que el chip de la sección de alternativas). */
+    fun rowsOfRouteChips() = listOf(
+        listOf(CHIP_MOTO),
+        listOf(CHIP_NO_HIGHWAYS),
+        listOf(CHIP_NO_TOLL),
+        listOf(CARD_ALT_KNOB),
+    )
 
     /** A POI row of the corridor: the `＋` that drops it at its km. */
     fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }
