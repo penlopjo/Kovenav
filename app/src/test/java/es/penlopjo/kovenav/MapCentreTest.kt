@@ -15,13 +15,14 @@ import org.junit.Test
 /**
  * P3 of `TODO-mando-ui.md`: the map as a control the rider can reach with gloves.
  *
- * The two doors of the tile column are `＋` (add the camera centre as a stop) and `✥` (pan mode:
- * the direction keys of modo mapa move the camera a quarter of the visible screen). Both rules
- * are pure math, so they are checked on the JVM:
+ * The door of the map with gloves is `✥` (pan mode: the direction keys of modo mapa move the
+ * camera a quarter of the visible screen) and `●` **in pan mode**, which drops the panned centre
+ * as a stop. There is **no tile for adding**: a second tile for the same press was one more
+ * button in a column that already had eight, and `●` in pan mode is the press of the tile the
+ * rider is looking at. Both rules are pure math, so they are checked on the JVM:
  *
- * - `＋` is **not** the zoom key: the phone column rings `+` as zoom, and a ring that shared the
- *   key would zoom when the rider wanted a stop. The fullwidth plus is a distinct string, and the
- *   test fixes it.
+ * - `✥` is **not** the zoom key, and the tile keys are all distinct strings: the phone column
+ *   rings `+` as zoom, and a key that shared it would zoom when the rider wanted to pan.
  * - the pan step is a **quarter of the screen in degrees**, so the same key moves ~150 m at the
  *   riding zoom 16 and 8× that at zoom 11; ▲ is north, ▶ is east, and the longitude step keeps the
  *   metres of the step as the rider goes north (`cos(lat)`), so the pan is not a diagonal squeeze.
@@ -39,17 +40,18 @@ class MapCentreTest {
         CamSnap(lat, lng, zoom, 0f, 45f, 0)
 
     @Test
-    fun theAddCentreKeyIsNotTheZoomKey() {
-        // `＋` (fullwidth plus) and `+` are two strings, so the ring that adds a stop cannot
-        // press the zoom, and `tools/ring-keys.ps1` sees two tile keys.
+    fun thePanTileIsNotTheZoomKey() {
+        // The tile keys are distinct strings: the phone column rings `+` as zoom, and a switch
+        // that shared the key would zoom when the rider wanted to pan. `tools/ring-keys.ps1` sees
+        // the tile keys of the two screens, and `✥` is the only tile of the pair now.
         assertEquals("+", RemoteUiKeys.TILE_ZOOM_IN)
         assertEquals("−", RemoteUiKeys.TILE_ZOOM_OUT)
-        assertNotEquals(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ADD_STOP)
-        assertNotEquals(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ADD_STOP)
-        // `✥` is its own tile, and neither of the two is a glyph a row carries.
+        assertNotEquals(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_PAN)
+        assertNotEquals(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_PAN)
         assertNotEquals(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_PAN)
         assertNotEquals(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_PAN)
-        assertNotEquals(RemoteUiKeys.CHIPS_CLOSE, RemoteUiKeys.TILE_ADD_STOP)
+        // Adding the centre has no key: the press is `●` on the `✥` tile (in pan mode), which is
+        // a media key in `RemoteControlManager`, not a ring key in `RemoteUiKeys`.
     }
 
     @Test
@@ -106,7 +108,7 @@ class MapCentreTest {
     @Test
     fun theCentreGoesIntoTheRouteAtItsKilometre() {
         // The corridor StopInsertionTest uses: four stops on 40º N, 1º of longitude apart
-        // (~85 km each). The rule of `＋` is the same as `＋` on a POI row: the stop is inserted
+        // (~85 km each). The rule of the centre is the same as `＋` on a POI row: the stop is inserted
         // at the km of the corridor it projects to, not at the end of the ride.
         val pts = listOf(40.0 to -3.0, 40.0 to -2.0, 40.0 to -1.0, 40.0 to 0.0)
         val route = listOf(

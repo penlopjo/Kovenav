@@ -35,7 +35,6 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
-import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarWatch
@@ -130,18 +129,6 @@ import kotlinx.coroutines.launch
             // a bug in the log, and this line says which way it was pushed.
             KoveLog.add("map", "zoom ${if (zoomIn) "más" else "menos"} desde ${"%.1f".format(m.cameraPosition.zoom)}")
         }.onFailure { e -> KoveLog.add("map", "zoom rechazado: ${e.message}") }
-    }
-
-    /**
-     * `＋` on the phone's tile column: the **centre of the phone camera** becomes a stop, with
-     * the same rule as `＋` on a corridor POI row (see [MapCentre]). The camera read is the
-     * phone's own, not the published mirror snapshot, so the tile adds the point the rider sees on
-     * the phone; with the phone asleep, the same tile on the panel adds the point of the panel
-     * camera, and the two doors write the same synthetic pin (`coord:lat,lng`).
-     */
-    internal fun MapPreviewActivity.addCentre() {
-        val m = mapRef ?: return
-        MapCentre.addCentre(this, CameraMirror.snapOf(m), "el móvil")
     }
 
     /**

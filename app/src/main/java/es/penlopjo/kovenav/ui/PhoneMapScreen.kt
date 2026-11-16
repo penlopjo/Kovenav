@@ -180,10 +180,6 @@ fun PhoneMapScreen(
     onCenter: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
-    /** `＋` in the tile column: **añadir el centro del mapa como parada** (see [MapCentre]).
-     *  With gloves there is no long press of the map, so the camera centre is the point the
-     *  rider can add. */
-    onAddCentre: () -> Unit,
     /** `✥`: the **paneo** switch of modo mapa (▲▼◀▶ move the camera a quarter of the screen).
      *  One state with the Kove panel, so the switch is the same on the two screens. */
     onPanMode: (Boolean) -> Unit,
@@ -578,7 +574,7 @@ fun PhoneMapScreen(
             // The bars are budgeted at their real size on the bike phone (48 dp of status
             // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
             // panel bottom landed **on top** of the `N` tile.
-            val btnBlock = 44.dp * 8 + 8.dp * 7 + 120.dp + 96.dp
+            val btnBlock = 44.dp * 7 + 8.dp * 6 + 120.dp + 96.dp
             val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
             val panelH = (maxHeight - btnBlock - 64.dp - 8.dp).coerceAtLeast(96.dp)
             Box(
@@ -644,11 +640,12 @@ fun PhoneMapScreen(
         // **Seven** tiles while guiding: `📍` (the door of the guiding search block) is drawn
         // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
         // the tiles the column has in each mode, not a fixed six.
-        // **Eight** tiles (nine while guiding): `＋` (add the map centre as a stop) and `✥` (pan
-        // mode) join the column, because the map is the one control of the bike screen with no
-        // door with gloves, and these two tiles are the door. The budget counts the tiles the
-        // column has in each mode, as the `📍` / `■` rule above does.
-        val tiles = if (navRunning) 9 else 8
+        // **Eight** tiles (nine while guiding), **seven** (eight) after `＋` went out of the
+        // column: `✥` (pan mode) is the door of the map with gloves, and `●` **in pan mode** is
+        // the press that drops the panned centre as a stop (`RemoteControlManager` → `MapCentre`),
+        // so the centre has a door and does not need a tile of its own. The budget counts the
+        // tiles the column has in each mode, as the `📍` / `■` rule above does.
+        val tiles = if (navRunning) 8 else 7
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         Column(
             modifier = Modifier
@@ -684,19 +681,9 @@ fun PhoneMapScreen(
                 tile = tile,
                 desc = "Chips de paradas",
             )
-            // `＋`: el centro de la cámara es la parada. La puerta es la misma en las dos
-            // pantallas (`MapCentre`), así que la fila del anillo dice lo mismo en el móvil y en
-            // la TFT, y la clave `＋` (plus de ancho completo) **no** es la del zoom `+`.
-            MapBtn(
-                RemoteUiKeys.TILE_ADD_STOP,
-                night,
-                false,
-                onAddCentre,
-                tile = tile,
-                desc = "Añadir el centro del mapa",
-            )
             // `✥`: el paneo de modo mapa. Es un switch, como `🗺` y `📍`: el anillo lo pinta en
-            // azul cuando los cursores mueven la cámara.
+            // azul cuando los cursores mueven la cámara. `●` en paneo es la puerta que suelta el
+            // centro como parada (`MapCentre`), así que el centro no necesita tile propio.
             MapBtn(
                 RemoteUiKeys.TILE_PAN,
                 night,

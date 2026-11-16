@@ -255,34 +255,35 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
 
 - [~] **El código de P3 está comprometido; falta la lectura en la Kove**.
       commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
-      `core/MapCentre.kt` y `app/src/test/.../MapCentreTest.kt` (nuevas), las dos claves `＋` / `✥` en
+      y, tras sacar el tile de añadir: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
+      `core/MapCentre.kt` y `app/src/test/.../MapCentreTest.kt` (nuevas), la clave `✥` en
       `RemoteUiKeys`, `KoveState.panMode`, `RemoteControlManager` (el modo paneo, y `●` en paneo =
       añadir el centro), `HandlebarKeyManager` (▲▼◀▶ mueven la cámara, el log nombra el paso),
-      `CameraMirror.pan`, `TftUiOps.addCentre` / `TftUiOps.pan`, los dos tiles en `PhoneMapScreen` y en
-      `renderTiles` de la TFT. `test` en verde y `ring-keys.ps1` en verde (63 claves del móvil, 57 de
-      la TFT).
-      Falta: la lectura en la Kove real (el tile pintado en la columna de la moto, el paso de ~150 m
-      cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el paneo ha de dejar fuera:
-      el centro paneado bajo el salpicadero no se ve).
+      `CameraMirror.pan`, `TftUiOps.pan`, el tile `✥` en `PhoneMapScreen` y en `renderTiles` de la TFT.
+      `test` en verde y `ring-keys.ps1` en verde (62 claves del móvil, 56 de la TFT).
+      Falta: la lectura en la Kove real (el tile `✥` pintado en la columna de la moto, el paso de
+      ~150 m cayendo en la pantalla de 600 px de la Kove, y la franja de HUD que el paneo ha de
+      dejar fuera: el centro paneado bajo el salpicadero no se ve).
 - [ ] Añadir un punto en el mapa es **sólo long-press táctil**
       (`MapPreviewActivity.kt:863`), no hay `setOnMapClickListener`: con guantes no hay
-      puerta. La puerta nueva es `＋` / `●` en paneo, y la long-press sigue siendo sólo táctil.
-- [~] Tile `＋` **"añadir el centro del mapa como parada"** en las dos columnas
-      (`ui/PhoneMapScreen.kt`, `mirror/TftPanelOverlay.kt` `renderTiles`). Clave
-      distinta de `+` (zoom), para que el anillo no pulse el zoom (`RemoteUiKeys.TILE_ADD_STOP`,
-      el `＋` de ancho completo). `[hardware]`: el tile en la columna de la moto.
-      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
-- [~] `mirror/TftUiOps.kt`: `addCentre()` (snap de `CameraMirror` + `RouteOps`) y la puerta
-      del móvil equivalente (`MapPreviewCamera.addCentre`, que lee la cámara del móvil, no el
-      snap publicado).
-      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+      puerta. La puerta es `●` en modo paneo (tras el paneo de `✥`), y la long-press sigue
+      siendo sólo táctil.
+- [x] **El tile `＋` sale de las dos columnas**: la puerta de añadir el centro es `●` **en modo
+      paneo**, que es la pulsación del tile `✥` que el rider está mirando, y un tile más para la
+      misma pulsación era el noveno botón de la columna guiando (la columna se presupuesto con
+      `val tiles = if (navRunning) 8 else 7`). Se van la clave `TILE_ADD_STOP`, el `MapBtn` del
+      móvil, el `tile` de la TFT, `onAddCentre` en `PhoneMapScreen` y `MapPreviewActivity`,
+      `MapPreviewCamera.addCentre` y `TftUiOps.addCentre` (puertas sin llamador). El `＋` de las
+      **filas** (POI del corredor, resultado de búsqueda) es otro control y sigue vivo.
+      commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
 - [~] Modo **paneo**: el tile `✥` (`KoveState.panMode`) convierte ▲▼◀▶ en desplazamiento de
       cámara por una fracción de pantalla, con `●` = añadir el centro, en el móvil y en la TFT.
       `[hardware]`: la franja de HUD que el paneo ha de dejar fuera.
       commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
-- [x] Test JVM de la clave `＋` (que no sea la de zoom) y del orden centro → añadir
-      (`RemoteUiRingTest` + `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
-      commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+- [x] Test JVM de la clave `✥` (que no sea la de zoom ni la de capas/POIs) y del orden centro →
+      añadir (`MapCentreTest.thePanTileIsNotTheZoomKey` +
+      `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
+      commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
 - [~] **`◎` recentrado no hacía nada en planificación**: el tile leía `KoveState.position`, que
       **sólo** la escriben el feed road-snapped del preview (`MapPreviewActivity.snappedListener`),
       el del coordinador (guiando) y el de la TFT (con el móvil dormido), y en **todas** las

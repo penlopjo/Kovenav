@@ -342,9 +342,8 @@ class MapPreviewActivity : ComponentActivity() {
                     onCenter = { recenter() },
                     onZoomIn = { zoom(zoomIn = true) },
                     onZoomOut = { zoom(zoomIn = false) },
-                    // `＋` y `✥`: la puerta del mapa con guantes. El centro de la cámara del móvil
-                    // es el punto que se añade, y el paneo es el estado que la TFT comparte.
-                    onAddCentre = { addCentre() },
+                    // `✥`: la puerta del mapa con guantes. El paneo es el estado que la TFT
+                    // comparte, y `●` en paneo añade el centro de la cámara (`RemoteControlManager`).
                     onPanMode = { on ->
                         KoveState.panMode.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_PAN, on).apply()

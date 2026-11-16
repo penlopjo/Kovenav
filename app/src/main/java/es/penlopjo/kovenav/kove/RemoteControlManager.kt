@@ -146,7 +146,10 @@ object RemoteControlManager {
     var toast: ((String) -> Unit)? = null
 
     /**
-     * The `＋` door: **añadir el centro de la cámara como parada** (see [MapCentre]).
+     * La puerta de `●` **en modo paneo**: **añadir el centro de la cámara como parada**
+     * (see [MapCentre]). No hay tile propio para añadir: la pulsación es la del tile `✥` que el
+     * rider está mirando, y un tile más en una columna que ya tenía ocho se midió como otro botón
+     * más. No es una clave del anillo, así que no está en `RemoteUiKeys`.
      *
      * Installed by `KoveNavApplication`, for the same reason as [toast]: this object is a
      * singleton with no context, and `RouteOps.insertStopInRoute` needs the app context to save
@@ -406,7 +409,7 @@ object RemoteControlManager {
             }
             Action.CENTER_CLICK -> when {
                 ui -> RemoteUiFocus.activate()
-                // In pan mode the centre key is the door of `＋`: the point the camera is on goes
+                // In pan mode the centre key is the door of adding: the point the camera is on goes
                 // into the route. It writes Compose state and saves the route, so it runs on the
                 // main thread.
                 pan -> runOnMain { addCentre?.invoke() }

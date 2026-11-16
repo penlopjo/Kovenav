@@ -49,7 +49,7 @@ class KoveNavApplication : Application() {
         RemoteControlManager.toast = { text ->
             Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
         }
-        // `＋` con el mando: `●` en modo paneo añade el centro de la cámara que manda el mapa.
+        // El mando con guantes: `●` en modo paneo añade el centro de la cámara que manda el mapa.
         // El manager es un singleton sin contexto, así que la puerta se instala aquí, sobre el
         // contexto de la app, y la instantánea leída es la cámara del dueño del mapa
         // ([CameraMirror.phoneOwns]), el mismo dueño que [HandlebarKeyManager] desplaza.

@@ -13,17 +13,18 @@ import kotlin.math.pow
  * Adding a point on the map is **only** a long press with a finger
  * (`MapPreviewCamera.wireLongPress`), and a rider with gloves has no finger: the map is the one
  * control of the bike screen with no door on the remote (P3 of `TODO-mando-ui.md`). So the door
- * is the ring, in two tiles:
+ * is the ring plus one media key:
  *
  * - `✥` ([RemoteUiKeys.TILE_PAN]) switches modo mapa from zoom to **paneo**: ▲▼◀▶ move the
  *   camera [PAN_FRACTION] of the visible screen per press, so the rider walks the centre onto a
  *   station without touching the phone;
- * - `＋` ([RemoteUiKeys.TILE_ADD_STOP]) drops that centre as a stop, and `●` in pan mode does the
- *   same press.
+ * - `●` **in pan mode** drops that centre as a stop (`RemoteControlManager.addCentre`), on the
+ *   phone and on the panel, reading the camera of the screen that owns it.
  *
- * The two keys are **distinct**: the phone column already rings `+` (`TILE_ZOOM_IN`), and a
- * fullwidth `＋` is a different string, so the ring that adds a stop never presses the zoom.
- * `RemoteUiRingTest` fixes it.
+ * There is **no tile of its own** for adding: the press is `●` in pan mode, the key the rider is
+ * already looking at (the `✥` tile), and a second tile for the same press was measured as one
+ * more button in a column that already has eight. The `＋` of the **rows** (a corridor POI, a
+ * search result) is a different control and lives on. 
  *
  * The step is measured in **degrees of the camera**, so the same key moves a quarter of the
  * screen at any zoom: `360 / 2^zoom` is the height of the visible screen in degrees, so a pan
