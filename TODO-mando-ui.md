@@ -283,6 +283,26 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
 - [x] Test JVM de la clave `＋` (que no sea la de zoom) y del orden centro → añadir
       (`RemoteUiRingTest` + `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
       commit: `＋ y ✥ en la columna de tiles: el centro de la cámara es parada, y los cursores panean`
+- [~] **`◎` recentrado no hacía nada en planificación**: el tile leía `KoveState.position`, que
+      **sólo** la escriben el feed road-snapped del preview (`MapPreviewActivity.snappedListener`),
+      el del coordinador (guiando) y el de la TFT (con el móvil dormido), y en **todas** las
+      sesiones del log de campo el preview escribió `sin proveedor road-snapped`, así que en
+      planificación el punto era `null` para siempre. 5 pulsaciones en `app-log-5.txt` y 5 en
+      `app-log-6.txt` contestaban `centrar sin posición: el GPS aún no ha llegado`, y **ninguna**
+      línea `centrado en el rider` en los dos logs. Lo mismo le pasaba a `ENTER` del manillar
+      (`CameraMirror.phoneCenter` salía en silencio; el log mostraba la tecla sin línea de cámara).
+      Arreglado: `enableMyLocation` publica el fix raw en `KoveState.position` **sólo si está
+      vacía** (el snapped manda en cuanto existe, y un fix raw dentro de un edificio no pisa el
+      punto pegado a la carretera), `recenter()` cae a `lastLoc` y la log line nombra el punto
+      usado, y `phoneCenter` loggea el fallo y el éxito. Y el botón de recentrado del SDK se
+      **apaga** (`setRecenterButtonEnabled(false)`), que estaba encendido y se comía las
+      pulsaciones en la misma esquina: el comentario de `PhoneMapScreen` decía que estaba off.
+      El `padding(bottom = 120.dp)` de la columna se queda, porque lo que despeja es el
+      footer/ETA card del SDK. `[hardware]`: `◎` en planificación, `◎` guiando, `ENTER` con el
+      móvil dormido. La evidencia que hay que ver: `centrado en el rider (zoom 16, GPS raw, sin
+      proveedor road-snapped)` en planificación y `centrado en el rider (zoom 16, punto pegado a
+      la carretera)` guiando.
+      commit: `◎ recentrado: el tile cae al GPS raw cuando el preview no tiene proveedor road-snapped`
 
 ## P4 — Texto, voz y cobertura de pantallas `[hardware]`
 

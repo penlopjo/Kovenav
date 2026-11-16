@@ -285,8 +285,16 @@ object CameraMirror {
     /** Handlebar ENTER on the phone map: re-centre on the shared position. */
     fun phoneCenter() {
         val map = phoneMapRef ?: return
-        val pos = KoveState.position.value ?: return
+        // The position is published from the raw GPS fix while planning (see
+        // [MapPreviewCamera.enableMyLocation]) and from the road-snapped feed while guiding, so
+        // ENTER has a point to go to in both modes. The press used to leave no trace: the log
+        // showed `tecla ENTER → centrarse en el usuario` with no camera line behind it.
+        val pos = KoveState.position.value ?: run {
+            KoveLog.add("map", "ENTER sin posición: el GPS aún no ha llegado")
+            return
+        }
         runCatching { map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM)) }
+            .onSuccess { KoveLog.add("map", "ENTER centra el móvil (zoom $CENTER_ZOOM)") }
             .onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
     }
 

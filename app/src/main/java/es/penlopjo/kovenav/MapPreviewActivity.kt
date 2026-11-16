@@ -180,7 +180,13 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("tripProgress") { nv.setTripProgressBarEnabled(true) }
         navStep("speedometer") { nv.setSpeedometerEnabled(true) }
         navStep("speedLimit") { nv.setSpeedLimitIconEnabled(true) }
-        navStep("recenter") { nv.setRecenterButtonEnabled(true) }
+        // The SDK's own recenter button is **off**: the `◎` tile of the right column is the
+        // one door for centring (the thumb reaches it, and `ENTER` on the handlebar runs the
+        // same `recenter()` through `CameraMirror.phoneCenter`). Measured in the field, the
+        // SDK button sat in the same bottom-right corner as the column, so the rider had two
+        // recentres in one corner and the tile's taps were shared with it; the 120 dp of bottom
+        // padding stays, because the SDK's footer/ETA card is what the column has to clear.
+        navStep("recenter") { nv.setRecenterButtonEnabled(false) }
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
         navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }

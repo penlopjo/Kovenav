@@ -623,9 +623,11 @@ fun PhoneMapScreen(
         // ------------------------------------------------ the right button column
         // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
         // POIs and stop. **Drawn last**, so they paint over the layers panel and the
-        // route card. The bottom padding clears the SDK's **recenter button**
-        // (`Centrar`), which the NavigationView lays out in the corner: left uncovered,
-        // it sits on top of the last button of the column and eats its taps.
+        // route card. The bottom padding clears the SDK's **footer** (the ETA card), which
+        // the NavigationView lays out at the bottom: left uncovered, the SDK's card sits on
+        // top of the last button of the column and eats its taps. The SDK's own recenter
+        // button is **off** (`setRecenterButtonEnabled(false)` in [MapPreviewActivity]), so
+        // `◎` in this column is the only recentre on the phone screen.
         // The inset padding lands **before** the 120 dp: the column is measured from
         // the edge of the safe area, so the last button clears the system buttons of
         // the navigation bar, not just the SDK footer.
@@ -658,8 +660,11 @@ fun PhoneMapScreen(
         ) {
             MapBtn(RemoteUiKeys.TILE_NORTH, night, onClick = onNorth, tile = tile)
             // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
-            // button is off on the phone (it lives in the column the rider reaches), and
-            // the handlebar ENTER does the same through `CameraMirror.phoneCenter`.
+            // button is **off** in [MapPreviewActivity], so this tile is the only door, and the
+            // handlebar ENTER runs the same centring through `CameraMirror.phoneCenter`.
+            // In planning the point is the raw GPS fix (see [MapPreviewCamera.recenter]): with
+            // no guidance running, the SDK has no road-snapped feed and the tile used to return
+            // without moving the camera (`centrar sin posición` in the field log).
             MapBtn(RemoteUiKeys.TILE_CENTER, night, onClick = onCenter, tile = tile)
             MapBtn(RemoteUiKeys.TILE_ZOOM_IN, night, onClick = onZoomIn, tile = tile)
             MapBtn(RemoteUiKeys.TILE_ZOOM_OUT, night, onClick = onZoomOut, tile = tile)

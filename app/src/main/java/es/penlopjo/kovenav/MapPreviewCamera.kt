@@ -81,21 +81,41 @@ import kotlinx.coroutines.launch
      * Google Maps' recenter: the camera goes back to the rider at the riding zoom, and the
      * SDK follow is re-armed at that zoom, so the map keeps following the rider after the
      * press instead of staying parked on the point. The handlebar ENTER does the same
-     * through [CameraMirror.phoneCenter].
+     * through [CameraMirror.phoneCenter], so the two doors share one point.
+     *
+     * The point is the road-snapped feed **when there is one**, and the raw GPS fix of the
+     * map's own location layer when there is not. In the field logs, every preview launch
+     * wrote `sin proveedor road-snapped: el preview usa el GPS raw`, and every press of `◎`
+     * answered `centrar sin posición: el GPS aún no ha llegado` (5 presses in `app-log-5.txt`, 5
+     * in `app-log-6.txt`, never a `centrado en el rider` line): the snapped provider is read
+     * once in [NavCoordinator.roadSnapped], `wireSnapped()` runs once in `configureMap`, and
+     * the phone feed only exists while guidance runs, so in planning `KoveState.position`
+     * stayed null forever and the tile did nothing. The raw fix is what the quick chips
+     * already search on (`lastLoc`), so it is a good enough point to centre on, and the log
+     * line now says which of the two it used.
      */
     internal fun MapPreviewActivity.recenter() {
-        val pos = KoveState.position.value ?: run {
+        val snapped = KoveState.position.value
+        val pos = snapped ?: lastLoc?.also { KoveState.position.value = it }
+        val m = mapRef ?: return
+        if (pos == null) {
             KoveLog.add("map", "centrar sin posición: el GPS aún no ha llegado")
             return
         }
-        val m = mapRef ?: return
         runCatching {
             m.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CameraMirror.CENTER_ZOOM))
             m.followMyLocation(
                 GoogleMap.CameraPerspective.TILTED,
                 FollowMyLocationOptions(CameraMirror.CENTER_ZOOM),
             )
-            KoveLog.add("map", "centrado en el rider (zoom ${CameraMirror.CENTER_ZOOM})")
+            // The source is named: a centring that lands on the raw fix of a parking is the
+            // kind of thing the rider reads as a bug, and the log has to say which point it went to.
+            KoveLog.add(
+                "map",
+                "centrado en el rider (zoom ${CameraMirror.CENTER_ZOOM}, " +
+                    (if (snapped != null) "punto pegado a la carretera" else "GPS raw, sin proveedor road-snapped") +
+                    ")",
+            )
         }.onFailure { e -> KoveLog.add("map", "centrar rechazado: ${e.message}") }
     }
 
@@ -265,7 +285,14 @@ import kotlinx.coroutines.launch
         runCatching {
             map.setOnMyLocationChangeListener { loc ->
                 if (loc != null) {
-                    lastLoc = LatLng(loc.latitude, loc.longitude)
+                    val ll = LatLng(loc.latitude, loc.longitude)
+                    lastLoc = ll
+                    // The shared position is published from the raw fix **only while it is
+                    // empty**: the road-snapped feed (guidance) owns it as soon as it exists,
+                    // and a raw fix inside a building must never replace the point on the road.
+                    // This is the door that gives `◎` and the handlebar ENTER a point to centre
+                    // on while planning, where the snapped provider never came up.
+                    if (KoveState.position.value == null) KoveState.position.value = ll
                     if (!centered) {
                         centered = true
                         runCatching {
