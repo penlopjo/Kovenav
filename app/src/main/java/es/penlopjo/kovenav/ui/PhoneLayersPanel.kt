@@ -138,21 +138,17 @@ internal fun LayersPanel(
             .padding(10.dp),
     ) {
         val layersScroll = rememberScrollState()
-        Column(
-            // `verticalScroll` **composes every child**, so the chips the panel clips are in the
-            // ring with bounds outside the visible card: the scroll door scrolls the visible part
-            // of the panel, and the ring line names the section (P2 of the TODO list keeps the
-            // invisible registration out).
-            modifier = Modifier
-                .verticalScroll(layersScroll)
-                .remoteUiSection(
-                    RemoteUiKeys.SECTION_LAYERS,
-                    "panel de capas",
-                    layersScroll,
-                    with(LocalDensity.current) { 44.dp.toPx().toInt() },
-                ),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        // `verticalScroll` **composes every child**, so the chips the panel clips are measured with
+        // bounds outside the visible card: the section publishes its own rect as the clip
+        // (see [LocalUiClip]), so a chip below the `heightIn` of the card is not in the ring, and
+        // `●` presses only the chips the rider can see (P2 of the TODO list).
+        RemoteUiScrollColumn(
+            RemoteUiKeys.SECTION_LAYERS,
+            "panel de capas",
+            layersScroll,
+            with(LocalDensity.current) { 44.dp.toPx().toInt() },
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // `LazyRow`, not `Row`: see the comment of the panel — the rows overflow the
             // 300 dp card, and a `Row` squeezes the last chip into wrapped lines, which
             // is what made the panel tall enough to overflow the button column.
@@ -268,6 +264,7 @@ internal fun LayersPanel(
                 // the same time) are not mixed with these.
                 RemoteUiKeys.PREFIX_PANEL,
             )
+            }
         }
     }
 }
@@ -337,16 +334,12 @@ internal fun VariantsSection(
     }
     if (variants.isNotEmpty()) {
         val varState = rememberLazyListState()
-        LazyColumn(
-            state = varState,
-            modifier = Modifier
-                .heightIn(max = 120.dp)
-                .remoteUiSection(
-                    RemoteUiKeys.sectionVariants(prefix),
-                    "rutas alternativas",
-                    varState,
-                    rowsOf = { RemoteUiKeys.rowsOfVariants(prefix, variants) },
-                ),
+        RemoteUiLazyColumn(
+            RemoteUiKeys.sectionVariants(prefix),
+            "rutas alternativas",
+            varState,
+            rowsOf = { RemoteUiKeys.rowsOfVariants(prefix, variants) },
+            modifier = Modifier.heightIn(max = 120.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(variants) { v ->

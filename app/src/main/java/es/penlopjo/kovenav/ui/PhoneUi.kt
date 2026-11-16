@@ -434,22 +434,18 @@ fun PhoneUi(
                     // (the scroll door, see `TODO-mando-ui.md` P1). The label **is** the key
                     // (the shared quick-chip family), so the ring walks the chip being read.
                     val chipsState = rememberLazyListState()
-                    LazyRow(
-                        state = chipsState,
+                    RemoteUiLazyRow(
+                        RemoteUiKeys.SECTION_CHIPS,
+                        "chips de paradas",
+                        chipsState,
+                        rowsOf = {
+                            RemoteUiKeys.rowsOfQuickChips(
+                                PlacesSearch.QUICK_CHIPS.map { it.first },
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_CHIPS,
-                                "chips de paradas",
-                                chipsState,
-                                vertical = false,
-                                rowsOf = {
-                                    RemoteUiKeys.rowsOfQuickChips(
-                                        PlacesSearch.QUICK_CHIPS.map { it.first },
-                                    )
-                                },
-                            ),
+                            .height(46.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
@@ -473,26 +469,23 @@ fun PhoneUi(
                     // `●` on a row is the press the row gets with a thumb: **añadir al track**,
                     // the same press as its `Añadir`, so the row carries `res::<placeId>`.
                     val resultsState = rememberLazyListState()
-                    LazyColumn(
-                        state = resultsState,
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_RESULTS,
+                        "resultados",
+                        resultsState,
+                        // One key per row: this screen draws no `🏁` and no `★`, so the
+                        // rows the door knows (`routeActive = false`, `starRung = false`)
+                        // are exactly the rows drawn.
+                        rowsOf = {
+                            RemoteUiKeys.rowsOfResults(
+                                predictions,
+                                routeActive = false,
+                                starRung = false,
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 260.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_RESULTS,
-                                "resultados",
-                                resultsState,
-                                // One key per row: this screen draws no `🏁` and no `★`, so the
-                                // rows the door knows (`routeActive = false`, `starRung = false`)
-                                // are exactly the rows drawn.
-                                rowsOf = {
-                                    RemoteUiKeys.rowsOfResults(
-                                        predictions,
-                                        routeActive = false,
-                                        starRung = false,
-                                    )
-                                },
-                            ),
+                            .heightIn(max = 260.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         items(predictions) { p ->
@@ -549,17 +542,14 @@ fun PhoneUi(
                     // describes the rows as they are drawn, and a ring on a disabled arrow
                     // would press nothing, so the rider reads a ring that answers nothing.
                     val wayState = rememberLazyListState()
-                    LazyColumn(
-                        state = wayState,
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_WAYPOINTS,
+                        "paradas del menú",
+                        wayState,
+                        rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_WAYPOINTS,
-                                "paradas del menú",
-                                wayState,
-                                rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
-                            ),
+                            .heightIn(max = 200.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         itemsIndexed(route) { i, p ->
@@ -664,17 +654,14 @@ fun PhoneUi(
                     // was looking at. This screen draws only `Quitar` (the order of a saved track
                     // is edited in the search screen), so the door knows `rowsOfWayDel`.
                     val wayState = rememberLazyListState()
-                    LazyColumn(
-                        state = wayState,
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_WAYPOINTS,
+                        "waypoints del track",
+                        wayState,
+                        rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_WAYPOINTS,
-                                "waypoints del track",
-                                wayState,
-                                rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
-                            ),
+                            .heightIn(max = 200.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         itemsIndexed(route) { i, p ->
@@ -879,17 +866,14 @@ fun PhoneUi(
                     // anillo andaba por redes bajo el pliegue que el rider no ve. Cada fila
                     // dibuja un solo botón, así que `rowsOfWifi` es la lista exacta de claves.
                     val wifiState = rememberLazyListState()
-                    LazyColumn(
-                        state = wifiState,
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_WIFI,
+                        "redes WiFi",
+                        wifiState,
+                        rowsOf = { RemoteUiKeys.rowsOfWifi(wifiNetworks) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_WIFI,
-                                "redes WiFi",
-                                wifiState,
-                                rowsOf = { RemoteUiKeys.rowsOfWifi(wifiNetworks) },
-                            ),
+                            .heightIn(max = 180.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         itemsIndexed(wifiNetworks) { _, n ->
@@ -908,17 +892,14 @@ fun PhoneUi(
                     ) { Text("Detectar moto BLE", maxLines = 1) }
                     Text(bleStatus, fontSize = 12.sp)
                     val bleState = rememberLazyListState()
-                    LazyColumn(
-                        state = bleState,
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_BLE,
+                        "enlaces Bluetooth",
+                        bleState,
+                        rowsOf = { RemoteUiKeys.rowsOfBle(bleDevices) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp)
-                            .remoteUiSection(
-                                RemoteUiKeys.SECTION_BLE,
-                                "enlaces Bluetooth",
-                                bleState,
-                                rowsOf = { RemoteUiKeys.rowsOfBle(bleDevices) },
-                            ),
+                            .heightIn(max = 180.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         itemsIndexed(bleDevices) { _, d ->

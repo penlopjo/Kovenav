@@ -201,16 +201,15 @@ internal fun RouteCard(
             // card gets the space the results leave, so a fixed 150 dp list would eat
             // space the card does not have and clip what is below it.
             val wayState = rememberLazyListState()
-            LazyColumn(
-                state = wayState,
-                modifier = Modifier
-                    .heightIn(max = 150.dp)
-                    .remoteUiSection(
-                        RemoteUiKeys.SECTION_WAYPOINTS,
-                        "paradas de la ruta",
-                        wayState,
-                        rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
-                    ),
+            RemoteUiLazyColumn(
+                RemoteUiKeys.SECTION_WAYPOINTS,
+                "paradas de la ruta",
+                wayState,
+                rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
+                // `heightIn`, not `height`: as a weighted child of the planning column the
+                // card gets the space the results leave, so a fixed 150 dp list would eat
+                // space the card does not have and clip what is below it.
+                modifier = Modifier.heightIn(max = 150.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(route) { i, p ->
@@ -305,21 +304,17 @@ internal fun RouteCard(
                 color = if (night) SubtleDark else SubtleLight,
             )
             val catsState = rememberLazyListState()
-            LazyRow(
-                state = catsState,
-                modifier = Modifier.remoteUiSection(
-                    RemoteUiKeys.SECTION_POI_CATS,
-                    "categorias de paradas",
-                    catsState,
-                    vertical = false,
-                    rowsOf = {
-                        RemoteUiKeys.rowsOfCats(
-                            RoadPois.CATS.map {
-                                if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label
-                            },
-                        )
-                    },
-                ),
+            RemoteUiLazyRow(
+                RemoteUiKeys.SECTION_POI_CATS,
+                "categorias de paradas",
+                catsState,
+                rowsOf = {
+                    RemoteUiKeys.rowsOfCats(
+                        RoadPois.CATS.map {
+                            if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label
+                        },
+                    )
+                },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(RoadPois.CATS) { cat ->
@@ -335,16 +330,12 @@ internal fun RouteCard(
             RemoteUiScrollHint(catsState, night, "categorias")
             if (roadPois.isNotEmpty()) {
                 val poiState = rememberLazyListState()
-                LazyColumn(
-                    state = poiState,
-                    modifier = Modifier
-                        .heightIn(max = 120.dp)
-                        .remoteUiSection(
-                            RemoteUiKeys.SECTION_POIS,
-                            "POIs del camino",
-                            poiState,
-                            rowsOf = { RemoteUiKeys.rowsOfPois(roadPois) },
-                        ),
+                RemoteUiLazyColumn(
+                    RemoteUiKeys.SECTION_POIS,
+                    "POIs del camino",
+                    poiState,
+                    rowsOf = { RemoteUiKeys.rowsOfPois(roadPois) },
+                    modifier = Modifier.heightIn(max = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(roadPois) { poi ->
@@ -420,11 +411,14 @@ internal fun RouteCard(
             Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
             if (radars.isNotEmpty()) {
                 val radarState = rememberLazyListState()
-                LazyColumn(
-                    state = radarState,
-                    modifier = Modifier
-                        .heightIn(max = 110.dp)
-                        .remoteUiSection(RemoteUiKeys.SECTION_RADARS, "radares del camino", radarState),
+                RemoteUiLazyColumn(
+                    RemoteUiKeys.SECTION_RADARS,
+                    "radares del camino",
+                    radarState,
+                    // The radar rows draw **no** key (read-only), so `rowsOf` stays empty and
+                    // `keyAt` answers null: the ring cannot be inside this section, and the
+                    // door that reaches the rest of the list is P4 (voz/teclas).
+                    modifier = Modifier.heightIn(max = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(radars) { r ->

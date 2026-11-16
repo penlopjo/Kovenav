@@ -2,10 +2,19 @@ package es.penlopjo.kovenav.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.theme.GoogleRed
 import es.penlopjo.kovenav.ui.theme.SubtleDark
@@ -59,6 +69,14 @@ import kotlinx.coroutines.launch
  * border sitting on a tile says the ring is live when it is not. The ringed control is
  * remembered, so going back to UI mode repaints the border where it was.
  *
+ * **The visible rect, not the composed rect** (see the rule in [RemoteUiFocus]): a section
+ * publishes its own visible rect as [LocalUiClip], and a control registers the rect that
+ * survives inside that clip. `verticalScroll` composes every child and a `LazyList` composes the
+ * rows of its buffer, so the rows outside the window have bounds, and bounds that are outside
+ * the card the rider is looking at are not the ring. A chip below the `heightIn` of the layers
+ * panel, and a row composed in the lazy buffer of a list, are the two measured holes (P2 of
+ * `TODO-mando-ui.md`), and the clip is what closes them.
+ *
  * The mode toast is **not** painted here: `●` long is the only way between the two modes, and
  * the only door that changes them is `RemoteControlManager.switchMode`, so the toast lives on the
  * press (see `RemoteControlManager.toast`). Announcing the mode from the composition made the
@@ -79,10 +97,20 @@ fun RemoteUiScreen(owner: String, content: @Composable () -> Unit) {
 /** The screen that owns the controls being composed. Provided once per activity. */
 val LocalRemoteUiOwner = compositionLocalOf { "" }
 
+/**
+ * The window a control is **seen** inside. The default is the whole screen: a control that is
+ * not inside a scroll container (the tile column, the pill, the buttons of the menu) is seen
+ * whole. A scroll section publishes its own measured rect here, so a row composed outside the
+ * window (the lazy buffer, the content a `verticalScroll` composes below the card) is cut out of
+ * the ring by [remoteUiTarget].
+ */
+val LocalUiClip = compositionLocalOf { RemoteUiFocus.FULL_SCREEN }
+
 @Composable
 fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): Modifier {
     val owner = LocalRemoteUiOwner.current
     val active by RemoteUiFocus.activeOwner.collectAsState()
+    val clip = LocalUiClip.current
     // Namespaced id: the two screens share glyphs (`◎` in the map, `◎` in a future screen),
     // and the label the rider hears (`modo UI: foco en Gasolinera`) stays the screen's word.
     val fullId = "$owner::$id"
@@ -101,9 +129,15 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
     // is a door that reads it, so `●` always presses the chip with the current state.
     val action = remember { mutableStateOf(onActivate) }
     LaunchedEffect(onActivate) { action.value = onActivate }
-    DisposableEffect(fullId, owner, active, bounds) {
+    DisposableEffect(fullId, owner, active, bounds, clip) {
         val b = bounds
-        if (owner == active && b != null) {
+        // The rect the rider sees, not the rect the layout pass measured: a control composed
+        // outside its scroll window has bounds, and a key registered on those bounds is a key
+        // `●` presses with no answer on screen. The clip is the window of the section the
+        // control lives in (see [LocalUiClip]), and `onDispose` takes the key out of the ring
+        // when the row leaves the window, so `focused` cannot stay on a key that is not drawn.
+        val vis = b?.let { RemoteUiFocus.visibleRect(UiRect(it.left, it.top, it.right, it.bottom), clip) }
+        if (owner == active && vis != null) {
             RemoteUiFocus.register(
                 RemoteUiFocus.Target(
                     owner = owner,
@@ -112,10 +146,10 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
                     // on the phone and on the TFT with one state.
                     key = id,
                     label = label,
-                    left = b.left,
-                    top = b.top,
-                    right = b.right,
-                    bottom = b.bottom,
+                    left = vis.left,
+                    top = vis.top,
+                    right = vis.right,
+                    bottom = vis.bottom,
                     // Read at the press, through the holder, so the stale capture is out
                     // of the ring.
                     onActivate = { action.value?.invoke() },
@@ -151,7 +185,8 @@ fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
 }
 
 /**
- * The **scroll door** of a section (see the scroll fallback of [RemoteUiFocus]).
+ * The **scroll door** of a section, and the **visible rect** of its rows (see the scroll
+ * fallback and the visible rect rule of [RemoteUiFocus]).
  *
  * A section registers its visible rect and one step. When the ring is at the edge of the
  * section, the rows that are not composed are not in the ring, and pressing the direction that
@@ -171,44 +206,28 @@ fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
  * [rowsOf] is the rows of the section in list order (see `RemoteUiKeys.rowsOf*`), so the press of
  * a direction that has no row answers with the key that arrives **under the ring**: the rows shift
  * by one, the ring keeps its screen position, and the ring is painted on the row that arrives.
+ *
+ * ## Why a section is a composable and not a `Modifier`
+ *
+ * The visible rect has to reach the controls **inside** the section, and a `Modifier` cannot
+ * publish a `CompositionLocal`. The two measured holes of P2 are exactly the two kinds of rows
+ * a scroll container composes and does not draw: the rows below the `heightIn` card of the
+ * layers panel (`verticalScroll` composes **every** child), and the rows in the buffer of a lazy
+ * list. The section publishes its own rect in [LocalUiClip]; [remoteUiTarget] cuts every control
+ * inside it by that rect, and the key of a row that is cut out goes out of the ring with the row.
  */
 @Composable
-fun Modifier.remoteUiSection(
+private fun uiSectionClip(
     key: String,
     label: String,
-    state: LazyListState,
-    vertical: Boolean = true,
-    rowsOf: () -> List<List<String>> = { emptyList() },
-): Modifier {
+    bounds: Rect,
+    step: (Int, Int) -> Boolean,
+    pageLabel: () -> String,
+    keyAt: (String, Int, Int) -> String?,
+): UiRect {
     val owner = LocalRemoteUiOwner.current
     val active = RemoteUiFocus.activeOwner.collectAsState().value == owner
-    val scope = rememberCoroutineScope()
-    var bounds by remember { mutableStateOf(Rect.Zero) }
-    /** The row the list is about to draw first: the page words the rider reads are the page that
-     *  arrives, not the page the list is on when the press lands. */
-    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }
-    val step: (Int, Int) -> Boolean = { dRow, dCol ->
-        val d = if (vertical) dRow else dCol
-        val li = state.layoutInfo
-        val visible = li.visibleItemsInfo.size
-        if (d == 0 || li.totalItemsCount <= visible) {
-            false
-        } else {
-            val cur = state.firstVisibleItemIndex
-            val next = (cur + d).coerceIn(0, li.totalItemsCount - visible)
-            if (next == cur) {
-                false
-            } else {
-                target = next
-                scope.launch { state.animateScrollToItem(next) }
-                true
-            }
-        }
-    }
-    val keyAt: (String, Int, Int) -> String? = { fromKey, dRow, dCol ->
-        RemoteUiFocus.keyUnderRing(rowsOf(), fromKey, if (vertical) dRow else dCol)
-    }
-    DisposableEffect(owner, key, label, bounds, active, step, keyAt) {
+    DisposableEffect(owner, key, label, bounds, active, step, pageLabel, keyAt) {
         if (active && bounds != Rect.Zero) {
             RemoteUiFocus.registerViewport(
                 RemoteUiFocus.Viewport(
@@ -222,27 +241,156 @@ fun Modifier.remoteUiSection(
                     onScroll = step,
                     // The page words the rider reads, and the section knows them: RemoteUiFocus
                     // has no idea of the size of a Compose list.
-                    pageLabel = {
-                        val li = state.layoutInfo
-                        val first = target + 1
-                        val last = (target + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
-                        "filas $first–$last de ${li.totalItemsCount}"
-                    },
+                    pageLabel = pageLabel,
                     keyAt = keyAt,
                 )
             )
         }
         onDispose { RemoteUiFocus.unregisterViewport(owner, key) }
     }
-    return this.then(Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() })
+    // The rect the section is seen at, inside the window that clips it: the layers panel is a
+    // scroll section, and its alternatives list is a section **inside** it, so the clips nest.
+    val parent = LocalUiClip.current
+    if (bounds == Rect.Zero) return parent
+    return RemoteUiFocus.visibleRect(UiRect(bounds.left, bounds.top, bounds.right, bounds.bottom), parent)
+        // A section the parent clip erases has nothing drawn: the empty rect cuts every row of
+        // its buffer out of the ring, exactly as the section itself is not on screen.
+        ?: UiRect(0f, 0f, 0f, 0f)
+}
+
+/** A vertical lazy section: the door, the page words and the clip of its rows. */
+@Composable
+fun RemoteUiLazyColumn(
+    key: String,
+    label: String,
+    state: LazyListState,
+    rowsOf: () -> List<List<String>> = { emptyList() },
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(0.dp),
+    content: LazyListScope.() -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    /** The row the list is about to draw first: the page words the rider reads are the page that
+     *  arrives, not the page the list is on when the press lands. */
+    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }
+    val step: (Int, Int) -> Boolean = { dRow, dCol ->
+        val li = state.layoutInfo
+        val visible = li.visibleItemsInfo.size
+        if (dRow == 0 || li.totalItemsCount <= visible) {
+            false
+        } else {
+            val cur = state.firstVisibleItemIndex
+            val next = (cur + dRow).coerceIn(0, li.totalItemsCount - visible)
+            if (next == cur) {
+                false
+            } else {
+                target = next
+                scope.launch { state.animateScrollToItem(next) }
+                true
+            }
+        }
+    }
+    val clip = uiSectionClip(
+        key,
+        label,
+        bounds,
+        step,
+        pageLabel = {
+            val li = state.layoutInfo
+            val first = target + 1
+            val last = (target + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
+            "filas $first–$last de ${li.totalItemsCount}"
+        },
+        keyAt = { fromKey, dRow, dCol ->
+            RemoteUiFocus.keyUnderRing(rowsOf(), fromKey, dRow)
+        },
+    )
+    CompositionLocalProvider(LocalUiClip provides clip) {
+        LazyColumn(
+            state = state,
+            modifier = modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() },
+            contentPadding = contentPadding,
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
+    }
+}
+
+/** A horizontal lazy section (the chips row, the category chips): ▲▼ are not its axis, so the
+ *  door reads the column of the press. */
+@Composable
+fun RemoteUiLazyRow(
+    key: String,
+    label: String,
+    state: LazyListState,
+    rowsOf: () -> List<List<String>> = { emptyList() },
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(0.dp),
+    content: LazyListScope.() -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }
+    val step: (Int, Int) -> Boolean = { dRow, dCol ->
+        val li = state.layoutInfo
+        val visible = li.visibleItemsInfo.size
+        if (dCol == 0 || li.totalItemsCount <= visible) {
+            false
+        } else {
+            val cur = state.firstVisibleItemIndex
+            val next = (cur + dCol).coerceIn(0, li.totalItemsCount - visible)
+            if (next == cur) {
+                false
+            } else {
+                target = next
+                scope.launch { state.animateScrollToItem(next) }
+                true
+            }
+        }
+    }
+    val clip = uiSectionClip(
+        key,
+        label,
+        bounds,
+        step,
+        pageLabel = {
+            val li = state.layoutInfo
+            val first = target + 1
+            val last = (target + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
+            "filas $first–$last de ${li.totalItemsCount}"
+        },
+        keyAt = { fromKey, dRow, dCol ->
+            RemoteUiFocus.keyUnderRing(rowsOf(), fromKey, dCol)
+        },
+    )
+    CompositionLocalProvider(LocalUiClip provides clip) {
+        LazyRow(
+            state = state,
+            modifier = modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() },
+            contentPadding = contentPadding,
+            horizontalArrangement = horizontalArrangement,
+            content = content,
+        )
+    }
 }
 
 /** The same door for a section that scrolls in a `ScrollState` (the layers panel), with a step
- *  of [stepPx] pixels (one row of the panel). */
+ *  of [stepPx] pixels (one row of the panel). Its rows carry no keys, so `keyAt` answers `null`
+ *  and the ring stays on its key. The clip is what closes the hole P2 measured: the panel is
+ *  `heightIn(max = maxH)` + `verticalScroll`, so the chips below the card were composed, measured
+ *  and **registered**, and the ring pressed them with no answer on screen. */
 @Composable
-fun Modifier.remoteUiSection(key: String, label: String, state: ScrollState, stepPx: Int): Modifier {
-    val owner = LocalRemoteUiOwner.current
-    val active = RemoteUiFocus.activeOwner.collectAsState().value == owner
+fun RemoteUiScrollColumn(
+    key: String,
+    label: String,
+    state: ScrollState,
+    stepPx: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val step: (Int, Int) -> Boolean = { dRow, dCol ->
@@ -255,29 +403,22 @@ fun Modifier.remoteUiSection(key: String, label: String, state: ScrollState, ste
             true
         }
     }
-    DisposableEffect(owner, key, label, bounds, active, step) {
-        if (active && bounds != Rect.Zero) {
-            RemoteUiFocus.registerViewport(
-                RemoteUiFocus.Viewport(
-                    owner = owner,
-                    key = key,
-                    label = label,
-                    left = bounds.left,
-                    top = bounds.top,
-                    right = bounds.right,
-                    bottom = bounds.bottom,
-                    onScroll = step,
-                    pageLabel = {
-                        // The panel scrolls in pixels, so the page words are the pixel window: the
-                        // rider reads `recorrido 120 px de 480 px`.
-                        "${state.value}–${state.value + (bounds.height).toInt()} de ${state.maxValue + bounds.height.toInt()}"
-                    },
-                )
-            )
-        }
-        onDispose { RemoteUiFocus.unregisterViewport(owner, key) }
+    val clip = uiSectionClip(
+        key,
+        label,
+        bounds,
+        step,
+        pageLabel = {
+            // The panel scrolls in pixels, so the page words are the pixel window: the rider
+            // reads `recorrido 120 px de 480 px`.
+            val h = bounds.height.toInt()
+            "${state.value}–${state.value + h} de ${state.maxValue + h}"
+        },
+        keyAt = { _, _, _ -> null },
+    )
+    CompositionLocalProvider(LocalUiClip provides clip) {
+        Column(modifier = modifier.verticalScroll(state), content = content)
     }
-    return this.then(Modifier.onGloballyPositioned { coords -> bounds = coords.boundsInRoot() })
 }
 
 /**

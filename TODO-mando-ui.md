@@ -80,8 +80,10 @@ lista, y hoy no hay ninguna puerta de scroll. El anillo se queda en el último �
       parte del contrato: si la TFT no dibuja una fila, esa fila no puede ser la que llega
       debajo del anillo. Las dos diferencias medidas: `★` no lleva anillo en la moto
       (`starRung = false`), y `Radar` es una clave con dos etiquetas.
-- `ui/RemoteUiCompose.kt`: `Modifier.remoteUiSection(key, label, state, vertical, rowsOf)`
-      sobre `LazyListState`, y `RemoteUiScrollHint` que escribe en el móvil
+- `ui/RemoteUiCompose.kt`: las **secciones** (`RemoteUiLazyColumn`, `RemoteUiLazyRow`,
+      `RemoteUiScrollColumn`) registran su viewport **y publican su rect visible** en
+      `LocalUiClip`: un `Modifier` no puede publicar un `CompositionLocal`, y las filas del buffer
+      lazy son el hueco que P1 midió; `RemoteUiScrollHint` escribe en el móvil
       `▲▼◀▶ traen las filas de chips: 1–5 de 11`.
 - `mirror/TftPanelOverlay.kt`: la TFT **no tiene scroll**, así que cada lista es una ventana de
       página (`pageStart`, `scrollPage`, `SectionSpec`), con un contenedor por sección para que
@@ -90,7 +92,8 @@ lista, y hoy no hay ninguna puerta de scroll. El anillo se queda en el último �
       borde reconstruye la tarjeta. El anillo se pinta en `dispatchDraw` (la ventana de la TFT
       es un árbol de vistas, y un `Modifier.border` en el contenedor no se pinta).
 
-Móvil (viewport que recorta y no compone) — los 7 sitios, con `remoteUiSection` y hint:
+Móvil (viewport que recorta y no compone) — los 7 sitios, con las secciones (`RemoteUiLazyRow` /
+`RemoteUiLazyColumn` / `RemoteUiScrollColumn`) y hint:
 - [~] `ui/PhoneMapScreen.kt` `LazyRow` de chips rápidos (`SECTION_CHIPS`, `rowsOfChips`, el `✕`
       al final de la lista): las 11 chips y el `✕` que cierra la UI de paradas entran por
       páginas. commit: `P1 la puerta de scroll`
@@ -148,15 +151,34 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
 
 ## P2 — El anillo miente: controles recortados sí se registran `[hardware]`
 
-- [ ] Móvil: el panel de capas usa `verticalScroll` (`ui/PhoneMapScreen.kt:992`), que compone
-      **todos** los hijos; los chips recortados por `heightIn(max = maxH)` se registran con
-      bounds fuera de la tarjeta, el anillo cae en un chip invisible y `●` lo pulsa sin
+- [~] Móvil: el panel de capas usa `verticalScroll` (`ui/PhoneMapScreen.kt:992`), que compone
+      **todos** los hijos; los chips recortados por `heightIn(max = maxH)` se registraban con
+      bounds fuera de la tarjeta, el anillo caía en un chip invisible y `●` lo pulsaba sin
       respuesta visible.
-- [ ] TFT: `rectInOverlay` (`mirror/TftPanelOverlay.kt:288`) no mira el `Clip` ni las franjas
-      del HUD (`topStrip` 128 px, `bottomStrip` 256 px): las filas recortadas bajo el
-      dashboard del manillar se registran.
-- [ ] Arreglo común: el registro recibe el **rect visible** y descarta targets fuera; y
+      **Hecho en código**: `RemoteUiScrollColumn` publica su rect visible en `LocalUiClip`, y
+      `remoteUiTarget` registra el rect **recortado** por la ventana de la sección, así que el chip
+      que `verticalScroll` compone debajo de la tarjeta no entra en el anillo.
+      mando: abrir `🗺` con el panel más largo que el hueco, anillar, `●` → debe decir qué chip es
+      y qué pantalla respondió
+- [~] TFT: `rectInOverlay` no miraba el `Clip` ni las franjas del HUD (`topStrip` 128 px,
+      `bottomStrip` 256 px): las filas recortadas bajo el dashboard del manillar se registraban.
+      **Hecho en código**: `PanelRing.visibleInOverlay` suma los offsets de los padres y corta el
+      rect por cada `PanelSkin.Clip` de la cadena y por la banda `topStrip..height - bottomStrip`;
+      `syncRing` registra el rect recortado y `paintRing` pinta el anillo sobre él, así que una
+      fila bajo el salpicadero no tiene clave ni anillo.
+      TFT: sección larga, anillar hasta la fila recortada, `●` → el anillo se ve y el glyph no
+- [~] Arreglo común: el registro recibe el **rect visible** y descarta targets fuera; y
       `focused` no puede quedarse en una clave que ya no se dibuja.
+      **Hecho en código**: `RemoteUiFocus.UiRect` + `RemoteUiFocus.visibleRect(rect, clip)` son la
+      regla de las dos pantallas; `register` rechaza un rect de área cero, y al salir la clave de la
+      ventana `unregister` + `normalize()` mueven el anillo a lo que está dibujado. Los clips
+      **anidan** (la sección de alternativas dentro del panel de capas), y una sección borrada por el
+      clip padre publica el rect vacío, que corta todas sus filas.
+      mando: panel de capas, lista WiFi, lista de paradas
+      TFT: panel de capas, paradas de la ruta, fila que asoma bajo el salpicadero
+
+  Las tres quedan `[~]`: el código, `test` y `ring-keys.ps1` pasan, y la lectura en la Kove real es
+  la que las cierra (protocolo: `[hardware]`).
 
 ## P3 — El mapa de la moto no es un control `[hardware]`
 
@@ -253,6 +275,14 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`, 74 tests
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
+- [x] La **paridad del rect visible** (la regla de P2) se comprueba en la JVM, no en
+      `tools/ring-keys.ps1`: los clips son la ventana de la sección y las franjas del HUD, y
+      ninguna de las dos se lee en el código fuente. `RemoteUiRingTest` fija la regla de
+      `RemoteUiFocus.visibleRect` (dentro, medio recortado, fuera, área cero), el chip de la
+      tarjeta de capas recortado por `heightIn`, la clave de área cero que no se registra, el
+      anillo que no se queda en la clave que salió de la ventana, la fila de la TFT bajo el
+      salpicadero (`topStrip`/`bottomStrip`) y los clips anidados de una sección dentro de otra.
+      commit: `mando QXS-001: el anillo sólo registra el rect visible (P2)`
 - [ ] `.\gradlew.bat installDebug` + sesión de campo: pegar en el commit las líneas
       `mando:` (modo UI, foco, accionada) y `TFT:` del log, porque el anillo se lee en la
       pantalla de la moto, no en el emulador.

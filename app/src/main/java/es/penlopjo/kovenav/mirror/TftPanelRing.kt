@@ -24,6 +24,7 @@ import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
@@ -103,17 +104,57 @@ internal class PanelRing(
         return v
     }
 
-    /** The position of a view in this overlay's coordinates: the chips live inside the cards
-     *  and the rows, so the ring rect is the view's rect **plus** the offsets of its parents
-     *  (minus their scroll). */
-    private fun rectInOverlay(v: View): Rect {
-        val r = Rect(v.left, v.top, v.right, v.bottom)
+    /**
+     * The position of a view in this overlay's coordinates, **cut by what clips it**: the chips
+     * live inside the cards and the rows, so the ring rect is the view's rect **plus** the
+     * offsets of its parents (minus their scroll), and then the intersection of every window that
+     * clips it:
+     *
+     * - every [PanelSkin.Clip] container the view lives in (a plain `LinearLayout` does not clip,
+     *   so a list taller than its slot paints over the strip the Kove HUD draws on top of the
+     *   video);
+     * - the band the rider can see: `topStrip` (128 px, the turn arrow) and `bottomStrip`
+     *   (256 px, the bike data) are the HUD of the manillar, and a row that lands under them is
+     *   **not on the bike screen**.
+     *
+     * `null` when the window leaves nothing of the view: a key registered at a rect the rider
+     * cannot see is the dead button the rider reads when they press `●` (P2 of the TODO list),
+     * so it never enters the ring, and the ring that was on it moves to what is drawn.
+     */
+    private fun visibleInOverlay(v: View): UiRect? {
+        var r = UiRect(v.left.toFloat(), v.top.toFloat(), v.right.toFloat(), v.bottom.toFloat())
+        val clips = ArrayList<UiRect>()
         var p = v.parent
         while (p is View && p !== root) {
-            r.offset(p.left - p.scrollX, p.top - p.scrollY)
+            val dx = (p.left - p.scrollX).toFloat()
+            val dy = (p.top - p.scrollY).toFloat()
+            r = RemoteUiFocus.shift(r, dx, dy)
+            // The clips collected below are in the coordinate space we are leaving, so they move
+            // with the rect on every parent.
+            for (i in clips.indices) clips[i] = RemoteUiFocus.shift(clips[i], dx, dy)
+            if (p is PanelSkin.Clip) {
+                clips.add(
+                    UiRect(
+                        (p.left - p.scrollX).toFloat(),
+                        (p.top - p.scrollY).toFloat(),
+                        (p.right - p.scrollX).toFloat(),
+                        (p.bottom - p.scrollY).toFloat(),
+                    ),
+                )
+            }
             p = p.parent
         }
-        return r
+        clips.add(
+            UiRect(
+                0f,
+                topStrip.toFloat(),
+                root.width.toFloat(),
+                (root.height - bottomStrip).toFloat(),
+            ),
+        )
+        var out = r
+        for (c in clips) out = RemoteUiFocus.visibleRect(out, c) ?: return null
+        return out
     }
 
     /** Registers the keys of this render with their measured bounds, and takes out the keys of
@@ -154,20 +195,21 @@ internal class PanelRing(
         }
         ringAll.forEach { (key, spec) ->
             if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return@forEach
-            val r = rectInOverlay(spec.view)
-            // A view that has not been measured has no ring. A key registered with a 0-size
-            // rect would let `●` press a chip the rider cannot see, and ▲▼◀▶ would measure a
-            // jump to a point that is not on the screen.
-            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            val r = visibleInOverlay(spec.view)
+            // A view that has not been measured has no ring, and a view the strip or a `Clip`
+            // erases has no ring: a key registered on a rect the rider cannot see lets `●` press a
+            // chip that is not on the bike screen, and ▲▼◀▶ measure a jump to a point that is not
+            // on the screen.
+            if (r == null) return@forEach
             RemoteUiFocus.register(
                 RemoteUiFocus.Target(
                     owner = RemoteUiFocus.OWNER_TFT,
                     key = key,
                     label = spec.label,
-                    left = r.left.toFloat(),
-                    top = r.top.toFloat(),
-                    right = r.right.toFloat(),
-                    bottom = r.bottom.toFloat(),
+                    left = r.left,
+                    top = r.top,
+                    right = r.right,
+                    bottom = r.bottom,
                     onActivate = spec.action,
                 ),
             )
@@ -178,17 +220,16 @@ internal class PanelRing(
         // The rect is taken after layout, exactly like the rects of the chips.
         sections.forEach { (key, s) ->
             if (!s.view.isAttachedToWindow || s.view.visibility != View.VISIBLE) return@forEach
-            val r = rectInOverlay(s.view)
-            if (r.width() <= 0 || r.height() <= 0) return@forEach
+            val r = visibleInOverlay(s.view) ?: return@forEach
             RemoteUiFocus.registerViewport(
                 RemoteUiFocus.Viewport(
                     owner = RemoteUiFocus.OWNER_TFT,
                     key = s.key,
                     label = s.label,
-                    left = r.left.toFloat(),
-                    top = r.top.toFloat(),
-                    right = r.right.toFloat(),
-                    bottom = r.bottom.toFloat(),
+                    left = r.left,
+                    top = r.top,
+                    right = r.right,
+                    bottom = r.bottom,
                     onScroll = { dRow, dCol -> scrollPage(s, dRow, dCol) },
                     pageLabel = {
                         val lastPage = (s.total - 1) / s.perPage
@@ -237,7 +278,15 @@ internal class PanelRing(
         val key = RemoteUiFocus.focused.value ?: return
         val spec = ringAll[key] ?: return
         if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return
-        val r = Rect(rectInOverlay(spec.view))
+        // The ring is painted on the rect the rider sees: a row cut by the strip is not ringed,
+        // and a ring painted on a row the rider cannot see is the lie the panel paints.
+        val vis = visibleInOverlay(spec.view) ?: return
+        val r = Rect(
+            vis.left.toInt(),
+            vis.top.toInt(),
+            vis.right.toInt(),
+            vis.bottom.toInt(),
+        )
         r.inset(-skin.px(1.5f), -skin.px(1.5f))
         canvas.drawRoundRect(
             r.left.toFloat(),

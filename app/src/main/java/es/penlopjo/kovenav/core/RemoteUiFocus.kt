@@ -65,6 +65,24 @@ import java.util.concurrent.CopyOnWriteArrayList
  * [registerEscape] and [escape]). Each screen registers the door with the levels it owns, so the
  * same press is the arrow atrás in the menu, in the map and on the panel, and the door answers
  * true when it took a level, so the log says the truth at the root instead of being silent.
+ *
+ * ## The visible rect rule
+ *
+ * Being **composed** is not being **drawn**. Two measured holes (see `TODO-mando-ui.md` P2):
+ *
+ * - the phone's layers panel is `heightIn(max = maxH)` + `verticalScroll`, which composes
+ *   **every** child, so the chips below the card measured bounds outside the visible card; the
+ *   ring landed on a chip the rider could not see and `●` pressed it with no answer on screen;
+ * - the Kove panel draws inside `Clip` containers (the lists are `LinearLayout`, which does not
+ *   clip) and inside the band the HUD leaves free — `topStrip` 128 px for the turn arrow and
+ *   `bottomStrip` 256 px for the bike data — so the rows that overflow the card paint under the
+ *   dashboard of the manillar, and were in the ring.
+ *
+ * So a control is registered at the rect the rider **sees**: [visibleRect] cuts its bounds by
+ * the window that clips it (the scroll container it lives in, on the phone; the `Clip` containers
+ * and the strip band, on the panel), and a control the window leaves nothing of is not
+ * registered, so the ring cannot land on it and `●` cannot press it. [register] also refuses a
+ * rect with no area: a key with a 0 px rect is a key that answers nothing.
  */
 object RemoteUiFocus {
 
@@ -142,6 +160,38 @@ object RemoteUiFocus {
      */
     val activeOwner = MutableStateFlow("")
 
+    /** A rect on a screen, in the measured px of that screen's window (the phone is ≈1080 px
+     *  wide, the Kove panel canvas 600 px). It is not a Compose `Rect` so the rule can be
+     *  written and tested without the composition. */
+    data class UiRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        val width get() = right - left
+        val height get() = bottom - top
+    }
+
+    /** The window that clips nothing: the controls of a screen that is not inside a scroll
+     *  container (the tile column, the pill, the buttons of the menu) are seen whole. */
+    val FULL_SCREEN = UiRect(-1e9f, -1e9f, 1e9f, 1e9f)
+
+    /** A rect moved inside a rect. Immutable, so the accumulated clips of the panel's view walk
+     *  cannot be shifted by a later parent. */
+    fun shift(r: UiRect, dx: Float, dy: Float) =
+        UiRect(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy)
+
+    /**
+     * The rect a control is **seen** at, `null` when the clipping window leaves nothing of it on
+     * screen. A control outside its window is not drawn, so it is not in the ring (the rider
+     * cannot read a ring that is not painted, and `●` pressing a chip that is not on the screen
+     * is the dead remote the field audit found).
+     */
+    fun visibleRect(r: UiRect, clip: UiRect): UiRect? {
+        val l = maxOf(r.left, clip.left)
+        val t = maxOf(r.top, clip.top)
+        val rr = minOf(r.right, clip.right)
+        val b = minOf(r.bottom, clip.bottom)
+        if (rr - l <= 0f || b - t <= 0f) return null
+        return UiRect(l, t, rr, b)
+    }
+
     /**
      * Called by an activity in `onPause`/`onStop`: the controls of the screen that is
      * covered go out of the ring, so the list is exactly the visible screen.
@@ -211,8 +261,13 @@ object RemoteUiFocus {
     val focused = MutableStateFlow<String?>(null)
 
     /** Registers, replacing the bounds of a control that is already registered: a layout
-     *  pass fires this again, and a scrolling row re-measures its rows. */
+     *  pass fires this again, and a scrolling row re-measures its rows.
+     *
+     * A control with no area is **not** registered: a key measured at a 0 px rect is the chip
+     * that is not drawn, and the ring that lands on it is a ring the rider reads as a dead
+     * remote (see the visible rect rule in the header). */
     fun register(target: Target) {
+        if (target.right - target.left <= 0f || target.bottom - target.top <= 0f) return
         val i = targets.indexOfFirst { it.id == target.id }
         if (i >= 0) targets[i] = target else targets.add(target)
         // The ring lands on the first control of the screen that is in front, never on a

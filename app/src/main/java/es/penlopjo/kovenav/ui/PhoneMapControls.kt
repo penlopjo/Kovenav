@@ -186,20 +186,16 @@ internal fun SearchPill(
 internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
     // The row is a **lazy** row: the quick chips are 11 controls and the phone composes ~5, so
     // `Farmacia`, `Parking` and the `✕` que cierra la UI de paradas no entran en el anillo
-    // mientras la fila no se desplazara (see `remoteUiSection`, the scroll door of
+    // mientras la fila no se desplazara (see `RemoteUiLazyRow`, the scroll door of
     // `RemoteUiFocus`, and `TODO-mando-ui.md` P1).
     val chipsState = rememberLazyListState()
-    LazyRow(
-        state = chipsState,
-        modifier = Modifier.remoteUiSection(
-            RemoteUiKeys.SECTION_CHIPS,
-            "chips de paradas",
-            chipsState,
-            vertical = false,
-            // The rows of the section, in the order the LazyRow draws them, with the `✕` at the
-            // end: the row that arrives under the ring is the chip the rider wants to read.
-            rowsOf = { RemoteUiKeys.rowsOfChips(PlacesSearch.QUICK_CHIPS.map { it.first }) },
-        ),
+    RemoteUiLazyRow(
+        RemoteUiKeys.SECTION_CHIPS,
+        "chips de paradas",
+        chipsState,
+        // The rows of the section, in the order the LazyRow draws them, with the `✕` at the
+        // end: the row that arrives under the ring is the chip the rider wants to read.
+        rowsOf = { RemoteUiKeys.rowsOfChips(PlacesSearch.QUICK_CHIPS.map { it.first }) },
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -255,19 +251,16 @@ internal fun ResultsList(
     onSetDestination: (Prediction) -> Unit,
 ) {
     val resultsState = rememberLazyListState()
-    LazyColumn(
-        state = resultsState,
+    RemoteUiLazyColumn(
+        RemoteUiKeys.SECTION_RESULTS,
+        "resultados",
+        resultsState,
+        rowsOf = { RemoteUiKeys.rowsOfResults(results, routeActive, starRung = true) },
         modifier = Modifier
             .fillMaxWidth()
-            .height(listH)
-            .remoteUiSection(
-                RemoteUiKeys.SECTION_RESULTS,
-                "resultados",
-                resultsState,
-                rowsOf = { RemoteUiKeys.rowsOfResults(results, routeActive, starRung = true) },
-            ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .height(listH),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(results) { p ->
             ResultRow(

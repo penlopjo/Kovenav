@@ -54,7 +54,13 @@ import org.junit.Test
  * - `● doble` is the arrow atrás of **the screen in front**: the door runs on the owner that is
  *   active, and the root answers in the log (see the escape door tests).
  *
- * Bounds are the measured pixels, so the fixtures are rectangles, not a grid.
+ * And the **visible rect** rule (P2 of `TODO-mando-ui.md`): being composed is not being drawn.
+ * The phone's layers panel is `heightIn` + `verticalScroll`, which composes every child, and the
+ * Kove panel draws inside `Clip` containers and inside the band the HUD leaves free (128 px for
+ * the turn arrow, 256 px for the bike data). A control registered at bounds the rider cannot see
+ * is a dead button: the ring lands on it, `●` presses it, and nothing answers on screen. The two
+ * screens cut their controls by the window that clips them, and [RemoteUiFocus.register] refuses a
+ * rect with no area, so the ring only walks what is drawn.
  */
 class RemoteUiRingTest {
 
@@ -536,6 +542,145 @@ class RemoteUiRingTest {
         // (row C, drawn as `▲ ▼ ✕`) lands under the ringed `✕`.
         assertEquals(listOf("waypoints pág1"), scrolls)
         assertEquals("way-del::C", focused())
+    }
+
+    // -------------------------------------------------------------- the visible rect
+    //
+    // P2 of `TODO-mando-ui.md`: two measured holes where a control was **composed** and never
+    // **drawn** — the phone's layers panel (`heightIn(max = maxH)` + `verticalScroll`, which
+    // composes every child, so the chips below the card measured bounds outside the visible card),
+    // and the Kove panel (`Clip` containers, and the rows that overflow the card paint under the
+    // Kove HUD strip: `topStrip` 128 px for the turn arrow, `bottomStrip` 256 px for the bike
+    // data). Both screens register the rect the rider **sees**, and a key the window erases never
+    // enters the ring.
+
+    /** A control registered at the rect the rider sees, exactly as the phone's `remoteUiTarget`
+     *  and the panel's `visibleInOverlay` compute it: the bounds cut by the window that clips them
+     *  (the scroll container, the `Clip`, the strip band). A control the window erases is not
+     *  registered, so the ring cannot land on it and `●` cannot press it. */
+    private fun chipIn(
+        owner: String,
+        key: String,
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+        clip: RemoteUiFocus.UiRect,
+    ) {
+        val vis = RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(l, t, r, b), clip) ?: return
+        RemoteUiFocus.register(
+            RemoteUiFocus.Target(
+                owner, key, key, vis.left, vis.top, vis.right, vis.bottom,
+                { presses.add("$owner::$key") },
+            ),
+        )
+    }
+
+    @Test
+    fun theRingSeesTheRectTheClipLeavesOnScreen() {
+        val card = RemoteUiFocus.UiRect(0f, 100f, 300f, 300f)
+        // A chip wholly inside the window keeps its rect.
+        val inside = RemoteUiFocus.UiRect(10f, 120f, 60f, 160f)
+        assertEquals(inside, RemoteUiFocus.visibleRect(inside, card))
+        // A chip half out of the window is registered at the half the rider sees, so ▲▼◀▶ measure
+        // the jump to the edge of the card, not to a point under it.
+        val half = RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(10f, 280f, 60f, 340f), card)
+        assertEquals(RemoteUiFocus.UiRect(10f, 280f, 60f, 300f), half)
+        // A chip below the window has nothing drawn: no key, no ring, no press.
+        assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(10f, 340f, 60f, 380f), card))
+        // A chip of zero area (the row measured before it is laid out) is nothing.
+        assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(10f, 10f, 10f, 10f), card))
+    }
+
+    @Test
+    fun aChipClippedByTheLayersCardIsNotInTheRing() {
+        // The layers panel measured by the field: the card is 200 px tall, and `verticalScroll`
+        // composes the chips below it, which were registered and rung with bounds nobody sees.
+        val card = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
+        chipIn("map", RemoteUiKeys.LAYERS_TRAFFIC, 0f, 20f, 44f, 64f, card)
+        chipIn("map", RemoteUiKeys.LAYERS_VOICE, 50f, 20f, 94f, 64f, card)
+        chipIn("map", RemoteUiKeys.LAYERS_NIGHT, 0f, 220f, 44f, 264f, card)
+        // The ring starts on the drawn chip, ▶ walks the row that is drawn, and ▶ at its edge
+        // stays: it cannot jump to the chip that is below the card.
+        assertEquals(RemoteUiKeys.LAYERS_TRAFFIC, focused())
+        RemoteUiFocus.moveRight()
+        assertEquals(RemoteUiKeys.LAYERS_VOICE, focused())
+        RemoteUiFocus.moveRight()
+        assertEquals(RemoteUiKeys.LAYERS_VOICE, focused())
+        RemoteUiFocus.moveDown()
+        assertEquals(RemoteUiKeys.LAYERS_VOICE, focused())
+        RemoteUiFocus.activate()
+        // `●` presses the chip that is on screen, and never the `🌙` the rider cannot see.
+        assertEquals(listOf("map::🔊"), presses)
+    }
+
+    @Test
+    fun aKeyWithNoAreaIsNotRegisteredAtAll() {
+        // A key measured at a 0 px rect is a control that is not drawn: the ring that lands on it
+        // is the dead remote the rider reads, so `register` refuses it.
+        RemoteUiFocus.register(
+            RemoteUiFocus.Target("map", "traffic", "Tráfico", 10f, 10f, 10f, 10f) { presses.add("press") },
+        )
+        assertNull(focused())
+        RemoteUiFocus.moveUp()
+        RemoteUiFocus.moveDown()
+        assertNull(focused())
+        RemoteUiFocus.activate()
+        assertTrue(presses.isEmpty())
+    }
+
+    @Test
+    fun theRingCannotStayOnAKeyThatIsNoLongerDrawn() {
+        // The window of the results list: 200 px tall, three rows of 90 px.
+        val window = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
+        chipIn("map", RemoteUiKeys.resRow("P1"), 0f, 20f, 300f, 110f, window)
+        chipIn("map", RemoteUiKeys.resRow("P2"), 0f, 114f, 300f, 200f, window)
+        chipIn("map", RemoteUiKeys.resRow("P3"), 0f, 214f, 300f, 304f, window) // below the fold
+        assertEquals("res::P1", focused())
+        RemoteUiFocus.moveDown()
+        assertEquals("res::P2", focused())
+        // The list scrolls one row: P1 leaves the window (its rect is cut to nothing, so its key
+        // leaves the ring), the rows shift by one, and P3 arrives at the bottom of the window.
+        // The ring stays on its key (the door it is, see `keyUnderRing`), and ▼ from it lands on
+        // the row that is drawn, not on a row below the fold.
+        RemoteUiFocus.unregister("map", RemoteUiKeys.resRow("P1"))
+        chipIn("map", RemoteUiKeys.resRow("P2"), 0f, 20f, 300f, 110f, window)
+        chipIn("map", RemoteUiKeys.resRow("P3"), 0f, 114f, 300f, 200f, window)
+        assertEquals("res::P2", focused())
+        RemoteUiFocus.moveDown()
+        assertEquals("res::P3", focused())
+        RemoteUiFocus.activate()
+        assertEquals(listOf("map::res::P3"), presses)
+    }
+
+    @Test
+    fun theKoveStripsTakeTheRowsUnderTheDashboardOutOfTheRing() {
+        // The band the rider can see on the panel: 600 px wide, from `topStrip` 128 px to
+        // `1024 - bottomStrip` 768 px. The rows of the layers card that overflow the card land
+        // under the bike data the Kove HUD paints on top of the video.
+        RemoteUiFocus.activeOwner.value = RemoteUiFocus.OWNER_TFT
+        val band = RemoteUiFocus.UiRect(0f, 128f, 600f, 768f)
+        chipIn(RemoteUiFocus.OWNER_TFT, RemoteUiKeys.LAYERS_TRAFFIC, 12f, 700f, 120f, 744f, band)
+        chipIn(RemoteUiFocus.OWNER_TFT, RemoteUiKeys.LAYERS_VOICE, 12f, 800f, 120f, 844f, band)
+        assertEquals(RemoteUiKeys.LAYERS_TRAFFIC, focused())
+        RemoteUiFocus.moveDown()
+        // The row under the dashboard is not in the ring, so ▼ stays on the row the rider sees.
+        assertEquals(RemoteUiKeys.LAYERS_TRAFFIC, focused())
+        RemoteUiFocus.activate()
+        assertEquals(listOf("tft::🚗"), presses)
+    }
+
+    @Test
+    fun aSectionTheParentClipErasesLeavesItsRowsOutOfTheRing() {
+        // The clips nest: the layers panel is a scroll section, and its alternatives list is a
+        // section inside it. When the parent card erases the inner section, the section publishes
+        // an empty rect, and every row of its lazy buffer is cut out of the ring.
+        val card = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
+        assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(0f, 300f, 300f, 420f), card))
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_PANEL, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
+        assertNull(focused())
+        RemoteUiFocus.activate()
+        assertTrue(presses.isEmpty())
     }
 
     // -------------------------------------------------------------- the key parity
