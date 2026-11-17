@@ -518,8 +518,22 @@ internal fun ResultRow(
         // of growing on a long address; a name cut by the ellipsis is still readable, and `★`
         // opens the full card with the address.
         Column(modifier = Modifier.weight(1f)) {
+            // `weight(1f, fill = false)` on the long texts: the card has a fixed width, and
+            // a text **without weight** measures at its own words, so a long name/address ate
+            // the whole row and the **fixed neighbours (distance, category) fell to 0 dp and
+            // vanished** (the dump of a long "restaurante" list showed rows without `5,7 km`
+            // and without the category chip). `fill = false` gives the text the **lesser** of
+            // its content and the free space: the words get what they need up to the row, and
+            // the distance/category chips always keep their slice.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    p.primary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 if (distance.isNotEmpty()) {
                     Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
                 }
@@ -531,6 +545,7 @@ internal fun ResultRow(
                     color = if (night) SubtleDark else SubtleLight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (category.isNotEmpty()) {
                     Text(category, fontSize = 12.sp, color = GoogleBlue)

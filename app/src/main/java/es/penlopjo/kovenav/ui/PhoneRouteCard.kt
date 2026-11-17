@@ -382,6 +382,7 @@ internal fun RouteCard(
                                     "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí",
                                     fontSize = 12.sp,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     "en el km ${"%.1f".format(poi.kmAlong)} de la ruta",
@@ -463,7 +464,7 @@ internal fun RouteCard(
                             )
                         }
                         if (r.radar.label.isNotBlank()) {
-                            Text(r.radar.label, fontSize = 10.sp, maxLines = 1, color = if (night) SubtleDark else SubtleLight)
+                            Text(r.radar.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (night) SubtleDark else SubtleLight)
                         }
                     }
                 }
