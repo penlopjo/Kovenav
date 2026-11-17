@@ -80,6 +80,7 @@ import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
 import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
+import es.penlopjo.kovenav.ui.theme.SurfaceLight
 import es.penlopjo.kovenav.ui.theme.SubtleLight
 import es.penlopjo.kovenav.ui.theme.SubtleDark
 import kotlinx.coroutines.delay
@@ -333,10 +334,18 @@ internal fun MapChip(
 }
 
 /** Google Maps' square map button: white tile (dark pill at night), thin border, glyph
- *  centred. `selected` paints it in Google blue (the layers and POI switches), `accent`
- *  is the Google red of the stop. `desc` is the word the glyph stands for, read by
- *  TalkBack (`contentDescription`): the icon-only switches are named by their glyph, so
- *  the name lives in the accessibility tree, not on the screen. */
+ *  centred. **`selected` fills the tile** in Google blue (the layers and POI switches),
+ *  because the state cannot travel in the glyph: these glyphs are **emoji** (`🚗` `🔊`
+ *  `🌙` `📷` `🗺` `📍`), and Android paints an emoji from its **color** font, so `color =`
+ *  and `fontWeight =` reach neither of them. Painting the state in the letter made the
+ *  four tiles of the layers panel draw the same square with the switch on and with it
+ *  off, and the rider had no way to know whether Tráfico, Voz, Noche or the radar watch
+ *  were pulsated. The state therefore lives in the **tile**: ON is the filled blue square,
+ *  OFF is the empty square with its thin border — the same filled/empty pair `MapChip`
+ *  paints with a word, where the letter *can* take the color. `accent` is the Google red
+ *  of the stop. `desc` is the word the glyph stands for, read by TalkBack (`contentDescription`
+ *  **plus its state**): an emoji says nothing about ON/OFF on its own, so an unlabelled
+ *  accessibility tree would leave a screen reader with the same dead end the eye has. */
 @Composable
 internal fun MapBtn(
     glyph: String,
@@ -351,11 +360,27 @@ internal fun MapBtn(
         modifier = Modifier
             .remoteUiTarget(glyph, desc ?: glyph, onClick)
             .size(tile)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(12.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp))
+            .background(
+                if (selected) GoogleBlue else if (night) PillDark else PillLight,
+                RoundedCornerShape(12.dp),
+            )
+            // The border belongs to the **empty** tile: a border over a filled square
+            // would cut the fill apart, and the filled square is the sign itself.
+            .then(
+                if (selected) Modifier
+                else Modifier.border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp)),
+            )
             .remoteUiRing(glyph, 12.dp)
             .clickable(onClick = onClick)
-            .then(if (desc != null) Modifier.semantics { contentDescription = desc } else Modifier),
+            .then(
+                if (desc != null) Modifier.semantics {
+                    // The state only goes to the reader for the **switches**: an accent
+                    // tile (`■` the stop) is an action, not a switch, so it has no off.
+                    contentDescription =
+                        if (accent != Color.Unspecified) desc
+                        else "$desc ${if (selected) "on" else "off"}"
+                } else Modifier,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -371,7 +396,11 @@ internal fun MapBtn(
             // it is the inverse: dark letter on a dark tile.
             color = when {
                 accent != Color.Unspecified -> accent
-                selected -> GoogleBlue
+                // ON: the tile is Google blue, so a letter that is **not** an emoji (the
+                // `N`, the `◎`, the `＋−`, the `■` family) goes white on it or it would
+                // vanish into the fill. The emoji ignore this and keep their own colors,
+                // which is exactly why the fill, not the glyph, is the state sign.
+                selected -> if (night) OnSurfaceDark else SurfaceLight
                 night -> OnSurfaceDark
                 else -> OnSurfaceLight
             },

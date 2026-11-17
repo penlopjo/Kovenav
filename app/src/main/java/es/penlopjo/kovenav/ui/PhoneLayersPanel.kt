@@ -189,7 +189,11 @@ internal fun LayersPanel(
             // (TalkBack reads `Tráfico`, `Voz`, `Noche`, `Radares avisos`), and the TFT
             // panel keeps the word chips — the screen of the bike has no touch and is read
             // at a distance, so there the labels stay (see `TftPanelOverlay.renderLayers`).
-            // `selected` paints the tile in Google blue, exactly as `🗺`/`📍` do.
+            // The state is painted in the **tile**, not in the glyph: these four are emoji
+            // and Android paints an emoji from its color font, so a blue letter would be
+            // the same blue letter in both states (see [MapBtn]). ON fills the square in
+            // Google blue, OFF leaves it empty with its thin border, exactly as `🗺`/`📍`
+            // do in the column under it.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // The traffic layer of the map.
                 item { MapBtn(RemoteUiKeys.LAYERS_TRAFFIC, night, traffic, { onTraffic(!traffic) }, desc = "Tráfico") }
