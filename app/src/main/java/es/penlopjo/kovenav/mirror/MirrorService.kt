@@ -287,6 +287,7 @@ class MirrorService : Service() {
                     "svc",
                     "frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value / 1024}KB " +
                         "vídeo=${KoveState.videoConnected.value} ventana=${KoveState.tftWindow.value} " +
+                        "${encoder?.displayStateLine().orEmpty()} " +
                         "${CameraMirror.ownerLine()} espejo=${KoveState.mirrorOn.value} " +
                         (encoder?.lagLine() ?: "sin encoder"),
                 )

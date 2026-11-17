@@ -280,14 +280,15 @@ object CameraMirror {
         KoveState.phoneAwake.value = false
         owner.value = OWNER_PANEL
         followPanel = true
-        // The map activity is paused with the screen, and the **only** producer of published frames is
-        // that activity, so from this point `frames` stays 0: the mirror link can stay `vídeo=true` and
-        // the TFT mirror nothing. The line says it, so `frames=0` reads as the app behaviour (the phone
-        // sleeps), not as a broken link.
+        // The map on the TFT is the window the service owns in [TftWindow], not the paused activity, so
+        // the NavView stays resumed and can keep painting with the phone in the pocket. What kills the
+        // picture is the **display state**: when the device goes idle Android puts the virtual display in
+        // OFF, the surface receives nothing, and the log shows `frames` frozen with `vídeo=true`. The
+        // `pantalla TFT` field of the `svc` line is the number that tells which of the two is happening.
         KoveLog.add(
             "espejo",
-            "el móvil duerme: la TFT manda su cámara · el mapa deja de publicar frames (la actividad " +
-                "está pausada), la TFT quedará helada hasta que el móvil despierte",
+            "el móvil duerme: la TFT manda su cámara · la ventana del panel sigue viva (la manda el " +
+                "servicio), así que si la TFT se queda negra la causa es la display en OFF, no la ventana",
         )
     }
 

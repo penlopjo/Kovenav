@@ -919,3 +919,587 @@ KoveNav 1.0 · Android 16 · Xiaomi 24117RN76E
 23:08:03  svc: frames=1735 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
 23:08:08  svc: frames=1746 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
 23:08:13  svc: frames=1754 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:08:18  svc: frames=1757 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:22  BLE: GATT error status=147 newState=0
+23:08:22  BLE: retry in 1 s (attempt 1)
+23:08:23  BLE: reconnecting to C4:00:42:CA:40:0E
+23:08:23  BLE: connecting to C4:00:42:CA:40:0E
+23:08:23  svc: frames=1773 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:08:28  svc: frames=1779 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:33  svc: frames=1798 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:08:33  Mirror: frames=1800 bytes=10201446 video=false control=false
+23:08:38  svc: frames=1805 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:43  svc: frames=1810 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:48  svc: frames=1816 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:53  BLE: GATT error status=147 newState=0
+23:08:53  BLE: retry in 1 s (attempt 1)
+23:08:53  svc: frames=1826 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:08:54  BLE: reconnecting to C4:00:42:CA:40:0E
+23:08:54  BLE: connecting to C4:00:42:CA:40:0E
+23:08:59  svc: frames=1827 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:04  svc: frames=1833 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:09  svc: frames=1838 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:14  svc: frames=1849 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:19  svc: frames=1849 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:09:24  svc: frames=1860 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:24  BLE: GATT error status=147 newState=0
+23:09:24  BLE: retry in 1 s (attempt 1)
+23:09:25  BLE: reconnecting to C4:00:42:CA:40:0E
+23:09:25  BLE: connecting to C4:00:42:CA:40:0E
+23:09:29  svc: frames=1860 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:09:34  svc: frames=1871 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:39  svc: frames=1871 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:09:44  svc: frames=1882 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:09:49  svc: frames=1882 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:09:54  svc: frames=1908 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:09:55  BLE: GATT error status=147 newState=0
+23:09:55  BLE: retry in 1 s (attempt 1)
+23:09:56  BLE: reconnecting to C4:00:42:CA:40:0E
+23:09:56  BLE: connecting to C4:00:42:CA:40:0E
+23:09:59  svc: frames=1908 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:10:04  svc: frames=1919 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:09  svc: frames=1922 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:14  svc: frames=1930 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:19  svc: frames=1930 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:10:24  svc: frames=1956 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:26  BLE: GATT error status=147 newState=0
+23:10:26  BLE: retry in 1 s (attempt 1)
+23:10:27  BLE: reconnecting to C4:00:42:CA:40:0E
+23:10:27  BLE: connecting to C4:00:42:CA:40:0E
+23:10:29  svc: frames=1960 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:29  Mirror: 900 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:10:34  svc: frames=1967 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:10:39  svc: frames=1967 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:10:44  svc: frames=1978 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:49  svc: frames=1983 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:54  svc: frames=1989 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:10:57  BLE: GATT error status=147 newState=0
+23:10:57  BLE: retry in 1 s (attempt 1)
+23:10:58  BLE: reconnecting to C4:00:42:CA:40:0E
+23:10:58  BLE: connecting to C4:00:42:CA:40:0E
+23:10:59  svc: frames=1990 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:04  svc: frames=2000 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:09  svc: frames=2026 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:14  svc: frames=2026 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:11:19  svc: frames=2037 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:24  svc: frames=2037 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:11:28  BLE: GATT error status=147 newState=0
+23:11:28  BLE: retry in 1 s (attempt 1)
+23:11:29  BLE: reconnecting to C4:00:42:CA:40:0E
+23:11:29  BLE: connecting to C4:00:42:CA:40:0E
+23:11:29  svc: frames=2048 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:11:34  svc: frames=2048 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:11:39  svc: frames=2059 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:44  svc: frames=2059 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:11:49  svc: frames=2070 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:11:54  svc: frames=2070 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:11:59  BLE: GATT error status=147 newState=0
+23:11:59  BLE: retry in 1 s (attempt 1)
+23:11:59  svc: frames=2081 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:12:00  BLE: reconnecting to C4:00:42:CA:40:0E
+23:12:00  BLE: connecting to C4:00:42:CA:40:0E
+23:12:04  svc: frames=2081 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:12:09  svc: frames=2092 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:12:14  svc: frames=2092 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:12:16  Mirror: frames=2100 bytes=10201446 video=false control=false
+23:12:19  svc: frames=2103 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:12:24  svc: frames=2114 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:12:29  svc: frames=2140 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:12:30  BLE: GATT error status=147 newState=0
+23:12:30  BLE: retry in 1 s (attempt 1)
+23:12:31  BLE: reconnecting to C4:00:42:CA:40:0E
+23:12:31  BLE: connecting to C4:00:42:CA:40:0E
+23:12:35  svc: frames=2140 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:12:40  svc: frames=2151 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:12:45  svc: frames=2151 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:12:50  svc: frames=2162 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:12:55  svc: frames=2162 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:00  svc: frames=2173 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 2, 0 lentas)
+23:13:01  BLE: GATT error status=147 newState=0
+23:13:01  BLE: retry in 1 s (attempt 1)
+23:13:02  BLE: reconnecting to C4:00:42:CA:40:0E
+23:13:02  BLE: connecting to C4:00:42:CA:40:0E
+23:13:05  svc: frames=2184 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:13:10  svc: frames=2184 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:15  svc: frames=2195 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:13:20  svc: frames=2195 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:25  svc: frames=2206 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:13:30  svc: frames=2206 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:32  BLE: GATT error status=147 newState=0
+23:13:32  BLE: retry in 1 s (attempt 1)
+23:13:33  BLE: reconnecting to C4:00:42:CA:40:0E
+23:13:33  BLE: connecting to C4:00:42:CA:40:0E
+23:13:35  svc: frames=2217 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:13:40  svc: frames=2217 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:45  svc: frames=2244 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:13:50  svc: frames=2244 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:13:55  svc: frames=2255 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:14:00  svc: frames=2255 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:01  Mirror: 1200 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:14:03  BLE: GATT error status=147 newState=0
+23:14:03  BLE: retry in 1 s (attempt 1)
+23:14:04  BLE: reconnecting to C4:00:42:CA:40:0E
+23:14:04  BLE: connecting to C4:00:42:CA:40:0E
+23:14:05  svc: frames=2266 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:14:10  svc: frames=2266 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:15  svc: frames=2277 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:14:20  svc: frames=2277 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:25  svc: frames=2292 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:14:30  svc: frames=2292 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:34  BLE: GATT error status=147 newState=0
+23:14:34  BLE: retry in 1 s (attempt 1)
+23:14:35  svc: frames=2303 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:14:35  BLE: reconnecting to C4:00:42:CA:40:0E
+23:14:35  BLE: connecting to C4:00:42:CA:40:0E
+23:14:40  svc: frames=2303 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:45  svc: frames=2314 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:14:50  svc: frames=2314 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:14:55  svc: frames=2325 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:15:00  svc: frames=2350 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:15:05  BLE: GATT error status=147 newState=0
+23:15:05  BLE: retry in 1 s (attempt 1)
+23:15:05  svc: frames=2351 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:15:06  BLE: reconnecting to C4:00:42:CA:40:0E
+23:15:06  BLE: connecting to C4:00:42:CA:40:0E
+23:15:10  svc: frames=2362 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:15:15  svc: frames=2362 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:15:20  svc: frames=2373 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:15:25  svc: frames=2373 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:15:30  svc: frames=2384 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:15:35  svc: frames=2384 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:15:36  BLE: GATT error status=147 newState=0
+23:15:36  BLE: retry in 1 s (attempt 1)
+23:15:37  BLE: reconnecting to C4:00:42:CA:40:0E
+23:15:37  BLE: connecting to C4:00:42:CA:40:0E
+23:15:40  svc: frames=2395 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:15:45  svc: frames=2395 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:15:50  Mirror: frames=2400 bytes=10201446 video=false control=false
+23:15:50  svc: frames=2406 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:15:55  svc: frames=2406 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:16:00  svc: frames=2417 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:16:05  svc: frames=2417 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:16:07  BLE: GATT error status=147 newState=0
+23:16:07  BLE: retry in 1 s (attempt 1)
+23:16:08  BLE: reconnecting to C4:00:42:CA:40:0E
+23:16:08  BLE: connecting to C4:00:42:CA:40:0E
+23:16:10  svc: frames=2428 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:16:15  svc: frames=2428 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:16:21  svc: frames=2454 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:16:26  svc: frames=2465 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:16:31  svc: frames=2476 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:16:36  svc: frames=2476 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:16:38  BLE: GATT error status=147 newState=0
+23:16:38  BLE: retry in 1 s (attempt 1)
+23:16:39  BLE: reconnecting to C4:00:42:CA:40:0E
+23:16:39  BLE: connecting to C4:00:42:CA:40:0E
+23:16:41  svc: frames=2487 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:16:46  svc: frames=2487 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:16:51  svc: frames=2498 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:16:56  svc: frames=2507 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:17:01  svc: frames=2509 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:06  svc: frames=2515 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:09  BLE: GATT error status=147 newState=0
+23:17:09  BLE: retry in 1 s (attempt 1)
+23:17:10  BLE: reconnecting to C4:00:42:CA:40:0E
+23:17:10  BLE: connecting to C4:00:42:CA:40:0E
+23:17:11  svc: frames=2520 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:16  svc: frames=2531 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:17:21  svc: frames=2531 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:17:26  svc: frames=2538 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:17:31  svc: frames=2542 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:36  Mirror: 1500 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:17:36  svc: frames=2563 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:17:40  BLE: GATT error status=147 newState=0
+23:17:40  BLE: retry in 1 s (attempt 1)
+23:17:41  svc: frames=2568 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:17:41  BLE: reconnecting to C4:00:42:CA:40:0E
+23:17:41  BLE: connecting to C4:00:42:CA:40:0E
+23:17:46  svc: frames=2576 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:51  svc: frames=2579 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:17:56  svc: frames=2590 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:01  svc: frames=2590 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:18:06  svc: frames=2601 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:11  svc: frames=2601 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:18:11  BLE: GATT error status=147 newState=0
+23:18:11  BLE: retry in 1 s (attempt 1)
+23:18:12  BLE: reconnecting to C4:00:42:CA:40:0E
+23:18:12  BLE: connecting to C4:00:42:CA:40:0E
+23:18:16  svc: frames=2612 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:21  svc: frames=2618 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:26  svc: frames=2637 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:18:31  svc: frames=2637 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:18:36  svc: frames=2648 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:18:41  svc: frames=2648 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:18:42  BLE: GATT error status=147 newState=0
+23:18:42  BLE: retry in 1 s (attempt 1)
+23:18:43  BLE: reconnecting to C4:00:42:CA:40:0E
+23:18:43  BLE: connecting to C4:00:42:CA:40:0E
+23:18:46  svc: frames=2659 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:51  svc: frames=2671 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:18:56  svc: frames=2685 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:01  svc: frames=2686 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:06  svc: frames=2696 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:19:11  Mirror: frames=2700 bytes=10201446 video=false control=false
+23:19:11  svc: frames=2701 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:13  BLE: GATT error status=147 newState=0
+23:19:13  BLE: retry in 1 s (attempt 1)
+23:19:14  BLE: reconnecting to C4:00:42:CA:40:0E
+23:19:14  BLE: connecting to C4:00:42:CA:40:0E
+23:19:16  svc: frames=2707 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:21  svc: frames=2708 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:26  svc: frames=2718 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:31  svc: frames=2724 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:19:36  svc: frames=2729 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:41  svc: frames=2731 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:19:44  BLE: GATT error status=147 newState=0
+23:19:44  BLE: retry in 1 s (attempt 1)
+23:19:45  BLE: reconnecting to C4:00:42:CA:40:0E
+23:19:45  BLE: connecting to C4:00:42:CA:40:0E
+23:19:46  svc: frames=2740 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:19:51  svc: frames=2751 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:19:56  svc: frames=2751 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:20:01  svc: frames=2762 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:20:07  svc: frames=2762 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:20:12  svc: frames=2788 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:20:15  BLE: GATT error status=147 newState=0
+23:20:15  BLE: retry in 1 s (attempt 1)
+23:20:16  BLE: reconnecting to C4:00:42:CA:40:0E
+23:20:16  BLE: connecting to C4:00:42:CA:40:0E
+23:20:17  svc: frames=2788 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:20:22  svc: frames=2809 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:20:27  svc: frames=2810 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:20:32  svc: frames=2821 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:20:37  svc: frames=2821 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:20:42  svc: frames=2832 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:20:46  BLE: GATT error status=147 newState=0
+23:20:46  BLE: retry in 1 s (attempt 1)
+23:20:47  svc: frames=2832 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:20:47  BLE: reconnecting to C4:00:42:CA:40:0E
+23:20:47  BLE: connecting to C4:00:42:CA:40:0E
+23:20:52  svc: frames=2843 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:20:57  svc: frames=2843 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:21:02  svc: frames=2854 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:07  svc: frames=2854 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:21:08  Mirror: 1800 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:21:12  svc: frames=2865 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:21:17  svc: frames=2865 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:21:18  BLE: GATT error status=147 newState=0
+23:21:18  BLE: retry in 1 s (attempt 1)
+23:21:19  BLE: reconnecting to C4:00:42:CA:40:0E
+23:21:19  BLE: connecting to C4:00:42:CA:40:0E
+23:21:22  svc: frames=2876 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:27  svc: frames=2877 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:32  svc: frames=2902 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:37  svc: frames=2902 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:21:42  svc: frames=2913 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:47  svc: frames=2924 bytes=9962KB vídeo=false ventana=añadida en display 11 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 0, 0 lentas)
+23:21:49  BLE: GATT error status=147 newState=0
+23:21:49  BLE: retry in 1 s (attempt 1)
+23:21:50  BLE: reconnecting to C4:00:42:CA:40:0E
+23:21:50  BLE: connecting to C4:00:42:CA:40:0E
+KoveNav 1.0 · Android 16 · Xiaomi 24117RN76E
+2026-11-17 23:21:52  === inicio de sesión ===
+23:21:52  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+23:21:52  app: KoveNav starting (API key loaded)
+23:21:53  mando: modo al Start: MAP_ZOOM (pref KEY_MODE saved: 'MAP_ZOOM')
+23:21:54  radar: vigilancia de radares off
+23:21:54  media: servicio de accesibilidad conectado (música + mando QXS-001)
+23:21:54  radar: censo cargado del caché Overpass: 3155 radares
+23:21:55  radar: voz de radares lista (es-ES-language)
+23:22:00  llamada: acceso a notificaciones concedido
+23:24:07  wifi: auto-mirroring activado
+23:24:07  wifi: monitor de WiFi iniciado
+23:24:07  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+23:24:07  wifi: Conectado a MOVISTAR_PLUS_7E60 (5 GHz) · IP 192.168.1.36
+23:24:07  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+23:24:07  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+23:24:08  loc: Last location 41.702401 -4.7465397
+23:24:21  conectar: el teléfono no está en el hotspot de la moto: se manda la sugerencia y se abre Ajustes WiFi (acepta allí unirse a CQKY_82a8c83a3), y al estar dentro vuelve a pulsar
+23:24:21  wifi: Sugerencia enviada: Android pedirá unirse a CQKY_82a8c83a3
+23:24:21  wifi: abierta la pantalla WiFi del sistema
+23:24:22  wifi: Vista la red de la moto CQKY_82a8c83a3 (2.4 GHz · justa). Únete desde Ajustes WiFi y pulsa Localizar.
+23:24:27  wifi: monitor de WiFi iniciado
+23:24:27  wifi: Estás en el hotspot de la moto (CQKY_82a8c83a3) · IP 0.0.0.0
+23:24:27  wifi: Hotspot de la moto CQKY_82a8c83a3: el mirroring arranca solo
+23:24:27  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+23:24:27  wifi: Estás en el hotspot de la moto (CQKY_82a8c83a3) · IP 0.0.0.0
+23:24:27  svc: Hotspot: ssid=CQKY_82a8c83a3 network=188 ip=0.0.0.0 gw=0.0.0.0 (sólo los puertos TFT van a esta red; el proceso mantiene internet)
+23:24:27  Wake lock acquired
+23:24:27  Mirror: VirtualDisplay 600x1024@320 displayId=12
+23:24:27  svc: Virtual display id=12 running=true
+23:24:28  TFT: densidad del panel 2.0 · escala 0.7 (pill 52.0 dp = 72 px, letra de tarjeta 15 sp = 21.0 px, radar 230.0 dp = 322 px, píldora 52.0 dp = 72 px)
+23:24:28  TFT: RemoteUiScreen("tft"): los controles de la TFT entran en el anillo
+23:24:28  TFT: ventana del mapa añadida a display 12
+23:24:28  svc: panel del servicio: display 12 · 600x1024
+23:24:28  svc: el hotspot aún no da IP: los puertos esperan a que llegue
+23:24:28  BLE: connecting to C4:00:42:CA:40:0E
+23:24:29  TFT: mapa listo (padding top 128 · bottom 256 px)
+23:24:29  route: la ruta de la TFT aún no tiene coordenadas (0 waypoint(s))
+23:24:29  route: la ruta de la TFT aún no tiene coordenadas (0 waypoint(s))
+23:24:29  route: la ruta de la TFT aún no tiene coordenadas (0 waypoint(s))
+23:24:29  espejo: panel unido: la cámara la manda la TFT
+23:24:29  TFT: columna de tejas: N ◎ + − 🗺 📍 🛣 (7 tejas visibles) de y 128 a 639 · teja 61 px · escala 0.7 · espejo UI on · la banda visible acaba en 768 (la tira de datos de la bici empieza ahí) · quedan 129 px por encima · filas de resultados que caben: 3
+23:24:29  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+23:24:29  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+23:24:30  BLE: connected, requesting MTU 512
+23:24:30  BLE: MTU=247 (status=0)
+23:24:30  BLE: Kove service 0000e0ff-3c17-d293-8e48-14fe2e4da212
+23:24:30  mando: QXS-001 código 85 ● click → centrarse and mute voice (mapa zoom) / control accionated (UI) · ● no-op in map mode (mapa paneo)
+23:24:30  mando: modo UI: ● acciona Mapa (menú del móvil)
+23:24:30  BLE: notifications enabled, handshake started
+23:24:30  BLE <- {
+	"msg_id":	27,
+	"func":	"PAIR",
+	"act":	"send_pairresult",
+	"result":	1
+}
+23:24:30  BLE: pair confirmed, enabling mirroring flags
+23:24:30  svc: Pair confirmed by TFT — mirroring flags sent
+23:24:30  radar: vigilancia: 0 radares en la ruta · 0 mirando · bandas 1000/500/200 m
+23:24:30  ruta: tipo de ruta elegido: Sin Autopistas/Autovías
+23:24:30  ruta: líneas alternativas encendidas
+23:24:30  radar: radares: 3155 · censo 2026-11-17 (caché Overpass)
+23:24:30  map: preview con NavigationView (UI de navegación del SDK)
+23:24:30  nav: Navigator requested by the map
+23:24:30  map: sin proveedor road-snapped: el preview usa el GPS raw
+23:24:30  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+23:24:30  espejo: el móvil manda la cámara (mapa unido al espejo)
+23:24:30  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+23:24:30  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+23:24:31  map: el hueco de arriba mide 290px: la ruta se encuadra en la parte baja
+23:24:31  svc: IP del hotspot: 192.168.10.2, se abren los puertos
+23:24:31  TCP: listening on 192.168.10.2:15456
+23:24:31  TCP: listening on 192.168.10.2:15457
+23:24:31  TCP: listening on 192.168.10.2:17818
+23:24:31  TCP: TFT control connected from 192.168.10.1
+23:24:31  TCP <- control: {"msg_id":27,"func":"TUC","act":"SEND","tuc":"F","tucs":0}
+23:24:31  TFT>: {"msg_id":27,"func":"TUC","act":"SEND","tuc":"F","tucs":0}
+23:24:31  TCP: control handshake done
+23:24:31  BLE <- {
+	"msg_id":	10,
+	"item":	1,
+	"current":	0,
+	"max":	0,
+	"average":	0
+}
+23:24:31  wifi: Estás en el hotspot de la moto (CQKY_82a8c83a3) · IP 192.168.10.2
+23:24:32  nav: Navigator ready (SDK 8.1.0)
+23:24:32  map: el mapa sigue al usuario (punto azul + cámara)
+23:24:32  BLE <- {
+	"msg_id":	10,
+	"item":	2,
+	"total":	0,
+	"subtotal":	0
+}
+23:24:33  BLE <- {
+	"msg_id":	10,
+	"item":	3,
+	"tire_pressure":	0,
+	"remaining_oil":	0,
+	"endurance":	0
+}
+23:24:34  svc: frames=102 bytes=0KB vídeo=false ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 2, 0 lentas)
+23:24:39  svc: frames=252 bytes=0KB vídeo=false ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:24:39  TCP: TFT video connected from 192.168.10.1
+23:24:39  svc: TFT opened the video port
+23:24:40  TCP: TFT heartbeat port connected
+23:24:40  svc: estado:añadida en display 12 display=12 control=true vídeo=true frames=288
+23:24:41  Mirror: frames=300 bytes=225098 video=true control=true
+23:24:42  map: centrado en el rider (zoom 16.0, punto pegado a la carretera)
+23:24:44  svc: frames=402 bytes=818KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 235 ms (peor 7287) · escritura TCP 0 ms (peor 4, 0 lentas)
+23:24:48  map: zoom más desde 16,0
+23:24:49  map: zoom menos desde 17,0
+23:24:49  svc: frames=553 bytes=1790KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 14 ms (peor 31) · escritura TCP 0 ms (peor 5, 0 lentas)
+23:24:50  map: zoom menos desde 16,0
+23:24:51  map: zoom menos desde 15,0
+23:24:51  Mirror: frames=600 bytes=2134315 video=true control=true
+23:24:52  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+23:24:52  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+23:24:52  manillar: tecla UP → zoom +1
+23:24:52  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+23:24:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+23:24:53  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+23:24:53  manillar: tecla UP → zoom +1
+23:24:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+23:24:54  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:24:54  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:24:54  manillar: tecla DOWN → zoom -1
+23:24:54  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:24:54  svc: frames=703 bytes=2607KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 17 ms (peor 46) · escritura TCP 0 ms (peor 4, 0 lentas)
+23:24:55  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:24:55  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:24:55  manillar: tecla DOWN → zoom -1
+23:24:55  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:24:56  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:24:56  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:24:56  manillar: tecla DOWN → zoom -1
+23:24:56  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:24:58  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+23:24:58  mando: QXS-001 código 85 ● long → cambiar modo UI → mapa(zoom) → mapa(paneo) → UI
+23:24:58  mando: modo mapa(paneo)
+23:24:59  svc: frames=854 bytes=3501KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 15 ms (peor 35) · escritura TCP 0 ms (peor 5, 0 lentas)
+23:25:00  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+23:25:00  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+23:25:00  mando: QXS-001 código 87 ▶ click → nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha
+23:25:00  manillar: paneo este (the step of the live camera of el móvil)
+23:25:00  map: paneo del móvil (zoom 13,0) → 41,70192, -4,73175
+23:25:00  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+23:25:01  Mirror: frames=900 bytes=3869561 video=true control=true
+23:25:03  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+23:25:03  mando: QXS-001 código 88 ◀ click → nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda
+23:25:03  manillar: paneo oeste (the step of the live camera of el móvil)
+23:25:03  map: paneo del móvil (zoom 13,0) → 41,70169, -4,74629
+23:25:03  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+23:25:04  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+23:25:04  mando: QXS-001 código 88 ◀ click → nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda
+23:25:04  manillar: paneo oeste (the step of the live camera of el móvil)
+23:25:04  map: paneo del móvil (zoom 13,0) → 41,70147, -4,76083
+23:25:04  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+23:25:04  svc: frames=1006 bytes=4412KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 16 ms (peor 47) · escritura TCP 0 ms (peor 3, 0 lentas)
+23:25:04  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+23:25:04  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+23:25:04  manillar: paneo norte (the step of the live camera of el móvil)
+23:25:04  map: paneo del móvil (zoom 13,0) → 41,71224, -4,76065
+23:25:04  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+23:25:05  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+23:25:05  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+23:25:05  manillar: paneo norte (the step of the live camera of el móvil)
+23:25:05  map: paneo del móvil (zoom 13,0) → 41,72300, -4,76047
+23:25:05  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+23:25:09  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+23:25:09  mando: QXS-001 código 87 ▶ click → nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha
+23:25:09  manillar: paneo este (the step of the live camera of el móvil)
+23:25:09  map: paneo del móvil (zoom 13,0) → 41,72278, -4,74557
+23:25:09  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+23:25:09  svc: frames=1158 bytes=5199KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 16 ms (peor 32) · escritura TCP 0 ms (peor 5, 0 lentas)
+23:25:11  Mirror: frames=1200 bytes=5519731 video=true control=true
+23:25:11  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+23:25:11  mando: QXS-001 código 87 ▶ click → nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha
+23:25:11  manillar: paneo este (the step of the live camera of el móvil)
+23:25:11  map: paneo del móvil (zoom 13,0) → 41,72256, -4,73067
+23:25:11  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+23:25:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+23:25:13  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+23:25:13  manillar: paneo norte (the step of the live camera of el móvil)
+23:25:13  map: paneo del móvil (zoom 13,0) → 41,73333, -4,73050
+23:25:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+23:25:14  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+23:25:14  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+23:25:15  svc: frames=1309 bytes=6060KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 18 ms (peor 32) · escritura TCP 0 ms (peor 4, 0 lentas)
+23:25:15  mando: QXS-001 código 85 ● click → centrarse and mute voice (mapa zoom) / control accionated (UI) · ● no-op in map mode (mapa paneo)
+23:25:15  mando: ● no hace nada en modo mapa(paneo)
+23:25:20  svc: frames=1459 bytes=6626KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 4, 0 lentas)
+23:25:21  Mirror: frames=1500 bytes=6958779 video=true control=true
+23:25:23  espejo: el móvil duerme: la TFT manda su cámara · el mapa deja de publicar frames (la actividad está pausada), la TFT quedará helada hasta que el móvil despierte
+23:25:25  svc: frames=1556 bytes=6964KB vídeo=true ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 5, 0 lentas)
+23:25:27  mando: sesión: código 87 (KEYCODE_MEDIA_NEXT) acción=0 capturada=sí
+23:25:27  mando: QXS-001 código 87 ▶ click → nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha
+23:25:27  manillar: paneo este (the step of the live camera of la TFT)
+23:25:27  map: paneo del panel (zoom 13,0) → 41,73279, -4,71560
+23:25:27  mando: sesión: código 87 (KEYCODE_MEDIA_NEXT) acción=1 capturada=sí
+23:25:30  svc: frames=1556 bytes=6964KB vídeo=true ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:25:31  mando: sesión: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0 capturada=sí
+23:25:31  mando: QXS-001 código 88 ◀ click → nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda
+23:25:31  manillar: paneo oeste (the step of the live camera of la TFT)
+23:25:31  map: paneo del panel (zoom 13,0) → 41,73247, -4,73032
+23:25:31  mando: sesión: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1 capturada=sí
+23:25:35  svc: frames=1556 bytes=6964KB vídeo=true ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP sin escrituras
+23:25:35  mando: sesión: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0 capturada=sí
+23:25:35  mando: QXS-001 código 88 ◀ click → nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda
+23:25:35  manillar: paneo oeste (the step of the live camera of la TFT)
+23:25:35  map: paneo del panel (zoom 13,0) → 41,73215, -4,74504
+23:25:35  mando: sesión: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1 capturada=sí
+23:25:40  svc: frames=1629 bytes=7012KB vídeo=true ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red 2054 ms (peor 2054) · escritura TCP 1 ms (peor 11, 0 lentas)
+23:25:41  espejo: el móvil vuelve al rider: la cámara de la TFT no era adoptable (zoom 13,0, centro 41,73182,-4,74504)
+23:25:44  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:25:44  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:25:44  manillar: paneo sur (the step of the live camera of el móvil)
+23:25:44  map: paneo del móvil (zoom 16,0) → 41,70169, -4,74708
+23:25:44  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:25:45  svc: frames=1771 bytes=7776KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 15 ms (peor 39) · escritura TCP 1 ms (peor 6, 0 lentas)
+23:25:46  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:25:46  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:25:46  manillar: paneo sur (the step of the live camera of el móvil)
+23:25:46  map: paneo del móvil (zoom 16,0) → 41,70028, -4,74705
+23:25:46  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:25:46  Mirror: frames=1800 bytes=8167057 video=true control=true
+23:25:46  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+23:25:46  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+23:25:46  manillar: paneo sur (the step of the live camera of el móvil)
+23:25:46  map: paneo del móvil (zoom 16,0) → 41,69888, -4,74703
+23:25:46  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+23:25:50  svc: frames=1923 bytes=8498KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red 12 ms (peor 33) · escritura TCP 0 ms (peor 4, 0 lentas)
+23:25:55  svc: frames=2048 bytes=8966KB vídeo=true ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 9, 0 lentas)
+23:26:00  TCP: video write failed: Software caused connection abort
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: video write failed: Broken pipe
+23:26:00  TCP: TFT video disconnected
+23:26:00  svc: TFT video closed
+23:26:00  TCP: TFT control disconnected
+23:26:00  TCP: all servers closed
+23:26:00  svc: el móvil se ha ido del hotspot: está en <unknown ssid> (la moto es CQKY_82a8c83a3) · los puertos TFT quedan fuera de la red de la moto, la pantalla quedará negra hasta volver a unirse a CQKY_82a8c83a3
+23:26:00  svc: frames=2076 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda el móvil espejo=true publicación→red sin publicación · escritura TCP 203 ms (peor 5676, 1 lentas)
+23:26:00  Mirror: 300 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:01  Mirror: frames=2100 bytes=9182166 video=false control=false
+23:26:02  espejo: el móvil duerme: la TFT manda su cámara · el mapa deja de publicar frames (la actividad está pausada), la TFT quedará helada hasta que el móvil despierte
+23:26:04  map: el hueco de arriba mide 0px: la ruta se encuadra en la parte baja
+23:26:05  svc: frames=2222 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 4, 0 lentas)
+23:26:10  svc: frames=2369 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 2, 0 lentas)
+23:26:11  Mirror: 600 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:11  Mirror: frames=2400 bytes=9182166 video=false control=false
+23:26:15  svc: frames=2518 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:19  BLE: GATT error status=8 newState=0
+23:26:19  BLE: retry in 1 s (attempt 1)
+23:26:20  svc: frames=2668 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:20  BLE: reconnecting to C4:00:42:CA:40:0E
+23:26:20  BLE: connecting to C4:00:42:CA:40:0E
+23:26:21  Mirror: 900 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:21  Mirror: frames=2700 bytes=9182166 video=false control=false
+23:26:25  svc: frames=2819 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:30  svc: frames=2970 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:31  Mirror: 1200 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:31  Mirror: frames=3000 bytes=9182166 video=false control=false
+23:26:35  svc: frames=3121 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:40  svc: frames=3263 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:41  Mirror: 1500 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:42  Mirror: frames=3300 bytes=9182166 video=false control=false
+23:26:45  svc: frames=3413 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:50  svc: frames=3545 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:26:50  BLE: GATT error status=147 newState=0
+23:26:50  BLE: retry in 1 s (attempt 1)
+23:26:51  BLE: reconnecting to C4:00:42:CA:40:0E
+23:26:51  BLE: connecting to C4:00:42:CA:40:0E
+23:26:52  Mirror: 1800 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:26:52  Mirror: frames=3600 bytes=9182166 video=false control=false
+23:26:56  svc: frames=3696 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:01  svc: frames=3848 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:02  Mirror: 2100 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:27:02  Mirror: frames=3900 bytes=9182166 video=false control=false
+23:27:06  svc: frames=3999 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:11  svc: frames=4150 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:12  Mirror: 2400 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:27:12  Mirror: frames=4200 bytes=9182166 video=false control=false
+23:27:16  svc: frames=4302 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:21  svc: frames=4453 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)
+23:27:22  BLE: GATT error status=147 newState=0
+23:27:22  BLE: retry in 1 s (attempt 1)
+23:27:22  Mirror: 2700 frames descartados: la TFT no tiene abierto el puerto de vídeo
+23:27:22  Mirror: frames=4500 bytes=9182166 video=false control=false
+23:27:23  BLE: reconnecting to C4:00:42:CA:40:0E
+23:27:23  BLE: connecting to C4:00:42:CA:40:0E
+23:27:26  svc: frames=4604 bytes=8966KB vídeo=false ventana=añadida en display 12 la cámara la manda la TFT espejo=true publicación→red sin publicación · escritura TCP 0 ms (peor 1, 0 lentas)

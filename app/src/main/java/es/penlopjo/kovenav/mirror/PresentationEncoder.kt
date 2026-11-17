@@ -125,9 +125,24 @@ class PresentationEncoder(
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val surface = encoder.createInputSurface()
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        // **The flag that keeps the TFT painting with the phone asleep.** The panel window lives on this
+        // display, and Android puts every display (virtual ones included) in `OFF` when the device goes
+        // idle: the NavView of [TftWindow] stays resumed because the service drives it, the encoder pump
+        // keeps running, and the surface receives nothing, so the field log reads `frames` frozen with
+        // `vídeo=true` (the link is alive) and the bike screen black — exactly what the rider reports.
+        // `VIRTUAL_DISPLAY_FLAG_SHOULD_DEFAULT_TO_ON_WHEN_IDLE` (AOSP `1 << 6`, Android 13) keeps a
+        // virtual display defaulting to ON when the device is idle. It is not in the public SDK stub, so
+        // the value is written here as the AOSP constant, with the reflection probe as the check: if the
+        // phone exposes the field, the two numbers must agree, and the log prints both.
+        val idleOnFromSdk = runCatching {
+            DisplayManager::class.java.getField("VIRTUAL_DISPLAY_FLAG_SHOULD_DEFAULT_TO_ON_WHEN_IDLE")
+                .getInt(null)
+        }.getOrDefault(0)
+        val idleOn = 1 shl 6
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+            idleOn
         val display = dm.createVirtualDisplay(
             "KoveNavTft", width, height, dpi, surface, flags, null, null,
         )
@@ -142,7 +157,27 @@ class PresentationEncoder(
             it.isDaemon = true
             it.start()
         }
-        KoveLog.add("Mirror: VirtualDisplay ${width}x$height@$dpi displayId=$displayId")
+        KoveLog.add(
+            "Mirror",
+            "VirtualDisplay ${width}x$height@$dpi displayId=$displayId · pantalla encendida cuando el " +
+                "móvil está idle (flag=$idleOn, SDK dice $idleOnFromSdk) · la pantalla negra con enlace " +
+                "vivo es esta display en OFF",
+        )
+    }
+
+    /** The state of the TFT display in words, the line the field log needs to read a black screen:
+     *  `ON` means the display paints and the frames reach the TFT; `OFF` means the phone put the display
+     *  to sleep, so the mirror link can be connected and the bike screen black. */
+    fun displayStateLine(): String {
+        val d = displayProp ?: return "pantalla TFT=?"
+        val s = if (android.os.Build.VERSION.SDK_INT >= 33) d.state else -1
+        return "pantalla TFT " + when (s) {
+            1 -> "ON (pinta)"
+            2 -> "OFF (el móvil la durmió: la TFT queda negra con el enlace vivo)"
+            3, 4 -> "DOZE (media luz: casi nunca pinta)"
+            6, 7 -> "DIM"
+            else -> "state=$s"
+        }
     }
 
     /** Force a keyframe so the TFT decoder can lock onto the stream. */
