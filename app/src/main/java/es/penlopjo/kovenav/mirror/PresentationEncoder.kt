@@ -7,7 +7,9 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Surface
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 
@@ -17,8 +19,10 @@ import es.penlopjo.kovenav.core.KoveState
  *
  * The Kove 800X panel is 600x1024 portrait, so the virtual display uses exactly that
  * resolution and density. Encoder settings are those Kove head units expect: high
- * profile, level 4.1, short keyframe interval, and the SPS/PPS header prepended to
- * sync frames so the TFT can join the stream at any moment.
+ * profile, level 4.1, and the SPS/PPS header prepended to sync frames so the TFT can join the
+ * stream at any moment. The keyframe interval is **5** because [MirrorService] asks a sync frame
+ * every second: the head unit locks in one second, and the 25 frames between them ride as P-frames,
+ * which is what the bike network and the TFT decoder can keep up with.
  */
 class PresentationEncoder(
     private val context: Context,
@@ -35,6 +39,35 @@ class PresentationEncoder(
 
     @Volatile private var streaming = false
     private var drops = 0
+
+    // ─── phone-side lag, measured in the field log ─────────────────────────────
+    // The rider's complaint is "the phone map moves, the TFT copies late", and the log cannot answer
+    // it with `frames=` counters: the counters say the encoder runs at 30 fps, not when a frame left.
+    // So the pump measures the two numbers the phone owns:
+    //  - **publish → wire**: ms from a camera move published on the phone map to the first frame
+    //    written after it (render + encode + the first write); this is where the app can win.
+    //  - **write blocking**: ms the TCP write spends blocked. 5 KB per frame over the bike hotspot
+    //    fills the socket buffer when the TFT is slow to read, and a blocked write stalls the pump
+    //    (the encoder backs up and the fps drops) — the `Broken pipe` in the field log is the same
+    //    socket dying under these writes.
+    private var pubSeen = 0L
+    private var latN = 0L
+    private var latSum = 0L
+    private var latMax = 0L
+    private var writeN = 0L
+    private var writeSum = 0L
+    private var writeMax = 0L
+    private var writeSlow = 0L
+
+    /** The phone half of the lag, read **and reset** by the 5 s status line of [MirrorService]. */
+    fun lagLine(): String {
+        val la = if (latN == 0L) "sin publicación" else "${latSum / latN} ms (peor $latMax)"
+        val ww = if (writeN == 0L) "sin escrituras" else "${writeSum / writeN} ms (peor $writeMax, " +
+            "$writeSlow lentas)"
+        latN = 0L; latSum = 0L; latMax = 0L
+        writeN = 0L; writeSum = 0L; writeMax = 0L; writeSlow = 0L
+        return "publicación→red $la · escritura TCP $ww"
+    }
 
     var displayId: Int = -1
         private set
@@ -58,9 +91,14 @@ class PresentationEncoder(
                 MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
             )
-            setInteger(MediaFormat.KEY_BIT_RATE, width * height * 3)
+            // 2·w·h bits: at 30 fps this is ~4.6 KB per frame. Measured on the bike with the
+            // old 3·w·h and an I-frame every frame: **5.0 KB per frame, 150 KB/s**, i.e. a stream
+            // of only keyframes the TFT decoder has to rebuild from scratch 30 times a second. With
+            // P-frames the same picture costs ~2 KB, and the ticker forces a sync frame every second
+            // ([MirrorService.ticker]), so the head unit can still lock onto the stream at any moment.
+            setInteger(MediaFormat.KEY_BIT_RATE, width * height * 2)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
             // MediaFormat reads these keys as long/float: with setInteger the MTK
             // encoder ignores them, so a static map produced no output at all
@@ -131,7 +169,26 @@ class PresentationEncoder(
                     val data = ByteArray(info.size)
                     buffer.position(info.offset)
                     buffer.get(data)
-                    if (!sink(data)) {
+                    val t0 = SystemClock.elapsedRealtime()
+                    val sent = sink(data)
+                    val t1 = SystemClock.elapsedRealtime()
+                    val w = t1 - t0
+                    writeN += 1
+                    writeSum += w
+                    if (w > writeMax) writeMax = w
+                    if (w > 30L) writeSlow += 1
+                    if (sent) {
+                        // A camera move published on the phone reaches the TFT in the first frame written
+                        // after it; the publish time is the stamp of [CameraMirror].
+                        val pub = CameraMirror.lastPublishAt
+                        if (pub > pubSeen) {
+                            pubSeen = pub
+                            val lat = t1 - pub
+                            latN += 1
+                            latSum += lat
+                            if (lat > latMax) latMax = lat
+                        }
+                    } else {
                         // The TFT has not opened the video port yet: dropping the
                         // frame keeps the encoder alive, so the stream starts the
                         // moment the TFT connects. Breaking here killed the encoder

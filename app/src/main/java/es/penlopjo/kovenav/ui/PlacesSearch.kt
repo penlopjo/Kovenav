@@ -14,6 +14,7 @@ import com.google.android.libraries.places.api.model.TypeFilter
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.SearchNearbyRequest
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteStore
 
 /**
@@ -126,6 +127,27 @@ class PlacesSearch(context: Context) {
 
     private val client: PlacesClient = Places.createClient(context)
     private var token = AutocompleteSessionToken.newInstance()
+    private var dnsWarned = false
+
+    /** The bike hotspot is a network with **no internet**: it carries the map to the TFT, and inside
+     *  it the Places SDK cannot resolve `places.googleapis.com`. The field log measured the damage in
+     *  the rider's terms: seven `Unable to resolve host` lines while they typed, each answered with
+     *  `0 más cercanos`, so the pill looked broken. The first DNS failure of a session says what is
+     *  missing in words the rider can act on: a search needs the phone's own data (mobile data or a
+     *  WiFi with internet), the bike network only moves the map. */
+    private fun dnsNote(msg: String) {
+        if (!msg.contains("Unable to resolve host")) return
+        if (dnsWarned) return
+        dnsWarned = true
+        KoveLog.add(
+            "places",
+            "búsqueda sin internet: el teléfono está en ${KoveState.ssid.value} (ip ${KoveState.wifiIp.value}), " +
+                "que es la red de la moto y no da salida a Google. La píldora y los chips de lugares " +
+                "necesitan datos en el teléfono (datos móviles o un WiFi con internet); la TFT sólo " +
+                "recibe el mapa, así que buscar desde el manillar exige tener datos. Los 0 resultados " +
+                "de esta sesión no son un fallo de la app.",
+        )
+    }
 
     /**
      * Autocomplete for [text]. [around] biases the results to 50 km around the rider
@@ -182,6 +204,7 @@ class PlacesSearch(context: Context) {
             }
             .addOnFailureListener { e ->
                 KoveLog.add("places", "Autocomplete failed: ${e.message}")
+                dnsNote(e.message ?: "")
                 callback(emptyList())
             }
     }
@@ -253,6 +276,7 @@ class PlacesSearch(context: Context) {
             }
             .addOnFailureListener { e ->
                 KoveLog.add("places", "SearchNearby '$restType' falló: ${e.message}")
+                dnsNote(e.message ?: "")
                 cb(emptyList())
             }
     }

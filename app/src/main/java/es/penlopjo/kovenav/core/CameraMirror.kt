@@ -97,6 +97,12 @@ object CameraMirror {
     val phoneCam = MutableStateFlow<CamSnap?>(null)
     val panelCam = MutableStateFlow<CamSnap?>(null)
 
+    /** When a camera move was published, in `elapsedRealtime()`. The encoder stamps the frame that
+     *  carries it ([PresentationEncoder.lagLine]), so the field log shows the ms from the phone map
+     *  moving to the frame leaving on the wire — the phone half of the lag the rider feels. */
+    @Volatile var lastPublishAt = 0L
+        private set
+
     /** What the panel must implement: apply a phone camera, and paint its own follow. */
     interface PanelMirror {
         fun applyMirror(s: CamSnap)
@@ -170,6 +176,7 @@ object CameraMirror {
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastPhone < PUBLISH_MS) return
         lastPhone = now
+        lastPublishAt = now
         val stamped = s.copy(from = FROM_PHONE)
         phoneCam.value = stamped
         panelRef?.applyMirror(stamped)
@@ -193,6 +200,7 @@ object CameraMirror {
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastPanel < PUBLISH_MS) return
         lastPanel = now
+        lastPublishAt = now
         val stamped = s.copy(from = FROM_PANEL)
         panelCam.value = stamped
         if (owner.value == OWNER_PANEL) applyToPhone(stamped)
@@ -205,6 +213,7 @@ object CameraMirror {
         if (agrees(snapOf(map), s)) return
         runCatching { map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s))) }
             .onFailure { e -> KoveLog.add("espejo", "el móvil no copió la cámara de la TFT: ${e.message}") }
+            .onSuccess { lastPublishAt = SystemClock.elapsedRealtime() }
             .onSuccess { phoneCam.value = s.copy(from = FROM_PHONE) }
     }
 
@@ -230,13 +239,18 @@ object CameraMirror {
         val near = pos == null ||
             abs(s.lat - pos.latitude) + abs(s.lng - pos.longitude) < MAX_ADOPT_DEG
         val usable = near && s.zoom >= MIN_ADOPT_ZOOM
+        // **Snap, not a sweep.** The field log counted seven `duerme → adopta` cycles in two minutes
+        // (the screen timeout in the pocket): each waking animated a one-second camera flight, the
+        // flight published its camera at 10 Hz, and the panel copied every step of the flight. The
+        // rider read that as the map moving by itself and arriving late on the TFT. Waking is a
+        // state change, not a show: the framing is placed, and the frames that follow are the ride.
         runCatching {
             if (usable) {
-                map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
                 map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(s.zoom))
             } else {
                 val target = pos?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(s.lat, s.lng)
-                map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, CENTER_ZOOM))
+                map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, CENTER_ZOOM))
                 map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
             }
         }.onFailure { e ->

@@ -120,9 +120,10 @@ class MirrorService : Service() {
         // with no internet, and the field log shows the damage: `nav: Route status:
         // NETWORK_ERROR` (the Navigation SDK cannot compute a route), and Places /
         // Overpass / the traffic layer are blind for the whole mirroring session. The
-        // server socket binds to the hotspot IP and each accepted client is bound with
-        // `Network#bindSocket`, which keeps the TFT reply on the bike interface while
-        // Google keeps its normal route (mobile data / home WiFi).
+        // server sockets are bound to the hotspot IP, which is what keeps the TFT reply on the
+        // bike interface while Google keeps its normal route (mobile data / home WiFi); accepted
+        // sockets are **not** re-bound (`Network#bindSocket` rejects a connected socket, see
+        // [KoveTcpServer.acceptSocket], where the rule and the log line are documented).
         val network = NetworkBinding.findWifiNetwork(this)
         KoveRuntime.wifiNetwork = network
         val ip = NetworkBinding.wifiIpAddress(this, network)
@@ -279,11 +280,15 @@ class MirrorService : Service() {
             ticks += 1
             if (ticks % 5 == 0) ensureServers()
             if (ticks % 5 == 0) {
+                // The lag the rider feels is measured here, in the two numbers the phone owns: the ms
+                // from publishing a camera to the frame leaving on the wire, and the ms the TCP write
+                // is blocked. `frames=` alone says the encoder runs, not when a frame got to the bike.
                 KoveLog.add(
                     "svc",
                     "frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value / 1024}KB " +
                         "vídeo=${KoveState.videoConnected.value} ventana=${KoveState.tftWindow.value} " +
-                        "${CameraMirror.ownerLine()} espejo=${KoveState.mirrorOn.value}",
+                        "${CameraMirror.ownerLine()} espejo=${KoveState.mirrorOn.value} " +
+                        (encoder?.lagLine() ?: "sin encoder"),
                 )
             }
             handler.postDelayed(this, 1000L)

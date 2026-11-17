@@ -26,7 +26,10 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class KoveTcpServer(
     private val hostIp: String,
-    private val wifiNetwork: Network?,
+    /** The hotspot [Network] the ports were opened on. It is **not** used to bind accepted sockets
+     *  (see [acceptSocket], where the bind fails with `Socket is connected`); it stays because
+     *  [MirrorService] keeps the same network alive for re-opening the ports when the hotspot IP moves. */
+    @Suppress("unused") private val wifiNetwork: Network?,
     private val width: Int,
     private val height: Int,
     private val videoEnabled: Boolean = true,
@@ -122,10 +125,27 @@ class KoveTcpServer(
     private fun spawn(name: String, body: () -> Unit): Thread =
         Thread(body, name).also { it.isDaemon = true; threads.add(it); it.start() }
 
+    /**
+     * The accepted TFT socket. `Network#bindSocket` **cannot** be applied here: it is for sockets
+     * that are not connected yet, and an accepted socket is already connected, so the bind threw
+     * `Socket is connected` three times in the field log (once per port) and the line read as a
+     * failure the rider could not act on. Routing is decided by the interface the listen socket
+     * sits on, and `createBoundServerSocket` binds the listeners to the hotspot IP, so the reply
+     * to the TFT leaves on the bike interface by construction.
+     *
+     * `TCP_NODELAY` and the send buffer are set here because the video socket writes **one write per
+     * frame** (~5 KB): Nagle would hold the tail of each frame until the TFT's ACK comes back through
+     * the bike AP, so every frame pays a round trip, and the field complaint is exactly "the TFT
+     * copies late". Nagle stays off, and 256 KB of send buffer absorbs a burst of keyframes without
+     * blocking the pump right away.
+     */
     private fun acceptSocket(server: ServerSocket): Socket? = try {
         server.soTimeout = ACCEPT_TIMEOUT_MS
         val socket = server.accept()
-        bindClient(socket)
+        runCatching {
+            socket.tcpNoDelay = true
+            socket.sendBufferSize = SEND_BUFFER_BYTES
+        }
         socket
     } catch (e: SocketTimeoutException) {
         null
@@ -193,20 +213,6 @@ class KoveTcpServer(
         true
     } catch (_: InterruptedException) {
         false
-    }
-
-    /**
-     * Bind the accepted TFT socket to the bike hotspot: the reply to the TFT must leave
-     * on the interface the bike can hear, not on mobile data. Per-socket binding is what
-     * does it, without taking the app's internet away (see `NetworkBinding`).
-     */
-    private fun bindClient(socket: Socket) {
-        val net = wifiNetwork ?: return
-        try {
-            net.bindSocket(socket)
-        } catch (e: Throwable) {
-            KoveLog.add("TCP", "el socket TFT no se pudo ligar a la red del hotspot: ${e.message}")
-        }
     }
 
     // ─── Video (15456) ──────────────────────────────────────────────
@@ -436,6 +442,8 @@ class KoveTcpServer(
         /** Rebind attempts, 1.5 s apart: the ports free themselves within a few seconds. */
         private const val BIND_ATTEMPTS = 8
         private const val BIND_RETRY_MS = 1500L
+        /** 256 KB: ~50 frames of 5 KB, so a slow read by the TFT does not immediately block the pump. */
+        private const val SEND_BUFFER_BYTES = 256 * 1024
     }
 }
 
