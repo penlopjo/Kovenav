@@ -217,7 +217,13 @@ internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
             MapChip(RemoteUiKeys.CHIPS_CLOSE, false, night) { onClose() }
         }
     }
-    RemoteUiScrollHint(chipsState, night, "chips")
+    // No `RemoteUiScrollHint` here: on the **map screen** ▲▼◀▶ are the map's own controls
+    // (zoom in modo mapa(zoom), camera pan in modo mapa(paneo)), so the line "▲▼◀▶ traen las
+    // filas de chips" taught a gesture that does not exist in this screen: the press moved the
+    // map and the row stayed put. The rows outside the viewport enter the ring in **modo UI**
+    // (there ▲▼ walk the rows, `RemoteUiFocus` scroll door); the escape door `● doble` closes
+    // the UI instead (`KoveState.escapePanels`). The hint keeps living on the menu and on the
+    // route card, where ▲▼ really do move the rows.
 }
 
 /**
@@ -278,7 +284,11 @@ internal fun ResultsList(
             )
         }
     }
-    RemoteUiScrollHint(resultsState, night, "resultados")
+    // No `RemoteUiScrollHint` here either: see the note at `ChipsRow` above — in this screen
+    // ▲▼◀▶ belong to the map, so a hint telling the rider to walk the rows with them was an
+    // instruction that answered with a zoom. The 5 results visible are the ones the finger and
+    // the ring (modo UI) can reach; the rest of the list enters the viewport with the scroll
+    // door of `RemoteUiFocus` in modo UI.
     if (routeActive) {
         Text(
             "＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula",
