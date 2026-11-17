@@ -320,6 +320,16 @@ fun PhoneMapScreen(
         // below), so the same condition drives the list in both modes.
         val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
 
+        // The size of the right button column, hoisted **above** the search UI so the search
+        // can reserve the same rail the column actually measures (the tiles shrink in
+        // landscape, so the rail is not a constant). See the note at the column below.
+        val tiles = if (navRunning) 7 else 6
+        val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
+        // The rail the column eats from the right edge of the safe area: the column pads 12 dp
+        // at its end, so the tiles end 12 dp inside the safe edge and start `12 + tile` inside;
+        // 8 dp more of gap keeps a row action (`＋ 🏁 ★`) from landing under the first tile.
+        val rail = 12.dp + tile + 8.dp
+
         // One slot at the top of the phone screen: the layers panel (opaque, pinned `TopEnd`) and
         // the search UI (the quick-chips row + the results cards) answer to the SAME ring keys
         // (`⬆⬇👆👆` reads the results) and to `🗺`/`📍`, and the panel paints exactly over the chips
@@ -363,9 +373,16 @@ fun PhoneMapScreen(
                     night = night,
                 )
                 if (poisOpen) {
-                    ChipsRow(night, chipQuery) { closePois() }
+                    // The rail of the button column: the quick chips are a full-width row, so
+                    // without the inset the last chips (the rightmost of the row) sit **under**
+                    // the tiles, and their taps go to the tile that was painted there (option
+                    // A: reserve the same width the column measures, `rail`).
+                    Box(modifier = Modifier.padding(end = rail)) {
+                        ChipsRow(night, chipQuery) { closePois() }
+                    }
                 }
                 if (results.isNotEmpty() && (searching || poisOpen)) {
+                    Box(modifier = Modifier.padding(end = rail)) {
                     ResultsList(
                         results,
                         details,
@@ -379,6 +396,7 @@ fun PhoneMapScreen(
                         onAddStop,
                         onSetDestination,
                     )
+                    }
                 }
 
                 // ------------------------------------------------ route card (left) + POIs of the way
@@ -527,8 +545,14 @@ fun PhoneMapScreen(
                     onOpenChips = { closePois() },
                     night = night,
                 )
-                ChipsRow(night, chipQuery) { closePois() }
+                // The rail of the button column, same inset as the planning block: while
+                // guiding the tiles column has seven tiles, so the rail is read from the
+                // hoisted `rail` that the column itself uses.
+                Box(modifier = Modifier.padding(end = rail)) {
+                    ChipsRow(night, chipQuery) { closePois() }
+                }
                 if (results.isNotEmpty()) {
+                    Box(modifier = Modifier.padding(end = rail)) {
                     ResultsList(
                         results,
                         details,
@@ -545,6 +569,7 @@ fun PhoneMapScreen(
                         onAddStop,
                         onSetDestination,
                     )
+                    }
                 }
             }
         }
@@ -648,8 +673,6 @@ fun PhoneMapScreen(
         // ▲▼◀▶ walk the camera and `●` adds that centre as a stop — `RemoteControlManager.Mode`
         // and `MapCentre`), so the column is back to six tiles (seven while guiding), and the
         // budget counts the tiles the column has in each mode, as the `📍` / `■` rule above does.
-        val tiles = if (navRunning) 7 else 6
-        val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
