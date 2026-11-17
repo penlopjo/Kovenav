@@ -261,7 +261,6 @@ internal fun RouteCard(
                 variants,
                 variantsBusy,
                 activeKey,
-                night,
                 onCalcVariants,
                 onPickVariant,
                 // The ring ids of the card: the same section is drawn in the routes panel, and
@@ -428,11 +427,6 @@ internal fun RouteCard(
                 RemoteUiScrollHint(radarState, night, "radares")
             }
             }
-            Text(
-                "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta",
-                fontSize = KoveSp.META.sp,
-                color = pal.soft,
-            )
         }
     }
 }

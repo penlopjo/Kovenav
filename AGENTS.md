@@ -131,10 +131,13 @@ Package: `es.penlopjo.kovenav`
   draws that route; `Seguir ruta` (`card-start`) is the **only** door that starts guidance, and it
   runs the selected route. The collector of `KoveState.routeType` in `MapPreviewActivity` is the
   mid-ride swap, so a row press while guiding bills one recomputation, not two.
-- **No help sentences under the routes.** The page hint of the ring stays (it is the page, not a
-  sentence); the "tocar una ruta la pone y arranca la guía" lines are gone from the phone panel, the
-  phone card and the bike card — the rider reads the routes **on the map**, and the bike card has no
-  scroll, so a sentence at the bottom of the list was a row clipped by the HUD strip.
+- **No help sentences and no page sentence under the routes.** Gone: "tocar una ruta la pone y
+  arranca la guía" (phone panel, phone card, bike card), the page sentence
+  `▲▼◀▶ traen las filas de rutas por tipo: 1–4 de 4` (`RemoteUiScrollHint` of the routes panel), and
+  the card tail "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta". The rider reads
+  the routes **on the map**, the page of a section is known by the rows that arrive, and the page
+  line lives in `KoveScrollLog` as diagnosis. On the bike panel the page label stays **under the
+  ring** (it is drawn only when the ring is inside the section, and this screen has no scroll).
 
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.

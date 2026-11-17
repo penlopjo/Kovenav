@@ -60,7 +60,6 @@ import es.penlopjo.kovenav.ui.theme.KoveScroll
  */
 @Composable
 internal fun RoutesPanel(
-    night: Boolean,
     variants: List<RouteVariant>,
     variantsBusy: Boolean,
     /** The key of the route type the Ajustes block is on, so the row of the active route gets `✓`. */
@@ -104,7 +103,6 @@ internal fun RoutesPanel(
                 variants,
                 variantsBusy,
                 activeKey,
-                night,
                 onCalcVariants,
                 onPickVariant,
                 // Ring ids of the panel, so the rows of the route card (which can be on screen at
@@ -136,7 +134,6 @@ internal fun VariantsSection(
     variants: List<RouteVariant>,
     busy: Boolean,
     activeKey: String,
-    night: Boolean,
     onCalc: () -> Unit,
     onPick: (RouteVariant) -> Unit,
     /** The ring ids carry a prefix: this section is drawn in the route card **and** in the routes
@@ -232,10 +229,12 @@ internal fun VariantsSection(
                 }
             }
         }
-        RemoteUiScrollHint(varState, night, "rutas por tipo")
-        // No help line under the rows: the rider reads the routes **on the map** (the sweep paints
-        // them in full), and a sentence under the list is a row the panel pays in height. The page
-        // hint above stays, because it is the page of the ring, not a help text.
+        // No help line and no page sentence under the rows. The rider reads the routes **on the
+        // map** (the sweep paints them in full), and the page of the section is not a sentence: ▲▼
+        // at the edge of the list bring the rows in, the rows that arrive are the page the rider
+        // sees, and the log line (`KoveScrollLog`) is the diagnosis, not a caption. The last row of
+        // the list was the row that got clipped by the Kove HUD strip on the bike panel, and this
+        // panel shares its slot and its height with the layers card.
     } else if (!busy) {
         // The sweep takes the **route card as it is now**, so `Calcular` works before guidance: the
         // routes of the stops on screen are compared, and painted, without a trip started.

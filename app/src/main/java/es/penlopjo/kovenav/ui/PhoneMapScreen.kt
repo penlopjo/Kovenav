@@ -704,7 +704,6 @@ fun PhoneMapScreen(
                         // `Alternativas` and the rows of the routes the SDK computed for these
                         // stops, openable **while guiding** (the route card is planning-only).
                         RoutesPanel(
-                            night,
                             routeVariants,
                             variantsBusy,
                             activeKey,
