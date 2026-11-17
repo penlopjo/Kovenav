@@ -376,11 +376,15 @@ fun PhoneMapScreen(
                     // after the rail (see the width rule in `rowSearchTiles`).
                     val (photoTile, actionTile) = rowSearchTiles(maxWidth)
                     // The heights the column gets: the row of chips only when `📍` is open, and the
-                    // list is what remains of the column after the pill row (~64 dp), the route card
-                    // (96 dp, it hangs under the list) and 8 dp of gaps — clamped to 120..260 dp so
-                    // a landscape screen neither loses the words nor pushes the card out of the screen.
+                    // list is what remains of the column after the pill row (~64 dp), the chips and the
+                    // **35% the route card had always been given** (it is the next weighted child, and it
+                    // grows with its chips and its POI list); without a route the card is not drawn, so
+                    // 64 dp of margin are enough. Clamped to 120..260 dp so a landscape screen neither
+                    // loses the words nor pushes the card out of the screen.
                     val chipsH = if (poisOpen) 44.dp else 0.dp
-                    val listH = (maxHeight - 64.dp - chipsH - 96.dp - 8.dp).coerceIn(120.dp, 260.dp)
+                    val listH =
+                        (maxHeight - 64.dp - chipsH -
+                            if (route.isNotEmpty()) maxHeight * 0.35f else 64.dp).coerceIn(120.dp, 260.dp)
                     // The pill, the chips and the results are children of a **Column**, not of a Box:
                     // in a Box they would be painted one over the other (which is what put the groups
                     // of POIs on top of the pill). The Column is the child that fills the
