@@ -442,9 +442,12 @@ internal fun ResultRow(
     Row(
         modifier = Modifier
             .remoteUiTarget(rowId, p.primary, { onPick(p) })
-            // **No** `fillMaxWidth()`: the card hugs its content. With the fill, a short name
-            // left a band of empty card across the row, and the actions (which the fill pushed
-            // all the way to the right edge) read as three signs floating in the white.
+            // **Fixed width**: every card of the list fills the list column up to the rail, so
+            // the stack reads as equal cards and the action tiles (`＋ 🏁 ★`) land in the
+            // same column at the right of every row. Without the fill each card measured its
+            // own words, the stack went ragged and the taps were not in a place the thumb
+            // could learn.
+            .fillMaxWidth()
             .background(if (night) PillDark else PillLight, RoundedCornerShape(14.dp))
             .remoteUiRing(rowId, 14.dp)
             .clickable { onPick(p) }
@@ -473,14 +476,16 @@ internal fun ResultRow(
                 Text("📍", fontSize = 20.sp)
             }
         }
-        // The text column and the two inner rows **no longer** carry `weight(1f)`: the weight
-        // stretched the column to the whole row, which is the second source of the empty band
-        // (and it pinned the actions to the right edge). Without it the column takes the width
-        // of its words and `＋ 🏁 ★` follow them. The two lines that must not wrap say so with
-        // `maxLines = 1` + `Ellipsis`, so one piece of information is one line and the row stays
-        // two lines tall (name + distance, secondary + category) instead of growing on a long
-        // address; a name cut by the ellipsis is still readable, and `★` opens the full card.
-        Column {
+        // The text column carries `weight(1f)`: the card has a **fixed width** (the fill above),
+        // so the column takes everything up to the action tiles and the words sit at the left
+        // with the tile column aligned at the right of every row. What used to waste the width
+        // is the **wrapping**: a long `secondary` (address stretch) or `category` folded into
+        // three or four lines inside the column and pushed the row tall. The lines that must
+        // not wrap say so (`maxLines = 1` + `Ellipsis`), which keeps one piece of information
+        // per line and the row two lines tall (name + distance, secondary + category) instead
+        // of growing on a long address; a name cut by the ellipsis is still readable, and `★`
+        // opens the full card with the address.
+        Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (distance.isNotEmpty()) {
@@ -518,13 +523,19 @@ internal fun ResultRow(
                 }
             }
         }
-        // The actions live in **one cluster row** instead of being three children of the outer
-        // row: the outer row spaces its children 10 dp apart and each glyph carried 6 dp of
-        // padding, so a card with a route was eating ~101 dp of icons (3 × 27 dp of cell + 3 gaps
-        // of 10 dp) plus the empty column the weight had opened before them. One tight cluster
-        // (6 dp between glyphs, 4 dp of padding: ~79 dp) keeps the three signs legible as a
-        // group, next to the words, and the tap stays the glyph cell — gloves press the row
-        // itself, and `●` on the ring runs the same action (`resAddStop` / `resFlag` / `resCard`).
+        // The actions live in **one cluster row of tiles** at the right of the card: the card
+        // has a fixed width, and a bare glyph over a fixed width reads as a sign adrift in the
+        // white (that is what the old three outer-row items were: ~101 dp of icons spread by
+        // the row's 10 dp gaps, with no shape around them). Each action gets its own 34 dp
+        // tile — a real tap square a gloved fingertip can find, and it does **not** grow the
+        // row, because the photo square is already 52 dp tall. Three tiles of 34 dp + 2 gaps
+        // of 6 dp = 114 dp of the ~410 dp the card has inside the rail, and the tile keeps the
+        // action id (`resAddStop` / `resFlag` / `resCard`), which is what the ring walk and
+        // `●` use. The Row takes **no weight**: the text column above is the one that absorbs
+        // the free width, so the tiles stay their natural 34 dp and sit against the right edge
+        // in the same column on every row. Do **not** reuse `MapBtn` here: `MapBtn` uses the
+        // glyph as the id, and two rows of the same list would register `＋` twice, so the ring
+        // could not tell the rows apart.
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -534,38 +545,41 @@ internal fun ResultRow(
                 // destination. Both re-compute the guided route, so the SDK line, the voice and
                 // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
                 // gives the destination, so the two presses are not read as one.
-                Text(
-                    "＋",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GoogleBlue,
-                    modifier = Modifier
-                        .remoteUiTarget(RemoteUiKeys.resAddStop(p.placeId), "＋ ${p.primary}", { onAddStop(p) })
-                        .remoteUiRing(RemoteUiKeys.resAddStop(p.placeId), 8.dp)
-                        .clickable { onAddStop(p) }
-                        .padding(horizontal = 4.dp),
-                )
-                Text(
-                    "🏁",
-                    fontSize = 14.sp,
-                    color = GoogleRed,
-                    modifier = Modifier
-                        .remoteUiTarget(RemoteUiKeys.resFlag(p.placeId), "🏁 ${p.primary}", { onSetDestination(p) })
-                        .remoteUiRing(RemoteUiKeys.resFlag(p.placeId), 8.dp)
-                        .clickable { onSetDestination(p) }
-                        .padding(horizontal = 4.dp),
-                )
+                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, GoogleBlue, { onAddStop(p) })
+                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, GoogleRed, { onSetDestination(p) })
             }
-            Text(
-                "★",
-                fontSize = 14.sp,
-                color = GoogleBlue,
-                modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), "★ ${p.primary}", onShowDetail)
-                    .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 8.dp)
-                    .clickable(onClick = onShowDetail)
-                    .padding(horizontal = 4.dp),
-            )
+            RowActionChip(RemoteUiKeys.resCard(p.placeId), "★", p.primary, night, GoogleBlue, onShowDetail)
         }
+    }
+}
+
+/** Result-row action as a **tile** of 34 dp: the card has a fixed width, so an action needs a
+ *  shape of its own to stop reading as a floating sign and to give the thumb a real tap square
+ *  (gloves press the row itself, and `●` on the ring runs the same action). It is `MapBtn`
+ *  without the size/selection parameters and **with the id passed in**: the glyph cannot be the
+ *  id here, because `＋` appears in every result row and the ring keys must tell the rows apart
+ *  (`resAddStop` / `resFlag` / `resCard`, the ones the walk of `rowsOfResults` and `●` already
+ *  use). The empty-tile look matches the map buttons: light fill, thin border.
+ */
+@Composable
+internal fun RowActionChip(
+    id: String,
+    glyph: String,
+    label: String,
+    night: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .remoteUiTarget(id, "$glyph $label", onClick)
+            .size(34.dp)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(10.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(10.dp))
+            .remoteUiRing(id, 10.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = color)
     }
 }
