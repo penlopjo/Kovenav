@@ -289,14 +289,13 @@ internal fun ResultsList(
     // instruction that answered with a zoom. The 5 results visible are the ones the finger and
     // the ring (modo UI) can reach; the rest of the list enters the viewport with the scroll
     // door of `RemoteUiFocus` in modo UI.
-    if (routeActive) {
-        Text(
-            "＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula",
-            fontSize = 10.sp,
-            color = if (night) SubtleDark else SubtleLight,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-    } else if (guiding) {
+    // The `＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula` line
+    // is **not printed**: the row itself draws `＋` and `🏁` in Google blue/red, and the line ate
+    // a line of the results block every time a route was active, which is the common case.
+    // The meanings live in this note (and in the docs of `ResultsList`): `＋` inserts the place
+    // at the km it projects on the corridor, `🏁` is Google Maps' `Llegar here` (the destination
+    // of the ride), and both re-compute the guided route.
+    if (guiding && !routeActive) {
         Text(
             "sin ruta activa: la fila añade el stop al final",
             fontSize = 10.sp,
