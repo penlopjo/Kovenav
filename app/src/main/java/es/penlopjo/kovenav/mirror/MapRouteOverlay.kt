@@ -222,19 +222,23 @@ class MapRouteOverlay(private val map: GoogleMap) {
      * route, which is exactly what a maps app never does mid-navigation. The
      * rider asks for the overview explicitly ([frameNow]) instead.
      */
-    fun frame(pts: List<LatLng>) {
+    fun frame(
+        pts: List<LatLng>,
+        marginFraction: Float = 0.18f,
+        minDeg: Double = 0.02,
+    ) {
         if (KoveState.navRunning.value) {
             KoveLog.add("route", "guiando: la cámara la manda el seguidor, no se reencuadra")
             return
         }
         if (pts.isEmpty()) return
-        // The rectangle of the stops, grown: the SDK draws its route over the roads, and the app
-        // has no polyline of it, so the exact route is not a bound the app can ask for. See
-        // [MapCentre.frameOf].
-        val bounds = MapCentre.frameOf(pts)
+        // The rectangle grown around the points: the margin fraction is asked by the caller, because
+        // it depends on what the points **are** — the road the SDK drew needs 5 %, the straight line
+        // of the stops needs 18 % (see [MapCentre.frameOf]).
+        val bounds = MapCentre.frameOf(pts, marginFraction, minDeg)
         try {
             map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, PADDING_PX))
-            KoveLog.add("route", "la cámara encuadra ${pts.size} punto(s) con margen")
+            KoveLog.add("route", "la cámara encuadra ${pts.size} punto(s) con margen ${(marginFraction * 100).toInt()}%")
         } catch (e: Exception) {
             // The panel surface is not sized yet (right after getMapAsync): keep the
             // default camera, the next route change frames it.
@@ -242,10 +246,22 @@ class MapRouteOverlay(private val map: GoogleMap) {
         }
     }
 
-    /** The rider's "overview" (Google Maps' pinch-to-route / route card). */
+    /**
+     * The rider's "overview" (Google Maps' pinch-to-route / route card): the pins of the stops and
+     * the **road** the SDK published for the route it computed (`Navigator.routeSegments`). The road
+     * is the envelope, so the frame is the real geometry with a small margin; when the SDK has not
+     * answered segments (no route, or the segments lag behind the status answer), the frame falls
+     * back to the stops with the wide margin.
+     */
     fun frameNow() {
-        val pts = markers.map { it.position }
-        frame(pts)
+        val road = KoveState.routeEnvelope.value
+        val pts = markers.map { it.position } + road
+        if (pts.isEmpty()) return
+        frame(
+            pts,
+            marginFraction = if (road.isNotEmpty()) 0.05f else 0.18f,
+            minDeg = if (road.isNotEmpty()) 0.004 else 0.02,
+        )
     }
 
     fun clear() {

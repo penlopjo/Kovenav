@@ -137,9 +137,20 @@ Package: `es.penlopjo.kovenav`
   planning, the SDK `showRouteOverview()` when guiding. The request is raised at the **end** of the
   `Calcular` sweep and when the probe of a pressed row answers, never on every probe (framing four
   times would yank the camera). The bounds are the stops grown by `MapCentre.frameOf`
-  (18% of the larger span, floor ≈2 km): the public Navigation SDK publishes **no** route
-  polyline, only km/minutes and the traveled points, so the rectangle the app knows is the
-  rectangle of the stops, and the growth is what keeps the road that arcs around a city inside.
+  (18% of the larger span, floor ≈2 km, `MapCentre.frameOf`): the **TBT payload** publishes no
+  polyline, only km/minutes, so the app grows the rectangle of the stops and the growth keeps the road
+  that arcs around a city inside.
+- **The envelope is the road the SDK published**: `Navigator.routeSegments` (public in the 8.1.0 AAR, measured with `javap`)
+  is `List<RouteSegment>`, and each segment carries its own `latLngs` — the curve Google drew, point by point.
+  `NavCoordinator.routeEnvelopeOf(nav)` reads it guarded (`ApiIllegalStateException` with no route, and the segments can lag
+  a beat behind the `RouteStatus` answer, so an empty list is a legal answer); `publishEnvelope` writes
+  `KoveState.routeEnvelope` on every probe answer and on the guided route, and `invalidateVariants` / `stopNavigation`
+  clear it — a frame built on the road of the old stops would frame a route that no longer exists.
+- **The margin fraction depends on what the points are**: `MapRouteOverlay.frameNow` frames the pins of the stops **plus**
+  the envelope, 5 % of the span with the road known (floor ≈450 m) and 18 % with only the stops (floor ≈2 km). The field
+  log prints the point count (`envelope de sonda X: N punto(s)`) and the margin used, so "the route never gets framed"
+  reads as 0 points (the SDK had not answered segments) — the frame of the road is measurably tighter than the frame of the
+  stops (`RouteFrameTest`).
   `applyMapPadding` adds the right side (44 dp tile + 8 dp end padding) so the frame centers in
   the area the rider sees, not under `N ◎ + − 🗺 🛣 📍`. Framing mid-guidance stays the rider's
   explicit `Ver ruta`: the follow camera owns the frame at 60 km/h.

@@ -76,6 +76,26 @@ class NavCoordinator(private val app: Application) {
         runCatching { navigator?.traveledRoute.orEmpty() }.getOrDefault(emptyList())
 
     /**
+     * The road the SDK drew for the route it has **just** computed: `Navigator.routeSegments` is a
+     * public API (the TBT payload publishes no polyline, and the `Route` object of the SDK is not
+     * public), and each segment carries its own `latLngs` — the road, not the straight line between
+     * stops. Guarded: the SDK throws `ApiIllegalStateException` when there is no route, and the
+     * segments can lag one beat behind the `RouteStatus` answer, so an empty list is a legal answer
+     * and the framing falls back to the stops.
+     */
+    fun routeEnvelopeOf(nav: Navigator? = navigator): List<LatLng> =
+        runCatching { nav?.routeSegments?.flatMap { it.latLngs } ?: emptyList() }
+            .getOrDefault(emptyList())
+
+    /** Publishes the envelope of the route the SDK just answered, and logs the count: a route that
+     *  "never gets framed" reads in the field log as 0 points (segments not ready) or N points. */
+    private fun publishEnvelope(nav: Navigator, reason: String) {
+        val pts = routeEnvelopeOf(nav)
+        KoveState.routeEnvelope.value = pts
+        KoveLog.add("ruta", "envelope de $reason: ${pts.size} punto(s) de los segmentos del SDK")
+    }
+
+    /**
      * The Google Maps voice guidance, tuned for a bike: turn-by-turn voice **and** the
      * alerts, normal volume, the haptic buzz (the rider wears gloves and the phone is
      * in a pocket, so the buzz is what gets noticed), and the audio sent to the
@@ -464,6 +484,9 @@ class NavCoordinator(private val app: Application) {
             val t = runCatching { nav.getCurrentTimeAndDistance() }
                 .onFailure { e -> KoveLog.add("ruta", "tiempo y distancia de la sonda rechazados: ${e.message}") }
                 .getOrNull()
+            // The road Google drew for this probe: the envelope the framing is built on, so the
+            // route is framed by its real geometry, not by the rectangle of the stops.
+            if (status == Navigator.RouteStatus.OK) publishEnvelope(nav, "sonda ${type.label}")
             then(RouteVariant(type, t?.meters?.toInt() ?: 0, t?.seconds?.toInt() ?: 0, "$status"))
         }
     }
@@ -508,6 +531,9 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("ruta", "la ruta cambió: se descarta la lista de alternativas")
         }
         KoveState.routeVariants.value = emptyList()
+        // The road the SDK drew belongs to the old stops: framing on it would frame a route that
+        // no longer exists.
+        KoveState.routeEnvelope.value = emptyList()
     }
 
     /** One `setDestinations` (or simulator) attempt, with the avoids of the route type. */
@@ -543,6 +569,9 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("nav", "Route status: $status")
             if (status == Navigator.RouteStatus.OK) {
                 if (!nav.isGuidanceRunning) nav.startGuidance()
+                // The guided route's road is published too, so `Ver ruta` frames the route the rider
+                // is on by its geometry, and the corridor of radars can follow it.
+                publishEnvelope(nav, "ruta guiada")
                 val t = nav.getCurrentTimeAndDistance()
                 val meters = t?.meters?.toInt() ?: 0
                 KoveState.tbt.value = KoveState.tbt.value.copy(
@@ -608,6 +637,7 @@ class NavCoordinator(private val app: Application) {
         // is a different trip, so the list and the remembered waypoints go with it.
         lastWaypoints = emptyList()
         KoveState.routeVariants.value = emptyList()
+        KoveState.routeEnvelope.value = emptyList()
         KoveLog.add("nav", "Navigation stopped")
     }
 

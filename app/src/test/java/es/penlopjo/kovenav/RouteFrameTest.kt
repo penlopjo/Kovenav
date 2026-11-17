@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.MapCentre
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /**
  * The framing the routes ask for: the whole route inside the visible part of the map.
@@ -48,6 +49,36 @@ class RouteFrameTest {
         val span = box.northeast.latitude - box.southwest.latitude
         assertEquals(0.04, span, 1e-9)
         assertTrue(box.contains(p))
+    }
+
+    /**
+     * A 100 km route whose road bends 2 km off the straight line of the two stops. Framing the
+     * **stops** needs an 18 % margin to keep the bend inside; framing the **road** the SDK published
+     * (`Navigator.routeSegments`, the API `NavCoordinator.routeEnvelopeOf` reads) needs 5 % and
+     * keeps the same bend inside, so the route is as big as the screen allows.
+     *
+     * This is the envelope of the task: points per point, `MapCentre.frameOf` draws the frame that
+     * fits the map, and the margin fraction depends on what the points **are**.
+     */
+    @Test
+    fun theFrameOfTheRoadIsTighterThanTheFrameOfTheStops() {
+        val stops = listOf(LatLng(0.0, 0.0), LatLng(0.0, 0.9))
+        val road = stops + List(200) { i ->
+            LatLng(-0.02 * (1 - abs((i - 100) / 100.0)), 0.0 + i / 200.0 * 0.9)
+        }
+        val onlyStops = MapCentre.frameOf(stops, marginFraction = 0.18f, minDeg = 0.02)
+        val realRoad = MapCentre.frameOf(road, marginFraction = 0.05f, minDeg = 0.004)
+        road.forEach { p -> assertTrue("la carretera $p sale del frame", realRoad.contains(p)) }
+        val heightStops = onlyStops.northeast.latitude - onlyStops.southwest.latitude
+        val heightRoad = realRoad.northeast.latitude - realRoad.southwest.latitude
+        val tighter = heightRoad < heightStops
+        assertTrue("la carretera manda: el frame real es más estrecho", tighter)
+        // The bend is inside the frame, and the whole of the road stays inside: the frame never
+        // cuts the line the SDK painted.
+        val bendInside = realRoad.southwest.latitude <= -0.02 && realRoad.northeast.latitude >= 0.0
+        val spanInside = realRoad.southwest.longitude <= 0.0 && realRoad.northeast.longitude >= 0.9
+        assertTrue("el giro de la carretera está dentro", bendInside)
+        assertTrue("el extremo de la ruta está dentro", spanInside)
     }
 
     /** A frame grown past 180° E comes back into the world (the same rule as the pan). */

@@ -341,6 +341,18 @@ object KoveState {
     }
 
     /**
+     * The geometry of the route the SDK has **just computed**, as points: `Navigator.routeSegments`
+     * publishes one `RouteSegment` per stop with its `latLngs`, which is the road Google drew — not
+     * the straight line between stops. It is the envelope the framing is built on: with real points
+     * the margin of the frame is 5 % of the span (the road fits), and with only the stops it has to
+     * be 18 % (see [MapCentre.frameOf]).
+     *
+     * Written by `NavCoordinator` when a probe answers, cleared when the route changes and when
+     * guidance stops: an envelope of a route that no longer exists must never frame the camera.
+     */
+    val routeEnvelope = MutableStateFlow<List<LatLng>>(emptyList())
+
+    /**
      * Ask the SDK to **paint** the alternates on the map (`AlternateRoutesStrategy.SHOW_ALL`
      * on the `RoutingOptions`): Google Maps' gray lines next to the route being followed.
      * Persisted: a rider who turned the extra lines off for the read keeps them off.
