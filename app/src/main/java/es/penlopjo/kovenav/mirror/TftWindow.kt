@@ -30,7 +30,7 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import es.penlopjo.kovenav.ui.theme.kovePalInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
@@ -300,7 +300,9 @@ class TftWindow(
      */
     private fun configureUi() {
         navStep("styling") {
-            val blue = GoogleBlue.toArgb()
+            // The strip is painted with the palette blue, so the guided screen is the same blue as the
+            // map panels, the ring and the phone card (`kovePalInt`), not a second Google constant.
+            val blue = kovePalInt(KoveState.nightMode.value).blue
             navigationView.setStylingOptions(
                 StylingOptions()
                     .primaryDayModeThemeColor(blue)

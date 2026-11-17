@@ -40,7 +40,30 @@ Package: `es.penlopjo.kovenav`
   changing those paths, warn that physical device testing is required.
 - Think and plan in English. Write code and identifiers in English. Reply to the user in Spanish, briefly.
 
+## Design tokens (the phone and the bike screen read one table)
+
+- `ui/theme/KoveDesign.kt` is **the** table: shapes (`KoveShape`), spacing (`KoveSpace`), strokes
+  (`KoveStroke`), elevations (`KoveElev`), control sizes (`KoveSize`, `KoveScroll`) and the type scale
+  (`KoveSp` + `KoveType`). Everything is a `Float`: Compose takes `KoveShape.CARD.dp` / `KoveSp.CARD.sp`,
+  the Kove panel takes `skin.dpf(KoveShape.CARD)` / `skin.sp(KoveSp.CARD)`, so a radius, a letter size,
+  a 44 dp square or a panel inset **can only be defined once** and the two surfaces cannot drift.
+- One palette (`KovePal` for Compose, `KovePalInt` for the panel) driven by `KoveState.nightMode`, **not**
+  by the system dark mode: `KoveNavTheme` takes `nightMode` as its dark flag, the phone surfaces read
+  `LocalKoveNight` (`kovePalNow()`), the panel reads `pal(night)`. A `KoveShape`/`KoveSp` value is
+  written in one place; the Material `Typography` and `Shapes` are built from the same table.
+- Shared surfaces: `koveSurface`, `koveCard`, `KoveSectionCard`, `KoveTileShell`, `KoveChipShell`,
+  `KoveStatusChip`, `KovePillField` (`ui/KoveStyle.kt`). A new panel/tile/chip must go through these, not
+  through a hand-written `.background(..., RoundedCornerShape(14.dp))`.
+- The literal sweeps are `tools/token-sweep.py` (Compose `ui/*.kt`) and `tools/tft-token-sweep.py`
+  (the panel view tree). After touching tiles, chips, rows or rings, run both plus
+  `powershell -File tools/ring-keys.ps1`: a ring radius that stops coming from the table is a ring that
+  will not match the tile it aims at.
+- **Physical test required**: the panel lands on the Kove screen (600x1024 at 320 dpi), so the pill
+  height, the 44 dp squares, the opaque panels, the ring and the ▲▼ scrolls must be checked on the real
+  TFT (the density scale multiplies every token by `skin.scale`).
+
 ## Map search column (pill + chips + results on `PhoneMapScreen`)
+
 
 - The pill, the quick chips and the results cards share **one slot** with the layers panel (`KoveState
   toggleLayers` / `searchTakesPanelSlot`), and they live in **one `BoxWithConstraints`** under the pill
