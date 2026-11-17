@@ -283,11 +283,20 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** The tiles are a static view tree, so they are **repainted** on every render: the
      *  day/night palette, the Google blue of `🗺`/`📍` when the panel is open, the Google red of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
-    private fun renderTiles(p: PanelSkin.Pal, night: Boolean) {
+    private fun renderTiles(p: PanelSkin.Pal, night: Boolean, uiMirrored: Boolean) {
         // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
-        // own camera, `🗺 📍 🛣` open the three doors of the top slot, and `■` stops the guide. The
-        // `UI en TFT` chip is inside the layers panel `🗺` opens, so a column that went out with
-        // the mirror off left the switch with no way back (the rider read a bare map).
+        // own camera, `🗺 🛣` open the doors of the top slot, and `■` stops the guide. The `UI en TFT`
+        // chip is inside the layers panel `🗺` opens, so a column that went out with the mirror off
+        // left the switch with no way back (the rider read a bare map).
+        //
+        // Two tiles are conditional, with the same rule for both: **a tile that opens nothing is not
+        // drawn**. A drawn tile is a door `▲▼` walks and `●` presses, and a door with nothing behind
+        // is the dead button of P2 (see `PanelRing.visibleInOverlay`).
+        //
+        // - `■` is drawn **guiding** only: there is no guide to stop while planning.
+        // - `📍` is drawn **with the mirror on**: the paradas chips and the autocomplete rows are the
+        //   phone's mirrored cards, so with the mirror off `📍` opens a column that is `GONE` and the
+        //   tile must go out with the cards it opens. The rider keeps `🗺`, the door of the switch.
         tilesBox.visibility = VISIBLE
         for (i in 0 until tilesBox.childCount) {
             val v = tilesBox.getChildAt(i) as? TextView ?: continue
@@ -298,7 +307,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 "🛣" -> KoveState.routesOpen.value
                 else -> false
             }
-            v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
+            v.visibility = when (g) {
+                "■" -> if (KoveState.navRunning.value) VISIBLE else GONE
+                "📍" -> if (uiMirrored) VISIBLE else GONE
+                else -> VISIBLE
+            }
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
             v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
         }
@@ -312,11 +325,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             if (h > 0 && lastTilesHeight != h) {
                 lastTilesHeight = h
                 val top = topStrip + skin.dp(KoveSpace.PAD.toInt())
+                val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).visibility == VISIBLE }
+                val vis = on.joinToString(" ") { (tilesBox.getChildAt(it) as TextView).text.toString() }
                 KoveLog.add(
                     "TFT",
-                    "columna de tejas: ${tilesBox.childCount} tejas de y $top a ${top + h} · la teja es " +
-                        "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · la tira de datos de la bici " +
-                        "empieza en $bottomStrip · la última teja queda ${bottomStrip - top - h} px por encima",
+                    "columna de tejas: $vis (${on.size} tejas visibles) de y $top a ${top + h} · la teja es " +
+                        "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · espejo UI " +
+                        "${if (uiMirrored) "on" else "off"} · la tira de datos de la bici empieza en $bottomStrip · " +
+                        "la última teja queda ${bottomStrip - top - h} px por encima",
                 )
             }
         }
@@ -508,7 +524,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRadar(p, uiMirrored)
             renderLayers(p, night, availW)
             renderRoutes(p, night, availW)
-            renderTiles(p, night)
+            renderTiles(p, night, uiMirrored)
             // The ring rects are the rects measured on **this** layout pass: the chips wrap and
             // the rows are measured after they are added, so the keys are registered after
             // layout, not while the views are being built.
