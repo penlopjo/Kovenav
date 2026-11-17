@@ -305,10 +305,10 @@ import kotlinx.coroutines.launch
         variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
             val active = v.key == activeKey
             val row = skin.addRow(varBox)
-            // The row is the press: `●` sets the route type to that variant and re-computes the
-            // guided route, the same press the phone row has. On the bike screen this row IS the
+            // The row is the press: `●` sets the route type to that variant and paints its route on
+            // the map, the same press the phone row has. On the bike screen this row IS the
             // route-type control: there is no Ajustes form here, and the rider of the bike changes
-            // the type by pressing a type.
+            // the type by pressing a type. The row never starts guidance: `Seguir ruta` is the door.
             ring.ringSpec(
                 RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
                 if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
@@ -343,12 +343,9 @@ import kotlinx.coroutines.launch
             vertical = true,
             rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
         )
-        if (variants.isNotEmpty()) {
-            routeCard.addView(
-                skin.tv("Calcular y elegir se pulsan con ●", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
-            )
-        }
+        // No help line under the rows: `Calcular` paints the routes on the map in full, and the
+        // rider reads them there. The sentence under the list was a row the card paid in height, and
+        // the bike card has no scroll, so the last row of the list was clipped by the Kove HUD strip.
 
         // The POI section is the `📍` list of the card: one button opens it on the phone,
         // and the panel draws it when the phone has it open.
@@ -613,9 +610,10 @@ import kotlinx.coroutines.launch
             variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
                 val active = v.key == activeKey
                 val row = skin.addRow(routesBox)
-                // `●` sets the route type to that variant and re-computes the guided route, the
-                // same press the phone row has — and on the bike screen this row is the route-type
-                // control itself (no Ajustes form here).
+                // `●` sets the route type to that variant and paints its route on the map, the same
+                // press the phone row has — and on the bike screen this row is the route-type control
+                // itself (no Ajustes form here). The row never starts guidance: `Seguir ruta`
+                // (`card-start`) is the door that starts the selected route.
                 ring.ringSpec(
                     RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.key),
                     if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
@@ -649,14 +647,8 @@ import kotlinx.coroutines.launch
                 vertical = true,
                 rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_ROUTES, variants) },
             )
-            box.addView(
-                skin.tv("Calcular y elegir se pulsan con ●", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
-            )
-        } else if (!KoveState.variantsBusy.value) {
-            box.addView(
-                skin.tv("Calcular compara las rutas de estos stops · tocar una arranca la guía", 10f, p.soft, lines = 2),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
-            )
+            // No help line under the rows (the same rule the phone panel and the card of the bike
+            // have): the sweep paints the routes on the map in full, and the rider of the bike
+            // presses `Seguir ruta` (`card-start`) to run the selected one.
         }
     }

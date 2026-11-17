@@ -352,8 +352,13 @@ class NavCoordinator(private val app: Application) {
      * for them one at a time (the SDK answers one `setDestinations` at a time), and each answer
      * is recorded with the km and the minutes the SDK reports. Guidance is **not** started and
      * the TBT state is **not** touched by a probe: the rider's navigation is not interrupted by
-     * a list of numbers. At the end the route the rider had on is computed again, so the map
-     * shows the route they were riding, not the last probe.
+     * a list of numbers. Every probe is asked with `SHOW_ALL`, so the probe **draws its route in
+     * full** on the map with the alternates of that route in gray: pressing `Calcular` shows the
+     * routes on the map, not only the numbers of the list. The probes are asked in
+     * [RouteVariants.probeOrder] (the chosen type last), so the map ends on the route the rider
+     * has chosen, and the list is shown with the chosen type first ([RouteVariants.displayOrder]).
+     *
+     * Guidance is not the door of `Calcular`: `Seguir ruta` is the only door that starts it.
      *
      * [destinations] is the **route card as it is now**, not the last trip routed: a rider who
      * has just inserted a stop mid-ride (`＋` on a gas station) gets the alternatives of the route
@@ -376,15 +381,16 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("ruta", "la tanda de rutas ya está en curso")
             return
         }
-        // The waypoints of the card become the trip the list belongs to, so pressing a row
-        // re-computes exactly these stops.
+        // The waypoints of the card become the trip the list belongs to, so `Seguir ruta` runs
+        // exactly these stops.
         lastWaypoints = wps
         // The 4 route types of the Ajustes block: every one is a combination the SDK answers in
-        // Europe, and the type the rider has on comes first.
-        val cands = RouteVariants.candidates(KoveState.routeType.value)
+        // Europe. The probes are asked with the chosen type **last**, because the probe draws its
+        // route on the map and the map has to end on the route the rider has.
+        val cands = RouteVariants.probeOrder(KoveState.routeType.value)
         KoveState.variantsBusy.value = true
         KoveState.routeVariants.value = emptyList()
-        KoveLog.add("ruta", "se piden ${cands.size} rutas al mismo destino")
+        KoveLog.add("ruta", "se piden ${cands.size} rutas al mismo destino, todas pintadas")
         sweepStep(nav, wps, cands, 0, mutableListOf())
     }
 
@@ -397,15 +403,20 @@ class NavCoordinator(private val app: Application) {
         acc: MutableList<RouteVariant>,
     ) {
         if (i >= cands.size) {
-            KoveState.routeVariants.value = acc.toList()
+            // The list is shown with the chosen type first (the probes were asked with it last, so
+            // the map shows it), and the rider picks from that list with `Seguir ruta`.
+            val shown = RouteVariants.displayOrder(KoveState.routeType.value, acc)
+            KoveState.routeVariants.value = shown
             KoveState.variantsBusy.value = false
             val ok = acc.count { it.ok }
             KoveLog.add(
                 "ruta",
-                "${acc.size} rutas pedidas, $ok con ruta: " + acc.joinToString(" | ") { RouteVariants.summary(it) },
+                "${acc.size} rutas pedidas, $ok con ruta: " + shown.joinToString(" | ") { RouteVariants.summary(it) },
             )
-            // The map must show the route the rider had on, not the last probe: recompute
-            // the rider's own knobs. Only while guiding (the probes never start guidance).
+            // The last probe **is** the route of the chosen type, so the map shows it. The map
+            // must keep guiding the route it was guiding, and the probes never start guidance:
+            // `Seguir ruta` (`navigate`) is the door that starts it. The guided route is asked
+            // again, so the probe that was drawn does not stay as the route being followed.
             if (KoveState.navRunning.value) {
                 computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = currentFlags())
             }
@@ -424,9 +435,20 @@ class NavCoordinator(private val app: Application) {
      * sweep does not announce turns, does not move the ETA card and does not mute the
      * rider's guidance. Every SDK call is guarded: the SDK throws from its own state
      * machine (no route, no location), and a probe that is refused is recorded as such.
+     *
+     * `showAll` is the SDK's own `AlternateRoutesStrategy`: with `SHOW_ALL` the SDK draws the
+     * route it computed **in full** on the map, plus every alternate it found in gray. The sweep
+     * asks for it, so `Calcular` is the door that paints the routes; the guided route asks the
+     * `Alternativas` switch of the Ajustes block (see [computeRoute]).
      */
-    private fun routeProbe(nav: Navigator, wps: List<Waypoint>, type: RouteType, then: (RouteVariant) -> Unit) {
-        val future = runCatching { nav.setDestinations(wps, routingOptions(type.flags, KoveState.showAltRoutes.value)) }
+    private fun routeProbe(
+        nav: Navigator,
+        wps: List<Waypoint>,
+        type: RouteType,
+        showAll: Boolean = true,
+        then: (RouteVariant) -> Unit,
+    ) {
+        val future = runCatching { nav.setDestinations(wps, routingOptions(type.flags, showAll)) }
             .onFailure { e -> KoveLog.add("ruta", "sonda rechazada por el SDK: ${e.message}") }
             .getOrNull()
         if (future == null) {
@@ -443,27 +465,34 @@ class NavCoordinator(private val app: Application) {
 
     /**
      * A route of the list is picked: the Ajustes block moves to the type that route was computed
-     * with, and the same route is computed again as the guided route. The SDK needs the
-     * recomputation (the probe only left its stats in the list), so the trip is re-routed with
-     * the chosen type; guidance keeps running if it was.
+     * with, and **that route is drawn in full on the map** (the probe of the type, asked with
+     * `SHOW_ALL`). Pressing a row does **not** start guidance: `Seguir ruta` is the only door that
+     * starts it, and it runs the route the row left selected (see [RouteType],
+     * [KoveState.routeType]).
+     *
+     * While guiding, the block is already the door of the guided route: `MapPreviewActivity`
+     * collects [KoveState.routeType] and re-computes the route being followed, so the mid-ride swap
+     * needs no second computation here (a probe that also re-routed would bill two routes for one
+     * press, and would change the route the rider is following without the rider asking it).
      */
-    fun applyVariant(v: RouteVariant) {
+    fun previewVariant(v: RouteVariant) {
         val nav = navigator ?: run {
             KoveLog.add("ruta", "navigator liberado al parar: se vuelve a pedir para la variante")
-            onNavigatorReady { applyVariant(v) }
+            onNavigatorReady { previewVariant(v) }
             return
         }
         val wps = lastWaypoints
         if (wps.isEmpty()) {
-            KoveLog.add("ruta", "sin ruta calculada: la alternativa no se puede aplicar")
+            KoveLog.add("ruta", "sin ruta calculada: la alternativa no se puede elegir")
             return
         }
         KoveState.setRouteType(v.type)
-        KoveState.navRunning.value = true
-        KoveState.navStatus.value = "Computing route…"
-        applyAudioGuidance(nav)
-        KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)}")
-        computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = v.type.flags)
+        KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)} (la guía no arranca: `Seguir ruta` es la puerta)")
+        // Planning: the probe draws the chosen route in full on the map, guidance stays off. While
+        // guiding, the collector of the activity re-computes the guided route with the type.
+        if (!KoveState.navRunning.value) {
+            routeProbe(nav, wps, v.type, showAll = true) { }
+        }
     }
 
     /** The route card changed: the stats of the list belong to the old waypoints. */

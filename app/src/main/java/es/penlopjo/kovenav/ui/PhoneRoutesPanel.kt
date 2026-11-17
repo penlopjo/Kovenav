@@ -46,7 +46,10 @@ import es.penlopjo.kovenav.ui.theme.SubtleLight
  *
  * The routing knobs are not in this panel: the route type is the one-choice block of the Ajustes
  * form (see [RouteType]), and pressing a row of this list moves that block to the type the row
- * was computed with. `Calcular` asks for the 4 types on the same stops.
+ * was computed with and **draws that route in full on the map**. `Calcular` asks for the 4 types on
+ * the same stops, every one drawn with its alternates, and the map ends on the chosen type.
+ * Pressing a row never starts guidance: `Seguir ruta` of the route card (or of the bike panel) is
+ * the door that starts it, and it runs the route the row left selected.
  *
  * The ring ids carry the `routes` prefix: the rows of the route card (prefix `card`) can be on
  * screen at the same time as the rows of the panel, and one id for two rows is the bug the `id`
@@ -120,10 +123,10 @@ internal fun RoutesPanel(
  * The `Alternativas` switch of the SDK (the gray lines on the map) is **not** in this section: it
  * lives in the Ajustes block, next to the route types.
  *
- * Pressing a row moves the Ajustes block to that type and re-computes the guided route. The
- * section is drawn in the route card (planning, prefix `card`) and in the routes panel (prefix
- * `routes`, openable **while guiding**), so a route can be swapped mid-ride, and the two copies
- * are two keys of the ring.
+ * Pressing a row moves the Ajustes block to that type and draws that route on the map; it does not
+ * start guidance (`Seguir ruta` is the door that starts it). The section is drawn in the route card
+ * (planning, prefix `card`) and in the routes panel (prefix `routes`, openable **while guiding**),
+ * so a route can be swapped mid-ride, and the two copies are two keys of the ring.
  */
 @Composable
 internal fun VariantsSection(
@@ -227,18 +230,11 @@ internal fun VariantsSection(
             }
         }
         RemoteUiScrollHint(varState, night, "rutas por tipo")
-        Text(
-            "tocar una ruta la pone y arranca la guía · el tipo elegido se lee en Ajustes",
-            fontSize = 10.sp,
-            color = if (night) SubtleDark else SubtleLight,
-        )
+        // No help line under the rows: the rider reads the routes **on the map** (the sweep paints
+        // them in full), and a sentence under the list is a row the panel pays in height. The page
+        // hint above stays, because it is the page of the ring, not a help text.
     } else if (!busy) {
-        // The sweep takes the **route card as it is now**, so `Calcular` works before guidance:
-        // the routes of the stops on screen are compared without a trip started.
-        Text(
-            "Calcular compara las 4 rutas de estos stops · tocar una arranca la guía",
-            fontSize = 10.sp,
-            color = if (night) SubtleDark else SubtleLight,
-        )
+        // The sweep takes the **route card as it is now**, so `Calcular` works before guidance: the
+        // routes of the stops on screen are compared, and painted, without a trip started.
     }
 }

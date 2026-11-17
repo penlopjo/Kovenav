@@ -367,18 +367,21 @@ class MapPreviewActivity : ComponentActivity() {
                     // the menu (MainActivity) is the one that refreshes the dataset. The map
                     // only reads the line, in its radar card and in the card of the route.
 
-                    // `Calcular` in the card / the layers panel: the SDK is asked for the
-                    // routes of the stops **on the card right now**, with the 4 route types,
-                    // one computation at a time. The rows land in the card and in the routes
-                    // panel as each route answers, because the list is a Flow.
+                    // `Calcular` in the card / the routes panel: the SDK is asked for the routes of
+                    // the stops **on the card right now**, with the 4 route types, one computation
+                    // at a time, every probe asked with `SHOW_ALL` so each route is **drawn in full**
+                    // on the map. The rows land in the card and in the routes panel as each route
+                    // answers, because the list is a Flow, and the map ends on the chosen type.
                     onCalcVariants = { KoveRuntime.nav?.sweepVariants(destinationsOf(KoveRuntime.route.value)) },
                     // A row pressed: the Ajustes block moves to the type that route was computed
-                    // with (persisted, as the block is), and the trip is re-routed with it.
+                    // with (persisted, as the block is) and its route is drawn on the map. The row
+                    // does **not** start guidance: `Seguir ruta` (`onStartNav`) is the door that
+                    // starts it, and it runs the route the row left selected.
                     onPickVariant = { v ->
                         prefs().edit()
                             .putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
                             .apply()
-                        KoveRuntime.nav?.applyVariant(v)
+                        KoveRuntime.nav?.previewVariant(v)
                     },
                 )
                 }
@@ -394,9 +397,11 @@ class MapPreviewActivity : ComponentActivity() {
         }
         // The two knobs of the Ajustes block live in the `RoutingOptions` of `setDestinations`, so
         // a change taken in the menu (the owner of the Ajustes form) must recompute the route that
-        // is being guided in this map: the type and the `Alternativas` switch are collected here,
-        // and a press on a row of the routes list does its own recomputation (`applyVariant`).
-        // With no route on screen the recomputation is a no-op.
+        // is being guided in this map: the type and the `Alternativas` switch are collected here.
+        // A press on a row of the routes list writes the **same** Flow (`previewVariant`), so the
+        // mid-ride swap is this collector: the row does not start guidance and does not bill a
+        // second computation of the route. With no route on screen the recomputation is a no-op
+        // (`navRunning` false), and the route stays a preview on the map until `Seguir ruta`.
         lifecycleScope.launch {
             KoveState.routeType.collect { t ->
                 KoveLog.add("ruta", "tipo de ruta elegido: ${t.label}")

@@ -55,6 +55,23 @@ object RouteVariants {
         return out.toList()
     }
 
+    /**
+     * The order the probes are asked to the SDK: [current] **last**. `setDestinations` draws the
+     * route it computes on the map, so the last probe is the route the map keeps showing, and the
+     * map must end on the route the rider has chosen, not on the last type asked. The list the
+     * rider reads is [candidates] (current first), so the probe order and the display order are
+     * two orders of the same 4 types, and [displayOrder] puts the answer of the current type first
+     * when the sweep finishes.
+     */
+    fun probeOrder(current: RouteType): List<RouteType> {
+        val rest = candidates(current).filter { it != current }
+        return rest + current
+    }
+
+    /** The list the rider reads: the same answers of the sweep, with the chosen type first. */
+    fun displayOrder(current: RouteType, answered: List<RouteVariant>): List<RouteVariant> =
+        answered.sortedBy { it.type != current }
+
     /** The words the rider uses: the label of the type. */
     fun label(t: RouteType): String = t.label
 

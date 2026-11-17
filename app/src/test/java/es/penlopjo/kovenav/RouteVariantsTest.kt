@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,6 +94,45 @@ class RouteVariantsTest {
         val s = RouteVariants.summary(ok)
         assertTrue(s.startsWith("Sin Autopistas de peaje · 34"))
         assertTrue(s.endsWith("41 min"))
+    }
+
+    @Test
+    fun theProbesAreAskedWithTheChosenTypeLastSoTheMapEndsOnIt() {
+        // `setDestinations` paints the route it computes, so the last probe of the sweep is the
+        // route the map keeps showing, and `Calcular` must leave the map on the route the rider has
+        // chosen (with its alternates in gray), not on the last type asked.
+        val order = RouteVariants.probeOrder(RouteType.NoMotorways)
+        assertEquals(4, order.size)
+        assertEquals(RouteType.NoMotorways, order.last())
+        assertEquals(order.toSet().size, order.size)
+        assertTrue(order.contains(RouteType.Fastest))
+    }
+
+    @Test
+    fun theListTheRiderReadsStartsWithTheChosenType() {
+        val answered = listOf(
+            RouteVariant(RouteType.Fastest, 34200, 2460, "OK"),
+            RouteVariant(RouteType.SecondaryRoads, 41200, 3100, "OK"),
+            RouteVariant(RouteType.NoTollMotorways, 36100, 2380, "OK"),
+            RouteVariant(RouteType.NoMotorways, 39800, 2890, "OK"),
+        )
+        val shown = RouteVariants.displayOrder(RouteType.NoMotorways, answered)
+        assertEquals(RouteType.NoMotorways, shown.first().type)
+        // The sweep answers in probe order; the list re-orders, it does not drop routes.
+        assertEquals(answered.toSet().size, shown.size)
+        assertTrue(shown.containsAll(answered))
+    }
+
+    @Test
+    fun pressingARowSelectsAndNeverStartsGuidance() {
+        // The state rule behind the rows: pressing a row moves the route type (the Ajustes block),
+        // and `navRunning` is **not** written: `Seguir ruta` is the door that starts guidance.
+        KoveState.navRunning.value = false
+        KoveState.setRouteType(RouteType.SecondaryRoads)
+        assertEquals(RouteType.SecondaryRoads, KoveState.routeType.value)
+        assertFalse(KoveState.navRunning.value)
+        KoveState.routeVariants.value = listOf(RouteVariant(RouteType.SecondaryRoads, 1000, 60, "OK"))
+        assertEquals("secondary", KoveState.routeVariants.value.first().key)
     }
 
     @Test

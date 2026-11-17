@@ -123,9 +123,10 @@ class TftUiOps(private val ctx: Context) {
         KoveRuntime.nav?.sweepVariants(RouteOps.destinationsOf(KoveRuntime.route.value))
     }
 
-    /** A variant row pressed: the route **type** moves to that variant, and the guided route is
-     *  recomputed with it ([NavCoordinator.applyVariant] writes the persisted type itself). */
-    fun pickVariant(v: RouteVariant) = KoveRuntime.nav?.applyVariant(v)
+    /** A variant row pressed: the route **type** moves to that variant and its route is drawn in
+     *  full on the map ([NavCoordinator.previewVariant] writes the persisted type itself). The row
+     *  never starts guidance: `Seguir ruta` is the door that starts it. */
+    fun pickVariant(v: RouteVariant) = KoveRuntime.nav?.previewVariant(v)
 
     /** Ticking a POI category: one billable `SearchNearby` per circle of the corridor. */
     fun poiCat(key: String) {

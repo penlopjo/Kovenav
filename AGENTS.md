@@ -98,6 +98,20 @@ Package: `es.penlopjo.kovenav`
   draws no Ajustes form), and no bike ring exists for the retired chips (`TftUiOps` has no
   `moto`/`noHighways`/`noTolls`/`showAlt`; the `chipFlow` of the card head is gone).
 - `MapPreviewActivity` collects `KoveState.routeType` and `KoveState.showAltRoutes` and recomputes
-  the guided route, so a choice taken in Ajustes applies to the ride in the first second.
+  the guided route **only while guiding**, so a choice taken in Ajustes applies to the ride in the
+  first second, and a choice taken while planning stays a preview on the map.
+- **`Calcular` paints the routes on the map, and a row never starts guidance.** Every probe of the
+  sweep is asked with `AlternateRoutesStrategy.SHOW_ALL`, so the SDK draws the route it computed in
+  full plus its alternates in gray. The probes are asked with the chosen type **last**
+  (`RouteVariants.probeOrder`), so the map ends on the chosen route; the list the rider reads starts
+  with it (`RouteVariants.displayOrder`). Pressing a row selects the type (`previewVariant`) and
+  draws that route; `Seguir ruta` (`card-start`) is the **only** door that starts guidance, and it
+  runs the selected route. The collector of `KoveState.routeType` in `MapPreviewActivity` is the
+  mid-ride swap, so a row press while guiding bills one recomputation, not two.
+- **No help sentences under the routes.** The page hint of the ring stays (it is the page, not a
+  sentence); the "tocar una ruta la pone y arranca la guía" lines are gone from the phone panel, the
+  phone card and the bike card — the rider reads the routes **on the map**, and the bike card has no
+  scroll, so a sentence at the bottom of the list was a row clipped by the HUD strip.
+
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.
