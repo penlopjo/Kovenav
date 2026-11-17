@@ -244,23 +244,33 @@ object CameraMirror {
         // flight published its camera at 10 Hz, and the panel copied every step of the flight. The
         // rider read that as the map moving by itself and arriving late on the TFT. Waking is a
         // state change, not a show: the framing is placed, and the frames that follow are the ride.
+        val zoom = if (usable) s.zoom else CENTER_ZOOM
+        val target = if (usable) LatLng(s.lat, s.lng)
+        else pos?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(s.lat, s.lng)
         runCatching {
-            if (usable) {
-                map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
-                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(s.zoom))
-            } else {
-                val target = pos?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(s.lat, s.lng)
-                map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, CENTER_ZOOM))
-                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
-            }
+            if (usable) map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
+            else map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, zoom))
         }.onFailure { e ->
-            KoveLog.add("espejo", "adoptar la cámara de la TFT falló: ${e.message}")
+            KoveLog.add("espejo", "el encuadre al despertar no se pudo poner: ${e.message}")
         }.onSuccess {
             KoveLog.add(
                 "espejo",
                 if (usable) "el móvil adopta la cámara de la TFT (zoom ${"%.1f".format(s.zoom)})"
                 else "el móvil vuelve al rider: la cámara de la TFT no era adoptable (zoom " +
                     "${"%.1f".format(s.zoom)}, centro ${"%.5f".format(s.lat)},${"%.5f".format(s.lng)})",
+            )
+        }
+        // The SDK follower is armed **apart** from the framing. With the phone asleep in the pocket the
+        // navigator is not initialized, and `followMyLocation` answers `Navigator must be initialized`;
+        // that is the SDK's beat (the navigator comes back with the activity), not a failed wake, so the
+        // line names the follower. The framing the rider needs is the one put above.
+        runCatching {
+            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))
+        }.onFailure { e ->
+            KoveLog.add(
+                "espejo",
+                "el seguidor de la SDK no se pudo armar al despertar (el navigator aún no está " +
+                    "initialized, vuelve con la actividad): ${e.message}",
             )
         }
     }
@@ -270,7 +280,15 @@ object CameraMirror {
         KoveState.phoneAwake.value = false
         owner.value = OWNER_PANEL
         followPanel = true
-        KoveLog.add("espejo", "el móvil duerme: la TFT manda su cámara")
+        // The map activity is paused with the screen, and the **only** producer of published frames is
+        // that activity, so from this point `frames` stays 0: the mirror link can stay `vídeo=true` and
+        // the TFT mirror nothing. The line says it, so `frames=0` reads as the app behaviour (the phone
+        // sleeps), not as a broken link.
+        KoveLog.add(
+            "espejo",
+            "el móvil duerme: la TFT manda su cámara · el mapa deja de publicar frames (la actividad " +
+                "está pausada), la TFT quedará helada hasta que el móvil despierte",
+        )
     }
 
     /**

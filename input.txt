@@ -1,0 +1,805 @@
+MI INPUT MANAGER (dumpsys input)
+
+MiInputManagerStubImpl State:
+  mIsBackScreenDevice: 0
+
+InputDebugConfig State
+    mInputDispatcherMajor: false
+    mInputDispatcherDetail: false
+    mInputDispatcherAll: false
+    mInputReaderAll: false
+    mInputTransportAll: false
+
+InputCommonConfig State
+    mTouchWakeupMode: 4
+    mSynergyMode: 0
+    mInjectEventStatus: 0
+    mRecordEventStatus: 0
+    mInputMethodShown: 0
+    mCustomizeInputMethod: 0
+    mPadMode: 0
+    mMouseNaturalScroll: 0
+    mMiuiKeyboardProductId: 0
+    mMiuiKeyboardVendorId: 0
+    mOnewayMode: 0
+    mTapTouchPad: 1
+    mDoubleClickDrag: 1
+    mStylusBlockerEnable: 0
+    mStylusBlockerDelayTime: 0
+    mStylusBlockerMoveThreshold: 0.000000
+    mCtsMode: 0
+    mNeedSyncMotion: 0
+    mTopGestureHotZoneHeightRate: 0.000000
+    mSlidGestureHotZoneHeightRate: 0.000000
+    mIsLaserDrawing: 0
+    mIsFilterInterceptMode: 1
+    mIsUsingMagicPointer: 0
+    mTouchpadNaturalScroll: 1
+
+InputKnockConfig State
+    mKnockFeatureState: 0
+    mKnockDeviceProperty: 0
+    mKnockValidRegion: [0, 0, 0, 0]
+    mKnockInValidRegion: [0, 0, 0, 0]
+    mKnockAlgorithmPath: 
+    mKnockScoreThreshold: 0.00
+    mKnockUseFrame: 0
+    mKnockQuickMoveSpeed: 0.00
+    mKnockSensorThreshold: [60, 60, 60, 60]
+
+LaserDevice :
+        empty.
+
+LaserDevice :
+        empty.
+MiuiEventBlockerManager State:
+  mMiuiBlockerThread Start: false
+  mFunctionsByMessageWhat size: 0
+MiuiDeviceShareManager(Native) State:
+  mCurrentDeviceShareFlags: 0x0
+  mSharingStateChanged: 0x0
+  mDeviceShareListenerStateByPid: <EMPTY>
+  KeyboardInfo:
+    mIsKeyboardSharing: 0
+    mNeedInterceptKeyStateMap: <EMPTY>
+    mKeyboardInfoMap: 
+      deviceId: 11
+        keycodes: <EMPTY>
+        keyModifiers: 0x0
+  MouseInfo:
+    mIsMouseSharing: 0
+    mNeedInterceptMouseStateMap: <EMPTY>
+    mMouseInfoMap: <EMPTY>
+  TouchpadInfo:
+    mIsTouchPadSharing: 0
+    mRawAxisInfoData: <EMPTY>
+    mNeedInterceptTouchpadStateMap: <EMPTY>
+    mTouchpadInfoMap: <EMPTY>
+
+Mi InputManagerService (Java) State:
+
+MiuiDeviceShareManager(Java) State:
+  mRecords: <EMPTY>
+
+TouchWakeUpFeatureManager
+  HasDoubleTapWakeUpSupport = false
+
+
+SpecialEventManager
+
+INPUT MANAGER (dumpsys input)
+
+Input properties:
+  velocitytracker_strategy (flag value) = default
+
+Input Manager State:
+  Display not interactive: {}
+  System UI Lights Out: false
+  Pointer Speed: 0
+  Display with Mouse Scaling Disabled: {}
+  Pointer Gestures Enabled: true
+  Pointer Capture: Disabled, seq=0
+
+Event Hub State:
+  BuiltInKeyboardId: -2
+  Devices:
+    10: QXS-001 Keyboard
+      Classes: KEYBOARD | DPAD | JOYSTICK | EXTERNAL
+      Path: /dev/input/event6
+      Enabled: true
+      Descriptor: 6ff1781ee3ba0497e32584fae02b5ce4a58029da
+      Location: 18:67:ef:89:f8:e9
+      ControllerNumber: 0
+      UniqueId: d7:a0:14:27:fa:f4
+      Identifier: bus=0x0005, vendor=0x05d6, product=0x000a, version=0x0240, bluetoothAddress=D7:A0:14:27:FA:F4
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      LanguageTag: en-US
+      LayoutType: 
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/virtual/misc/uhid/0005:05D6:000A.0004
+      KeyState (pressed): <none>
+      AbsState: ABS_VOLUME=0
+    1: uinput-xiaomi
+      Classes: KEYBOARD
+      Path: /dev/input/event5
+      Enabled: true
+      Descriptor: 8526363e735ec89e07b9640e1cf96070dba27997
+      Location: 
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0000, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/virtual
+      KeyState (pressed): <none>
+    2: mt6789-mt6366 Headset Jack
+      Classes: KEYBOARD | SWITCH
+      Path: /dev/input/event4
+      Enabled: true
+      Descriptor: 51b48df63a82026f1e5f8d2da317285e6cf2d6fc
+      Location: ALSA
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0019, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: <none>
+      KeyState (pressed): <none>
+      SwState (pressed): <none>
+    3: mt6789-mt6366 USB_3_5 Jack
+      Classes: SWITCH
+      Path: /dev/input/event3
+      Enabled: true
+      Descriptor: 9c94e8d9fcbc7b6db23e9bfd9d98c7fa3bfa093d
+      Location: ALSA
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0000, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: 
+      KeyCharacterMapFile: 
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: <none>
+      SwState (pressed): <none>
+    -1: Virtual
+      Classes: KEYBOARD | ALPHAKEY | DPAD | VIRTUAL
+      Path: <virtual>
+      Enabled: true
+      Descriptor: a718a782d34bc767f4689c232d64d527998ea7fd
+      Location: 
+      ControllerNumber: 0
+      UniqueId: <virtual>
+      Identifier: bus=0x0000, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Virtual.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: <none>
+    4: fts_ts
+      Classes: KEYBOARD | TOUCH | TOUCH_MT
+      Path: /dev/input/event2
+      Enabled: true
+      Descriptor: a1cc21cba608c55d28d6dd2b1939004df0e0c756
+      Location: 
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0018, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/platform/soc/11e00000.i2c/i2c-0/0-0038
+      KeyState (pressed): <none>
+      AbsState: ABS_MT_SLOT=0, ABS_MT_TOUCH_MAJOR=152, ABS_MT_WIDTH_MAJOR=0, ABS_MT_WIDTH_MINOR=0, ABS_MT_POSITION_X=12653, ABS_MT_POSITION_Y=30997, ABS_MT_TRACKING_ID=-1
+    6: mtk-kpd
+      Classes: KEYBOARD
+      Path: /dev/input/event1
+      Enabled: true
+      Descriptor: 9a244e01c90550ca2eb2798ffe20d8731e811765
+      Location: 
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0019, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/platform/soc/10010000.kp
+      KeyState (pressed): <none>
+    5: mtk-pmic-keys
+      Classes: KEYBOARD
+      Path: /dev/input/event0
+      Enabled: true
+      Descriptor: 485d69228e24f5e46da1598745890b214130dbc4
+      Location: 
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0019, vendor=0x0001, product=0x0001, version=0x0001, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/platform/soc/10026000.pwrap/10026000.pwrap:mt6366/mtk-pmic-keys
+      KeyState (pressed): <none>
+  Unattached video devices:
+    <none>
+
+Input Reader State (Nums of device: 8):
+  Device 7: uinput-xiaomi
+    EventHub Devices: [ 1 ] 
+    Generation: 57
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/virtual
+    HasMic:     false
+    Sources: KEYBOARD
+    KeyboardType: 1
+    ControllerNum: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+  Device 6: mt6789-mt6366 Headset Jack
+    EventHub Devices: [ 2 ] 
+    Generation: 58
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     <none>
+    HasMic:     false
+    Sources: KEYBOARD
+    KeyboardType: 1
+    ControllerNum: 0
+    Switch Input Mapper:
+      SwitchValues: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+  Device 5: mt6789-mt6366 USB_3_5 Jack
+    EventHub Devices: [ 3 ] 
+    Generation: 25
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     <none>
+    HasMic:     false
+    Sources: 0x80000000
+    KeyboardType: 0
+    ControllerNum: 0
+    Switch Input Mapper:
+      SwitchValues: 0
+  Device 11: QXS-001 Keyboard
+    EventHub Devices: [ 10 ] 
+    Generation: 87
+    IsExternal: true
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/virtual/misc/uhid/0005:05D6:000A.0004
+    HasMic:     false
+    Sources: KEYBOARD | DPAD | JOYSTICK
+    KeyboardType: 1
+    ControllerNum: 0
+    Motion Ranges:
+      GENERIC_1: source=JOYSTICK, min=0.000, max=1.000, flat=0.000, fuzz=0.000, resolution=0.000
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+    Joystick Input Mapper:
+      Axes:
+        GENERIC_1: min=0.00000, max=1.00000, flat=0.00000, fuzz=0.00000, resolution=0.00000
+          scale=0.00098, offset=0.00000, highScale=0.00098, highOffset=0.00000
+          rawAxis=32, rawMin=1, rawMax=1020, rawFlat=0, rawFuzz=0, rawResolution=0
+  Device 4: fts_ts
+    EventHub Devices: [ 4 ] 
+    Generation: 59
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/platform/soc/11e00000.i2c/i2c-0/0-0038
+    HasMic:     false
+    Sources: KEYBOARD | TOUCHSCREEN
+    KeyboardType: 1
+    ControllerNum: 0
+    Motion Ranges:
+      X: source=TOUCHSCREEN, min=0.000, max=1079.938, flat=0.000, fuzz=0.000, resolution=0.000
+      Y: source=TOUCHSCREEN, min=0.000, max=2399.938, flat=0.000, fuzz=0.000, resolution=0.000
+      PRESSURE: source=TOUCHSCREEN, min=0.000, max=1.000, flat=0.000, fuzz=0.000, resolution=0.000
+      SIZE: source=TOUCHSCREEN, min=0.000, max=1.000, flat=0.000, fuzz=0.000, resolution=0.000
+      TOUCH_MAJOR: source=TOUCHSCREEN, min=0.000, max=2631.805, flat=0.000, fuzz=0.000, resolution=0.000
+      TOUCH_MINOR: source=TOUCHSCREEN, min=0.000, max=2631.805, flat=0.000, fuzz=0.000, resolution=0.000
+      TOOL_MAJOR: source=TOUCHSCREEN, min=0.000, max=2631.805, flat=0.000, fuzz=0.000, resolution=0.000
+      TOOL_MINOR: source=TOUCHSCREEN, min=0.000, max=2631.805, flat=0.000, fuzz=0.000, resolution=0.000
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+    Touch Input Mapper (mode - DIRECT):
+      Parameters:
+        GestureMode: MULTI_TOUCH
+        DeviceType: TOUCH_SCREEN
+        AssociatedDisplay: hasAssociatedDisplay=true, isExternal=false, displayId=''
+        OrientationAware: true
+        Orientation: Rotation0
+        UsiVersion: <not set>
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        X: min=0, max=17280, flat=0, fuzz=0, resolution=0
+        Y: min=0, max=38400, flat=0, fuzz=0, resolution=0
+        Pressure: unknown range
+        TouchMajor: min=0, max=255, flat=0, fuzz=0, resolution=0
+        TouchMinor: unknown range
+        ToolMajor: min=0, max=17279, flat=0, fuzz=0, resolution=0
+        ToolMinor: min=0, max=17279, flat=0, fuzz=0, resolution=0
+        Orientation: unknown range
+        Distance: unknown range
+        TiltX: unknown range
+        TiltY: unknown range
+        TrackingId: min=0, max=65535, flat=0, fuzz=0, resolution=0
+        Slot: min=0, max=9, flat=0, fuzz=0, resolution=0
+      Calibration:
+        touch.size.calibration: GEOMETRIC
+        touch.pressure.calibration: none
+        touch.orientation.calibration: none
+        touch.distance.calibration: none
+      Affine Transformation:
+        X scale: 1.000
+        X ymix: 0.000
+        X offset: 0.000
+        Y xmix: 0.000
+        Y scale: 1.000
+        Y offset: 0.000
+      Viewport INTERNAL: displayId=0, uniqueId=local:4627039422300187648, port=0, orientation=0, logicalFrame=[0, 0, 1080, 2400], physicalFrame=[0, 0, 1080, 2400], deviceSize=[1080, 2400], isActive=[1]
+      DisplayBounds: 1080x2400
+      PhysicalFrameInRotatedDisplay: Rect{0, 0, 1080, 2400}
+      InputDeviceOrientation: Rotation0
+      Translation and Scaling Factors:
+        RawToDisplay Transform: (ROT_0) (SCALE )
+            0.0625  0.0000  0.0000
+            0.0000  0.0625  0.0000
+            0.0000  0.0000  1.0000
+        RawRotation Transform: (ROT_0) (IDENTITY)
+        OrientedXPrecision: 16.001
+        OrientedYPrecision: 16.000
+        GeometricScale: 0.062
+        PressureScale: 0.000
+        SizeScale: 0.004
+        OrientationScale: 0.000
+        DistanceScale: 0.000
+        HaveTilt: false
+        TiltXCenter: 0.000
+        TiltXScale: 0.000
+        TiltYCenter: 0.000
+        TiltYScale: 0.000
+      Last Raw Button State: 0x00000000
+      Last Raw Touch:
+        When: 34750908431000
+        Read time: 34750908583993
+        Button state: 0x00000000
+        Raw pointer data:
+          0 pointers:
+          ID bits: hovering = 0x00000000, touching = 0x00000000, canceled = 0x00000000
+      Last Cooked Button State: 0x00000000
+      Last Cooked Touch: pointerCount=0
+      Stylus Fusion:
+        ExternalStylusPresence: NONE
+        Fused External Stylus Pointer ID: <not set>
+        External Stylus Data Timeout: 9223372036854775807
+        External Stylus Buttons Applied: 0x00000000
+      External Stylus State:
+        When: 0
+        Pressure: <not set>
+        Button State: 0x00000000
+        Tool Type: UNKNOWN
+  Device 3: mtk-pmic-keys
+    EventHub Devices: [ 5 ] 
+    Generation: 61
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/platform/soc/10026000.pwrap/10026000.pwrap:mt6366/mtk-pmic-keys
+    HasMic:     false
+    Sources: KEYBOARD
+    KeyboardType: 1
+    ControllerNum: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+  Device 2: mtk-kpd
+    EventHub Devices: [ 6 ] 
+    Generation: 60
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/platform/soc/10010000.kp
+    HasMic:     false
+    Sources: KEYBOARD
+    KeyboardType: 1
+    ControllerNum: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+  Device -1: Virtual
+    EventHub Devices: [ -1 ] 
+    Generation: 50
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     <none>
+    HasMic:     false
+    Sources: KEYBOARD | DPAD
+    KeyboardType: 2
+    ControllerNum: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+      KeyboardLayoutInfo: <not set>
+  NextTimeout: 9223372036854775807
+  Configuration:
+    ExcludedDeviceNames: []
+    VirtualKeyQuietTime: 100.0ms
+    PointerVelocityControlParameters: scale=1.000, lowThreshold=500.000, highThreshold=3000.000, acceleration=3.000
+    WheelVelocityControlParameters: scale=1.000, lowThreshold=15.000, highThreshold=50.000, acceleration=4.000
+    PointerGesture:
+      Enabled: true
+      QuietInterval: 100.0ms
+      DragMinSwitchSpeed: 50.0px/s
+      TapInterval: 150.0ms
+      TapDragInterval: 300.0ms
+      TapSlop: 20.0px
+      MultitouchSettleInterval: 100.0ms
+      MultitouchMinDistance: 15.0px
+      SwipeTransitionAngleCosine: 0.3
+      SwipeMaxWidthRatio: 0.2
+      MovementSpeedRatio: 0.8
+      ZoomSpeedRatio: 0.3
+      Viewports:
+        Viewport INTERNAL: displayId=0, uniqueId=local:4627039422300187648, port=0, orientation=0, logicalFrame=[0, 0, 1080, 2400], physicalFrame=[0, 0, 1080, 2400], deviceSize=[1080, 2400], isActive=[1]
+
+UnwantedInteractionBlocker:
+  mPreferStylusOverTouchBlocker:
+    mActiveStyli: {}
+    mLastTouchEvents: 
+    mDevicesWithMixedToolType: {}
+    mCanceledDevices: {}
+  mEnablePalmRejection: 0
+  isPalmRejectionEnabled (flag value): 0
+  mPalmRejectors: None
+
+PointerChoreographer:
+  Show Touches Enabled: false
+  Stylus PointerIcon Enabled: false
+  Accessibility Pointer Motion Filter Enabled: false
+  MousePointerControllers:
+  TouchPointerControllers:
+  StylusPointerControllers:
+  DrawingTabletControllers:
+  DisplayTopologyGraph:
+    PrimaryDisplayId: -1
+    TopologyGraph:
+    
+    DisplaysDensity:
+    
+
+
+Input Processor State:
+  Motion Classifier:
+    <nullptr>
+
+InputDeviceMetricsCollector:
+  Logged device IDs: {2, 3, 4, 5, 6, 7, 11}
+  Devices with active usage sessions: {3, 4}
+
+InputFilter:
+
+Input Dispatcher State:
+  DispatchEnabled: true
+  DispatchFrozen: false
+  InputFilterEnabled: false
+  FocusedDisplayId: 0
+  FocusedApplications:
+    displayId=0, name='ActivityRecord{194003231 u0 com.miui.home/.launcher.Launcher t2}', dispatchingTimeout=5000ms
+  FocusedWindows:
+    displayId=0, name='2710ddf com.miui.home/com.miui.home.launcher.Launcher'
+  FocusRequests:
+    displayId=0, name='2710ddf com.miui.home/com.miui.home.launcher.Launcher' result='OK'
+  Pointer Capture Requested: false
+  Current Window with Pointer Capture: None
+  TouchStatesByDisplay: <no displays touched>
+  CursorStatesByDisplay: <no displays touched by cursor>
+  Display: 11
+    logicalSize=600x1024
+        transform (ROT_0) (IDENTITY)
+    Windows:
+      0: name=220eb5c es.penlopjo.kovenav, id=9482, displayId=11, inputConfig=NOT_FOCUSABLE | NOT_TOUCHABLE, miuiFlags=0x0, alpha=0.799805, frame=[0,0][600,1024], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,0][600,1024], ownerPid=22295, ownerUid=10481, dispatchingTimeout=5000ms, token=0xb4000077c4d0ae50, touchOcclusionMode=USE_OPACITY, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>, canOccludePresentation
+      transform (ROT_0) (IDENTITY)
+  Display: 0
+    logicalSize=1080x2400
+        transform (ROT_0) (IDENTITY)
+    Windows:
+      0: name=5adac0e RoundCornerBottom, id=111, displayId=0, inputConfig=NOT_FOCUSABLE | NOT_TOUCHABLE | TRUSTED_OVERLAY | SLIPPERY, miuiFlags=BOOST_RT, alpha=1, frame=[0,1900][1080,2400], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,1900][1080,2400], ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4d11b90, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (TRANSLATE)
+          1.0000  0.0000  -0.0000
+          0.0000  1.0000  -1900.0000
+          0.0000  0.0000  1.0000
+      1: name=3859e8c RoundCornerTop, id=110, displayId=0, inputConfig=NOT_FOCUSABLE | NOT_TOUCHABLE | TRUSTED_OVERLAY | SLIPPERY, miuiFlags=BOOST_RT, alpha=1, frame=[0,0][1080,500], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,0][1080,500], ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4dddf50, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      2: name=MultiTaskingVisualsController#61, id=61, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      3: name=[Gesture Monitor] WMShell, id=76, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SPY, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=[Gesture Monitor] WMShell, applicationInfo.token=<null>, touchableRegion=[-10800,-24000][10800,24000], ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4d854d0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      4: name=[Gesture Monitor] miui-gesture, id=54, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SPY, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=[Gesture Monitor] miui-gesture, applicationInfo.token=<null>, touchableRegion=[-10800,-24000][10800,24000], ownerPid=2353, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4de96d0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      5: name=ScreenFadeAnim#130, id=130, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=0.0100021, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      6: name=633fd8f NavigationBar0, id=118, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | SLIPPERY, miuiFlags=BOOST_RT, alpha=1, frame=[0,2267][1080,2400], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,2267][1080,2400], ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4e2d590, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (TRANSLATE)
+          1.0000  0.0000  -0.0000
+          0.0000  1.0000  -2267.0000
+          0.0000  0.0000  1.0000
+      7: name=699f7fd StatusBar, id=119, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY, miuiFlags=BOOST_RT, alpha=1, frame=[0,0][1080,110], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,0][1080,110], ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0xb4000077c4d89d90, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      8: name=Dim layer#101, id=101, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      9: name=Dim layer#98, id=98, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      10: name=SoScBlurController#97, id=97, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      11: name=Dim layer#103, id=103, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      12: name=Dim layer#102, id=102, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=3267, ownerUid=1000, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      13: name=8dd086 LauncherOverlayWindow:com.mi.appfinder, id=9570, displayId=0, inputConfig=NOT_VISIBLE | NOT_FOCUSABLE | NOT_TOUCHABLE, miuiFlags=0x0, alpha=0, frame=[0,0][1080,2400], globalScale=1, applicationInfo.name=ActivityRecord{194003231 u0 com.miui.home/.launcher.Launcher t2}, applicationInfo.token=0xb4000076b4cac950, touchableRegion=[0,0][1080,2400], ownerPid=13967, ownerUid=10060, dispatchingTimeout=5000ms, token=0xb4000077c4dab090, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>, canOccludePresentation
+      transform (ROT_0) (IDENTITY)
+      14: name=d5b1dca GoogleDiscoverWindow, id=9579, displayId=0, inputConfig=NOT_VISIBLE | NOT_FOCUSABLE | NOT_TOUCHABLE | WATCH_OUTSIDE_TOUCH, miuiFlags=0x0, alpha=0, frame=[0,0][1080,2400], globalScale=1, applicationInfo.name=ActivityRecord{194003231 u0 com.miui.home/.launcher.Launcher t2}, applicationInfo.token=0xb4000076b4cac950, touchableRegion=[0,0][1080,2400], ownerPid=6350, ownerUid=10177, dispatchingTimeout=5000ms, token=0xb4000077c4de5950, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>, canOccludePresentation
+      transform (ROT_0) (IDENTITY)
+      15: name=2710ddf com.miui.home/com.miui.home.launcher.Launcher, id=9571, displayId=0, inputConfig=DUPLICATE_TOUCH_TO_WALLPAPER, miuiFlags=0x0, alpha=1, frame=[0,0][1080,2400], globalScale=1, applicationInfo.name=ActivityRecord{194003231 u0 com.miui.home/.launcher.Launcher t2}, applicationInfo.token=0xb4000076b4cac950, touchableRegion=[0,0][1080,2400], ownerPid=2911, ownerUid=10158, dispatchingTimeout=5000ms, token=0xb4000077c4dee290, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      16: name=e8a6b72 ActivityRecordInputSink com.miui.home/.launcher.Launcher, id=9578, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_FOCUSABLE, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=0, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[-10800,-24000][10800,24000], ownerPid=2353, ownerUid=1000, dispatchingTimeout=0ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      17: name=Wallpaper BBQ wrapper-lock#72, id=72, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, miuiFlags=0x0, alpha=1, frame=[0,0][1080,2400], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=2944, ownerUid=10210, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      18: name=bd1d6b6 com.miui.miwallpaper.wallpaperservice.MiuiKeyguardPictorialWallpaper, id=70, displayId=0, inputConfig=NOT_VISIBLE | NOT_FOCUSABLE | NOT_TOUCHABLE | IS_WALLPAPER, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=2944, ownerUid=10210, dispatchingTimeout=5000ms, token=0xb4000077c4dcb690, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      19: name=Wallpaper BBQ wrapper#67, id=67, displayId=0, inputConfig=NO_INPUT_CHANNEL, miuiFlags=0x0, alpha=1, frame=[0,0][1080,2400], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=2944, ownerUid=10210, dispatchingTimeout=5000ms, token=0x0, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+      20: name=8e6c697 com.miui.miwallpaper.wallpaperservice.ImageWallpaper, id=66, displayId=0, inputConfig=NOT_FOCUSABLE | NOT_TOUCHABLE | IS_WALLPAPER, miuiFlags=0x0, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=2944, ownerUid=10210, dispatchingTimeout=5000ms, token=0xb4000077c4de8e10, touchOcclusionMode=BLOCK_UNTRUSTED, needMiuiEmbeddedEventMapping=0, miuiEmbeddedHotRegion=<empty>, miuiEmbeddedMidRegion=<empty>
+      transform (ROT_0) (IDENTITY)
+  mMaximumObscuringOpacityForTouch: 0.800000
+  DisplayTopologyGraph:
+    PrimaryDisplayId: -1
+    TopologyGraph:
+    
+    DisplaysDensity:
+    
+  
+  Global monitors on display 11:
+    0: 'PointerEventDispatcher11', 
+  Global monitors on display 0:
+    0: 'PointerEventDispatcher0', 
+  Connections:
+    1090: channelName='220eb5c es.penlopjo.kovenav', status=NORMAL, monitor=false, responsive=true
+    1122: channelName='PointerEventDispatcher11', status=NORMAL, monitor=true, responsive=true
+    1331: channelName='8dd086 LauncherOverlayWindow:com.mi.appfinder', status=NORMAL, monitor=false, responsive=true
+    991: channelName='9adcd30 InputMethod', status=NORMAL, monitor=false, responsive=true
+    933: channelName='e584ea4 NotificationModalWindowManager', status=NORMAL, monitor=false, responsive=true
+    904: channelName='699f7fd StatusBar', status=NORMAL, monitor=false, responsive=true
+    787: channelName='633fd8f NavigationBar0', status=NORMAL, monitor=false, responsive=true
+    902: channelName='5adac0e RoundCornerBottom', status=NORMAL, monitor=false, responsive=true
+    578: channelName='[Gesture Monitor] miui-gesture', status=NORMAL, monitor=false, responsive=true
+    941: channelName='13d60 MiuiShellDropTarget', status=NORMAL, monitor=false, responsive=true
+    326: channelName='PointerEventDispatcher0', status=NORMAL, monitor=true, responsive=true
+    1044: channelName='d5b1dca GoogleDiscoverWindow', status=NORMAL, monitor=false, responsive=true
+    916: channelName='43426dc NotificationShade', status=NORMAL, monitor=false, responsive=true
+    905: channelName='72b4f31 ShellDropTarget', status=NORMAL, monitor=false, responsive=true
+    855: channelName='[Gesture Monitor] WMShell', status=NORMAL, monitor=false, responsive=true
+    955: channelName='bd1d6b6 com.miui.miwallpaper.wallpaperservice.MiuiKeyguardPictorialWallpaper', status=NORMAL, monitor=false, responsive=true
+    949: channelName='2710ddf com.miui.home/com.miui.home.launcher.Launcher', status=NORMAL, monitor=false, responsive=true
+    939: channelName='8e6c697 com.miui.miwallpaper.wallpaperservice.ImageWallpaper', status=NORMAL, monitor=false, responsive=true
+    826: channelName='3859e8c RoundCornerTop', status=NORMAL, monitor=false, responsive=true
+    929: channelName='b8ea68f DynamicIslandWindow', status=NORMAL, monitor=false, responsive=true
+  RecentQueue: length=10
+    MotionEvent(action=MOVE), age=215427ms
+    MotionEvent(action=UP), age=215383ms
+    FocusEvent(hasFocus=false), age=215189ms
+    FocusEvent(hasFocus=true), age=215189ms
+    FocusEvent(hasFocus=false), age=215170ms
+    FocusEvent(hasFocus=true), age=214789ms
+    MotionEvent(action=DOWN), age=213159ms
+    MotionEvent(action=UP), age=213082ms
+    FocusEvent(hasFocus=false), age=213024ms
+    FocusEvent(hasFocus=true), age=212940ms
+  PendingEvent: <none>
+  InboundQueue: <empty>
+  CommandQueue: <empty>
+  TouchModePerDisplay:
+    Display: 0 TouchMode: 1
+    Display: 11 TouchMode: 1
+  Configuration:
+    KeyRepeatDelay: 50ms
+    KeyRepeatTimeout: 400ms
+    LatencyTracker:
+      mTimelines.size() = 9
+      mEventTimes.size() = 9
+    LatencyAggregatorWithHistograms:
+     Histograms:
+      Identifier: vendor 0, product 0, sources: {1}, action: 6
+       0: 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      Identifier: vendor 0, product 0, sources: {15}, action: 1
+       0: 1087, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      Identifier: vendor 0, product 0, sources: {15}, action: 2
+       0: 20877, 5, 2, 5, 1, 1, 0, 1, 4, 1, 1, 3, 3, 0, 0, 0, 2, 0, 0, 24
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      Identifier: vendor 0, product 0, sources: {15}, action: 3
+       0: 1084, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      Identifier: vendor 1, product 1, sources: {1}, action: 6
+       0: 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      Identifier: vendor 1494, product 10, sources: {1}, action: 6
+       0: 145, 3, 0, 1, 0, 3, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 7
+       1: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       2: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       3: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       4: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       5: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+       6: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      mLastSlowEventTime=0
+      mNumEventsSinceLastSlowEventReport = 0
+      mNumSkippedSlowEvents = 0
+  InputTracer: Disabled
+MiInput Dispatcher State:
+  mInteractive: true
+Display dimming status:
+  DisplayId 0 dimming state 0
+More than one anr has not occurred.
+Move count not found.
+MiTouchState not found.
+  mPhotoHandleConnection: false
+  mSkipPenetrateWindow: false
+  mSkipGestureWindow: false
+  mSynergyMode: false
+  mSynergyStatus: 0
+  mIsFilterInterceptMode: true
+  mLastFilterKeyDelayTime: 1794917222
+  mDelayFilterEventTimes: 0
+  maxInjectWaitTime: 1000000000
+  mNeedFilterSpyWindow: true
+
+
+Input Manager Service (Java) State:
+  Gesture Monitors (implemented as spy windows):
+    0: name='[Gesture Monitor] WMShell', inputChannelToken=android.os.BinderProxy@3381c2a displayId=0
+    1: name='[Gesture Monitor] miui-gesture', inputChannelToken=android.os.BinderProxy@a2bb067 displayId=0
+  mAdditionalDisplayInputProperties:
+    <none>
+  BatteryController:
+    State: Polling = false, Interactive = true
+    Listeners: 0 battery listeners
+    Device Monitors: 0 monitors
+  KbdBacklightController: 0 keyboard backlights
+  KeyboardLedController: 0 keyboard mic mute lights
+  KeyboardLedController: 0 keyboard volume mute lights
+  KeyboardGlyphManager: 0 glyph maps
+  KeyGestureController:
+    mCurrentUserId = 0
+    mSystemPid = 2353
+    mPendingMetaAction = false
+    mPendingCapsLockToggle = false
+    mPendingHideRecentSwitcher = false
+    mSearchKeyBehavior = 0
+    mSettingsKeyBehavior = 0
+    mRingerToggleChord = 1
+    mPowerVolUpBehavior = 2
+    mKeyGestureEventListenerRecords = {3267}
+    mKeyGestureHandlerRecords = {}
+    mSupportedKeyGestures = null
+  Last handled KeyGestureEvents: 
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 11, keycodes = [25], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_VOLUME_DOWN, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 11, keycodes = [24], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_VOLUME_UP, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = -1, keycodes = [4], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_BACK, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = -1, keycodes = [4], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_BACK, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+    KeyGestureEvent { deviceId = 3, keycodes = [26], modifierState = 0, keyGestureType = KEY_GESTURE_TYPE_TOGGLE_POWER, action = 2, displayId = 0, flags = 0, appLaunchData = null }
+  KeyCombination rules:
+  AppLaunchShortcutManager:
+  InputGestureManager:
+    System Shortcuts:
+    Blocklisted Triggers:
+      KeyTrigger{mKeycode=KEYCODE_C, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_SPACE, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_SPACE, mModifierState=4097}
+      KeyTrigger{mKeycode=KEYCODE_A, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_TAB, mModifierState=2}
+      KeyTrigger{mKeycode=KEYCODE_TAB, mModifierState=3}
+      KeyTrigger{mKeycode=KEYCODE_Z, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_Y, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_Z, mModifierState=4098}
+      KeyTrigger{mKeycode=KEYCODE_X, mModifierState=4096}
+      KeyTrigger{mKeycode=KEYCODE_V, mModifierState=4096}
+    Custom Gestures:
