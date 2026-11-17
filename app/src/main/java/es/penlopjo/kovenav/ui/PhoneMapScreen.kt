@@ -214,12 +214,10 @@ fun PhoneMapScreen(
     val variantsBusy by KoveState.variantsBusy.collectAsState()
     val showAlt by KoveState.showAltRoutes.collectAsState()
     val activeKey = RoutingFlags(motoRouting, noHighways, noTolls).key
-    // The camera mirror switch, and which screen owns the camera: the line tells the rider
-    // where the map they are looking at is driven from (see [CameraMirror]).
+    // The camera mirror switch (see [CameraMirror]): the two mirror chips of the panel are the
+    // switches, and which screen owns the camera is diagnosis, so it lives in the log, not in a
+    // line of the panel.
     val mirrorCam by KoveState.mirrorOn.collectAsState()
-    val cameraOwner by CameraMirror.owner.collectAsState()
-    val cameraLine =
-        if (cameraOwner == CameraMirror.OWNER_PHONE) "la cámara la manda el móvil" else "la cámara la manda la TFT"
     // The UI mirror switch (see [TftMirrorScreen]).
     val tftUi by KoveState.tftUiMirror.collectAsState()
     val roadPois by KoveRuntime.roadPois.collectAsState()
@@ -711,7 +709,6 @@ fun PhoneMapScreen(
                             onOverview,
                             onRadarWatch,
                             mirrorCam,
-                            cameraLine,
                             onMirrorCam,
                             tftUi,
                             onTftUi,

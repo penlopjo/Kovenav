@@ -98,9 +98,14 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
  *  in this panel**: a dataset is not a switchboard, and the Ajustes form of the menu
  *  (the owner `main`) is the door that shows the line and refreshes the dataset.
  *  That key is **phone-only** in the panel of the bike, which has no menu: its card
- *  of the layers paints no ring for a control it does not have. The map only reads
- *  the line, in the card of the radars of the corridor, where it answers to the list
- *  of cameras it draws right above it.
+ *  of the layers paints no ring for a control it does not have.
+ *
+ *  The line of who drives the camera is **not** painted here either: the two mirror chips
+ *  (`📷` / `📺`) say what travels to the TFT, which is the switch the rider needs, and the
+ *  sentence is diagnosis, so it lives in the log (`CameraMirror.ownerLine()` is written by
+ *  `MirrorService` with the mirror state). Measured: the line was the last row of the panel, and
+ *  the panel measured 297 dp against the 279 dp of room the screen leaves above the button
+ *  column, so it forced the scroll on a panel that had nothing to scroll.
  *
  *  The routes of the destination are **not** in this panel: `🛣` opens the routes panel
  *  ([RoutesPanel]), which owns `Calcular`, `Alternativas` and the list of rows. The two
@@ -122,7 +127,6 @@ internal fun LayersPanel(
     onOverview: () -> Unit,
     onRadarWatch: (Boolean) -> Unit,
     mirrorCam: Boolean,
-    cameraOwnerLine: String,
     onMirrorCam: (Boolean) -> Unit,
     tftUi: Boolean,
     onTftUi: (Boolean) -> Unit,
@@ -223,20 +227,11 @@ internal fun LayersPanel(
                 // SDK cards travel to the TFT.
                 item { MapChip(RemoteUiKeys.CHIP_UI_IN_TFT, tftUi, night) { onTftUi(!tftUi) } }
             }
-            // Which screen drives the camera: the phone while its screen is awake, the TFT
-            // when the phone sleeps (the handlebar keys act on it). It is the last line of the
-            // panel, and it used to share its row with the census line and with the button that
-            // refreshes the censo: the panel gets the height the screen leaves above the button
-            // column (on this phone 279 dp: 853 dp tall, bars 84 dp, 120 dp of recenter
-            // clearance, 304 dp of tiles), and the panel with one row per line measured 297 dp,
-            // so the census line ended clipped and the panel had to scroll. With the census out
-            // of the panel, the row it had to buy is gone, and the line keeps its own row so
-            // the sentence is not read as a chip.
-            Text(
-                cameraOwnerLine,
-                fontSize = 10.sp,
-                color = if (night) SubtleDark else SubtleLight,
-            )
+            // The line of who drives the camera is not drawn here (see the header): the two mirror
+            // chips above are the switches the rider needs, and the sentence is diagnosis, so it
+            // lives in the log. Removing it is also the row the panel does not have to buy: the
+            // panel gets 279 dp of room above the button column on this phone, and with the line it
+            // measured 297 dp, so it scrolled with nothing to scroll.
             if (showOverview) {
                 MapChip(RemoteUiKeys.CHIP_OVERVIEW, false, night) { onOverview() }
             }

@@ -590,16 +590,15 @@ import kotlinx.coroutines.launch
                 skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) },
             )
         }
-        // Which screen drives the camera: the line the phone panel prints under its chips.
-        // The state of the radar census and its refresh button are **not** here: the phone
-        // moved them to the Ajustes form (the panel de capas is the switchboard of the map,
-        // and the census is a dataset that never appears painted on it), and this screen has
-        // no Ajustes form. The line still appears in the card of the radars of the corridor,
-        // where it answers the list of cameras it draws, and the dataset refreshes itself
-        // once a day on launch. The key lives only in the menu, so a ring painted in this
-        // card for a control this screen does not have would be an anillo mentira for the
-        // rider of the bike.
-        box.addView(skin.tv(CameraMirror.ownerLine(), 10f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
+        // The line of who drives the camera is not painted here, as it is not painted in the phone
+        // panel: the two mirror chips above say what travels to the TFT, which is the switch the
+        // rider of the bike uses, and the sentence is diagnosis, so it lives in the log
+        // (`CameraMirror.ownerLine()` is written by `MirrorService` with the mirror state).
+        // The state of the radar census and its refresh button are **not** here either: the phone
+        // moved them to the Ajustes form (the panel de capas is the switchboard of the map, and
+        // the census is a dataset that never appears painted on it), and this screen has no Ajustes
+        // form. The key lives only in the menu, so a ring painted in this card for a control this
+        // screen does not have would be an anillo mentira for the rider of the bike.
     }
 
     // ---------------------------------------------------------- the routes panel (`🛣`)
