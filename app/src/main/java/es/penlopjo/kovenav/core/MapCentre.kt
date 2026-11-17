@@ -95,6 +95,27 @@ object MapCentre {
     private fun norm(lng: Double): Double = ((lng + 540.0) % 360.0) - 180.0
 
     /**
+     * The top camera padding, in px: the base room the SDK cards need, **plus** the top band the
+     * phone screen is hanging things from ([MapTopBand.bandPx]) with a gap, plus the status bar.
+     *
+     * `GoogleMap.setPadding` defines the **visible area** the camera draws in, and
+     * `newLatLngBounds` centers the route bounds in that area, so the top padding is the door that
+     * puts the route in the **lower part** of the map: with the `🛣` panel open at the top, the old
+     * padding kept centering the route at the middle of the screen, inside the panel's own rows.
+     * Without a band, the base stays: the route centers in the middle of what is left, and the tile
+     * column and the cards are paid on their own sides.
+     */
+    fun topPaddingPx(bandPx: Int, basePx: Int, sysBarPx: Int, gapPx: Int = 24): Int =
+        maxOf(basePx, bandPx + gapPx) + sysBarPx
+
+    /** The y (px) the visible area centers at, with [topPx] and [bottomPx] of padding on a screen
+     *  of [heightPx]. This is where a route framed with `newLatLngBounds` lands, and the number the
+     *  tests assert: with a top band, the center is **below the middle of the screen**. */
+    fun visibleCenterY(topPx: Int, bottomPx: Int, heightPx: Int): Int =
+        topPx + (heightPx - topPx - bottomPx) / 2
+
+
+    /**
      * The frame that puts a **whole route** inside the visible part of the map: the bounds of its
      * points, **expanded** by [marginFraction] of the larger span, with a floor of [minDeg]
      * (≈2,2 km) so a two-point route on the same street still gets a frame the rider can read.

@@ -154,6 +154,23 @@ Package: `es.penlopjo.kovenav`
   `applyMapPadding` adds the right side (44 dp tile + 8 dp end padding) so the frame centers in
   the area the rider sees, not under `N ◎ + − 🗺 🛣 📍`. Framing mid-guidance stays the rider's
   explicit `Ver ruta`: the follow camera owns the frame at 60 km/h.
+- **The route is framed in the lower part of the map, because the panel is at the top.** `MapTopBand` (core) is the
+  measured bottom, in px, of the tallest thing the phone hangs from the top: each top container of `PhoneMapScreen` (the
+  `🛣`/`🗺` panel, the planning pill column, the guiding search block, the radar card, the progress strip) publishes its
+  `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `radar` /
+  `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
+  of the slots. The band is measured, never budgeted: `heightIn` lays the panel out (it measures less than its budget when
+  the rows are few) and the results list grows with the rows that arrive.
+- `MapCentre.topPaddingPx(band, base, sysBar, gap)` is the top padding, and `applyMapPadding` applies it: `setPadding`
+  defines the visible area, `newLatLngBounds` centers the bounds in the visible area, so the padding of the band is the
+  door that puts the route **below** the panel (on the bike phone, the panel bottom at 1224 px puts the center at 1572 px
+  of 2400 — the lower third; closed, the center is back at 1044 px). `MapPreviewCamera` collects `MapTopBand.bandPx`,
+  re-applies the padding, and re-frames **only in planning with a route on the map**: opening the panel pushes the route
+  down, closing it gives the whole map back, and the first emission (band 0 at app start) is not a band change. While
+  guiding the follow camera owns the frame, as always.
+- **Caveat for the field**: the bottom padding is the SDK footer (168 dp), and the **route card** (left, up to 35 % of
+  the height) is not paid on the bottom side. A framed route can still sit behind the card on the left, so the card's
+  measured bottom belongs to the bottom padding if the field shows it covering the line.
 - **No help sentences and no page sentence under the routes.** Gone: "tocar una ruta la pone y
   arranca la guía" (phone panel, phone card, bike card), the page sentence
   `▲▼◀▶ traen las filas de rutas por tipo: 1–4 de 4` (`RemoteUiScrollHint` of the routes panel), and

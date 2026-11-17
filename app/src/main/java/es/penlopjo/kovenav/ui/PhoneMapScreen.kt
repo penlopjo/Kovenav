@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +67,7 @@ import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
@@ -374,7 +378,12 @@ fun PhoneMapScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        // The pill, the chips and the results hang from the top: their bottom is the
+                        // band the camera padding has to keep clear, so the route is framed in the
+                        // **lower** part of the map, not under the list the rider is reading
+                        // (see [MapTopBand]).
+                        .topBandSlot(MapTopBand.SLOT_SEARCH_PLANNING),
                 ) {
                     // The two sizes the result rows get, read from the width this container has **before**
                     // the rail: `rowSearchTiles` subtracts the rail, the paddings and the words floor.
@@ -513,7 +522,8 @@ fun PhoneMapScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 96.dp),
+                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 96.dp)
+                    .topBandSlot(MapTopBand.SLOT_RADAR),
             ) {
                 RadarCard(ahead, night, navRunning)
             }
@@ -534,7 +544,8 @@ fun PhoneMapScreen(
                     .padding(
                         start = KoveSpace.MD.dp,
                         top = if (radarWatch && ahead != null) 96.dp else 12.dp,
-                    ),
+                    )
+                    .topBandSlot(MapTopBand.SLOT_BAR),
             ) {
                 GuidanceProgressStrip(barMarks, barTotal, barKm, night)
             }
@@ -562,6 +573,7 @@ fun PhoneMapScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .topBandSlot(MapTopBand.SLOT_SEARCH_GUIDING)
                     // The rail is **not** applied to this container: each full-width element pays it
                     // once inside its own padding (`SearchPill` with `rail = pillRail`, the chips `Box`
                     // with `padding(end = rail)`, `ResultsList` through its `rail` param). `maxWidth`
@@ -676,7 +688,11 @@ fun PhoneMapScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 96.dp, start = 12.dp, end = 12.dp),
+                        .padding(top = 96.dp, start = 12.dp, end = 12.dp)
+                        // The `🛣`/`🗺` panel is the top band that matters for framing the route: its
+                        // measured bottom (`heightIn` + the rows that fit) is what the camera padding
+                        // has to clear, because the panel is **not** transparent to the route.
+                        .topBandSlot(MapTopBand.SLOT_PANEL),
                 ) {
                     if (layersOpen) {
                         LayersPanel(
@@ -838,4 +854,24 @@ private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
     val tile = ((rowIn - photo - gapPhoto - KoveSpace.GAP.dp - KoveSpace.MD.dp - KoveSize.WORDS_FLOOR.dp) / 3)
         .coerceIn(KoveSize.ACTION_MIN.dp, KoveSize.ACTION_MAX.dp)
     return photo to tile
+}
+
+/**
+ * Publishes the bottom edge of this container (px, root coordinates) as one slot of the top band
+ * ([MapTopBand]), and clears the slot when the container leaves the composition. Each top container
+ * is one slot, so the band is the **max** of what is really on screen: closing the `🛣` panel gives
+ * the whole screen back, and a results list that grows with the rows that arrive takes part of it.
+ *
+ * Measured, never budgeted: the panel is laid out with `heightIn` (it measures less than its
+ * budget when the rows are few), and the dp formulas in this file are budgets for the **layout**, not
+ * the drawing the screen ended with. The camera padding reads the px the screen measured.
+ */
+@Composable
+private fun Modifier.topBandSlot(slot: String): Modifier {
+    DisposableEffect(slot) {
+        onDispose { MapTopBand.clearSlot(slot) }
+    }
+    return this.onGloballyPositioned { coords ->
+        MapTopBand.setSlot(slot, coords.boundsInRoot().bottom.toInt())
+    }
 }

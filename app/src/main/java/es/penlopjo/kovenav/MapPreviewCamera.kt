@@ -34,6 +34,8 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -212,6 +214,24 @@ import kotlinx.coroutines.launch
         lifecycleScope.launch {
             KoveRuntime.radars.collectLatest { list -> overlay?.paintRadars(list) }
         }
+        // The top band changes when the `🛣` panel opens, when the results list grows with the rows
+        // that arrive, when the radar card comes and goes. The padding follows the band, and the route
+        // is framed **in the area that is left**, so the route goes down when the panel comes up, and
+        // back to the middle when the panel closes. The first emission (the app start, band 0) is not
+        // a band change: the app does not frame before the rider asks for a route. While guiding the
+        // follow camera owns the frame, so no re-framing is asked (see [MapRouteOverlay.frame]).
+        var bandSeen = false
+        lifecycleScope.launch {
+            MapTopBand.bandPx.collect { band ->
+                applyMapPadding()
+                if (!bandSeen) {
+                    bandSeen = true
+                    return@collect
+                }
+                KoveLog.add("map", "el hueco de arriba mide ${band}px: la ruta se encuadra en la parte baja")
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+            }
+        }
         lifecycleScope.launch {
             KoveState.nightMode.collectLatest { on ->
                 navStep("forceNightMode") {
@@ -237,14 +257,27 @@ import kotlinx.coroutines.launch
      * frame a route asks for (`newLatLngBounds`) centers in the area the rider can see:
      * without the right padding, the right half of the framed route lands under
      * `N ◎ + − 🗺 🛣 📍`.
+     *
+     * The padding also carries the **top band** the phone is hanging things from ([MapTopBand]):
+     * the `🛣`/`🗺` panel, the search pill with its chips and results, the radar card, the progress
+     * strip. The band is the **measured** bottom of the tallest top container, and it is what puts a
+     * framed route in the **lower part** of the map: the routes panel sits at the top and is not
+     * transparent to the route, so the padding grows to its bottom and `newLatLngBounds` centers the
+     * route below it. With no band, the base 64 dp of the SDK turn card is the top room.
      */
     internal fun MapPreviewActivity.applyMapPadding() {
         val m = mapRef ?: return
         val d = resources.displayMetrics.density
+        val top = MapCentre.topPaddingPx(
+            bandPx = MapTopBand.bandPx.value,
+            basePx = (64 * d).toInt(),
+            sysBarPx = sysBar.top,
+            gapPx = (8 * d).toInt(),
+        )
         runCatching {
             m.setPadding(
                 sysBar.left,
-                (64 * d).toInt() + sysBar.top,
+                top,
                 sysBar.right + (52 * d).toInt(),
                 (168 * d).toInt() + sysBar.bottom,
             )

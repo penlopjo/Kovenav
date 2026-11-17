@@ -1,0 +1,60 @@
+package es.penlopjo.kovenav.core
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The **top band**: the bottom edge (in px, in root coordinates) of the tallest thing the phone
+ * screen hangs from the top — the `🛣`/`🗺` panel, the search pill with its chips and results,
+ * the radar card, the progress strip.
+ *
+ * The camera padding is what turns the map into the **visible area**, and `newLatLngBounds`
+ * centers the route bounds in that area: the routes panel is at the top, so a route framed with
+ * the old top padding lands under the panel. Measured: the panel of the bike phone (1080x2400 at
+ * 450 dpi) measured 300 dp from its 96 dp top offset, so its bottom sat at ~850 px, and the route
+ * centered at ~1050 px of 2400 — inside the panel's own rows.
+ *
+ * The band is **measured, not budgeted**: Compose lays the panel out (`heightIn`), the results
+ * list grows with the rows that arrive, the radar card comes and goes, and no hand-counted dp
+ * formula keeps up with what the screen really drew. Each top container publishes its own bottom
+ * through [androidx.compose.ui.layout.onGloballyPositioned], the slot is cleared when the
+ * container leaves the composition, and the padding is the **max** of the slots: the panel closing
+ * gives the whole screen back, the results list opening takes part of it.
+ *
+ * `MapPreviewActivity` collects the band, re-applies the camera padding, and re-frames the route
+ * **in planning** (the follow camera owns the frame while guiding, see [MapCentre]).
+ */
+object MapTopBand {
+    const val SLOT_PANEL = "panel"
+    const val SLOT_SEARCH_PLANNING = "search-planning"
+    const val SLOT_SEARCH_GUIDING = "search-guiding"
+    const val SLOT_RADAR = "radar"
+    const val SLOT_BAR = "bar"
+
+    private val slots: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    private val _bandPx = MutableStateFlow(0)
+
+    /** The bottom edge of the tallest top container, in px. 0 = nothing is hanging at the top. */
+    val bandPx: StateFlow<Int> = _bandPx
+
+    fun setSlot(slot: String, px: Int) {
+        val next = slots.value + (slot to px.coerceAtLeast(0))
+        if (next == slots.value) return
+        slots.value = next
+        _bandPx.value = next.values.maxOrNull() ?: 0
+    }
+
+    /** The container left the composition: its slot is not on screen, so it is not the band. */
+    fun clearSlot(slot: String) {
+        val next = slots.value - slot
+        if (next == slots.value) return
+        slots.value = next
+        _bandPx.value = next.values.maxOrNull() ?: 0
+    }
+
+    /** The test resets, because the band is process state (the two screens share the process). */
+    fun reset() {
+        slots.value = emptyMap()
+        _bandPx.value = 0
+    }
+}
