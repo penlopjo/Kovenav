@@ -68,6 +68,15 @@ Dos ruidos del log que eran falsos positivos: `el socket TFT no se pudo ligar a 
 
 Prueba de campo (necesaria, el retardo no se ve en el emulador): con `svc: … publicación→red X ms · escritura TCP Y ms` en el log, mover el mapa con `▲▼◀▶` en el manillar y mirar cuánto tarda la TFT en copiar; después **cerrar el teléfono** (pantalla off, en el bolsillo) y seguir moviendo el mapa con el manillar: la línea `la cámara la manda la TFT` debe mantenerse y la TFT debe seguir su propia cámara, sin `duerme/adopta` cada pocos segundos. El log de 22:43:44–22:44:06 muestra la moto apagándose (`Broken pipe`, `BLE GATT status=8`, `el móvil se ha ido del hotspot`), así que esa parte de la sesión no es prueba de nada.
 
+2026-11-17 · [hardware] P0 pantalla negra: con la pantalla del móvil apagada la TFT se ve negro, y el enlace sigue vivo
+El rider lo describe y el log lo firma: **`vídeo=true` y `frames` congelado** (23:25:25–23:25:35: `frames=1556` tres líneas seguidas, `publicación→red sin publicación`, `escritura TCP sin escrituras`). El enlace TCP con la TFT está vivo, la ventana del panel está visible en display 12, y la superficie del encoder no recibe nada, así que la pantalla de la moto se queda en el último frame (negro).
+
+La causa medida es el **estado de la display**: Android pone OFF cualquier display (también la virtual) cuando el dispositivo entra en idle, y la bombilla del encoder sólo produce bytes cuando la display pinta. Las banderas públicas con las que se creaba la display (`PRESENTATION | OWN_CONTENT_ONLY | PUBLIC`) no contienen la que mantiene una virtual encendida cuando el móvil está idle, `SHOULD_DEFAULT_TO_ON_WHEN_IDLE` (`1 << 6`, Android 13, no está en la stub pública del SDK). Se añade su valor y se deja la lectura refleja como comprobación, y el arranque lo registra. Ahora `svc` lleva `pantalla TFT ON (pinta) / OFF (el móvil la durmió)` cada 5 s: **OFF con `vídeo=true` es la pantalla negra explicada**, y deja de ser una hipotesis.
+
+Dos textos que el log obliga a corregir: `onPhonePause` decía «el mapa deja de publicar frames (la actividad está pausada)», y es falso: el mapa de la TFT es la ventana del servicio ([TftWindow]), que el servicio mantiene `resumed`, no la actividad pausada. Y `Navigator must be initialized` al despertar no era un fallo de adopción: es el `followMyLocation` de la SDK sin navigator. El encuadre se pone aparte del seguidor, y la línea nombra al seguidor.
+
+Prueba en la moto (obligatoria, es la que el rider pide): entrar en el hotspot, dejar que la TFT pinte el mapa, apagar la pantalla del móvil y meterlo en el bolsillo. En el log: `pantalla TFT ON` debe sostenerse, `frames` debe seguir subiendo, y `▲▼◀▶` deben mover el mapa de la TFT. Los mandos llegan con la pantalla apagada por la media sesión (medido: `mando: sesión: código 87 … capturada=sí`, `manillar: paneo este (the step of the live camera of la TFT)`, `map: paneo del panel …`), y el `dumpsys input` del teléfono marca el QXS-001 como `IsWaking: false`, así que sus teclas no despiertan el teléfono y sólo `KEY_POWER` (mantener ◀/▶) lo enciende.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
