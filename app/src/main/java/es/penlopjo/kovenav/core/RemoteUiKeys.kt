@@ -129,9 +129,6 @@ object RemoteUiKeys {
     /** A row of the alternatives list, keyed on the knobs the route was computed with. */
     fun variant(prefix: String, flagsKey: String) = "$prefix/var::$flagsKey"
 
-    /** `Actualizar censo`: the Overpass refresh, in the layers panel. */
-    const val CENSUS = "panel/census"
-
     // ------------------------------------------------------ el menú del móvil (owner `main`)
     // `main` es el menú, y el panel nunca lo dibuja, así que estas claves no tienen paridad
     // que mantener (`tools/ring-keys.ps1` no comprueba `ui/PhoneUi.kt`). Viven aquí por la
@@ -184,6 +181,14 @@ object RemoteUiKeys {
     const val MAIN_SHARE_LOG = "main-share-log"
     const val MAIN_LOG_EXPAND = "main-log-expand"
     const val MAIN_LOG_CLEAR = "main-log-clear"
+    /** `Actualizar censo` de la forma Ajustes: la puera de la refresca de Overpass en el
+     *  censo de radares (`RadarStore.refreshDaily` con `force`). It left the panel de capas:
+     *  the panel is the switchboard of the map, and the censo is a dataset the rider never
+     *  sees painted on the map, so it lives where the diagnostics of the ride live. The
+     *  layers card of the TFT no longer draws it (the key of a control the mv no longer
+     *  rings would be an anillo mentira en la pantalla de la moto), and the menu never
+     *  gets espeja, asi que there is no parity to maintain here. */
+    const val MAIN_CENSUS = "main-census"
 
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at

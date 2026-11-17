@@ -6,7 +6,6 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteVariant
@@ -131,12 +130,6 @@ class TftUiOps(private val ctx: Context) {
             .putBoolean(MainActivity.KEY_NO_TOLL, v.flags.avoidTolls)
             .apply()
         KoveRuntime.nav?.applyVariant(v)
-    }
-
-    /** `Actualizar censo`: the Overpass refresh, on the same daily cache the phone uses. */
-    fun updateCensus() {
-        RadarStore.refreshDaily(ctx, force = true)
-        KoveLog.add("radar", "pedido de censo desde la TFT: Overpass en background")
     }
 
     /** Ticking a POI category: one billable `SearchNearby` per circle of the corridor. */

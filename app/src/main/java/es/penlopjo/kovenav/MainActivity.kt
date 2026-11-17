@@ -22,6 +22,7 @@ import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
@@ -182,6 +183,11 @@ class MainActivity : ComponentActivity() {
                 },
                 onShareLog = { KoveLog.share(this) },
                 onClearLog = { KoveLog.clear() },
+                // The radar census and its refresh live in this form now, not in the
+                // layers panel: this menu is a form, and the census is a dataset the map
+                // never paints (see the panel comment). Same daily cache the map uses, so
+                // the first press asks Overpass and the rest read the file on the APK.
+                onUpdateCensus = { RadarStore.refreshDaily(this, force = true) },
                 onSearch = { query, result ->
                     KoveRuntime.search?.predictions(query, lastLocation, result)
                 },

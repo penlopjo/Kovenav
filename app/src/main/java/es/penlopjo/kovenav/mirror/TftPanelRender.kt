@@ -596,15 +596,14 @@ import kotlinx.coroutines.launch
                 skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) },
             )
         }
-        // Which screen drives the camera, and the state of the radar census: the two lines
-        // the phone panel prints under its chips.
+        // Which screen drives the camera: the line the phone panel prints under its chips.
+        // The state of the radar census and its refresh button are **not** here: the phone
+        // moved them to the Ajustes form (the panel de capas is the switchboard of the map,
+        // and the census is a dataset that never appears painted on it), and this screen has
+        // no Ajustes form. The line still appears in the card of the radars of the corridor,
+        // where it answers the list of cameras it draws, and the dataset refreshes itself
+        // once a day on launch. The key lives only in the menu, so a ring painted in this
+        // card for a control this screen does not have would be an anillo mentira for the
+        // rider of the bike.
         box.addView(skin.tv(CameraMirror.ownerLine(), 10f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
-        box.addView(skin.tv(RadarStore.census.value, 10f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) })
-        val update = skin.tv("Actualizar censo", 12f, p.blue).apply {
-            setPadding(skin.dp(12), skin.dp(6), skin.dp(12), skin.dp(6))
-            background = skin.rounded(14f, p.blueSoft, 0f, 0)
-        }
-        ring.ringSpec(RemoteUiKeys.CENSUS, "Actualizar censo", update, { ops.updateCensus() })
-        box.addView(update, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
     }
-

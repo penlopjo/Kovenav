@@ -462,6 +462,26 @@ commit: step of paneo = centre of the LIVE camera + a zoom-dependent value: neve
       `perm::overlay`, `perm::acc`, `perm::nacc`: la clave es el id, **no** el texto, que cambia
       con `✓` / `— falta`, y el anillo tiene que seguir en la fila tras conceder) y las tres
       puertas del registro (`main-share-log`, `main-log-expand`, `main-log-clear`).
+- [x] Owner `main` (Ajustes): the radar census and its refresh button (**`Actualizar censo`**) left
+      the layers panel of the phone map, and live in the Ajustes form, the diagnostics of the menu: the
+      panel de capas is the switchboard of the map (layers, mirrors, night), and the census is a local
+      dataset that never appears painted on the map. In that panel it was a line and a button that said
+      nothing about the map the rider was manipulating.
+      The key moved with them: `RemoteUiKeys.CENSUS` (`panel/census`) became `MAIN_CENSUS` (`main-census`),
+      the owner of the menu, and `mirror/TftPanelRender.kt` no longer draws that control in its card of
+      the layers (`mirror/TftUiOps.kt: updateCensus()` no longer exists): the panel of the bike has no
+      menu, so a ring painted there for a control that screen does not have would be an anillo mentira.
+      The rider of the bike does not lose data: `KoveNavApplication.kt:77` still refreshes the dataset by
+      itself at each launch (one bbox query of Overpass a day), and the button of the menu forces it now.
+      The line still lives in the card of the radars of the corridor, where it answers to the list of
+      cameras that card draws (phone `ui/PhoneRouteCard.kt:433`, TFT `mirror/TftPanelRender.kt:489`), and
+      `PhoneRouteCard` no longer takes an `onUpdateCensus` param it never used, nor does `PhoneMapScreen`
+      pass one, nor `MapPreviewActivity` provide one.
+      Evidence: `gradlew.bat test` green and `powershell -File tools/ring-keys.ps1` green (`claves del
+      anillo: movil 60 · TFT 54`), with `main-census` out of the two key sets: the phone menu is not
+      scanned by the script and the TFT does not draw it, so there is no parity to keep.
+      commit: `mando QXS-001: el censo de radares and its refresh button live in the Ajustes form, not in the panel de capas (owner main, key main-census)`
+
 - [ ] Owner `main` (lo que no tiene puerta): los `Chip` de la tarjeta de enlace de Ajustes son
       estado, no control (no hay nada que accionar), y siguen sin anillo a propósito.
 - [ ] Mientras guía: la tarjeta de ruta (`Seguir ruta`, `Vaciar`, ▲▼✕ de waypoints) está

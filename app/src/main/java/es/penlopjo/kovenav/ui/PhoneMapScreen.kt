@@ -99,7 +99,7 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
  * - the **right column of map buttons**, stacked like Google Maps' controls: `N` (the
  *   camera back to north-up), `+` and `−` (one zoom step each), `🗺` (the layers panel:
  *   `Mapa`/`Relieve`/`Foto`, the icon tiles `🚗` (traffic), `🔊` (voice), `🌙` (night),
- *   `📷` (radar alerts) + the census line,
+ *   `📷` (radar alerts),
  *   `Ver
  *   ruta`), `📍` (the quick POI chips **on**, never off: the row closes on its own `✕`)
  *   and `■` (stop, shown while guiding). They
@@ -184,7 +184,6 @@ fun PhoneMapScreen(
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: (Boolean) -> Unit,
-    onUpdateCensus: () -> Unit,
     /** `Calcular` in the route card / the layers panel: the SDK is asked for the routes
      *  of the same destination with other knobs (see NavCoordinator.sweepVariants). */
     onCalcVariants: () -> Unit,
@@ -423,7 +422,6 @@ fun PhoneMapScreen(
                             onAddPoi,
                             { onRadarWatch(!radarWatch) },
                             census,
-                            onUpdateCensus,
                             routeVariants,
                             variantsBusy,
                             showAlt,
@@ -584,14 +582,12 @@ fun PhoneMapScreen(
                     voiceGuidance,
                     route.size > 1,
                     radarWatch,
-                    census,
                     onMapType,
                     onTraffic,
                     onVoiceGuidance,
                     onNight,
                     onOverview,
                     onRadarWatch,
-                    onUpdateCensus,
                     mirrorCam,
                     cameraLine,
                     onMirrorCam,

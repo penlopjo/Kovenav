@@ -380,10 +380,10 @@ class MapPreviewActivity : ComponentActivity() {
                         prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()
                         KoveLog.add("radar", "vigilancia ${if (on) "on" else "off"}")
                     },
-                    onUpdateCensus = {
-                        RadarStore.refreshDaily(this, force = true)
-                        KoveLog.add("radar", "pedido de censo: Overpass en background")
-                    },
+                    // The radar census has no button on this screen now: the Ajustes form of
+                    // the menu (MainActivity) is the one that refreshes the dataset. The map
+                    // only reads the line, in its radar card and in the card of the route.
+
                     // `Calcular` in the card / the layers panel: the SDK is asked for the
                     // routes of the stops **on the card right now**, with the three knobs,
                     // one computation at a time. The rows land in the card and in the layers

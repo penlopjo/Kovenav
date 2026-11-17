@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.BleBonds
@@ -80,7 +81,9 @@ import kotlinx.coroutines.delay
  *   start/stop, night/auto switches, bike telemetry.
  * - **Ajustes**: organised as the info panel, with the same card sections as every
  *   other screen — the link status card first (BLE, control, video, heartbeat,
- *   mirror, service, IP, TFT window), then the bike telemetry, every permission
+ *   mirror, service, IP, TFT window), then the bike telemetry, the radar census and
+ *   its refresh (the dataset belongs to the menu, not to the layers panel of the map,
+ *   whose switchboard is the map itself), every permission
  *   with its grant button, the log tools and the attributions.
  *
  * Every screen uses the same primitives: `TopBar` with the back button, `Section`
@@ -126,6 +129,11 @@ fun PhoneUi(
     onOpenNotificationAccess: () -> Unit,
     onShowMap: () -> Unit,
     onVoiceSearch: () -> Unit,
+    /** `Actualizar censo` of the Ajustes form: the Overpass refresh of the radar census,
+     *  forced. The census ships in the APK and refreshes itself once a day on launch, so
+     *  the door is for the rider who wants today's answer now (it runs in background, and
+     *  the line under the button says what the dataset holds). */
+    onUpdateCensus: () -> Unit,
     onPerms: (List<String>) -> Unit,
     /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
      *  registered below). */
@@ -208,6 +216,8 @@ fun PhoneUi(
     val permsLoc by KoveState.permsLoc.collectAsState()
     val permsBle by KoveState.permsBle.collectAsState()
     val permsNotif by KoveState.permsNotif.collectAsState()
+    // The radar dataset: the count and the age of the census, read by the Ajustes form.
+    val census by RadarStore.census.collectAsState()
 
     // Debounced autocomplete.
     LaunchedEffect(query) {
@@ -1092,6 +1102,28 @@ fun PhoneUi(
                     }
                 }
 
+                Section("Radares (censo OSM)") {
+                    // The state of the radar dataset: the count and the age of the census, the
+                    // line that tells the rider whether the alerts of the ride are backed by
+                    // today's data. It lives in **this form**, not in the panel de capas: the
+                    // panel is the switchboard of the map (layers, mirrors, night), and the
+                    // census is a local dataset that never appears painted on the map. The
+                    // radars the rider can act on are the ones of the corridor, and those are
+                    // listed in the planning card, where the same line answers that list.
+                    //
+                    // The door: the census ships in the APK and refreshes itself once a day on
+                    // launch (a bbox query of Overpass, ~1 min for 3.100 nodes, one request a
+                    // day is the polite form), so `Actualizar censo` is for wanting today's
+                    // answer now. It runs in background and the line above the button changes
+                    // when the download lands, so a press is not a wait.
+                    Text(census, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    Button(
+                        onUpdateCensus,
+                        modifier = Modifier
+                            .remoteUiTarget(RemoteUiKeys.MAIN_CENSUS, "Actualizar censo", onUpdateCensus)
+                            .remoteUiRing(RemoteUiKeys.MAIN_CENSUS, 8.dp),
+                    ) { Text("Actualizar censo", maxLines = 1) }
+                }
                 Section("Permisos") {
                     // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el
                     // texto cambia con el estado (`✓ …` / `… — falta`), y el anillo tiene que

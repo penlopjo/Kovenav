@@ -112,8 +112,12 @@ internal fun RouteCard(
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: () -> Unit,
+    /** The state of the dataset the corridor was searched on (count, age, where it came
+     *  from): the line under the radars of the card. The refresh is **not** here: the
+     *  Ajustes form of the menu owns that door now (see [PhoneUi]), and a second button
+     *  for one dataset would be two doors answering the same rider in two screens with
+     *  different words. */
     census: String,
-    onUpdateCensus: () -> Unit,
     /** The alternatives of this route, the state of the sweep, the SDK switch, and the key
      *  of the route the chips are on (see [VariantsSection]). */
     variants: List<RouteVariant>,

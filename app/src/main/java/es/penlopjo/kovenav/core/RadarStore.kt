@@ -73,7 +73,10 @@ data class RadarOnRoute(
  */
 object RadarStore {
 
-    /** Dataset state, shown in the layers panel: count, age, where it came from. */
+    /** Dataset state: count, age, where it came from. It is shown where it answers a
+     *  question about the dataset -- the Ajustes form of the menu, and the card of the
+     *  radars of the corridor -- never in the panel de capas, which is the switchboard
+     *  of the map and paints no census. */
     private val _census = MutableStateFlow("radares: censo sin cargar")
     val census: StateFlow<String> = _census
 
@@ -119,8 +122,9 @@ object RadarStore {
 
     /**
      * The daily background refresh, fired on launch: one bbox query, at most one per
-     * day, never on the ride. [force] is the UI button `Actualizar censo`.
-     */
+     * day, never on the ride. [force] is the button of the Ajustes form of the menu (the
+     *  owner `main`): the rider asks Overpass again now, instead of waiting for the day
+     *  the app already downloaded it on launch. */
     fun refreshDaily(context: Context, force: Boolean = false) {
         if (!updating.compareAndSet(false, true)) {
             KoveLog.add("radar", "el censo ya se está descargando")

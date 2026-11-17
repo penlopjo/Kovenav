@@ -84,10 +84,24 @@ import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.GoogleRed
 
-/** The layers panel the `🗺` button opens: the map type, the traffic layer, night, the
- *  SDK voice guidance, the radar watch (with the state of the OSM census) and
- *  `Ver ruta`. They are chips, the same shape as the rest of the planning UI, so the
- *  night palette and the selection state read the same. */
+/**
+
+ * The layers panel of the phone: the switchboard of the map. The section is a
+ *  `ColumnFlow` with `scrollTo`, so a screen that cannot show every chip keeps the
+ *  rows reachable (`heightIn(min = 120.dp)` reserves a height where the rows fit, so
+ *  the scroll does not fight the layout, and `heightIn(max = 160.dp)` bounds the
+ *  variants so the overflow stays inside this Box). The chips are read from Flows,
+ *  never painted from a state the panel holds. The panel de capas has no Ajustes form
+ *  nor screen of its own, and it is not an owner: it is a Composable inside the phone
+ *  map, whose owner is [es.penlopjo.kovenav.ui.PhoneMapScreen], so the keys keep the
+ *  `map/` prefix (this panel is the map). The radar census and its refresh are **not
+ *  in this panel**: a dataset is not a switchboard, and the Ajustes form of the menu
+ *  (the owner `main`) is the door that shows the line and refreshes the dataset.
+ *  That key is **phone-only** in the panel of the bike, which has no menu: its card
+ *  of the layers paints no ring for a control it does not have. The map only reads
+ *  the line, in the card of the radars of the corridor, where it answers to the list
+ *  of cameras it draws right above it.
+ */
 @Composable
 internal fun LayersPanel(
     night: Boolean,
@@ -96,14 +110,12 @@ internal fun LayersPanel(
     voiceGuidance: Boolean,
     showOverview: Boolean,
     radarWatch: Boolean,
-    census: String,
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
     onVoiceGuidance: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     onOverview: () -> Unit,
     onRadarWatch: (Boolean) -> Unit,
-    onUpdateCensus: () -> Unit,
     mirrorCam: Boolean,
     cameraOwnerLine: String,
     onMirrorCam: (Boolean) -> Unit,
@@ -128,9 +140,10 @@ internal fun LayersPanel(
         modifier = Modifier
             // The panel keeps its 340 dp cap and takes as much of it as the screen
             // leaves, so the `LazyRow`s never clip a chip at the edge: the widest row is
-            // the census line + `Actualizar censo` (221 dp). The switch row is four 44 dp
-            // icon tiles (200 dp inside the 10 dp padding) after the words were replaced
-            // by glyphs, so it no longer overflows the panel.
+            // the four 44 dp icon tiles (200 dp inside the 10 dp padding) after the words
+            // were replaced by glyphs. The row that measured 221 dp (the census line +
+            // `Actualizar censo`) left the panel for the Ajustes form, so nothing in it
+            // needs the 340 dp cap to stay on one line.
             .widthIn(max = maxW.coerceAtMost(340.dp))
             .heightIn(max = maxH)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
@@ -210,41 +223,20 @@ internal fun LayersPanel(
                 // SDK cards travel to the TFT.
                 item { MapChip(RemoteUiKeys.CHIP_UI_IN_TFT, tftUi, night) { onTftUi(!tftUi) } }
             }
-            // The two info lines and `Actualizar censo` share **one row**: the panel gets
-            // the height the screen leaves above the button column, and on this phone
-            // (853 dp, bars 84 dp, 120 dp of recenter clearance, 304 dp of tiles) that
-            // room is 279 dp, while the panel with one row per line measured 297 dp — the
-            // census line ended clipped and the panel had to scroll. One row is 221 dp.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The camera mirror: the phone map and the TFT panel share **one** camera,
-                // so what the rider does on the phone shows on the screen of the bike. Off
-                // = two independent maps, the escape hatch on the road when the mirror
-                // misbehaves. The state of the radar dataset: the count and the age of the
-                // census, the line that tells the rider whether the alerts are backed by
-                // today's data (the census ships in the APK and is refreshed once a day by
-                // Overpass). Which screen drives the camera: the phone while its screen is
-                // awake, the TFT when the phone sleeps (the handlebar keys act on it).
-                Text(
-                    "$cameraOwnerLine · $census",
-                    fontSize = 10.sp,
-                    color = if (night) SubtleDark else SubtleLight,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "Actualizar censo",
-                    fontSize = 12.sp,
-                    color = GoogleBlue,
-                    modifier = Modifier
-                        .remoteUiTarget(RemoteUiKeys.CENSUS, "Actualizar censo", onUpdateCensus)
-                        .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
-                        .remoteUiRing(RemoteUiKeys.CENSUS, 14.dp)
-                        .clickable(onClick = onUpdateCensus)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
+            // Which screen drives the camera: the phone while its screen is awake, the TFT
+            // when the phone sleeps (the handlebar keys act on it). It is the last line of the
+            // panel, and it used to share its row with the census line and with the button that
+            // refreshes the censo: the panel gets the height the screen leaves above the button
+            // column (on this phone 279 dp: 853 dp tall, bars 84 dp, 120 dp of recenter
+            // clearance, 304 dp of tiles), and the panel with one row per line measured 297 dp,
+            // so the census line ended clipped and the panel had to scroll. With the census out
+            // of the panel, the row it had to buy is gone, and the line keeps its own row so
+            // the sentence is not read as a chip.
+            Text(
+                cameraOwnerLine,
+                fontSize = 10.sp,
+                color = if (night) SubtleDark else SubtleLight,
+            )
             if (showOverview) {
                 MapChip(RemoteUiKeys.CHIP_OVERVIEW, false, night) { onOverview() }
             }
