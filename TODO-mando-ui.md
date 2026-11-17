@@ -224,6 +224,21 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       pinta el menú, así que es una puerta sólo del móvil (no hay paridad que mantener).
       mando: con el mando emparejado y mirando la pantalla del móvil, el anillo no ha de caer en un
       tile que no se ve, y ▼ en el borde ha de traer la fila siguiente.
+commit: step of paneo = centre of the LIVE camera + a zoom-dependent value: never the zoom of a mirror snapshot
+    Symptom (real ride): "in map mode the map keeps going miles de km" — presses of ▲▼◀▶ in modo mapa(paneo)
+      jumped tens/hundreds of km instead of walking ~150 m.
+    The bug: the pan used the **published snapshot** (CameraMirror.phoneCam / panelCam) for BOTH the centre
+      AND the zoom; a mirror can keep an old framing (one was seen at zoom 4,8 — a world view), and panDeg
+      builds the step from 360 / 2^zoom, so a zoom 4,8 steps ~3,7° ≈ 400 km per press. Same bug on phone and
+      panel (panelCam had slept with the phone).
+    Fix (the users rule: "sum or subtract lat/lng of the map centre a value depending on the zoom"):
+      MapCentre gets panTarget(lat, lng, zoom, dRow, dCol) — centre plus d×(360 / 2^zoom), metres kept via
+        cos(lat), world-wrap kept, poles clamped; the CamSnap wrapper stays for the JVM tests.
+      CameraMirror.phonePanBy(dRow, dCol) and TftWindow.panBy(dRow, dCol) read cameraPosition **live** on the
+        owning screen at the press and walk there keeping zoom/bearing/tilt; HandlebarKeyManager.dispatchPan
+        no longer reads any snapshot (same rule as zoom, which answers in the log with the zoom it just set).
+    Physical testing on Kove handlebar + TFT still required (the live cameraPosition of each screen is what
+      walks; emulator cannot tell the difference the bike sees).
 - [~] **La cabecera de la tarjeta de ruta es una sección** (`SECTION_ROUTE_CHIPS`): los cuatro chips
       (`Moto`, `Sin autovías`, `Sin peajes`, `Alternativas`) necesitan ≈260 dp en los ≈180 dp de
       contenido de la tarjeta, así que el `LazyRow` compone en su buffer chips que no dibuja, y esos

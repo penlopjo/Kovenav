@@ -18,6 +18,7 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.MapCentre
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.StylingOptions
@@ -463,14 +464,21 @@ class TftWindow(
     }
 
     /**
-     * The pan step of modo mapa(paneo) on the panel camera (see [MapCentre]): the camera walks a quarter
-     * of the visible screen, keeping zoom, bearing and tilt. The panel owns its camera when the
+     * The pan door of modo mapa(paneo) on the panel camera (see [MapCentre]): the centre of the **live**
+     * panel camera plus a value that depends on the zoom it has **now** — never the zoom of a mirror
+     * snapshot, which can carry the zoom the panel was left with when the phone slept. The camera
+     * walks to that centre keeping zoom, bearing and tilt. The panel owns its camera when the
      * phone sleeps, so this is the only camera the rider with gloves can move on the bike screen,
      * and the phone adopts the framing on waking ([CameraMirror.onPhoneResume]).
      */
-    fun panTo(target: LatLng) {
+    fun panBy(dRow: Int, dCol: Int) {
         val map = mapRef ?: return
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        val target = MapCentre.panTarget(cp.target.latitude, cp.target.longitude, cp.zoom, dRow, dCol)
+        KoveLog.add(
+            "map",
+            "paneo del panel (zoom ${"%.1f".format(cp.zoom)}) → ${"%.5f".format(target.latitude)}, ${"%.5f".format(target.longitude)}",
+        )
         navStep("paneo") {
             map.animateCamera(
                 CameraPosition.Builder()

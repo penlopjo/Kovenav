@@ -306,14 +306,21 @@ object CameraMirror {
     }
 
     /**
-     * The pan door of the phone map (modo mapa(paneo), see [MapCentre]): the camera walks to [target]
-     * keeping its zoom, bearing and tilt, because a pan that zoomed would change the size of the
-     * next step. The move goes through the camera listeners, so the panel copies the framing as it
-     * copies a zoom.
+     * The pan door of the phone map (modo mapa(paneo), see [MapCentre]): the centre of the **live**
+     * camera plus a value that depends on the zoom it has **now** — the step of a press never
+     * comes from the mirror snapshot, which can carry the zoom of a screen that slept (a zoom 4,8
+     * read there would step ~3,7°, the map going *miles de km* per press). The camera walks to
+     * that centre keeping its zoom, bearing and tilt, because a pan that zoomed would change the
+     * size of the next step. The move goes through the camera listeners, so the panel copies the
+     * framing as it copies a zoom.
      */
-    fun phonePanTo(target: LatLng) {
-        val map = phoneMapRef ?: return
+    fun phonePanBy(dRow: Int, dCol: Int) {
+        val map = phoneMapRef ?: run {
+            KoveLog.add("espejo", "paneo del móvil sin mapa: la ref no está installed")
+            return
+        }
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
+        val target = MapCentre.panTarget(cp.target.latitude, cp.target.longitude, cp.zoom, dRow, dCol)
         runCatching {
             map.animateCamera(
                 CameraPosition.Builder()
@@ -324,7 +331,13 @@ object CameraMirror {
                     .build()
                     .let { CameraUpdateFactory.newCameraPosition(it) },
             )
-        }.onFailure { e -> KoveLog.add("espejo", "paneo del móvil rechazado: ${e.message}") }
+        }.onFailure { e -> KoveLog.add("espejo", "paneo del móvil rejected: ${e.message}") }
+            .onSuccess {
+                KoveLog.add(
+                    "map",
+                    "paneo del móvil (zoom ${"%.1f".format(cp.zoom)}) → ${"%.5f".format(target.latitude)}, ${"%.5f".format(target.longitude)}",
+                )
+            }
     }
 
     /** The owner in words, the line the rider reads in the layers panel. */

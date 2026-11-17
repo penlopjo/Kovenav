@@ -4,7 +4,6 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.MapCentre
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -65,14 +64,16 @@ object HandlebarKeyManager {
     }
 
     /**
-     * **modo mapa(paneo)** (`RemoteControlManager.Mode.MAP_PAN`, entered by `● long`, see [MapCentre] and
-     * [RemoteControlManager.mode]): the direction keys of the remote move the camera
-     * of the screen that owns it, one quarter of the visible screen per press. The camera read is
-     * the snapshot that screen published, so the step is the step of **its own** screen: the phone
-     * map and the Kove panel pan the same fraction of their own display, and the mirror carries
-     * the framing to the other screen as it carries a zoom.
+     * **modo mapa(paneo)** (`RemoteControlManager.Mode.MAP_PAN`, entered by `● long`, see [MapCentre]
+     * and [RemoteControlManager.mode]): the direction keys of the remote walk the centre of the map
+     * of the screen that owns the camera. The step of a press is **just the centre of the live
+     * camera plus a value that depends on the zoom it has** at the moment of the press (`cameraPosition`
+     * on that screen, never a published snapshot: a mirror snapshot can carry the zoom of a screen
+     * that slept, and a step built from a zoom 4,8 would jump hundreds of km, the map going *miles
+     * de km* per key). ▲ north, ▼ south, ▶ east, ◀ west; the mirror carries the framing to the
+     * other screen as it carries a zoom.
      *
-     * A pan press with no camera snapshot answers **in the log**, because a silent press is the
+     * A pan press with no live camera answers **in the log**, because a silent press is the
      * dead remote the rider reads (the same rule the escape door follows at the root).
      */
     fun dispatchPan(dRow: Int, dCol: Int) {
@@ -84,21 +85,17 @@ object HandlebarKeyManager {
             else -> "oeste"
         }
         KoveState.handlebarKey.value = "paneo $word"
-        val snap = if (phoneOwns) CameraMirror.phoneCam.value else CameraMirror.panelCam.value
-        if (snap == null) {
-            KoveLog.add(
-                "manillar",
-                "paneo $word sin cámara: la cámara de ${if (phoneOwns) "el móvil" else "la TFT"} no está publicada",
-            )
-            return
-        }
-        val target = MapCentre.panTarget(snap, dRow, dCol)
         KoveLog.add(
             "manillar",
-            "paneo $word (un cuarto de pantalla, zoom ${"%.1f".format(snap.zoom)}) → " +
-                "${"%.5f".format(target.latitude)}, ${"%.5f".format(target.longitude)}",
+            "paneo $word (the step of the live camera of ${if (phoneOwns) "el móvil" else "la TFT"})",
         )
-        if (phoneOwns) CameraMirror.phonePanTo(target) else KoveRuntime.panel?.panTo(target)
+        if (phoneOwns) CameraMirror.phonePanBy(dRow, dCol) else {
+            val panel = KoveRuntime.panel ?: run {
+                KoveLog.add("manillar", "paneo $word sin panel: no camera to walk")
+                return
+            }
+            panel.panBy(dRow, dCol)
+        }
     }
 
     /**

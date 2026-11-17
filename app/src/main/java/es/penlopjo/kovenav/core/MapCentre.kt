@@ -28,12 +28,15 @@ import kotlin.math.pow
  * went out). The `＋` of the **rows** (a corridor POI, a
  * search result) is a different control and lives on.
  *
- * The step is measured in **degrees of the camera**, so the same key moves a quarter of the
- * screen at any zoom: `360 / 2^zoom` is the height of the visible screen in degrees, so a pan
- * step is ~150 m at the riding zoom 16 and ~1.2 km at zoom 11. The camera panned is the camera
- * of the screen that owns it ([CameraMirror.phoneCam] / [CameraMirror.panelCam]), so the phone
- * and the Kove panel walk the same fraction of their own screen, and the mirror carries the
- * framing to the other screen as it does with a zoom.
+ * The pan is **just the centre plus a value that depends on the zoom**: `360 / 2^zoom` is the
+ * height of the visible screen in degrees, so a step is ~150 m at the riding zoom 16 and ~1.2 km
+ * at zoom 11 — and the zoom that gives the value is the **live zoom of the camera at the press**
+ * ([CameraMirror.phonePanBy] / [TftWindow.panBy] read the `cameraPosition` then and there), never
+ * a mirror snapshot: those can carry the zoom a screen was left with when it slept (a zoom 4,8
+ * read from one would step ~3,7°, the map going *miles de km* per press). The camera panned is
+ * the camera of the screen that owns it, so the phone and the Kove panel walk the same fraction
+ * of their own screen, and the mirror carries the framing to the other screen as it does with a
+ * zoom.
  *
  * The pan keeps the **metres** of the step, not the degrees of longitude: a degree of longitude
  * is shorter in metres as the rider goes north, so the longitude step is divided by `cos(lat)`,
@@ -51,16 +54,26 @@ object MapCentre {
     fun panDeg(zoom: Float, fraction: Float = PAN_FRACTION): Float =
         (360.0 / 2.0.pow(zoom.toDouble()) * fraction).toFloat()
 
-    /** The camera centre after a pan: ▲ (dRow = +1) moves the camera north, ▶ (dCol = +1) east.
-     *  The longitude step keeps the metres of the step, and the centre stays in the world. */
-    fun panTarget(s: CamSnap, dRow: Int, dCol: Int, fraction: Float = PAN_FRACTION): LatLng {
-        val d = panDeg(s.zoom, fraction)
-        val lat = (s.lat + dRow * d).coerceIn(-85.0, 85.0)
-        val lng = s.lng + dCol * d / cos(Math.toRadians(lat))
+    /** The centre after a pan, the rule of the press: **add to the lat/lng of the centre of the
+     *  map a value that depends on the zoom it has**. ▲ (dRow = +1) moves the camera north, ▶
+     *  (dCol = +1) east; the longitude step keeps the metres of the step (`cos(lat)`), and the
+     *  centre stays in the world. [zoom] is the **live** zoom of the camera at the moment of the
+     *  press — not the zoom of a mirror snapshot, which can be stale (a camera left at zoom 4,8
+     *  would give a step of ~3,7°, hundreds of km per press). */
+    fun panTarget(lat: Double, lng: Double, zoom: Float, dRow: Int, dCol: Int, fraction: Float = PAN_FRACTION): LatLng {
+        val d = panDeg(zoom, fraction)
+        val newLat = (lat + dRow * d).coerceIn(-85.0, 85.0)
+        val newLng = lng + dCol * d / cos(Math.toRadians(newLat))
         // The pan must not wrap: a camera at 179,9° E that pans east goes to −180° and the map
         // jumps to the other side of the globe, which is a framing the rider cannot read.
-        return LatLng(lat, ((lng + 540.0) % 360.0) - 180.0)
+        return LatLng(newLat, ((newLng + 540.0) % 360.0) - 180.0)
     }
+
+    /** A camera snapshot already in hand (the tests, a published camera): same math, the zoom
+     *  of the snapshot. A pan **press** reads the live camera instead (see [CameraMirror.phonePanBy]
+     *  and [TftWindow.panBy]). */
+    fun panTarget(s: CamSnap, dRow: Int, dCol: Int, fraction: Float = PAN_FRACTION): LatLng =
+        panTarget(s.lat, s.lng, s.zoom, dRow, dCol, fraction)
 
     /** The centre as a waypoint, with the **same** synthetic id the long press of the map drops
      *  (`coord:lat,lng`): the phone and the panel write one kind of stop, `coordPin()` answers
