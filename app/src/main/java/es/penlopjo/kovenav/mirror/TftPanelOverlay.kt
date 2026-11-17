@@ -24,6 +24,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
+
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
@@ -151,11 +152,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         const val VARIANTS_PAGE = 4
         const val CATS_PAGE = 6
     }
+    // The Kove HUD strips are **window geometry**: the head unit paints the turn arrow and the bike data
+    // over the video, and the panel window is the whole display (600 x 1024 px), so the strips enter the
+    // layout as px of the window. `skin.dpf(dp)` is px of the same window, so the tiles, the pill and the
+    // panels are measured against the edge the rider really sees, in one unit.
     private val topStrip = MirrorService.TFT_HEIGHT / 8     // 128 px, the turn arrow
     private val bottomStrip = MirrorService.TFT_HEIGHT / 4  // 256 px, the bike data
-    /** The band the rider can see: 1024 - 128 - 256 = 640 px (320 dp). */
-    private val strip = MirrorService.TFT_HEIGHT - MirrorService.TFT_HEIGHT / 8 - MirrorService.TFT_HEIGHT / 4
-    internal val ring = PanelRing(this, skin, topStrip, bottomStrip, { post { renderAll() } })
+    /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
+    private val bandTop = topStrip
+    private val bandBottom = MirrorService.TFT_HEIGHT - bottomStrip
+    /** The height of that band, the slot the pill column, the panels and the tile column share. */
+    private val strip = bandBottom - bandTop
+    internal val ring = PanelRing(this, skin, bandTop, bottomStrip, { post { renderAll() } })
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         // The ring rect is the **measured** rect: the chips wrap and the rows are measured on
@@ -197,6 +205,17 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** The width the tile column takes at the right edge, so the cards of the planning column
      *  do not slide under it (the phone keeps its tile column outside the planning column). */
     internal val tilesW = skin.dpf(KoveSize.TILE).toInt() + skin.dp(KoveSpace.SM.toInt())
+    /** One tile + one gap, in px of the window. */
+    private val tileBlockPx = skin.dpf(KoveSize.TILE) + skin.dp(KoveSpace.GAP.toInt())
+    /** The pill hangs **under the tile column**: the column starts at the band top (the turn arrow edge
+     *  already is the inset), so the pill pays one tile + one gap, and the measured column fits the band:
+     *  8 tiles at 0.7 are 8·61.6 + 7·20 = 632.8 px, from y 128 to y 760.8, above the strip top at 768. */
+    private val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
+    /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**:
+     *  at 0.7 the band leaves ~446 px, so **2 rows** of 140 px. A row that crosses the strip is not on the
+     *  bike screen, so the page window must not ask for it. */
+    internal val pillRowsAvailPx = bandBottom - bandTop - pillTopMarginPx - skin.dpf(KoveSize.PILL_H).toInt() - skin.dp(KoveSpace.GAP.toInt())
+    internal val pillRowsMax = ((pillRowsAvailPx + skin.dp(KoveSpace.GAP.toInt())) / (skin.dpf(100f) + skin.dp(KoveSpace.GAP.toInt()))).toInt().coerceAtLeast(1)
 
     /** The presses the ring runs on the panel: the state writes of [TftUiOps], in the same
      *  keys the phone writes, so the phone shows the same chip ticked when it wakes. */
@@ -268,6 +287,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // it is drawn in **both** states of `UI en TFT` (see [renderTiles]): when the phone sleeps, the
     // panel owns its own camera (see [CameraMirror]), and the phone adopts this framing when it wakes.
     // The keys are the **glyphs** the phone tiles ring by.
+    //
+    // The column is the phone's shape, and the band **measures** it: 8 tiles + 7 gaps at the scale in force
+    // (`(44+10)·2·0.7 = 590 px`) fit inside the 640 px the strips leave, from y 152 to y 742. At 0.75 the
+    // column is 633 px, at 0.8 it is 675 px — over the band, so `■` lands under the bike-data strip, is
+    // not on the bike screen, and the ring refuses it (see [PanelRing.visibleInOverlay]).
     internal val tilesBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
 
     /** `MapBtn` of the phone: the 44 dp square tile with the glyph, repainted on every render
@@ -315,24 +339,26 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
             v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
         }
-        // The field reading of the column: the tiles must stay **inside the visible strip**, so the
-        // log prints the y range the column occupies and the distance to the bike-data strip. The
-        // panel scale multiplies every tile, and a tile that lands under the strip is not on the
-        // screen (the ring refuses it), so this line is the diagnosis when the rider says "no veo
-        // las tejas": the factor in force, the tiles painted and the pixels left above the strip.
+        // The field reading of the column: the tiles must stay **inside the band the rider can see**, so
+        // the log prints the y range the column occupies and the **top of the bike-data strip** in the same
+        // unit (window px). A tile painted under the strip is not on the screen (the ring refuses it), and
+        // this is the line to read when the rider says "no veo las tejas": the factor in force, the tiles
+        // painted, the px left above the strip and the rows of results that fit the band.
         post {
             val h = tilesBox.measuredHeight
-            if (h > 0 && lastTilesHeight != h) {
-                lastTilesHeight = h
-                val top = topStrip + skin.dp(KoveSpace.PAD.toInt())
+            if (h > 0 && lastTilesBar != h) {
+                lastTilesBar = h
                 val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).visibility == VISIBLE }
                 val vis = on.joinToString(" ") { (tilesBox.getChildAt(it) as TextView).text.toString() }
+                val top = bandTop
+                val bottom = top + h
                 KoveLog.add(
                     "TFT",
-                    "columna de tejas: $vis (${on.size} tejas visibles) de y $top a ${top + h} · la teja es " +
+                    "columna de tejas: $vis (${on.size} tejas visibles) de y $top a $bottom · teja " +
                         "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · espejo UI " +
-                        "${if (uiMirrored) "on" else "off"} · la tira de datos de la bici empieza en $bottomStrip · " +
-                        "la última teja queda ${bottomStrip - top - h} px por encima",
+                        "${if (uiMirrored) "on" else "off"} · la banda visible acaba en $bandBottom (la tira " +
+                        "de datos de la bici empieza ahí) · quedan ${bandBottom - bottom} px por encima · " +
+                        "filas de resultados que caben: $pillRowsMax",
                 )
             }
         }
@@ -373,7 +399,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         barCard.addView(barCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
         radarStack.addView(barCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
 
-        planColumn.addView(pill, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.PILL_H).toInt()))
+        planColumn.addView(
+            pill,
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.PILL_H).toInt())
+                .apply { topMargin = pillTopMarginPx.toInt() },
+        )
         planColumn.addView(chipsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         planColumn.addView(resultsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // The route card hangs at the bottom of the free space, exactly like the phone's
@@ -382,15 +412,17 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         planColumn.addView(View(context), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         planColumn.addView(routeCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = topStrip })
+        addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = bandTop })
         planClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(radarStack, skin.fl(skin.dpf(KoveSize.GUIDE_CARD_W).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = topStrip + skin.dp(KoveSpace.PAD.toInt())
+            topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
             marginStart = skin.dp(KoveSpace.PAD.toInt())
         })
         // The layers panel is 300 dp wide on the phone; on the panel the 12 dp margins eat
-        // into that, so the card is measured with the width the strip leaves (552 px), and
-        // its chip rows wrap inside it.
+        // into that, so the card is measured with the width the strip leaves, and its chip rows
+        // wrap inside it. The **bottom** anchor is the physical strip top, not the screen bottom:
+        // the bike-data strip is painted over the video, so a card that reaches the screen bottom is
+        // a card the rider cannot read.
         addView(layersCard, skin.fl(skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
             bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
@@ -420,13 +452,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
             val lp = skin.lin(skin.dpf(KoveSize.TILE).toInt(), skin.dpf(KoveSize.TILE).toInt())
-            if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.SM.toInt())
+            // The column: tiles pay a gap **between** them along y, so 8 tiles + 7 gaps must fit the band.
+            if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())
             tilesBox.addView(t, lp)
         }
         addView(
             tilesBox,
             skin.fl(tilesW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-                topMargin = topStrip + skin.dp(KoveSpace.PAD.toInt())
+                // The band top **is** the inset (the turn arrow occupies y 0..128), so the column pays no
+                // extra inset: with PAD the 8 tiles at 0.7 ended at y 784.8, under the strip.
+                topMargin = bandTop
                 marginEnd = skin.dp(KoveSpace.PAD.toInt())
             },
         )
@@ -480,7 +515,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The tile column lives at the right edge, so the cards of the planning column and of
         // the layers panel wrap **before** it, not under it.
         val availW =
-            if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW
+            if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.PAD.toInt()) * 2 else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.PAD.toInt()) * 2
         // The layers card is `PANEL_W - PANEL_INSET` wide, and its chip rows must wrap **inside** it.
         // The card pays `GAP` of padding on each side, so the width the chips really have is the
         // card's inner width. Wrapping them at the panel width (the old `availW`) let the last chips
@@ -554,7 +589,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  changes (the scale, the 7/8 tiles of planning/guiding, the `■` that goes out), so "no veo
      *  las tejas" is read in the log as a column that left the visible strip. The overlay renders
      *  and lays out on the main thread, so a plain var is the state. */
-    private var lastTilesHeight = -1
+    private var lastTilesBar = -1
 
     // ------------------------------------------------------------- the pill
     private fun renderPill(p: PanelSkin.Pal) {

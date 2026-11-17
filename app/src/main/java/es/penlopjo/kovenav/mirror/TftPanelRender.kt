@@ -101,8 +101,13 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         if (resultsBox.visibility != View.VISIBLE) return
         resultsBox.removeAllViews()
         val routeActive = KoveRuntime.route.value.isNotEmpty()
-        val start = ring.pageStart(RemoteUiKeys.SECTION_RESULTS, all.size, TftPanelOverlay.RESULTS_PAGE)
-        all.slice(start until min(all.size, start + TftPanelOverlay.RESULTS_PAGE)).forEachIndexed { i, r ->
+        // The page window is the number of rows the band **really** fits ([pillRowsMax], measured to the
+        // physical strip top), not the 4 rows the phone scrolls: a 3rd row at scale 0.7 lands under the
+        // bike-data strip, so the rider cannot see it, the ring refuses it, and ▲▼ would page to rows that
+        // are not on the screen.
+        val rowsMax = pillRowsMax
+        val start = ring.pageStart(RemoteUiKeys.SECTION_RESULTS, all.size, rowsMax)
+        all.slice(start until min(all.size, start + rowsMax)).forEachIndexed { i, r ->
             val row = skin.rowCard(p, KoveShape.CARD, 12, 10, if (i > 0) 6 else 0)
             // The row is a control of the ring: `▲▼` walk the autocomplete list (only the rows
             // drawn in the strip are in the list), and `●` runs the press the row would get
