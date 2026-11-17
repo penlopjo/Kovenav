@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.nav
 
 import android.app.Activity
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.AlternateRoutesStrategy
@@ -331,7 +332,10 @@ class NavCoordinator(private val app: Application) {
     fun navigate(destinations: List<NavDestination>, simulate: Boolean, speedKmh: Float) {
         val nav = navigator
         if (nav == null) {
-            KoveLog.add("nav", "Navigator not ready")
+            // The navigator was released when guidance stopped (the SDK's service goes with
+            // it): ask for a new one and run this route when it is ready.
+            KoveLog.add("nav", "navigator liberado al parar: se vuelve a pedir para esta ruta")
+            onNavigatorReady { navigate(destinations, simulate, speedKmh) }
             return
         }
         val waypoints = waypointsOf(destinations)
@@ -377,7 +381,11 @@ class NavCoordinator(private val app: Application) {
      * route), so 4 knobs cost 4 computations, no sessions.
      */
     fun sweepVariants(destinations: List<NavDestination>) {
-        val nav = navigator ?: return
+        val nav = navigator ?: run {
+            KoveLog.add("ruta", "navigator liberado al parar: se vuelve a pedir para la tanda")
+            onNavigatorReady { sweepVariants(destinations) }
+            return
+        }
         val wps = waypointsOf(destinations)
         if (wps.isEmpty()) {
             KoveLog.add("ruta", "la ruta no tiene waypoints: no hay alternativas que comparar")
@@ -459,7 +467,11 @@ class NavCoordinator(private val app: Application) {
      * with the chosen knobs; guidance keeps running if it was.
      */
     fun applyVariant(v: RouteVariant) {
-        val nav = navigator ?: return
+        val nav = navigator ?: run {
+            KoveLog.add("ruta", "navigator liberado al parar: se vuelve a pedir para la variante")
+            onNavigatorReady { applyVariant(v) }
+            return
+        }
         val wps = lastWaypoints
         if (wps.isEmpty()) {
             KoveLog.add("ruta", "sin ruta calculada: la alternativa no se puede aplicar")
@@ -571,6 +583,11 @@ class NavCoordinator(private val app: Application) {
         // own state machine, and a crash on the bike means no log and a dead app.
         runCatching { navigator?.stopGuidance() }
             .onFailure { e -> KoveLog.add("nav", "stopGuidance rechazado: ${e.message}") }
+        // Sonda: el SDK dice si la guía sigue corriendo tras parar (el servicio foreground
+        // del SDK pertenece al navigator; si la guía sigue, la notificación no se va).
+        runCatching {
+            KoveLog.add("nav", "sonda isGuidanceRunning=${navigator?.isGuidanceRunning}")
+        }
         runCatching { navigator?.clearDestinations() }
             .onFailure { e -> KoveLog.add("nav", "clearDestinations rechazado: ${e.message}") }
         // The snapped position has to be released: a stale route keeps the snapped
@@ -582,6 +599,25 @@ class NavCoordinator(private val app: Application) {
         // the `START_STICKY` restarts. The trip is over: the service goes with it.
         runCatching { app.stopService(Intent(app, StepsDataService::class.java)) }
             .onFailure { e -> KoveLog.add("nav", "stopService(steps) rechazado: ${e.message}") }
+        // The SDK's foreground service — the guidance notification the rider sees — is the
+        // **navigator's** service, not guidance's: `stopGuidance()` alone leaves it alive for
+        // the whole app session. The navigator is released: the SDK stops its service, and
+        // the next `Seguir ruta` asks for a new one through `onNavigatorReady`.
+        navigator = null
+        navigatorRequested.set(false)
+        // The SDK's `NavigationService` is declared in the app's merged manifest (the SDK
+        // ships inside the APK), so `stopService` reaches it: with the navigator released,
+        // the service and its foreground notification go with the trip that just ended.
+        runCatching {
+            app.stopService(
+                Intent().apply {
+                    component = ComponentName(
+                        app.packageName,
+                        "com.google.android.libraries.geo.navcore.service.base.NavigationService",
+                    )
+                },
+            )
+        }.onFailure { e -> KoveLog.add("nav", "stopService(NavigationService) rechazado: ${e.message}") }
         KoveState.traveledRoute.value = emptyList()
         // The trip is over: the variants belong to these destinations, and the next route
         // is a different trip, so the list and the remembered waypoints go with it.
