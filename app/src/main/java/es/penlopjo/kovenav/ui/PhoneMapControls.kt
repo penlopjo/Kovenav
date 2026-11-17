@@ -98,11 +98,21 @@ internal fun SearchPill(
      *  the phone, and the chip row is what a ring can reach without a keyboard. */
     onOpenChips: () -> Unit,
     night: Boolean,
+    /** The width the **right column of map buttons** owns on this screen: every full-width element
+     *  (the pill, the chips row, the results cards) has to stop before it, or the tile painted there
+     *  takes the tap. It is paid **once** per element — the pill pays it inside its own 12 dp of
+     *  padding, the chips row in the `Box` that wraps it, the results list in its `contentPadding`
+     *  — never twice (the container and the element each paying it is what cut the cards in half).
+     *  `0.dp` keeps the element full width, which is what the pill does in a portrait screen: the
+     *  first tile of the column sits **below** the pill row there, so nothing competes with its
+     *  `🎤` (measured: pill at y 124..176, first tile at y ~214).
+     */
+    rail: Dp = 0.dp,
 ) {
     Box(
         modifier = Modifier
             .remoteUiTarget(RemoteUiKeys.PILL, "Buscar lugar", onOpenChips)
-            .padding(12.dp)
+            .padding(start = 12.dp, end = 12.dp + rail)
             .fillMaxWidth()
             .height(52.dp)
             .background(if (night) PillDark else PillLight, RoundedCornerShape(26.dp))
@@ -255,6 +265,10 @@ internal fun ResultsList(
      */
     photoTile: Dp = 52.dp,
     actionTile: Dp = 34.dp,
+    /** See the note at `SearchPill`: the width the **right column of map buttons** owns, paid once
+     *  here through `contentPadding`. `0.dp` (the phone panel, the TFT) keeps the cards full width.
+     */
+    rail: Dp = 0.dp,
     onPick: (Prediction) -> Unit,
     /** `★` on a row: the place card is fetched on the explicit press. The **caller** owns
      *  the `details` map (the phone screen keeps it as state), so the callback lands the
@@ -273,7 +287,7 @@ internal fun ResultsList(
         modifier = Modifier
             .fillMaxWidth()
             .height(listH),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp + rail, top = 6.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(results) { p ->

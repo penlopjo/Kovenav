@@ -329,6 +329,12 @@ fun PhoneMapScreen(
         // at its end, so the tiles end 12 dp inside the safe edge and start `12 + tile` inside;
         // 8 dp more of gap keeps a row action (`＋ 🏁 ★`) from landing under the first tile.
         val rail = 12.dp + tile + 8.dp
+        // The pill only pays the rail when the tiles of the right column **reach its row**: in a
+        // portrait screen the column ends **above** it (measured: the pill row at y 124..176, the
+        // first tile of the column at y ~214), so the box keeps its full width and its `🎤` does
+        // not compete with a tile; in landscape the column is taller than the band, so the pill
+        // stops at the rail too.
+        val pillRail = if (maxWidth < maxHeight) 12.dp else rail
         // The widths the row sizes come from are read **inside** each search Column (a
         // `ColumnWithConstraints`), where `maxWidth` is already the safe width minus the rail.
 
@@ -355,26 +361,26 @@ fun PhoneMapScreen(
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                // The rail of the button column, applied **once** to the search trio (the pill,
-                // the chips, the results) and not to the route card: the three are full width,
-                // the map tiles hang at the right end of the same band, and without the inset
-                // the right end of the pill (its `🎤`), the last quick chips and the right end
-                // of every card (its `＋ 🏁 ★`) sat under a tile, so their taps went to the tile
-                // painted there. It is one inset for the three, not one per row: applied per row
-                // the cards lost **two** rails of width and the text column of every card went
-                // to ~49 dp, which is what folded the words into a vertical strip of letters.
+                // The right column of map buttons owns the right edge of this band, so every full-width
+                // element of the search (the pill, the chips row, the result cards) has to **stop before it**:
+                // without that inset the right end of the pill (its `🎤`), the last quick chips and the right end
+                // of every card (its `＋ 🏁 ★`) lived under a tile, and the tap went to the tile painted there.
+                // The rail is paid **once per element**, inside its own padding (`SearchPill` takes `rail =
+                // pillRail`, the chips `Box` takes `padding(end = rail)`, `ResultsList` has a `rail` param) — and
+                // **not** on this container: paid by the container and again by the element, the cards lost two
+                // rails and the text column of a card fell to ~49 dp, which is what folded the words into a
+// vertical strip of letters.
                 // The pill hangs **below** the status bar (the notifications shade): the 60 dp of
                 // margin are the bar plus a little air, the way Google Maps keeps its search box
                 // out of the shade.
                 Spacer(modifier = Modifier.height(60.dp))
                 BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = rail),
+                        .fillMaxWidth(),
                 ) {
-                    // The two sizes the result rows get, read from the width this container has
-                    // after the rail (see the width rule in `rowSearchTiles`).
-                    val (photoTile, actionTile) = rowSearchTiles(maxWidth)
+                    // The two sizes the result rows get, read from the width this container has **before**
+                    // the rail: `rowSearchTiles` subtracts the rail, the paddings and the words floor.
+                    val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
                     // The heights the column gets: the row of chips only when `📍` is open, and the
                     // list is what remains of the column after the pill row (~64 dp), the chips and the
                     // **35% the route card had always been given** (it is the next weighted child, and it
@@ -385,36 +391,35 @@ fun PhoneMapScreen(
                     val listH =
                         (maxHeight - 64.dp - chipsH -
                             if (route.isNotEmpty()) maxHeight * 0.35f else 64.dp).coerceIn(120.dp, 260.dp)
-                    // The pill, the chips and the results are children of a **Column**, not of a Box:
-                    // in a Box they would be painted one over the other (which is what put the groups
-                    // of POIs on top of the pill). The Column is the child that fills the
-                    // `BoxWithConstraints`, so the rail and `maxWidth` apply **once**, above the three.
+                    // The pill, the chips and the results are children of a **Column**, not of a Box: a
+                    // Box paints them one over the other (which is what dropped the groups of POIs on top
+                    // of the search box). The Column is the only child of the `BoxWithConstraints`, so it
+                    // gets the full width, and each element pays the rail inside its own padding.
                     Column {
-                        // The pill row keeps its own 12 dp of margin: the rail of the tiles would
-                        // otherwise cut 64 dp off the pill and its `🎤`.
-                        Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp)) {
-                            SearchPill(
-                                query = query,
-                                // Typing in the pill is always a free-text query: the active quick chip
-                                // is dropped, so a chip query for `gasolinera` does not silently filter
-                                // what the rider types.
-                                // The pill writes the shared Flow, so the TFT mirror shows what the
-                                // rider is typing as they type it.
-                                onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
-                                onVoice = onVoice,
-                                onClear = {
-                                    KoveState.searchQuery.value = ""
-                                    KoveState.searchChipQuery.value = ""
-                                    KoveRuntime.searchResults.value = emptyList()
-                                },
-                                // `●` on the pill is `📍`: the same switch as the tile, so the ring opens
-                                // the quick chips from the pill row itself.
-                                onOpenChips = { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
-                                night = night,
-                            )
-                        }
+                        // The pill pays `pillRail` inside its own 12 dp of padding (see `SearchPill`), so
+                        // a portrait pill keeps its full width and its `🎤` does not lose a tap to a tile.
+                        SearchPill(
+                            query = query,
+                            // Typing in the pill is always a free-text query: the active quick chip
+                            // is dropped, so a chip query for `gasolinera` does not silently filter
+                            // what the rider types.
+                            // The pill writes the shared Flow, so the TFT mirror shows what the
+                            // rider is typing as they type it.
+                            onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
+                            onVoice = onVoice,
+                            onClear = {
+                                KoveState.searchQuery.value = ""
+                                KoveState.searchChipQuery.value = ""
+                                KoveRuntime.searchResults.value = emptyList()
+                            },
+                            // `●` on the pill is `📍`: the same switch as the tile, so the ring opens
+                            // the quick chips from the pill row itself.
+                            onOpenChips = { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                            night = night,
+                            rail = pillRail,
+                        )
                         if (poisOpen) {
-                            Box(modifier = Modifier.height(chipsH)) {
+                            Box(modifier = Modifier.padding(end = rail).height(chipsH)) {
                                 ChipsRow(night, chipQuery) { closePois() }
                             }
                         }
@@ -428,6 +433,7 @@ fun PhoneMapScreen(
                                 listH,
                                 photoTile,
                                 actionTile,
+                                rail,
                                 // In planning, pressing a row adds the place to the route, as today.
                                 onPick,
                                 { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
@@ -568,13 +574,15 @@ fun PhoneMapScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    // Same rail as the planning block (the hoisted `rail`, read with the seven
-                    // tiles guiding uses), applied **once** to the whole block.
-                    .padding(end = rail),
-            ) {
-                // Same two sizes as the planning block, read from the width the guiding block
-                // has after the rail (see the width rule in `rowSearchTiles`).
-                val (photoTile, actionTile) = rowSearchTiles(maxWidth)
+                    // The rail is **not** applied to this container: each full-width element pays it
+                    // once inside its own padding (`SearchPill` with `rail = pillRail`, the chips `Box`
+                    // with `padding(end = rail)`, `ResultsList` through its `rail` param). `maxWidth`
+                    // here is the width **before** the rail, which is why the row sizes read
+                    // `rowSearchTiles(maxWidth - rail)`.
+                ) {
+                // Same two sizes as the planning block, read from the width this block has **before**
+                // the rail (`rowSearchTiles` subtracts the rail, the paddings and the words floor).
+                val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
                 // The heights the guiding block gets: the row of chips is always drawn here (the
                 // block only exists while `📍` is open), and the list is what remains after the pill
                 // row (~64 dp), 8 dp of gaps and the ~96 dp the SDK keeps at the bottom (the ETA card
@@ -582,9 +590,9 @@ fun PhoneMapScreen(
                 val chipsH = 44.dp
                 val listH = (maxHeight - 64.dp - chipsH - 8.dp - 96.dp).coerceIn(120.dp, 200.dp)
                 // The pill, the chips and the results are children of a **Column**, not of a Box: a
-                // Box paints them one over the other (which is what put the groups of POIs on top of
-                // the pill). The Column is the child that fills the `BoxWithConstraints`, so the rail
-                // and `maxWidth` apply **once**, above the three.
+                // Box paints them one over the other (which is what dropped the groups of POIs on top
+                // of the search box). The Column is the only child of the `BoxWithConstraints`, so it
+                // gets the full width, and each element pays the rail inside its own padding.
                 Column {
                     SearchPill(
                         query = query,
@@ -600,8 +608,9 @@ fun PhoneMapScreen(
                         // chips row).
                         onOpenChips = { closePois() },
                         night = night,
+                        rail = pillRail,
                     )
-                    Box(modifier = Modifier.height(chipsH)) {
+                    Box(modifier = Modifier.padding(end = rail).height(chipsH)) {
                         ChipsRow(night, chipQuery) { closePois() }
                     }
                     if (results.isNotEmpty()) {
@@ -614,6 +623,7 @@ fun PhoneMapScreen(
                             listH,
                             photoTile,
                             actionTile,
+                            rail,
                             // Pressing a row while guiding **inserts** the stop in the route (at
                             // its km), the same press as `＋`: appending a stop at the end of a
                             // ride the rider is already on is not what a press on a result means
