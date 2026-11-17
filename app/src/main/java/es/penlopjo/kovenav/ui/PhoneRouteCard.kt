@@ -70,19 +70,13 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.kovePalNow
 
 /** The route card: the waypoints in order (last = destination), Google Maps style, with
  *  the POIs found in the corridor of the route, the radars of the corridor (the OSM census,
@@ -123,15 +117,18 @@ internal fun RouteCard(
     onCalcVariants: () -> Unit,
     onPickVariant: (RouteVariant) -> Unit,
 ) {
+    val pal = kovePalNow(night)
     if (route.isEmpty()) return
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-            .padding(12.dp),
+            // The card is the **card** language: the card radius, the lift, the hairline and the
+            // surface the palette gives a card (white by day, the night sheet by night). It is
+            // not the panel sheet, so it does not share the panel radius in the same screen.
+            .koveCard()
+            .padding(KoveSpace.PAD.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
             // The routing knobs are not here any more: `Moto`, `Sin autovías`, `Sin peajes` and
             // the `Alternativas` chip of this head are retired, and the route type is the
             // one-choice block of the Ajustes form (see [RouteType]). `Moto` is gone because the
@@ -146,39 +143,39 @@ internal fun RouteCard(
             // counting rows.
             Text(
                 "${route.size} waypoint(s) · destino: ${route.last().primary}",
-                fontSize = 13.sp,
+                fontSize = KoveSp.BODY.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "Seguir ruta",
-                    fontSize = 13.sp,
+                    fontSize = KoveSp.BODY.sp,
                     fontWeight = FontWeight.Bold,
-                    color = GoogleBlue,
+                    color = pal.blue,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", onStart)
-                        .background(GoogleBlueSoft, RoundedCornerShape(16.dp))
-                        .remoteUiRing(RemoteUiKeys.CARD_START, 16.dp)
+                        .background(pal.blueSoft, RoundedCornerShape(KoveShape.CARD.dp))
+                        .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.CARD.dp)
                         .clickable(onClick = onStart)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
                 )
                 Text(
                     "Vaciar",
-                    fontSize = 13.sp,
-                    color = GoogleBlue,
+                    fontSize = KoveSp.BODY.sp,
+                    color = pal.blue,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", onClear)
-                        .remoteUiRing(RemoteUiKeys.CARD_CLEAR, 10.dp)
+                        .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.ACTION.dp)
                         .clickable(onClick = onClear)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = KoveSpace.SM.dp, vertical = KoveSpace.SM.dp),
                 )
             }
             // `heightIn`, not `height`: as a weighted child of the planning column the
@@ -193,8 +190,8 @@ internal fun RouteCard(
                 // `heightIn`, not `height`: as a weighted child of the planning column the
                 // card gets the space the results leave, so a fixed 150 dp list would eat
                 // space the card does not have and clip what is below it.
-                modifier = Modifier.heightIn(max = 150.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.heightIn(max = KoveScroll.WAYPOINTS.dp),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
             ) {
                 itemsIndexed(route) { i, p ->
                     // The last waypoint **is** the destination, and Google Maps marks it
@@ -207,9 +204,9 @@ internal fun RouteCard(
                     ) {
                         Text(
                             (if (last) "🏁 " else "· ") + p.primary,
-                            fontSize = 13.sp,
+                            fontSize = KoveSp.BODY.sp,
                             fontWeight = if (last) FontWeight.Bold else FontWeight.Normal,
-                            color = if (last) GoogleRed else Color.Unspecified,
+                            color = if (last) pal.red else Color.Unspecified,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -220,36 +217,36 @@ internal fun RouteCard(
                         if (i > 0) {
                             Text(
                                 "▲",
-                                fontSize = 13.sp,
-                                color = GoogleBlue,
+                                fontSize = KoveSp.BODY.sp,
+                                color = pal.blue,
                                 modifier = Modifier
                                     .remoteUiTarget(RemoteUiKeys.wayUp(p.placeId), "▲ ${p.primary}", { onMove(p, -1) })
-                                    .remoteUiRing(RemoteUiKeys.wayUp(p.placeId), 8.dp)
+                                    .remoteUiRing(RemoteUiKeys.wayUp(p.placeId), KoveShape.FIELD.dp)
                                     .clickable { onMove(p, -1) }
-                                    .padding(horizontal = 5.dp),
+                                    .padding(horizontal = KoveSpace.SM.dp),
                             )
                         }
                         if (i < route.lastIndex) {
                             Text(
                                 "▼",
-                                fontSize = 13.sp,
-                                color = GoogleBlue,
+                                fontSize = KoveSp.BODY.sp,
+                                color = pal.blue,
                                 modifier = Modifier
                                     .remoteUiTarget(RemoteUiKeys.wayDown(p.placeId), "▼ ${p.primary}", { onMove(p, 1) })
-                                    .remoteUiRing(RemoteUiKeys.wayDown(p.placeId), 8.dp)
+                                    .remoteUiRing(RemoteUiKeys.wayDown(p.placeId), KoveShape.FIELD.dp)
                                     .clickable { onMove(p, 1) }
-                                    .padding(horizontal = 5.dp),
+                                    .padding(horizontal = KoveSpace.SM.dp),
                             )
                         }
                         Text(
                             "✕",
-                            fontSize = 14.sp,
-                            color = GoogleBlue,
+                            fontSize = KoveSp.CARD.sp,
+                            color = pal.blue,
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.wayDel(p.placeId), "✕ ${p.primary}", { onRemove(p) })
-                                .remoteUiRing(RemoteUiKeys.wayDel(p.placeId), 8.dp)
+                                .remoteUiRing(RemoteUiKeys.wayDel(p.placeId), KoveShape.FIELD.dp)
                                 .clickable { onRemove(p) }
-                                .padding(horizontal = 6.dp),
+                                .padding(horizontal = KoveSpace.SM.dp),
                         )
                     }
                 }
@@ -282,8 +279,8 @@ internal fun RouteCard(
             if (poisOpen) {
             Text(
                 "POIs del camino",
-                fontSize = 11.sp,
-                color = if (night) SubtleDark else SubtleLight,
+                fontSize = KoveSp.META.sp,
+                color = pal.soft,
             )
             val catsState = rememberLazyListState()
             RemoteUiLazyRow(
@@ -297,7 +294,7 @@ internal fun RouteCard(
                         },
                     )
                 },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
             ) {
                 items(RoadPois.CATS) { cat ->
                     // `Radar` is the **list** of the corridor (the OSM census), not the
@@ -317,8 +314,8 @@ internal fun RouteCard(
                     "POIs del camino",
                     poiState,
                     rowsOf = { RemoteUiKeys.rowsOfPois(roadPois) },
-                    modifier = Modifier.heightIn(max = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.heightIn(max = KoveScroll.MIN.dp),
+                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                 ) {
                     items(roadPois) { poi ->
                         Row(
@@ -329,7 +326,7 @@ internal fun RouteCard(
                                     { onAddPoi(poi) },
                                 )
                                 .fillMaxWidth()
-                                .remoteUiRing(RemoteUiKeys.poiRow(poi.placeId), 10.dp)
+                                .remoteUiRing(RemoteUiKeys.poiRow(poi.placeId), KoveShape.ACTION.dp)
                                 .clickable { onAddPoi(poi) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -340,17 +337,17 @@ internal fun RouteCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí",
-                                    fontSize = 12.sp,
+                                    fontSize = KoveSp.BODY.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     "en el km ${"%.1f".format(poi.kmAlong)} de la ruta",
-                                    fontSize = 10.sp,
-                                    color = if (night) SubtleDark else SubtleLight,
+                                    fontSize = KoveSp.META.sp,
+                                    color = pal.soft,
                                 )
                             }
-                            Text("＋", fontSize = 14.sp, color = GoogleBlue, modifier = Modifier.padding(horizontal = 6.dp))
+                            Text("＋", fontSize = KoveSp.CARD.sp, color = pal.blue, modifier = Modifier.padding(horizontal = KoveSpace.SM.dp))
                         }
                     }
                 }
@@ -366,12 +363,12 @@ internal fun RouteCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
             ) {
                 Text(
                     "Radares del camino (${radars.size})",
-                    fontSize = 11.sp,
-                    color = if (night) SubtleDark else SubtleLight,
+                    fontSize = KoveSp.META.sp,
+                    color = pal.soft,
                     modifier = Modifier.weight(1f),
                 )
                 // The same switch as the layers panel: it is here because the radar list is
@@ -388,10 +385,10 @@ internal fun RouteCard(
             // rows are clipped when it runs out).
             Text(
                 "avisos 1 km / 500 m / 200 m · ${if (radarWatch) "ON" else "OFF"}",
-                fontSize = 10.sp,
-                color = if (night) SubtleDark else SubtleLight,
+                fontSize = KoveSp.META.sp,
+                color = pal.soft,
             )
-            Text(census, fontSize = 10.sp, color = if (night) SubtleDark else SubtleLight)
+            Text(census, fontSize = KoveSp.META.sp, color = pal.soft)
             if (radars.isNotEmpty()) {
                 val radarState = rememberLazyListState()
                 RemoteUiLazyColumn(
@@ -401,8 +398,8 @@ internal fun RouteCard(
                     // The radar rows draw **no** key (read-only), so `rowsOf` stays empty and
                     // `keyAt` answers null: the ring cannot be inside this section, and the
                     // door that reaches the rest of the list is P4 (voz/teclas).
-                    modifier = Modifier.heightIn(max = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.heightIn(max = KoveScroll.REMARK.dp),
+                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                 ) {
                     items(radars) { r ->
                         Row(
@@ -411,7 +408,7 @@ internal fun RouteCard(
                         ) {
                             Text(
                                 "📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km",
-                                fontSize = 12.sp,
+                                fontSize = KoveSp.BODY.sp,
                                 modifier = Modifier.weight(1f),
                             )
                             // `direction` in OSM is the bearing the camera looks at: a radar
@@ -419,12 +416,12 @@ internal fun RouteCard(
                             // skips it), so the row must say why.
                             Text(
                                 if (r.facing) "mira ✔" else "sentido contrario",
-                                fontSize = 11.sp,
-                                color = if (r.facing) GoogleGreen else GoogleRed,
+                                fontSize = KoveSp.META.sp,
+                                color = if (r.facing) pal.green else pal.red,
                             )
                         }
                         if (r.radar.label.isNotBlank()) {
-                            Text(r.radar.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (night) SubtleDark else SubtleLight)
+                            Text(r.radar.label, fontSize = KoveSp.META.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = pal.soft)
                         }
                     }
                 }
@@ -433,8 +430,8 @@ internal fun RouteCard(
             }
             Text(
                 "Toca un lugar en el mapa para añadirlo · Ver ruta encuadra la ruta",
-                fontSize = 11.sp,
-                color = if (night) SubtleDark else SubtleLight,
+                fontSize = KoveSp.META.sp,
+                color = pal.soft,
             )
         }
     }

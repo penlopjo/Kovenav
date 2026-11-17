@@ -37,6 +37,14 @@ val OnSurfaceDark = Color(0xFFE8EAED)
 val SubtleLight = Color(0xFF5F6368)
 val SubtleDark = Color(0xFFBDC1C6)
 
+/** The hairline a Google card carries: Google's `#DADCE0` in the day card, the mid gray of the
+ *  night card. It is **not** the secondary ink: a 1 dp line drawn in `#5F6368` on a white card is
+ *  a gray band, not an outline, and the cards read as heavy boxes. */
+val OutlineLight = Color(0xFFDADCE0)
+val OutlineDark = Color(0xFF5F6368)
+/** The blue line that marks the selected chip (Google's `#1A73E8` outline). */
+val ChipSelectedOutline = GoogleBlue
+
 /** The gray Google Maps leaves for the road already driven (light map / night map). */
 val TrailGrayLight = Color(0xFFBDC1C6)
 val TrailGrayDark = Color(0xFF5F6368)

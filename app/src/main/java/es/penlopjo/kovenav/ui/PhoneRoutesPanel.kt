@@ -26,13 +26,12 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
+import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveType
+import es.penlopjo.kovenav.ui.theme.KoveScroll
 
 /**
  * The routes panel: `🛣` of the right tile column, as a **sibling** of the button column pinned
@@ -84,18 +83,22 @@ internal fun RoutesPanel(
     ) {
         Column(
             modifier = Modifier
-                .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
-                .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                // The panel is the sheet language, the same as the layers panel: one radius,
+                // one hairline, one fill, so the two panels in the same slot read as one family.
+                .koveSurface(
+                    radius = KoveShape.PANEL,
+                    elev = KoveElev.PANEL,
+                    fill = kovePalNow().fill,
+                )
+                .padding(KoveSpace.PAD.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
         ) {
             // The head names what the panel is the door of, in words: the tile is a glyph, and a
             // rider who opens it with the ring reads the line, not the glyph.
             Text(
                 "Rutas de estos stops",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (night) SubtleDark else GoogleBlue,
+                style = KoveType.section,
+                color = kovePalNow().blue,
             )
             VariantsSection(
                 variants,
@@ -142,34 +145,35 @@ internal fun VariantsSection(
      */
     prefix: String,
 ) {
+    val pal = kovePalNow()
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "Rutas por tipo (${variants.size})",
-            fontSize = 11.sp,
-            color = if (night) SubtleDark else SubtleLight,
+            style = KoveType.caption,
+            color = pal.soft,
             modifier = Modifier.weight(1f),
         )
         Text(
             "Calcular",
-            fontSize = 12.sp,
-            color = GoogleBlue,
+            style = KoveType.bodyBold,
+            color = pal.blue,
             maxLines = 1,
             modifier = Modifier
                 .remoteUiTarget(RemoteUiKeys.calc(prefix), "Calcular rutas", onCalc)
-                .background(GoogleBlueSoft, RoundedCornerShape(14.dp))
-                .remoteUiRing(RemoteUiKeys.calc(prefix), 14.dp)
+                .background(pal.blueSoft, RoundedCornerShape(KoveShape.CHIP.dp))
+                .remoteUiRing(RemoteUiKeys.calc(prefix), KoveShape.CHIP.dp)
                 .clickable(onClick = onCalc)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
         )
     }
     if (busy) {
         Text(
             "pidiendo rutas al SDK…",
-            fontSize = 10.sp,
-            color = if (night) SubtleDark else SubtleLight,
+            style = KoveType.caption,
+            color = pal.soft,
         )
     }
     if (variants.isNotEmpty()) {
@@ -179,8 +183,8 @@ internal fun VariantsSection(
             "rutas alternativas",
             varState,
             rowsOf = { RemoteUiKeys.rowsOfVariants(prefix, variants) },
-            modifier = Modifier.heightIn(max = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.heightIn(max = KoveScroll.MIN.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
         ) {
             items(variants) { v ->
                 val active = v.key == activeKey
@@ -194,7 +198,7 @@ internal fun VariantsSection(
                             { onPick(v) },
                         )
                         .fillMaxWidth()
-                        .remoteUiRing(varId, 10.dp)
+                        .remoteUiRing(varId, KoveShape.ACTION.dp)
                         .clickable { onPick(v) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -205,15 +209,14 @@ internal fun VariantsSection(
                         Text(
                             if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}"
                             else v.status,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = KoveType.bodyBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             RouteVariants.label(v.type),
-                            fontSize = 10.sp,
-                            color = if (night) SubtleDark else SubtleLight,
+                            style = KoveType.meta,
+                            color = pal.soft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -222,9 +225,9 @@ internal fun VariantsSection(
                     // the type of the row, so the check answers "which of these am I riding".
                     Text(
                         if (active) "✓" else if (v.ok) "usar" else "—",
-                        fontSize = 11.sp,
+                        style = KoveType.caption,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) GoogleGreen else GoogleBlue,
+                        color = if (active) pal.green else pal.blue,
                     )
                 }
             }

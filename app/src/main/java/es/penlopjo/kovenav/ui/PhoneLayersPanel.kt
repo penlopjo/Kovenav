@@ -70,26 +70,21 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
+import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
 
  * The layers panel of the phone: the switchboard of the map. The section is a
  *  `ColumnFlow` with `scrollTo`, so a screen that cannot show every chip keeps the
- *  rows reachable (`heightIn(min = 120.dp)` reserves a height where the rows fit, so
- *  the scroll does not fight the layout, and `heightIn(max = 160.dp)` bounds the
+ *  rows reachable (`heightIn(min = KoveScroll.MIN.dp)` reserves a height where the rows fit, so
+ *  the scroll does not fight the layout, and `heightIn(max = KoveScroll.PAGE_WIDE.dp)` bounds the
  *  variants so the overflow stays inside this Box). The chips are read from Flows,
  *  never painted from a state the panel holds. The panel de capas has no Ajustes form
  *  nor screen of its own, and it is not an owner: it is a Composable inside the phone
@@ -136,6 +131,7 @@ internal fun LayersPanel(
     maxW: Dp,
     maxH: Dp,
 ) {
+    val pal = kovePalNow(night)
     Box(
         modifier = Modifier
             // The panel keeps its 340 dp cap and takes as much of it as the screen
@@ -146,9 +142,15 @@ internal fun LayersPanel(
             // needs the 340 dp cap to stay on one line.
             .widthIn(max = maxW.coerceAtMost(340.dp))
             .heightIn(max = maxH)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(18.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-            .padding(10.dp),
+            // The panel is the **sheet** language of the app: the panel radius, the sheet
+            // fill (`#F1F3F4` day, `#2F3132` night — a sheet is not a card, it does not
+            // sit on white), one hairline, and the lift of a panel.
+            .koveSurface(
+                radius = KoveShape.PANEL,
+                elev = KoveElev.PANEL,
+                fill = kovePalNow().fill,
+            )
+            .padding(KoveSpace.PAD.dp),
     ) {
         val layersScroll = rememberScrollState()
         // `verticalScroll` **composes every child**, so the chips the panel clips are measured with
@@ -161,11 +163,11 @@ internal fun LayersPanel(
             layersScroll,
             with(LocalDensity.current) { 44.dp.toPx().toInt() },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
             // `LazyRow`, not `Row`: see the comment of the panel — the rows overflow the
             // 300 dp card, and a `Row` squeezes the last chip into wrapped lines, which
             // is what made the panel tall enough to overflow the button column.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                 item {
                     MapChip(RemoteUiKeys.CHIP_MAP, mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
                         onMapType(GoogleMap.MAP_TYPE_NORMAL)
@@ -194,7 +196,7 @@ internal fun LayersPanel(
             // the same blue letter in both states (see [MapBtn]). ON fills the square in
             // Google blue, OFF leaves it empty with its thin border, exactly as `🗺`/`📍`
             // do in the column under it.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                 // The traffic layer of the map.
                 item { MapBtn(RemoteUiKeys.LAYERS_TRAFFIC, night, traffic, { onTraffic(!traffic) }, desc = "Tráfico") }
                 // The Google Maps voice guidance switch: voice + alerts + vibration, to
@@ -217,7 +219,7 @@ internal fun LayersPanel(
             // The line says which screen drives the camera: the phone while its screen is
             // awake, the TFT when the phone sleeps (the handlebar keys act on it).
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 item { MapChip(RemoteUiKeys.CHIP_MIRROR, mirrorCam, night) { onMirrorCam(!mirrorCam) } }

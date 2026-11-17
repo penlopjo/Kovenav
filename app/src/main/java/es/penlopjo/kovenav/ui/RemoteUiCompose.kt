@@ -39,9 +39,10 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
 import kotlinx.coroutines.launch
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
 
 /**
  * The two Compose sides of the QXS-001 focus ring (see [RemoteUiFocus]).
@@ -165,7 +166,7 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
 }
 
 @Composable
-fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
+fun Modifier.remoteUiRing(id: String, radius: Dp = KoveSpace.MD.dp): Modifier {
     val focused by RemoteUiFocus.focused.collectAsState()
     val mode by RemoteControlManager.mode.collectAsState()
     val ownerInFront by RemoteUiFocus.activeOwner.collectAsState()
@@ -184,7 +185,7 @@ fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
         // Google red, 3 dp: the ring has to read against the white chip of the day map and
         // the dark chip of the night map with the same colour, and red is the accent the
         // rider already associates with the stop.
-        this.then(Modifier.border(3.dp, GoogleRed, RoundedCornerShape(radius)))
+        this.then(Modifier.border(KoveStroke.RING.dp, GoogleRed, RoundedCornerShape(radius)))
     } else {
         this
     }
@@ -456,8 +457,8 @@ fun RemoteUiScrollHint(state: LazyListState, night: Boolean, label: String) {
     val last = (state.firstVisibleItemIndex + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)
     Text(
         "▲▼◀▶ traen las filas de $label: $first–$last de ${li.totalItemsCount}",
-        fontSize = 10.sp,
-        color = if (night) SubtleDark else SubtleLight,
-        modifier = Modifier.padding(horizontal = 12.dp),
+        fontSize = KoveSp.META.sp,
+        color = kovePalNow(night).soft,
+        modifier = Modifier.padding(horizontal = KoveSpace.MD.dp),
     )
 }

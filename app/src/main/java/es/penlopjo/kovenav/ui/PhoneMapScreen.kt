@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,19 +72,11 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
  * The phone map screen, in the Google Maps shape:
@@ -298,7 +291,12 @@ fun PhoneMapScreen(
         onSearch(text, chipQuery.isNotEmpty()) { preds -> KoveRuntime.searchResults.value = preds }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    // The shared surfaces (`kovePalNow()`, `koveCard()`, the tile shells) read the palette from
+    // this provider, so the pill, the cards, the panels and the ring change with `🌙` at the same
+    // second the map does. The Material theme is driven by the same flag (see `KoveNavTheme`), so
+    // the screen has **one** night state, not two (the system dark mode and the map's night).
+    CompositionLocalProvider(LocalKoveNight provides night) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         map()
 
         // The typed results are **not** part of the `📍` switch: `poisOpen` defaults
@@ -417,7 +415,7 @@ fun PhoneMapScreen(
                             rail = pillRail,
                         )
                         if (poisOpen) {
-                            Box(modifier = Modifier.padding(end = 12.dp + rail).height(chipsH)) {
+                            Box(modifier = Modifier.padding(end = KoveSpace.MD.dp + rail).height(chipsH)) {
                                 ChipsRow(night, chipQuery) { closePois() }
                             }
                         }
@@ -460,7 +458,7 @@ fun PhoneMapScreen(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .fillMaxWidth(0.78f)
-                            .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
+                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp),
                     ) {
                         RouteCard(
                             route,
@@ -534,7 +532,7 @@ fun PhoneMapScreen(
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(
-                        start = 12.dp,
+                        start = KoveSpace.MD.dp,
                         top = if (radarWatch && ahead != null) 96.dp else 12.dp,
                     ),
             ) {
@@ -577,7 +575,7 @@ fun PhoneMapScreen(
                 // block only exists while `📍` is open), and the list is what remains after the pill
                 // row (~64 dp), 8 dp of gaps and the ~96 dp the SDK keeps at the bottom (the ETA card
                 // and the progress bar) — capped at 200 dp, the cap the note above documents.
-                val chipsH = 44.dp
+                val chipsH = KoveSize.CHIP_ROW.dp
                 val listH = (maxHeight - 64.dp - chipsH - 8.dp - 96.dp).coerceIn(120.dp, 200.dp)
                 // The pill, the chips and the results are children of a **Column**, not of a Box: a
                 // Box paints them one over the other (which is what dropped the groups of POIs on top
@@ -600,7 +598,7 @@ fun PhoneMapScreen(
                         night = night,
                         rail = pillRail,
                     )
-                    Box(modifier = Modifier.padding(end = 12.dp + rail).height(chipsH)) {
+                    Box(modifier = Modifier.padding(end = KoveSpace.MD.dp + rail).height(chipsH)) {
                         ChipsRow(night, chipQuery) { closePois() }
                     }
                     if (results.isNotEmpty()) {
@@ -671,7 +669,7 @@ fun PhoneMapScreen(
                 // The budget counts **the tiles the column has in this mode** (7 planning, 8
                 // guiding), not a fixed seven: `🛣` added a tile, and a fixed seven left the panel
                 // bottom on top of `■` while guiding.
-                val btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp
+                val btnBlock = KoveSize.TILE.dp * tiles + KoveSpace.SM.dp * (tiles - 1) + KoveSize.SHEET_CLEAR.dp + KoveSize.HUD_TOP.dp
                 val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
                 val panelH = (maxHeight - btnBlock - 96.dp - 8.dp).coerceAtLeast(96.dp)
                 Box(
@@ -752,7 +750,7 @@ fun PhoneMapScreen(
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
                 horizontalAlignment = Alignment.End,
             ) {
                 MapBtn(RemoteUiKeys.TILE_NORTH, night, onClick = onNorth, tile = tile)
@@ -804,9 +802,10 @@ fun PhoneMapScreen(
                     // The stop lives here, not in the SDK footer: the rider reaches it in the
                     // same column as the zoom, and the SDK's footer stays free for its own
                     // ETA card.
-                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile, desc = "Parar la guía")
+                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, kovePalNow(night).red, tile = tile, desc = "Parar la guía")
                 }
             }
+    }
     }
 }
 
@@ -827,14 +826,17 @@ fun PhoneMapScreen(
  *  the container carrying the rail reports (`maxWidth`).
  */
 private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
-    val rowIn = inside - 24.dp - 24.dp
+    // The row paddings are paid twice (the row is measured inside the card, and the card
+    // carries the row paddings), so the words get `inside` minus the paddings of both.
+    val rowIn = inside - (KoveSpace.PAD.dp * 2) - (KoveSpace.PAD.dp * 2)
     val photo =
         when {
-            rowIn >= 400.dp -> 52.dp
-            rowIn >= 300.dp -> 40.dp
+            rowIn >= 400.dp -> KoveSize.PHOTO_WIDE.dp
+            rowIn >= 300.dp -> KoveSize.PHOTO_MID.dp
             else -> 0.dp
         }
-    val gapPhoto = if (photo > 0.dp) 10.dp else 0.dp
-    val tile = ((rowIn - photo - gapPhoto - 10.dp - 12.dp - 150.dp) / 3).coerceIn(20.dp, 36.dp)
+    val gapPhoto = if (photo > 0.dp) KoveSpace.GAP.dp else 0.dp
+    val tile = ((rowIn - photo - gapPhoto - KoveSpace.GAP.dp - KoveSpace.MD.dp - KoveSize.WORDS_FLOOR.dp) / 3)
+        .coerceIn(KoveSize.ACTION_MIN.dp, KoveSize.ACTION_MAX.dp)
     return photo to tile
 }

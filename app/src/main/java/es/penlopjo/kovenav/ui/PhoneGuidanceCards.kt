@@ -70,19 +70,16 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveType
+import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * Google Maps' speed-camera card, in the same slot (top-left): the limit in Google red,
@@ -97,44 +94,47 @@ import es.penlopjo.kovenav.ui.theme.GoogleRed
 @Composable
 internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
     val meters = if (ahead.meters < 950) "${ahead.meters} m" else "%.1f km".format(ahead.meters / 1000.0)
+    val pal = kovePalNow()
+    // The card is the **card** language (radius, lift, hairline); the alarm state is the
+    // accent border, so the red border and the red circle are the only two accents.
     Row(
         modifier = Modifier
             .width(230.dp)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(16.dp))
-            .border(1.5.dp, GoogleRed, RoundedCornerShape(16.dp))
-            .padding(10.dp),
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                stroke = KoveStroke.ACCENT,
+                accent = pal.red,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
         // The limit circle, the same red circle Google Maps puts on its camera card.
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .background(GoogleRed, RoundedCornerShape(21.dp)),
+                .background(pal.red, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 ahead.limitKmh?.toString() ?: "📷",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                style = KoveType.cardTitle,
                 color = Color(0xFFFFFFFF),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                "Radar · $meters",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            Text("Radar · $meters", style = KoveType.cardTitle)
             if (ahead.label.isNotBlank()) {
-                Text(ahead.label, fontSize = 11.sp, maxLines = 2, color = if (night) SubtleDark else SubtleLight)
+                Text(ahead.label, style = KoveType.meta, maxLines = 2, color = pal.soft)
             }
             // The warning is not a decorative tag: a camera that looks the other way is
             // not a risk on this ride, so the rider must see why it is not being announced.
             Text(
                 if (guiding) "aviso activo" else "lista de la ruta",
-                fontSize = 10.sp,
-                color = GoogleRed,
+                style = KoveType.caption,
+                color = pal.red,
             )
         }
     }
@@ -156,30 +156,35 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
     val wp = marks.count { it.kind == RouteProgress.WP }
     val gas = marks.count { it.kind == RouteProgress.GAS }
     val radar = marks.count { it.kind == RouteProgress.RADAR }
+    val pal = kovePalNow()
     Column(
         modifier = Modifier
             .width(230.dp)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(16.dp))
-            .border(1.5.dp, GoogleBlue, RoundedCornerShape(16.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                stroke = KoveStroke.ACCENT,
+                accent = pal.blue,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
     ) {
         Text(
             if (kmNow != null) "${"%.1f".format(kmNow)} km de ${"%.1f".format(totalKm)}"
             else "${"%.1f".format(totalKm)} km de ruta",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = KoveType.cardTitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(26.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(KoveSize.BAR_ROW.dp)) {
             val w = maxWidth
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
                     .align(Alignment.Center)
-                    .background(if (night) SubtleDark else SubtleLight, RoundedCornerShape(3.dp)),
+                    .background(pal.outline, RoundedCornerShape(3.dp)),
             )
             if (kmNow != null) {
                 Box(
@@ -187,7 +192,7 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                         .fillMaxWidth((kmNow / totalKm).toFloat().coerceIn(0f, 1f))
                         .height(5.dp)
                         .align(Alignment.Center)
-                        .background(GoogleBlue, RoundedCornerShape(3.dp)),
+                        .background(pal.blue, RoundedCornerShape(3.dp)),
                 )
             }
             marks.forEach { m ->
@@ -207,16 +212,16 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                             RouteProgress.RADAR -> "📷"
                             else -> "●"
                         },
-                        fontSize = 10.sp,
-                        color = if (m.kind == RouteProgress.DEST) GoogleRed else Color.Unspecified,
+                        style = KoveType.micro,
+                        color = if (m.kind == RouteProgress.DEST) pal.red else Color.Unspecified,
                     )
                 }
             }
         }
         Text(
             "$wp paradas · $gas ⛽ · $radar 📷",
-            fontSize = 11.sp,
-            color = if (night) SubtleDark else SubtleLight,
+            style = KoveType.meta,
+            color = pal.soft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -35,19 +35,13 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * The render of the paginated sections, split from [TftPanelOverlay]: the quick chips,
@@ -109,7 +103,7 @@ import kotlinx.coroutines.launch
         val routeActive = KoveRuntime.route.value.isNotEmpty()
         val start = ring.pageStart(RemoteUiKeys.SECTION_RESULTS, all.size, TftPanelOverlay.RESULTS_PAGE)
         all.slice(start until min(all.size, start + TftPanelOverlay.RESULTS_PAGE)).forEachIndexed { i, r ->
-            val row = skin.rowCard(p, 14f, 12, 10, if (i > 0) 6 else 0)
+            val row = skin.rowCard(p, KoveShape.CARD, 12, 10, if (i > 0) 6 else 0)
             // The row is a control of the ring: `▲▼` walk the autocomplete list (only the rows
             // drawn in the strip are in the list), and `●` runs the press the row would get
             // with a thumb. The key is the place id, so the row keeps its ring when the list
@@ -118,32 +112,32 @@ import kotlinx.coroutines.launch
             // The place photo square Google Maps puts at the left of every row. The
             // photo itself is a billable `FetchPhoto` asked for on an explicit press on
             // the phone, so the panel draws the placeholder square it shows before.
-            val photo = skin.tv("📍", 20f, p.ink).apply {
+            val photo = skin.tv("📍", KoveSp.TITLE, p.ink).apply {
                 gravity = Gravity.CENTER
-                background = skin.rounded(10f, p.blueSoft, 0f, 0)
+                background = skin.rounded(KoveShape.ACTION, p.blueSoft, KoveStroke.NONE, 0)
             }
-            val photoLp = skin.lin(skin.dp(52), skin.dp(52))
-            photoLp.marginEnd = skin.dp(10)
+            val photoLp = skin.lin(skin.dpf(KoveSize.PHOTO_WIDE).toInt(), skin.dpf(KoveSize.PHOTO_WIDE).toInt())
+            photoLp.marginEnd = skin.dp(KoveSpace.GAP.toInt())
             row.addView(photo, photoLp)
 
             val col = LinearLayout(context).apply { orientation = skin.VERTICAL }
             val top = skin.addRow(col)
             top.addView(
-                skin.tv(r.primary, 15f, p.ink, bold = true),
+                skin.tv(r.primary, KoveSp.CARD, p.ink, bold = true),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             val dist = r.distanceLabel()
             if (dist.isNotEmpty()) {
-                top.addView(skin.tv(dist, 12f, p.blue, bold = true), skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                top.addView(skin.tv(dist, KoveSp.BODY, p.blue, bold = true), skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             val second = skin.addRow(col)
             second.addView(
-                skin.tv(r.secondary, 12f, p.soft),
+                skin.tv(r.secondary, KoveSp.BODY, p.soft),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             val cat = r.categoryLabel()
             if (cat.isNotEmpty()) {
-                second.addView(skin.tv(cat, 12f, p.blue), skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                second.addView(skin.tv(cat, KoveSp.BODY, p.blue), skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             row.addView(col, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             // The two route actions the phone row carries when a route is active: `＋` drops
@@ -152,22 +146,22 @@ import kotlinx.coroutines.launch
             // [TftUiOps], which writes the same route the phone card writes.
             if (KoveRuntime.route.value.isNotEmpty()) {
                 val plus = ring.glyph(
-                    skin.tv("＋", 15f, p.blue, bold = true),
+                    skin.tv("＋", KoveSp.CARD, p.blue, bold = true),
                     RemoteUiKeys.resAddStop(r.placeId),
                     "＋ ${r.primary}",
                     { ops.addStop(r) },
                 )
                 val plusLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                plusLp.marginStart = skin.dp(6)
+                plusLp.marginStart = skin.dp(KoveSpace.SM.toInt())
                 row.addView(plus, plusLp)
                 val flag = ring.glyph(
-                    skin.tv("🏁", 14f, p.red),
+                    skin.tv("🏁", KoveSp.CARD, p.red),
                     RemoteUiKeys.resFlag(r.placeId),
                     "🏁 ${r.primary}",
                     { ops.setDestination(r) },
                 )
                 val flagLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                flagLp.marginStart = skin.dp(6)
+                flagLp.marginStart = skin.dp(KoveSpace.SM.toInt())
                 row.addView(flag, flagLp)
             }
             // The `★` glyph is **out** of the panel row: the place card door is the title
@@ -188,8 +182,8 @@ import kotlinx.coroutines.launch
         )
         if (KoveRuntime.route.value.isNotEmpty()) {
             resultsBox.addView(
-                skin.tv("＋ lo pone en el km · 🏁 como destino · se pulsan con ● en la TFT", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+                skin.tv("＋ lo pone en el km · 🏁 como destino · se pulsan con ● en la TFT", KoveSp.META, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
             )
         }
     }
@@ -212,8 +206,8 @@ import kotlinx.coroutines.launch
         // The header names the destination, so the rider reads where the route ends
         // without counting rows.
         routeCard.addView(
-            skin.tv("${route.size} waypoint(s) · destino: ${route.last().primary}", 13f, p.ink, bold = true),
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) },
+            skin.tv("${route.size} waypoint(s) · destino: ${route.last().primary}", KoveSp.BODY, p.ink, bold = true),
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
         )
 
         // `Seguir ruta` + `Vaciar`: the action chip in Google blue, the second one in
@@ -223,16 +217,16 @@ import kotlinx.coroutines.launch
         // so with the label as key the ring never appears on the chip of the bike screen, and
         // the ring the rider had on `Seguir ruta` is lost when the panel takes control (this was
         // the drift `RemoteUiKeys` exists to kill).
-        val go = chip("Seguir ruta", false, p, night, radiusDp = 16f, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
+        val go = chip("Seguir ruta", false, p, night, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            background = skin.rounded(16f, p.blueSoft, 0f, 0)
+            background = skin.rounded(KoveShape.CARD, p.blueSoft, KoveStroke.NONE, 0)
             setTextColor(p.blue)
         }
         actions.addView(go, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val empty = skin.tv("Vaciar", 13f, p.blue).apply { setPadding(skin.dp(8), skin.dp(8), skin.dp(8), skin.dp(8)) }
+        val empty = skin.tv("Vaciar", KoveSp.BODY, p.blue).apply { setPadding(skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt())) }
         ring.ringSpec(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", empty, { ops.clearRoute() })
         val emptyLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        emptyLp.marginStart = skin.dp(10)
+        emptyLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
         actions.addView(empty, emptyLp)
 
         // The waypoints in ride order, the last one as the destination (Google red, bold,
@@ -250,19 +244,19 @@ import kotlinx.coroutines.launch
             val last = n == route.lastIndex
             val row = skin.addRow(wayBox)
             row.addView(
-                skin.tv((if (last) "🏁 " else "· ") + pt.primary, 13f, if (last) p.red else p.ink, bold = last),
+                skin.tv((if (last) "🏁 " else "· ") + pt.primary, KoveSp.BODY, if (last) p.red else p.ink, bold = last),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             if (n > 0) {
-                val up = ring.glyph(skin.tv("▲", 13f, p.blue), RemoteUiKeys.wayUp(pt.placeId), "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
-                row.addView(up, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(5); marginEnd = skin.dp(5) })
+                val up = ring.glyph(skin.tv("▲", KoveSp.BODY, p.blue), RemoteUiKeys.wayUp(pt.placeId), "▲ ${pt.primary}", { ops.moveWaypoint(pt, -1) })
+                row.addView(up, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dpf(KoveSpace.XS).toInt(); marginEnd = skin.dpf(KoveSpace.XS).toInt() })
             }
             if (n < route.lastIndex) {
-                val down = ring.glyph(skin.tv("▼", 13f, p.blue), RemoteUiKeys.wayDown(pt.placeId), "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
-                row.addView(down, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(5); marginEnd = skin.dp(5) })
+                val down = ring.glyph(skin.tv("▼", KoveSp.BODY, p.blue), RemoteUiKeys.wayDown(pt.placeId), "▼ ${pt.primary}", { ops.moveWaypoint(pt, 1) })
+                row.addView(down, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dpf(KoveSpace.XS).toInt(); marginEnd = skin.dpf(KoveSpace.XS).toInt() })
             }
-            val del = ring.glyph(skin.tv("✕", 14f, p.blue), RemoteUiKeys.wayDel(pt.placeId), "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
-            row.addView(del, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) })
+            val del = ring.glyph(skin.tv("✕", KoveSp.CARD, p.blue), RemoteUiKeys.wayDel(pt.placeId), "✕ ${pt.primary}", { ops.removeWaypoint(pt) })
+            row.addView(del, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) })
         }
         ring.sectionViewport(
             RemoteUiKeys.SECTION_WAYPOINTS,
@@ -282,18 +276,18 @@ import kotlinx.coroutines.launch
         val activeKey = KoveState.routeType.value.key
         val varHead = skin.addRow(routeCard)
         varHead.addView(
-            skin.tv("Rutas por tipo (${variants.size})", 11f, p.soft),
+            skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
             skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
-        val calc = skin.tv("Calcular", 12f, p.blue)
+        val calc = skin.tv("Calcular", KoveSp.BODY, p.blue)
         ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
         val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        calcLp.marginStart = skin.dp(10)
+        calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
         varHead.addView(calc, calcLp)
         if (KoveState.variantsBusy.value) {
             routeCard.addView(
-                skin.tv("pidiendo rutas al SDK…", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+                skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
             )
         }
         val varStart = ring.pageStart(
@@ -326,11 +320,11 @@ import kotlinx.coroutines.launch
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             row.addView(
-                skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", 11f, if (active) p.green else p.blue),
-                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) },
+                skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", KoveSp.META, if (active) p.green else p.blue),
+                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) },
             )
             varBox.addView(
-                skin.tv(v.type.label, 10f, p.soft),
+                skin.tv(v.type.label, KoveSp.META, p.soft),
                 skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
@@ -350,7 +344,7 @@ import kotlinx.coroutines.launch
         // The POI section is the `📍` list of the card: one button opens it on the phone,
         // and the panel draws it when the phone has it open.
         if (KoveState.poisOpen.value) {
-            routeCard.addView(skin.tv("POIs del camino", 11f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
+            routeCard.addView(skin.tv("POIs del camino", KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
             val ticked = KoveRuntime.roadPoiCats.value
             val catsAll = RoadPois.CATS
             val catStart = ring.pageStart(RemoteUiKeys.SECTION_POI_CATS, catsAll.size, TftPanelOverlay.CATS_PAGE)
@@ -371,7 +365,7 @@ import kotlinx.coroutines.launch
                         action = { ops.poiCat(it.key) },
                     )
                 },
-                availW - skin.dp(24),
+                availW - skin.dpf(KoveSize.PANEL_INSET).toInt(),
                 maxRows = 2,
             )
             ring.sectionViewport(
@@ -396,8 +390,8 @@ import kotlinx.coroutines.launch
                     ),
                     skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
-                val plus = ring.glyph(skin.tv("＋", 14f, p.blue), RemoteUiKeys.poiRow(poi.placeId), "＋ ${poi.name}", { ops.addPoi(poi) })
-                row.addView(plus, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) })
+                val plus = ring.glyph(skin.tv("＋", KoveSp.CARD, p.blue), RemoteUiKeys.poiRow(poi.placeId), "＋ ${poi.name}", { ops.addPoi(poi) })
+                row.addView(plus, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) })
             }
             ring.sectionViewport(
                 RemoteUiKeys.SECTION_POIS,
@@ -414,7 +408,7 @@ import kotlinx.coroutines.launch
             val radars = KoveRuntime.radars.value
             val radarHead = skin.addRow(routeCard)
             radarHead.addView(
-                skin.tv("Radares del camino (${radars.size})", 11f, p.soft),
+                skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             radarHead.addView(
@@ -427,10 +421,10 @@ import kotlinx.coroutines.launch
             // panel too: `Radar (lista)` in the category chips is the census list, `Avisos`
             // is the 1 Hz watch (tarjeta a 1 km, voz a 500 m, vibración a 200 m).
             routeCard.addView(
-                skin.tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+                skin.tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", KoveSp.META, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
             )
-            routeCard.addView(skin.tv(RadarStore.census.value, 10f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) })
+            routeCard.addView(skin.tv(RadarStore.census.value, KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) })
             // The radar rows are **read-only**: they draw no key, so the ring is never inside
             // this section, and a page window here cannot be moved with ▲▼ (the door that
             // reaches the rest of the list is P4 of the TODO list). The truncation stays, and
@@ -438,19 +432,19 @@ import kotlinx.coroutines.launch
             radars.take(3).forEach { r ->
                 val row = skin.addRow(routeCard)
                 row.addView(
-                    skin.tv("📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km", 12f, p.ink),
+                    skin.tv("📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km", KoveSp.BODY, p.ink),
                     skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 row.addView(
-                    skin.tv(if (r.facing) "mira ✔" else "sentido contrario", 11f, if (r.facing) p.green else p.red),
+                    skin.tv(if (r.facing) "mira ✔" else "sentido contrario", KoveSp.META, if (r.facing) p.green else p.red),
                     skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
             }
         }
 
         routeCard.addView(
-            skin.tv("● acciona el anillo · Ver ruta encuadra la ruta en la TFT", 11f, p.soft),
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) },
+            skin.tv("● acciona el anillo · Ver ruta encuadra la ruta en la TFT", KoveSp.META, p.soft),
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
         )
     }
 
@@ -463,7 +457,7 @@ import kotlinx.coroutines.launch
         val meters = if (ahead.meters < 950) "${ahead.meters} m" else "%.1f km".format(ahead.meters / 1000.0)
         radarCard.paint(p, p.red)
         radarCircle.text = ahead.limitKmh?.toString() ?: "📷"
-        radarCircle.background = skin.rounded(21f, p.red, 0f, 0)
+        radarCircle.background = skin.rounded(21f, p.red, KoveStroke.NONE, 0)
         radarTitle.text = "Radar · $meters"
         radarTitle.setTextColor(p.ink)
         radarLabel.text = ahead.label
@@ -528,7 +522,7 @@ import kotlinx.coroutines.launch
                 chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
                 chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
             ),
-            availW - skin.dp(20),
+            availW - skin.dpf(KoveSpace.LG).toInt(),
             maxRows = 4,
         )
         // `Ver ruta` frames the route on the **panel** map: the phone card is planning-only, so
@@ -537,7 +531,7 @@ import kotlinx.coroutines.launch
         if (!KoveState.navRunning.value) {
             box.addView(
                 chip(RemoteUiKeys.CHIP_OVERVIEW, false, p, night, action = { ops.overview() }),
-                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) },
+                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
             )
         }
         // The line of who drives the camera is not painted here, as it is not painted in the phone
@@ -579,25 +573,25 @@ import kotlinx.coroutines.launch
         // The head names the door in words: the tile is a glyph, and the rider who opens it with
         // the ring reads the line.
         box.addView(
-            skin.tv("Rutas de estos stops", 12f, p.blue, bold = true),
+            skin.tv("Rutas de estos stops", KoveSp.BODY, p.blue, bold = true),
             skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         val variants = KoveState.routeVariants.value
         val activeKey = KoveState.routeType.value.key
         val head = skin.addRow(box)
         head.addView(
-            skin.tv("Rutas por tipo (${variants.size})", 11f, p.soft),
+            skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
             skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
-        val calc = skin.tv("Calcular", 12f, p.blue)
+        val calc = skin.tv("Calcular", KoveSp.BODY, p.blue)
         ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES), "Calcular rutas", calc, { ops.calcVariants() })
         val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        calcLp.marginStart = skin.dp(10)
+        calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
         head.addView(calc, calcLp)
         if (KoveState.variantsBusy.value) {
             box.addView(
-                skin.tv("pidiendo rutas al SDK…", 10f, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+                skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
             )
         }
         if (variants.isNotEmpty()) {
@@ -630,11 +624,11 @@ import kotlinx.coroutines.launch
                     skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 row.addView(
-                    skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", 11f, if (active) p.green else p.blue),
-                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) },
+                    skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", KoveSp.META, if (active) p.green else p.blue),
+                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) },
                 )
                 routesBox.addView(
-                    skin.tv(v.type.label, 10f, p.soft),
+                    skin.tv(v.type.label, KoveSp.META, p.soft),
                     skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
             }

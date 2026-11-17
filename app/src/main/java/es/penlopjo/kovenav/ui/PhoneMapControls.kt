@@ -73,17 +73,13 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SurfaceLight
-import es.penlopjo.kovenav.ui.theme.SubtleLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
+import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveType
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.GoogleRed
@@ -110,25 +106,27 @@ internal fun SearchPill(
      */
     rail: Dp = 0.dp,
 ) {
+    val pal = kovePalNow()
     Box(
         modifier = Modifier
             .remoteUiTarget(RemoteUiKeys.PILL, "Buscar lugar", onOpenChips)
-            .padding(start = 12.dp, end = 12.dp + rail)
+            .padding(start = KoveSpace.MD.dp, end = KoveSpace.MD.dp + rail)
             .fillMaxWidth()
-            .height(52.dp)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(26.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(26.dp))
-            .remoteUiRing(RemoteUiKeys.PILL, 26.dp),
+            .height(KoveSize.PILL_H.dp)
+            // The pill is the card language of the app: the same surface as every card, with its own
+            // lift (the pill floats over the map, so it needs more shadow than a row).
+            .koveSurface(radius = KoveShape.PILL, elev = KoveElev.PILL)
+            .remoteUiRing(RemoteUiKeys.PILL, KoveShape.PILL.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = KoveSpace.MD.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
         ) {
-            Text("🔍", fontSize = 16.sp)
+            Text("🔍", style = KoveType.body)
             // El campo de la pill es la **puerta de teclado** del móvil: `●` lo enfoca y el
             // teclado aparece, la misma familia que `pill-voice` (la pill se pinta en la TFT, y
             // el teclado de la pantalla de la moto no existe, así que la puerta la abre sólo el
@@ -139,21 +137,18 @@ internal fun SearchPill(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 15.sp,
-                    // Same rule as the map buttons: the ink follows the **map's** night
-                    // flag, because the pill is `PillLight`/`PillDark`, not the theme.
-                    color = if (night) OnSurfaceDark else OnSurfaceLight,
-                ),
-                cursorBrush = SolidColor(GoogleBlue),
+                // The ink follows the **map's** night flag, because the pill is the night-driven
+                // surface, not the system theme.
+                textStyle = KoveType.body.copy(color = pal.ink),
+                cursorBrush = SolidColor(pal.blue),
                 modifier = Modifier
                     .weight(1f)
                     .remoteUiTarget(RemoteUiKeys.PILL_FIELD, "Campo de la pill", { pillFocus.requestFocus() })
                     .focusRequester(pillFocus)
-                    .remoteUiRing(RemoteUiKeys.PILL_FIELD, 8.dp),
+                    .remoteUiRing(RemoteUiKeys.PILL_FIELD, KoveShape.CHIP.dp),
                 decorationBox = { inner ->
                     if (query.isEmpty()) {
-                        Text("Buscar lugar…", fontSize = 15.sp, color = SubtleLight)
+                        Text("Buscar lugar…", style = KoveType.meta, color = pal.soft)
                     }
                     inner()
                 },
@@ -164,22 +159,22 @@ internal fun SearchPill(
             if (query.isNotEmpty()) {
                 Text(
                     "✕",
-                    fontSize = 16.sp,
-                    color = GoogleBlue,
+                    style = KoveType.cardTitle,
+                    color = pal.blue,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", onClear)
-                        .remoteUiRing(RemoteUiKeys.PILL_CLEAR, 8.dp)
+                        .remoteUiRing(RemoteUiKeys.PILL_CLEAR, KoveShape.CHIP.dp)
                         .clickable(onClick = onClear)
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = KoveSpace.XS.dp),
                 )
             }
             Text(
                 "🎤",
-                fontSize = 16.sp,
-                color = GoogleBlue,
+                style = KoveType.body,
+                color = pal.blue,
                 modifier = Modifier
                     .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoice)
-                    .remoteUiRing(RemoteUiKeys.PILL_VOICE, 8.dp)
+                    .remoteUiRing(RemoteUiKeys.PILL_VOICE, KoveShape.CHIP.dp)
                     .clickable(onClick = onVoice),
             )
         }
@@ -208,8 +203,8 @@ internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
         // The rows of the section, in the order the LazyRow draws them, with the `✕` at the
         // end: the row that arrives under the ring is the chip the rider wants to read.
         rowsOf = { RemoteUiKeys.rowsOfChips(PlacesSearch.QUICK_CHIPS.map { it.first }) },
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = KoveSpace.MD.dp),
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
     ) {
         items(PlacesSearch.QUICK_CHIPS) { (label, q) ->
             MapChip(
@@ -265,8 +260,8 @@ internal fun ResultsList(
      *  in `PhoneMapScreen`: with a 52 dp photo and 34 dp tiles in portrait the words only got
      *  ~113 dp and a name or an address folded into a vertical strip of letters.
      */
-    photoTile: Dp = 52.dp,
-    actionTile: Dp = 34.dp,
+    photoTile: Dp = KoveSize.PHOTO_WIDE.dp,
+    actionTile: Dp = KoveSize.ACTION.dp,
     /** See the note at `SearchPill`: the width the **right column of map buttons** owns, paid once
      *  here through `contentPadding`. `0.dp` (the phone panel, the TFT) keeps the cards full width.
      */
@@ -289,8 +284,8 @@ internal fun ResultsList(
         modifier = Modifier
             .fillMaxWidth()
             .height(listH),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp + rail, top = 6.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(start = KoveSpace.MD.dp, end = KoveSpace.MD.dp + rail, top = KoveSpace.SM.dp, bottom = KoveSpace.SM.dp),
+        verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
     ) {
         items(results) { p ->
             ResultRow(
@@ -323,9 +318,9 @@ internal fun ResultsList(
     if (guiding && !routeActive) {
         Text(
             "sin ruta activa: la fila añade el stop al final",
-            fontSize = 10.sp,
-            color = if (night) SubtleDark else SubtleLight,
-            modifier = Modifier.padding(horizontal = 12.dp),
+            style = KoveType.caption,
+            color = kovePalNow().soft,
+            modifier = Modifier.padding(horizontal = KoveSpace.MD.dp),
         )
     }
 }
@@ -343,27 +338,27 @@ internal fun MapChip(
     id: String = label,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) GoogleBlueSoft else if (night) PillDark else PillLight
-    // A chip that is **not** ticked is read before it is pressed, so its letter is the
-    // darkest value the palette has in each mode: Google's dark gray `#3C4043` on the
-    // white chip of the day map, and the near-white `#E8EAED` on the dark chip of the
-    // night map. The old `onSurface`/`SubtleDark` pair made an un-ticked group hard to
-    // read against its own chip.
-    val fg = if (selected) GoogleBlue else if (night) OnSurfaceDark else ChipGrayDark
+    val pal = kovePalNow()
+    // The chip is the stadium of Google Maps (a radius bigger than half its height), and the tick is
+    // the **pair** fill+outline in Google blue: an un-ticked group has to be read before it is
+    // pressed, so its letter is the darkest ink the palette has (`#3C4043` on the white day chip,
+    // the near-white ink on the night chip), and the ticked chip is the light blue Google gives a
+    // selected filter.
+    val shape = RoundedCornerShape(KoveShape.CHIP.dp)
     Text(
         label,
-        fontSize = 13.sp,
+        style = KoveType.body,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        color = fg,
+        color = if (selected) pal.blue else pal.chipInk,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .remoteUiTarget(id, label, onClick)
-            .background(bg, RoundedCornerShape(18.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(18.dp))
-            .remoteUiRing(id, 18.dp)
+            .background(if (selected) pal.blueSoft else pal.fill, shape)
+            .border(KoveStroke.HAIR.dp, if (selected) pal.blue else pal.outline, shape)
+            .remoteUiRing(id, KoveShape.CHIP.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
     )
 }
 
@@ -387,24 +382,26 @@ internal fun MapBtn(
     selected: Boolean = false,
     onClick: () -> Unit,
     accent: Color = Color.Unspecified,
-    tile: Dp = 44.dp,
+    tile: Dp = KoveSize.TILE.dp,
     desc: String? = null,
 ) {
+    val pal = kovePalNow()
+    // The tile is the square language of the app: the hairline and the lift of a card, the radius
+    // of [KoveShape.TILE], and the state in the **fill**, not in the glyph.
+    val fill = if (selected) pal.blue else pal.fill
     Box(
         modifier = Modifier
             .remoteUiTarget(glyph, desc ?: glyph, onClick)
             .size(tile)
-            .background(
-                if (selected) GoogleBlue else if (night) PillDark else PillLight,
-                RoundedCornerShape(12.dp),
+            .koveSurface(
+                radius = KoveShape.TILE,
+                elev = KoveElev.TILE,
+                stroke = if (selected) KoveStroke.NONE else KoveStroke.HAIR,
+                fill = fill,
             )
             // The border belongs to the **empty** tile: a border over a filled square
             // would cut the fill apart, and the filled square is the sign itself.
-            .then(
-                if (selected) Modifier
-                else Modifier.border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(12.dp)),
-            )
-            .remoteUiRing(glyph, 12.dp)
+            .remoteUiRing(glyph, KoveShape.TILE.dp)
             .clickable(onClick = onClick)
             .then(
                 if (desc != null) Modifier.semantics {
@@ -419,24 +416,21 @@ internal fun MapBtn(
     ) {
         Text(
             glyph,
-            fontSize = (tile.value * 0.42f).sp,
+            fontSize = (tile.value * KoveSize.GLYPH).sp,
             fontWeight = FontWeight.Bold,
             // The letter is picked by the **map's** night flag, not by
-            // `MaterialTheme.onSurface`: the tile background is `PillLight`/`PillDark`
-            // (the app's own palette, driven by `night`), while the theme follows the
-            // **system** night mode. Measured on the phone (system night mode on, app day
-            // map): the tile was white `#FFFFFF` and the glyph came out `#E8EAED`, so the
-            // six buttons read as disabled. On the other pair (system day, app night map)
-            // it is the inverse: dark letter on a dark tile.
+            // `MaterialTheme.onSurface`: the tile background is the night-driven palette
+            // (driven by `night`), while the system theme follows the **system** night mode.
+            // Measured on the phone (system night mode on, app day map): the tile was white and
+            // the glyph came out near-white, so the six buttons read as disabled.
             color = when {
                 accent != Color.Unspecified -> accent
                 // ON: the tile is Google blue, so a letter that is **not** an emoji (the
                 // `N`, the `◎`, the `＋−`, the `■` family) goes white on it or it would
                 // vanish into the fill. The emoji ignore this and keep their own colors,
                 // which is exactly why the fill, not the glyph, is the state sign.
-                selected -> if (night) OnSurfaceDark else SurfaceLight
-                night -> OnSurfaceDark
-                else -> OnSurfaceLight
+                selected -> pal.onBlue
+                else -> pal.ink
             },
         )
     }
@@ -451,8 +445,8 @@ internal fun ResultRow(
      *  destination of the ride). With no route, pressing the row adds the stop, as today.
      */
     routeActive: Boolean,
-    photoTile: Dp = 52.dp,
-    actionTile: Dp = 34.dp,
+    photoTile: Dp = KoveSize.PHOTO_WIDE.dp,
+    actionTile: Dp = KoveSize.ACTION.dp,
     onPick: (Prediction) -> Unit,
     onShowDetail: () -> Unit,
     onAddStop: (Prediction) -> Unit,
@@ -465,6 +459,7 @@ internal fun ResultRow(
     // press the row would get with a thumb: add the stop in planning, insert it at the km
     // of the route while guiding (the caller picks). The id is the place id, so the row
     // keeps its ring when the list is re-ordered by a new search.
+    val pal = kovePalNow()
     val rowId = RemoteUiKeys.resRow(p.placeId)
     Row(
         modifier = Modifier
@@ -475,12 +470,12 @@ internal fun ResultRow(
             // own words, the stack went ragged and the taps were not in a place the thumb
             // could learn.
             .fillMaxWidth()
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(14.dp))
-            .remoteUiRing(rowId, 14.dp)
+            .koveCard()
+            .remoteUiRing(rowId, KoveShape.CARD.dp)
             .clickable { onPick(p) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.ROW_V.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
         // The place's own photo (FetchPhoto), in the square Google Maps puts at the
         // left of each result row.
@@ -493,7 +488,7 @@ internal fun ResultRow(
             Box(
                 modifier = Modifier
                     .size(photoTile)
-                    .background(GoogleBlueSoft, RoundedCornerShape(10.dp)),
+                    .background(pal.blueSoft, RoundedCornerShape(KoveShape.PHOTO.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 val photo = card?.photo
@@ -503,10 +498,10 @@ internal fun ResultRow(
                         contentDescription = "Foto de ${p.primary}",
                         modifier = Modifier
                             .size(photoTile)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(KoveShape.PHOTO.dp)),
                     )
                 } else {
-                    Text("📍", fontSize = (photoTile.value * 0.42f).sp)
+                    Text("📍", fontSize = (photoTile.value * KoveSize.GLYPH).sp, color = pal.ink)
                 }
             }
         }
@@ -527,7 +522,7 @@ internal fun ResultRow(
             // and without the category chip). `fill = false` gives the text the **lesser** of
             // its content and the free space: the words get what they need up to the row, and
             // the distance/category chips always keep their slice.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
                 // The title is a **link** (Google blue, underline): it is the door that
                 // expands the place card in the row. A link on a ~200 dp text gives the
                 // gloved thumb a zone bigger than any 34 dp tile, and the `★` tile went
@@ -537,40 +532,39 @@ internal fun ResultRow(
                 // `★` used to be; `▲▼` arrive on the title, `●` opens it.
                 Text(
                     p.primary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GoogleBlue,
+                    style = KoveType.cardTitle,
+                    color = pal.blue,
                     textDecoration = TextDecoration.Underline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), p.primary, onShowDetail)
-                        .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 6.dp)
+                        .remoteUiRing(RemoteUiKeys.resCard(p.placeId), KoveShape.PHOTO.dp)
                         .clickable(onClick = onShowDetail),
                 )
                 if (distance.isNotEmpty()) {
-                    Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
+                    Text(distance, style = KoveType.metaBold, color = pal.blue, maxLines = 1)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     p.secondary,
-                    fontSize = 12.sp,
-                    color = if (night) SubtleDark else SubtleLight,
+                    style = KoveType.meta,
+                    color = pal.soft,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (category.isNotEmpty()) {
-                    Text(category, fontSize = 12.sp, color = GoogleBlue)
+                    Text(category, style = KoveType.meta, color = pal.blue, maxLines = 1)
                 }
             }
             if (card != null) {
                 Text(
                     "${card.rating} · ${card.address} · ${card.status}",
-                    fontSize = 11.sp,
-                    color = GoogleBlue,
+                    style = KoveType.caption,
+                    color = pal.blue,
                     maxLines = 2,
                 )
                 // The Places Terms oblige showing the photo attribution, so the credit
@@ -578,8 +572,8 @@ internal fun ResultRow(
                 if (card.photo != null) {
                     Text(
                         "Foto: ${card.photoCredit}",
-                        fontSize = 9.sp,
-                        color = if (night) SubtleDark else SubtleLight,
+                        style = KoveType.credit,
+                        color = pal.soft,
                         maxLines = 1,
                     )
                 }
@@ -601,7 +595,7 @@ internal fun ResultRow(
         // glyph as the id, and two rows of the same list would register `＋` twice, so the ring
         // could not tell the rows apart.
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (routeActive) {
@@ -609,8 +603,8 @@ internal fun ResultRow(
                 // destination. Both re-compute the guided route, so the SDK line, the voice and
                 // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
                 // gives the destination, so the two presses are not read as one.
-                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, GoogleBlue, actionTile, { onAddStop(p) })
-                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, GoogleRed, actionTile, { onSetDestination(p) })
+                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.blue, actionTile, { onAddStop(p) })
+                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, pal.red, actionTile, { onSetDestination(p) })
             }
         }
     }
@@ -636,13 +630,13 @@ internal fun RowActionChip(
     size: Dp,
     onClick: () -> Unit,
 ) {
+    val pal = kovePalNow()
     Box(
         modifier = Modifier
             .remoteUiTarget(id, "$glyph $label", onClick)
             .size(size)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(8.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(8.dp))
-            .remoteUiRing(id, 10.dp)
+            .koveSurface(radius = KoveShape.ACTION, elev = KoveElev.TILE)
+            .remoteUiRing(id, KoveShape.ACTION.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

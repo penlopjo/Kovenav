@@ -37,6 +37,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +68,12 @@ import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.wifi.WifiProbe
 import kotlinx.coroutines.delay
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveType
+import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
  * The phone panel, organised as screens so the rider gets things done with the
@@ -290,7 +297,11 @@ fun PhoneUi(
     // tarjeta de capas: la sección publica su rect visible, y un control cortado por él no entra
     // en el anillo). ▲▼ en el borde de la pantalla desplazan el menú una fila.
     val menuScroll = rememberScrollState()
-    RemoteUiScrollColumn(
+    // The menu is **one** screen of the same app: the sections, the chips and the tiles take the
+    // palette of the map's night flag through this provider, so Ajustes and the map do not drift
+    // into two different palettes on the same phone.
+    CompositionLocalProvider(LocalKoveNight provides night) {
+        RemoteUiScrollColumn(
         RemoteUiKeys.SECTION_MENU,
         "menú del móvil",
         menuScroll,
@@ -300,8 +311,8 @@ fun PhoneUi(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(KoveSpace.PAD.dp),
+        verticalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
         when (screen) {
 
@@ -317,7 +328,7 @@ fun PhoneUi(
                 // The phone has to be inside the bike hotspot for the TFT to reach
                 // it, so the button first gets the rider into `CQKY_…` (Android only
                 // joins with a system dialog) and only mirrors once it is in.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                     // El anillo llega hasta estos dos botones (P4 de `TODO-mando-ui.md`: eran la
                     // raíz del menú sin anillo, y el rider con guantes no podía conectar la moto
                     // desde la raíz). Se registran **sólo cuando están habilitados**, y la label
@@ -350,7 +361,7 @@ fun PhoneUi(
                                 if (canConnect) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_CONNECT, connectLabel, connectAction)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_CONNECT, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_CONNECT, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                     ) {
@@ -367,7 +378,7 @@ fun PhoneUi(
                                 if (running) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_STOP, "Desconectar moto", onStopMirror)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                     ) { Text("Desconectar", maxLines = 1) }
@@ -389,7 +400,7 @@ fun PhoneUi(
                                 "a pulsar y arranca el mirroring."
                         else -> "Conectar usa BLE ${connectMac.uppercase()} · WiFi $connectSsid"
                     },
-                    fontSize = 11.sp,
+                    fontSize = KoveSp.META.sp,
                     fontFamily = FontFamily.Monospace,
                 )
 
@@ -408,7 +419,7 @@ fun PhoneUi(
                 if (navRunning) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
                     ) {
                         // The SDK's own Google Maps arrow (BITMAP step images).
                         tbt.maneuverIcon?.let {
@@ -419,7 +430,7 @@ fun PhoneUi(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = KoveSp.BODY.sp)
                             Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
                         }
                     }
@@ -450,13 +461,13 @@ fun PhoneUi(
                                     fieldFocus.requestFocus()
                                 })
                                 .focusRequester(fieldFocus)
-                                .remoteUiRing(RemoteUiKeys.SEARCH_FIELD, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.SEARCH_FIELD, KoveShape.FIELD.dp),
                         )
                         OutlinedButton(
                             onClick = onVoiceSearch,
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoiceSearch)
-                                .remoteUiRing(RemoteUiKeys.PILL_VOICE, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.PILL_VOICE, KoveShape.FIELD.dp),
                         ) { Text("Voz") }
                     }
 
@@ -479,16 +490,16 @@ fun PhoneUi(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
                     ) {
                         items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
                             OutlinedButton(
                                 onClick = { query = label },
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(KoveShape.PILL.dp),
                                 modifier = Modifier
                                     .remoteUiTarget(label, label, { query = label })
-                                    .remoteUiRing(label, 22.dp),
-                            ) { Text(label, fontSize = 13.sp) }
+                                    .remoteUiRing(label, KoveShape.PILL.dp),
+                            ) { Text(label, fontSize = KoveSp.BODY.sp) }
                         }
                     }
                     RemoteUiScrollHint(chipsState, night, "chips")
@@ -518,8 +529,8 @@ fun PhoneUi(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 260.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .heightIn(max = KoveScroll.PAGE_WIDE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
                     ) {
                         items(predictions) { p ->
                             val rowKey = RemoteUiKeys.resRow(p.placeId)
@@ -527,7 +538,7 @@ fun PhoneUi(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .remoteUiTarget(rowKey, p.primary, { onAddToRoute(p) })
-                                    .remoteUiRing(rowKey, 14.dp)
+                                    .remoteUiRing(rowKey, KoveShape.CARD.dp)
                                     .clickable { onAddToRoute(p) },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -536,19 +547,19 @@ fun PhoneUi(
                                         Text(
                                             p.primary,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
+                                            fontSize = KoveSp.CARD.sp,
                                             modifier = Modifier.weight(1f),
                                         )
                                         // Google Maps shows how far each result is.
                                         val d = p.distanceLabel()
                                         if (d.isNotEmpty()) {
-                                            Text(d, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(d, fontSize = KoveSp.BODY.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(p.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
+                                        Text(p.secondary, fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
                                         val c = p.categoryLabel()
-                                        if (c.isNotEmpty()) Text(c, fontSize = 12.sp)
+                                        if (c.isNotEmpty()) Text(c, fontSize = KoveSp.BODY.sp)
                                     }
                                 }
                                 OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
@@ -557,7 +568,7 @@ fun PhoneUi(
                     }
                     RemoteUiScrollHint(resultsState, night, "resultados")
                     if (query.isNotBlank() && predictions.isEmpty()) {
-                        Text("Sin coincidencias…", fontSize = 12.sp)
+                        Text("Sin coincidencias…", fontSize = KoveSp.BODY.sp)
                     }
                 }
 
@@ -566,7 +577,7 @@ fun PhoneUi(
                     // destination): sortable with arrows, invertible, and one press
                     // away from following the route.
                     if (route.isEmpty()) {
-                        Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = 12.sp)
+                        Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = KoveSp.BODY.sp)
                     }
                     // The list is **lazy** for the same reason as the results: with the plain
                     // `forEach` inside the screen's scroll, every waypoint was composed, so the
@@ -582,8 +593,8 @@ fun PhoneUi(
                         rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .heightIn(max = KoveScroll.PAGE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         itemsIndexed(route) { i, p ->
                             val upKey = RemoteUiKeys.wayUp(p.placeId)
@@ -596,7 +607,7 @@ fun PhoneUi(
                                 Text(
                                     "${i + 1}. ${p.primary}",
                                     modifier = Modifier.weight(1f),
-                                    fontSize = 13.sp,
+                                    fontSize = KoveSp.BODY.sp,
                                 )
                                 OutlinedButton(
                                     onClick = { onMoveUp(p) },
@@ -604,7 +615,7 @@ fun PhoneUi(
                                     modifier = if (i > 0) {
                                         Modifier
                                             .remoteUiTarget(upKey, "Subir ${p.primary}", { onMoveUp(p) })
-                                            .remoteUiRing(upKey, 8.dp)
+                                            .remoteUiRing(upKey, KoveShape.FIELD.dp)
                                     } else Modifier,
                                 ) { Text("↑") }
                                 OutlinedButton(
@@ -613,20 +624,20 @@ fun PhoneUi(
                                     modifier = if (i < route.lastIndex) {
                                         Modifier
                                             .remoteUiTarget(downKey, "Bajar ${p.primary}", { onMoveDown(p) })
-                                            .remoteUiRing(downKey, 8.dp)
+                                            .remoteUiRing(downKey, KoveShape.FIELD.dp)
                                     } else Modifier,
                                 ) { Text("↓") }
                                 OutlinedButton(
                                     onClick = { onRemoveFromRoute(p) },
                                     modifier = Modifier
                                         .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
-                                        .remoteUiRing(delKey, 8.dp),
+                                        .remoteUiRing(delKey, KoveShape.FIELD.dp),
                                 ) { Text("✕") }
                             }
                         }
                     }
                     RemoteUiScrollHint(wayState, night, "paradas")
-                    Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = 11.sp)
+                    Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = KoveSp.META.sp)
                     // `Seguir ruta` is the same control as the card's, so it is the same key
                     // (`card-start`): the ring the rider reads on the phone is the ring the
                     // panel paints, and the label is the word of this screen.
@@ -648,7 +659,7 @@ fun PhoneUi(
                                 if (canStart) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", startAction)
-                                        .remoteUiRing(RemoteUiKeys.CARD_START, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                     ) { Text("Seguir ruta") }
@@ -662,12 +673,12 @@ fun PhoneUi(
                                 if (canInvert) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_INVERT, "Invertir orden", onInvertRoute)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_INVERT, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_INVERT, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                     ) { Text("Invertir orden (invierte el rumbo de la lista)") }
                     if (navRunning) {
-                        Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = KoveSp.BODY.sp)
                         Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
                     }
                 }
@@ -694,8 +705,8 @@ fun PhoneUi(
                         rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .heightIn(max = KoveScroll.PAGE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         itemsIndexed(route) { i, p ->
                             val delKey = RemoteUiKeys.wayDel(p.placeId)
@@ -708,7 +719,7 @@ fun PhoneUi(
                                     onClick = { onRemoveFromRoute(p) },
                                     modifier = Modifier
                                         .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
-                                        .remoteUiRing(delKey, 8.dp),
+                                        .remoteUiRing(delKey, KoveShape.FIELD.dp),
                                 ) { Text("Quitar") }
                             }
                         }
@@ -722,7 +733,7 @@ fun PhoneUi(
                     // ring, so the ring has to be on what can be pressed.
                     val canNav = route.isNotEmpty()
                     val navAction: () -> Unit = { onStartNav(simulate, speed) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         Button(
                             onClick = navAction,
                             enabled = canNav,
@@ -732,7 +743,7 @@ fun PhoneUi(
                                 if (canNav) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Navegar", navAction)
-                                        .remoteUiRing(RemoteUiKeys.CARD_START, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                         ) {
@@ -746,7 +757,7 @@ fun PhoneUi(
                                 if (navRunning) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.TILE_STOP, "Parar la guía", onStopNav)
-                                        .remoteUiRing(RemoteUiKeys.TILE_STOP, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.TILE_STOP, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                         ) { Text("Parar") }
@@ -754,16 +765,16 @@ fun PhoneUi(
                             onClick = onClearRoute,
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar track", onClearRoute)
-                                .remoteUiRing(RemoteUiKeys.CARD_CLEAR, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.FIELD.dp),
                         ) { Text("Vaciar") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         OutlinedButton(
                             onClick = onShowMap,
                             modifier = Modifier
                                 .weight(1f)
                                 .remoteUiTarget(RemoteUiKeys.MAIN_SHOW_MAP, "Ver mapa en el teléfono", onShowMap)
-                                .remoteUiRing(RemoteUiKeys.MAIN_SHOW_MAP, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_SHOW_MAP, KoveShape.FIELD.dp),
                         ) {
                             Text("Ver mapa en el teléfono", maxLines = 1)
                         }
@@ -772,7 +783,7 @@ fun PhoneUi(
                     // leaves: on one line the last button was measured with the little width
                     // that remained and its letters went down the screen one by one (the same
                     // overflow of the log row). Two rows, each button in its own line.
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         OutlinedButton(
                             onClick = onExportGpx,
                             enabled = canNav,
@@ -782,20 +793,20 @@ fun PhoneUi(
                                     if (canNav) {
                                         Modifier
                                             .remoteUiTarget(RemoteUiKeys.MAIN_EXPORT_GPX, "Exportar GPX", onExportGpx)
-                                            .remoteUiRing(RemoteUiKeys.MAIN_EXPORT_GPX, 8.dp)
+                                            .remoteUiRing(RemoteUiKeys.MAIN_EXPORT_GPX, KoveShape.FIELD.dp)
                                     } else Modifier,
                                 ),
                         ) {
                             Text("Exportar GPX", maxLines = 1)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         OutlinedButton(
                             onClick = onImportRoute,
                             modifier = Modifier
                                 .weight(1f)
                                 .remoteUiTarget(RemoteUiKeys.MAIN_IMPORT_GPX, "Importar GPX/KML", onImportRoute)
-                                .remoteUiRing(RemoteUiKeys.MAIN_IMPORT_GPX, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_IMPORT_GPX, KoveShape.FIELD.dp),
                         ) { Text("Importar GPX/KML", maxLines = 1) }
                     }
                     // A switch is a **toggle**: `●` writes the opposite of the value being
@@ -807,9 +818,9 @@ fun PhoneUi(
                             onCheckedChange = { simulate = it },
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.MAIN_SIMULATE, "Simular", { simulate = !simulate })
-                                .remoteUiRing(RemoteUiKeys.MAIN_SIMULATE, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_SIMULATE, KoveShape.FIELD.dp),
                         )
-                        Text("Simular (prueba sin mover la moto)", fontSize = 13.sp)
+                        Text("Simular (prueba sin mover la moto)", fontSize = KoveSp.BODY.sp)
                     }
                     if (simulate) {
                         // A `Slider` cannot be dragged with the remote, so the ring on it is a
@@ -824,18 +835,18 @@ fun PhoneUi(
                                 .remoteUiTarget(RemoteUiKeys.MAIN_SPEED, "Simular a ${speed.toInt()} km/h", {
                                     speed = if (speed + 10f > 120f) 10f else speed + 10f
                                 })
-                                .remoteUiRing(RemoteUiKeys.MAIN_SPEED, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_SPEED, KoveShape.FIELD.dp),
                         )
                         Text(
                             "Velocidad simulada: ${speed.toInt()} km/h · ● sube 10 km/h y volta a empezar",
-                            fontSize = 12.sp,
+                            fontSize = KoveSp.BODY.sp,
                         )
                     }
                     OutlinedButton(
                         onClick = onAcceptTerms,
                         modifier = Modifier
                             .remoteUiTarget(RemoteUiKeys.MAIN_ACCEPT_TERMS, "Aceptar términos del SDK", onAcceptTerms)
-                            .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, 8.dp),
+                            .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, KoveShape.FIELD.dp),
                     ) { Text("Aceptar términos Navigation SDK") }
                 }
 
@@ -843,7 +854,7 @@ fun PhoneUi(
                     Text(navStatus, fontWeight = FontWeight.Bold)
                     Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
                     if (stepsKeys.isNotEmpty()) {
-                        Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = 11.sp)
+                        Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = KoveSp.META.sp)
                     }
                 }
             }
@@ -858,10 +869,10 @@ fun PhoneUi(
                         "WiFi: ${if (wifiOn) "encendido" else "apagado"} · " +
                             "red ${joined?.ssid ?: "ninguna"}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = KoveSp.CARD.sp,
                     )
-                    Text(wifiStatus, fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(wifiStatus, fontSize = KoveSp.BODY.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         // Botones registrados **sólo cuando están habilitados** (la misma regla
                         // de Tracks): un anillo sobre un botón disabled es un press que no
                         // responde, y el rider lee el anillo.
@@ -872,7 +883,7 @@ fun PhoneUi(
                                 if (!wifiScanning) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_WIFI_SCAN, "Localizar WiFi", onLocateWifi)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SCAN, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SCAN, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                         ) {
@@ -882,7 +893,7 @@ fun PhoneUi(
                             onClick = onOpenWifiSettings,
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.MAIN_WIFI_SETTINGS, "Ajustes WiFi", onOpenWifiSettings)
-                                .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SETTINGS, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_WIFI_SETTINGS, KoveShape.FIELD.dp),
                         ) {
                             Text("Ajustes WiFi", maxLines = 1)
                         }
@@ -891,7 +902,7 @@ fun PhoneUi(
                         Text(
                             "Ninguna red: Android ya no deja escanear desde la app. Únete al " +
                                 "hotspot de la moto en Ajustes WiFi; la app lo detecta sola.",
-                            fontSize = 12.sp,
+                            fontSize = KoveSp.BODY.sp,
                         )
                     }
                     // La lista de redes es **lazy** (`SECTION_WIFI`): con `forEach` dentro del
@@ -906,8 +917,8 @@ fun PhoneUi(
                         rowsOf = { RemoteUiKeys.rowsOfWifi(wifiNetworks) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .heightIn(max = KoveScroll.PAGE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         itemsIndexed(wifiNetworks) { _, n ->
                             WifiRow(n, onUseNetwork, onJoinNetwork)
@@ -921,9 +932,9 @@ fun PhoneUi(
                         onClick = onScanBle,
                         modifier = Modifier
                             .remoteUiTarget(RemoteUiKeys.MAIN_BLE_SCAN, "Detectar moto BLE", onScanBle)
-                            .remoteUiRing(RemoteUiKeys.MAIN_BLE_SCAN, 8.dp),
+                            .remoteUiRing(RemoteUiKeys.MAIN_BLE_SCAN, KoveShape.FIELD.dp),
                     ) { Text("Detectar moto BLE", maxLines = 1) }
-                    Text(bleStatus, fontSize = 12.sp)
+                    Text(bleStatus, fontSize = KoveSp.BODY.sp)
                     val bleState = rememberLazyListState()
                     RemoteUiLazyColumn(
                         RemoteUiKeys.SECTION_BLE,
@@ -932,8 +943,8 @@ fun PhoneUi(
                         rowsOf = { RemoteUiKeys.rowsOfBle(bleDevices) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .heightIn(max = KoveScroll.PAGE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         itemsIndexed(bleDevices) { _, d ->
                             val key = RemoteUiKeys.bleUse(d.mac)
@@ -945,15 +956,15 @@ fun PhoneUi(
                                     Text(
                                         (if (d.isKove) "★ " else "") + d.name,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
+                                        fontSize = KoveSp.CARD.sp,
                                     )
-                                    Text(d.mac, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                    Text(d.mac, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
                                 }
                                 OutlinedButton(
                                     onClick = { mac = d.mac; onUseBondedMac(d.mac) },
                                     modifier = Modifier
                                         .remoteUiTarget(key, "Usar ${d.name}", { mac = d.mac; onUseBondedMac(d.mac) })
-                                        .remoteUiRing(key, 8.dp),
+                                        .remoteUiRing(key, KoveShape.FIELD.dp),
                                 ) {
                                     Text("Usar")
                                 }
@@ -979,7 +990,7 @@ fun PhoneUi(
                                 macFocus.requestFocus()
                             })
                             .focusRequester(macFocus)
-                            .remoteUiRing(RemoteUiKeys.MAIN_MAC_FIELD, 8.dp),
+                            .remoteUiRing(RemoteUiKeys.MAIN_MAC_FIELD, KoveShape.FIELD.dp),
                     )
                     TextField(
                         value = ssid,
@@ -991,18 +1002,18 @@ fun PhoneUi(
                                 ssidFocus.requestFocus()
                             })
                             .focusRequester(ssidFocus)
-                            .remoteUiRing(RemoteUiKeys.MAIN_SSID_FIELD, 8.dp),
+                            .remoteUiRing(RemoteUiKeys.MAIN_SSID_FIELD, KoveShape.FIELD.dp),
                     )
                     Text(
                         "El SSID y el MAC se rellenan solos cuando la app ve el hotspot " +
                             "CQKY_… y la moto registrada por Bluetooth.",
-                        fontSize = 12.sp,
+                        fontSize = KoveSp.BODY.sp,
                     )
                 }
 
                 Section("Mirroring en la TFT") {
                     val startMirrorAction: () -> Unit = { onStartMirror(mac, ssid) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         Button(
                             onClick = startMirrorAction,
                             enabled = !running,
@@ -1014,7 +1025,7 @@ fun PhoneUi(
                                 if (!running) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_START, "Iniciar mirroring", startMirrorAction)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_START, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_START, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                         ) {
@@ -1027,13 +1038,13 @@ fun PhoneUi(
                                 if (running) {
                                     Modifier
                                         .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_STOP, "Parar mirroring", onStopMirror)
-                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, 8.dp)
+                                        .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_STOP, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
                         ) { Text("Parar") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Modo noche en la TFT", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Modo noche en la TFT", fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
                         // El mismo control que el `🌙` del panel de capas (la bandera de noche),
                         // así que la misma clave.
                         Switch(
@@ -1041,13 +1052,13 @@ fun PhoneUi(
                             onCheckedChange = { onToggleNight() },
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.LAYERS_NIGHT, "Noche en la TFT", { onToggleNight() })
-                                .remoteUiRing(RemoteUiKeys.LAYERS_NIGHT, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.LAYERS_NIGHT, KoveShape.FIELD.dp),
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Arrancar mirroring solo al unirse al hotspot de la moto",
-                            fontSize = 12.sp,
+                            fontSize = KoveSp.BODY.sp,
                             modifier = Modifier.weight(1f),
                         )
                         Switch(
@@ -1055,19 +1066,19 @@ fun PhoneUi(
                             onCheckedChange = { onToggleAuto() },
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.MAIN_AUTO_MIRROR, "Mirroring solo al unirse", { onToggleAuto() })
-                                .remoteUiRing(RemoteUiKeys.MAIN_AUTO_MIRROR, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_AUTO_MIRROR, KoveShape.FIELD.dp),
                         )
                     }
                     Text(
                         "El teléfono no se apaga por completo: su pantalla sí puede " +
                             "apagarse (el servicio mantiene el CPU despierto). El audio de " +
                             "las indicaciones sale por el Bluetooth de la moto.",
-                        fontSize = 12.sp,
+                        fontSize = KoveSp.BODY.sp,
                     )
                     Text(
                         "La telemetría de la moto, la música, las llamadas y el estado del " +
                             "enlace se leen en Ajustes.",
-                        fontSize = 12.sp,
+                        fontSize = KoveSp.BODY.sp,
                     )
                 }
             }
@@ -1092,20 +1103,20 @@ fun PhoneUi(
                             "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
                                 "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
                                 "autonomía ${bike.endurance} · firmware ${bike.version}",
-                            fontSize = 11.sp,
+                            fontSize = KoveSp.META.sp,
                             fontFamily = FontFamily.Monospace,
                         )
                     } else {
-                        Text("Sin datos: el BLE de control no está conectado.", fontSize = 12.sp)
+                        Text("Sin datos: el BLE de control no está conectado.", fontSize = KoveSp.BODY.sp)
                     }
-                    if (media.isNotEmpty()) Text("Suena: $media", fontSize = 11.sp)
+                    if (media.isNotEmpty()) Text("Suena: $media", fontSize = KoveSp.META.sp)
                     if (call.isNotEmpty()) {
-                        Text("Llamada entrante: $call", fontSize = 11.sp, color = Color.Red)
+                        Text("Llamada entrante: $call", fontSize = KoveSp.META.sp, color = Color.Red)
                     }
                     if (handlebar.isNotEmpty()) {
                         Text(
                             "Manillar: $handlebar",
-                            fontSize = 11.sp,
+                            fontSize = KoveSp.META.sp,
                             fontFamily = FontFamily.Monospace,
                         )
                     }
@@ -1125,12 +1136,12 @@ fun PhoneUi(
                     // day is the polite form), so `Actualizar censo` is for wanting today's
                     // answer now. It runs in background and the line above the button changes
                     // when the download lands, so a press is not a wait.
-                    Text(census, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    Text(census, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
                     Button(
                         onUpdateCensus,
                         modifier = Modifier
                             .remoteUiTarget(RemoteUiKeys.MAIN_CENSUS, "Actualizar censo", onUpdateCensus)
-                            .remoteUiRing(RemoteUiKeys.MAIN_CENSUS, 8.dp),
+                            .remoteUiRing(RemoteUiKeys.MAIN_CENSUS, KoveShape.FIELD.dp),
                     ) { Text("Actualizar censo", maxLines = 1) }
                 }
 
@@ -1156,8 +1167,8 @@ fun PhoneUi(
                         "tipo de ruta",
                         typeState,
                         rowsOf = { RemoteUiKeys.rowsOfRouteTypes() },
-                        modifier = Modifier.heightIn(max = 150.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.heightIn(max = KoveScroll.WAYPOINTS.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         items(RouteType.values()) { t ->
                             val key = RemoteUiKeys.settingsRouteType(t)
@@ -1165,13 +1176,13 @@ fun PhoneUi(
                                 modifier = Modifier
                                     .remoteUiTarget(key, t.label, { onRouteType(t) })
                                     .fillMaxWidth()
-                                    .remoteUiRing(key, 10.dp)
+                                    .remoteUiRing(key, KoveShape.ACTION.dp)
                                     .clickable { onRouteType(t) },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     t.label,
-                                    fontSize = 13.sp,
+                                    fontSize = KoveSp.BODY.sp,
                                     fontWeight = if (t == routeType) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     modifier = Modifier.weight(1f),
@@ -1179,7 +1190,7 @@ fun PhoneUi(
                                 // `✓` es la opción que la forma tiene puesta; tocar otra la mueve, y
                                 // la exclusión vive en el Flow, no en la fila (la TFT y el mapa leen
                                 // la misma clave).
-                                Text(if (t == routeType) "✓" else "", fontSize = 12.sp)
+                                Text(if (t == routeType) "✓" else "", fontSize = KoveSp.BODY.sp)
                             }
                         }
                     }
@@ -1191,21 +1202,21 @@ fun PhoneUi(
                         modifier = Modifier
                             .remoteUiTarget(altKey, "Alternativas (líneas grises)", { onShowAlt(!showAltRoutes) })
                             .fillMaxWidth()
-                            .remoteUiRing(altKey, 10.dp)
+                            .remoteUiRing(altKey, KoveShape.ACTION.dp)
                             .clickable { onShowAlt(!showAltRoutes) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             "Alternativas (pintar líneas grises)",
-                            fontSize = 13.sp,
+                            fontSize = KoveSp.BODY.sp,
                             maxLines = 1,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(if (showAltRoutes) "✓" else "", fontSize = 12.sp)
+                        Text(if (showAltRoutes) "✓" else "", fontSize = KoveSp.BODY.sp)
                     }
                     Text(
                         "tocar una opción la pone, y la ruta se calcula con ella",
-                        fontSize = 10.sp,
+                        fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )
                 }
@@ -1267,13 +1278,13 @@ fun PhoneUi(
                     // last button was measured with 0 px and wrapped one word per line
                     // (a tall vertical column). Two rows with `weight(1f)`: each button
                     // gets half the free width, so the words stay on one line.
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         Button(
                             onShareLog,
                             modifier = Modifier
                                 .weight(1f)
                                 .remoteUiTarget(RemoteUiKeys.MAIN_SHARE_LOG, "Compartir log", onShareLog)
-                                .remoteUiRing(RemoteUiKeys.MAIN_SHARE_LOG, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_SHARE_LOG, KoveShape.FIELD.dp),
                         ) {
                             Text("Compartir log", maxLines = 1)
                         }
@@ -1286,18 +1297,18 @@ fun PhoneUi(
                                     if (showAll) "Ver menos" else "Ver todo",
                                     { showAll = !showAll },
                                 )
-                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_EXPAND, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_EXPAND, KoveShape.FIELD.dp),
                         ) {
                             Text(if (showAll) "Ver menos" else "Ver todo", maxLines = 1)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                         OutlinedButton(
                             onClearLog,
                             modifier = Modifier
                                 .weight(1f)
                                 .remoteUiTarget(RemoteUiKeys.MAIN_LOG_CLEAR, "Vaciar pantalla", onClearLog)
-                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_CLEAR, 8.dp),
+                                .remoteUiRing(RemoteUiKeys.MAIN_LOG_CLEAR, KoveShape.FIELD.dp),
                         ) {
                             Text("Vaciar pantalla", maxLines = 1)
                         }
@@ -1305,15 +1316,15 @@ fun PhoneUi(
                     Text(
                         "Fichero en el teléfono: ${KoveLog.filePath()}\n" +
                             "(rota a kovenav-fecha.log al llegar a 2 MB, se guardan 12 sesiones)",
-                        fontSize = 11.sp,
+                        fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )
                     val shown = (if (showAll) log.takeLast(200) else log.takeLast(24)).reversed()
                     Text(
                         "${log.size} líneas en memoria · de más nueva a más vieja (${shown.size} visibles)",
-                        fontSize = 11.sp,
+                        fontSize = KoveSp.META.sp,
                     )
-                    shown.forEach { Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
+                    shown.forEach { Text(it, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace) }
                 }
 
                 Section("Atribuciones") {
@@ -1323,11 +1334,12 @@ fun PhoneUi(
                             "(ver NOTICE.txt del SDK). El protocolo de la pantalla Kove se " +
                             "implementó a partir del proyecto open source KoveMirror " +
                             "(github.com/nakturk/kovemirror).",
-                        fontSize = 11.sp,
+                        fontSize = KoveSp.META.sp,
                     )
                 }
             }
         }
+    }
     }
 }
 
@@ -1344,7 +1356,7 @@ private fun TopBar(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
         // The back arrow is a control of the ring, not just a touch target: with the phone in
         // the pocket, the ring has to be able to walk out of a sub-screen (`P4` in
@@ -1355,7 +1367,7 @@ private fun TopBar(title: String, onBack: () -> Unit) {
             onClick = onBack,
             modifier = Modifier
                 .remoteUiTarget(RemoteUiKeys.MAIN_BACK, "Volver al menú", onBack)
-                .remoteUiRing(RemoteUiKeys.MAIN_BACK, 8.dp),
+                .remoteUiRing(RemoteUiKeys.MAIN_BACK, KoveShape.FIELD.dp),
         ) { Text("← Main") }
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
@@ -1369,58 +1381,25 @@ private fun Tile(title: String, sub: String, onClick: () -> Unit) {
         modifier = Modifier
             .remoteUiTarget(title, title, onClick)
             .fillMaxWidth()
-            .remoteUiRing(title, 10.dp),
+            .remoteUiRing(title, KoveShape.ACTION.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(sub, fontSize = 12.sp)
+        Column(modifier = Modifier.padding(KoveSpace.PAD.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = KoveSp.SECTION.sp)
+            Text(sub, fontSize = KoveSp.BODY.sp)
         }
-    }
-}
-
-/**
- * One permission row: the state word and its grant door. The row carries the ring, keyed on
- * the short id (not on the label, which changes with `✓` / `— falta`), so the ring stays on the
- * permission after it is granted, and `●` opens the door of the permission (Ajustes, el launcher
- * de overlays, el recognizador: puertas de Activity, que sólo el teléfono puede abrir).
- */
-@Composable
-private fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) {
-    val key = RemoteUiKeys.perm(id)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (ok) "✓ $label" else "$label — falta",
-            fontSize = 12.sp,
-            modifier = Modifier.weight(1f),
-            color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        )
-        OutlinedButton(
-            onClick = action,
-            modifier = Modifier
-                .remoteUiTarget(key, (if (ok) "Revisar " else "Conceder ") + label, action)
-                .remoteUiRing(key, 8.dp),
-        ) { Text(if (ok) "Revisar" else "Conceder", maxLines = 1) }
     }
 }
 
 /**
  * One card section, the same shape in every screen: title on top, rows inside. The
  * Ajustes panel, the track lists, the WiFi rows and the permissions all use it, so the
- * rider reads the same layout everywhere.
+ * rider reads the same layout everywhere. The card is the shared card surface (the same
+ * radius, lift and hairline as the cards of the map), so the menu and the map are one family.
  */
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            content()
-        }
+    KoveSectionCard(title, modifier = Modifier.fillMaxWidth()) {
+        content()
     }
 }
 
@@ -1433,7 +1412,7 @@ private fun WifiRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = KoveSpace.XS.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1441,8 +1420,7 @@ private fun WifiRow(
                 (if (n.bikeHotspot) "★ " else "") + n.ssid +
                     (if (n.bikeHotspot) "  (moto)" else "") +
                     (if (n.connected) "  · conectado" else ""),
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                style = KoveType.cardTitle,
             )
             val detail = buildString {
                 append(n.security)
@@ -1450,7 +1428,7 @@ private fun WifiRow(
                 if (n.rssi != 0) append(" · ${n.rssi} dBm (${n.signal})")
                 if (n.connected) append(" · IP ${n.phoneIp} · gw ${n.gateway}")
             }
-            Text(detail, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Text(detail, style = KoveType.mono, color = kovePalNow().soft)
         }
         if (n.connected) {
             val key = RemoteUiKeys.wifiUsar(n.ssid)
@@ -1458,7 +1436,7 @@ private fun WifiRow(
                 onClick = { onUseNetwork(n.ssid) },
                 modifier = Modifier
                     .remoteUiTarget(key, "Usar ${n.ssid}", { onUseNetwork(n.ssid) })
-                    .remoteUiRing(key, 8.dp),
+                    .remoteUiRing(key, KoveShape.FIELD.dp),
             ) { Text("Usar") }
         } else {
             val key = RemoteUiKeys.wifiJoin(n.ssid)
@@ -1466,7 +1444,7 @@ private fun WifiRow(
                 onClick = { onJoinNetwork(n.ssid) },
                 modifier = Modifier
                     .remoteUiTarget(key, "Unirse a ${n.ssid}", { onJoinNetwork(n.ssid) })
-                    .remoteUiRing(key, 8.dp),
+                    .remoteUiRing(key, KoveShape.FIELD.dp),
             ) { Text("Unirse") }
         }
     }
@@ -1490,14 +1468,14 @@ private fun StatusCard(
     // Ajustes opens with this card, so the panel and the settings read the same.
     Section("Enlace con la moto · TFT y TCP") {
         // The five link chips must never share one line: a plain Row gives each
-        // chip the width that is left, and the last one («Mirror») was squeezed to
+        // chip the width that is left, and the last one «Mirror» was squeezed to
         // five dp, so its letters went down the screen one by one. FlowRow puts
         // three on the first line and the rest below, each chip with the width it
         // needs, and `maxLines = 1` makes any overflow an ellipsis, not a column.
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
             maxItemsInEachRow = 3,
         ) {
             Chip("BLE", ble)
@@ -1507,15 +1485,13 @@ private fun StatusCard(
             Chip("Mirror", mirroring)
             Chip("Servicio", running)
         }
-        Spacer(Modifier.height(6.dp))
         Text(
             "IP ${ip} · gateway ${gateway} · ${bytes / 1024} KB · frames ${frames}",
-            fontSize = 12.sp,
+            style = KoveType.body,
         )
         Text(
             "Ventana TFT: display $tftDisplay · $tftWindow",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = KoveType.bodyBold,
         )
         // Field diagnosis: the rider reads the missing step in words, no PC needed.
         if (running && !video) {
@@ -1523,34 +1499,56 @@ private fun StatusCard(
                 "La moto no abre el puerto de vídeo (15456): el teléfono tiene que estar " +
                     "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
                     "recibir la orden de mirroring.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.error,
+                style = KoveType.meta,
+                color = kovePalNow().red,
             )
         }
         if (running && tftWindow == "sin ventana") {
             Text(
                 "No hay ventana del mapa en el display de la TFT: revisa el permiso " +
                     "«mostrar encima de otras apps».",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.error,
+                style = KoveType.meta,
+                color = kovePalNow().red,
             )
         }
     }
 }
 
+/**
+ * One permission row: the state word and its grant door. The row carries the ring, keyed on
+ * the short id (not on the label, which changes with `✓` / `— falta`), so the ring stays on the
+ * permission after it is granted, and `●` opens the door of the permission (Ajustes, el launcher
+ * de overlays, el recognizador: puertas de Activity, que sólo el teléfono puede abrir).
+ */
 @Composable
-private fun Chip(label: String, on: Boolean) {
-    Box(
-        modifier = Modifier
-            .padding(2.dp)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+private fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) {
+    val key = RemoteUiKeys.perm(id)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "$label ${if (on) "✓" else "—"}",
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            if (ok) "✓ $label" else "$label — falta",
+            style = KoveType.body,
+            modifier = Modifier.weight(1f),
+            color = if (ok) kovePalNow().blue else kovePalNow().red,
         )
+        OutlinedButton(
+            onClick = action,
+            modifier = Modifier
+                .remoteUiTarget(key, (if (ok) "Revisar " else "Conceder ") + label, action)
+                .remoteUiRing(key, KoveShape.FIELD.dp),
+        ) { Text(if (ok) "Revisar" else "Conceder", maxLines = 1) }
     }
+}
+
+/**
+ * The link chips of the status card: the state is the colour of the chip and its outline, so
+ * `BLE ✓` is the blue chip of a live link and `Vídeo —` is the red chip of a link that is not
+ * there. The chip is the shared stadium of the app (see [KoveStatusChip]), so the menu and the
+ * map read the same sign.
+ */
+@Composable
+private fun Chip(label: String, on: Boolean) {
+    KoveStatusChip(label, on)
 }

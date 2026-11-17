@@ -41,14 +41,17 @@ import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
 import es.penlopjo.kovenav.ui.theme.GoogleGreen
 import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
 import es.penlopjo.kovenav.ui.theme.PillDark
 import es.penlopjo.kovenav.ui.theme.PillLight
 import es.penlopjo.kovenav.ui.theme.SubtleDark
 import es.penlopjo.kovenav.ui.theme.SubtleLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * The phone planning UI, drawn on the Kove panel window with **plain Android views**.
@@ -173,14 +176,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         typeface = Typeface.create(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
         setTextColor(if (selected) p.blue else if (night) p.ink else ChipGrayDark.toArgb())
-        setPadding(skin.dp(12), skin.dp(8), skin.dp(12), skin.dp(8))
-        background = skin.rounded(radiusDp, if (selected) p.blueSoft else p.fill, 1f, p.border)
+        setPadding(skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()))
+        background = skin.rounded(radiusDp, if (selected) p.blueSoft else p.fill, KoveStroke.HAIR, p.border)
         if (action != null) ring.ringSpec(key, label, this, action)
     }
 
     /** The width the tile column takes at the right edge, so the cards of the planning column
      *  do not slide under it (the phone keeps its tile column outside the planning column). */
-    internal val tilesW = skin.dp(44) + skin.dp(8)
+    internal val tilesW = skin.dpf(KoveSize.TILE).toInt() + skin.dp(KoveSpace.SM.toInt())
 
     /** The presses the ring runs on the panel: the state writes of [TftUiOps], in the same
      *  keys the phone writes, so the phone shows the same chip ticked when it wakes. */
@@ -188,7 +191,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     internal val planColumn = LinearLayout(context).apply {
         orientation = skin.VERTICAL
-        setPadding(skin.dp(12), 0, skin.dp(12) + tilesW, 0)
+        setPadding(skin.dp(KoveSpace.PAD.toInt()), 0, skin.dp(KoveSpace.PAD.toInt()) + tilesW, 0)
     }
     internal val planClip = skin.Clip()
     internal val chipsBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
@@ -208,18 +211,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val radarBox = vBox()
 
     // The pill: `🔍` + the text the rider is typing + `✕` (when there is text) + `🎤`.
-    private val pill = skin.Card(26f, 1f, 0)
+    private val pill = skin.Card(KoveShape.PILL, KoveStroke.HAIR, 0.toInt())
     private val pillRow = LinearLayout(context).apply {
         orientation = skin.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(skin.dp(14), 0, skin.dp(14), 0)
+        setPadding(skin.dpf(KoveSpace.MD).toInt(), 0, skin.dpf(KoveSpace.MD).toInt(), 0)
     }
-    private val pillLens = skin.tv("🔍", 16f, 0)
-    private val pillText = skin.tv("", 15f, 0)
-    private val pillClear = skin.tv("✕", 16f, 0)
-    private val pillMic = skin.tv("🎤", 16f, 0)
+    private val pillLens = skin.tv("🔍", KoveSp.SECTION, 0)
+    private val pillText = skin.tv("", KoveSp.CARD, 0)
+    private val pillClear = skin.tv("✕", KoveSp.SECTION, 0)
+    private val pillMic = skin.tv("🎤", KoveSp.SECTION, 0)
 
-    internal val routeCard = skin.Card(18f, 1f, 12)
+    internal val routeCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.PAD.toInt())
 
     // --------------------------------------------------- the top-left radar card
     // The Google Maps speed-camera slot: the red-outlined card with the limit circle, and
@@ -227,23 +230,23 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // guiding, so these two are what the rider reads during the ride.
 
     internal val radarStack = LinearLayout(context).apply { orientation = skin.VERTICAL }
-    internal val radarCard = skin.Card(16f, 1.5f, 10, horizontal = true)
-    internal val radarCircle = skin.tv("", 15f, 0xFFFFFFFF.toInt(), bold = true)
-    internal val radarTitle = skin.tv("", 15f, 0, bold = true)
-    internal val radarLabel = skin.tv("", 11f, 0, lines = 2)
-    internal val radarMode = skin.tv("", 10f, 0)
+    internal val radarCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10, horizontal = true)
+    internal val radarCircle = skin.tv("", KoveSp.CARD, 0xFFFFFFFF.toInt(), bold = true)
+    internal val radarTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
+    internal val radarLabel = skin.tv("", KoveSp.META, 0, lines = 2)
+    internal val radarMode = skin.tv("", KoveSp.META, 0)
 
-    internal val barCard = skin.Card(16f, 1.5f, 10)
-    internal val barTitle = skin.tv("", 15f, 0, bold = true)
+    internal val barCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.GAP.toInt())
+    internal val barTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
     internal val barView = skin.BarView()
-    internal val barCounts = skin.tv("", 11f, 0)
+    internal val barCounts = skin.tv("", KoveSp.META, 0)
 
     // ----------------------------------------------------- the layers panel (bottom)
-    internal val layersCard = skin.Card(18f, 1f, 10)
+    internal val layersCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())
     // The routes panel of the phone (`🛣`): the same **slot** as the layers card (one panel open at
     // a time, see [KoveState]), so it hangs in the same bottom-end anchor and only one of the two
     // is visible at a time. It owns `Calcular`, `Alternativas` and the rows of the routes.
-    internal val routesCard = skin.Card(18f, 1f, 10)
+    internal val routesCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())
 
     // ------------------------------------------------------- the tile column of the ring
     //
@@ -279,7 +282,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 else -> false
             }
             v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
-            v.background = skin.rounded(12f, p.fill, 1f, p.border)
+            v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
             v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
         }
     }
@@ -289,37 +292,37 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // says what the overlay is measuring its dp with.
         KoveLog.add(
             "TFT",
-            "densidad del panel ${skin.density} · escala ${skin.scale} (pill 26 dp = ${skin.dp(26)} px, letra de " +
-                "tarjeta 15 sp = ${skin.sp(15f)} px, radar 230 dp = ${skin.dp(230)} px, píldora 52 dp = " +
-                "${skin.dp(52)} px)",
+            "densidad del panel ${skin.density} · escala ${skin.scale} (pill ${KoveSize.PILL_H} dp = ${skin.dpf(KoveSize.PILL_H).toInt()} px, letra de " +
+                "tarjeta 15 sp = ${skin.sp(KoveSp.CARD)} px, radar ${KoveSize.GUIDE_CARD_W} dp = ${skin.dpf(KoveSize.GUIDE_CARD_W).toInt()} px, píldora ${KoveSize.PHOTO_WIDE} dp = " +
+                "${skin.dpf(KoveSize.PHOTO_WIDE).toInt()} px)",
         )
         pillRow.addView(pillLens, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pillRow.addView(pillText, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val clearLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        clearLp.marginStart = skin.dp(4)
-        clearLp.marginEnd = skin.dp(4)
+        clearLp.marginStart = skin.dp(KoveSpace.XS.toInt())
+        clearLp.marginEnd = skin.dp(KoveSpace.XS.toInt())
         pillRow.addView(pillClear, clearLp)
         pillRow.addView(pillMic, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pill.addView(pillRow, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        val circleLp = skin.lin(skin.dp(42), skin.dp(42))
+        val circleLp = skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), skin.dpf(KoveSize.CONTROL_CIRCLE).toInt())
         circleLp.gravity = Gravity.CENTER
         radarCircle.gravity = Gravity.CENTER
-        circleLp.marginEnd = skin.dp(10)
+        circleLp.marginEnd = skin.dp(KoveSpace.GAP.toInt())
         radarCard.addView(radarCircle, circleLp)
         val radarCol = LinearLayout(context).apply { orientation = skin.VERTICAL }
         radarCol.addView(radarTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        radarCol.addView(radarLabel, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(2) })
-        radarCol.addView(radarMode, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(2) })
+        radarCol.addView(radarLabel, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dpf(KoveSpace.XS).toInt() })
+        radarCol.addView(radarMode, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dpf(KoveSpace.XS).toInt() })
         radarCard.addView(radarCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         barCard.addView(barTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        barCard.addView(barView, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dp(26)).apply { topMargin = skin.dp(6) })
-        barCard.addView(barCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
-        radarStack.addView(barCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
+        barCard.addView(barView, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.BAR_ROW).toInt()).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
+        barCard.addView(barCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
+        radarStack.addView(barCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
 
-        planColumn.addView(pill, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dp(52)))
+        planColumn.addView(pill, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.PILL_H).toInt()))
         planColumn.addView(chipsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         planColumn.addView(resultsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // The route card hangs at the bottom of the free space, exactly like the phone's
@@ -330,23 +333,23 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
         addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = topStrip })
         planClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        addView(radarStack, skin.fl(skin.dp(230), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = topStrip + skin.dp(12)
-            marginStart = skin.dp(12)
+        addView(radarStack, skin.fl(skin.dpf(KoveSize.GUIDE_CARD_W).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = topStrip + skin.dp(KoveSpace.PAD.toInt())
+            marginStart = skin.dp(KoveSpace.PAD.toInt())
         })
         // The layers panel is 300 dp wide on the phone; on the panel the 12 dp margins eat
         // into that, so the card is measured with the width the strip leaves (552 px), and
         // its chip rows wrap inside it.
-        addView(layersCard, skin.fl(skin.dp(300) - skin.dp(24), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = skin.dp(12)
-            bottomMargin = bottomStrip + skin.dp(12)
+        addView(layersCard, skin.fl(skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = skin.dp(KoveSpace.PAD.toInt())
+            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
         })
         // The routes card takes the **same** anchor as the layers card: one panel is open at a
         // time (the one-slot rule of [KoveState]), so the two cards never share the strip, and the
         // rider reads the routes in the same place the layers chips are.
-        addView(routesCard, skin.fl(skin.dp(300) - skin.dp(24), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = skin.dp(12)
-            bottomMargin = bottomStrip + skin.dp(12)
+        addView(routesCard, skin.fl(skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = skin.dp(KoveSpace.PAD.toInt())
+            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
         })
         // The tile column, at the right edge under the top strip: the phone's column, so the
         // ring reaches the camera and the two panels with the phone asleep in the pocket. The
@@ -365,15 +368,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             tile(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_ROUTES, "Panel de rutas") { ops.routes() },
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
-            val lp = skin.lin(skin.dp(44), skin.dp(44))
-            if (tilesBox.childCount > 0) lp.topMargin = skin.dp(8)
+            val lp = skin.lin(skin.dpf(KoveSize.TILE).toInt(), skin.dpf(KoveSize.TILE).toInt())
+            if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.SM.toInt())
             tilesBox.addView(t, lp)
         }
         addView(
             tilesBox,
             skin.fl(tilesW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-                topMargin = topStrip + skin.dp(12)
-                marginEnd = skin.dp(12)
+                topMargin = topStrip + skin.dp(KoveSpace.PAD.toInt())
+                marginEnd = skin.dp(KoveSpace.PAD.toInt())
             },
         )
         // The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row,
@@ -422,7 +425,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The tile column lives at the right edge, so the cards of the planning column and of
         // the layers panel wrap **before** it, not under it.
         val availW =
-            if (width > 0) width - skin.dp(24) - tilesW else resources.displayMetrics.widthPixels - skin.dp(24) - tilesW
+            if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW
 
         val sig = listOf(
             night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,

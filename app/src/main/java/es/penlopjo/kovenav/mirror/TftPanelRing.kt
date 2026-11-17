@@ -37,19 +37,13 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
 import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.KoveSpace
 
 /**
  * The **ring of the remote** on the panel window: the key registration of the chips
@@ -251,11 +245,11 @@ internal class PanelRing(
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = GoogleRed.toArgb()
-        strokeWidth = skin.dpf(2.5f)
+        strokeWidth = skin.dpf(KoveStroke.RING)
     }
     private val ringLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = GoogleRed.toArgb()
-        textSize = skin.sp(10f)
+        textSize = skin.sp(KoveSp.META)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
@@ -291,22 +285,22 @@ internal class PanelRing(
             vis.right.toInt(),
             vis.bottom.toInt(),
         )
-        r.inset(-skin.px(1.5f), -skin.px(1.5f))
+        r.inset(-skin.px(KoveStroke.ACCENT), -skin.px(KoveStroke.ACCENT))
         canvas.drawRoundRect(
             r.left.toFloat(),
             r.top.toFloat(),
             r.right.toFloat(),
             r.bottom.toFloat(),
-            skin.dpf(10f),
-            skin.dpf(10f),
+            skin.dpf(KoveShape.ACTION),
+            skin.dpf(KoveShape.ACTION),
             ringStroke,
         )
         // The word the rider reads, painted above the ring: the ringed control is named on the
         // bike screen too, so `●` says what it is about to press.
         val label = RemoteUiFocus.labelOf(key)
         val w = ringLabel.measureText(label)
-        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(8f)).coerceAtLeast(skin.dpf(12f))
-        val y = (r.top - skin.dpf(4f)).coerceAtLeast(topStrip + skin.dpf(14f))
+        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(KoveSpace.SM)).coerceAtLeast(skin.dpf(KoveSpace.MD))
+        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topStrip + skin.dpf(KoveSpace.MD))
         canvas.drawText(label, x, y, ringLabel)
         // The page of the section the ring is in, painted under the ring: the panel window has
         // **no scroll**, so the rider has to read that the list continues past the rows drawn,
@@ -316,16 +310,16 @@ internal class PanelRing(
         val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
         if (!page.isNullOrEmpty()) {
             val pw = ringLabel.measureText(page)
-            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(12f)).coerceAtMost(root.width - pw - skin.dpf(12f))
-            val py = (r.bottom + skin.dpf(13f)).coerceAtMost(root.height - bottomStrip - skin.dpf(3f))
+            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(KoveSpace.MD)).coerceAtMost(root.width - pw - skin.dpf(KoveShape.TILE))
+            val py = (r.bottom + skin.dpf(KoveSpace.MD)).coerceAtMost(root.height - bottomStrip - skin.dpf(KoveStroke.HAIR))
             canvas.drawText(page, pxx, py, ringLabel)
         }
         // The mode line: the toast the rider can see with the phone in the pocket.
         val owner = RemoteUiFocus.activeOwner.value
         canvas.drawText(
             "modo UI · ● en ${if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil"}",
-            skin.dpf(12f),
-            topStrip + skin.dpf(12f),
+            skin.dpf(KoveShape.TILE),
+            topStrip + skin.dpf(KoveShape.TILE),
             ringLabel,
         )
     }

@@ -36,19 +36,15 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.OnSurfaceDark
-import es.penlopjo.kovenav.ui.theme.OnSurfaceLight
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
+import es.penlopjo.kovenav.ui.theme.KovePalInt
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.kovePalInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * The **skin** of the panel: the density math, the Google palette and the view factories
@@ -87,10 +83,14 @@ internal class PanelSkin(val context: Context) {
     /** A dp length as whole px (the stroke widths need ints). */
     internal fun px(v: Float) = (v * density * scale).toInt()
     internal fun sp(v: Float) = v * density * scale
+    /** The hairline and the accent stroke the panel paints, from the shared table. */
+    internal val hair = KoveStroke.HAIR
+    internal val accent = KoveStroke.ACCENT
     // ---------------------------------------------------------------- palette
-    // The phone palette, read from the Compose theme ([es.penlopjo.kovenav.ui.theme]),
-    // so the two screens cannot drift apart: one source of colour, converted for the view
-    // tree with `toArgb()`.
+    // The palette is the shared table of the app ([KovePalInt]), read with the **app's** night
+    // flag, so the panel cannot drift from the phone: one table, converted for the view tree.
+    // The hairline is the palette `outline` (not the old `Subtle` gray, which is the secondary
+    // ink), so the card border and the secondary text are two different tokens, as on the phone.
 
     internal class Pal(
         val fill: Int,
@@ -101,19 +101,26 @@ internal class PanelSkin(val context: Context) {
         val blueSoft: Int,
         val red: Int,
         val green: Int,
+        val chipInk: Int,
+        val onBlue: Int,
         val white: Int = 0xFFFFFFFF.toInt(),
     )
 
-    internal fun pal(night: Boolean) = Pal(
-        fill = if (night) PillDark.toArgb() else PillLight.toArgb(),
-        border = if (night) SubtleDark.toArgb() else SubtleLight.toArgb(),
-        ink = if (night) OnSurfaceDark.toArgb() else OnSurfaceLight.toArgb(),
-        soft = if (night) SubtleDark.toArgb() else SubtleLight.toArgb(),
-        blue = GoogleBlue.toArgb(),
-        blueSoft = GoogleBlueSoft.toArgb(),
-        red = GoogleRed.toArgb(),
-        green = GoogleGreen.toArgb(),
-    )
+    internal fun pal(night: Boolean): Pal {
+        val p = kovePalInt(night)
+        return Pal(
+            fill = p.fill,
+            border = p.outline,
+            ink = p.ink,
+            soft = p.soft,
+            blue = p.blue,
+            blueSoft = p.blueSoft,
+            red = p.red,
+            green = p.green,
+            chipInk = p.chipInk,
+            onBlue = p.onBlue,
+        )
+    }
 
     // ----------------------------------------------------------- view factories
 
@@ -171,7 +178,7 @@ internal class PanelSkin(val context: Context) {
         var rows = 1
         var used = 0
         for (c in chips) {
-            val w = (c.paint.measureText(c.text.toString()) + dp(24)).toInt()
+            val w = (c.paint.measureText(c.text.toString()) + dpf(KoveSpace.PAD * 2).toInt()).toInt()
             if (used + w > availW) {
                 if (rows >= maxRows) return
                 row = addRow(parent)
@@ -179,9 +186,9 @@ internal class PanelSkin(val context: Context) {
                 used = 0
             }
             val lp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            if (row.childCount > 0) lp.leftMargin = dp(8)
+            if (row.childCount > 0) lp.leftMargin = dp(KoveSpace.SM.toInt())
             row.addView(c, lp)
-            used += w + dp(8)
+            used += w + dp(KoveSpace.SM.toInt())
         }
     }
 
@@ -217,7 +224,7 @@ internal class PanelSkin(val context: Context) {
 
     /** One row card, with the dp paddings the phone row uses. */
     internal fun rowCard(p: Pal, radiusDp: Float, padH: Int, padV: Int, topDp: Int) =
-        Card(radiusDp, 0f, 0, horizontal = true).apply {
+        Card(radiusDp, KoveStroke.NONE, 0, horizontal = true).apply {
             paint(p)
             setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
             layoutParams = lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -261,24 +268,24 @@ internal class PanelSkin(val context: Context) {
             val p = pal ?: return
             val w = width.toFloat()
             val mid = height / 2f
-            val y0 = mid - dpf(2.5f)
-            val y1 = mid + dpf(2.5f)
+            val y0 = mid - dpf(KoveSize.BAR_H / 2)
+            val y1 = mid + dpf(KoveSize.BAR_H / 2)
             val track = Paint().apply { isAntiAlias = true; color = p.soft }
-            canvas.drawRoundRect(0f, y0, w, y1, dpf(3f), dpf(3f), track)
+            canvas.drawRoundRect(0f, y0, w, y1, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
             val kmv = kmNow
             if (kmv != null && totalKm > 0.0) {
                 val x = w * (kmv / totalKm).toFloat().coerceIn(0f, 1f)
                 val fill = Paint().apply { isAntiAlias = true; color = p.blue }
-                canvas.drawRoundRect(0f, y0, x, y1, dpf(3f), dpf(3f), fill)
+                canvas.drawRoundRect(0f, y0, x, y1, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
             }
             if (totalKm <= 0.0) return
             val disc = Paint().apply { isAntiAlias = true; color = p.fill }
             val glyph = Paint().apply {
                 isAntiAlias = true
                 textAlign = Paint.Align.CENTER
-                textSize = sp(10f)
+                textSize = sp(KoveSp.META)
             }
-            val r = dpf(9f)
+            val r = dpf(KoveSize.MARK_R)
             val fm = glyph.fontMetrics
             for (m in marks) {
                 val x = w * (m.km / totalKm).toFloat().coerceIn(0f, 1f)
