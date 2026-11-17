@@ -481,6 +481,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // the layers panel wrap **before** it, not under it.
         val availW =
             if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW
+        // The layers card is `PANEL_W - PANEL_INSET` wide, and its chip rows must wrap **inside** it.
+        // The card pays `GAP` of padding on each side, so the width the chips really have is the
+        // card's inner width. Wrapping them at the panel width (the old `availW`) let the last chips
+        // of a row hang outside the card border: the rider read the layers panel as desajustado.
+        val cardInner =
+            skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.GAP.toInt()) * 2
 
         val sig = listOf(
             // The mirror state itself: flipping `UI en TFT` changes which containers are drawn, so
@@ -522,7 +528,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderResults(p)
             renderRouteCard(p, night, availW)
             renderRadar(p, uiMirrored)
-            renderLayers(p, night, availW)
+            renderLayers(p, night, cardInner)
             renderRoutes(p, night, availW)
             renderTiles(p, night, uiMirrored)
             // The ring rects are the rects measured on **this** layout pass: the chips wrap and

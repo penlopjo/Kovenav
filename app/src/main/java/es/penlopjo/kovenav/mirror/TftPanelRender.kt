@@ -528,7 +528,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
                 chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
             ),
-            availW - skin.dpf(KoveSpace.LG).toInt(),
+            // The chips wrap at the **card's inner width** ([cardInner] of `renderAll`), not at the
+            // width of the panel: the card is the surface the rider reads, and a row that wraps at a
+            // wider number hangs outside its border.
+            availW,
             maxRows = 4,
         )
         // `Ver ruta` frames the route on the **panel** map: the phone card is planning-only, so
