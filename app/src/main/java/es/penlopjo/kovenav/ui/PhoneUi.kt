@@ -73,6 +73,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
@@ -426,7 +427,7 @@ fun PhoneUi(
                             Image(
                                 bitmap = it.asImageBitmap(),
                                 contentDescription = "Maniobra",
-                                modifier = Modifier.size(42.dp),
+                                modifier = Modifier.size(KoveSize.MANEUVER_ICON.dp),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -489,7 +490,7 @@ fun PhoneUi(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
+                            .height(KoveSize.CHIP_ROW.dp),
                         horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
                     ) {
                         items(PlacesSearch.QUICK_CHIPS) { (label, _) ->

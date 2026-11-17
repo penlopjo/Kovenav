@@ -119,6 +119,8 @@ object KoveSize {
     const val BAR_H = 5f
     /** The circle of a map control (the follow-me tile), in dp. */
     const val CONTROL_CIRCLE = 42f
+    /** The maneuver icon of the guided strip, in dp (the SDK square the rider reads). */
+    const val MANEUVER_ICON = 42f
     /** The height of the search pill, min and max (the row the rider types in). */
     const val PILL_MIN = 56f
     const val PILL_MAX = 64f
