@@ -363,6 +363,10 @@ fun PhoneMapScreen(
                 // painted there. It is one inset for the three, not one per row: applied per row
                 // the cards lost **two** rails of width and the text column of every card went
                 // to ~49 dp, which is what folded the words into a vertical strip of letters.
+                // The pill hangs **below** the status bar (the notifications shade): the 60 dp of
+                // margin are the bar plus a little air, the way Google Maps keeps its search box
+                // out of the shade.
+                Spacer(modifier = Modifier.height(60.dp))
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -371,45 +375,63 @@ fun PhoneMapScreen(
                     // The two sizes the result rows get, read from the width this container has
                     // after the rail (see the width rule in `rowSearchTiles`).
                     val (photoTile, actionTile) = rowSearchTiles(maxWidth)
-                    SearchPill(
-                    query = query,
-                    // Typing in the pill is always a free-text query: the active quick chip
-                    // is dropped, so a chip query for `gasolinera` does not silently filter
-                    // what the rider types.
-                    // The pill writes the shared Flow, so the TFT mirror shows what the
-                    // rider is typing as they type it.
-                    onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
-                    onVoice = onVoice,
-                    onClear = {
-                        KoveState.searchQuery.value = ""
-                        KoveState.searchChipQuery.value = ""
-                        KoveRuntime.searchResults.value = emptyList()
-                    },
-                    // `●` on the pill is `📍`: the same switch as the tile, so the ring opens
-                    // the quick chips from the pill row itself.
-                    onOpenChips = { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
-                    night = night,
-                )
-                if (poisOpen) {
-                    ChipsRow(night, chipQuery) { closePois() }
-                }
-                if (results.isNotEmpty() && (searching || poisOpen)) {
-                    ResultsList(
-                        results,
-                        details,
-                        night,
-                        route.isNotEmpty(),
-                        guiding = false,
-                        listH = 260.dp,
-                        photoTile,
-                        actionTile,
-                        // In planning, pressing a row adds the place to the route, as today.
-                        onPick,
-                        { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
-                        onAddStop,
-                        onSetDestination,
-                    )
-                }
+                    // The heights the column gets: the row of chips only when `📍` is open, and the
+                    // list is what remains of the column after the pill row (~64 dp), the route card
+                    // (96 dp, it hangs under the list) and 8 dp of gaps — clamped to 120..260 dp so
+                    // a landscape screen neither loses the words nor pushes the card out of the screen.
+                    val chipsH = if (poisOpen) 44.dp else 0.dp
+                    val listH = (maxHeight - 64.dp - chipsH - 96.dp - 8.dp).coerceIn(120.dp, 260.dp)
+                    // The pill, the chips and the results are children of a **Column**, not of a Box:
+                    // in a Box they would be painted one over the other (which is what put the groups
+                    // of POIs on top of the pill). The Column is the child that fills the
+                    // `BoxWithConstraints`, so the rail and `maxWidth` apply **once**, above the three.
+                    Column {
+                        // The pill row keeps its own 12 dp of margin: the rail of the tiles would
+                        // otherwise cut 64 dp off the pill and its `🎤`.
+                        Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp)) {
+                            SearchPill(
+                                query = query,
+                                // Typing in the pill is always a free-text query: the active quick chip
+                                // is dropped, so a chip query for `gasolinera` does not silently filter
+                                // what the rider types.
+                                // The pill writes the shared Flow, so the TFT mirror shows what the
+                                // rider is typing as they type it.
+                                onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
+                                onVoice = onVoice,
+                                onClear = {
+                                    KoveState.searchQuery.value = ""
+                                    KoveState.searchChipQuery.value = ""
+                                    KoveRuntime.searchResults.value = emptyList()
+                                },
+                                // `●` on the pill is `📍`: the same switch as the tile, so the ring opens
+                                // the quick chips from the pill row itself.
+                                onOpenChips = { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                                night = night,
+                            )
+                        }
+                        if (poisOpen) {
+                            Box(modifier = Modifier.height(chipsH)) {
+                                ChipsRow(night, chipQuery) { closePois() }
+                            }
+                        }
+                        if (results.isNotEmpty() && (searching || poisOpen)) {
+                            ResultsList(
+                                results,
+                                details,
+                                night,
+                                route.isNotEmpty(),
+                                guiding = false,
+                                listH,
+                                photoTile,
+                                actionTile,
+                                // In planning, pressing a row adds the place to the route, as today.
+                                onPick,
+                                { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
+                                onAddStop,
+                                onSetDestination,
+                            )
+                        }
+                    }
                 }
 
                 // ------------------------------------------------ route card (left) + POIs of the way
@@ -549,192 +571,206 @@ fun PhoneMapScreen(
                 // Same two sizes as the planning block, read from the width the guiding block
                 // has after the rail (see the width rule in `rowSearchTiles`).
                 val (photoTile, actionTile) = rowSearchTiles(maxWidth)
-                SearchPill(
-                    query = query,
-                    onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
-                    onVoice = onVoice,
-                    onClear = {
-                        KoveState.searchQuery.value = ""
-                        KoveState.searchChipQuery.value = ""
-                        KoveRuntime.searchResults.value = emptyList()
-                    },
-                    // The guiding block is drawn only when `📍` is open, so `●` on the pill
-                    // is the door that gives the SDK's turn card back (the same `✕` of the
-                    // chips row).
-                    onOpenChips = { closePois() },
-                    night = night,
-                )
-                ChipsRow(night, chipQuery) { closePois() }
-                if (results.isNotEmpty()) {
-                    ResultsList(
-                        results,
-                        details,
+                // The heights the guiding block gets: the row of chips is always drawn here (the
+                // block only exists while `📍` is open), and the list is what remains after the pill
+                // row (~64 dp), 8 dp of gaps and the ~96 dp the SDK keeps at the bottom (the ETA card
+                // and the progress bar) — capped at 200 dp, the cap the note above documents.
+                val chipsH = 44.dp
+                val listH = (maxHeight - 64.dp - chipsH - 8.dp - 96.dp).coerceIn(120.dp, 200.dp)
+                // The pill, the chips and the results are children of a **Column**, not of a Box: a
+                // Box paints them one over the other (which is what put the groups of POIs on top of
+                // the pill). The Column is the child that fills the `BoxWithConstraints`, so the rail
+                // and `maxWidth` apply **once**, above the three.
+                Column {
+                    SearchPill(
+                        query = query,
+                        onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
+                        onVoice = onVoice,
+                        onClear = {
+                            KoveState.searchQuery.value = ""
+                            KoveState.searchChipQuery.value = ""
+                            KoveRuntime.searchResults.value = emptyList()
+                        },
+                        // The guiding block is drawn only when `📍` is open, so `●` on the pill
+                        // is the door that gives the SDK's turn card back (the same `✕` of the
+                        // chips row).
+                        onOpenChips = { closePois() },
+                        night = night,
+                    )
+                    Box(modifier = Modifier.height(chipsH)) {
+                        ChipsRow(night, chipQuery) { closePois() }
+                    }
+                    if (results.isNotEmpty()) {
+                        ResultsList(
+                            results,
+                            details,
+                            night,
+                            route.isNotEmpty(),
+                            guiding = true,
+                            listH,
+                            photoTile,
+                            actionTile,
+                            // Pressing a row while guiding **inserts** the stop in the route (at
+                            // its km), the same press as `＋`: appending a stop at the end of a
+                            // ride the rider is already on is not what a press on a result means
+                            // in the middle of a route.
+                            { p -> if (route.isNotEmpty()) onAddStop(p) else onPick(p) },
+                            { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
+                            onAddStop,
+                            onSetDestination,
+                        )
+                    }
+                }
+            }
+
+            // ------------------------------------------------ the layers panel (top-right)
+            // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
+            // and not as the column's first child. Measured on the bike phone (1080x2400 at
+            // 450 dpi, 853 dp tall): as a child of the bottom-aligned column, opening the
+            // panel grew the column; the column clamps its own height to the screen and
+            // lays its children from the top, so the tiles that come after the panel are
+            // painted **below** the bottom edge — `N` slid from y 1093 to y 1240 and `■` went
+            // out of the screen when `🗺` opened. As a sibling, the panel drops under the
+            // pill like Google Maps' layers card, and the tiles keep their fixed bottom
+            // anchor whatever the panel measures.
+            //
+            // `heightIn` + `verticalScroll`: the panel gets the height the screen leaves
+            // above the button block, and its chips scroll inside it, so the panel can never
+            // push the buttons. The chip rows are `LazyRow` for the same reason the route
+            // card's row is: with the word chips, `Tráfico` `Voz` `Noche` `Radares` needed
+            // 281 dp against the panel's 280 dp inner width, so a plain `Row` squeezed the
+            // last chip into four wrapped lines, the panel measured 369 dp, and that is what
+            // overflowed the column. The switch row is icon tiles now (4 × 44 dp + 8 dp =
+            // 200 dp), the map-type row is words, so `LazyRow` stays for both.
+            //
+            // The bars are budgeted by hand (the insets are not readable in
+            // `BoxWithConstraints`), and so is the 64 dp of the pill: the panel starts
+            // **under** the pill (60 dp of margin under the status bar + 64 dp of the pill = 124 dp),
+            if (layersOpen) {
+                // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
+                // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
+                // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
+                // access inside it (the compile error is exactly this).
+                // The bars are budgeted at their real size on the bike phone (48 dp of status
+                // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
+                // panel bottom landed **on top** of the `N` tile.
+                val btnBlock = 44.dp * 7 + 8.dp * 6 + 120.dp + 96.dp
+                val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
+                val panelH = (maxHeight - btnBlock - 124.dp - 8.dp).coerceAtLeast(96.dp)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 124.dp, start = 12.dp, end = 12.dp),
+                ) {
+                    LayersPanel(
                         night,
-                        route.isNotEmpty(),
-                        guiding = true,
-                        listH = 200.dp,
-                        photoTile,
-                        actionTile,
-                        // Pressing a row while guiding **inserts** the stop in the route (at
-                        // its km), the same press as `＋`: appending a stop at the end of a
-                        // ride the rider is already on is not what a press on a result means
-                        // in the middle of a route.
-                        { p -> if (route.isNotEmpty()) onAddStop(p) else onPick(p) },
-                        { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
-                        onAddStop,
-                        onSetDestination,
+                        mapType,
+                        traffic,
+                        voiceGuidance,
+                        route.size > 1,
+                        radarWatch,
+                        onMapType,
+                        onTraffic,
+                        onVoiceGuidance,
+                        onNight,
+                        onOverview,
+                        onRadarWatch,
+                        mirrorCam,
+                        cameraLine,
+                        onMirrorCam,
+                        tftUi,
+                        onTftUi,
+                        routeVariants,
+                        variantsBusy,
+                        showAlt,
+                        activeKey,
+                        onCalcVariants,
+                        onPickVariant,
+                        { onShowAlt(!showAlt) },
+                        maxW = panelW,
+                        maxH = panelH,
                     )
                 }
             }
-        }
 
-        // ------------------------------------------------ the layers panel (top-right)
-        // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
-        // and not as the column's first child. Measured on the bike phone (1080x2400 at
-        // 450 dpi, 853 dp tall): as a child of the bottom-aligned column, opening the
-        // panel grew the column; the column clamps its own height to the screen and
-        // lays its children from the top, so the tiles that come after the panel are
-        // painted **below** the bottom edge — `N` slid from y 1093 to y 1240 and `■` went
-        // out of the screen when `🗺` opened. As a sibling, the panel drops under the
-        // pill like Google Maps' layers card, and the tiles keep their fixed bottom
-        // anchor whatever the panel measures.
-        //
-        // `heightIn` + `verticalScroll`: the panel gets the height the screen leaves
-        // above the button block, and its chips scroll inside it, so the panel can never
-        // push the buttons. The chip rows are `LazyRow` for the same reason the route
-        // card's row is: with the word chips, `Tráfico` `Voz` `Noche` `Radares` needed
-        // 281 dp against the panel's 280 dp inner width, so a plain `Row` squeezed the
-        // last chip into four wrapped lines, the panel measured 369 dp, and that is what
-        // overflowed the column. The switch row is icon tiles now (4 × 44 dp + 8 dp =
-        // 200 dp), the map-type row is words, so `LazyRow` stays for both.
-        //
-        // The bars are budgeted by hand (the insets are not readable in
-        // `BoxWithConstraints`), and so is the 64 dp of the pill: the panel starts
-        // **under** the pill, so it never covers the search box.
-        if (layersOpen) {
-            // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
-            // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
-            // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
-            // access inside it (the compile error is exactly this).
-            // The bars are budgeted at their real size on the bike phone (48 dp of status
-            // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
-            // panel bottom landed **on top** of the `N` tile.
-            val btnBlock = 44.dp * 7 + 8.dp * 6 + 120.dp + 96.dp
-            val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
-            val panelH = (maxHeight - btnBlock - 64.dp - 8.dp).coerceAtLeast(96.dp)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 64.dp, start = 12.dp, end = 12.dp),
-            ) {
-                LayersPanel(
-                    night,
-                    mapType,
-                    traffic,
-                    voiceGuidance,
-                    route.size > 1,
-                    radarWatch,
-                    onMapType,
-                    onTraffic,
-                    onVoiceGuidance,
-                    onNight,
-                    onOverview,
-                    onRadarWatch,
-                    mirrorCam,
-                    cameraLine,
-                    onMirrorCam,
-                    tftUi,
-                    onTftUi,
-                    routeVariants,
-                    variantsBusy,
-                    showAlt,
-                    activeKey,
-                    onCalcVariants,
-                    onPickVariant,
-                    { onShowAlt(!showAlt) },
-                    maxW = panelW,
-                    maxH = panelH,
-                )
-            }
-        }
-
-        // ------------------------------------------------ the right button column
-        // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
-        // POIs and stop. **Drawn last**, so they paint over the layers panel and the
-        // route card. The bottom padding clears the SDK's **footer** (the ETA card), which
-        // the NavigationView lays out at the bottom: left uncovered, the SDK's card sits on
-        // top of the last button of the column and eats its taps. The SDK's own recenter
-        // button is **off** (`setRecenterButtonEnabled(false)` in [MapPreviewActivity]), so
-        // `◎` in this column is the only recentre on the phone screen.
-        // The inset padding lands **before** the 120 dp: the column is measured from
-        // the edge of the safe area, so the last button clears the system buttons of
-        // the navigation bar, not just the SDK footer.
-        //
-        // The tiles **shrink** when the screen is not tall enough for six 44 dp tiles,
-        // their spacing, the 120 dp and the bars (a landscape phone is 384 dp tall): as
-        // with the panel, fixed tiles overflow the bottom-aligned column and the last
-        // tiles are drawn under the bottom edge, so the tile size is the height the
-        // screen leaves divided by the six tiles, capped at 44 dp. Measured with the size
-        // clamped at 36 dp: 6×36 + 5×8 + 120 + the bars = 400 dp on a 384 dp screen, and
-        // the last two glyphs came out of their tiles, squeezed. The glyph **follows** the
-        // tile, so a small tile keeps its sign inside.
-        //
-        // **Seven** tiles while guiding: `📍` (the door of the guiding search block) is drawn
-        // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
-        // the tiles the column has in each mode, not a fixed six. The `✥` tile went **out** of
-        // the column: the map door with gloves is now the mode cycle `● long` (in modo mapa(paneo)
-        // ▲▼◀▶ walk the camera and `●` adds that centre as a stop — `RemoteControlManager.Mode`
-        // and `MapCentre`), so the column is back to six tiles (seven while guiding), and the
-        // budget counts the tiles the column has in each mode, as the `📍` / `■` rule above does.
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            MapBtn(RemoteUiKeys.TILE_NORTH, night, onClick = onNorth, tile = tile)
-            // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
-            // button is **off** in [MapPreviewActivity], so this tile is the only door, and the
-            // handlebar ENTER runs the same centring through `CameraMirror.phoneCenter`.
-            // In planning the point is the raw GPS fix (see [MapPreviewCamera.recenter]): with
-            // no guidance running, the SDK has no road-snapped feed and the tile used to return
-            // without moving the camera (`centrar sin posición` in the field log).
-            MapBtn(RemoteUiKeys.TILE_CENTER, night, onClick = onCenter, tile = tile)
-            MapBtn(RemoteUiKeys.TILE_ZOOM_IN, night, onClick = onZoomIn, tile = tile)
-            MapBtn(RemoteUiKeys.TILE_ZOOM_OUT, night, onClick = onZoomOut, tile = tile)
-            MapBtn(
-                RemoteUiKeys.TILE_LAYERS,
-                night,
-                layersOpen,
-                { KoveState.toggleLayers("la map screen") },
-                tile = tile,
-            )
-            // `📍` is the switch of **both** POI lists (groups + individual POIs, in the pill
-            // row, the results and the route card): it is one switch for both, and closing
-            // takes the active group and its list with it (`closePois`).
+            // ------------------------------------------------ the right button column
+            // Google Maps' map controls stacked on the **right**: north, zoom, layers, quick
+            // POIs and stop. **Drawn last**, so they paint over the layers panel and the
+            // route card. The bottom padding clears the SDK's **footer** (the ETA card), which
+            // the NavigationView lays out at the bottom: left uncovered, the SDK's card sits on
+            // top of the last button of the column and eats its taps. The SDK's own recenter
+            // button is **off** (`setRecenterButtonEnabled(false)` in [MapPreviewActivity]), so
+            // `◎` in this column is the only recentre on the phone screen.
+            // The inset padding lands **before** the 120 dp: the column is measured from
+            // the edge of the safe area, so the last button clears the system buttons of
+            // the navigation bar, not just the SDK footer.
             //
-            // The tile is drawn **while guiding too**: it is the door of the guiding search
-            // block above, so a stop can be looked up and added mid-ride. The `✕` of the
-            // chips row closes the same state, so the two modes share one switch.
-            MapBtn(
-                RemoteUiKeys.TILE_POIS,
-                night,
-                poisOpen,
-                { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
-                tile = tile,
-                desc = "Chips de paradas",
-            )
-            if (navRunning) {
-                // The stop lives here, not in the SDK footer: the rider reaches it in the
-                // same column as the zoom, and the SDK's footer stays free for its own
-                // ETA card.
-                MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile, desc = "Parar la guía")
+            // The tiles **shrink** when the screen is not tall enough for six 44 dp tiles,
+            // their spacing, the 120 dp and the bars (a landscape phone is 384 dp tall): as
+            // with the panel, fixed tiles overflow the bottom-aligned column and the last
+            // tiles are drawn under the bottom edge, so the tile size is the height the
+            // screen leaves divided by the six tiles, capped at 44 dp. Measured with the size
+            // clamped at 36 dp: 6×36 + 5×8 + 120 + the bars = 400 dp on a 384 dp screen, and
+            // the last two glyphs came out of their tiles, squeezed. The glyph **follows** the
+            // tile, so a small tile keeps its sign inside.
+            //
+            // **Seven** tiles while guiding: `📍` (the door of the guiding search block) is drawn
+            // in both modes, and `■` (stop) joins the column while guiding, so the budget counts
+            // the tiles the column has in each mode, not a fixed six. The `✥` tile went **out** of
+            // the column: the map door with gloves is now the mode cycle `● long` (in modo mapa(paneo)
+            // ▲▼◀▶ walk the camera and `●` adds that centre as a stop — `RemoteControlManager.Mode`
+            // and `MapCentre`), so the column is back to six tiles (seven while guiding), and the
+            // budget counts the tiles the column has in each mode, as the `📍` / `■` rule above does.
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                MapBtn(RemoteUiKeys.TILE_NORTH, night, onClick = onNorth, tile = tile)
+                // Google Maps' recenter: the camera goes back to the rider. The SDK recenter
+                // button is **off** in [MapPreviewActivity], so this tile is the only door, and the
+                // handlebar ENTER runs the same centring through `CameraMirror.phoneCenter`.
+                // In planning the point is the raw GPS fix (see [MapPreviewCamera.recenter]): with
+                // no guidance running, the SDK has no road-snapped feed and the tile used to return
+                // without moving the camera (`centrar sin posición` in the field log).
+                MapBtn(RemoteUiKeys.TILE_CENTER, night, onClick = onCenter, tile = tile)
+                MapBtn(RemoteUiKeys.TILE_ZOOM_IN, night, onClick = onZoomIn, tile = tile)
+                MapBtn(RemoteUiKeys.TILE_ZOOM_OUT, night, onClick = onZoomOut, tile = tile)
+                MapBtn(
+                    RemoteUiKeys.TILE_LAYERS,
+                    night,
+                    layersOpen,
+                    { KoveState.toggleLayers("la map screen") },
+                    tile = tile,
+                )
+                // `📍` is the switch of **both** POI lists (groups + individual POIs, in the pill
+                // row, the results and the route card): it is one switch for both, and closing
+                // takes the active group and its list with it (`closePois`).
+                //
+                // The tile is drawn **while guiding too**: it is the door of the guiding search
+                // block above, so a stop can be looked up and added mid-ride. The `✕` of the
+                // chips row closes the same state, so the two modes share one switch.
+                MapBtn(
+                    RemoteUiKeys.TILE_POIS,
+                    night,
+                    poisOpen,
+                    { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                    tile = tile,
+                    desc = "Chips de paradas",
+                )
+                if (navRunning) {
+                    // The stop lives here, not in the SDK footer: the rider reaches it in the
+                    // same column as the zoom, and the SDK's footer stays free for its own
+                    // ETA card.
+                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, GoogleRed, tile = tile, desc = "Parar la guía")
+                }
             }
-        }
     }
+                }
 }
 
 /** The sizes a **result row** can use in the width it is drawn in: `(photo square, action tile)`.
