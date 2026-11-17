@@ -221,6 +221,39 @@ class RemoteUiRingTest {
         assertEquals(RemoteControlManager.Mode.UI, RemoteControlManager.mode.value)
     }
 
+    /** The two map modes (mapa(zoom), mapa(paneo)) only exist **on the screens that show a
+     *  map**: the phone's mapa and the panel with the phone asleep (the panel *is* the map
+     *  seen from the bike). On the menu or with no screen in front the remote is always the
+     *  ring and `● long` does not change the mode — the door refuses it (see
+     *  `RemoteControlManager.switchMode`), these are the rules the gate asks). */
+    @Test
+    fun theMapModesExistOnlyOnTheScreensThatShowAMap() {
+        // The screen-in-front rule of the gate, screen by screen.
+        assertTrue(RemoteControlManager.mapScreenOf("map"))
+        assertTrue(RemoteControlManager.mapScreenOf(RemoteUiFocus.OWNER_TFT))
+        assertFalse(RemoteControlManager.mapScreenOf("main"))
+        assertFalse(RemoteControlManager.mapScreenOf(""))
+        // The cycle `● long` applies on those screens (the door refuses it on the others,
+        // and a refused press leaves the mode **as it was**: the rider who pans, closes
+        // the map and opens it again gets the same paneo, the ring only answers dead).
+        assertEquals(RemoteControlManager.Mode.MAP_ZOOM, RemoteControlManager.nextMode(RemoteControlManager.Mode.UI))
+        assertEquals(RemoteControlManager.Mode.MAP_PAN, RemoteControlManager.nextMode(RemoteControlManager.Mode.MAP_ZOOM))
+        assertEquals(RemoteControlManager.Mode.UI, RemoteControlManager.nextMode(RemoteControlManager.Mode.MAP_PAN))
+        // The ring is live where the ring lives: not on a map screen in modo mapa (▲▼◀▶
+        // are the camera there), and **live on the menu with a map mode set** (the map
+        // mode does not exist there, so the rider is in the ring and the border says
+        // the truth).
+        assertFalse(RemoteControlManager.ringLive(RemoteControlManager.Mode.MAP_PAN, "map"))
+        assertFalse(RemoteControlManager.ringLive(RemoteControlManager.Mode.MAP_PAN, RemoteUiFocus.OWNER_TFT))
+        assertTrue(RemoteControlManager.ringLive(RemoteControlManager.Mode.MAP_PAN, "main"))
+        assertTrue(RemoteControlManager.ringLive(RemoteControlManager.Mode.MAP_PAN, ""))
+        assertTrue(RemoteControlManager.ringLive(RemoteControlManager.Mode.UI, "map"))
+        // Leave the default mode and the map screen in front, so the tests that follow
+        // read the ring mode they expect (see [theRemoteStartsInUiModeBecauseTheRingIsTheDefault]).
+        RemoteControlManager.startMode(RemoteControlManager.Mode.UI)
+        RemoteUiFocus.activeOwner.value = "map"
+    }
+
     @Test
     fun thePressNamesTheControlItFired() {
         fixtureRow()

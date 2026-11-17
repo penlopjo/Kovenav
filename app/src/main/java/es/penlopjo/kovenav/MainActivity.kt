@@ -473,7 +473,10 @@ class MainActivity : ComponentActivity() {
          *  by `KoveNavApplication` (the manager is a singleton
          *  with no context), so a rider who left the camera in modo mapa(paneo) mid-ride gets the
          *  paneo back after the process kill, not the ring. A name that is not a mode of the enum
-         *  (an old pref, a renamed mode) is modo UI. */
+         *  (an old pref, a renamed mode) is modo UI. The two map modes **only exist on the
+         *  screens that show a map** (the mapa of the phone, the panel with the phone asleep):
+         *  on this menu the remote always works the ring, and `● long` does not change the
+         *  mode there (see `RemoteControlManager.switchMode`). */
         const val KEY_MODE = "remote_mode"
         /** The UI mirror: the planning UI painted on the Kove panel window. */
         const val KEY_TFT_UI = "tft_ui_mirror"

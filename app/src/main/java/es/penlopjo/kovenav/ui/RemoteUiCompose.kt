@@ -168,14 +168,19 @@ fun Modifier.remoteUiTarget(id: String, label: String, onActivate: () -> Unit): 
 fun Modifier.remoteUiRing(id: String, radius: Dp = 12.dp): Modifier {
     val focused by RemoteUiFocus.focused.collectAsState()
     val mode by RemoteControlManager.mode.collectAsState()
-    // The border is drawn **only in modo UI**: in modo mapa ▲▼◀▶ are the zoom and the
-    // layers, so a red border on a tile says the ring is live when it is not. The ringed
-    // control is kept, so returning to UI mode paints the border where it was.
+    val ownerInFront by RemoteUiFocus.activeOwner.collectAsState()
+    // The border is drawn while the **ring is live** (see [RemoteControlManager.ringLive]):
+    // modo UI on the screens that show a map, and any mode on the screens that do not — the
+    // two map modes only exist on the mapa of the phone and on the panel, so the menu with
+    // a map mode set still works the ring and paints the border (see the gate of
+    // `RemoteControlManager.switchMode`). In modo mapa on a map screen ▲▼◀▶ are the camera
+    // and the layers, so a red border on a tile would say the ring is live when it is not.
+    // The ringed control is kept, so returning to a live answer paints the border where it was.
     //
     // The match is on the **key**, not on the namespaced id: the same key is painted on the
     // phone chip and on the panel chip, so the ring travels with the mirror and the rider
     // reads it on the bike screen while the phone is awake.
-    return if (mode == RemoteControlManager.Mode.UI && focused == id) {
+    return if (RemoteControlManager.ringLive(mode, ownerInFront) && focused == id) {
         // Google red, 3 dp: the ring has to read against the white chip of the day map and
         // the dark chip of the night map with the same colour, and red is the accent the
         // rider already associates with the stop.

@@ -224,6 +224,22 @@ Tests JVM (`app/src/test/java/es/penlopjo/kovenav/RemoteUiRingTest.kt`: 39 tests
       pinta el menú, así que es una puerta sólo del móvil (no hay paridad que mantener).
       mando: con el mando emparejado y mirando la pantalla del móvil, el anillo no ha de caer en un
       tile que no se ve, y ▼ en el borde ha de traer la fila siguiente.
+commit: modos mapa(zoom) y mapa(paneo) only on the screens that show a map: `● long` never changes the mode elsewhere
+    Symptom (the user): "the map modes should only work on the map screen. On the other screens the mode does not change" —
+      with the mode left in mapa(zoom)/mapa(paneo), the **menu** of the phone was answering ▲▼◀▶ with the camera (zoom/pan of
+      a map that was not in front) and `● long` was cycling the modes there.
+    Rule: the two map modes belong to the screens that show a map (see `RemoteControlManager.mapScreenOf`): `map` (the
+      overlay of the phone) and `tft` (the panel with the phone asleep — the panel *is* a map, and the map modes are the
+      only way the rider with gloves walks the camera from the bike). On the menu (`main`) or with no screen in front
+      (`""`):
+      `RemoteControlManager.switchMode` **refuses the cycle** (log + toast say the mode did not change; the mode itself
+        is kept, never rewritten: the rider who pans, closes the map and opens it again gets the same paneo),
+      `apply()` answers with `modeInFront()` — a map mode off the map screens behaves as [Mode.UI], the ring —,
+      and the ring border is painted while `ringLive(mode, ownerInFront)` (see [RemoteUiCompose] `remoteUiRing` and
+        `TftPanelRing.paintRing`): a menu with a map mode set shows a live ring, and a map screen in modo mapa still
+        shows no border.
+    JVM: `RemoteUiRingTest.theMapModesExistOnlyOnTheScreensThatShowAMap` checks `mapScreenOf` / `nextMode` /
+      `ringLive` (the gate's rule, screen by screen; the door itself needs the press of `● long` on a real unit).
 commit: step of paneo = centre of the LIVE camera + a zoom-dependent value: never the zoom of a mirror snapshot
     Symptom (real ride): "in map mode the map keeps going miles de km" — presses of ▲▼◀▶ in modo mapa(paneo)
       jumped tens/hundreds of km instead of walking ~150 m.

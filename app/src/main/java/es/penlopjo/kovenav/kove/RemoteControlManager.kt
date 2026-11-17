@@ -51,6 +51,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * key held) guides or stops navigation in every mode, which is
  * the useful answer to a key no app can swallow.
  *
+ * **The two map modes exist only on the screens that show a map** (the phone's mapa and the
+ * panel with the phone asleep, see [mapScreenInFront]): on the menu of [MainActivity] or with
+ * no screen in front the remote is always the ring, and `● long` **does not change the mode**
+ * — the press answers in the log and in the toast, because a silent press is the dead remote
+ * the rider reads. The mode itself is kept, never rewritten: a rider who pans, closes the map
+ * and opens it again gets the same paneo.
+ *
  * ## Escape
  *
  * `● doble` is the arrow atrás: it closes **one level of the screen the rider is looking at**
@@ -166,6 +173,41 @@ object RemoteControlManager {
      *  read is logged by the app that reads the pref. */
     fun startMode(m: Mode) {
         mode.value = m
+    }
+
+    /** The screens that show a map: `map` (the overlay of [MapPreviewActivity], the mapa
+     *  of the phone) and [RemoteUiFocus.OWNER_TFT] (the panel, the same map camera seen from
+     *  the bike: with the phone asleep the panel *is* a map, and the map modes are the only
+     *  way a rider with gloves can walk that camera). The menu of [MainActivity] and the root
+     *  with no screen in front show no map, and the map modes [Mode.MAP_ZOOM] and
+     *  [Mode.MAP_PAN] do not exist there (see [switchMode] and [ringLive]). */
+    private fun mapScreenInFront(): Boolean = mapScreenOf(RemoteUiFocus.activeOwner.value)
+
+    /** The rule of [mapScreenInFront] as arguments: [RemoteUiCompose] and the panel watch
+     *  their Flows and answer through it, and the JVM tests check the gate of [switchMode]
+     *  screen by screen (same rule as [ringLive]). */
+    fun mapScreenOf(ownerInFront: String): Boolean =
+        ownerInFront == "map" || ownerInFront == RemoteUiFocus.OWNER_TFT
+
+    /** The mode the screen in front answers with: the map modes only live where there is a
+     *  map (see [mapScreenInFront]); on the other screens the rider is in the ring whatever
+     *  the mode says, and the mode itself stays as it is — the rider who pans, closes the
+     *  map and opens it again gets the same paneo, and a silent rewrite would lose it. */
+    private fun modeInFront(): Mode = if (mapScreenInFront()) mode.value else Mode.UI
+
+    /** Whether the ring is live on a screen: modo UI, or a screen where the map modes do
+     *  not exist (the same rule as [mapScreenInFront], as arguments so [RemoteUiCompose]
+     *  and the panel can watch their Flows and repaint the border: a ringed tile of a map
+     *  screen in modo mapa has no border, because there the ring is dead). */
+    fun ringLive(mode: Mode, ownerInFront: String): Boolean =
+        mode == Mode.UI || !mapScreenOf(ownerInFront)
+
+    /** The cycle of `● long` (see [switchMode]), as a function so the JVM tests can read
+     *  the mapping and the door can refuse it off the map screens. */
+    fun nextMode(m: Mode): Mode = when (m) {
+        Mode.UI -> Mode.MAP_ZOOM
+        Mode.MAP_ZOOM -> Mode.MAP_PAN
+        Mode.MAP_PAN -> Mode.UI
     }
 
     /**
@@ -424,17 +466,17 @@ object RemoteControlManager {
             // mapa(paneo) (see [MapCentre]) the four direction keys
             // walk the camera a quarter of the visible screen, which is the only way a rider with
             // gloves can put the centre of the map on a point to add it.
-            Action.UP_CLICK -> when (mode.value) {
+            Action.UP_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.moveUp()
                 Mode.MAP_PAN -> HandlebarKeyManager.dispatchPan(1, 0)
                 Mode.MAP_ZOOM -> HandlebarKeyManager.dispatch(HandlebarKey.UP)
             }
-            Action.DOWN_CLICK -> when (mode.value) {
+            Action.DOWN_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.moveDown()
                 Mode.MAP_PAN -> HandlebarKeyManager.dispatchPan(-1, 0)
                 Mode.MAP_ZOOM -> HandlebarKeyManager.dispatch(HandlebarKey.DOWN)
             }
-            Action.LEFT_CLICK -> when (mode.value) {
+            Action.LEFT_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.moveLeft()
                 Mode.MAP_PAN -> HandlebarKeyManager.dispatchPan(0, -1)
                 // The panel of capas and the chips de paradas have their own tile in the column of
@@ -442,12 +484,12 @@ object RemoteControlManager {
                 // answers **in the log**, because a silent key is the dead remote the rider reads.
                 Mode.MAP_ZOOM -> KoveLog.add("mando", "◀ no hace nada en modo mapa(zoom)")
             }
-            Action.RIGHT_CLICK -> when (mode.value) {
+            Action.RIGHT_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.moveRight()
                 Mode.MAP_PAN -> HandlebarKeyManager.dispatchPan(0, 1)
                 Mode.MAP_ZOOM -> KoveLog.add("mando", "▶ no hace nada en modo mapa(zoom)")
             }
-            Action.CENTER_CLICK -> when (mode.value) {
+            Action.CENTER_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.activate()
                 // In modo mapa(paneo) the centre key is the door of adding: the point the camera
                 // is on goes into the route. It writes Compose state and saves the route, so it
@@ -497,13 +539,23 @@ object RemoteControlManager {
     /** `●` long: the cycle UI → modo mapa(zoom) → modo mapa(paneo) → UI. The three modes are
      *  a **cycle**, not a toggle: a rider panning has to be able to go back to the zoom of the
      *  camera without leaving modo mapa and re-entering it, and a toggle of two states cannot
-     *  say which of the two map answers the rider is in. */
+     *  say which of the two map answers the rider is in.
+     *
+     *  The cycle **runs only on a screen that shows a map** (see [mapScreenInFront]): the
+     *  mapa of the phone and the panel with the phone asleep. On the menu or with no screen
+     *  in front the press changes nothing — not even the mode the rider will get back when
+     *  the map opens again — and it answers in the log and the toast, because a silent
+     *  press is the dead remote the rider reads. */
     private fun switchMode() {
-        mode.value = when (mode.value) {
-            Mode.UI -> Mode.MAP_ZOOM
-            Mode.MAP_ZOOM -> Mode.MAP_PAN
-            Mode.MAP_PAN -> Mode.UI
+        if (!mapScreenInFront()) {
+            KoveLog.add(
+                "mando",
+                "● long outside the map screens: el mode stays ${modeLabel(mode.value)} (screen in front: '${RemoteUiFocus.activeOwner.value}')",
+            )
+            announce("Modos mapa(zoom)/mapa(paneo) only on the screen that shows a map: el modo no cambia here")
+            return
         }
+        mode.value = nextMode(mode.value)
         persistMode()
         KoveLog.add("mando", "modo ${modeLabel(mode.value)}")
         // The toast belongs to the press: [switchMode] is the only door that changes

@@ -63,7 +63,10 @@ class KoveNavApplication : Application() {
         // and the read of the mode at launch live here, not in the manager. The only press that changes
         // the mode is `● long` (`RemoteControlManager.switchMode`), and the
         // value read at launch is the one the rider had in the middle of the ride that killed the
-        // process: modo UI, modo mapa(zoom) or modo mapa(paneo).
+        // process: modo UI, modo mapa(zoom) or modo mapa(paneo). A map mode read at launch is not
+        // painted as such on the menu: the map modes only live on the screens that show a map
+        // (see `RemoteControlManager.switchMode`), so the menu opens as the ring and the mode
+        // comes back the moment the mapa opens.
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }
         // The mode read at launch is logged here, not toasted: the toast belongs to the press (see

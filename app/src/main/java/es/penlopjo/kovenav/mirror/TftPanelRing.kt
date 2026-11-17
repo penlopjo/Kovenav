@@ -274,7 +274,11 @@ internal class PanelRing(
      * sobre un glyph dice que el anillo vive cuando no vive.
      */
     internal fun paintRing(canvas: Canvas) {
-        if (RemoteControlManager.mode.value != RemoteControlManager.Mode.UI) return
+        // The ring is painted while it is **live** (see [RemoteControlManager.ringLive]):
+        // modo UI on a map screen, and any mode on a screen that shows no map — the two
+        // map modes only exist on the mapa screens, so a menu answer with a map mode set
+        // rings on the phone and the panel keeps painting the same key on its chips.
+        if (!RemoteControlManager.ringLive(RemoteControlManager.mode.value, RemoteUiFocus.activeOwner.value)) return
         val key = RemoteUiFocus.focused.value ?: return
         val spec = ringAll[key] ?: return
         if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return
