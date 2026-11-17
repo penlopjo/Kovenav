@@ -469,10 +469,13 @@ commit: step of paneo = centre of the LIVE camera + a zoom-dependent value: neve
       POWER = guiar/parar, y `●` **doble** = escape global (una nivel atrás en la pantalla en
       frente: sub-pantalla del menú, panel de capas, UI de paradas, mapa → menú; la raíz del
       menú se va al launcher y la TFT no tiene raíz). La puerta de **página** sigue sin tecla.
-      `[hardware]` **pendiente de medir en el manillar**: el firmware traga la segunda pulsación
-      de un doble rápido, así que hay que comprobar que el doble con pausa de 350 ms llega; si
-      no llega, hay que asignar el escape a otra tecla (ESC del manillar, que hoy encuadra la
-      ruta).
+      `[hardware]` **measured in the field (all modes)**: the `●●` did **not** escape, the rider's
+      pause with gloves measured **over** 350 ms. The window opened to 480 ms (still below the
+      550 ms of `● long`, above the ~155 ms the firmware keeps eating), and the gap of every
+      second `●` is now logged (`● second: N ms from the previous one`): a double that never
+      prints that line had its second pulse eaten by the firmware, and only then would the
+      escape need to move to another key (the ESC of the manillar, today `HandlebarKey.ESC`
+      = encuadra la ruta).
 - [ ] Decidir: el `✕` de la fila de chips es la puerta de cerrar hoy; ¿hace falta una tecla
       "cerrar el panel que está abierto" (ESC del manillar, `HandlebarKey.ESC`, está
       asignada a encuadrar la ruta)?

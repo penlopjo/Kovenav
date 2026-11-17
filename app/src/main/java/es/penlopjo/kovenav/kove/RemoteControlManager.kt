@@ -84,11 +84,13 @@ object RemoteControlManager {
      *  escape, not two presses of the ring (see [centerDouble]).
      *
      *  The single press of `●` is **delayed** by this time, so a doble does not press the
-     *  ringed control and then close the card it has just opened. 350 ms is the pause the rider
-     *  can make with gloves on, and it reads as the normal latency of a press: the firmware
-     *  traga los pulsos que llegan más rápido, así que un doble más cerrado no es medible.
+     *  ringed control and then close the card it has just opened. The rider's double with gloves
+     *  measured **over** 350 ms in the field and did not escape, so the window opened to 480 ms:
+     *  still below [LONG_MS] (a hold keeps being `● long`) and above the ~155 ms the firmware
+     *  keeps eating. The gap of every second `●` is now logged (see [centerDouble]): a double
+     *  that never logs the gap had its second pulse eaten by the firmware, not a slow gloves.
      */
-    const val DOUBLE_MS = 350L
+    const val DOUBLE_MS = 480L
 
     /** The volume directions `android.media.VolumeProvider.onAdjustVolume` sends. The
      *  framework has no named constants for them (only `-1` lower, `1` higher, `0` mute), so
@@ -387,6 +389,12 @@ object RemoteControlManager {
         val h = handler
         val now = SystemClock.elapsedRealtime()
         val prev = centerUpAt
+        if (prev != 0L) {
+            // The measurement the field needs: did the second `●` arrive, and how far from the
+            // first one? A double that never logs this line had its second pulse eaten by the
+            // firmware (its stream is ~155 ms per press), not a timing problem.
+            KoveLog.add("mando", "● second: ${now - prev} ms from the previous one (window: ${DOUBLE_MS} ms)")
+        }
         if (prev != 0L && now - prev <= DOUBLE_MS) {
             pendingCenter?.let { h?.removeCallbacks(it) }
             pendingCenter = null
