@@ -1,0 +1,60 @@
+KoveNav 1.0 · Android 16 · Xiaomi 24117RN76E
+2026-11-17 07:32:15  === inicio de sesión ===
+07:32:15  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+07:32:15  app: KoveNav starting (API key loaded)
+07:32:15  mando: modo al Start: MAP_ZOOM (pref KEY_MODE saved: 'MAP_ZOOM')
+07:32:15  radar: vigilancia de radares off
+07:32:15  wifi: auto-mirroring activado
+07:32:16  wifi: monitor de WiFi iniciado
+07:32:16  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+07:32:16  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+07:32:16  radar: censo cargado del caché Overpass: 3155 radares
+07:32:16  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+07:32:16  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+07:32:16  radar: voz de radares lista (es-ES-language)
+07:32:16  loc: Last location 41.7023717 -4.7465219
+07:32:19  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+07:32:19  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+07:32:19  mando: modo UI: foco en Mapa (menú del móvil)
+07:32:19  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+07:32:20  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+07:32:20  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+07:32:20  mando: modo UI: foco en Buscar destino (menú del móvil)
+07:32:20  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+07:32:21  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+07:32:21  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+07:32:21  mando: QXS-001 código 85 ● click → centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa paneo) / accionar el control focado (UI)
+07:32:21  mando: modo UI: ● acciona Buscar destino (menú del móvil)
+07:32:24  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+07:32:24  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+07:32:24  mando: modo UI: foco en Campo de búsqueda (menú del móvil)
+07:32:24  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+07:32:27  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+07:32:27  mando: QXS-001 código 24 ▲ click → zoom +1 (mapa zoom) / paneo norte (mapa paneo) / foco arriba (UI) · el long de ▲ es una ráfaga de estos
+07:32:27  mando: modo UI: foco en Volver al menú (menú del móvil)
+07:32:27  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+07:32:28  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+07:32:28  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+07:32:28  mando: QXS-001 código 85 ● click → centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa paneo) / accionar el control focado (UI)
+07:32:28  mando: modo UI: ● acciona Volver al menú (menú del móvil)
+07:32:52  wifi: Conectado a MOVISTAR_7E60 (5 GHz) · IP 192.168.1.35
+07:32:58  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+07:32:58  mando: QXS-001 código 25 ▼ click → zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)
+07:32:58  mando: modo UI: foco en Mapa (menú del móvil)
+07:32:58  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+07:32:59  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+07:32:59  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+07:33:00  mando: QXS-001 código 85 ● click → centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa paneo) / accionar el control focado (UI)
+07:33:00  mando: modo UI: ● acciona Mapa (menú del móvil)
+07:33:00  radar: vigilancia: 0 radares en la ruta · 0 mirando · bandas 1000/500/200 m
+07:33:00  radar: radares: 3155 · censo 2026-11-17 (caché Overpass)
+07:33:00  map: preview con NavigationView (UI de navegación del SDK)
+07:33:01  nav: Navigator requested by the map
+07:33:01  map: sin proveedor road-snapped: el preview usa el GPS raw
+07:33:01  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+07:33:01  espejo: el móvil manda la cámara (mapa unido al espejo)
+07:33:01  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+07:33:01  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+07:33:02  nav: Navigator ready (SDK 8.1.0)
+07:33:02  map: el mapa sigue al usuario (punto azul + cámara)
+07:37:30  espejo: el móvil duerme: la TFT manda su cámara

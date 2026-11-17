@@ -171,14 +171,9 @@ import kotlinx.coroutines.launch
                 flagLp.marginStart = skin.dp(6)
                 row.addView(flag, flagLp)
             }
-            // `★` (the place card, `FetchPlace`) is **not** rung on the panel: its map lives in
-            // the phone screen's state, so there is no door for it with the phone asleep, and a
-            // ring on a glyph that cannot be pressed is the lie the rider reads as a dead button.
-            val star = skin.tv("★", 14f, p.blue)
-            val starLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            starLp.marginStart = skin.dp(6)
-            starLp.marginEnd = skin.dp(6)
-            row.addView(star, starLp)
+            // The `★` glyph is **out** of the panel row: the place card door is the title
+            // link on the phone, and on the panel the title is paint with no press, so the
+            // panel draws title + `＋ 🏁` and the ring walks those (see `starRung = false`).
             resultsBox.addView(row)
         }
         ring.sectionViewport(
@@ -188,9 +183,8 @@ import kotlinx.coroutines.launch
             all.size,
             TftPanelOverlay.RESULTS_PAGE,
             vertical = true,
-            // `★` is drawn un-rung on the panel (its door is an Activity), so the rows of the
-            // panel have one key less than the rows of the phone: the ring keeps the glyph it
-            // is on, and `★` is never the row that arrives under it.
+            // The panel rows have no title link (paint), so `▲▼` walk `resRow` + `＋` + `🏁`;
+            // on the phone the title carries `resCard` and the walk is one key longer.
             rowsOf = { RemoteUiKeys.rowsOfResults(all, routeActive, starRung = false) },
         )
         if (KoveRuntime.route.value.isNotEmpty()) {

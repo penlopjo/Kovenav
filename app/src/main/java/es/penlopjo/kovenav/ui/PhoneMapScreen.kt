@@ -328,7 +328,7 @@ fun PhoneMapScreen(
         // The rail the column eats from the right edge of the safe area: the tiles end 12 dp
         // inside the safe edge (their own end padding) and start `12 + tile` inside. The panels
         // pay their own 12 dp of margin inside their padding, so the rail is **only the tile +
-        // the 8 dp of gap** that keeps a row action (`＋ 🏁 ★`) from landing under the first
+        // the 8 dp of gap** that keeps a row action (`＋ 🏁`) from landing under the first
         // tile. Counting the 12 dp in the rail as well double-paid the margin and left a 20 dp
         // air band between the cards and the toolbar the phone does not have.
         val rail = tile + 8.dp
@@ -367,7 +367,7 @@ fun PhoneMapScreen(
                 // The right column of map buttons owns the right edge of this band, so every full-width
                 // element of the search (the pill, the chips row, the result cards) has to **stop before it**:
                 // without that inset the right end of the pill (its `🎤`), the last quick chips and the right end
-                // of every card (its `＋ 🏁 ★`) lived under a tile, and the tap went to the tile painted there.
+                // of every card (its `＋ 🏁`) lived under a tile, and the tap went to the tile painted there.
                 // The rail is paid **once per element**, inside its own padding (`SearchPill` takes `rail =
                 // pillRail`, the chips `Box` takes `padding(end = rail)`, `ResultsList` has a `rail` param) — and
                 // **not** on this container: paid by the container and again by the element, the cards lost two
@@ -805,9 +805,10 @@ fun PhoneMapScreen(
  *  (0 dp below 300 dp inside the paddings, where a thumb is not worth a quarter of the row; Google
  *  Maps drops it in its compact rows too), it comes back at 40 dp in a mid-size row and at 52 dp in
  *  a wide one, and the tiles get a third of the rest, clamped to 20..36 dp so the tap — and the ring
- *  of `resAddStop` / `resFlag` / `resCard` — stays aimable. A long name or address does not fold
- *  either: the lines that must not wrap take `maxLines = 1` + `Ellipsis`, and `★` opens the full
- *  card with the address. `inside` is the width the container carrying the rail reports (`maxWidth`).
+ *  of `resAddStop` / `resFlag` — stays aimable, and the title link carries `resCard`. A long
+ *  name or address does not fold either: the lines that must not wrap take `maxLines = 1` +
+ *  `Ellipsis`, and the title link opens the full card with the address. `inside` is the width
+ *  the container carrying the rail reports (`maxWidth`).
  */
 private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
     val rowIn = inside - 24.dp - 24.dp

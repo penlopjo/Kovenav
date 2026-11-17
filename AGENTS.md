@@ -51,7 +51,9 @@ Package: `es.penlopjo.kovenav`
   and folded into a vertical strip of letters.
 - `rowSearchTiles(maxWidth)` decides the row from the width it is drawn in, keeping a **floor of 150 dp
   for the words** (the only thing that cannot be paid by shrinking a glyph): photo square 52 dp only in
-  wide rows, 40 dp mid-size, **0 dp** on a 360 dp phone; `＋ 🏁 ★` are `RowActionChip` tiles clamped to
-  20-36 dp. Cards keep a **fixed width** (`fillMaxWidth` + `weight(1f)` on the text) so the taps land in
-  one column; long names use `maxLines = 1` + `Ellipsis` (one piece of info = one line) and `★` opens the
-  full card. Ring ids unchanged: `resRow` / `resAddStop` / `resFlag` / `resCard` (`●` runs the row action). 
+  wide rows, 40 dp mid-size, **0 dp** on a 360 dp phone; `＋ 🏁` are `RowActionChip` tiles clamped to
+  20-36 dp (the place card is **not** a tile: the **title is a link** — blue, underline — that fetches
+  and expands the card in the row; the `★` tile is out). Cards keep a **fixed width** (`fillMaxWidth`
+  + `weight(1f)` on the text) so the taps land in one column; long names use `maxLines = 1` + `Ellipsis`
+  (one piece of info = one line) and the title link opens the full card. Ring ids unchanged: `resRow`
+  / `resAddStop` / `resFlag` / `resCard` (the title link carries `resCard`; `●` runs the row action). 

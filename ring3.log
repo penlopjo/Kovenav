@@ -1,0 +1,558 @@
+--------- beginning of main
+11-15 20:48:52.272  4818  4818 D KoveNav : 20:48:52  espejo: el móvil duerme: la TFT manda su cámara
+11-15 20:53:15.895  4818  4818 D KoveNav : 20:53:15  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:16.457  4818  4818 D KoveNav : 20:53:16  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 20:53:16.457  4818  4818 D KoveNav : 20:53:16  mando: modo UI (foco en los controles)
+11-15 20:53:17.841  4818  4818 D KoveNav : 20:53:17  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:19.126  4818  4818 D KoveNav : 20:53:19  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:53:19.128  4818  4818 D KoveNav : 20:53:19  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:53:19.128  4818  4818 D KoveNav : 20:53:19  mando: modo UI: foco en ◎
+11-15 20:53:19.129  4818  4818 D KoveNav : 20:53:19  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:53:20.639  4818  4818 D KoveNav : 20:53:20  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:20.646  4818  4818 D KoveNav : 20:53:20  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:20.646  4818  4818 D KoveNav : 20:53:20  mando: modo UI: foco en Buscar destino
+11-15 20:53:20.647  4818  4818 D KoveNav : 20:53:20  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:22.459  4818  4818 D KoveNav : 20:53:22  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:53:22.465  4818  4818 D KoveNav : 20:53:22  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:53:22.466  4818  4818 D KoveNav : 20:53:22  mando: modo UI: foco en ◎
+11-15 20:53:22.466  4818  4818 D KoveNav : 20:53:22  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:53:23.983  4818  4818 D KoveNav : 20:53:23  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:23.985  4818  4818 D KoveNav : 20:53:23  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:23.986  4818  4818 D KoveNav : 20:53:23  mando: modo UI: foco en +
+11-15 20:53:23.986  4818  4818 D KoveNav : 20:53:23  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:26.816  4818  4818 D KoveNav : 20:53:26  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:26.819  4818  4818 D KoveNav : 20:53:26  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:53:26.820  4818  4818 D KoveNav : 20:53:26  map: zoom más desde 16,9
+11-15 20:53:26.820  4818  4818 D KoveNav : 20:53:26  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:27.918  4818  4818 D KoveNav : 20:53:27  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:27.927  4818  4818 D KoveNav : 20:53:27  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:53:27.927  4818  4818 D KoveNav : 20:53:27  map: zoom más desde 17,9
+11-15 20:53:27.928  4818  4818 D KoveNav : 20:53:27  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:28.602  4818  4818 D KoveNav : 20:53:28  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:28.609  4818  4818 D KoveNav : 20:53:28  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:28.610  4818  4818 D KoveNav : 20:53:28  mando: modo UI: foco en −
+11-15 20:53:28.610  4818  4818 D KoveNav : 20:53:28  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:29.405  4818  4818 D KoveNav : 20:53:29  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:29.407  4818  4818 D KoveNav : 20:53:29  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:29.407  4818  4818 D KoveNav : 20:53:29  mando: modo UI: foco en 🗺
+11-15 20:53:29.408  4818  4818 D KoveNav : 20:53:29  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:30.409  4818  4818 D KoveNav : 20:53:30  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:30.413  4818  4818 D KoveNav : 20:53:30  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:53:30.413  4818  4818 D KoveNav : 20:53:30  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:32.822  4818  4818 D KoveNav : 20:53:32  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:33.384  4818  4818 D KoveNav : 20:53:33  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 20:53:33.385  4818  4818 D KoveNav : 20:53:33  mando: modo MAPA (cámara)
+11-15 20:53:34.809  4818  4818 D KoveNav : 20:53:34  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:35.789  4818  4818 D KoveNav : 20:53:35  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:35.792  4818  4818 D KoveNav : 20:53:35  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:35.793  4818  4818 D KoveNav : 20:53:35  mando: panel de capas cerrada
+11-15 20:53:35.793  4818  4818 D KoveNav : 20:53:35  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:37.303  4818  4818 D KoveNav : 20:53:37  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:37.305  4818  4818 D KoveNav : 20:53:37  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:37.306  4818  4818 D KoveNav : 20:53:37  mando: panel de capas abierta
+11-15 20:53:37.306  4818  4818 D KoveNav : 20:53:37  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:38.338  4818  4818 D KoveNav : 20:53:38  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:38.347  4818  4818 D KoveNav : 20:53:38  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:38.347  4818  4818 D KoveNav : 20:53:38  mando: panel de capas cerrada
+11-15 20:53:38.347  4818  4818 D KoveNav : 20:53:38  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:39.614  4818  4818 D KoveNav : 20:53:39  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:53:39.616  4818  4818 D KoveNav : 20:53:39  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:53:39.616  4818  4818 D KoveNav : 20:53:39  mando: chips de paradas cerrada
+11-15 20:53:39.617  4818  4818 D KoveNav : 20:53:39  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:53:42.493  4818  4818 D KoveNav : 20:53:42  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:42.496  4818  4818 D KoveNav : 20:53:42  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:42.497  4818  4818 D KoveNav : 20:53:42  mando: panel de capas abierta
+11-15 20:53:42.497  4818  4818 D KoveNav : 20:53:42  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:43.859  4818  4818 D KoveNav : 20:53:43  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:53:43.861  4818  4818 D KoveNav : 20:53:43  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:53:43.861  4818  4818 D KoveNav : 20:53:43  mando: chips de paradas abierta
+11-15 20:53:43.861  4818  4818 D KoveNav : 20:53:43  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:53:45.493  4818  4818 D KoveNav : 20:53:45  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:45.501  4818  4818 D KoveNav : 20:53:45  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:45.501  4818  4818 D KoveNav : 20:53:45  mando: panel de capas cerrada
+11-15 20:53:45.501  4818  4818 D KoveNav : 20:53:45  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:46.725  4818  4818 D KoveNav : 20:53:46  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:46.727  4818  4818 D KoveNav : 20:53:46  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:46.728  4818  4818 D KoveNav : 20:53:46  mando: panel de capas abierta
+11-15 20:53:46.728  4818  4818 D KoveNav : 20:53:46  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:47.714  4818  4818 D KoveNav : 20:53:47  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:47.717  4818  4818 D KoveNav : 20:53:47  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:47.717  4818  4818 D KoveNav : 20:53:47  mando: panel de capas cerrada
+11-15 20:53:47.718  4818  4818 D KoveNav : 20:53:47  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:48.601  4818  4818 D KoveNav : 20:53:48  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:48.605  4818  4818 D KoveNav : 20:53:48  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:48.606  4818  4818 D KoveNav : 20:53:48  manillar: tecla DOWN → zoom -1
+11-15 20:53:48.608  4818  4818 D KoveNav : 20:53:48  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:50.250  4818  4818 D KoveNav : 20:53:50  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:53:50.254  4818  4818 D KoveNav : 20:53:50  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:53:50.254  4818  4818 D KoveNav : 20:53:50  mando: panel de capas abierta
+11-15 20:53:50.254  4818  4818 D KoveNav : 20:53:50  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:53:51.079  4818  4818 D KoveNav : 20:53:51  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:53:51.081  4818  4818 D KoveNav : 20:53:51  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:53:51.081  4818  4818 D KoveNav : 20:53:51  mando: chips de paradas cerrada
+11-15 20:53:51.081  4818  4818 D KoveNav : 20:53:51  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:53:51.992  4818  4818 D KoveNav : 20:53:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:51.996  4818  4818 D KoveNav : 20:53:51  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:51.997  4818  4818 D KoveNav : 20:53:51  manillar: tecla DOWN → zoom -1
+11-15 20:53:51.999  4818  4818 D KoveNav : 20:53:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:52.826  4818  4818 D KoveNav : 20:53:52  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:53:52.828  4818  4818 D KoveNav : 20:53:52  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:53:52.828  4818  4818 D KoveNav : 20:53:52  manillar: tecla DOWN → zoom -1
+11-15 20:53:52.829  4818  4818 D KoveNav : 20:53:52  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:53:54.061  4818  4818 D KoveNav : 20:53:54  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:53:54.063  4818  4818 D KoveNav : 20:53:54  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:53:54.063  4818  4818 D KoveNav : 20:53:54  manillar: tecla UP → zoom +1
+11-15 20:53:54.064  4818  4818 D KoveNav : 20:53:54  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:53:54.770  4818  4818 D KoveNav : 20:53:54  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:53:54.773  4818  4818 D KoveNav : 20:53:54  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:53:54.773  4818  4818 D KoveNav : 20:53:54  manillar: tecla UP → zoom +1
+11-15 20:53:54.774  4818  4818 D KoveNav : 20:53:54  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:53:55.276  4818  4818 D KoveNav : 20:53:55  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:53:55.278  4818  4818 D KoveNav : 20:53:55  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:53:55.279  4818  4818 D KoveNav : 20:53:55  manillar: tecla UP → zoom +1
+11-15 20:53:55.279  4818  4818 D KoveNav : 20:53:55  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:53:56.874  4818  4818 D KoveNav : 20:53:56  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:53:57.437  4818  4818 D KoveNav : 20:53:57  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 20:53:57.438  4818  4818 D KoveNav : 20:53:57  mando: modo UI (foco en los controles)
+11-15 20:53:58.855  4818  4818 D KoveNav : 20:53:58  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:53:59.758  4818  4818 D KoveNav : 20:53:59  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:53:59.767  4818  4818 D KoveNav : 20:53:59  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:53:59.768  4818  4818 D KoveNav : 20:53:59  mando: modo UI: foco en −
+11-15 20:53:59.769  4818  4818 D KoveNav : 20:53:59  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:00.422  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:00.424  4818  4818 D KoveNav : 20:54:00  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:00.425  4818  4818 D KoveNav : 20:54:00  mando: modo UI: foco en +
+11-15 20:54:00.425  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:00.672  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:00.674  4818  4818 D KoveNav : 20:54:00  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:00.675  4818  4818 D KoveNav : 20:54:00  mando: modo UI: foco en ◎
+11-15 20:54:00.675  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:00.971  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:00.975  4818  4818 D KoveNav : 20:54:00  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:00.977  4818  4818 D KoveNav : 20:54:00  mando: modo UI: foco en N
+11-15 20:54:00.978  4818  4818 D KoveNav : 20:54:00  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:01.948  4818  4818 D KoveNav : 20:54:01  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:01.950  4818  4818 D KoveNav : 20:54:01  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:01.951  4818  4818 D KoveNav : 20:54:01  mando: modo UI: foco en ◎
+11-15 20:54:01.951  4818  4818 D KoveNav : 20:54:01  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:02.181  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:02.185  4818  4818 D KoveNav : 20:54:02  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:02.187  4818  4818 D KoveNav : 20:54:02  mando: modo UI: foco en +
+11-15 20:54:02.188  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:02.528  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:02.530  4818  4818 D KoveNav : 20:54:02  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:02.530  4818  4818 D KoveNav : 20:54:02  mando: modo UI: foco en −
+11-15 20:54:02.531  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:02.730  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:02.733  4818  4818 D KoveNav : 20:54:02  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:02.733  4818  4818 D KoveNav : 20:54:02  mando: modo UI: foco en 🗺
+11-15 20:54:02.734  4818  4818 D KoveNav : 20:54:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:03.142  4818  4818 D KoveNav : 20:54:03  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:03.145  4818  4818 D KoveNav : 20:54:03  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:03.145  4818  4818 D KoveNav : 20:54:03  mando: modo UI: foco en 📍
+11-15 20:54:03.145  4818  4818 D KoveNav : 20:54:03  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:03.626  4818  4818 D KoveNav : 20:54:03  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:03.628  4818  4818 D KoveNav : 20:54:03  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:03.629  4818  4818 D KoveNav : 20:54:03  mando: modo UI: foco en Ajustes
+11-15 20:54:03.629  4818  4818 D KoveNav : 20:54:03  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:04.734  4818  4818 D KoveNav : 20:54:04  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:04.741  4818  4818 D KoveNav : 20:54:04  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:04.742  4818  4818 D KoveNav : 20:54:04  mando: modo UI: foco en Conexión con la moto
+11-15 20:54:04.743  4818  4818 D KoveNav : 20:54:04  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:06.143  4818  4818 D KoveNav : 20:54:06  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:06.146  4818  4818 D KoveNav : 20:54:06  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:06.146  4818  4818 D KoveNav : 20:54:06  mando: modo UI: foco en Gestión de tracks
+11-15 20:54:06.146  4818  4818 D KoveNav : 20:54:06  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:06.747  4818  4818 D KoveNav : 20:54:06  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:06.748  4818  4818 D KoveNav : 20:54:06  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:06.749  4818  4818 D KoveNav : 20:54:06  mando: modo UI: foco en Buscar destino
+11-15 20:54:06.749  4818  4818 D KoveNav : 20:54:06  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:07.245  4818  4818 D KoveNav : 20:54:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:54:07.247  4818  4818 D KoveNav : 20:54:07  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:54:07.248  4818  4818 D KoveNav : 20:54:07  mando: modo UI: foco en ◎
+11-15 20:54:07.248  4818  4818 D KoveNav : 20:54:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:54:07.609  4818  4818 D KoveNav : 20:54:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:54:07.612  4818  4818 D KoveNav : 20:54:07  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:54:07.612  4818  4818 D KoveNav : 20:54:07  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:07.612  4818  4818 D KoveNav : 20:54:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:54:08.143  4818  4818 D KoveNav : 20:54:08  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:54:08.145  4818  4818 D KoveNav : 20:54:08  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:54:08.146  4818  4818 D KoveNav : 20:54:08  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:08.146  4818  4818 D KoveNav : 20:54:08  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:54:08.885  4818  4818 D KoveNav : 20:54:08  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:08.888  4818  4818 D KoveNav : 20:54:08  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:08.888  4818  4818 D KoveNav : 20:54:08  mando: modo UI: foco en +
+11-15 20:54:08.888  4818  4818 D KoveNav : 20:54:08  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:09.141  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:09.143  4818  4818 D KoveNav : 20:54:09  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:09.144  4818  4818 D KoveNav : 20:54:09  mando: modo UI: foco en −
+11-15 20:54:09.144  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:09.373  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:09.376  4818  4818 D KoveNav : 20:54:09  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:09.378  4818  4818 D KoveNav : 20:54:09  mando: modo UI: foco en 🗺
+11-15 20:54:09.378  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:09.622  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:09.624  4818  4818 D KoveNav : 20:54:09  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:09.624  4818  4818 D KoveNav : 20:54:09  mando: modo UI: foco en 📍
+11-15 20:54:09.625  4818  4818 D KoveNav : 20:54:09  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:10.521  4818  4818 D KoveNav : 20:54:10  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:54:10.523  4818  4818 D KoveNav : 20:54:10  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:54:10.524  4818  4818 D KoveNav : 20:54:10  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:54:12.501  4818  4818 D KoveNav : 20:54:12  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:54:12.505  4818  4818 D KoveNav : 20:54:12  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:54:12.505  4818  4818 D KoveNav : 20:54:12  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:54:13.617  4818  4818 D KoveNav : 20:54:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:13.622  4818  4818 D KoveNav : 20:54:13  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:13.624  4818  4818 D KoveNav : 20:54:13  mando: modo UI: foco en 🗺
+11-15 20:54:13.624  4818  4818 D KoveNav : 20:54:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:15.050  4818  4818 D KoveNav : 20:54:15  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:54:15.052  4818  4818 D KoveNav : 20:54:15  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:54:15.053  4818  4818 D KoveNav : 20:54:15  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:54:16.016  4818  4818 D KoveNav : 20:54:16  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:16.018  4818  4818 D KoveNav : 20:54:16  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:16.019  4818  4818 D KoveNav : 20:54:16  mando: modo UI: foco en 📍
+11-15 20:54:16.019  4818  4818 D KoveNav : 20:54:16  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:16.420  4818  4818 D KoveNav : 20:54:16  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:16.426  4818  4818 D KoveNav : 20:54:16  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:16.426  4818  4818 D KoveNav : 20:54:16  mando: modo UI: foco en Ajustes
+11-15 20:54:16.426  4818  4818 D KoveNav : 20:54:16  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:17.505  4818  4818 D KoveNav : 20:54:17  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:54:17.509  4818  4818 D KoveNav : 20:54:17  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:54:17.509  4818  4818 D KoveNav : 20:54:17  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:17.509  4818  4818 D KoveNav : 20:54:17  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:54:18.183  4818  4818 D KoveNav : 20:54:18  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:54:18.211  4818  4818 D KoveNav : 20:54:18  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:54:18.211  4818  4818 D KoveNav : 20:54:18  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:18.211  4818  4818 D KoveNav : 20:54:18  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:54:18.566  4818  4818 D KoveNav : 20:54:18  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:54:18.571  4818  4818 D KoveNav : 20:54:18  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:54:18.571  4818  4818 D KoveNav : 20:54:18  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:18.571  4818  4818 D KoveNav : 20:54:18  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:54:19.042  4818  4818 D KoveNav : 20:54:19  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:54:19.044  4818  4818 D KoveNav : 20:54:19  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:54:19.044  4818  4818 D KoveNav : 20:54:19  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:19.044  4818  4818 D KoveNav : 20:54:19  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:54:19.490  4818  4818 D KoveNav : 20:54:19  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:19.492  4818  4818 D KoveNav : 20:54:19  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:19.492  4818  4818 D KoveNav : 20:54:19  mando: modo UI: foco en Conexión con la moto
+11-15 20:54:19.492  4818  4818 D KoveNav : 20:54:19  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:20.146  4818  4818 D KoveNav : 20:54:20  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:54:20.155  4818  4818 D KoveNav : 20:54:20  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:54:20.157  4818  4818 D KoveNav : 20:54:20  mando: modo UI: foco en 📍
+11-15 20:54:20.157  4818  4818 D KoveNav : 20:54:20  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:54:20.844  4818  4818 D KoveNav : 20:54:20  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:20.846  4818  4818 D KoveNav : 20:54:20  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:20.847  4818  4818 D KoveNav : 20:54:20  mando: modo UI: foco en 🗺
+11-15 20:54:20.848  4818  4818 D KoveNav : 20:54:20  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:21.079  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:21.085  4818  4818 D KoveNav : 20:54:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:21.085  4818  4818 D KoveNav : 20:54:21  mando: modo UI: foco en −
+11-15 20:54:21.086  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:21.256  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:21.258  4818  4818 D KoveNav : 20:54:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:21.259  4818  4818 D KoveNav : 20:54:21  mando: modo UI: foco en +
+11-15 20:54:21.259  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:21.440  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:21.442  4818  4818 D KoveNav : 20:54:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:21.443  4818  4818 D KoveNav : 20:54:21  mando: modo UI: foco en ◎
+11-15 20:54:21.444  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:21.653  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:21.656  4818  4818 D KoveNav : 20:54:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:21.657  4818  4818 D KoveNav : 20:54:21  mando: modo UI: foco en N
+11-15 20:54:21.657  4818  4818 D KoveNav : 20:54:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:22.068  4818  4818 D KoveNav : 20:54:22  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:22.069  4818  4818 D KoveNav : 20:54:22  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:22.070  4818  4818 D KoveNav : 20:54:22  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:22.070  4818  4818 D KoveNav : 20:54:22  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:54:22.356  4818  4818 D KoveNav : 20:54:22  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:54:22.361  4818  4818 D KoveNav : 20:54:22  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:54:22.361  4818  4818 D KoveNav : 20:54:22  mando: modo UI: no hay nada más en esa dirección
+11-15 20:54:22.361  4818  4818 D KoveNav : 20:54:22  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:08:37.143  4818  4818 D KoveNav : 21:08:37  map: la cámara vuelve al norte (tenía 0º, inclinada 45º)
+11-15 21:08:45.083  4818  4818 D KoveNav : 21:08:45  espejo: el móvil duerme: la TFT manda su cámara
+11-15 21:08:45.165  4818  4818 D KoveNav : 21:08:45  wifi: monitor de WiFi iniciado
+11-15 21:08:45.183  4818  4818 D KoveNav : 21:08:45  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:08:47.515  4818  4818 D KoveNav : 21:08:47  radar: vigilancia: 0 radares en la ruta · 0 mirando · bandas 1000/500/200 m
+11-15 21:08:47.515  4818  4818 D KoveNav : 21:08:47  radar: radares: 3154 · censo 2026-11-15 (caché Overpass)
+11-15 21:08:47.515  4818  4818 D KoveNav : 21:08:47  map: preview con NavigationView (UI de navegación del SDK)
+11-15 21:08:47.972  4818  4818 D KoveNav : 21:08:47  map: el mapa sigue al usuario (punto azul + cámara)
+11-15 21:08:47.972  4818  4818 D KoveNav : 21:08:47  map: sin proveedor road-snapped: el preview usa el GPS raw
+11-15 21:08:47.972  4818  4818 D KoveNav : 21:08:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:08:47.973  4818  4818 D KoveNav : 21:08:47  espejo: el móvil manda la cámara (mapa unido al espejo)
+11-15 21:08:47.975  4818  4818 D KoveNav : 21:08:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:08:47.988  4818  4818 D KoveNav : 21:08:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:08:49.753  4818  4818 D KoveNav : 21:08:49  espejo: el móvil duerme: la TFT manda su cámara
+11-15 21:08:49.798  4818  4818 D KoveNav : 21:08:49  wifi: monitor de WiFi iniciado
+11-15 21:08:49.812  4818  4818 D KoveNav : 21:08:49  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:40:58.413 28341 28341 D KoveNav : 21:40:58  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 21:40:58.420 28341 28341 D KoveNav : 21:40:58  app: KoveNav starting (API key loaded)
+11-15 21:41:00.609 28341 28341 D KoveNav : 21:41:00  radar: vigilancia de radares off
+11-15 21:41:01.020 28341 28341 D KoveNav : 21:41:01  mando: el servicio de media no arrancó: Not allowed to start service Intent { xflg=0x4 cmp=es.penlopjo.kovenav/.kove.QxsMediaBrowserService }: app is in background uid UidRecord{1fd8cdb u0a481 TPSL bg:+3s483ms idle change:procstate procs:0 seq(7674069,7674066)} caps=-------T
+11-15 21:41:01.266 28341 28341 D KoveNav : 21:41:01  wifi: auto-mirroring activado
+11-15 21:41:01.758 28341 28341 D KoveNav : 21:41:01  wifi: monitor de WiFi iniciado
+11-15 21:41:01.831 28341 28341 D KoveNav : 21:41:01  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:41:01.855 28341  4750 D KoveNav : 21:41:01  wifi: El sistema no deja escanear desde la app: únete al hotspot CQKY_… en Ajustes WiFi y pulsa Localizar.
+11-15 21:41:03.635 28341  4642 D KoveNav : 21:41:03  radar: censo cargado del caché Overpass: 3154 radares
+11-15 21:41:04.442 28341 28341 D KoveNav : 21:41:04  loc: Last location 41.7023315 -4.7465355
+11-15 21:41:06.073 28341 28341 D KoveNav : 21:41:06  radar: voz de radares lista (es-ES-language)
+11-15 21:42:10.311 28341 28341 D KoveNav : 21:42:10  wifi: monitor de WiFi iniciado
+11-15 21:42:10.345 28341 28341 D KoveNav : 21:42:10  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:43:54.910 28341 28341 D KoveNav : 21:43:54  wifi: monitor de WiFi iniciado
+11-15 21:43:54.935 28341 28341 D KoveNav : 21:43:54  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:43:54.956 28341  4747 D KoveNav : 21:43:54  wifi: Conectado a MOVISTAR_PLUS_7E60 (5 GHz) · IP 192.168.1.36
+11-15 21:43:55.250 28341 28341 D KoveNav : 21:43:55  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:43:55.250 28341 28341 D KoveNav : 21:43:55  manillar: tecla ENTER → centrarse en el usuario
+11-15 21:43:55.250 28341 28341 D KoveNav : 21:43:55  nav: Guidance unmuted
+11-15 21:43:55.251 28341 28341 D KoveNav : 21:43:55  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:43:56.061 28341 28341 D KoveNav : 21:43:56  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:43:56.061 28341 28341 D KoveNav : 21:43:56  manillar: tecla ENTER → centrarse en el usuario
+11-15 21:43:56.061 28341 28341 D KoveNav : 21:43:56  nav: Guidance muted
+11-15 21:43:56.061 28341 28341 D KoveNav : 21:43:56  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:01.384 28341 28341 D KoveNav : 21:44:01  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:01.387 28341 28341 D KoveNav : 21:44:01  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:01.387 28341 28341 D KoveNav : 21:44:01  manillar: tecla DOWN → zoom -1
+11-15 21:44:01.387 28341 28341 D KoveNav : 21:44:01  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:02.180 28341 28341 D KoveNav : 21:44:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:02.184 28341 28341 D KoveNav : 21:44:02  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:02.185 28341 28341 D KoveNav : 21:44:02  manillar: tecla DOWN → zoom -1
+11-15 21:44:02.185 28341 28341 D KoveNav : 21:44:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:02.905 28341 28341 D KoveNav : 21:44:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:02.911 28341 28341 D KoveNav : 21:44:02  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:02.912 28341 28341 D KoveNav : 21:44:02  manillar: tecla DOWN → zoom -1
+11-15 21:44:02.913 28341 28341 D KoveNav : 21:44:02  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:05.192 28341 28341 D KoveNav : 21:44:05  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:05.744 28341 28341 D KoveNav : 21:44:05  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 21:44:05.745 28341 28341 D KoveNav : 21:44:05  mando: modo UI (foco en los controles)
+11-15 21:44:07.195 28341 28341 D KoveNav : 21:44:07  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:07.205 28341 28341 D KoveNav : 21:44:07  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:07.210 28341 28341 D KoveNav : 21:44:07  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:07.211 28341 28341 D KoveNav : 21:44:07  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:07.211 28341 28341 D KoveNav : 21:44:07  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:07.635 28341 28341 D KoveNav : 21:44:07  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:07.640 28341 28341 D KoveNav : 21:44:07  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:07.641 28341 28341 D KoveNav : 21:44:07  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:07.641 28341 28341 D KoveNav : 21:44:07  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:08.018 28341 28341 D KoveNav : 21:44:08  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:08.021 28341 28341 D KoveNav : 21:44:08  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:08.022 28341 28341 D KoveNav : 21:44:08  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:08.022 28341 28341 D KoveNav : 21:44:08  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:08.353 28341 28341 D KoveNav : 21:44:08  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:08.358 28341 28341 D KoveNav : 21:44:08  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:08.359 28341 28341 D KoveNav : 21:44:08  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:08.359 28341 28341 D KoveNav : 21:44:08  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:10.052 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:10.056 28341 28341 D KoveNav : 21:44:10  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:10.056 28341 28341 D KoveNav : 21:44:10  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:10.056 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:10.331 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:10.335 28341 28341 D KoveNav : 21:44:10  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:10.335 28341 28341 D KoveNav : 21:44:10  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:10.336 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:10.513 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:10.518 28341 28341 D KoveNav : 21:44:10  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:10.518 28341 28341 D KoveNav : 21:44:10  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:10.519 28341 28341 D KoveNav : 21:44:10  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:11.506 28341 28341 D KoveNav : 21:44:11  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:12.059 28341 28341 D KoveNav : 21:44:12  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 21:44:12.060 28341 28341 D KoveNav : 21:44:12  mando: modo MAPA (cámara)
+11-15 21:44:13.481 28341 28341 D KoveNav : 21:44:13  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:13.484 28341 28341 D KoveNav : 21:44:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:13.489 28341 28341 D KoveNav : 21:44:13  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:13.489 28341 28341 D KoveNav : 21:44:13  manillar: tecla UP → zoom +1
+11-15 21:44:13.493 28341 28341 D KoveNav : 21:44:13  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:13.717 28341 28341 D KoveNav : 21:44:13  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:13.721 28341 28341 D KoveNav : 21:44:13  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:13.721 28341 28341 D KoveNav : 21:44:13  manillar: tecla DOWN → zoom -1
+11-15 21:44:13.722 28341 28341 D KoveNav : 21:44:13  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:14.199 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:14.203 28341 28341 D KoveNav : 21:44:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:14.203 28341 28341 D KoveNav : 21:44:14  manillar: tecla DOWN → zoom -1
+11-15 21:44:14.203 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:14.428 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:14.433 28341 28341 D KoveNav : 21:44:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:14.433 28341 28341 D KoveNav : 21:44:14  manillar: tecla DOWN → zoom -1
+11-15 21:44:14.433 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:14.659 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:14.665 28341 28341 D KoveNav : 21:44:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:14.665 28341 28341 D KoveNav : 21:44:14  manillar: tecla DOWN → zoom -1
+11-15 21:44:14.666 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:14.895 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:14.900 28341 28341 D KoveNav : 21:44:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:14.901 28341 28341 D KoveNav : 21:44:14  manillar: tecla DOWN → zoom -1
+11-15 21:44:14.901 28341 28341 D KoveNav : 21:44:14  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:20.644 28341 28341 D KoveNav : 21:44:20  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:20.649 28341 28341 D KoveNav : 21:44:20  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:20.649 28341 28341 D KoveNav : 21:44:20  manillar: tecla DOWN → zoom -1
+11-15 21:44:20.650 28341 28341 D KoveNav : 21:44:20  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:21.124 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:21.129 28341 28341 D KoveNav : 21:44:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:21.129 28341 28341 D KoveNav : 21:44:21  manillar: tecla UP → zoom +1
+11-15 21:44:21.129 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:21.329 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:21.334 28341 28341 D KoveNav : 21:44:21  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:21.335 28341 28341 D KoveNav : 21:44:21  manillar: tecla UP → zoom +1
+11-15 21:44:21.335 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:21.762 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 21:44:21.782 28341 28341 D KoveNav : 21:44:21  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 21:44:21.783 28341 28341 D KoveNav : 21:44:21  mando: panel de capas abierta
+11-15 21:44:21.783 28341 28341 D KoveNav : 21:44:21  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 21:44:26.269  3355  3355 D KoveNav : 21:44:26  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 21:44:26.273  3355  3355 D KoveNav : 21:44:26  app: KoveNav starting (API key loaded)
+11-15 21:44:27.181  3355  3355 D KoveNav : 21:44:27  radar: vigilancia de radares off
+11-15 21:44:27.279  3355  3355 D KoveNav : 21:44:27  wifi: auto-mirroring activado
+11-15 21:44:27.328  3355  3355 D KoveNav : 21:44:27  wifi: monitor de WiFi iniciado
+11-15 21:44:27.353  3355  3355 D KoveNav : 21:44:27  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 21:44:27.420  3355 10565 D KoveNav : 21:44:27  wifi: Conectado a MOVISTAR_PLUS_7E60 (5 GHz) · IP 192.168.1.36
+11-15 21:44:27.447  3355  3355 D KoveNav : 21:44:27  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+11-15 21:44:27.447  3355  3355 D KoveNav : 21:44:27  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+11-15 21:44:27.448  3355  3355 D KoveNav : 21:44:27  loc: Last location 41.7023315 -4.7465355
+11-15 21:44:27.902  3355 10521 D KoveNav : 21:44:27  radar: censo cargado del caché Overpass: 3154 radares
+11-15 21:44:29.178  3355  3355 D KoveNav : 21:44:29  radar: voz de radares lista (es-ES-language)
+11-15 21:44:30.913  3355  3355 D KoveNav : 21:44:30  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:31.463  3355  3355 D KoveNav : 21:44:31  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 21:44:31.464  3355  3355 D KoveNav : 21:44:31  mando: modo UI (foco en los controles)
+11-15 21:44:32.900  3355  3355 D KoveNav : 21:44:32  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:33.168  3355  3355 D KoveNav : 21:44:33  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:33.171  3355  3355 D KoveNav : 21:44:33  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:33.172  3355  3355 D KoveNav : 21:44:33  mando: modo UI: foco en Buscar destino
+11-15 21:44:33.172  3355  3355 D KoveNav : 21:44:33  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:33.522  3355  3355 D KoveNav : 21:44:33  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:33.524  3355  3355 D KoveNav : 21:44:33  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:33.524  3355  3355 D KoveNav : 21:44:33  mando: modo UI: foco en Gestión de tracks
+11-15 21:44:33.525  3355  3355 D KoveNav : 21:44:33  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:34.615  3355  3355 D KoveNav : 21:44:34  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:34.619  3355  3355 D KoveNav : 21:44:34  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:34.620  3355  3355 D KoveNav : 21:44:34  mando: modo UI: foco en Buscar destino
+11-15 21:44:34.620  3355  3355 D KoveNav : 21:44:34  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:35.193  3355  3355 D KoveNav : 21:44:35  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:35.196  3355  3355 D KoveNav : 21:44:35  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:35.197  3355  3355 D KoveNav : 21:44:35  mando: modo UI: foco en Mapa
+11-15 21:44:35.197  3355  3355 D KoveNav : 21:44:35  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:36.261  3355  3355 D KoveNav : 21:44:36  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:36.263  3355  3355 D KoveNav : 21:44:36  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:36.264  3355  3355 D KoveNav : 21:44:36  mando: modo UI: foco en Buscar destino
+11-15 21:44:36.264  3355  3355 D KoveNav : 21:44:36  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:37.466  3355  3355 D KoveNav : 21:44:37  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:37.469  3355  3355 D KoveNav : 21:44:37  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:37.469  3355  3355 D KoveNav : 21:44:37  mando: modo UI: foco en Gestión de tracks
+11-15 21:44:37.470  3355  3355 D KoveNav : 21:44:37  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:37.671  3355  3355 D KoveNav : 21:44:37  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:37.674  3355  3355 D KoveNav : 21:44:37  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:37.674  3355  3355 D KoveNav : 21:44:37  mando: modo UI: foco en Conexión con la moto
+11-15 21:44:37.674  3355  3355 D KoveNav : 21:44:37  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:38.008  3355  3355 D KoveNav : 21:44:38  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:38.010  3355  3355 D KoveNav : 21:44:38  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:38.010  3355  3355 D KoveNav : 21:44:38  mando: modo UI: foco en Ajustes
+11-15 21:44:38.010  3355  3355 D KoveNav : 21:44:38  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:39.244  3355  3355 D KoveNav : 21:44:39  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:39.254  3355  3355 D KoveNav : 21:44:39  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:44:39.255  3355  3355 D KoveNav : 21:44:39  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:40.434  3355  3355 D KoveNav : 21:44:40  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:40.439  3355  3355 D KoveNav : 21:44:40  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:40.439  3355  3355 D KoveNav : 21:44:40  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:40.440  3355  3355 D KoveNav : 21:44:40  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:41.167  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:41.171  3355  3355 D KoveNav : 21:44:41  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:41.171  3355  3355 D KoveNav : 21:44:41  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:41.171  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:41.397  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:41.400  3355  3355 D KoveNav : 21:44:41  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:41.400  3355  3355 D KoveNav : 21:44:41  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:41.401  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:41.584  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:41.588  3355  3355 D KoveNav : 21:44:41  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:41.588  3355  3355 D KoveNav : 21:44:41  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:41.588  3355  3355 D KoveNav : 21:44:41  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:42.144  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:42.147  3355  3355 D KoveNav : 21:44:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:42.147  3355  3355 D KoveNav : 21:44:42  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:42.147  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:42.425  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:42.428  3355  3355 D KoveNav : 21:44:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:42.428  3355  3355 D KoveNav : 21:44:42  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:42.428  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:42.988  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:42.991  3355  3355 D KoveNav : 21:44:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:42.991  3355  3355 D KoveNav : 21:44:42  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:42.992  3355  3355 D KoveNav : 21:44:42  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:43.390  3355  3355 D KoveNav : 21:44:43  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:43.393  3355  3355 D KoveNav : 21:44:43  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:43.393  3355  3355 D KoveNav : 21:44:43  mando: modo UI: la app aún no registra controles en pantalla
+11-15 21:44:43.393  3355  3355 D KoveNav : 21:44:43  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:45.089  3355  3355 D KoveNav : 21:44:45  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:45.092  3355  3355 D KoveNav : 21:44:45  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:45.092  3355  3355 D KoveNav : 21:44:45  mando: modo UI: foco en Buscar destino
+11-15 21:44:45.092  3355  3355 D KoveNav : 21:44:45  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:46.009  3355  3355 D KoveNav : 21:44:46  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:46.014  3355  3355 D KoveNav : 21:44:46  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:46.014  3355  3355 D KoveNav : 21:44:46  mando: modo UI: foco en Mapa
+11-15 21:44:46.014  3355  3355 D KoveNav : 21:44:46  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:46.867  3355  3355 D KoveNav : 21:44:46  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:46.874  3355  3355 D KoveNav : 21:44:46  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:44:46.895  3355  3355 D KoveNav : 21:44:46  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:47.416  3355  3355 D KoveNav : 21:44:47  radar: vigilancia: 0 radares en la ruta · 0 mirando · bandas 1000/500/200 m
+11-15 21:44:47.422  3355  3355 D KoveNav : 21:44:47  radar: radares: 3154 · censo 2026-11-15 (caché Overpass)
+11-15 21:44:47.422  3355  3355 D KoveNav : 21:44:47  map: preview con NavigationView (UI de navegación del SDK)
+11-15 21:44:47.915  3355  3355 D KoveNav : 21:44:47  nav: Navigator requested by the map
+11-15 21:44:47.925  3355  3355 D KoveNav : 21:44:47  map: sin proveedor road-snapped: el preview usa el GPS raw
+11-15 21:44:47.926  3355  3355 D KoveNav : 21:44:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:44:47.926  3355  3355 D KoveNav : 21:44:47  espejo: el móvil manda la cámara (mapa unido al espejo)
+11-15 21:44:47.928  3355  3355 D KoveNav : 21:44:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:44:47.944  3355  3355 D KoveNav : 21:44:47  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 21:44:48.943  3355  3355 D KoveNav : 21:44:48  nav: Navigator ready (SDK 8.1.0)
+11-15 21:44:48.969  3355  3355 D KoveNav : 21:44:48  map: el mapa sigue al usuario (punto azul + cámara)
+11-15 21:44:49.689  3355  3355 D KoveNav : 21:44:49  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:49.690  3355  3355 D KoveNav : 21:44:49  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:49.691  3355  3355 D KoveNav : 21:44:49  mando: modo UI: foco en N
+11-15 21:44:49.691  3355  3355 D KoveNav : 21:44:49  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:50.571  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:50.573  3355  3355 D KoveNav : 21:44:50  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:50.573  3355  3355 D KoveNav : 21:44:50  mando: modo UI: foco en ◎
+11-15 21:44:50.573  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:50.742  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:50.745  3355  3355 D KoveNav : 21:44:50  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:50.746  3355  3355 D KoveNav : 21:44:50  mando: modo UI: foco en +
+11-15 21:44:50.747  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:50.937  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:50.941  3355  3355 D KoveNav : 21:44:50  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:50.941  3355  3355 D KoveNav : 21:44:50  mando: modo UI: foco en −
+11-15 21:44:50.941  3355  3355 D KoveNav : 21:44:50  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:51.141  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:51.144  3355  3355 D KoveNav : 21:44:51  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:51.144  3355  3355 D KoveNav : 21:44:51  mando: modo UI: foco en 🗺
+11-15 21:44:51.144  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:51.354  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:51.357  3355  3355 D KoveNav : 21:44:51  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:51.358  3355  3355 D KoveNav : 21:44:51  mando: modo UI: foco en 📍
+11-15 21:44:51.358  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:51.592  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:51.601  3355  3355 D KoveNav : 21:44:51  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:51.601  3355  3355 D KoveNav : 21:44:51  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:51.601  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:51.985  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:51.988  3355  3355 D KoveNav : 21:44:51  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:51.988  3355  3355 D KoveNav : 21:44:51  mando: modo UI: no hay nada más en esa dirección
+11-15 21:44:51.988  3355  3355 D KoveNav : 21:44:51  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:53.283  3355  3355 D KoveNav : 21:44:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:53.285  3355  3355 D KoveNav : 21:44:53  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:53.286  3355  3355 D KoveNav : 21:44:53  mando: modo UI: foco en 🗺
+11-15 21:44:53.286  3355  3355 D KoveNav : 21:44:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:53.616  3355  3355 D KoveNav : 21:44:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 21:44:53.619  3355  3355 D KoveNav : 21:44:53  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 21:44:53.619  3355  3355 D KoveNav : 21:44:53  mando: modo UI: foco en −
+11-15 21:44:53.620  3355  3355 D KoveNav : 21:44:53  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 21:44:54.871  3355  3355 D KoveNav : 21:44:54  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:54.879  3355  3355 D KoveNav : 21:44:54  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:54.879  3355  3355 D KoveNav : 21:44:54  mando: modo UI: foco en 🗺
+11-15 21:44:54.879  3355  3355 D KoveNav : 21:44:54  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:55.651  3355  3355 D KoveNav : 21:44:55  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:55.654  3355  3355 D KoveNav : 21:44:55  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:44:55.655  3355  3355 D KoveNav : 21:44:55  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:57.135  3355  3355 D KoveNav : 21:44:57  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 21:44:57.160  3355  3355 D KoveNav : 21:44:57  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 21:44:57.160  3355  3355 D KoveNav : 21:44:57  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 21:44:57.979  3355  3355 D KoveNav : 21:44:57  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 21:44:57.982  3355  3355 D KoveNav : 21:44:57  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 21:44:57.982  3355  3355 D KoveNav : 21:44:57  mando: modo UI: foco en 📍
+11-15 21:44:57.983  3355  3355 D KoveNav : 21:44:57  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 21:44:58.107  3355  3355 D KoveNav : 21:44:58  espejo: el móvil duerme: la TFT manda su cámara

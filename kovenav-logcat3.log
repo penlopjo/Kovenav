@@ -1,0 +1,320 @@
+--------- beginning of main
+11-15 19:36:20.885 26457 26457 D KoveNav : 19:36:20  wifi: monitor de WiFi iniciado
+11-15 19:36:20.915 26457 26457 D KoveNav : 19:36:20  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 19:50:48.171 32130 32130 D KoveNav : 19:50:48  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 19:50:48.180 32130 32130 D KoveNav : 19:50:48  app: KoveNav starting (API key loaded)
+11-15 19:50:49.648 32130 32130 D KoveNav : 19:50:49  radar: vigilancia de radares off
+11-15 19:50:49.753 32130 32130 D KoveNav : 19:50:49  media: servicio de accesibilidad conectado (música + mando QXS-001)
+11-15 19:50:49.754 32130 32130 D KoveNav : 19:50:49  llamada: acceso a notificaciones concedido
+11-15 19:50:50.345 32130 32325 D KoveNav : 19:50:50  radar: censo cargado del caché Overpass: 3154 radares
+11-15 19:50:51.396 32130 32130 D KoveNav : 19:50:51  radar: voz de radares lista (es-ES-language)
+11-15 19:51:06.273 32463 32463 D KoveNav : 19:51:06  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 19:51:06.283 32463 32463 D KoveNav : 19:51:06  app: KoveNav starting (API key loaded)
+11-15 19:51:07.659 32463 32463 D KoveNav : 19:51:07  radar: vigilancia de radares off
+11-15 19:51:07.771 32463 32463 D KoveNav : 19:51:07  media: servicio de accesibilidad conectado (música + mando QXS-001)
+11-15 19:51:08.599 32463 32581 D KoveNav : 19:51:08  radar: censo cargado del caché Overpass: 3154 radares
+11-15 19:51:09.552 32463 32463 D KoveNav : 19:51:09  radar: voz de radares lista (es-ES-language)
+11-15 19:51:11.472 32463 32463 D KoveNav : 19:51:11  wifi: auto-mirroring activado
+11-15 19:51:11.601 32463 32463 D KoveNav : 19:51:11  wifi: monitor de WiFi iniciado
+11-15 19:51:11.637 32463 32463 D KoveNav : 19:51:11  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 19:51:11.664 32463 32686 D KoveNav : 19:51:11  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 19:51:11.799 32463 32463 D KoveNav : 19:51:11  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+11-15 19:51:11.799 32463 32463 D KoveNav : 19:51:11  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+11-15 19:51:11.800 32463 32463 D KoveNav : 19:51:11  loc: Last location 41.7023269 -4.7465372
+11-15 19:51:14.457 32463 32463 D KoveNav : 19:51:14  llamada: acceso a notificaciones concedido
+11-15 19:51:30.482 32463 32463 D KoveNav : 19:51:30  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:51:30.484 32463 32463 D KoveNav : 19:51:30  manillar: tecla DOWN → zoom -1
+11-15 19:51:30.486 32463 32463 D KoveNav : 19:51:30  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:51:30.490 32463 32463 D KoveNav : 19:51:30  mando: proveedor de volumen mute capturada=no
+11-15 19:51:35.559 32463 32463 D KoveNav : 19:51:35  wifi: monitor de WiFi iniciado
+11-15 19:51:35.597 32463 32463 D KoveNav : 19:51:35  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 19:51:59.609 32463 32684 D KoveNav : 19:51:59  wifi: Conectado a MOVISTAR_7E60 (5 GHz) · IP 192.168.1.35
+11-15 19:52:23.637 32463 32463 D KoveNav : 19:52:23  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 19:52:23.638 32463 32463 D KoveNav : 19:52:23  manillar: tecla UP → zoom +1
+11-15 19:52:23.638 32463 32463 D KoveNav : 19:52:23  mando: proveedor de volumen ▲ capturada=sí
+11-15 19:52:23.647 32463 32463 D KoveNav : 19:52:23  mando: proveedor de volumen mute capturada=no
+11-15 19:52:24.040 32463 32463 D KoveNav : 19:52:24  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:24.041 32463 32463 D KoveNav : 19:52:24  manillar: tecla DOWN → zoom -1
+11-15 19:52:24.041 32463 32463 D KoveNav : 19:52:24  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:24.044 32463 32463 D KoveNav : 19:52:24  mando: proveedor de volumen mute capturada=no
+11-15 19:52:27.007 32463 32463 D KoveNav : 19:52:27  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 19:52:27.007 32463 32463 D KoveNav : 19:52:27  manillar: tecla UP → zoom +1
+11-15 19:52:27.007 32463 32463 D KoveNav : 19:52:27  mando: proveedor de volumen ▲ capturada=sí
+11-15 19:52:27.010 32463 32463 D KoveNav : 19:52:27  mando: proveedor de volumen mute capturada=no
+11-15 19:52:28.333 32463 32463 D KoveNav : 19:52:28  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:28.333 32463 32463 D KoveNav : 19:52:28  manillar: tecla DOWN → zoom -1
+11-15 19:52:28.333 32463 32463 D KoveNav : 19:52:28  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:28.337 32463 32463 D KoveNav : 19:52:28  mando: proveedor de volumen mute capturada=no
+11-15 19:52:38.315 32463 32463 D KoveNav : 19:52:38  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 19:52:38.315 32463 32463 D KoveNav : 19:52:38  manillar: tecla UP → zoom +1
+11-15 19:52:38.316 32463 32463 D KoveNav : 19:52:38  mando: proveedor de volumen ▲ capturada=sí
+11-15 19:52:38.321 32463 32463 D KoveNav : 19:52:38  mando: proveedor de volumen mute capturada=no
+11-15 19:52:39.055 32463 32463 D KoveNav : 19:52:39  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:39.056 32463 32463 D KoveNav : 19:52:39  manillar: tecla DOWN → zoom -1
+11-15 19:52:39.056 32463 32463 D KoveNav : 19:52:39  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:39.060 32463 32463 D KoveNav : 19:52:39  mando: proveedor de volumen mute capturada=no
+11-15 19:52:40.085 32463 32463 D KoveNav : 19:52:40  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:40.085 32463 32463 D KoveNav : 19:52:40  manillar: tecla DOWN → zoom -1
+11-15 19:52:40.085 32463 32463 D KoveNav : 19:52:40  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:40.088 32463 32463 D KoveNav : 19:52:40  mando: proveedor de volumen mute capturada=no
+11-15 19:52:40.732 32463 32463 D KoveNav : 19:52:40  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:40.733 32463 32463 D KoveNav : 19:52:40  manillar: tecla DOWN → zoom -1
+11-15 19:52:40.733 32463 32463 D KoveNav : 19:52:40  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:40.736 32463 32463 D KoveNav : 19:52:40  mando: proveedor de volumen mute capturada=no
+11-15 19:52:41.086 32463 32463 D KoveNav : 19:52:41  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:41.087 32463 32463 D KoveNav : 19:52:41  manillar: tecla DOWN → zoom -1
+11-15 19:52:41.087 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:41.090 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen mute capturada=no
+11-15 19:52:41.389 32463 32463 D KoveNav : 19:52:41  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:41.389 32463 32463 D KoveNav : 19:52:41  manillar: tecla DOWN → zoom -1
+11-15 19:52:41.389 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:41.393 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen mute capturada=no
+11-15 19:52:41.639 32463 32463 D KoveNav : 19:52:41  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:41.639 32463 32463 D KoveNav : 19:52:41  manillar: tecla DOWN → zoom -1
+11-15 19:52:41.640 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:41.643 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen mute capturada=no
+11-15 19:52:41.873 32463 32463 D KoveNav : 19:52:41  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:41.874 32463 32463 D KoveNav : 19:52:41  manillar: tecla DOWN → zoom -1
+11-15 19:52:41.875 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:41.877 32463 32463 D KoveNav : 19:52:41  mando: proveedor de volumen mute capturada=no
+11-15 19:52:42.105 32463 32463 D KoveNav : 19:52:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:42.106 32463 32463 D KoveNav : 19:52:42  manillar: tecla DOWN → zoom -1
+11-15 19:52:42.106 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:42.109 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen mute capturada=no
+11-15 19:52:42.379 32463 32463 D KoveNav : 19:52:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:42.380 32463 32463 D KoveNav : 19:52:42  manillar: tecla DOWN → zoom -1
+11-15 19:52:42.380 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:42.383 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen mute capturada=no
+11-15 19:52:42.534 32463 32463 D KoveNav : 19:52:42  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:52:42.535 32463 32463 D KoveNav : 19:52:42  manillar: tecla DOWN → zoom -1
+11-15 19:52:42.536 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen ▼ capturada=sí
+11-15 19:52:42.540 32463 32463 D KoveNav : 19:52:42  mando: proveedor de volumen mute capturada=no
+11-15 19:54:12.829 32463 32686 D KoveNav : 19:54:12  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 19:54:29.235  1809  1809 D KoveNav : 19:54:29  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 19:54:29.240  1809  1809 D KoveNav : 19:54:29  app: KoveNav starting (API key loaded)
+11-15 19:54:30.334  1809  1809 D KoveNav : 19:54:30  radar: vigilancia de radares off
+11-15 19:54:30.521  1809  1809 D KoveNav : 19:54:30  media: servicio de accesibilidad conectado (música + mando QXS-001)
+11-15 19:54:30.878  1809  2123 D KoveNav : 19:54:30  radar: censo cargado del caché Overpass: 3154 radares
+11-15 19:54:31.937  1809  1809 D KoveNav : 19:54:31  radar: voz de radares lista (es-ES-language)
+11-15 19:54:36.562  1809  1809 D KoveNav : 19:54:36  llamada: acceso a notificaciones concedido
+11-15 19:54:48.140 29886 29886 D KoveNav : 19:54:48  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 19:54:48.143 29886 29886 D KoveNav : 19:54:48  app: KoveNav starting (API key loaded)
+11-15 19:54:49.446 29886 29886 D KoveNav : 19:54:49  radar: vigilancia de radares off
+11-15 19:54:49.582 29886 29886 D KoveNav : 19:54:49  wifi: auto-mirroring activado
+11-15 19:54:49.646 29886 29886 D KoveNav : 19:54:49  wifi: monitor de WiFi iniciado
+11-15 19:54:49.672 29886 29886 D KoveNav : 19:54:49  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 19:54:49.705 29886  2904 D KoveNav : 19:54:49  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 19:54:49.787 29886 29886 D KoveNav : 19:54:49  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+11-15 19:54:49.787 29886 29886 D KoveNav : 19:54:49  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+11-15 19:54:49.788 29886 29886 D KoveNav : 19:54:49  loc: Last location 41.7023269 -4.7465372
+11-15 19:54:50.608 29886  2756 D KoveNav : 19:54:50  radar: censo cargado del caché Overpass: 3154 radares
+11-15 19:54:51.763 29886 29886 D KoveNav : 19:54:51  radar: voz de radares lista (es-ES-language)
+11-15 19:54:53.241 29886 29886 D KoveNav : 19:54:53  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 19:54:53.241 29886 29886 D KoveNav : 19:54:53  manillar: tecla UP → zoom +1
+11-15 19:54:53.244 29886 29886 D KoveNav : 19:54:53  mando: proveedor de volumen ▲ dir=1 vol=50 capturada=sí
+11-15 19:54:53.250 29886 29886 D KoveNav : 19:54:53  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:54:53.250 29886 29886 D KoveNav : 19:54:53  manillar: tecla DOWN → zoom -1
+11-15 19:54:53.250 29886 29886 D KoveNav : 19:54:53  mando: proveedor de volumen ▼ dir=0 vol=50 capturada=sí
+11-15 19:54:53.562 29886 29886 D KoveNav : 19:54:53  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:54:53.562 29886 29886 D KoveNav : 19:54:53  manillar: tecla DOWN → zoom -1
+11-15 19:54:53.562 29886 29886 D KoveNav : 19:54:53  mando: proveedor de volumen ▼ dir=-1 vol=50 capturada=sí
+11-15 19:54:53.566 29886 29886 D KoveNav : 19:54:53  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:54:53.566 29886 29886 D KoveNav : 19:54:53  manillar: tecla DOWN → zoom -1
+11-15 19:54:53.567 29886 29886 D KoveNav : 19:54:53  mando: proveedor de volumen ▼ dir=0 vol=50 capturada=sí
+11-15 19:54:55.728 29886 29886 D KoveNav : 19:54:55  llamada: acceso a notificaciones concedido
+11-15 19:57:31.638 29887 29887 D KoveNav : 19:57:31  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 19:57:31.641 29887 29887 D KoveNav : 19:57:31  app: KoveNav starting (API key loaded)
+11-15 19:57:32.702 29887 29887 D KoveNav : 19:57:32  radar: vigilancia de radares off
+11-15 19:57:32.833 29887 29887 D KoveNav : 19:57:32  wifi: auto-mirroring activado
+11-15 19:57:32.882 29887 29887 D KoveNav : 19:57:32  wifi: monitor de WiFi iniciado
+11-15 19:57:32.910 29887 29887 D KoveNav : 19:57:32  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 19:57:32.940 29887  4257 D KoveNav : 19:57:32  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 19:57:33.001 29887 29887 D KoveNav : 19:57:33  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+11-15 19:57:33.001 29887 29887 D KoveNav : 19:57:33  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+11-15 19:57:33.003 29887 29887 D KoveNav : 19:57:33  loc: Last location 41.7023269 -4.7465372
+11-15 19:57:33.574 29887  4212 D KoveNav : 19:57:33  radar: censo cargado del caché Overpass: 3154 radares
+11-15 19:57:35.111 29887 29887 D KoveNav : 19:57:35  radar: voz de radares lista (es-ES-language)
+11-15 19:58:32.253 29887 29887 D KoveNav : 19:58:32  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 19:58:32.254 29887 29887 D KoveNav : 19:58:32  manillar: tecla UP → zoom +1
+11-15 19:58:32.262 29887 29887 D KoveNav : 19:58:32  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 19:58:35.151 29887 29887 D KoveNav : 19:58:35  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 19:58:35.152 29887 29887 D KoveNav : 19:58:35  manillar: tecla DOWN → zoom -1
+11-15 19:58:35.153 29887 29887 D KoveNav : 19:58:35  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 19:59:32.690 29887  4257 D KoveNav : 19:59:32  wifi: Conectado a MOVISTAR_7E60 (5 GHz) · IP 192.168.1.35
+11-15 20:01:46.825 29887 29887 D KoveNav : 20:01:46  media: servicio de accesibilidad conectado (música + mando QXS-001)
+11-15 20:02:12.697 29887  4255 D KoveNav : 20:02:12  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 20:06:17.264  5734  5734 D KoveNav : 20:06:17  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 20:06:17.268  5734  5734 D KoveNav : 20:06:17  app: KoveNav starting (API key loaded)
+11-15 20:06:18.356  5734  5734 D KoveNav : 20:06:18  radar: vigilancia de radares off
+11-15 20:06:18.484  5734  5734 D KoveNav : 20:06:18  media: servicio de accesibilidad conectado (música + mando QXS-001)
+11-15 20:06:18.903  5734  5863 D KoveNav : 20:06:18  radar: censo cargado del caché Overpass: 3154 radares
+11-15 20:06:19.836  5734  5734 D KoveNav : 20:06:19  radar: voz de radares lista (es-ES-language)
+11-15 20:06:51.666  2935  2935 D KoveNav : 20:06:51  app: registro en /storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log
+11-15 20:06:51.669  2935  2935 D KoveNav : 20:06:51  app: KoveNav starting (API key loaded)
+11-15 20:06:53.006  2935  2935 D KoveNav : 20:06:53  radar: vigilancia de radares off
+11-15 20:06:53.129  2935  2935 D KoveNav : 20:06:53  wifi: auto-mirroring activado
+11-15 20:06:53.181  2935  2935 D KoveNav : 20:06:53  wifi: monitor de WiFi iniciado
+11-15 20:06:53.210  2935  2935 D KoveNav : 20:06:53  ble: Moto registrada: CQKY_82a8c83a3 · C4:00:42:CA:40:0E
+11-15 20:06:53.222  2935  6252 D KoveNav : 20:06:53  wifi: Conectado a MOVISTAR_7E60 (2.4 GHz) · IP 192.168.1.35
+11-15 20:06:53.293  2935  2935 D KoveNav : 20:06:53  mando: sesión de media creada desde el servicio: a la escucha del QXS-001
+11-15 20:06:53.293  2935  2935 D KoveNav : 20:06:53  mando: servicio de sesión de media vivo: KoveNav reclama los botones
+11-15 20:06:53.295  2935  2935 D KoveNav : 20:06:53  loc: Last location 41.7023269 -4.7465372
+11-15 20:06:53.932  2935  6212 D KoveNav : 20:06:53  radar: censo cargado del caché Overpass: 3154 radares
+11-15 20:06:55.119  2935  2935 D KoveNav : 20:06:55  radar: voz de radares lista (es-ES-language)
+11-15 20:07:05.216  2935  2935 D KoveNav : 20:07:05  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=0
+11-15 20:07:05.221  2935  2935 D KoveNav : 20:07:05  mando: QXS-001 código 88 ◀ click → capas 🗺 / foco a la izquierda
+11-15 20:07:05.222  2935  2935 D KoveNav : 20:07:05  mando: panel de capas abierta
+11-15 20:07:05.222  2935  2935 D KoveNav : 20:07:05  mando: ventana: código 88 (KEYCODE_MEDIA_PREVIOUS) acción=1
+11-15 20:07:07.705  2935  2935 D KoveNav : 20:07:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=0
+11-15 20:07:07.711  2935  2935 D KoveNav : 20:07:07  mando: QXS-001 código 87 ▶ click → chips de paradas 📍 / foco a la derecha
+11-15 20:07:07.711  2935  2935 D KoveNav : 20:07:07  mando: chips de paradas abierta
+11-15 20:07:07.712  2935  2935 D KoveNav : 20:07:07  mando: ventana: código 87 (KEYCODE_MEDIA_NEXT) acción=1
+11-15 20:07:09.789  2935  2935 D KoveNav : 20:07:09  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:07:09.792  2935  2935 D KoveNav : 20:07:09  mando: QXS-001 código 85 ● click → centrarse y silenciar voz / accionar el control focado
+11-15 20:07:09.793  2935  2935 D KoveNav : 20:07:09  manillar: tecla ENTER → centrarse en el usuario
+11-15 20:07:09.793  2935  2935 D KoveNav : 20:07:09  nav: Guidance unmuted
+11-15 20:07:09.794  2935  2935 D KoveNav : 20:07:09  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:07:11.792  2935  2935 D KoveNav : 20:07:11  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
+11-15 20:07:12.342  2935  2935 D KoveNav : 20:07:12  mando: QXS-001 código 85 ● long → cambiar modo mapa ↔ UI
+11-15 20:07:12.342  2935  2935 D KoveNav : 20:07:12  mando: modo UI (foco en los controles)
+11-15 20:07:13.762  2935  2935 D KoveNav : 20:07:13  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
+11-15 20:07:14.100  2935  2935 D KoveNav : 20:07:14  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=0
+11-15 20:07:14.102  2935  2935 D KoveNav : 20:07:14  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:07:14.103  2935  2935 D KoveNav : 20:07:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:07:14.103  2935  2935 D KoveNav : 20:07:14  mando: ventana: código 24 (KEYCODE_VOLUME_UP) acción=1
+11-15 20:07:15.726  2935  2935 D KoveNav : 20:07:15  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=0
+11-15 20:07:15.728  2935  2935 D KoveNav : 20:07:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:07:15.728  2935  2935 D KoveNav : 20:07:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:07:15.728  2935  2935 D KoveNav : 20:07:15  mando: ventana: código 25 (KEYCODE_VOLUME_DOWN) acción=1
+11-15 20:10:12.759  2935  6252 D KoveNav : 20:10:12  wifi: Conectado a MOVISTAR_7E60 (5 GHz) · IP 192.168.1.35
+11-15 20:10:44.624  2935  2935 D KoveNav : 20:10:44  radar: vigilancia: 0 radares en la ruta · 0 mirando · bandas 1000/500/200 m
+11-15 20:10:44.627  2935  2935 D KoveNav : 20:10:44  radar: radares: 3154 · censo 2026-11-15 (caché Overpass)
+11-15 20:10:44.628  2935  2935 D KoveNav : 20:10:44  map: preview con NavigationView (UI de navegación del SDK)
+11-15 20:10:45.629  2935  2935 D KoveNav : 20:10:45  nav: Navigator requested by the map
+11-15 20:10:45.638  2935  2935 D KoveNav : 20:10:45  map: sin proveedor road-snapped: el preview usa el GPS raw
+11-15 20:10:45.640  2935  2935 D KoveNav : 20:10:45  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 20:10:45.642  2935  2935 D KoveNav : 20:10:45  espejo: el móvil manda la cámara (mapa unido al espejo)
+11-15 20:10:45.647  2935  2935 D KoveNav : 20:10:45  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 20:10:45.671  2935  2935 D KoveNav : 20:10:45  map: la ruta del preview aún no tiene coordenadas (0 waypoint(s))
+11-15 20:10:46.800  2935  2935 D KoveNav : 20:10:46  nav: Navigator ready (SDK 8.1.0)
+11-15 20:10:46.830  2935  2935 D KoveNav : 20:10:46  map: el mapa sigue al usuario (punto azul + cámara)
+11-15 20:10:52.721  2935  2935 D KoveNav : 20:10:52  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:52.721  2935  2935 D KoveNav : 20:10:52  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:52.722  2935  2935 D KoveNav : 20:10:52  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:10:53.758  2935  2935 D KoveNav : 20:10:53  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:53.759  2935  2935 D KoveNav : 20:10:53  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:53.760  2935  2935 D KoveNav : 20:10:53  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:10:54.087  2935  2935 D KoveNav : 20:10:54  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:54.087  2935  2935 D KoveNav : 20:10:54  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:54.088  2935  2935 D KoveNav : 20:10:54  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:10:54.541  2935  2935 D KoveNav : 20:10:54  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:54.541  2935  2935 D KoveNav : 20:10:54  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:54.543  2935  2935 D KoveNav : 20:10:54  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:10:54.852  2935  2935 D KoveNav : 20:10:54  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:54.852  2935  2935 D KoveNav : 20:10:54  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:54.853  2935  2935 D KoveNav : 20:10:54  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:10:55.025  2935  2935 D KoveNav : 20:10:55  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:10:55.025  2935  2935 D KoveNav : 20:10:55  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:10:55.025  2935  2935 D KoveNav : 20:10:55  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:03.988  2935  2935 D KoveNav : 20:11:03  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:03.988  2935  2935 D KoveNav : 20:11:03  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:03.988  2935  2935 D KoveNav : 20:11:03  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:04.391  2935  2935 D KoveNav : 20:11:04  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:04.392  2935  2935 D KoveNav : 20:11:04  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:04.392  2935  2935 D KoveNav : 20:11:04  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:05.420  2935  2935 D KoveNav : 20:11:05  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:05.420  2935  2935 D KoveNav : 20:11:05  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:05.421  2935  2935 D KoveNav : 20:11:05  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:07.523  2935  2935 D KoveNav : 20:11:07  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:07.523  2935  2935 D KoveNav : 20:11:07  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:07.524  2935  2935 D KoveNav : 20:11:07  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:08.617  2935  2935 D KoveNav : 20:11:08  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:08.617  2935  2935 D KoveNav : 20:11:08  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:08.618  2935  2935 D KoveNav : 20:11:08  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:11.549  2935  2935 D KoveNav : 20:11:11  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:11.549  2935  2935 D KoveNav : 20:11:11  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:11.550  2935  2935 D KoveNav : 20:11:11  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:12.461  2935  2935 D KoveNav : 20:11:12  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:12.461  2935  2935 D KoveNav : 20:11:12  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:12.462  2935  2935 D KoveNav : 20:11:12  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.092  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.092  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.092  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.232  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.232  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.232  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.391  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.391  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.392  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.544  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.544  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.545  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.675  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.675  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.676  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.828  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.828  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.829  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:14.990  2935  2935 D KoveNav : 20:11:14  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:14.991  2935  2935 D KoveNav : 20:11:14  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:14.991  2935  2935 D KoveNav : 20:11:14  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:15.145  2935  2935 D KoveNav : 20:11:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:15.146  2935  2935 D KoveNav : 20:11:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:15.146  2935  2935 D KoveNav : 20:11:15  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:15.291  2935  2935 D KoveNav : 20:11:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:15.291  2935  2935 D KoveNav : 20:11:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:15.292  2935  2935 D KoveNav : 20:11:15  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:15.439  2935  2935 D KoveNav : 20:11:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:15.439  2935  2935 D KoveNav : 20:11:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:15.440  2935  2935 D KoveNav : 20:11:15  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:15.593  2935  2935 D KoveNav : 20:11:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:15.593  2935  2935 D KoveNav : 20:11:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:15.594  2935  2935 D KoveNav : 20:11:15  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:15.726  2935  2935 D KoveNav : 20:11:15  mando: QXS-001 código 25 ▼ click → zoom -1
+11-15 20:11:15.727  2935  2935 D KoveNav : 20:11:15  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:15.727  2935  2935 D KoveNav : 20:11:15  mando: proveedor de volumen ▼ dir=-1 capturada=sí
+11-15 20:11:17.259  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.259  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.260  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:17.386  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.386  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.387  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:17.541  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.542  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.543  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:17.695  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.695  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.696  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:17.827  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.827  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.828  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:17.982  2935  2935 D KoveNav : 20:11:17  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:17.982  2935  2935 D KoveNav : 20:11:17  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:17.984  2935  2935 D KoveNav : 20:11:17  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.136  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.137  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.137  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.290  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.290  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.291  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.423  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.423  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.424  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.604  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.604  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.605  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.737  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.737  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.739  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:18.889  2935  2935 D KoveNav : 20:11:18  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:18.889  2935  2935 D KoveNav : 20:11:18  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:18.890  2935  2935 D KoveNav : 20:11:18  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:19.052  2935  2935 D KoveNav : 20:11:19  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:19.053  2935  2935 D KoveNav : 20:11:19  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:19.053  2935  2935 D KoveNav : 20:11:19  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:19.175  2935  2935 D KoveNav : 20:11:19  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:19.176  2935  2935 D KoveNav : 20:11:19  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:19.177  2935  2935 D KoveNav : 20:11:19  mando: proveedor de volumen ▲ dir=1 capturada=sí
+11-15 20:11:19.336  2935  2935 D KoveNav : 20:11:19  mando: QXS-001 código 24 ▲ click → zoom +1 (el long de ▲ es una ráfaga de estos)
+11-15 20:11:19.336  2935  2935 D KoveNav : 20:11:19  mando: modo UI: la app aún no registra controles en pantalla
+11-15 20:11:19.336  2935  2935 D KoveNav : 20:11:19  mando: proveedor de volumen ▲ dir=1 capturada=sí

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -247,7 +248,8 @@ internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
  * - `🏁` is Google Maps' `Llegar aquí`: the place is the destination of the ride.
  *
  * Both re-compute the guided route (`startGuidance`), so the SDK line, the voice and the
- * Kove HUD follow the new stops. The place card is fetched on an explicit press (`★`),
+ * Kove HUD follow the new stops. The place card is fetched on an explicit press (the
+ * title link),
  * because `FetchPlace` is billable and must never run on the whole autocomplete list.
  */
 @Composable
@@ -270,7 +272,7 @@ internal fun ResultsList(
      */
     rail: Dp = 0.dp,
     onPick: (Prediction) -> Unit,
-    /** `★` on a row: the place card is fetched on the explicit press. The **caller** owns
+    /** The title link of a row: the place card is fetched on the explicit press. The **caller** owns
      *  the `details` map (the phone screen keeps it as state), so the callback lands the
      *  card there; a `val` parameter of this composable cannot be reassigned.
      */
@@ -468,7 +470,7 @@ internal fun ResultRow(
         modifier = Modifier
             .remoteUiTarget(rowId, p.primary, { onPick(p) })
             // **Fixed width**: every card of the list fills the list column up to the rail, so
-            // the stack reads as equal cards and the action tiles (`＋ 🏁 ★`) land in the
+            // the stack reads as equal cards and the action tiles (`＋ 🏁`) land in the
             // same column at the right of every row. Without the fill each card measured its
             // own words, the stack went ragged and the taps were not in a place the thumb
             // could learn.
@@ -515,8 +517,8 @@ internal fun ResultRow(
         // three or four lines inside the column and pushed the row tall. The lines that must
         // not wrap say so (`maxLines = 1` + `Ellipsis`), which keeps one piece of information
         // per line and the row two lines tall (name + distance, secondary + category) instead
-        // of growing on a long address; a name cut by the ellipsis is still readable, and `★`
-        // opens the full card with the address.
+        // of growing on a long address; a name cut by the ellipsis is still readable, and the
+        // **title link** opens the full card with the address.
         Column(modifier = Modifier.weight(1f)) {
             // `weight(1f, fill = false)` on the long texts: the card has a fixed width, and
             // a text **without weight** measures at its own words, so a long name/address ate
@@ -526,13 +528,26 @@ internal fun ResultRow(
             // its content and the free space: the words get what they need up to the row, and
             // the distance/category chips always keep their slice.
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // The title is a **link** (Google blue, underline): it is the door that
+                // expands the place card in the row. A link on a ~200 dp text gives the
+                // gloved thumb a zone bigger than any 34 dp tile, and the `★` tile went
+                // out of the row: the row press (`onPick`) is the add, the title press
+                // is the card. The title carries the **same** ring id the tile had
+                // (`resCard`), so the ring walk and `●` press the card exactly where the
+                // `★` used to be; `▲▼` arrive on the title, `●` opens it.
                 Text(
                     p.primary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
+                    color = GoogleBlue,
+                    textDecoration = TextDecoration.Underline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), p.primary, onShowDetail)
+                        .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 6.dp)
+                        .clickable(onClick = onShowDetail),
                 )
                 if (distance.isNotEmpty()) {
                     Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
@@ -575,10 +590,12 @@ internal fun ResultRow(
         // white (that is what the old three outer-row items were: ~101 dp of icons spread by
         // the row's 10 dp gaps, with no shape around them). Each action gets its own 34 dp
         // tile — a real tap square a gloved fingertip can find, and it does **not** grow the
-        // row, because the photo square is already 52 dp tall. Three tiles of 34 dp + 2 gaps
-        // of 6 dp = 114 dp of the ~410 dp the card has inside the rail, and the tile keeps the
-        // action id (`resAddStop` / `resFlag` / `resCard`), which is what the ring walk and
-        // `●` use. The Row takes **no weight**: the text column above is the one that absorbs
+        // row, because the photo square is already 52 dp tall. Two tiles of 34 dp + 1 gap of
+        // 6 dp = 74 dp of the ~410 dp the card has inside the rail, and the tile keeps the
+        // action id (`resAddStop` / `resFlag`), which is what the ring walk and `●` use. The
+        // place card is **not** a tile here: it is the title link above (same `resCard` id),
+        // so the row carries `＋ 🏁` when the route is live and the title when not.
+        // The Row takes **no weight**: the text column above is the one that absorbs
         // the free width, so the tiles stay their natural 34 dp and sit against the right edge
         // in the same column on every row. Do **not** reuse `MapBtn` here: `MapBtn` uses the
         // glyph as the id, and two rows of the same list would register `＋` twice, so the ring
@@ -595,7 +612,6 @@ internal fun ResultRow(
                 RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, GoogleBlue, actionTile, { onAddStop(p) })
                 RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, GoogleRed, actionTile, { onSetDestination(p) })
             }
-            RowActionChip(RemoteUiKeys.resCard(p.placeId), "★", p.primary, night, GoogleBlue, actionTile, onShowDetail)
         }
     }
 }
@@ -606,7 +622,7 @@ internal fun ResultRow(
  *  itself, and `●` on the ring runs the same action). It is `MapBtn` without the size/selection
  *  parameters and **with the id passed in**: the glyph cannot be the id here, because `＋` is
  *  drawn in every result row and the ring keys must tell the rows apart (`resAddStop` /
- *  `resFlag` / `resCard`, the ones the walk of `rowsOfResults` and `●` already use). The empty
+ *  `resFlag`; the `resCard` of the walk lives on the title link, not on a tile). The empty
  *  tile look matches the map buttons: light fill, thin border. The radius and the glyph follow
  *  the size, so a 20 dp tile still reads as a square with a sign inside it.
  */

@@ -1,0 +1,486 @@
+{
+   "geocoded_waypoints" : 
+   [
+      {
+         "geocoder_status" : "OK",
+         "place_id" : "ChIJI7O7iN9yRw0RdksKSjB3_SU",
+         "types" : 
+         [
+            "premise",
+            "street_address"
+         ]
+      },
+      {
+         "geocoder_status" : "OK",
+         "place_id" : "Egs4Q0hRTTZHSCtHViImOiQKCg14TNcYFSgcKP0QChoUChIJk27GCIxyRw0R72uiHNSS_7M",
+         "types" : 
+         [
+            "plus_code"
+         ]
+      }
+   ],
+   "routes" : 
+   [
+      {
+         "bounds" : 
+         {
+            "northeast" : 
+            {
+               "lat" : 41.703725,
+               "lng" : -4.7428813
+            },
+            "southwest" : 
+            {
+               "lat" : 41.6711365,
+               "lng" : -4.770459799999999
+            }
+         },
+         "copyrights" : "Powered by Google, ©2026 Google",
+         "legs" : 
+         [
+            {
+               "distance" : 
+               {
+                  "text" : "7.4 km",
+                  "value" : 7422
+               },
+               "duration" : 
+               {
+                  "text" : "13 mins",
+                  "value" : 754
+               },
+               "end_address" : "M6GH+GV Valladolid, Spain",
+               "end_location" : 
+               {
+                  "lat" : 41.6761715,
+                  "lng" : -4.770459799999999
+               },
+               "start_address" : "C. Garnacha, 10, 47194 Fuensaldaña, Valladolid, Spain",
+               "start_location" : 
+               {
+                  "lat" : 41.7023625,
+                  "lng" : -4.7467603
+               },
+               "steps" : 
+               [
+                  {
+                     "distance" : 
+                     {
+                        "text" : "59 m",
+                        "value" : 59
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 14
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7018334,
+                        "lng" : -4.7466858
+                     },
+                     "html_instructions" : "Head \u003cb\u003esouth\u003c/b\u003e on \u003cb\u003eC. Garnacha\u003c/b\u003e",
+                     "polyline" : 
+                     {
+                        "points" : "w~o}Ffb~[TCb@Cn@E"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7023625,
+                        "lng" : -4.7467603
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.1 km",
+                        "value" : 127
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 29
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7019776,
+                        "lng" : -4.748208
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e toward \u003cb\u003eC. Merlot\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "m{o}Fxa~[KhBCl@APGlACv@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7018334,
+                        "lng" : -4.7466858
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "13 m",
+                        "value" : 13
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 7
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7018611,
+                        "lng" : -4.7482068
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e onto \u003cb\u003eC. Merlot\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "k|o}Fhk~[V?"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7019776,
+                        "lng" : -4.748208
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "50 m",
+                        "value" : 50
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 8
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7019106,
+                        "lng" : -4.7488041
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e onto \u003cb\u003eS18 Industrial el Mola\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "s{o}Fhk~[CbA?BADCf@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7018611,
+                        "lng" : -4.7482068
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.8 km",
+                        "value" : 767
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 61
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7033183,
+                        "lng" : -4.757546899999999
+                     },
+                     "html_instructions" : "At the roundabout, take the \u003cb\u003e1st\u003c/b\u003e exit onto \u003cb\u003eCam. de la Ermita\u003c/b\u003e",
+                     "maneuver" : "roundabout-right",
+                     "polyline" : 
+                     {
+                        "points" : "}{o}F~n~[C?A?C@A?A@A?A@C@A@A@A@?@ABA@AB?@AB?BAB?B?B?@@B?B?@@B?B@@?B@@@@@@@@@@@@@@@@@?OdACRKzBEx@Cb@Cn@ADs@nHARAXEn@Ab@AVAbA@TC~AAvAAn@ALKr@c@vBYnBKl@G`@Kr@AJGXEJADS^"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7019106,
+                        "lng" : -4.7488041
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.3 km",
+                        "value" : 257
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 27
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7025773,
+                        "lng" : -4.7590942
+                     },
+                     "html_instructions" : "At the roundabout, take the \u003cb\u003e2nd\u003c/b\u003e exit",
+                     "maneuver" : "roundabout-right",
+                     "polyline" : 
+                     {
+                        "points" : "wdp}Fte`\\EIAAAACACAEACAC?C?E?C?C@EBC@CBABCBAB?@CBADAD?D?DAF@D?D@D?D@DBB@DBBBBBDD@B@B@B?D?B?B?DABABCBCBCBC@CLJZ\\TTDFX^BDP`@@HBLDTNh@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7033183,
+                        "lng" : -4.757546899999999
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "2.8 km",
+                        "value" : 2826
+                     },
+                     "duration" : 
+                     {
+                        "text" : "2 mins",
+                        "value" : 149
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6808342,
+                        "lng" : -4.743051100000001
+                     },
+                     "html_instructions" : "At the roundabout, take the \u003cb\u003e2nd\u003c/b\u003e exit onto \u003cb\u003eVA-900\u003c/b\u003e",
+                     "maneuver" : "roundabout-right",
+                     "polyline" : 
+                     {
+                        "points" : "c`p}Fho`\\?@?BA@?B?B?B?@?@?@@B?B@@?BBF@@@@@B@@B?@@@@@?B@@?@?B?@?@AB?@A@A@?@ABA@C?A@A@C@A?C@C?A?C@C?C?A?C?AFSFMNULQtAoAFGhAeAbA}@?AjCaCb@a@t@q@b@a@NO\\[@?vAmA`@]PMHEJIFEJGDCPIFCRKLG^QJE@ARIVIZMNG`@OLERILEh@SXKRILEHEHE^Qt@]ROBANKBA\\W?Af@a@POLMNQJKNSFGhBiC@A~@wAz@uAPSf@m@X]NK`@_@l@e@b@YDC^SLG`@UPIJG^Sl@WHElAk@XK`Ae@LGtBcA`@QLGPI`@Sb@SHEnB{@FE`@OLGDCJEp@WPINEPI|CkAf@ShA_@TIJGLGr@[`@QJERM`@Q^S|CcBPMNMh@c@dAeAzA{A\\]DEDC^YNMHGBCPKJK^Wl@a@FEf@_@x@i@\\Wf@]z@o@bAu@JI"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7025773,
+                        "lng" : -4.7590942
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "26 m",
+                        "value" : 26
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 2
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6806347,
+                        "lng" : -4.7428813
+                     },
+                     "html_instructions" : "Continue straight to stay on \u003cb\u003eVA-900\u003c/b\u003e",
+                     "maneuver" : "straight",
+                     "polyline" : 
+                     {
+                        "points" : "exk}F`k}[DC`@]"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6808342,
+                        "lng" : -4.743051100000001
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.1 km",
+                        "value" : 99
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 25
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6798809,
+                        "lng" : -4.7433556
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e onto \u003cb\u003eC. de la Fragata\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "}vk}F~i}[?@?@@@@@?@@@@?@@@@@@@?@?@@@?@?@?@?@?@A@?@A@?@A@AXDB@D?FDPNl@t@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6806347,
+                        "lng" : -4.7428813
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.1 km",
+                        "value" : 108
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 20
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6807096,
+                        "lng" : -4.7440273
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e onto \u003cb\u003eC. del Velero\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "grk}F~l}[k@^MHOLq@h@GFC@]X"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6798809,
+                        "lng" : -4.7433556
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.2 km",
+                        "value" : 216
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 45
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.679253,
+                        "lng" : -4.7457433
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e onto \u003cb\u003eC. Galeón\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "mwk}Fdq}[DHLRf@l@X\\FHX\\f@l@^b@DDj@r@FFh@n@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6807096,
+                        "lng" : -4.7440273
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.1 km",
+                        "value" : 109
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 20
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6784708,
+                        "lng" : -4.7449457
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e onto \u003cb\u003eC. de la Carabela\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "ink}Fz{}[POZ]x@y@r@u@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.679253,
+                        "lng" : -4.7457433
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "2.0 km",
+                        "value" : 1961
+                     },
+                     "duration" : 
+                     {
+                        "text" : "2 mins",
+                        "value" : 140
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6711365,
+                        "lng" : -4.763619200000001
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "mik}F|v}[PBb@H^Ab@Cb@EB?JAB@BB@D@D?BBj@@n@Bn@Bh@?D@n@?n@?D@v@BT@JDLBN@L@HAN?\\Cf@An@AX?V@ZBVDNFNZd@RXDFFLDP@H@H@d@@T?XBnC?D@h@DpC?@@H@N?RAPCLAFE^Gj@?HOvBEn@Cd@AHAh@Ah@?JA^?N?N?^?N?^Hv@?@Dh@@BF^BLFTDTFPFVFRFVBFDXBHDXBRFd@@FJl@?BLh@H`@\\tANp@BBNj@Ph@BF^dATh@LZDJTf@@BHPHJ?@HJPRX^LPJLZ^X^DDTXHHPP?@`@\\fA|@NJ\\XJJn@f@DDVRFDVP\\VNJNL\\XZZFDTRHFRRPPHJz@dALLFFFD\\^r@v@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6784708,
+                        "lng" : -4.7449457
+                     },
+                     "travel_mode" : "DRIVING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.8 km",
+                        "value" : 804
+                     },
+                     "duration" : 
+                     {
+                        "text" : "3 mins",
+                        "value" : 207
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6761715,
+                        "lng" : -4.770459799999999
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e\u003cdiv style=\"font-size:0.9em\"\u003eDestination will be on the right\u003c/div\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "s{i}Frka\\Y^w@t@ORSVEF[^Y^QTGJEFKNELELIT?BIVIPQ`@ABIRITK\\_@`AMVIRIRQ`@u@vAQZOXGHILUXm@t@qAdBABWZSXEDo@x@ED[\\[\\MLONuAvAABWTA@QTORIL"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6711365,
+                        "lng" : -4.763619200000001
+                     },
+                     "travel_mode" : "DRIVING"
+                  }
+               ],
+               "traffic_speed_entry" : [],
+               "via_waypoint" : []
+            }
+         ],
+         "overview_polyline" : 
+         {
+            "points" : "w~o}Ffb~[x@Gn@EKhBE~@KdCV?CfAEl@E?IBIFIV@ZJRFDSxAQtDGrAu@tHK`CEpECfCM`A}@fFSnAUxAGPS^EICCGCQCM@OLILCV@XFTPNPBPCNO@CLJp@r@^f@Tf@ZvAAVBJFNPJH?HENQB[FUVc@LQtAoApAmArFcFfC_ClCyBh@]nB_AhDoAdBo@hB{@j@_@vAkAh@k@bCgDzBmDx@aAh@i@nAeAvAy@~A{@dJgEhGsCfDsAdHiCnB}@`By@nDqBx@q@dEeE~@s@~C{BzDoCvBaBHLLDNE@A\\FLD~@dA{B`BKH]XDHt@`A`@f@fBtBr@z@h@n@POtAwAr@u@PBb@H^AfAINAFDFz@HnCB|CJn@D\\?XGnC?VDr@L^n@~@LTFZD~AJpI@J@b@MfA]|EIbCAjA?n@?^Hv@Dj@Hb@XjAZjAh@pDdArEd@xAfArCf@hAtBlC~@hAPRhBzAhBxA|@p@zAjAbA|@d@d@dApAz@z@r@v@Y^gAhAoA~Ak@x@Ut@g@nA_AhCs@`B_BvCsEbGmBzBuBxB{@`AIL"
+         },
+         "summary" : "VA-900",
+         "warnings" : [],
+         "waypoint_order" : []
+      }
+   ],
+   "status" : "OK"
+}

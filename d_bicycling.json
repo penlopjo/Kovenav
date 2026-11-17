@@ -1,0 +1,459 @@
+{
+   "geocoded_waypoints" : 
+   [
+      {
+         "geocoder_status" : "OK",
+         "place_id" : "ChIJI7O7iN9yRw0RdksKSjB3_SU",
+         "types" : 
+         [
+            "premise",
+            "street_address"
+         ]
+      },
+      {
+         "geocoder_status" : "OK",
+         "place_id" : "Egs4Q0hRTTZHSCtHViImOiQKCg14TNcYFSgcKP0QChoUChIJk27GCIxyRw0R72uiHNSS_7M",
+         "types" : 
+         [
+            "plus_code"
+         ]
+      }
+   ],
+   "routes" : 
+   [
+      {
+         "bounds" : 
+         {
+            "northeast" : 
+            {
+               "lat" : 41.7058113,
+               "lng" : -4.7466858
+            },
+            "southwest" : 
+            {
+               "lat" : 41.6761715,
+               "lng" : -4.7748514
+            }
+         },
+         "copyrights" : "Powered by Google, ©2026 Google",
+         "legs" : 
+         [
+            {
+               "distance" : 
+               {
+                  "text" : "5.5 km",
+                  "value" : 5490
+               },
+               "duration" : 
+               {
+                  "text" : "20 mins",
+                  "value" : 1178
+               },
+               "end_address" : "M6GH+GV Valladolid, Spain",
+               "end_location" : 
+               {
+                  "lat" : 41.6761715,
+                  "lng" : -4.770459799999999
+               },
+               "start_address" : "C. Garnacha, 10, 47194 Fuensaldaña, Valladolid, Spain",
+               "start_location" : 
+               {
+                  "lat" : 41.7023625,
+                  "lng" : -4.7467603
+               },
+               "steps" : 
+               [
+                  {
+                     "distance" : 
+                     {
+                        "text" : "59 m",
+                        "value" : 59
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 19
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7018334,
+                        "lng" : -4.7466858
+                     },
+                     "html_instructions" : "Head \u003cb\u003esouth\u003c/b\u003e on \u003cb\u003eC. Garnacha\u003c/b\u003e",
+                     "polyline" : 
+                     {
+                        "points" : "w~o}Ffb~[TCb@Cn@E"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7023625,
+                        "lng" : -4.7467603
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.1 km",
+                        "value" : 127
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 21
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7019776,
+                        "lng" : -4.748208
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e toward \u003cb\u003eC. Merlot\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "m{o}Fxa~[KhBCl@APGlACv@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7018334,
+                        "lng" : -4.7466858
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "13 m",
+                        "value" : 13
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 3
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7018611,
+                        "lng" : -4.7482068
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e onto \u003cb\u003eC. Merlot\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "k|o}Fhk~[V?"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7019776,
+                        "lng" : -4.748208
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "50 m",
+                        "value" : 50
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 7
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7019106,
+                        "lng" : -4.7488041
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e onto \u003cb\u003eS18 Industrial el Mola\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "s{o}Fhk~[CbA?BADCf@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7018611,
+                        "lng" : -4.7482068
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "1.3 km",
+                        "value" : 1267
+                     },
+                     "duration" : 
+                     {
+                        "text" : "4 mins",
+                        "value" : 246
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7056152,
+                        "lng" : -4.7621657
+                     },
+                     "html_instructions" : "At the roundabout, take the \u003cb\u003e1st\u003c/b\u003e exit onto \u003cb\u003eCam. de la Ermita\u003c/b\u003e\u003cdiv style=\"font-size:0.9em\"\u003eGo through 1 roundabout\u003c/div\u003e",
+                     "maneuver" : "roundabout-right",
+                     "polyline" : 
+                     {
+                        "points" : "}{o}F~n~[C?A?C@A?A@A?A@C@A@A@A@?@ABA@AB?@AB?BAB?B?B?@@B?B?@@B?B@@?B@@@@@@@@@@@@@@@@@?OdACRKzBEx@Cb@Cn@ADs@nHARAXEn@Ab@AVAbA@TC~AAvAAn@ALKr@c@vBYnBKl@G`@Kr@AJGXEJADS^EIAAAACACAEACAC?C?E?C?C@EBC@CBABCBAB?@CBADAD?D?DAF@D?D@D?D@DBB@DBBBBCD]j@Q^ENEHK^o@~BQh@Oj@Oh@IVW|@IVGNO^EFaApBo@lAQ\\CDCLI^"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7019106,
+                        "lng" : -4.7488041
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "32 m",
+                        "value" : 32
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 31
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7058048,
+                        "lng" : -4.7623166
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e onto \u003cb\u003eCalle Rda.\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "csp}Fpba\\CCECC?C?CBEBC@CD?@AB?@?D@F"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7056152,
+                        "lng" : -4.7621657
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.2 km",
+                        "value" : 208
+                     },
+                     "duration" : 
+                     {
+                        "text" : "2 mins",
+                        "value" : 128
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.7049233,
+                        "lng" : -4.7644189
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e to stay on \u003cb\u003eCalle Rda.\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "gtp}Fnca\\DF@@NPHJHJ\\`@RZV^FRDTDTJt@JlA@JJ`A"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7058048,
+                        "lng" : -4.7623166
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.4 km",
+                        "value" : 413
+                     },
+                     "duration" : 
+                     {
+                        "text" : "2 mins",
+                        "value" : 133
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.70132479999999,
+                        "lng" : -4.7642957
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e onto \u003cb\u003eCam. la de Mona\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "wnp}Frpa\\b@Ah@AZEp@GZA\\AF?NCNE\\S^Q@?TKHCFAREZEPAh@?dA@@?h@@F@B@D@DBDDFFJJLJNFz@P"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.7049233,
+                        "lng" : -4.7644189
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "1.5 km",
+                        "value" : 1544
+                     },
+                     "duration" : 
+                     {
+                        "text" : "5 mins",
+                        "value" : 273
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6888228,
+                        "lng" : -4.7703565
+                     },
+                     "html_instructions" : "Continue onto \u003cb\u003eCam. del Cristo\u003c/b\u003e",
+                     "polyline" : 
+                     {
+                        "points" : "gxo}Fzoa\\\\N\\RNJDDVR\\ZBBVV\\XJHRLLHb@^HJTX^b@RXDFLVFLTd@JT\\v@N\\DFR`@@BFLNP@@VXBB\\X@?\\TRLJDZPD@^PZLDBTJJDVJHBTHJ@b@H`@HH@XF`@JRDP@JDRJHDf@ZjAx@@@\\P?@^R?@TNHFJHPLDDJFLH`@N^N@?THJBTDJBF@LBL@T@L?H@XB@?XDF@VDHBNDPHDBRFH@LBRB@?N@P?@?NCd@ILEF?T?D?R@H?HAH@NBRDh@Hd@DD@V@J?`@@@ANAHAx@MVGTC`@C@?JAF@F@D@DBLBLB@?NB^@V?H?H@LBLD"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.70132479999999,
+                        "lng" : -4.7642957
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "0.2 km",
+                        "value" : 250
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 46
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.687008,
+                        "lng" : -4.771853699999999
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "cjm}Fvub\\@NBHBHFJb@n@V^?@b@h@JHDF@?D@DBF?LBL@TB@?XDJ@\\LLBFBB@BBDDBFFLDFDDDDDBF@F@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6888228,
+                        "lng" : -4.7703565
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "51 m",
+                        "value" : 51
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 8
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6871056,
+                        "lng" : -4.7712927
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eleft\u003c/b\u003e",
+                     "maneuver" : "turn-left",
+                     "polyline" : 
+                     {
+                        "points" : "y~l}F`_c\\@?BI?C@G?EAGAOGWOc@"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.687008,
+                        "lng" : -4.771853699999999
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "68 m",
+                        "value" : 68
+                     },
+                     "duration" : 
+                     {
+                        "text" : "1 min",
+                        "value" : 26
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6865278,
+                        "lng" : -4.7713141
+                     },
+                     "html_instructions" : "Sharp \u003cb\u003eright\u003c/b\u003e",
+                     "maneuver" : "turn-sharp-right",
+                     "polyline" : 
+                     {
+                        "points" : "m_m}Fp{b\\\\JD@JDNFJ?HALEJIBE"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6871056,
+                        "lng" : -4.7712927
+                     },
+                     "travel_mode" : "BICYCLING"
+                  },
+                  {
+                     "distance" : 
+                     {
+                        "text" : "1.4 km",
+                        "value" : 1408
+                     },
+                     "duration" : 
+                     {
+                        "text" : "4 mins",
+                        "value" : 237
+                     },
+                     "end_location" : 
+                     {
+                        "lat" : 41.6761715,
+                        "lng" : -4.770459799999999
+                     },
+                     "html_instructions" : "Turn \u003cb\u003eright\u003c/b\u003e\u003cdiv style=\"font-size:0.9em\"\u003eDestination will be on the left\u003c/div\u003e",
+                     "maneuver" : "turn-right",
+                     "polyline" : 
+                     {
+                        "points" : "y{l}Ft{b\\^VHFFDDBHBFBH@F@FBDFDHHNFLJZ\\zAJ\\JVNZJTRZ\\`@h@j@BBTTFDPLJH`@Zz@j@DBv@l@lAV\\HB@`@LZLLDLDJBRBd@?v@?\\CB?XAD@J?VBb@Bv@DN?Z?F?NAREHANCJAF?H?H@B@J@f@DT@F@L?JC@?HCFEFGBC\\c@JIDGDCDAFCFADCFEDIDGJSFKBEFGHIf@o@PWFI\\g@h@y@\\k@^e@LQDCJINIBATOf@]XSRQLOLMTYLQBEHOBIDK@?@GBG@EJSXg@HKFGDCRc@LUHQBGBC"
+                     },
+                     "start_location" : 
+                     {
+                        "lat" : 41.6865278,
+                        "lng" : -4.7713141
+                     },
+                     "travel_mode" : "BICYCLING"
+                  }
+               ],
+               "traffic_speed_entry" : [],
+               "via_waypoint" : []
+            }
+         ],
+         "overview_polyline" : 
+         {
+            "points" : "w~o}Ffb~[x@Gn@EKhBE~@KdCV?CfAEl@E?IBIFIV@ZJRFDSxAQtDGrAu@tHK`CEpECfCM`A}@fFSnAUxAGPS^EICCGCQCM@OLILCV@XFTFFa@p@i@xAaB~Fs@|BUf@qB~DUb@Ml@IGG?QNALFNPRRVp@|@V^FRJj@VbCLlAlAClAMpAGnAk@z@Wl@GnB@v@DXRJJ\\Rz@P\\Nl@^~@x@`Az@`@Vl@j@nA~Av@`BfA~BZd@z@v@xAz@jCfA`Ez@\\F\\PrChBbBlAXP`A^x@Rn@JfAFz@Lp@V~@Pd@@jASx@@R?b@HlBR~@ApB[n@EZHl@JjABZHDXJTz@nAt@|@TDr@Hd@Fj@PTNVb@JHNBFUKu@Oc@\\JPFZFVGNO^V`@T`@J\\n@h@vBVt@Zp@p@|@jAjAzB~A|@p@jB`@nAb@XHx@BrBElAHjBDl@IZEP?`AJ\\BXCJCNMr@y@ZKX[R_@JMjA{AdCsD^_@pAy@XS`@a@t@_Ah@oAb@s@LKn@sABC"
+         },
+         "summary" : "Cam. del Cristo",
+         "warnings" : 
+         [
+            "Bicycling directions are in beta. Use caution – This route may contain streets that aren't suited for bicycling."
+         ],
+         "waypoint_order" : []
+      }
+   ],
+   "status" : "OK"
+}

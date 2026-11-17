@@ -1,0 +1,15 @@
+{
+   "available_travel_modes" : 
+   [
+      "DRIVING",
+      "WALKING",
+      "BICYCLING"
+   ],
+   "geocoded_waypoints" : 
+   [
+      {},
+      {}
+   ],
+   "routes" : [],
+   "status" : "ZERO_RESULTS"
+}
