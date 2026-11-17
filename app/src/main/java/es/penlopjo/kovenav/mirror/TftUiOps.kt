@@ -257,11 +257,11 @@ class TftUiOps(private val ctx: Context) {
     }
 
     /** `🗺` opens/closes the layers panel on **both** screens: one state, as `📍` is. */
-    fun layers() {
-        val on = !KoveState.layersOpen.value
-        KoveState.layersOpen.value = on
-        KoveLog.add("map", "panel de capas ${if (on) "abierta" else "cerrada"} (desde la TFT)")
-    }
+    /** `🗺` opens/closes the layers panel on **both** screens: one state, as `📍` is.
+     *  Opening it also closes the search UI (typed text included): on the phone the panel and
+     *  the search share one top slot, so the rule lives in the shared state
+     *  (`KoveState.toggleLayers`) and both screens answer one same press. */
+    fun layers() = KoveState.toggleLayers("la TFT")
 
     fun pois() {
         val on = !KoveState.poisOpen.value

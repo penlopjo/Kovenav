@@ -320,6 +320,20 @@ fun PhoneMapScreen(
         // below), so the same condition drives the list in both modes.
         val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
 
+        // One slot at the top of the phone screen: the layers panel (opaque, pinned `TopEnd`) and
+        // the search UI (the quick-chips row + the results cards) answer to the SAME ring keys
+        // (`⬆⬇👆👆` reads the results) and to `🗺`/`📍`, and the panel paints exactly over the chips
+        // row and the results (see the layout note at the panel below). Both open at once is a
+        // list the rider cannot read nor press. `🗺` opening closes the search inside
+        // `KoveState.toggleLayers`; this effect is the other half, and because it watches the
+        // Flows it catches every door that opens a search: `📍`, a typed query, a quick chip,
+        // the dictation.
+        LaunchedEffect(layersOpen, poisOpen, searching) {
+            if (layersOpen && (poisOpen || searching)) {
+                KoveState.searchTakesPanelSlot("la map screen")
+            }
+        }
+
         // ------------------------------------------------ planning UI (hidden guiding)
         // Insets first, then the 12 dp margins: the pill hangs below the status bar
         // (the notifications shade) and the results list never eats the system buttons.
@@ -654,7 +668,13 @@ fun PhoneMapScreen(
             MapBtn(RemoteUiKeys.TILE_CENTER, night, onClick = onCenter, tile = tile)
             MapBtn(RemoteUiKeys.TILE_ZOOM_IN, night, onClick = onZoomIn, tile = tile)
             MapBtn(RemoteUiKeys.TILE_ZOOM_OUT, night, onClick = onZoomOut, tile = tile)
-            MapBtn(RemoteUiKeys.TILE_LAYERS, night, layersOpen, { KoveState.layersOpen.value = !layersOpen }, tile = tile)
+            MapBtn(
+                RemoteUiKeys.TILE_LAYERS,
+                night,
+                layersOpen,
+                { KoveState.toggleLayers("la map screen") },
+                tile = tile,
+            )
             // `📍` is the switch of **both** POI lists (groups + individual POIs, in the pill
             // row, the results and the route card): it is one switch for both, and closing
             // takes the active group and its list with it (`closePois`).

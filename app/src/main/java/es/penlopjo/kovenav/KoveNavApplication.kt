@@ -39,6 +39,12 @@ class KoveNavApplication : Application() {
         val key = BuildConfig.MAPS_API_KEY
         KoveLog.add("app", "KoveNav starting (API key " + (if (key.isNotBlank()) "loaded" else "MISSING") + ")")
         Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
+        // The Places client of the whole app: the search pill, the quick chips, the stop lists,
+        // the `📍` sweep along the route and the menu search all read `KoveRuntime.search`, and
+        // every one of them answers with an **empty list** when it is null (the map pill even
+        // logs `cliente Places ausente`), so a search that returns nothing with a line of no
+        // request in the log is this line missing. Created only after the key is in the SDK.
+        KoveRuntime.search = PlacesSearch(applicationContext)
         // The toast door of the remote: `● long` cycles the three modes — there is no `✥` tile —, so it
         // is the only press that changes the mode, and the line is read at the press.
         // It is not announced from the UI: `RemoteUiScreen` composes on the main screen, on the map

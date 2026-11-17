@@ -150,6 +150,55 @@ object KoveState {
         return true
     }
 
+    /**
+     * The layers panel and the search UI share the **same top slot** of the phone screen:
+     * the panel is opaque and pinned `TopEnd`, and the quick-chips row and the results
+     * cards land exactly under it (see the layout note at the panel in
+     * `ui/PhoneMapScreen.kt`). Two panels in one slot are one panel the rider cannot read
+     * nor press, and the ring presses controls that are not on screen, so the two are
+     * **mutually exclusive** and the rule lives here, in the shared state, not in one
+     * layout: the phone and the bike screen answer one same press.
+     */
+    /** `🗺`: opening takes the slot, so the search UI goes with it -- **typed text included**
+     *  (`📍` closing keeps the typed query, but here the pill would keep writing a debounced
+     *  search whose list the panel paints over). Closing stays a plain close. */
+    fun toggleLayers(from: String) {
+        if (layersOpen.value) {
+            layersOpen.value = false
+            KoveLog.add("map", "panel de capas cerrada (desde $from)")
+            return
+        }
+        if (poisOpen.value || searchChipQuery.value.isNotEmpty() || searchQuery.value.isNotEmpty()) {
+            KoveLog.add("mando", "escape: la UI de paradas se cierra desde $from (el panel de capas takes la slot)")
+            clearSearchUi()
+        }
+        layersOpen.value = true
+        KoveLog.add("map", "panel de capas abierta (desde $from)")
+    }
+
+    /** The whole search UI goes: the groups row, the POI lists, the chip query, the typed
+     *  text and the results. Only [toggleLayers] and [searchTakesPanelSlot] call it, when
+     *  the panel takes the slot; the `📍` door keeps the typed text (see
+     *  `ui/PhoneMapScreen.closePois`). */
+    fun clearSearchUi() {
+        poisOpen.value = false
+        searchChipQuery.value = ""
+        searchQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
+    }
+
+    /** The other half of the one-slot rule: a search that arrives while the panel is open
+     *  gives the slot back to the search and the panel goes. It is called from a `LaunchedEffect`
+     *  on the map screen, so it catches **every** write of the search state -- `📍`, a typed
+     *  query, a quick chip, the dictation -- and not only the doors that know about the panel.
+     *  The bike screen keeps working: the map activity still composes while the phone sleeps,
+     *  and the panel card on the TFT reads the same Flow (see `mirror/TftPanelRender.kt`). */
+    fun searchTakesPanelSlot(from: String) {
+        if (!layersOpen.value) return
+        layersOpen.value = false
+        KoveLog.add("mando", "escape: el panel de capas se cierra desde $from (la UI de paradas takes la slot)")
+    }
+
     /** The phone screen is awake with the map in front: while this is true the phone
      *  owns the camera and the panel copies it (see [CameraMirror]).
      *
