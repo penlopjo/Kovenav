@@ -636,6 +636,11 @@ fun PhoneMapScreen(
                     }
                 }
             }
+            // The layers panel and the button column are **siblings** of the guiding search
+            // block, not its children: `🗺`/`📍`/`N◎+−` are drawn in **both** modes (planning
+            // and guiding), and living inside `if (navRunning && poisOpen)` meant the whole
+            // toolbar never composed while planning — the map answered with no tiles at all.
+        }
 
             // ------------------------------------------------ the layers panel (top-right)
             // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
@@ -784,7 +789,6 @@ fun PhoneMapScreen(
                 }
             }
     }
-                }
 }
 
 /** The sizes a **result row** can use in the width it is drawn in: `(photo square, action tile)`.
