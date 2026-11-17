@@ -15,3 +15,13 @@
 local.properties
 secrets.properties
 tools/preview/node_modules/
+
+field.log
+display.txt
+windows.txt
+windows2.txt
+mirror_state.txt
+media_session.txt
+input.txt
+bl_log.txt
+bt.txt
