@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.nav
 
 import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.AlternateRoutesStrategy
 import com.google.android.libraries.navigation.AudioGuidanceSettings
@@ -576,6 +577,11 @@ class NavCoordinator(private val app: Application) {
         // point glued to the road of the trip that just ended.
         runCatching { roadSnapped?.resetFreeNav() }
             .onFailure { e -> KoveLog.add("nav", "resetFreeNav rechazado: ${e.message}") }
+        // The steps service is started by every SDK broadcast of the guidance and **nobody**
+        // ever stops it, so after `■` it stays as a started service in the app, alive through
+        // the `START_STICKY` restarts. The trip is over: the service goes with it.
+        runCatching { app.stopService(Intent(app, StepsDataService::class.java)) }
+            .onFailure { e -> KoveLog.add("nav", "stopService(steps) rechazado: ${e.message}") }
         KoveState.traveledRoute.value = emptyList()
         // The trip is over: the variants belong to these destinations, and the next route
         // is a different trip, so the list and the remembered waypoints go with it.

@@ -33,6 +33,14 @@ class StepsDataService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) return START_STICKY
+        // After guidance stops, the SDK sends the last payload (the guidance-end goodbye).
+        // The service has no work after it, and `stopNavigation()` has already stopped it, so
+        // this broadcast must not leave it alive: if guidance is not running, this is the
+        // SDK saying goodbye, and the service closes itself.
+        if (!KoveState.navRunning.value) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val extras = intent.extras ?: return START_STICKY
         val keys = extras.keySet().toList()
         if (KoveState.stepsKeys.value != keys) {
