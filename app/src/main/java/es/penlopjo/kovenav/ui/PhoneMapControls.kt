@@ -442,7 +442,9 @@ internal fun ResultRow(
     Row(
         modifier = Modifier
             .remoteUiTarget(rowId, p.primary, { onPick(p) })
-            .fillMaxWidth()
+            // **No** `fillMaxWidth()`: the card hugs its content. With the fill, a short name
+            // left a band of empty card across the row, and the actions (which the fill pushed
+            // all the way to the right edge) read as three signs floating in the white.
             .background(if (night) PillDark else PillLight, RoundedCornerShape(14.dp))
             .remoteUiRing(rowId, 14.dp)
             .clickable { onPick(p) }
@@ -471,19 +473,27 @@ internal fun ResultRow(
                 Text("📍", fontSize = 20.sp)
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
+        // The text column and the two inner rows **no longer** carry `weight(1f)`: the weight
+        // stretched the column to the whole row, which is the second source of the empty band
+        // (and it pinned the actions to the right edge). Without it the column takes the width
+        // of its words and `＋ 🏁 ★` follow them. The two lines that must not wrap say so with
+        // `maxLines = 1` + `Ellipsis`, so one piece of information is one line and the row stays
+        // two lines tall (name + distance, secondary + category) instead of growing on a long
+        // address; a name cut by the ellipsis is still readable, and `★` opens the full card.
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(p.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (distance.isNotEmpty()) {
                     Text(distance, fontSize = 12.sp, color = GoogleBlue, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     p.secondary,
                     fontSize = 12.sp,
                     color = if (night) SubtleDark else SubtleLight,
-                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (category.isNotEmpty()) {
                     Text(category, fontSize = 12.sp, color = GoogleBlue)
@@ -508,42 +518,54 @@ internal fun ResultRow(
                 }
             }
         }
-        if (routeActive) {
-            // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
-            // destination. Both re-compute the guided route, so the SDK line, the voice and
-            // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
-            // gives the destination, so the two presses are not read as one.
+        // The actions live in **one cluster row** instead of being three children of the outer
+        // row: the outer row spaces its children 10 dp apart and each glyph carried 6 dp of
+        // padding, so a card with a route was eating ~101 dp of icons (3 × 27 dp of cell + 3 gaps
+        // of 10 dp) plus the empty column the weight had opened before them. One tight cluster
+        // (6 dp between glyphs, 4 dp of padding: ~79 dp) keeps the three signs legible as a
+        // group, next to the words, and the tap stays the glyph cell — gloves press the row
+        // itself, and `●` on the ring runs the same action (`resAddStop` / `resFlag` / `resCard`).
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (routeActive) {
+                // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
+                // destination. Both re-compute the guided route, so the SDK line, the voice and
+                // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
+                // gives the destination, so the two presses are not read as one.
+                Text(
+                    "＋",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = GoogleBlue,
+                    modifier = Modifier
+                        .remoteUiTarget(RemoteUiKeys.resAddStop(p.placeId), "＋ ${p.primary}", { onAddStop(p) })
+                        .remoteUiRing(RemoteUiKeys.resAddStop(p.placeId), 8.dp)
+                        .clickable { onAddStop(p) }
+                        .padding(horizontal = 4.dp),
+                )
+                Text(
+                    "🏁",
+                    fontSize = 14.sp,
+                    color = GoogleRed,
+                    modifier = Modifier
+                        .remoteUiTarget(RemoteUiKeys.resFlag(p.placeId), "🏁 ${p.primary}", { onSetDestination(p) })
+                        .remoteUiRing(RemoteUiKeys.resFlag(p.placeId), 8.dp)
+                        .clickable { onSetDestination(p) }
+                        .padding(horizontal = 4.dp),
+                )
+            }
             Text(
-                "＋",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                "★",
+                fontSize = 14.sp,
                 color = GoogleBlue,
                 modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.resAddStop(p.placeId), "＋ ${p.primary}", { onAddStop(p) })
-                    .remoteUiRing(RemoteUiKeys.resAddStop(p.placeId), 8.dp)
-                    .clickable { onAddStop(p) }
-                    .padding(horizontal = 6.dp),
-            )
-            Text(
-                "🏁",
-                fontSize = 14.sp,
-                color = GoogleRed,
-                modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.resFlag(p.placeId), "🏁 ${p.primary}", { onSetDestination(p) })
-                    .remoteUiRing(RemoteUiKeys.resFlag(p.placeId), 8.dp)
-                    .clickable { onSetDestination(p) }
-                    .padding(horizontal = 6.dp),
+                    .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), "★ ${p.primary}", onShowDetail)
+                    .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 8.dp)
+                    .clickable(onClick = onShowDetail)
+                    .padding(horizontal = 4.dp),
             )
         }
-        Text(
-            "★",
-            fontSize = 14.sp,
-            color = GoogleBlue,
-            modifier = Modifier
-                .remoteUiTarget(RemoteUiKeys.resCard(p.placeId), "★ ${p.primary}", onShowDetail)
-                .remoteUiRing(RemoteUiKeys.resCard(p.placeId), 8.dp)
-                .clickable(onClick = onShowDetail)
-                .padding(horizontal = 6.dp),
-        )
     }
 }
