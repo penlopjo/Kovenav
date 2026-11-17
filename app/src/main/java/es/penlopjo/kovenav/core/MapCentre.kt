@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import java.util.Locale
 import es.penlopjo.kovenav.ui.Prediction
 import kotlin.math.cos
@@ -88,5 +89,39 @@ object MapCentre {
         primary = "centro del mapa",
         secondary = "%.5f, %.5f".format(lat, lng),
     )
+
+    /** The longitude kept in the world: a bound grown west of −180° must not land on the other
+     *  side of the globe (the same rule as [panTarget]). */
+    private fun norm(lng: Double): Double = ((lng + 540.0) % 360.0) - 180.0
+
+    /**
+     * The frame that puts a **whole route** inside the visible part of the map: the bounds of its
+     * points, **expanded** by [marginFraction] of the larger span, with a floor of [minDeg]
+     * (≈2,2 km) so a two-point route on the same street still gets a frame the rider can read.
+     *
+     * Why expanded, and not the exact route: the public Navigation SDK publishes **no** route
+     * geometry — the app gets the km and the minutes of the route it computed, plus the traveled
+     * points, never the polyline the SDK drew — so the rectangle the app knows is the rectangle of
+     * the stops. A road route arcs around a city, leaves the straight line of the stops by a few
+     * km, and follows a parallel service road; the growth is what keeps that arc inside the frame,
+     * and the camera padding (`applyMapPadding`) is what keeps the frame inside what the rider can
+     * see (the pill, the tile column and the cards are outside the padded area).
+     *
+     * One point: the span is 0, so the floor is the margin, and the frame is the riding zoom.
+     */
+    fun frameOf(pts: List<LatLng>, marginFraction: Float = 0.18f, minDeg: Double = 0.02): LatLngBounds {
+        require(pts.isNotEmpty()) { "la ruta no tiene puntos: no hay cuadro que encuadrar" }
+        val b = LatLngBounds.builder()
+        pts.forEach { b.include(it) }
+        val bb = b.build()
+        val latSpan = bb.northeast.latitude - bb.southwest.latitude
+        val lngSpan = bb.northeast.longitude - bb.southwest.longitude
+        val margin = maxOf(latSpan, lngSpan) * marginFraction
+        val m = if (margin < minDeg) minDeg else margin
+        return LatLngBounds(
+            LatLng((bb.southwest.latitude - m).coerceIn(-85.0, 85.0), norm(bb.southwest.longitude - m)),
+            LatLng((bb.northeast.latitude + m).coerceIn(-85.0, 85.0), norm(bb.northeast.longitude + m)),
+        )
+    }
 
 }

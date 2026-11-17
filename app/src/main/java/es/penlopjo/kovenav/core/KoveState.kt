@@ -321,6 +321,26 @@ object KoveState {
     val variantsBusy = MutableStateFlow(false)
 
     /**
+     * The routes ask for the camera: a counter, collected by `MapPreviewActivity`, which runs its
+     * `overview()`. It is raised at the **end** of the `Calcular` sweep and when the probe of a
+     * pressed row answers, because those are the two moments the SDK has drawn a route on the map
+     * and the rider has to see it **whole** in the visible part of the map (the camera padding is
+     * the pill, the tile column and the cards, and the bounds are the stops grown by
+     * [MapCentre.frameOf]).
+     *
+     * A counter, not a boolean: a boolean set once never fires again, and pressing two rows in a
+     * row has to frame twice. The first value is 0 and the collector skips it (framing at app
+     * start would move the camera away from the rider before they have a route).
+     */
+    val routesFrame = MutableStateFlow(0)
+
+    /** One framing asked. Logged, so a route that "never appears" can be read in the field log. */
+    fun requestRoutesFrame(reason: String) {
+        routesFrame.value += 1
+        KoveLog.add("ruta", "se pide encuadrar la ruta: $reason")
+    }
+
+    /**
      * Ask the SDK to **paint** the alternates on the map (`AlternateRoutesStrategy.SHOW_ALL`
      * on the `RoutingOptions`): Google Maps' gray lines next to the route being followed.
      * Persisted: a rider who turned the extra lines off for the read keeps them off.

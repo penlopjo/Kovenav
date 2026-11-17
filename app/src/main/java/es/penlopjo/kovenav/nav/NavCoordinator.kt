@@ -419,6 +419,11 @@ class NavCoordinator(private val app: Application) {
             // again, so the probe that was drawn does not stay as the route being followed.
             if (KoveState.navRunning.value) {
                 computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = currentFlags())
+            } else {
+                // Planning: the SDK has drawn the last probe (the chosen type), and the rider has
+                // to read that route **whole** in the visible part of the map. The sweep itself
+                // does not frame: framing on every probe would yank the camera 4 times.
+                KoveState.requestRoutesFrame("fin de la tanda")
             }
             return
         }
@@ -488,10 +493,12 @@ class NavCoordinator(private val app: Application) {
         }
         KoveState.setRouteType(v.type)
         KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)} (la guía no arranca: `Seguir ruta` es la puerta)")
-        // Planning: the probe draws the chosen route in full on the map, guidance stays off. While
-        // guiding, the collector of the activity re-computes the guided route with the type.
+        // Planning: the probe draws the chosen route in full on the map, guidance stays off, and
+        // when the SDK answers the framing is asked, so the route appears **whole** in the visible
+        // part of the map (see [KoveState.routesFrame]). While guiding, the collector of the
+        // activity re-computes the guided route with the type, and the follow camera owns the frame.
         if (!KoveState.navRunning.value) {
-            routeProbe(nav, wps, v.type, showAll = true) { }
+            routeProbe(nav, wps, v.type, showAll = true) { KoveState.requestRoutesFrame("ruta elegida") }
         }
     }
 

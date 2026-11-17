@@ -5,7 +5,6 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.Polyline
@@ -19,6 +18,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.ui.theme.RouteBlue
 import es.penlopjo.kovenav.ui.theme.RouteCasingDark
@@ -228,11 +228,13 @@ class MapRouteOverlay(private val map: GoogleMap) {
             return
         }
         if (pts.isEmpty()) return
-        val bounds = LatLngBounds.builder()
-        pts.forEach { bounds.include(it) }
+        // The rectangle of the stops, grown: the SDK draws its route over the roads, and the app
+        // has no polyline of it, so the exact route is not a bound the app can ask for. See
+        // [MapCentre.frameOf].
+        val bounds = MapCentre.frameOf(pts)
         try {
-            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), PADDING_PX))
-            KoveLog.add("route", "la cámara encuadra ${pts.size} punto(s)")
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, PADDING_PX))
+            KoveLog.add("route", "la cámara encuadra ${pts.size} punto(s) con margen")
         } catch (e: Exception) {
             // The panel surface is not sized yet (right after getMapAsync): keep the
             // default camera, the next route change frames it.

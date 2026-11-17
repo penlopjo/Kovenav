@@ -131,6 +131,18 @@ Package: `es.penlopjo.kovenav`
   draws that route; `Seguir ruta` (`card-start`) is the **only** door that starts guidance, and it
   runs the selected route. The collector of `KoveState.routeType` in `MapPreviewActivity` is the
   mid-ride swap, so a row press while guiding bills one recomputation, not two.
+- **The route must be seen whole, inside the visible part of the map.** The framing is asked by a
+  Flow (`KoveState.routesFrame`, a counter — two presses frame twice, the app-start value 0 is not
+  a press), collected by `MapPreviewActivity`, which runs its `overview()`: the overlay bounds when
+  planning, the SDK `showRouteOverview()` when guiding. The request is raised at the **end** of the
+  `Calcular` sweep and when the probe of a pressed row answers, never on every probe (framing four
+  times would yank the camera). The bounds are the stops grown by `MapCentre.frameOf`
+  (18% of the larger span, floor ≈2 km): the public Navigation SDK publishes **no** route
+  polyline, only km/minutes and the traveled points, so the rectangle the app knows is the
+  rectangle of the stops, and the growth is what keeps the road that arcs around a city inside.
+  `applyMapPadding` adds the right side (44 dp tile + 8 dp end padding) so the frame centers in
+  the area the rider sees, not under `N ◎ + − 🗺 🛣 📍`. Framing mid-guidance stays the rider's
+  explicit `Ver ruta`: the follow camera owns the frame at 60 km/h.
 - **No help sentences and no page sentence under the routes.** Gone: "tocar una ruta la pone y
   arranca la guía" (phone panel, phone card, bike card), the page sentence
   `▲▼◀▶ traen las filas de rutas por tipo: 1–4 de 4` (`RemoteUiScrollHint` of the routes panel), and

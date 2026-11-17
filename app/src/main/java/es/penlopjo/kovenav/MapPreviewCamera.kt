@@ -230,9 +230,13 @@ import kotlinx.coroutines.launch
 
     /**
      * The map camera padding: the room the SDK's cards take (the turn header at the
-     * top, the ETA card + footer at the bottom), plus the height of the system bars.
-     * `GoogleMap.setPadding` moves the camera target and the SDK's anchored UI, so
-     * the blue dot is never left under the notifications zone or the nav bar.
+     * top, the ETA card + footer at the bottom), plus the height of the system bars, plus
+     * the width the **tile column** owns on the right (the 44 dp tile + its 8 dp end
+     * padding). `GoogleMap.setPadding` moves the camera target and the SDK's anchored UI,
+     * so the blue dot is never left under the notifications zone or the nav bar, and the
+     * frame a route asks for (`newLatLngBounds`) centers in the area the rider can see:
+     * without the right padding, the right half of the framed route lands under
+     * `N ◎ + − 🗺 🛣 📍`.
      */
     internal fun MapPreviewActivity.applyMapPadding() {
         val m = mapRef ?: return
@@ -241,7 +245,7 @@ import kotlinx.coroutines.launch
             m.setPadding(
                 sysBar.left,
                 (64 * d).toInt() + sysBar.top,
-                sysBar.right,
+                sysBar.right + (52 * d).toInt(),
                 (168 * d).toInt() + sysBar.bottom,
             )
         }.onFailure { e -> KoveLog.add("map", "padding del mapa rechazado: ${e.message}") }

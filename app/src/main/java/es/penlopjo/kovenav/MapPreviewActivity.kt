@@ -414,6 +414,15 @@ class MapPreviewActivity : ComponentActivity() {
                 if (KoveState.navRunning.value) startGuidance()
             }
         }
+        // The routes ask for the camera: `Calcular` finishes its sweep and a pressed row's probe
+        // answers, and the rider has to read the route **whole** inside the visible part of the map.
+        // `overview()` is the door of both states (the overlay bounds when planning, the SDK
+        // `showRouteOverview` when guiding), and the padding of the camera is what makes the frame
+        // the visible area: the pill, the tile column and the cards stay outside it. The first
+        // value (0) is not a request: framing at app start would move the camera off the rider.
+        lifecycleScope.launch {
+            KoveState.routesFrame.collect { n -> if (n > 0) overview() }
+        }
         // The census state is collected by the UI; launching the daily refresh here
         // covers the case where the app was started before the network came up.
         lifecycleScope.launch {
