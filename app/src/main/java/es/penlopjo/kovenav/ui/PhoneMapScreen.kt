@@ -325,10 +325,13 @@ fun PhoneMapScreen(
         // landscape, so the rail is not a constant). See the note at the column below.
         val tiles = if (navRunning) 7 else 6
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
-        // The rail the column eats from the right edge of the safe area: the column pads 12 dp
-        // at its end, so the tiles end 12 dp inside the safe edge and start `12 + tile` inside;
-        // 8 dp more of gap keeps a row action (`＋ 🏁 ★`) from landing under the first tile.
-        val rail = 12.dp + tile + 8.dp
+        // The rail the column eats from the right edge of the safe area: the tiles end 12 dp
+        // inside the safe edge (their own end padding) and start `12 + tile` inside. The panels
+        // pay their own 12 dp of margin inside their padding, so the rail is **only the tile +
+        // the 8 dp of gap** that keeps a row action (`＋ 🏁 ★`) from landing under the first
+        // tile. Counting the 12 dp in the rail as well double-paid the margin and left a 20 dp
+        // air band between the cards and the toolbar the phone does not have.
+        val rail = tile + 8.dp
         // The pill only pays the rail when the tiles of the right column **reach its row**: in a
         // portrait screen the column ends **above** it (measured: the pill row at y 124..176, the
         // first tile of the column at y ~214), so the box keeps its full width and its `🎤` does
@@ -418,7 +421,7 @@ fun PhoneMapScreen(
                             rail = pillRail,
                         )
                         if (poisOpen) {
-                            Box(modifier = Modifier.padding(end = rail).height(chipsH)) {
+                            Box(modifier = Modifier.padding(end = 12.dp + rail).height(chipsH)) {
                                 ChipsRow(night, chipQuery) { closePois() }
                             }
                         }
@@ -460,7 +463,7 @@ fun PhoneMapScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .fillMaxWidth(0.62f)
+                            .fillMaxWidth(0.78f)
                             .padding(start = 12.dp, end = 6.dp, bottom = 12.dp),
                     ) {
                         RouteCard(
@@ -609,7 +612,7 @@ fun PhoneMapScreen(
                         night = night,
                         rail = pillRail,
                     )
-                    Box(modifier = Modifier.padding(end = rail).height(chipsH)) {
+                    Box(modifier = Modifier.padding(end = 12.dp + rail).height(chipsH)) {
                         ChipsRow(night, chipQuery) { closePois() }
                     }
                     if (results.isNotEmpty()) {

@@ -140,7 +140,7 @@ internal fun RouteCard(
             // The routing of a motorbike, as Google Maps' route options: the SDK travel
             // mode for a two-wheeler, avoid autovías, avoid tolls. They are applied on
             // the `RoutingOptions` of `setDestinations`.
-            // **LazyRow, not a plain Row**: the card is 62% of the screen (≈180 dp of
+            // **LazyRow, not a plain Row**: the card is 78% of the screen (≈257 dp of
             // content) and these three chips need ≈260 dp, so a plain Row measured the
             // last chip with 0 px of width. It wrapped one letter per line (a 300 dp tall
             // column), ate the vertical space of the card, and the header line and the
@@ -177,7 +177,7 @@ internal fun RouteCard(
             // bring the chip that is out of the window (see `RemoteUiScrollHint`).
             RemoteUiScrollHint(routeChipsState, night, "chips de ruta")
             // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
-            // ≈180 dp card, so the header line had ≈10 dp left, wrapped into a narrow
+            // ≈257 dp card, so the header line had ≈87 dp left, wrapped into a narrow
             // column and was clipped out of the tree (the rider saw the card without its
             // header). The header gets **its own line**, where the full width is free, and
             // it names the destination, so the rider reads *where* the route ends without
@@ -421,7 +421,7 @@ internal fun RouteCard(
                 // switch does, so the two radar words are not read as one thing.
                 MapChip(RemoteUiKeys.CHIP_AVISOS, radarWatch, night, id = RemoteUiKeys.CARD_AVISOS, onClick = onRadarWatch)
             }
-            // One line, and short on purpose: the card is 62 % of the screen (≈180 dp of
+            // One line, and short on purpose: the card is 78 % of the screen (≈257 dp of
             // content), the header row has to fit `Radares del camino (N)` + the chip in
             // one line, and a caption that wraps eats the vertical space of the radar rows
             // below (`weight(1f, fill = false)` gives the card what is left, and the last
