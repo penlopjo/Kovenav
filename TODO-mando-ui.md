@@ -31,6 +31,22 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   pantalla del anillo cuando el móvil duerme.
 - `mirror/TftUiOps.kt` — toda pulsación de la TFT es la misma escritura de Flows/prefs.
 
+## Fixed (geometry of the result row)
+
+- [x] **The result row and the chips row reserve the tile rail** (`4774ee7`) and they do it **only
+  once**, in the container that carries pill + chips + results (a `BoxWithConstraints` with
+  `padding(end = rail)`); before, each block repeated the inset, so the cards paid **two** rails
+  (search column ~195 dp in a 375 dp portrait, text column ~49 dp).
+- [x] The **size of the row comes from the width**: `rowSearchTiles(maxWidth)` returns
+  `(photo square, action tile)` keeping a floor of **150 dp for the words** — that was the real bug:
+  with a fixed photo of 52 and fixed tiles of 34, on a 360 dp phone the names only had ~113 dp and
+  every word broke one under the next (a vertical strip of letters). The square is the first casualty
+  (52 → 40 → 0 dp), the tiles get a third of the rest (20..36 dp); the actions stay tiles
+  `RowActionChip` (light fill + thin border, never bare glyphs), the card keeps a **fixed width**
+  (`fillMaxWidth` + `weight(1f)` on the text) so the taps line up in one column, and the lines that
+  must not wrap take `maxLines = 1` + `Ellipsis` (the full address goes to `★`, which opens the card).
+  commit: `result row: the width of the words comes first (rowSearchTiles)`
+
 
 ## Pruebas
 

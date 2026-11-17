@@ -329,6 +329,8 @@ fun PhoneMapScreen(
         // at its end, so the tiles end 12 dp inside the safe edge and start `12 + tile` inside;
         // 8 dp more of gap keeps a row action (`＋ 🏁 ★`) from landing under the first tile.
         val rail = 12.dp + tile + 8.dp
+        // The widths the row sizes come from are read **inside** each search Column (a
+        // `ColumnWithConstraints`), where `maxWidth` is already the safe width minus the rail.
 
         // One slot at the top of the phone screen: the layers panel (opaque, pinned `TopEnd`) and
         // the search UI (the quick-chips row + the results cards) answer to the SAME ring keys
@@ -353,7 +355,23 @@ fun PhoneMapScreen(
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                SearchPill(
+                // The rail of the button column, applied **once** to the search trio (the pill,
+                // the chips, the results) and not to the route card: the three are full width,
+                // the map tiles hang at the right end of the same band, and without the inset
+                // the right end of the pill (its `🎤`), the last quick chips and the right end
+                // of every card (its `＋ 🏁 ★`) sat under a tile, so their taps went to the tile
+                // painted there. It is one inset for the three, not one per row: applied per row
+                // the cards lost **two** rails of width and the text column of every card went
+                // to ~49 dp, which is what folded the words into a vertical strip of letters.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = rail),
+                ) {
+                    // The two sizes the result rows get, read from the width this container has
+                    // after the rail (see the width rule in `rowSearchTiles`).
+                    val (photoTile, actionTile) = rowSearchTiles(maxWidth)
+                    SearchPill(
                     query = query,
                     // Typing in the pill is always a free-text query: the active quick chip
                     // is dropped, so a chip query for `gasolinera` does not silently filter
@@ -373,16 +391,9 @@ fun PhoneMapScreen(
                     night = night,
                 )
                 if (poisOpen) {
-                    // The rail of the button column: the quick chips are a full-width row, so
-                    // without the inset the last chips (the rightmost of the row) sit **under**
-                    // the tiles, and their taps go to the tile that was painted there (option
-                    // A: reserve the same width the column measures, `rail`).
-                    Box(modifier = Modifier.padding(end = rail)) {
-                        ChipsRow(night, chipQuery) { closePois() }
-                    }
+                    ChipsRow(night, chipQuery) { closePois() }
                 }
                 if (results.isNotEmpty() && (searching || poisOpen)) {
-                    Box(modifier = Modifier.padding(end = rail)) {
                     ResultsList(
                         results,
                         details,
@@ -390,13 +401,15 @@ fun PhoneMapScreen(
                         route.isNotEmpty(),
                         guiding = false,
                         listH = 260.dp,
+                        photoTile,
+                        actionTile,
                         // In planning, pressing a row adds the place to the route, as today.
                         onPick,
                         { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
                         onAddStop,
                         onSetDestination,
                     )
-                    }
+                }
                 }
 
                 // ------------------------------------------------ route card (left) + POIs of the way
@@ -525,11 +538,17 @@ fun PhoneMapScreen(
         // and the Kove HUD (NAVI JSON) on the new route, so pressing `＋` on the bike is a
         // **physical-device test**, not a preview.
         if (navRunning && poisOpen) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    // Same rail as the planning block (the hoisted `rail`, read with the seven
+                    // tiles guiding uses), applied **once** to the whole block.
+                    .padding(end = rail),
             ) {
+                // Same two sizes as the planning block, read from the width the guiding block
+                // has after the rail (see the width rule in `rowSearchTiles`).
+                val (photoTile, actionTile) = rowSearchTiles(maxWidth)
                 SearchPill(
                     query = query,
                     onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
@@ -545,14 +564,8 @@ fun PhoneMapScreen(
                     onOpenChips = { closePois() },
                     night = night,
                 )
-                // The rail of the button column, same inset as the planning block: while
-                // guiding the tiles column has seven tiles, so the rail is read from the
-                // hoisted `rail` that the column itself uses.
-                Box(modifier = Modifier.padding(end = rail)) {
-                    ChipsRow(night, chipQuery) { closePois() }
-                }
+                ChipsRow(night, chipQuery) { closePois() }
                 if (results.isNotEmpty()) {
-                    Box(modifier = Modifier.padding(end = rail)) {
                     ResultsList(
                         results,
                         details,
@@ -560,6 +573,8 @@ fun PhoneMapScreen(
                         route.isNotEmpty(),
                         guiding = true,
                         listH = 200.dp,
+                        photoTile,
+                        actionTile,
                         // Pressing a row while guiding **inserts** the stop in the route (at
                         // its km), the same press as `＋`: appending a stop at the end of a
                         // ride the rider is already on is not what a press on a result means
@@ -569,7 +584,6 @@ fun PhoneMapScreen(
                         onAddStop,
                         onSetDestination,
                     )
-                    }
                 }
             }
         }
@@ -721,4 +735,32 @@ fun PhoneMapScreen(
             }
         }
     }
+}
+
+/** The sizes a **result row** can use in the width it is drawn in: `(photo square, action tile)`.
+ *  The row pays, before the words get anything: 12 dp of list padding on each side, 12 dp of card
+ *  padding on each side, the photo square plus one 10 dp gap, and the three action tiles plus their
+ *  two gaps of 6 dp. Whatever remains is the words, and the words have a **floor** of 150 dp (≈ 18
+ *  characters at 15 sp) because they are the only thing in the row that cannot be paid by shrinking
+ *  a glyph: with a fixed 52 dp photo and fixed 34 dp tiles on a 360 dp phone they only got ~113 dp,
+ *  and a name or an address folded into a vertical strip of letters (what the photos showed). So the
+ *  floor is what is fixed and the sizes are what is computed — the photo square is the first casualty
+ *  (0 dp below 300 dp inside the paddings, where a thumb is not worth a quarter of the row; Google
+ *  Maps drops it in its compact rows too), it comes back at 40 dp in a mid-size row and at 52 dp in
+ *  a wide one, and the tiles get a third of the rest, clamped to 20..36 dp so the tap — and the ring
+ *  of `resAddStop` / `resFlag` / `resCard` — stays aimable. A long name or address does not fold
+ *  either: the lines that must not wrap take `maxLines = 1` + `Ellipsis`, and `★` opens the full
+ *  card with the address. `inside` is the width the container carrying the rail reports (`maxWidth`).
+ */
+private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
+    val rowIn = inside - 24.dp - 24.dp
+    val photo =
+        when {
+            rowIn >= 400.dp -> 52.dp
+            rowIn >= 300.dp -> 40.dp
+            else -> 0.dp
+        }
+    val gapPhoto = if (photo > 0.dp) 10.dp else 0.dp
+    val tile = ((rowIn - photo - gapPhoto - 10.dp - 12.dp - 150.dp) / 3).coerceIn(20.dp, 36.dp)
+    return photo to tile
 }

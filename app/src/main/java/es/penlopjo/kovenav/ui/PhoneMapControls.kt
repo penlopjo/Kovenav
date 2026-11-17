@@ -248,6 +248,13 @@ internal fun ResultsList(
     routeActive: Boolean,
     guiding: Boolean,
     listH: Dp,
+    /** Sizes the **caller** measured, so the row can adapt to the width it is drawn in: the
+     *  place photo square and the action tiles. They cannot be fixed, see the note at `photoTile`
+     *  in `PhoneMapScreen`: with a 52 dp photo and 34 dp tiles in portrait the words only got
+     *  ~113 dp and a name or an address folded into a vertical strip of letters.
+     */
+    photoTile: Dp = 52.dp,
+    actionTile: Dp = 34.dp,
     onPick: (Prediction) -> Unit,
     /** `★` on a row: the place card is fetched on the explicit press. The **caller** owns
      *  the `details` map (the phone screen keeps it as state), so the callback lands the
@@ -275,6 +282,8 @@ internal fun ResultsList(
                 night,
                 details[p.placeId],
                 routeActive,
+                photoTile,
+                actionTile,
                 onPick,
                 // The place card is fetched on an explicit press: FetchPlace is billable, so
                 // it never runs on the whole autocomplete list.
@@ -426,6 +435,8 @@ internal fun ResultRow(
      *  destination of the ride). With no route, pressing the row adds the stop, as today.
      */
     routeActive: Boolean,
+    photoTile: Dp = 52.dp,
+    actionTile: Dp = 34.dp,
     onPick: (Prediction) -> Unit,
     onShowDetail: () -> Unit,
     onAddStop: (Prediction) -> Unit,
@@ -457,23 +468,30 @@ internal fun ResultRow(
     ) {
         // The place's own photo (FetchPhoto), in the square Google Maps puts at the
         // left of each result row.
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .background(GoogleBlueSoft, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            val photo = card?.photo
-            if (photo != null) {
-                Image(
-                    bitmap = photo.asImageBitmap(),
-                    contentDescription = "Foto de ${p.primary}",
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                )
-            } else {
-                Text("📍", fontSize = 20.sp)
+        // The photo square only when there is room for it: on a narrow phone it eats a sixth
+        // of the card and the words are what matters, so `photoTile` arrives 0 dp there and the
+        // row starts with the words (see the width rule at the search container in
+        // `PhoneMapScreen`). The placeholder glyph follows the square, so a 40 dp box does not
+        // get a 20 sp 📍 touching its edges.
+        if (photoTile > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .size(photoTile)
+                    .background(GoogleBlueSoft, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val photo = card?.photo
+                if (photo != null) {
+                    Image(
+                        bitmap = photo.asImageBitmap(),
+                        contentDescription = "Foto de ${p.primary}",
+                        modifier = Modifier
+                            .size(photoTile)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                } else {
+                    Text("📍", fontSize = (photoTile.value * 0.42f).sp)
+                }
             }
         }
         // The text column carries `weight(1f)`: the card has a **fixed width** (the fill above),
@@ -545,21 +563,23 @@ internal fun ResultRow(
                 // destination. Both re-compute the guided route, so the SDK line, the voice and
                 // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
                 // gives the destination, so the two presses are not read as one.
-                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, GoogleBlue, { onAddStop(p) })
-                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, GoogleRed, { onSetDestination(p) })
+                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, GoogleBlue, actionTile, { onAddStop(p) })
+                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, GoogleRed, actionTile, { onSetDestination(p) })
             }
-            RowActionChip(RemoteUiKeys.resCard(p.placeId), "★", p.primary, night, GoogleBlue, onShowDetail)
+            RowActionChip(RemoteUiKeys.resCard(p.placeId), "★", p.primary, night, GoogleBlue, actionTile, onShowDetail)
         }
     }
 }
 
-/** Result-row action as a **tile** of 34 dp: the card has a fixed width, so an action needs a
- *  shape of its own to stop reading as a floating sign and to give the thumb a real tap square
- *  (gloves press the row itself, and `●` on the ring runs the same action). It is `MapBtn`
- *  without the size/selection parameters and **with the id passed in**: the glyph cannot be the
- *  id here, because `＋` appears in every result row and the ring keys must tell the rows apart
- *  (`resAddStop` / `resFlag` / `resCard`, the ones the walk of `rowsOfResults` and `●` already
- *  use). The empty-tile look matches the map buttons: light fill, thin border.
+/** Result-row action as a **tile** the caller measured (`actionTile`, ~28 dp in portrait, 36 dp
+ *  in landscape): the card has a fixed width, so an action needs a shape of its own to stop
+ *  reading as a floating sign and to give the thumb a real tap square (gloves press the row
+ *  itself, and `●` on the ring runs the same action). It is `MapBtn` without the size/selection
+ *  parameters and **with the id passed in**: the glyph cannot be the id here, because `＋` is
+ *  drawn in every result row and the ring keys must tell the rows apart (`resAddStop` /
+ *  `resFlag` / `resCard`, the ones the walk of `rowsOfResults` and `●` already use). The empty
+ *  tile look matches the map buttons: light fill, thin border. The radius and the glyph follow
+ *  the size, so a 20 dp tile still reads as a square with a sign inside it.
  */
 @Composable
 internal fun RowActionChip(
@@ -568,18 +588,19 @@ internal fun RowActionChip(
     label: String,
     night: Boolean,
     color: Color,
+    size: Dp,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
             .remoteUiTarget(id, "$glyph $label", onClick)
-            .size(34.dp)
-            .background(if (night) PillDark else PillLight, RoundedCornerShape(10.dp))
-            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(10.dp))
+            .size(size)
+            .background(if (night) PillDark else PillLight, RoundedCornerShape(8.dp))
+            .border(1.dp, if (night) SubtleDark else SubtleLight, RoundedCornerShape(8.dp))
             .remoteUiRing(id, 10.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(glyph, fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.Bold, color = color)
     }
 }

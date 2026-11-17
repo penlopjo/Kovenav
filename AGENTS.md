@@ -38,4 +38,20 @@ Package: `es.penlopjo.kovenav`
 - After meaningful changes, commit with a clear message (git repo enabled).
 - BLE/TFT code runs against real hardware (Kove handlebar, TFT screen); when
   changing those paths, warn that physical device testing is required.
-- Think and plan in English. Write code and identifiers in English. Reply to the user in Spanish, briefly. 
+- Think and plan in English. Write code and identifiers in English. Reply to the user in Spanish, briefly.
+
+## Map search column (pill + chips + results on `PhoneMapScreen`)
+
+- The pill, the quick chips and the results cards share **one slot** with the layers panel (`KoveState
+  toggleLayers` / `searchTakesPanelSlot`), and they live in **one `BoxWithConstraints`** under the pill
+  so `maxWidth` is the width they really have (the pill alone never reports it — its text is fixed).
+- The right column of map buttons owns the right edge, so the search column reserves the **rail**
+  (`12 dp + tile + 8 dp`, from the same `tile` the buttons compute) **once**, on that container — never
+  again per row or per chip; applied twice the cards paid two rails and the text column went to ~49 dp
+  and folded into a vertical strip of letters.
+- `rowSearchTiles(maxWidth)` decides the row from the width it is drawn in, keeping a **floor of 150 dp
+  for the words** (the only thing that cannot be paid by shrinking a glyph): photo square 52 dp only in
+  wide rows, 40 dp mid-size, **0 dp** on a 360 dp phone; `＋ 🏁 ★` are `RowActionChip` tiles clamped to
+  20-36 dp. Cards keep a **fixed width** (`fillMaxWidth` + `weight(1f)` on the text) so the taps land in
+  one column; long names use `maxLines = 1` + `Ellipsis` (one piece of info = one line) and `★` opens the
+  full card. Ring ids unchanged: `resRow` / `resAddStop` / `resFlag` / `resCard` (`●` runs the row action). 
