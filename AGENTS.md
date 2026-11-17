@@ -57,3 +57,22 @@ Package: `es.penlopjo.kovenav`
   + `weight(1f)` on the text) so the taps land in one column; long names use `maxLines = 1` + `Ellipsis`
   (one piece of info = one line) and the title link opens the full card. Ring ids unchanged: `resRow`
   / `resAddStop` / `resFlag` / `resCard` (the title link carries `resCard`; `●` runs the row action). 
+## Top-right panel slot (`🗺` layers / `🛣` routes / `📍` paradas)
+
+- One slot, **one panel open at a time**. The mutual exclusion lives in `KoveState`
+  (`toggleLayers` / `toggleRoutes` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never
+  in one layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose
+  would let the bike screen press a door that puts two panels in one slot (`PanelSlotTest.kt`).
+- `🛣` (`ui/PhoneRoutesPanel.kt`) owns `Calcular`, `Alternativas` and the rows of the routes; the
+  `VariantsSection` was moved out of `PhoneLayersPanel.kt` (one panel = one list), and its rows
+  carry the `routes` prefix (`PREFIX_ROUTES`) so they are not the rows of the route card
+  (`PREFIX_CARD`) the rider may have on screen at the same time. The tile is drawn in planning
+  **and** guiding (swapping a route mid-ride is the point; the route card is planning-only), and
+  the bike panel draws the same card (`renderRoutes` in `TftPanelRender.kt`, `routesCard`).
+- The column has **7 tiles planning / 8 guiding**: `tiles` and the panel budget
+  (`btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp`) are computed from the tiles
+  the column really has in the mode — a fixed seven left the panel bottom on top of `■` guiding.
+- After touching the tile or the rows: `powershell -File tools/ring-keys.ps1` (the panel draws
+  `TILE_ROUTES` and the `routes` rows; `SECTION_ROUTES` is a known phone-only gap, listed in the
+  script). **Physical test required**: the routes card hangs in the layers-card anchor of the Kove
+  screen (600x1024 at 320 dpi), and chip rows wrap there.

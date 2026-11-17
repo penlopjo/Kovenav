@@ -200,6 +200,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private fun vBox() = LinearLayout(context).apply { orientation = skin.VERTICAL }
     internal val wayBox = vBox()
     internal val varBox = vBox()
+    /** The rows of the routes panel: its own container, because the route card (planning) and the
+     *  routes panel can be on screen at the same time, and one container cannot sit in two cards.
+     *  The page window of the panel is a separate section (`routes/variants`). */
+    internal val routesBox = vBox()
     internal val poiCatsBox = vBox()
     internal val poiBox = vBox()
     internal val radarBox = vBox()
@@ -237,6 +241,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ----------------------------------------------------- the layers panel (bottom)
     internal val layersCard = skin.Card(18f, 1f, 10)
+    // The routes panel of the phone (`🛣`): the same **slot** as the layers card (one panel open at
+    // a time, see [KoveState]), so it hangs in the same bottom-end anchor and only one of the two
+    // is visible at a time. It owns `Calcular`, `Alternativas` and the rows of the routes.
+    internal val routesCard = skin.Card(18f, 1f, 10)
 
     // ------------------------------------------------------- the tile column of the ring
     //
@@ -268,6 +276,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             val sel = when (g) {
                 "🗺" -> KoveState.layersOpen.value
                 "📍" -> KoveState.poisOpen.value
+                "🛣" -> KoveState.routesOpen.value
                 else -> false
             }
             v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
@@ -333,6 +342,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             marginEnd = skin.dp(12)
             bottomMargin = bottomStrip + skin.dp(12)
         })
+        // The routes card takes the **same** anchor as the layers card: one panel is open at a
+        // time (the one-slot rule of [KoveState]), so the two cards never share the strip, and the
+        // rider reads the routes in the same place the layers chips are.
+        addView(routesCard, skin.fl(skin.dp(300) - skin.dp(24), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = skin.dp(12)
+            bottomMargin = bottomStrip + skin.dp(12)
+        })
         // The tile column, at the right edge under the top strip: the phone's column, so the
         // ring reaches the camera and the two panels with the phone asleep in the pocket. The
         // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
@@ -344,6 +360,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             tile(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ZOOM_OUT, "Zoom menos") { ops.zoomOut() },
             tile(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_LAYERS, "Panel de capas") { ops.layers() },
             tile(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_POIS, "Chips de paradas") { ops.pois() },
+            // `🛣` of the phone's column: the routes panel, the third door of the top-right slot.
+            // It is drawn in the two modes, because swapping a route mid-ride is the point of the
+            // panel (the route card of the panel is hidden while guiding).
+            tile(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_ROUTES, "Panel de rutas") { ops.routes() },
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
             val lp = skin.lin(skin.dp(44), skin.dp(44))
@@ -406,7 +426,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             if (width > 0) width - skin.dp(24) - tilesW else resources.displayMetrics.widthPixels - skin.dp(24) - tilesW
 
         val sig = listOf(
-            night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value,
+            night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,
             KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
             KoveState.mapType.value, KoveState.trafficEnabled.value,
             KoveState.motoRouting.value, KoveState.avoidHighways.value, KoveState.avoidTolls.value,
@@ -438,6 +458,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRouteCard(p, night, availW)
             renderRadar(p)
             renderLayers(p, night, availW)
+            renderRoutes(p, night, availW)
             renderTiles(p, night)
             // The ring rects are the rects measured on **this** layout pass: the chips wrap and
             // the rows are measured after they are added, so the keys are registered after
@@ -482,6 +503,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveState.mapType.collect { renderAll() } }
         scope.launch { KoveState.trafficEnabled.collect { renderAll() } }
         scope.launch { KoveState.layersOpen.collect { renderAll() } }
+        scope.launch { KoveState.routesOpen.collect { renderAll() } }
         scope.launch { KoveState.poisOpen.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPois.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPoiCats.collect { renderAll() } }

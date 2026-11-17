@@ -258,6 +258,10 @@ fun PhoneMapScreen(
      * list.
      */
     val poisOpen by KoveState.poisOpen.collectAsState()
+    /** `🛣`: the routes panel, the third door of the same top-right slot as `🗺` and `📍` (see
+     *  the one-slot rule at [KoveState.toggleLayers]). It owns `Calcular`, `Alternativas` and
+     *  the rows, and it is openable while guiding. */
+    val routesOpen by KoveState.routesOpen.collectAsState()
     /**
      * `📍` off, the `✕` of the chips row and unticking a group in the route card are the
      * same door: they close the **whole** POI UI. Closing only `poisOpen` left the list of
@@ -323,7 +327,7 @@ fun PhoneMapScreen(
         // The size of the right button column, hoisted **above** the search UI so the search
         // can reserve the same rail the column actually measures (the tiles shrink in
         // landscape, so the rail is not a constant). See the note at the column below.
-        val tiles = if (navRunning) 7 else 6
+        val tiles = if (navRunning) 8 else 7
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         // The rail the column eats from the right edge of the safe area: the tiles end 12 dp
         // inside the safe edge (their own end padding) and start `12 + tile` inside. The panels
@@ -349,8 +353,8 @@ fun PhoneMapScreen(
         // `KoveState.toggleLayers`; this effect is the other half, and because it watches the
         // Flows it catches every door that opens a search: `📍`, a typed query, a quick chip,
         // the dictation.
-        LaunchedEffect(layersOpen, poisOpen, searching) {
-            if (layersOpen && (poisOpen || searching)) {
+        LaunchedEffect(layersOpen, routesOpen, poisOpen, searching) {
+            if ((layersOpen || routesOpen) && (poisOpen || searching)) {
                 KoveState.searchTakesPanelSlot("la map screen")
             }
         }
@@ -644,7 +648,11 @@ fun PhoneMapScreen(
             // toolbar never composed while planning — the map answered with no tiles at all.
         }
 
-            // ------------------------------------------------ the layers panel (top-right)
+            // ------------------------------------------------ the top-right panel slot (🗺 / 🛣)
+            // `🗺` (layers) and `🛣` (routes) are **one slot**: the panel of the panel that is open
+            // is drawn in the same `Box` pinned `TopEnd`, so the two panels cannot be on screen at
+            // the same time (the rule lives in [KoveState]). The `📍` search UI answers to the same
+            // slot, and `🗺`/`🛣` opening closes it (see `searchTakesPanelSlot`).
             // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
             // and not as the column's first child. Measured on the bike phone (1080x2400 at
             // 450 dpi, 853 dp tall): as a child of the bottom-aligned column, opening the
@@ -668,7 +676,7 @@ fun PhoneMapScreen(
             // `BoxWithConstraints`), and so is the pill row: with the 12 dp margin the pill row
             // ends at 88 dp under the safe top (12 + 76), and the panel starts **under** it at
             // 96 dp (88 + 8 of gap).
-            if (layersOpen) {
+            if (layersOpen || routesOpen) {
                 // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
                 // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
                 // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
@@ -676,7 +684,10 @@ fun PhoneMapScreen(
                 // The bars are budgeted at their real size on the bike phone (48 dp of status
                 // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
                 // panel bottom landed **on top** of the `N` tile.
-                val btnBlock = 44.dp * 7 + 8.dp * 6 + 120.dp + 96.dp
+                // The budget counts **the tiles the column has in this mode** (7 planning, 8
+                // guiding), not a fixed seven: `🛣` added a tile, and a fixed seven left the panel
+                // bottom on top of `■` while guiding.
+                val btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp
                 val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
                 val panelH = (maxHeight - btnBlock - 96.dp - 8.dp).coerceAtLeast(96.dp)
                 Box(
@@ -685,34 +696,45 @@ fun PhoneMapScreen(
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(top = 96.dp, start = 12.dp, end = 12.dp),
                 ) {
-                    LayersPanel(
-                        night,
-                        mapType,
-                        traffic,
-                        voiceGuidance,
-                        route.size > 1,
-                        radarWatch,
-                        onMapType,
-                        onTraffic,
-                        onVoiceGuidance,
-                        onNight,
-                        onOverview,
-                        onRadarWatch,
-                        mirrorCam,
-                        cameraLine,
-                        onMirrorCam,
-                        tftUi,
-                        onTftUi,
-                        routeVariants,
-                        variantsBusy,
-                        showAlt,
-                        activeKey,
-                        onCalcVariants,
-                        onPickVariant,
-                        { onShowAlt(!showAlt) },
-                        maxW = panelW,
-                        maxH = panelH,
-                    )
+                    if (layersOpen) {
+                        LayersPanel(
+                            night,
+                            mapType,
+                            traffic,
+                            voiceGuidance,
+                            route.size > 1,
+                            radarWatch,
+                            onMapType,
+                            onTraffic,
+                            onVoiceGuidance,
+                            onNight,
+                            onOverview,
+                            onRadarWatch,
+                            mirrorCam,
+                            cameraLine,
+                            onMirrorCam,
+                            tftUi,
+                            onTftUi,
+                            maxW = panelW,
+                            maxH = panelH,
+                        )
+                    } else {
+                        // The routes panel takes the same slot and the same budget: `Calcular`,
+                        // `Alternativas` and the rows of the routes the SDK computed for these
+                        // stops, openable **while guiding** (the route card is planning-only).
+                        RoutesPanel(
+                            night,
+                            routeVariants,
+                            variantsBusy,
+                            showAlt,
+                            activeKey,
+                            onCalcVariants,
+                            onPickVariant,
+                            { onShowAlt(!showAlt) },
+                            maxW = panelW,
+                            maxH = panelH,
+                        )
+                    }
                 }
             }
 
@@ -780,9 +802,22 @@ fun PhoneMapScreen(
                     RemoteUiKeys.TILE_POIS,
                     night,
                     poisOpen,
-                    { if (poisOpen) closePois() else KoveState.poisOpen.value = true },
+                    { if (poisOpen) closePois() else KoveState.togglePois("la map screen") },
                     tile = tile,
                     desc = "Chips de paradas",
+                )
+                // `🛣` is the door of the routes panel, the third door of the same slot: `Calcular`,
+                // `Alternativas` and the rows of the routes the SDK computed for these stops. It is
+                // drawn in **both** modes, because swapping a route mid-ride is the point of the
+                // panel (the route card is planning-only, so before this tile a rider who had
+                // started the trip had no door to the routes at all).
+                MapBtn(
+                    RemoteUiKeys.TILE_ROUTES,
+                    night,
+                    routesOpen,
+                    { KoveState.toggleRoutes("la map screen") },
+                    tile = tile,
+                    desc = "Panel de rutas",
                 )
                 if (navRunning) {
                     // The stop lives here, not in the SDK footer: the rider reaches it in the

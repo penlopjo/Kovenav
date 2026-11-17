@@ -601,3 +601,124 @@ import kotlinx.coroutines.launch
         // rider of the bike.
         box.addView(skin.tv(CameraMirror.ownerLine(), 10f, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(6) })
     }
+
+    // ---------------------------------------------------------- the routes panel (`🛣`)
+    /**
+     * The routes panel of the phone (`🛣`) drawn in the panel window: the head, `Calcular`,
+     * `Alternativas` and the rows of the routes the SDK computed for the same stops.
+     *
+     * It is a **card of its own** (`routesCard`), in the same bottom-end anchor the layers card
+     * takes: the phone has one top-right slot for the three panels, and the panel window takes
+     * the same rule (see [KoveState]), so only one card is visible at a time.
+     *
+     * The rows are the rows of the phone's routes panel, so their keys carry the `routes` prefix
+     * the phone carries, not the `card` prefix of the route card. The two sections can be drawn on
+     * the same screen at the same time (planning: the card is open, the panel is open), and two
+     * rows with one key are the ring pressing a row the rider is not looking at (see the `id`
+     * parameter of the phone's `MapChip`).
+     *
+     * It is openable **while guiding**: the route card is hidden guiding (the phone hides it too),
+     * so on the bike screen this is the only door to the routes of a ride that has started.
+     */
+    internal fun TftPanelOverlay.renderRoutes(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+        routesCard.visibility = if (KoveState.routesOpen.value) View.VISIBLE else View.GONE
+        if (routesCard.visibility != View.VISIBLE) return
+        routesCard.removeAllViews()
+        routesCard.paint(p)
+        val box = LinearLayout(context).apply { orientation = skin.VERTICAL }
+        routesCard.addView(box, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // The head names the door in words: the tile is a glyph, and the rider who opens it with
+        // the ring reads the line.
+        box.addView(
+            skin.tv("Rutas de estos stops", 12f, p.blue, bold = true),
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        val variants = KoveState.routeVariants.value
+        val activeKey = RoutingFlags(
+            KoveState.motoRouting.value,
+            KoveState.avoidHighways.value,
+            KoveState.avoidTolls.value,
+        ).key
+        val head = skin.addRow(box)
+        head.addView(
+            skin.tv("Rutas alternativas (${variants.size})", 11f, p.soft),
+            skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        head.addView(
+            chip(
+                "Alternativas",
+                KoveState.showAltRoutes.value,
+                p,
+                night,
+                key = RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES),
+                action = { ops.showAlt(!KoveState.showAltRoutes.value) },
+            ),
+            skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        val calc = skin.tv("Calcular", 12f, p.blue)
+        ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES), "Calcular rutas", calc, { ops.calcVariants() })
+        val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        calcLp.marginStart = skin.dp(10)
+        head.addView(calc, calcLp)
+        if (KoveState.variantsBusy.value) {
+            box.addView(
+                skin.tv("pidiendo rutas al SDK…", 10f, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+            )
+        }
+        if (variants.isNotEmpty()) {
+            val varStart = ring.pageStart(
+                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
+                variants.size,
+                TftPanelOverlay.VARIANTS_PAGE,
+            )
+            skin.addBox(box, routesBox)
+            variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
+                val active = v.flags.key == activeKey
+                val row = skin.addRow(routesBox)
+                // `●` moves the chips to that route and re-computes the guided route, the same
+                // press the phone row has.
+                ring.ringSpec(
+                    RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.flags.key),
+                    if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}" else v.status,
+                    row,
+                    { ops.pickVariant(v) },
+                )
+                row.addView(
+                    skin.tv(
+                        if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}" else v.status,
+                        12f,
+                        p.ink,
+                        bold = true,
+                    ),
+                    skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                row.addView(
+                    skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", 11f, if (active) p.green else p.blue),
+                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) },
+                )
+                routesBox.addView(
+                    skin.tv(RouteVariants.label(v.flags), 10f, p.soft),
+                    skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                )
+            }
+            ring.sectionViewport(
+                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
+                "rutas alternativas",
+                routesBox,
+                variants.size,
+                TftPanelOverlay.VARIANTS_PAGE,
+                vertical = true,
+                rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_ROUTES, variants) },
+            )
+            box.addView(
+                skin.tv("Calcular y elegir se pulsan con ●", 10f, p.soft),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+            )
+        } else if (!KoveState.variantsBusy.value) {
+            box.addView(
+                skin.tv("Calcular compara las rutas de estos stops · tocar una arranca la guía", 10f, p.soft, lines = 2),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(4) },
+            )
+        }
+    }

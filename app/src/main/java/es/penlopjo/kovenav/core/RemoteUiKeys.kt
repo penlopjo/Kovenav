@@ -75,6 +75,18 @@ object RemoteUiKeys {
     const val TILE_ZOOM_IN = "+"
     const val TILE_ZOOM_OUT = "−"
     const val TILE_LAYERS = "🗺"
+    /**
+     * `🛣`: the routes panel, the **third** door of the top-right slot (`🗺` layers, `📍` paradas,
+     * `🛣` routes): one slot holds one panel, and the mutual exclusion lives in [KoveState]
+     * (`toggleRoutes`), so the phone and the bike screen answer one same press. The panel owns
+     * `Calcular`, `Alternativas` and the rows of the routes the SDK computed for the same stops, and
+     * the tile is drawn in **both** modes (planning and guiding): swapping a route mid-ride is the
+     * point of the panel, and the route card is planning-only.
+     *
+     * The phone column has eight tiles while guiding, so the tile budget of the column is computed
+     * with the tiles the column has in each mode (see the note at the column in `PhoneMapScreen`).
+     */
+    const val TILE_ROUTES = "🛣"
     const val TILE_POIS = "📍"
     const val TILE_STOP = "■"
 
@@ -115,10 +127,12 @@ object RemoteUiKeys {
     const val CARD_AVISOS = "card/avisos"
 
     // ---------------------------------------------------------------- the prefixes
-    // The route card and the layers panel draw the same alternatives section, and the rider can
-    // have both open, so the key carries which copy is being rung.
+    // The route card and the routes panel draw the same alternatives section, and the rider can
+    // have both on screen (the card is planning-left, the panel is top-right), so the key carries
+    // which copy is being rung. The layers panel no longer draws the section: routes have their
+    // own panel and tile, and one slot holds one panel.
     const val PREFIX_CARD = "card"
-    const val PREFIX_PANEL = "panel"
+    const val PREFIX_ROUTES = "routes"
 
     /** `Calcular` in a section (the probe sweep of the route with the other knobs). */
     fun calc(prefix: String) = "$prefix/calc"
@@ -220,7 +234,13 @@ object RemoteUiKeys {
     const val SECTION_POIS = "pois"
     const val SECTION_RADARS = "radars"
     const val SECTION_LAYERS = "layers"
-    /** The alternatives section is drawn twice on the phone (route card and layers panel), with
+    /** La ventana del panel de rutas del móvil (`🛣`): un `verticalScroll` compone todas las filas
+     *  del `Calcular` y de las alternativas, así que la sección publica su rect y lo que cae por
+     *  debajo del pliegue no entra en el anillo (el mismo hueco P2 que cerró `SECTION_LAYERS`). La
+     *  TFT dibuja las rutas en la tarjeta de ruta, con el prefijo `card`, así que esta ventana es
+     *  una puerta sólo del móvil. */
+    const val SECTION_ROUTES = "routes-panel"
+    /** The alternatives section is drawn twice on the phone (route card and routes panel), with
      *  the same prefixes the rows of the section carry. */
     fun sectionVariants(prefix: String) = "$prefix/variants"
     const val SECTION_POI_CATS = "poi-cats"

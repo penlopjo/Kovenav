@@ -57,7 +57,11 @@ $uiDir = "app/src/main/java/es/penlopjo/kovenav/ui"
 $phoneFiles = if ($PhoneFile) {
     @($PhoneFile)
 } else {
-    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt') |
+    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt',
+        # The routes panel (`🛣`) is its own file, and it registers the rows of the routes with the
+        # `routes` prefix: scanning only the layers panel reported `TILE_ROUTES` as a key the phone
+        # does not register (the tile lives in `PhoneMapScreen`, the rows live here).
+        'PhoneRoutesPanel.kt') |
         ForEach-Object { Join-Path $root "$uiDir\$_" }
 }
 # The panel is **not one file** either (`TftPanelOverlay` = the window and the tile column,
@@ -110,16 +114,17 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 # teclado del teléfono aparece; la TFT no tiene teclado), así que ninguna de las dos tiene
 # paridad que mantener: el panel dibuja la pill sin anillo en esos dos controles.
 #
-# `PREFIX_PANEL` is the second known gap, and it is listed in `TODO-mando-ui.md` (P4): the panel
-# layers card draws no alternatives section, so the layers panel of the bike screen has no
-# `Calcular` / `Alternativas` / route rows, and the rider cannot swap a route mid-ride on the
-# bike screen. It is allowed **as a known gap**, not as a rule: the day the panel draws the
-# section, the allowlist entry is deleted and the check is strict again.
+# The alternatives section is **not** a gap any more: `🛣` (the routes panel) is a tile of the
+# phone column **and** of the panel column, and `renderRoutes` in `TftPanelRender.kt` draws the
+# `Calcular` / `Alternativas` / rows of the routes with the `routes` prefix the phone panel carries,
+# paginating `routes/variants` with the same page window. The section used to live in the layers
+# card of the bike screen, which drew no rows (the `PREFIX_PANEL` gap, listed in `TODO-mando-ui.md`
+# P4); with the routes panel the gap is closed, so the allowlist stays strict.
 #
 # `CHIP_RADAR_LIST` is not a gap: the panel draws the **same** key with the short `Radar` word,
 # and it reaches the key through `catKey` (the builder), so the constant appears only on the
 # phone, where the label is the long `Radar (lista)`.
-$phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'PREFIX_PANEL', 'CHIP_RADAR_LIST')
+$phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST')
 
 # The ids of the scrollable sections (`SECTION_*`) are part of the contract of the scroll door
 # too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The two
@@ -129,7 +134,10 @@ $phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'PREFIX_PANEL', 'CH
 #   needed (the phone's layers panel scrolls in pixels, see `remoteUiScrollable`);
 # - `SECTION_RADARS`: the radar rows draw **no key**, so the ring is never inside that section and
 #   a page window there cannot be moved with ▲▼. The rider reads the radar list on the phone.
-$sectionPhoneOnly = @('SECTION_LAYERS', 'SECTION_RADARS')
+# - `SECTION_ROUTES`: the routes card of the bike screen fits in one page too (`VARIANTS_PAGE = 4`),
+#   so its scroll door is not needed; the paginated rows section (`routes/variants`) **is** shared,
+#   and the panel paginates it (see `renderRoutes` in `TftPanelRender.kt`).
+$sectionPhoneOnly = @('SECTION_LAYERS', 'SECTION_RADARS', 'SECTION_ROUTES')
 
 # A builder that maps a **label** to a key is not a key: the panel calling `catKey` is the panel
 # using the phone's key for the `Radar` category (the panel shows the short word, the phone the

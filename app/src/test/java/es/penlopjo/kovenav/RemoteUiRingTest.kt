@@ -767,12 +767,12 @@ class RemoteUiRingTest {
 
     @Test
     fun aSectionTheParentClipErasesLeavesItsRowsOutOfTheRing() {
-        // The clips nest: the layers panel is a scroll section, and its alternatives list is a
+        // The clips nest: the routes panel is a scroll section, and its alternatives list is a
         // section inside it. When the parent card erases the inner section, the section publishes
         // an empty rect, and every row of its lazy buffer is cut out of the ring.
         val card = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
         assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(0f, 300f, 300f, 420f), card))
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_PANEL, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
         assertNull(focused())
         RemoteUiFocus.activate()
         assertTrue(presses.isEmpty())
@@ -819,19 +819,20 @@ class RemoteUiRingTest {
         assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
         assertEquals("poi::P1", RemoteUiKeys.poiRow("P1"))
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
-        assertEquals("panel/alt", RemoteUiKeys.alt(RemoteUiKeys.PREFIX_PANEL))
+        assertEquals("routes/alt", RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES))
         assertEquals("card/var::mtt", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"))
     }
 
     @Test
     fun theTwoCopiesOfTheAlternativesSectionAreTwoKeys() {
-        // The route card and the layers panel draw the same section, and the rider can have both
-        // open: `●` must press the copy the rider is looking at, so the prefix is part of the key.
-        assertNotEquals(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.calc(RemoteUiKeys.PREFIX_PANEL))
-        assertNotEquals(RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.alt(RemoteUiKeys.PREFIX_PANEL))
+        // The route card and the routes panel draw the same section, and the rider can have both
+        // open (the card is planning-left, `🛣` is top-right and openable while guiding): `●` must
+        // press the copy the rider is looking at, so the prefix is part of the key.
+        assertNotEquals(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES))
+        assertNotEquals(RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES))
         assertNotEquals(
             RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"),
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_PANEL, "mtt"),
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, "mtt"),
         )
     }
 

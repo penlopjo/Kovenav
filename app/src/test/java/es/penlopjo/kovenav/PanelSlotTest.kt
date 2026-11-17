@@ -1,0 +1,138 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiKeys
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+/**
+ * The one-slot rule of the three top panels of the phone screen (`🗺` layers, `🛣` routes,
+ * `📍` paradas), measured in the shared state, not in one layout.
+ *
+ * The rule lives in [KoveState] (`toggleLayers`, `toggleRoutes`, `togglePois`,
+ * `searchTakesPanelSlot`, `escapePanels`) because the phone and the bike screen draw the
+ * panels from the same Flows: a rule written in the phone layout would let the panel press
+ * a door that puts two panels in one slot. The field bug the tests guard: the layers panel
+ * and the search UI shared the top-right slot, and the rider read a list of paradas painted
+ * under an opaque panel — the ring pressed chips that were not on screen.
+ *
+ * The phone added `🛣` (the routes panel, openable **while guiding**, the door to
+ * `Calcular` / `Alternativas` / the rows once the trip has started), so the slot has three
+ * doors and the mutual exclusion has to hold for each pair.
+ */
+class PanelSlotTest {
+    private fun reset() {
+        KoveState.layersOpen.value = false
+        KoveState.routesOpen.value = false
+        KoveState.poisOpen.value = false
+        KoveState.searchQuery.value = ""
+        KoveState.searchChipQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
+    }
+
+    /** `🛣` opening takes the slot: the layers panel and the **whole** search UI go with it
+     *  (typed text included — the pill would keep writing a debounced search whose list the
+     *  panel paints over). */
+    @Test
+    fun openingRoutesTakesTheSlot() {
+        reset()
+        KoveState.layersOpen.value = true
+        KoveState.poisOpen.value = true
+        KoveState.searchQuery.value = "Gasolinera"
+        KoveState.searchChipQuery.value = "Gasolinera"
+        KoveState.toggleRoutes("el test")
+        assertEquals(true, KoveState.routesOpen.value)
+        assertEquals(false, KoveState.layersOpen.value)
+        assertEquals(false, KoveState.poisOpen.value)
+        assertEquals("", KoveState.searchChipQuery.value)
+        assertEquals("", KoveState.searchQuery.value)
+        assertEquals(emptyList<Any>(), KoveRuntime.searchResults.value)
+    }
+
+    /** `🗺` opening takes the same slot the routes panel had. */
+    @Test
+    fun openingLayersClosesRoutes() {
+        reset()
+        KoveState.routesOpen.value = true
+        KoveState.toggleLayers("el test")
+        assertEquals(true, KoveState.layersOpen.value)
+        assertEquals(false, KoveState.routesOpen.value)
+    }
+
+    /** `📍` opening takes the slot too, in both directions (`🛣` is openable while guiding, so
+     *  the POI door and the routes door can be pressed in the same ride). */
+    @Test
+    fun openingPoisClosesLayersAndRoutes() {
+        reset()
+        KoveState.layersOpen.value = true
+        KoveState.routesOpen.value = true
+        KoveState.togglePois("el test")
+        assertEquals(true, KoveState.poisOpen.value)
+        assertEquals(false, KoveState.layersOpen.value)
+        assertEquals(false, KoveState.routesOpen.value)
+    }
+
+    /** Closing a panel is a **plain** close: it closes its own panel and touches nothing else.
+     *  A typed search is not a panel, so `🛣` closing does not clear what the rider typed. */
+    @Test
+    fun closingRoutesKeepsTheTypedSearch() {
+        reset()
+        KoveState.routesOpen.value = true
+        KoveState.searchQuery.value = "gasolinera"
+        KoveState.toggleRoutes("el test")
+        assertEquals(false, KoveState.routesOpen.value)
+        assertEquals("gasolinera", KoveState.searchQuery.value)
+    }
+
+    /** The escape ladder (`● doble`): the open panel closes first, then the POI UI. Routes is
+     *  the first door of the ladder, because it is the panel of the tile column that the rider
+     *  can open mid-ride. */
+    @Test
+    fun escapeClosesRoutesThenLayersThenThePoiUi() {
+        reset()
+        KoveState.routesOpen.value = true
+        KoveState.poisOpen.value = true
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.routesOpen.value)
+        assertEquals(true, KoveState.poisOpen.value)
+        // The layers panel closes on the next press, and the POI UI on the one after.
+        KoveState.layersOpen.value = true
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.layersOpen.value)
+        assertEquals(true, KoveState.poisOpen.value)
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.poisOpen.value)
+        assertEquals(false, KoveState.escapePanels("el test"))
+    }
+
+    /** A search that arrives while a panel holds the slot takes the slot back: the phone's
+     *  `LaunchedEffect` on the search state calls this door for `📍`, a typed query, a quick
+     *  chip and the dictation, and the door has to close **both** panels (the phone can be in
+     *  routes, and the typed text lands with no panel to close it). */
+    @Test
+    fun searchTakesTheSlotFromBothPanels() {
+        reset()
+        KoveState.layersOpen.value = true
+        KoveState.searchTakesPanelSlot("el test")
+        assertEquals(false, KoveState.layersOpen.value)
+        reset()
+        KoveState.routesOpen.value = true
+        KoveState.searchTakesPanelSlot("el test")
+        assertEquals(false, KoveState.routesOpen.value)
+    }
+
+    /** The key of the routes tile is the glyph the phone tile rings by, so the ring on the phone
+     *  tile and the ring on the panel tile are one ring (see `tools/ring-keys.ps1`). It must not
+     *  collide with the layers or the POI tile. */
+    @Test
+    fun theRoutesTileIsItsOwnKey() {
+        assertEquals("🛣", RemoteUiKeys.TILE_ROUTES)
+        assertEquals("routes", RemoteUiKeys.PREFIX_ROUTES)
+        assertEquals("routes-panel", RemoteUiKeys.SECTION_ROUTES)
+        assertEquals("routes/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES))
+        assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_LAYERS)
+        assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_POIS)
+    }
+}

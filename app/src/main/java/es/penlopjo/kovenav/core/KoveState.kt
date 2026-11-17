@@ -116,9 +116,14 @@ object KoveState {
     val searchQuery = MutableStateFlow("")
     val searchChipQuery = MutableStateFlow("")
 
-    /** The `🗺` layers panel and the `📍` POI UI, open on both screens. */
+    /** The `🗺` layers panel, the `📍` POI UI and the `🛣` routes panel, open on both screens.
+     *  They share **one slot** at the top-right of the phone screen (and the same slot on the TFT
+     *  card stack), so at most one is open: see the one-slot rule at [toggleLayers]. */
     val layersOpen = MutableStateFlow(false)
     val poisOpen = MutableStateFlow(false)
+    /** `🛣`: the routes the SDK computed for the stops on screen, `Calcular` and the SDK's own
+     *  `Alternativas` switch. It is a panel of the same slot as the two above. */
+    val routesOpen = MutableStateFlow(false)
 
     /**
      * The escape ladder of the shared panels (`● doble` on the remote, see the escape door of
@@ -131,6 +136,11 @@ object KoveState {
      * level was closed, false at the root, so the screen answers in the log.
      */
     fun escapePanels(from: String): Boolean {
+        if (routesOpen.value) {
+            routesOpen.value = false
+            KoveLog.add("mando", "escape: el panel de rutas se cierra desde $from")
+            return true
+        }
         if (layersOpen.value) {
             layersOpen.value = false
             KoveLog.add("mando", "escape: el panel de capas se cierra desde $from")
@@ -172,8 +182,67 @@ object KoveState {
             KoveLog.add("mando", "escape: la UI de paradas se cierra desde $from (el panel de capas takes la slot)")
             clearSearchUi()
         }
+        if (routesOpen.value) {
+            KoveLog.add("mando", "escape: el panel de rutas se cierra desde $from (el panel de capas takes la slot)")
+            routesOpen.value = false
+        }
         layersOpen.value = true
         KoveLog.add("map", "panel de capas abierta (desde $from)")
+    }
+
+    /**
+     * `🛣`: the third door of the same slot. Opening takes it, so the layers panel and the
+     * **whole** search UI go with it (typed text included, same rule as [toggleLayers]: the pill
+     * would keep writing a debounced search whose list the panel paints over). Closing is a plain
+     * close. The routes panel is the only door of the route list, so `Calcular`,
+     * `Alternativas` and the rows live there and not in the layers panel.
+     */
+    fun toggleRoutes(from: String) {
+        if (routesOpen.value) {
+            routesOpen.value = false
+            KoveLog.add("map", "panel de rutas cerrada (desde $from)")
+            return
+        }
+        if (layersOpen.value) {
+            KoveLog.add("mando", "escape: el panel de capas se cierra desde $from (el panel de rutas takes la slot)")
+            layersOpen.value = false
+        }
+        if (poisOpen.value || searchChipQuery.value.isNotEmpty() || searchQuery.value.isNotEmpty()) {
+            KoveLog.add("mando", "escape: la UI de paradas se cierra desde $from (el panel de rutas takes la slot)")
+            clearSearchUi()
+        }
+        routesOpen.value = true
+        KoveLog.add("map", "panel de rutas abierta (desde $from)")
+    }
+
+    /** `📍` is the door of the POI UI in the two screens, and opening it takes the slot: the
+     *  layers panel and the routes panel go (the phone screen answers it in a `LaunchedEffect`
+     *  on the search state, and this door is what the **panel** presses with the phone asleep).
+     *  Closing keeps the typed text: closing the POI UI is not clearing a search the rider typed. */
+    fun togglePois(from: String) {
+        if (poisOpen.value) {
+            closePoisUi()
+            KoveLog.add("map", "chips de paradas cerrada (desde $from)")
+            return
+        }
+        if (layersOpen.value) layersOpen.value = false
+        if (routesOpen.value) routesOpen.value = false
+        poisOpen.value = true
+        KoveLog.add("map", "chips de paradas abierta (desde $from)")
+    }
+
+    /**
+     * The `📍` door that closes the **whole** POI UI (the groups row, the lists, the chip query,
+     * the results). Closing only `poisOpen` left a list of paradas with no group row to explain
+     * it, and a chip query left in the pill re-fired the debounced search as free text. Typed text
+     * is not a chip, so it stays. The ticked categories are **not** unticked here: a tick is a
+     * billable `SearchNearby`, and closing a panel must not spend one.
+     */
+    fun closePoisUi() {
+        poisOpen.value = false
+        if (searchChipQuery.value.isNotEmpty()) searchQuery.value = ""
+        searchChipQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
     }
 
     /** The whole search UI goes: the groups row, the POI lists, the chip query, the typed
@@ -194,9 +263,10 @@ object KoveState {
      *  The bike screen keeps working: the map activity still composes while the phone sleeps,
      *  and the panel card on the TFT reads the same Flow (see `mirror/TftPanelRender.kt`). */
     fun searchTakesPanelSlot(from: String) {
-        if (!layersOpen.value) return
-        layersOpen.value = false
-        KoveLog.add("mando", "escape: el panel de capas se cierra desde $from (la UI de paradas takes la slot)")
+        if (!layersOpen.value && !routesOpen.value) return
+        if (layersOpen.value) layersOpen.value = false
+        if (routesOpen.value) routesOpen.value = false
+        KoveLog.add("mando", "escape: los paneles de capas y de rutas se cierran desde $from (la UI de paradas takes la slot)")
     }
 
     /** The phone screen is awake with the map in front: while this is true the phone
