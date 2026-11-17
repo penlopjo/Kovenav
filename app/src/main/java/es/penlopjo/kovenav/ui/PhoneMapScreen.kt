@@ -166,9 +166,6 @@ fun PhoneMapScreen(
     onMapType: (Int) -> Unit,
     onTraffic: (Boolean) -> Unit,
     onVoiceGuidance: (Boolean) -> Unit,
-    onMoto: (Boolean) -> Unit,
-    onNoHighways: (Boolean) -> Unit,
-    onNoTolls: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
     /** The camera mirror switch of the layers panel (see [CameraMirror]). */
     onMirrorCam: (Boolean) -> Unit,
@@ -184,13 +181,12 @@ fun PhoneMapScreen(
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: (Boolean) -> Unit,
-    /** `Calcular` in the route card / the layers panel: the SDK is asked for the routes
-     *  of the same destination with other knobs (see NavCoordinator.sweepVariants). */
+    /** `Calcular` in the route card / the routes panel: the SDK is asked for the routes of the
+     *  same destination with the other route types (see NavCoordinator.sweepVariants). */
     onCalcVariants: () -> Unit,
-    /** A row of the list is pressed: that route becomes the guided route. */
+    /** A row of the list is pressed: that route becomes the guided route, and the Ajustes block
+     *  moves to its type. */
     onPickVariant: (RouteVariant) -> Unit,
-    /** The SDK's own alternate-lines switch (`AlternateRoutesStrategy`). */
-    onShowAlt: (Boolean) -> Unit,
     /** `＋` on a result row: the stop goes **into** the route at the km it projects to
      *  (the same rule as `＋` on a corridor POI), and the guided route is recomputed. */
     onAddStop: (Prediction) -> Unit,
@@ -203,17 +199,15 @@ fun PhoneMapScreen(
     val mapType by KoveState.mapType.collectAsState()
     val traffic by KoveState.trafficEnabled.collectAsState()
     val voiceGuidance by KoveState.voiceGuidance.collectAsState()
-    val motoRouting by KoveState.motoRouting.collectAsState()
-    val noHighways by KoveState.avoidHighways.collectAsState()
-    val noTolls by KoveState.avoidTolls.collectAsState()
     val night by KoveState.nightMode.collectAsState()
-    // The routes the SDK computed for the same destination, the state of the probe sweep,
-    // and its own alternate-lines switch. The `✓` of the list is the route the chips are
-    // on, so the key is built from the same values the chips show.
+    // The routes the SDK computed for the same destination and the state of the probe sweep. The
+    // `✓` of the list is the route type the Ajustes block is on, so the key is the key of that
+    // type (see [RouteType]): the routing knobs are no longer chips, so the key is not built from
+    // chips.
+    val routeType by KoveState.routeType.collectAsState()
     val routeVariants by KoveState.routeVariants.collectAsState()
     val variantsBusy by KoveState.variantsBusy.collectAsState()
-    val showAlt by KoveState.showAltRoutes.collectAsState()
-    val activeKey = RoutingFlags(motoRouting, noHighways, noTolls).key
+    val activeKey = routeType.key
     // The camera mirror switch (see [CameraMirror]): the two mirror chips of the panel are the
     // switches, and which screen owns the camera is diagnosis, so it lives in the log, not in a
     // line of the panel.
@@ -471,9 +465,6 @@ fun PhoneMapScreen(
                         RouteCard(
                             route,
                             night,
-                            motoRouting,
-                            noHighways,
-                            noTolls,
                             poiCats,
                             roadPois,
                             radars,
@@ -484,9 +475,6 @@ fun PhoneMapScreen(
                             onRemove,
                             onMove,
                             onOverview,
-                            { onMoto(!motoRouting) },
-                            { onNoHighways(!noHighways) },
-                            { onNoTolls(!noTolls) },
                             // The group chips are **switches of the POI list**: ticking a group
                             // opens the list (the rider has asked for that category), and tapping
                             // a group that is **already active** unticks it and hides the list, so
@@ -505,11 +493,9 @@ fun PhoneMapScreen(
                             census,
                             routeVariants,
                             variantsBusy,
-                            showAlt,
                             activeKey,
                             onCalcVariants,
                             onPickVariant,
-                            { onShowAlt(!showAlt) },
                         )
                     }
                 }
@@ -723,11 +709,9 @@ fun PhoneMapScreen(
                             night,
                             routeVariants,
                             variantsBusy,
-                            showAlt,
                             activeKey,
                             onCalcVariants,
                             onPickVariant,
-                            { onShowAlt(!showAlt) },
                             maxW = panelW,
                             maxH = panelH,
                         )

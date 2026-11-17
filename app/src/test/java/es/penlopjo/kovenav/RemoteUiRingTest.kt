@@ -8,8 +8,8 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariant
-import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
@@ -578,37 +578,46 @@ class RemoteUiRingTest {
     }
 
     @Test
-    fun theRouteChipRowIsASectionAndLandsOnTheChipThatArrives() {
-        // La cabecera de la tarjeta de ruta: la tarjeta tiene ≈180 dp de contenido y los cuatro
-        // chips necesitan ≈260 dp, así que el `LazyRow` compone en su buffer chips que no dibuja.
-        // Es la segunda forma del agujero P2 (la primera es el `verticalScroll` de la tarjeta de
-        // capas): el chip del buffer tiene bounds, y un registro en esos bounds es un chip que `●`
-        // pulsa sin nada en pantalla. La sección `route-chips` publica su rect visible.
-        val row = RemoteUiFocus.UiRect(0f, 0f, 180f, 40f)
-        section(
-            "map", RemoteUiKeys.SECTION_ROUTE_CHIPS, "chips de la ruta", 0f, 0f, 180f, 40f,
-            pages = 2, vertical = false,
-            rows = RemoteUiKeys.rowsOfRouteChips(),
+    fun theRoutesRowsAreASectionAndTheRowThatArrivesLandsUnderTheRing() {
+        // El panel de rutas tiene 4 tipos de ruta y la ventana de la sección de la TFT pinta 2 filas:
+        // las filas de debajo la lista las compone y la ventana no las dibuja, así que su clave no
+        // puede entrar en el anillo (el mismo agujero P2 que cerró la tarjeta de capas, en la sección
+        // de las rutas). El `LazyRow` de chips de la vieja tarjeta ya no existe: `Moto` (modo
+        // `TWO_WHEELER`, que responde `NO_ROUTE_FOUND` fuera de EE. UU.), `Sin autovías`, `Sin
+        // peajes` y `Alternativas` son una elección de la forma Ajustes del móvil, y la TFT pinta la
+        // lista de tipos, que es la misma sección que el móvil registra.
+        val page = RemoteUiFocus.UiRect(0f, 0f, 180f, 80f)
+        val variants = listOf(
+            RouteVariant(RouteType.Fastest, 34200, 2460, "OK"),
+            RouteVariant(RouteType.NoTollMotorways, 36100, 2380, "OK"),
+            RouteVariant(RouteType.NoMotorways, 39800, 2890, "OK"),
+            RouteVariant(RouteType.SecondaryRoads, 41200, 3100, "OK"),
         )
-        chipIn("map", RemoteUiKeys.CHIP_MOTO, 0f, 0f, 60f, 40f, row)
-        chipIn("map", RemoteUiKeys.CHIP_NO_HIGHWAYS, 68f, 0f, 156f, 40f, row)
-        // `Sin peajes` empieza más allá del borde de la fila: el buffer lo compone, la fila no lo
-        // dibuja, y su clave no entra en el anillo.
-        chipIn("map", RemoteUiKeys.CHIP_NO_TOLL, 184f, 0f, 260f, 40f, row)
-        assertEquals(RemoteUiKeys.CHIP_MOTO, focused())
-        RemoteUiFocus.moveRight()
-        assertEquals(RemoteUiKeys.CHIP_NO_HIGHWAYS, focused())
-        // ▶ en el último chip que cabe en la tarjeta: no hay chip compuesto a la derecha, así que
-        // la fila se desplaza y el anillo cae sobre el chip que llega a su posición.
-        RemoteUiFocus.moveRight()
-        assertEquals(listOf("route-chips pág1"), scrolls)
-        assertEquals(RemoteUiKeys.CHIP_NO_TOLL, focused())
-        assertTrue(KoveLog.dump().contains("modo UI: chips de la ruta se desplaza a la derecha (pág 2/2)"))
-        // La fila se ha desplazado: el chip que llega se compone dentro de la ventana, y `●` lo
-        // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en una fila horizontal).
-        chipIn("map", RemoteUiKeys.CHIP_NO_TOLL, 0f, 0f, 76f, 40f, row)
+        section(
+            "map", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES), "rutas por tipo",
+            0f, 0f, 180f, 80f,
+            pages = 2,
+            rows = RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_ROUTES, variants),
+        )
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.Fastest.key), 0f, 0f, 170f, 38f, page)
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoTollMotorways.key), 0f, 40f, 170f, 78f, page)
+        // `Sin Autopistas/Autovías` empieza más allá del borde de la ventana: la lista lo compone, la
+        // ventana no lo dibuja, y su clave no entra en el anillo.
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), 0f, 82f, 170f, 120f, page)
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.Fastest.key), focused())
+        RemoteUiFocus.moveDown()
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoTollMotorways.key), focused())
+        // ▼ en la última fila que cabe en la ventana: no hay fila compuesta abajo, así que la sección
+        // se desplaza y el anillo cae sobre la fila que llega a su posición.
+        RemoteUiFocus.moveDown()
+        assertEquals(listOf("routes/variants pág1"), scrolls)
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), focused())
+        assertTrue(KoveLog.dump().contains("modo UI: rutas por tipo se desplaza abajo (pág 2/2)"))
+        // La ventana se ha desplazado: la fila que llega se compone dentro de la ventana, y `●` la
+        // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en la sección de las rutas).
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), 0f, 0f, 170f, 38f, page)
         RemoteUiFocus.activate()
-        assertEquals(listOf("map::Sin peajes"), presses)
+        assertEquals(listOf("map::routes/var::no_motorways"), presses)
     }
 
     // -------------------------------------------------------------- the visible rect
@@ -819,8 +828,9 @@ class RemoteUiRingTest {
         assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
         assertEquals("poi::P1", RemoteUiKeys.poiRow("P1"))
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
-        assertEquals("routes/alt", RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES))
-        assertEquals("card/var::mtt", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"))
+        assertEquals("ajustes/route-type::no_toll", RemoteUiKeys.settingsRouteType(RouteType.NoTollMotorways))
+        assertEquals("ajustes/alt-routes", RemoteUiKeys.SETTINGS_ALT_ROUTES)
+        assertEquals("card/var::fastest", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key))
     }
 
     @Test
@@ -829,10 +839,15 @@ class RemoteUiRingTest {
         // open (the card is planning-left, `🛣` is top-right and openable while guiding): `●` must
         // press the copy the rider is looking at, so the prefix is part of the key.
         assertNotEquals(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES))
-        assertNotEquals(RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES))
+        // La sección de la lista de rutas también es dos secciones (las dos copias pueden estar en
+        // pantalla a la vez), y la fila de un tipo lleva el prefijo de su copia.
         assertNotEquals(
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"),
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, "mtt"),
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
+        )
+        assertNotEquals(
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key),
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key),
         )
     }
 
@@ -917,18 +932,23 @@ class RemoteUiRingTest {
         )
         assertEquals("perm::acc", RemoteUiKeys.perm("acc"))
         assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
-        // Los cuatro chips de la cabecera de la tarjeta: la misma fila en las dos pantallas, y la
-        // última es el knob `Alternativas` del SDK (su clave, no su label, que es la palabra que
-        // también lleva el chip de la sección de alternativas).
+        // Las cuatro opciones exclusivas de la forma Ajustes: la clave es el `key` del tipo, no su
+        // label (el label es la frase que el rider lee, y una clave de frase se pierde cuando se
+        // escribe la frase). Una fila por tipo, como el anillo las recorre.
         assertEquals(
-            listOf(listOf("Moto"), listOf("Sin autovías"), listOf("Sin peajes"), listOf("card/alt-knob")),
-            RemoteUiKeys.rowsOfRouteChips(),
+            listOf(
+                listOf("ajustes/route-type::fastest"),
+                listOf("ajustes/route-type::no_toll"),
+                listOf("ajustes/route-type::no_motorways"),
+                listOf("ajustes/route-type::secondary"),
+            ),
+            RemoteUiKeys.rowsOfRouteTypes(),
         )
         assertEquals(
-            listOf(listOf("card/var::true/false/false")),
+            listOf(listOf("card/var::fastest")),
             RemoteUiKeys.rowsOfVariants(
                 RemoteUiKeys.PREFIX_CARD,
-                listOf(RouteVariant(RoutingFlags(true, false, false), 1000, 60, "OK")),
+                listOf(RouteVariant(RouteType.Fastest, 1000, 60, "OK")),
             ),
         )
     }

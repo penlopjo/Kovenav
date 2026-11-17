@@ -293,27 +293,10 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveRuntime.nav?.applyAudioGuidance()
                         KoveLog.add("map", "voz de guía ${if (on) "encendida" else "apagada"}")
                     },
-                    // The routing chips are applied on the `RoutingOptions` of
-                    // `setDestinations`, so a change recomputes the route that is being
-                    // guided (and is a no-op with no route on screen).
-                    onMoto = { on ->
-                        KoveState.motoRouting.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_MOTO, on).apply()
-                        KoveLog.add("map", "routing ${if (on) "moto (TWO_WHEELER)" else "coche (DRIVING)"}")
-                        startGuidance()
-                    },
-                    onNoHighways = { on ->
-                        KoveState.avoidHighways.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_NO_HIGHWAYS, on).apply()
-                        KoveLog.add("map", "autovías ${if (on) "evitadas" else "permitidas"}")
-                        startGuidance()
-                    },
-                    onNoTolls = { on ->
-                        KoveState.avoidTolls.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_NO_TOLL, on).apply()
-                        KoveLog.add("map", "peajes ${if (on) "evitados" else "permitidos"}")
-                        startGuidance()
-                    },
+                    // Los knobs de routing ya no son chips de esta pantalla: el tipo de ruta es el
+                    // bloque de una sola opción de la forma Ajustes (ver [RouteType]), y el
+                    // interruptor `Alternativas` vive en ese bloque. Esta Activity sólo recompute la
+                    // ruta guiada cuando el Flow cambia (collector abajo).
                     onNight = { on ->
                         KoveState.nightMode.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
@@ -385,29 +368,17 @@ class MapPreviewActivity : ComponentActivity() {
                     // only reads the line, in its radar card and in the card of the route.
 
                     // `Calcular` in the card / the layers panel: the SDK is asked for the
-                    // routes of the stops **on the card right now**, with the three knobs,
-                    // one computation at a time. The rows land in the card and in the layers
+                    // routes of the stops **on the card right now**, with the 4 route types,
+                    // one computation at a time. The rows land in the card and in the routes
                     // panel as each route answers, because the list is a Flow.
                     onCalcVariants = { KoveRuntime.nav?.sweepVariants(destinationsOf(KoveRuntime.route.value)) },
-                    // A row pressed: the chips move to the knobs that route was computed with
-                    // (persisted, as the chips are), and the trip is re-routed with them.
+                    // A row pressed: the Ajustes block moves to the type that route was computed
+                    // with (persisted, as the block is), and the trip is re-routed with it.
                     onPickVariant = { v ->
                         prefs().edit()
-                            .putBoolean(MainActivity.KEY_MOTO, v.flags.twoWheeler)
-                            .putBoolean(MainActivity.KEY_NO_HIGHWAYS, v.flags.avoidHighways)
-                            .putBoolean(MainActivity.KEY_NO_TOLL, v.flags.avoidTolls)
+                            .putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
                             .apply()
                         KoveRuntime.nav?.applyVariant(v)
-                    },
-                    // The SDK's own switch: `SHOW_ALL` paints Google Maps' gray alternate
-                    // lines on the map. It lives in the `RoutingOptions` of
-                    // `setDestinations`, so a route that is being guided is recomputed for
-                    // the switch to take effect (a no-op with no route on screen).
-                    onShowAlt = { on ->
-                        KoveState.showAltRoutes.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_SHOW_ALT, on).apply()
-                        KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
-                        if (KoveState.navRunning.value) startGuidance()
                     },
                 )
                 }
@@ -420,6 +391,23 @@ class MapPreviewActivity : ComponentActivity() {
         lifecycleScope.launch {
             combine(KoveRuntime.route, KoveRuntime.roadPoiCats) { r, c -> r to c }
                 .collect { refreshRoadPois() }
+        }
+        // The two knobs of the Ajustes block live in the `RoutingOptions` of `setDestinations`, so
+        // a change taken in the menu (the owner of the Ajustes form) must recompute the route that
+        // is being guided in this map: the type and the `Alternativas` switch are collected here,
+        // and a press on a row of the routes list does its own recomputation (`applyVariant`).
+        // With no route on screen the recomputation is a no-op.
+        lifecycleScope.launch {
+            KoveState.routeType.collect { t ->
+                KoveLog.add("ruta", "tipo de ruta elegido: ${t.label}")
+                if (KoveState.navRunning.value) startGuidance()
+            }
+        }
+        lifecycleScope.launch {
+            KoveState.showAltRoutes.collect { on ->
+                KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
+                if (KoveState.navRunning.value) startGuidance()
+            }
         }
         // The census state is collected by the UI; launching the daily refresh here
         // covers the case where the app was started before the network came up.

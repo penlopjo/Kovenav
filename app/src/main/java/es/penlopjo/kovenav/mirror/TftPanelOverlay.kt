@@ -29,7 +29,6 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -429,7 +428,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,
             KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
             KoveState.mapType.value, KoveState.trafficEnabled.value,
-            KoveState.motoRouting.value, KoveState.avoidHighways.value, KoveState.avoidTolls.value,
+            KoveState.routeType.value,
             KoveState.searchQuery.value, KoveState.searchChipQuery.value,
             KoveRuntime.searchResults.value.hashCode(), KoveRuntime.route.value.hashCode(),
             KoveRuntime.roadPois.value.hashCode(), KoveRuntime.roadPoiCats.value.hashCode(),
@@ -439,7 +438,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // alternate-lines switch: the list lands row by row as the probe sweep answers,
             // so the panel must be rebuilt on each answer.
             KoveState.routeVariants.value.hashCode(),
-            KoveState.variantsBusy.value, KoveState.showAltRoutes.value,
+            KoveState.variantsBusy.value,
             // The page of every paginated section: ▲▼◀▶ at the edge of a section moves its
             // window, and the card has to be rebuilt for the rows of the new page to be drawn.
             ring.pages.toSortedMap().toString(),
@@ -512,17 +511,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { RouteStore.coords.collect { renderAll() } }
         scope.launch { CameraMirror.owner.collect { renderAll() } }
         scope.launch { RadarStore.census.collect { renderAll() } }
-        scope.launch { KoveState.motoRouting.collect { renderAll() } }
-        scope.launch { KoveState.avoidHighways.collect { renderAll() } }
-        scope.launch { KoveState.avoidTolls.collect { renderAll() } }
+        scope.launch { KoveState.routeType.collect { renderAll() } }
         scope.launch { KoveState.voiceGuidance.collect { renderAll() } }
         scope.launch { KoveState.mirrorOn.collect { renderAll() } }
-        // The alternatives and the SDK's own switch: the probe sweep answers row by row, and
-        // `Calcular` pressed on the panel is answered by the SDK, so the list must be rebuilt
-        // on each answer. Without these three the panel showed `Calcular` as a dead word.
+        // The routes of the sweep: the probe answers row by row, and `Calcular` pressed on the
+        // panel is answered by the SDK, so the list must be rebuilt on each answer. Without these
+        // the panel showed `Calcular` as a dead word. The `Alternativas` switch is not drawn on
+        // the panel (it is a form switch of the phone), so there is no collector for it here.
         scope.launch { KoveState.routeVariants.collect { renderAll() } }
         scope.launch { KoveState.variantsBusy.collect { renderAll() } }
-        scope.launch { KoveState.showAltRoutes.collect { renderAll() } }
         // The ring is painted on this canvas, so it repaints when the ring moves, when the
         // mode changes, and when the screen that is in front changes (the phone asleep, the
         // phone awake).

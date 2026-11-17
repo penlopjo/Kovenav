@@ -28,7 +28,6 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -203,45 +202,12 @@ import kotlinx.coroutines.launch
         routeCard.removeAllViews()
         routeCard.paint(p)
 
-        // The routing chips of a motorbike: the same three the phone card lists.
-        val chipBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
-        routeCard.addView(chipBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        skin.chipFlow(
-            chipBox,
-            listOf(
-                // The three knobs of a motorbike, rung on the panel: the ring presses the chip
-                // and the guided route is recomputed with the new knobs, the same press the
-                // phone card has.
-                chip(RemoteUiKeys.CHIP_MOTO, KoveState.motoRouting.value, p, night, action = { ops.moto() }),
-                chip(RemoteUiKeys.CHIP_NO_HIGHWAYS, KoveState.avoidHighways.value, p, night, action = { ops.noHighways() }),
-                chip(RemoteUiKeys.CHIP_NO_TOLL, KoveState.avoidTolls.value, p, night, action = { ops.noTolls() }),
-                // The SDK's own alternate-lines switch: the key is the phone card's key, so the
-                // ring on the phone chip and the ring on the panel chip are one ring.
-                chip(
-                    "Alternativas",
-                    KoveState.showAltRoutes.value,
-                    p,
-                    night,
-                    key = RemoteUiKeys.CARD_ALT_KNOB,
-                    action = { ops.showAlt(!KoveState.showAltRoutes.value) },
-                ),
-            ),
-            availW - skin.dp(24),
-        )
-        // La misma sección que la tarjeta del móvil (`route-chips`): en la TFT los cuatro chips
-        // caben en las dos filas de `chipFlow`, así que la ventana de página es una sola página y
-        // `sectionViewport` no registra nada (el log dice entonces la verdad: no hay nada más en
-        // esa dirección). El rect de `chipBox` entra en la lista de secciones sólo cuando hay más
-        // chips que filas, y los chips que `chipFlow` no dibuja no están en el anillo (P2).
-        ring.sectionViewport(
-            RemoteUiKeys.SECTION_ROUTE_CHIPS,
-            "chips de la ruta",
-            chipBox,
-            4,
-            4,
-            vertical = false,
-            rowsOf = { RemoteUiKeys.rowsOfRouteChips() },
-        )
+        // The routing knobs are not drawn here: `Moto`, `Sin autovías`, `Sin peajes` and the
+        // `Alternativas` chip of this head are retired with the route card of the phone. The route
+        // type is the one-choice block of the Ajustes form of the phone (see [RouteType]), and the
+        // bike screen has no Ajustes form: a ring painted here for a control this screen does not
+        // have would be an anillo mentira, and the rows of the routes below **do** carry the type
+        // (`usar` / `✓`), so the rider of the bike changes the type by pressing a row.
 
         // The header names the destination, so the rider reads where the route ends
         // without counting rows.
@@ -309,30 +275,15 @@ import kotlinx.coroutines.launch
         )
 
         // The alternatives of the route: `Calcular` and pressing a row are ring presses here
-        // too, with the phone's keys (`card/calc`, `card/var::<flags>`), so the ring the rider
+        // too, with the phone's keys (`card/calc`, `card/var::<tipo>`), so the ring the rider
         // has on the phone card is the ring the rider has on the bike card. The `✓` is the
-        // route the chips are on.
+        // route type the app is routing with.
         val variants = KoveState.routeVariants.value
-        val activeKey = RoutingFlags(
-            KoveState.motoRouting.value,
-            KoveState.avoidHighways.value,
-            KoveState.avoidTolls.value,
-        ).key
+        val activeKey = KoveState.routeType.value.key
         val varHead = skin.addRow(routeCard)
         varHead.addView(
-            skin.tv("Rutas alternativas (${variants.size})", 11f, p.soft),
+            skin.tv("Rutas por tipo (${variants.size})", 11f, p.soft),
             skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        varHead.addView(
-            chip(
-                "Alternativas",
-                KoveState.showAltRoutes.value,
-                p,
-                night,
-                key = RemoteUiKeys.alt(RemoteUiKeys.PREFIX_CARD),
-                action = { ops.showAlt(!KoveState.showAltRoutes.value) },
-            ),
-            skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         val calc = skin.tv("Calcular", 12f, p.blue)
         ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
@@ -352,13 +303,15 @@ import kotlinx.coroutines.launch
         )
         skin.addBox(routeCard, varBox)
         variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
-            val active = v.flags.key == activeKey
+            val active = v.key == activeKey
             val row = skin.addRow(varBox)
-            // The row is the press: `●` moves the chips to that route and re-computes the
-            // guided route, the same press the phone row has.
+            // The row is the press: `●` sets the route type to that variant and re-computes the
+            // guided route, the same press the phone row has. On the bike screen this row IS the
+            // route-type control: there is no Ajustes form here, and the rider of the bike changes
+            // the type by pressing a type.
             ring.ringSpec(
-                RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.flags.key),
-                if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}" else v.status,
+                RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
+                if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
                 row,
                 { ops.pickVariant(v) },
             )
@@ -377,7 +330,7 @@ import kotlinx.coroutines.launch
                 skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) },
             )
             varBox.addView(
-                skin.tv(RouteVariants.label(v.flags), 10f, p.soft),
+                skin.tv(v.type.label, 10f, p.soft),
                 skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
@@ -633,26 +586,11 @@ import kotlinx.coroutines.launch
             skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         val variants = KoveState.routeVariants.value
-        val activeKey = RoutingFlags(
-            KoveState.motoRouting.value,
-            KoveState.avoidHighways.value,
-            KoveState.avoidTolls.value,
-        ).key
+        val activeKey = KoveState.routeType.value.key
         val head = skin.addRow(box)
         head.addView(
-            skin.tv("Rutas alternativas (${variants.size})", 11f, p.soft),
+            skin.tv("Rutas por tipo (${variants.size})", 11f, p.soft),
             skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        head.addView(
-            chip(
-                "Alternativas",
-                KoveState.showAltRoutes.value,
-                p,
-                night,
-                key = RemoteUiKeys.alt(RemoteUiKeys.PREFIX_ROUTES),
-                action = { ops.showAlt(!KoveState.showAltRoutes.value) },
-            ),
-            skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         val calc = skin.tv("Calcular", 12f, p.blue)
         ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES), "Calcular rutas", calc, { ops.calcVariants() })
@@ -673,13 +611,14 @@ import kotlinx.coroutines.launch
             )
             skin.addBox(box, routesBox)
             variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
-                val active = v.flags.key == activeKey
+                val active = v.key == activeKey
                 val row = skin.addRow(routesBox)
-                // `●` moves the chips to that route and re-computes the guided route, the same
-                // press the phone row has.
+                // `●` sets the route type to that variant and re-computes the guided route, the
+                // same press the phone row has — and on the bike screen this row is the route-type
+                // control itself (no Ajustes form here).
                 ring.ringSpec(
-                    RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.flags.key),
-                    if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}" else v.status,
+                    RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.key),
+                    if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
                     row,
                     { ops.pickVariant(v) },
                 )
@@ -697,7 +636,7 @@ import kotlinx.coroutines.launch
                     skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(6) },
                 )
                 routesBox.addView(
-                    skin.tv(RouteVariants.label(v.flags), 10f, p.soft),
+                    skin.tv(v.type.label, 10f, p.soft),
                     skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
             }

@@ -24,6 +24,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -120,11 +121,11 @@ class MainActivity : ComponentActivity() {
         // planned before the rider gets on the bike, and the app is often killed.
         KoveState.trafficEnabled.value = prefs.getBoolean(KEY_TRAFFIC, false)
         KoveState.voiceGuidance.value = prefs.getBoolean(KEY_VOICE, true)
-        // How the route is computed also survives the kill: a motorbike route is chosen
-        // before the ride, in the same session the traffic layer is.
-        KoveState.motoRouting.value = prefs.getBoolean(KEY_MOTO, true)
-        KoveState.avoidHighways.value = prefs.getBoolean(KEY_NO_HIGHWAYS, false)
-        KoveState.avoidTolls.value = prefs.getBoolean(KEY_NO_TOLL, false)
+        // How the route is computed also survives the kill: the route type is chosen before the
+        // ride, in the same session the traffic layer is. It is one option of the Ajustes block, so
+        // the key of the type is stored, not the two avoid flags (the 4 combinations of the two
+        // booleans son las 4 opciones, y un tipo perdido de clave cae a la ruta más rápida).
+        KoveState.routeType.value = RouteType.fromKey(prefs.getString(KEY_ROUTE_TYPE, RouteType.Fastest.key) ?: RouteType.Fastest.key)
         // The alternate lines survive the kill: a rider who cleared the extra lines from
         // the map (the route is read cleaner without them) gets the map clean after a
         // restart, not a map that came back with four gray lines.
@@ -183,6 +184,19 @@ class MainActivity : ComponentActivity() {
                 },
                 onShareLog = { KoveLog.share(this) },
                 onClearLog = { KoveLog.clear() },
+                // El bloque **Tipo de ruta** y el interruptor `Alternativas` de la forma Ajustes: el
+                // tipo se aplica a las `RoutingOptions` del SDK, y el mapa recolecta el Flow y
+                // recompute la ruta guiada (ver MapPreviewActivity). El bloque es de una sola
+                // opción, así que se guarda la clave del tipo, no dos boleanos.
+                onRouteType = { t ->
+                    KoveState.setRouteType(t)
+                    prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()
+                },
+                onShowAlt = { on ->
+                    KoveState.showAltRoutes.value = on
+                    prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()
+                    KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
+                },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so
@@ -464,9 +478,6 @@ class MainActivity : ComponentActivity() {
         const val KEY_MAP_TYPE = "map_type"
         const val KEY_TRAFFIC = "traffic_layer"
         const val KEY_VOICE = "voice_guidance"
-        const val KEY_MOTO = "moto_routing"
-        const val KEY_NO_HIGHWAYS = "avoid_highways"
-        const val KEY_NO_TOLL = "avoid_tolls"
         /** The POI categories ticked in the map's route card (`gas,radar,...`). */
         const val KEY_POI_CATS = "road_poi_cats"
         /** The radar watch switch of the layers panel (approach alerts on the 1 Hz feed). */
@@ -489,5 +500,8 @@ class MainActivity : ComponentActivity() {
         /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray
          *  Google Maps lines of the other routes of the same destination. */
         const val KEY_SHOW_ALT = "show_alt_routes"
+        /** El bloque **Tipo de ruta** de la forma Ajustes: la clave del [RouteType] elegido (las 4
+         *  opciones excluyentes), no los dos boleanos de avoids, que se derivan del tipo. */
+        const val KEY_ROUTE_TYPE = "route_type"
     }
 }

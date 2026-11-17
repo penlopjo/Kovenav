@@ -19,6 +19,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.TbtInfo
@@ -266,26 +267,8 @@ class NavCoordinator(private val app: Application) {
      * Starts navigation (driving). Guidance begins once the route is computed.
      * [simulate] runs the SDK simulator so the ride can be tested off the bike.
      */
-    /** The three knobs, read from the chips the rider has on. */
-    private fun currentFlags() = RoutingFlags(
-        twoWheeler = KoveState.motoRouting.value,
-        avoidHighways = KoveState.avoidHighways.value,
-        avoidTolls = KoveState.avoidTolls.value,
-    )
-
-    /**
-     * The SDK's own answer of this session: `NO_ROUTE_FOUND` on `TWO_WHEELER`. Outside the
-     * US the SDK has no two-wheeler routing, which is what a Kove rider gets in Spain, and
-     * the field log of the last ride shows the cost of not remembering it: the rider pressed
-     * `Moto` three times, three `NO_ROUTE_FOUND` of ≈1 s each, three recomputes as a car,
-     * and the `Calcular` sweep asked for two-wheeler routes that can never answer.
-     *
-     * Once the answer has been read, the mode is not asked again: the chip goes to car and
-     * the log says why, so the rider reads a route in the first second instead of a status
-     * that is not on the map. It is a session flag, not a setting: on the US ride of the
-     * same app it starts false, the moto mode is tried, and the chip stays on.
-     */
-    @Volatile private var twoWheelerDead = false
+    /** The two avoids of the route type the rider chose in the Ajustes form (see [RouteType]). */
+    private fun currentFlags() = KoveState.routeType.value.flags
 
     /** The SDK waypoints of a destination list (one press = one stop, in order). */
     private fun waypointsOf(destinations: List<NavDestination>): List<Waypoint> =
@@ -306,20 +289,21 @@ class NavCoordinator(private val app: Application) {
         }
 
     /**
-     * `RoutingOptions` for one set of knobs. Two-wheeler routing for a Kove, car routing
-     * when the rider switches the Moto chip off; the avoids are the rider's chips. The
-     * choice is logged with the avoids, so a route that reads odd can be understood in
-     * the log afterwards.
+     * `RoutingOptions` for one route type: the two avoids of [RouteType], always `DRIVING`.
+     * The two-wheeler travel mode is not asked: `TWO_WHEELER` answers `NO_ROUTE_FOUND` outside
+     * the US, and this app rides in Spain, so the travel-mode knob is retired (see [RouteType]).
+     * The choice is logged with the avoids, so a route that reads odd can be understood in the
+     * log afterwards.
      *
-     * `alternateRoutesStrategy` is the SDK's own word for the alternates: `SHOW_ALL`
-     * asks for every route Google Maps can find, drawn as the gray lines next to the
-     * route being followed; `SHOW_NONE` is the plain single-route map. The SDK picks the
-     * best of them for guidance, and the **stats** of the alternates are not published,
-     * which is why this app computes the candidates itself (see [sweepVariants]).
+     * `alternateRoutesStrategy` is the SDK's own word for the alternates: `SHOW_ALL` asks for
+     * every route Google Maps can find, drawn as the gray lines next to the route being
+     * followed; `SHOW_NONE` is the plain single-route map. The SDK picks the best of them for
+     * guidance, and the **stats** of the alternates are not published, which is why this app
+     * computes the candidates itself (see [sweepVariants]).
      */
     private fun routingOptions(flags: RoutingFlags, showAll: Boolean): RoutingOptions =
         RoutingOptions()
-            .travelMode(if (flags.twoWheeler) RoutingOptions.TravelMode.TWO_WHEELER else RoutingOptions.TravelMode.DRIVING)
+            .travelMode(RoutingOptions.TravelMode.DRIVING)
             .avoidHighways(flags.avoidHighways)
             .avoidTolls(flags.avoidTolls)
             .avoidFerries(true)
@@ -352,33 +336,30 @@ class NavCoordinator(private val app: Application) {
         KoveState.navStatus.value = "Computing route…"
         applyAudioGuidance(nav)
         // The SDK's two-wheeler travel mode is a US feature: outside the US it answers
-        // `NO_ROUTE_FOUND` with no explanation, which is what this app gets in Spain.
-        // The moto mode is tried first (that is what the rider asked for), and on
-        // `NO_ROUTE_FOUND` the same waypoints are routed as a car, so a route appears
-        // on the map. The Moto chip flips off on its own, so the rider sees the mode
-        // that is actually in use.
-        computeRoute(nav, waypoints, simulate, speedKmh, currentFlags(), allowFallback = true)
+        // `NO_ROUTE_FOUND` with no explanation, which is what this app gets in Spain, so the
+        // mode is never asked: the route is computed as a vehicle with the avoids of the type
+        // chosen in the Ajustes block, and a motorway-free type is the road a Kove wants.
+        computeRoute(nav, waypoints, simulate, speedKmh, currentFlags())
     }
 
     /**
-     * `Calcular` in the route card / the layers panel: the alternatives of the trip, as a
-     * **probe sweep**.
+     * `Calcular` de la carta de ruta / del panel de rutas: las alternativas del viaje, como una
+     * **tanda de sondas**.
      *
-     * The Navigation SDK publishes no list of the routes it found (the public API gives
-     * the status of the route it picked and `getCurrentTimeAndDistance` of that one), so
-     * an alternative here is the same waypoints re-computed with other knobs. The sweep
-     * asks for them one at a time (the SDK answers one `setDestinations` at a time), and
-     * each answer is recorded with the km and the minutes the SDK reports. Guidance is
-     * **not** started and the TBT state is **not** touched by a probe: the rider's
-     * navigation is not interrupted by a list of numbers. At the end the route the rider
-     * had on is computed again, so the map shows the route they were riding, not the last
-     * probe.
+     * The Navigation SDK publishes no list of the routes it found (the public API gives the
+     * status of the route it picked and `getCurrentTimeAndDistance` of that one), so an
+     * alternative here is the same waypoints re-computed with another [RouteType]. The sweep asks
+     * for them one at a time (the SDK answers one `setDestinations` at a time), and each answer
+     * is recorded with the km and the minutes the SDK reports. Guidance is **not** started and
+     * the TBT state is **not** touched by a probe: the rider's navigation is not interrupted by
+     * a list of numbers. At the end the route the rider had on is computed again, so the map
+     * shows the route they were riding, not the last probe.
      *
-     * [destinations] is the **route card as it is now**, not the last trip routed: a rider
-     * who has just inserted a stop mid-ride (`＋` on a gas station) gets the alternatives of
-     * the route on screen, and the card is where the list is read. The probes are billable
-     * route computations of the same session (Nav SDK bills a navigation session, not each
-     * route), so 4 knobs cost 4 computations, no sessions.
+     * [destinations] is the **route card as it is now**, not the last trip routed: a rider who
+     * has just inserted a stop mid-ride (`＋` on a gas station) gets the alternatives of the route
+     * on screen, and the card is where the list is read. The probes are billable route
+     * computations of the same session (Nav SDK bills a navigation session, not each route), so
+     * the 4 route types cost 4 computations, no sessions.
      */
     fun sweepVariants(destinations: List<NavDestination>) {
         val nav = navigator ?: run {
@@ -398,9 +379,9 @@ class NavCoordinator(private val app: Application) {
         // The waypoints of the card become the trip the list belongs to, so pressing a row
         // re-computes exactly these stops.
         lastWaypoints = wps
-        // A two-wheeler probe in Spain asks for a route the SDK can never give, so once
-        // the zone is known the sweep spends its 4 computations on routes that exist.
-        val cands = RouteVariants.candidates(currentFlags(), allowTwoWheeler = !twoWheelerDead)
+        // The 4 route types of the Ajustes block: every one is a combination the SDK answers in
+        // Europe, and the type the rider has on comes first.
+        val cands = RouteVariants.candidates(KoveState.routeType.value)
         KoveState.variantsBusy.value = true
         KoveState.routeVariants.value = emptyList()
         KoveLog.add("ruta", "se piden ${cands.size} rutas al mismo destino")
@@ -411,7 +392,7 @@ class NavCoordinator(private val app: Application) {
     private fun sweepStep(
         nav: Navigator,
         wps: List<Waypoint>,
-        cands: List<RoutingFlags>,
+        cands: List<RouteType>,
         i: Int,
         acc: MutableList<RouteVariant>,
     ) {
@@ -426,7 +407,7 @@ class NavCoordinator(private val app: Application) {
             // The map must show the route the rider had on, not the last probe: recompute
             // the rider's own knobs. Only while guiding (the probes never start guidance).
             if (KoveState.navRunning.value) {
-                computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = currentFlags(), allowFallback = false)
+                computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = currentFlags())
             }
             return
         }
@@ -444,27 +425,27 @@ class NavCoordinator(private val app: Application) {
      * rider's guidance. Every SDK call is guarded: the SDK throws from its own state
      * machine (no route, no location), and a probe that is refused is recorded as such.
      */
-    private fun routeProbe(nav: Navigator, wps: List<Waypoint>, flags: RoutingFlags, then: (RouteVariant) -> Unit) {
-        val future = runCatching { nav.setDestinations(wps, routingOptions(flags, KoveState.showAltRoutes.value)) }
+    private fun routeProbe(nav: Navigator, wps: List<Waypoint>, type: RouteType, then: (RouteVariant) -> Unit) {
+        val future = runCatching { nav.setDestinations(wps, routingOptions(type.flags, KoveState.showAltRoutes.value)) }
             .onFailure { e -> KoveLog.add("ruta", "sonda rechazada por el SDK: ${e.message}") }
             .getOrNull()
         if (future == null) {
-            then(RouteVariant(flags, 0, 0, "rechazado por el SDK"))
+            then(RouteVariant(type, 0, 0, "rechazado por el SDK"))
             return
         }
         future.setOnResultListener { status ->
             val t = runCatching { nav.getCurrentTimeAndDistance() }
                 .onFailure { e -> KoveLog.add("ruta", "tiempo y distancia de la sonda rechazados: ${e.message}") }
                 .getOrNull()
-            then(RouteVariant(flags, t?.meters?.toInt() ?: 0, t?.seconds?.toInt() ?: 0, "$status"))
+            then(RouteVariant(type, t?.meters?.toInt() ?: 0, t?.seconds?.toInt() ?: 0, "$status"))
         }
     }
 
     /**
-     * A route of the list is picked: the chips move to the knobs that route was computed
+     * A route of the list is picked: the Ajustes block moves to the type that route was computed
      * with, and the same route is computed again as the guided route. The SDK needs the
-     * recomputation (the probe only left its stats in the list), so the trip is re-routed
-     * with the chosen knobs; guidance keeps running if it was.
+     * recomputation (the probe only left its stats in the list), so the trip is re-routed with
+     * the chosen type; guidance keeps running if it was.
      */
     fun applyVariant(v: RouteVariant) {
         val nav = navigator ?: run {
@@ -477,14 +458,12 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("ruta", "sin ruta calculada: la alternativa no se puede aplicar")
             return
         }
-        KoveState.motoRouting.value = v.flags.twoWheeler
-        KoveState.avoidHighways.value = v.flags.avoidHighways
-        KoveState.avoidTolls.value = v.flags.avoidTolls
+        KoveState.setRouteType(v.type)
         KoveState.navRunning.value = true
         KoveState.navStatus.value = "Computing route…"
         applyAudioGuidance(nav)
         KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)}")
-        computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = v.flags, allowFallback = false)
+        computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = v.type.flags)
     }
 
     /** The route card changed: the stats of the list belong to the old waypoints. */
@@ -495,33 +474,18 @@ class NavCoordinator(private val app: Application) {
         KoveState.routeVariants.value = emptyList()
     }
 
-    /** One `setDestinations` (or simulator) attempt, with the requested travel mode. */
+    /** One `setDestinations` (or simulator) attempt, with the avoids of the route type. */
     private fun computeRoute(
         nav: Navigator,
         waypoints: List<Waypoint>,
         simulate: Boolean,
         speedKmh: Float,
         flags: RoutingFlags,
-        allowFallback: Boolean,
     ) {
-        if (flags.twoWheeler && twoWheelerDead) {
-            // The mode is known dead in this zone: the rider pressing `Moto` a second time
-            // is not sent through a `NO_ROUTE_FOUND` that will never give a route. The car
-            // route is asked directly, the chip moves to what can be ridden, and the log
-            // names the reason.
-            KoveLog.add(
-                "nav",
-                "el modo moto no da ruta en esta zona (el SDK sólo lo soporta en EE. UU.), " +
-                    "ya lo sabemos: se pide coche directo",
-            )
-            KoveState.motoRouting.value = false
-            computeRoute(nav, waypoints, simulate, speedKmh, flags.copy(twoWheeler = false), allowFallback = false)
-            return
-        }
         val routingOptions = routingOptions(flags, KoveState.showAltRoutes.value)
         KoveLog.add(
             "nav",
-            "routing ${if (flags.twoWheeler) "moto (TWO_WHEELER)" else "coche (DRIVING)"} " +
+            "routing coche (DRIVING) " +
                 "autovías ${if (flags.avoidHighways) "evitadas" else "permitidas"} " +
                 "peajes ${if (flags.avoidTolls) "evitados" else "permitidos"} " +
                 "alternativas ${if (KoveState.showAltRoutes.value) "pintadas" else "ocultas"}",
@@ -552,21 +516,6 @@ class NavCoordinator(private val app: Application) {
                 )
                 KoveState.navStatus.value = "Guiding · ${waypoints.size} stop(s)"
                 startTbtLoop()
-            } else if (status == Navigator.RouteStatus.NO_ROUTE_FOUND && flags.twoWheeler && allowFallback) {
-                twoWheelerDead = true
-                KoveLog.add(
-                    "nav",
-                    "el modo moto no da ruta (el SDK sólo lo soporta en EE. UU.): se reintenta como coche",
-                )
-                KoveState.motoRouting.value = false
-                computeRoute(
-                    nav,
-                    waypoints,
-                    simulate,
-                    speedKmh,
-                    flags.copy(twoWheeler = false),
-                    allowFallback = false,
-                )
             } else {
                 KoveState.navStatus.value = "Route failed: $status"
                 KoveState.navRunning.value = false

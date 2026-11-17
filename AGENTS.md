@@ -76,3 +76,28 @@ Package: `es.penlopjo.kovenav`
   `TILE_ROUTES` and the `routes` rows; `SECTION_ROUTES` is a known phone-only gap, listed in the
   script). **Physical test required**: the routes card hangs in the layers-card anchor of the Kove
   screen (600x1024 at 320 dpi), and chip rows wrap there.
+
+## Route type (`Tipo de ruta` in Ajustes) — and why there is no `Moto`
+
+- **Two-wheeler routing does not exist in Europe.** The Navigation SDK travel mode `TWO_WHEELER`
+  answers `NO_ROUTE_FOUND` outside the US (measured in Spain/Andorra), so the app routes as
+  `DRIVING` **always** (`routingOptions` in `NavCoordinator.kt`) and the `Moto` chip is retired:
+  a knob that can only fail in this country is not a rider control. A key left in the prefs
+  (`"moto"`) falls back to `RouteType.fromKey(...) → Fastest`.
+- The route choice is **one exclusive option** in `core/RouteType.kt`: `Más rápida (cualquier vía)`,
+  `Sin Autopistas de peaje`, `Sin Autopistas/Autovías`, `Carreteras secundarias`. The four options
+  **are** the 4 combinations of the two knobs the SDK exposes (`avoidHighways`, `avoidTolls`), so
+  no option asks for a road the SDK cannot answer, and `Calcular` sweeps the 4 types on the same
+  waypoints with the chosen type first (`RouteVariants.candidates`).
+- The block lives in the **Ajustes form** (`ui/PhoneUi.kt`, `RemoteUiKeys.SECTION_ROUTE_TYPE`,
+  `settingsRouteType(t)`, `SETTINGS_ALT_ROUTES`), persisted as `MainActivity.KEY_ROUTE_TYPE` (the
+  key of the type, not two booleans). `Alternativas` (the SDK `SHOW_ALL` gray lines) stays a
+  switch in the same block, not a route type.
+- The phone **and** the bike route rows press by type key (`card/var::<type>`,
+  `routes/var::<type>`): on the bike screen the row **is** the route-type control (the bike panel
+  draws no Ajustes form), and no bike ring exists for the retired chips (`TftUiOps` has no
+  `moto`/`noHighways`/`noTolls`/`showAlt`; the `chipFlow` of the card head is gone).
+- `MapPreviewActivity` collects `KoveState.routeType` and `KoveState.showAltRoutes` and recomputes
+  the guided route, so a choice taken in Ajustes applies to the ride in the first second.
+- `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
+  `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.

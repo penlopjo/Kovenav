@@ -85,15 +85,15 @@ import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.GoogleRed
 
 /** The route card: the waypoints in order (last = destination), Google Maps style, with
- *  the routing chips, the POIs found in the corridor of the route, and the radars of the
- *  corridor (the OSM census, read-only: a camera is an alert, not a stop). */
+ *  the POIs found in the corridor of the route, the radars of the corridor (the OSM census,
+ *  read-only: a camera is an alert, not a stop), and the list of routes the app computed for
+ *  these stops. The routing knobs are **not** in this card: the route type is the one-choice
+ *  block of the Ajustes form (see [RouteType]), and the old chips `Moto`, `Sin autovías`,
+ *  `Sin peajes` and `Alternativas` are retired with it. */
 @Composable
 internal fun RouteCard(
     route: List<Prediction>,
     night: Boolean,
-    moto: Boolean,
-    noHighways: Boolean,
-    noTolls: Boolean,
     poiCats: Set<String>,
     roadPois: List<RoadPoi>,
     radars: List<RadarOnRoute>,
@@ -106,9 +106,6 @@ internal fun RouteCard(
     onRemove: (Prediction) -> Unit,
     onMove: (Prediction, Int) -> Unit,
     onOverview: () -> Unit,
-    onMoto: () -> Unit,
-    onNoHighways: () -> Unit,
-    onNoTolls: () -> Unit,
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: () -> Unit,
@@ -118,15 +115,13 @@ internal fun RouteCard(
      *  for one dataset would be two doors answering the same rider in two screens with
      *  different words. */
     census: String,
-    /** The alternatives of this route, the state of the sweep, the SDK switch, and the key
-     *  of the route the chips are on (see [VariantsSection]). */
+    /** The routes of this trip, the state of the sweep, and the key of the route the Ajustes
+     *  block is on (see [VariantsSection]). */
     variants: List<RouteVariant>,
     variantsBusy: Boolean,
-    showAlt: Boolean,
     activeKey: String,
     onCalcVariants: () -> Unit,
     onPickVariant: (RouteVariant) -> Unit,
-    onShowAlt: () -> Unit,
 ) {
     if (route.isEmpty()) return
     Box(
@@ -137,45 +132,12 @@ internal fun RouteCard(
             .padding(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // The routing of a motorbike, as Google Maps' route options: the SDK travel
-            // mode for a two-wheeler, avoid autovías, avoid tolls. They are applied on
-            // the `RoutingOptions` of `setDestinations`.
-            // **LazyRow, not a plain Row**: the card is 78% of the screen (≈257 dp of
-            // content) and these three chips need ≈260 dp, so a plain Row measured the
-            // last chip with 0 px of width. It wrapped one letter per line (a 300 dp tall
-            // column), ate the vertical space of the card, and the header line and the
-            // waypoint list below it were measured with 0 height, so the destination the
-            // rider had just picked was never drawn. The POI chips row is already a
-            // LazyRow; this row scrolls like that one.
-            //
-            // It is a **section** (`route-chips`), not a bare LazyRow: the four chips are wider
-            // than the card, so the lazy row composes chips in the buffer outside the row, and
-            // those chips had bounds outside the card the rider is looking at → they entered the
-            // ring, and `●` pressed a knob that is not drawn (P2 de `TODO-mando-ui.md`). La
-            // sección publica su rect visible, el chip cortado por él no entra en el anillo, y ▶
-            // en el último chip que cabe desplaza la fila y el anillo cae sobre el chip que llega
-            // (las filas son las mismas que la TFT dibuja en su `chipFlow`).
-            val routeChipsState = rememberLazyListState()
-            RemoteUiLazyRow(
-                RemoteUiKeys.SECTION_ROUTE_CHIPS,
-                "chips de la ruta",
-                routeChipsState,
-                rowsOf = { RemoteUiKeys.rowsOfRouteChips() },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item { MapChip(RemoteUiKeys.CHIP_MOTO, moto, night, onClick = onMoto) }
-                item { MapChip(RemoteUiKeys.CHIP_NO_HIGHWAYS, noHighways, night, onClick = onNoHighways) }
-                item { MapChip(RemoteUiKeys.CHIP_NO_TOLL, noTolls, night, onClick = onNoTolls) }
-                // The SDK's own alternate-lines switch: `SHOW_ALL` asks for every route
-                // Google Maps can find for this destination, drawn as the gray lines next
-                // to the route being followed. It is a chip because it is the same kind of
-                // switch as the three knobs next to it, and the numbers of the alternates
-                // (`Calcular`, below the stop list) are computed by the app.
-                item { MapChip("Alternativas", showAlt, night, id = RemoteUiKeys.CARD_ALT_KNOB, onClick = onShowAlt) }
-            }
-            // The row does not fit in the card, so the rider reads that it continues and that ◀▶
-            // bring the chip that is out of the window (see `RemoteUiScrollHint`).
-            RemoteUiScrollHint(routeChipsState, night, "chips de ruta")
+            // The routing knobs are not here any more: `Moto`, `Sin autovías`, `Sin peajes` and
+            // the `Alternativas` chip of this head are retired, and the route type is the
+            // one-choice block of the Ajustes form (see [RouteType]). `Moto` is gone because the
+            // SDK two-wheeler mode answers `NO_ROUTE_FOUND` outside the US (this app rides in
+            // Spain), and the two avoids are the four options of the block, so the row of four
+            // chips that needed ≈260 dp in a card of ≈257 dp is not a row the card has to buy.
             // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
             // ≈257 dp card, so the header line had ≈87 dp left, wrapped into a narrow
             // column and was clipped out of the tree (the rider saw the card without its
@@ -301,14 +263,12 @@ internal fun RouteCard(
             VariantsSection(
                 variants,
                 variantsBusy,
-                showAlt,
                 activeKey,
                 night,
                 onCalcVariants,
                 onPickVariant,
-                onShowAlt,
-                // The ring ids of the card: the same section is drawn in the layers panel,
-                // and the rider can have both open (see the `prefix` parameter).
+                // The ring ids of the card: the same section is drawn in the routes panel, and
+                // the rider can have both on screen (see the `prefix` parameter).
                 RemoteUiKeys.PREFIX_CARD,
             )
             Spacer(Modifier.height(2.dp))

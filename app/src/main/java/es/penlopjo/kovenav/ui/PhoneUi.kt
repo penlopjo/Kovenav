@@ -62,6 +62,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.wifi.WifiProbe
@@ -134,6 +135,14 @@ fun PhoneUi(
      *  the door is for the rider who wants today's answer now (it runs in background, and
      *  the line under the button says what the dataset holds). */
     onUpdateCensus: () -> Unit,
+    /** El bloque **Tipo de ruta** de la forma Ajustes: la opción elegida (excluyente), aplicada a
+     *  las `RoutingOptions` del SDK (see [RouteType]). El mapa recolecta el Flow y recompute la
+     *  ruta guiada, así que la elección se aplica en el primer segundo de la ruta siguiente. */
+    onRouteType: (RouteType) -> Unit,
+    /** El interruptor `Alternativas` del SDK (`SHOW_ALL`), que sale de los paneles y de la carta de
+     *  ruta y vive en el mismo bloque: pinta las líneas grises del mapa, así que no es una de las
+     *  cuatro opciones excluyentes. */
+    onShowAlt: (Boolean) -> Unit,
     onPerms: (List<String>) -> Unit,
     /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
      *  registered below). */
@@ -1123,6 +1132,82 @@ fun PhoneUi(
                             .remoteUiTarget(RemoteUiKeys.MAIN_CENSUS, "Actualizar censo", onUpdateCensus)
                             .remoteUiRing(RemoteUiKeys.MAIN_CENSUS, 8.dp),
                     ) { Text("Actualizar censo", maxLines = 1) }
+                }
+
+                Section("Tipo de ruta") {
+                    // El bloque de una sola opción: las 4 rutas excluyentes del SDK (ver [RouteType]),
+                    // que sustituyen a los chips `Moto`, `Sin autovías`, `Sin peajes` y `Alternativas`
+                    // de la carta de ruta y del panel de rutas. El tipo elegido va a las
+                    // `RoutingOptions` de `setDestinations`, y el mapa recolecta el Flow y recompute
+                    // la ruta guiada, así que una elección a pie de ruta se aplica en el primer
+                    // segundo. `Moto` no está: el modo `TWO_WHEELER` del SDK responde
+                    // `NO_ROUTE_FOUND` fuera de EE. UU., y esta app rueda en España.
+                    //
+                    // Es una `RemoteUiLazyColumn` con sus filas: la forma Ajustes es un `Column` con
+                    // `verticalScroll`, y un `Column` compone filas fuera del pliegue que entrarían
+                    // en el anillo sin estar dibujadas (el mismo hueco P2 que cerró `SECTION_LAYERS`).
+                    // La clave de la fila es el `key` del tipo, no su label: el label es la frase que
+                    // el rider lee, y una clave de frase se pierde cuando se escribe la frase.
+                    val routeType by KoveState.routeType.collectAsState()
+                    val showAltRoutes by KoveState.showAltRoutes.collectAsState()
+                    val typeState = rememberLazyListState()
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_ROUTE_TYPE,
+                        "tipo de ruta",
+                        typeState,
+                        rowsOf = { RemoteUiKeys.rowsOfRouteTypes() },
+                        modifier = Modifier.heightIn(max = 150.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(RouteType.values()) { t ->
+                            val key = RemoteUiKeys.settingsRouteType(t)
+                            Row(
+                                modifier = Modifier
+                                    .remoteUiTarget(key, t.label, { onRouteType(t) })
+                                    .fillMaxWidth()
+                                    .remoteUiRing(key, 10.dp)
+                                    .clickable { onRouteType(t) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    t.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (t == routeType) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                // `✓` es la opción que la forma tiene puesta; tocar otra la mueve, y
+                                // la exclusión vive en el Flow, no en la fila (la TFT y el mapa leen
+                                // la misma clave).
+                                Text(if (t == routeType) "✓" else "", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    RemoteUiScrollHint(typeState, night, "tipo de ruta")
+                    // El interruptor del SDK, su propia fila dentro del bloque: pinta las líneas
+                    // grises del mapa, no es un tipo de ruta, así que no es una de las cuatro.
+                    val altKey = RemoteUiKeys.SETTINGS_ALT_ROUTES
+                    Row(
+                        modifier = Modifier
+                            .remoteUiTarget(altKey, "Alternativas (líneas grises)", { onShowAlt(!showAltRoutes) })
+                            .fillMaxWidth()
+                            .remoteUiRing(altKey, 10.dp)
+                            .clickable { onShowAlt(!showAltRoutes) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Alternativas (pintar líneas grises)",
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(if (showAltRoutes) "✓" else "", fontSize = 12.sp)
+                    }
+                    Text(
+                        "tocar una opción la pone, y la ruta se calcula con ella",
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
                 }
                 Section("Permisos") {
                     // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el

@@ -39,10 +39,14 @@ import es.penlopjo.kovenav.ui.theme.SubtleLight
  * `TopEnd`, exactly where `🗺` puts the layers panel ([LayersPanel]). One slot, one panel open at
  * a time — the rule lives in [KoveState].
  *
- * The panel owns the route list: `Calcular`, `Alternativas` and the rows of the routes the SDK
- * computed for the same stops (see [VariantsSection]). It is openable **while guiding**, so a route
- * can be swapped mid-ride with one panel open; the route card is planning-only, so before this
- * panel the rider had no door to the routes once the trip had started.
+ * The panel owns the route list: `Calcular` and the rows of the routes the SDK computed for the
+ * same stops (see [VariantsSection]). It is openable **while guiding**, so a route can be swapped
+ * mid-ride with one panel open; the route card is planning-only, so before this panel the rider
+ * had no door to the routes once the trip had started.
+ *
+ * The routing knobs are not in this panel: the route type is the one-choice block of the Ajustes
+ * form (see [RouteType]), and pressing a row of this list moves that block to the type the row
+ * was computed with. `Calcular` asks for the 4 types on the same stops.
  *
  * The ring ids carry the `routes` prefix: the rows of the route card (prefix `card`) can be on
  * screen at the same time as the rows of the panel, and one id for two rows is the bug the `id`
@@ -50,19 +54,17 @@ import es.penlopjo.kovenav.ui.theme.SubtleLight
  *
  * Same budget as the layers panel: the width is the width the phone has (the tile column owns the
  * right edge), the height is the room left above the button column, and the content scrolls inside
- * it, so opening the routes can never push `N ◎ + − 🗺 📍` off the screen.
+ * it, so opening the routes can never push `N ◎ + − 🗺 🛣 📍` off the screen.
  */
 @Composable
 internal fun RoutesPanel(
     night: Boolean,
     variants: List<RouteVariant>,
     variantsBusy: Boolean,
-    showAlt: Boolean,
-    /** The flags key of the route the chips are on, so the row of the active route gets `✓`. */
+    /** The key of the route type the Ajustes block is on, so the row of the active route gets `✓`. */
     activeKey: String,
     onCalcVariants: () -> Unit,
     onPickVariant: (RouteVariant) -> Unit,
-    onShowAlt: () -> Unit,
     /** The screen room the panel is allowed to take (see the layout note in [PhoneMapScreen]). */
     maxW: Dp,
     maxH: Dp,
@@ -95,12 +97,10 @@ internal fun RoutesPanel(
             VariantsSection(
                 variants,
                 variantsBusy,
-                showAlt,
                 activeKey,
                 night,
                 onCalcVariants,
                 onPickVariant,
-                onShowAlt,
                 // Ring ids of the panel, so the rows of the route card (which can be on screen at
                 // the same time) are not mixed with these.
                 RemoteUiKeys.PREFIX_ROUTES,
@@ -110,31 +110,29 @@ internal fun RoutesPanel(
 }
 
 /**
- * The alternatives of a destination: the routes the SDK computed for the **same** stops with the
- * three knobs (moto / autovías / peajes), each with the km and the minutes the SDK reported for
- * it, and `✓` on the route the chips are on.
+ * The routes of a destination: the 4 route types of the Ajustes block, each computed on the
+ * **same** stops, with the km and the minutes the SDK reported for it, and `✓` on the type the
+ * Ajustes block is on.
  *
- * `Calcular` asks the SDK for up to 4 route computations on the same waypoints, chained (the SDK
+ * `Calcular` asks the SDK for 4 route computations on the same waypoints, chained (the SDK
  * answers one `setDestinations` at a time). The Navigation SDK publishes no list of the routes it
- * found, so an alternative is a route computed with other knobs: this app probes them and keeps
- * the numbers, and `Alternativas` is the SDK's own switch that paints Google Maps' gray lines on
- * the map so the rider sees the **shape** of the alternates, not only the kilometres.
+ * found, so a route type is a route computed with the two avoids of that type (see [RouteType]).
+ * The `Alternativas` switch of the SDK (the gray lines on the map) is **not** in this section: it
+ * lives in the Ajustes block, next to the route types.
  *
- * Pressing a row moves the chips to that route and re-computes the guided route. The section is
- * drawn in the route card (planning, prefix `card`) and in the routes panel (prefix `routes`,
- * openable **while guiding**), so a route can be swapped mid-ride, and the two copies are two
- * keys of the ring.
+ * Pressing a row moves the Ajustes block to that type and re-computes the guided route. The
+ * section is drawn in the route card (planning, prefix `card`) and in the routes panel (prefix
+ * `routes`, openable **while guiding**), so a route can be swapped mid-ride, and the two copies
+ * are two keys of the ring.
  */
 @Composable
 internal fun VariantsSection(
     variants: List<RouteVariant>,
     busy: Boolean,
-    showAlt: Boolean,
     activeKey: String,
     night: Boolean,
     onCalc: () -> Unit,
     onPick: (RouteVariant) -> Unit,
-    onShowAlt: () -> Unit,
     /** The ring ids carry a prefix: this section is drawn in the route card **and** in the routes
      *  panel, and the two can be on screen at the same time, so one id would be two rows (see the
      *  `id` parameter of [MapChip]).
@@ -146,12 +144,11 @@ internal fun VariantsSection(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Rutas alternativas (${variants.size})",
+            "Rutas por tipo (${variants.size})",
             fontSize = 11.sp,
             color = if (night) SubtleDark else SubtleLight,
             modifier = Modifier.weight(1f),
         )
-        MapChip("Alternativas", showAlt, night, id = RemoteUiKeys.alt(prefix), onClick = onShowAlt)
         Text(
             "Calcular",
             fontSize = 12.sp,
@@ -183,13 +180,13 @@ internal fun VariantsSection(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(variants) { v ->
-                val active = v.flags.key == activeKey
-                val varId = RemoteUiKeys.variant(prefix, v.flags.key)
+                val active = v.key == activeKey
+                val varId = RemoteUiKeys.variant(prefix, v.key)
                 Row(
                     modifier = Modifier
                         .remoteUiTarget(
                             varId,
-                            if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.flags)}"
+                            if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.type)}"
                             else v.status,
                             { onPick(v) },
                         )
@@ -211,15 +208,15 @@ internal fun VariantsSection(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            RouteVariants.label(v.flags),
+                            RouteVariants.label(v.type),
                             fontSize = 10.sp,
                             color = if (night) SubtleDark else SubtleLight,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    // `✓` is the route the chips are on; pressing a row moves the chips to that
-                    // route, so the check answers "which of these am I riding".
+                    // `✓` is the type the Ajustes block is on; pressing a row moves that block to
+                    // the type of the row, so the check answers "which of these am I riding".
                     Text(
                         if (active) "✓" else if (v.ok) "usar" else "—",
                         fontSize = 11.sp,
@@ -229,9 +226,9 @@ internal fun VariantsSection(
                 }
             }
         }
-        RemoteUiScrollHint(varState, night, "rutas alternativas")
+        RemoteUiScrollHint(varState, night, "rutas por tipo")
         Text(
-            "tocar una ruta la pone y arranca la guía · Alternativas pinta las líneas grises",
+            "tocar una ruta la pone y arranca la guía · el tipo elegido se lee en Ajustes",
             fontSize = 10.sp,
             color = if (night) SubtleDark else SubtleLight,
         )
@@ -239,7 +236,7 @@ internal fun VariantsSection(
         // The sweep takes the **route card as it is now**, so `Calcular` works before guidance:
         // the routes of the stops on screen are compared without a trip started.
         Text(
-            "Calcular compara las rutas de estos stops · tocar una arranca la guía",
+            "Calcular compara las 4 rutas de estos stops · tocar una arranca la guía",
             fontSize = 10.sp,
             color = if (night) SubtleDark else SubtleLight,
         )

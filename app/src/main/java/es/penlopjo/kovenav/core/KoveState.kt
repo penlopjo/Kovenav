@@ -284,20 +284,35 @@ object KoveState {
     val voiceGuidance = MutableStateFlow(true)
 
     /**
-     * How the route is computed, as a motorcyclist sets it in Google Maps: **avoid
-     * autovías** (a bike on a Spanish autovía is legal, but most riders prefer the
-     * road: cheaper, more interesting, and the exits are the stops they want) and
-     * **avoid peajes** (a motorbike never stops at a toll on a ride). Both are the
-     * `RoutingOptions` the SDK takes on `setDestinations`, and both are persisted.
+     * The **type of route** the ride is computed with, the one-choice block of the Ajustes form
+     * (see [RouteType]): the four options the rider uses in Spain, mapped to the two avoids the
+     * SDK exposes. Exclusive by construction (one option = one combination of the two flags), and
+     * persisted as `KEY_ROUTE_TYPE`.
+     *
+     * It replaces the three chips the panels used to have (`Moto`, `Sin autovías`, `Sin peajes`):
+     * `Moto` is gone because the SDK two-wheeler mode answers `NO_ROUTE_FOUND` outside the US, and
+     * this app rides in Spain, and the two avoid chips are the four options of the block. The
+     * `RoutingOptions` of `setDestinations` are built from `routeType.value.flags`.
      */
-    val avoidHighways = MutableStateFlow(false)
-    val avoidTolls = MutableStateFlow(false)
+    val routeType = MutableStateFlow(RouteType.Fastest)
+
+    /** The chosen type, with the avoids it means, so the log can be read after a weird route. */
+    fun setRouteType(t: RouteType) {
+        if (routeType.value == t) return
+        routeType.value = t
+        KoveLog.add(
+            "mapa",
+            "tipo de ruta = ${t.label} " +
+                "autovías ${if (t.avoidHighways) "evitadas" else "permitidas"} " +
+                "peajes ${if (t.avoidTolls) "evitados" else "permitidos"}",
+        )
+    }
 
     /**
      * The routes the SDK computed for the **same** waypoints, in the order they were
-     * asked for (the rider's own knobs first). The SDK has no public API that returns the
+     * asked for (the rider's own type first). The SDK has no public API that returns the
      * alternates of a route, so each of these is a route computed with a different
-     * [RoutingFlags] set, and its stats come from `getCurrentTimeAndDistance` right after
+     * [RouteType], and its stats come from `getCurrentTimeAndDistance` right after
      * the SDK answered. Empty until the rider presses `Calcular`.
      */
     val routeVariants = MutableStateFlow<List<RouteVariant>>(emptyList())
@@ -311,15 +326,6 @@ object KoveState {
      * Persisted: a rider who turned the extra lines off for the read keeps them off.
      */
     val showAltRoutes = MutableStateFlow(true)
-
-    /**
-     * The Nav SDK has a **two-wheeler** travel mode (`RoutingOptions.TravelMode.TWO_WHEELER`):
-     * the route is computed for a motorcycle, not for a car. On a Kove that is the
-     * right mode: the routing uses the two-wheeler road data, so it never sends the
-     * bike down a road a motorbike cannot take. On, and the phone chip `Moto` switches
-     * it back to car routing when the rider wants the plain car route.
-     */
-    val motoRouting = MutableStateFlow(true)
 
     /**
      * The route the rider has **already driven**, as a list of points, from the SDK's

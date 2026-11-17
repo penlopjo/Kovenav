@@ -107,9 +107,6 @@ object RemoteUiKeys {
     const val CHIP_UI_IN_TFT = "UI en TFT"
     /** `Ver ruta` frames the route on the camera that owns it. */
     const val CHIP_OVERVIEW = "Ver ruta"
-    const val CHIP_MOTO = "Moto"
-    const val CHIP_NO_HIGHWAYS = "Sin autovías"
-    const val CHIP_NO_TOLL = "Sin peajes"
     /** The census category chip. The phone shows the long word, the panel shows `Radar`: the
      *  key is one, the label is not. */
     const val CHIP_RADAR_LIST = "Radar (lista)"
@@ -119,9 +116,6 @@ object RemoteUiKeys {
     // ---------------------------------------------------------------- the route card
     const val CARD_START = "card-start"
     const val CARD_CLEAR = "card-clear"
-    /** The SDK's own `SHOW_ALL` chip in the head of the card. It is a different control from
-     *  the `Alternativas` chip of the alternatives section, and both can be on screen. */
-    const val CARD_ALT_KNOB = "card/alt-knob"
     /** The 1 Hz radar watch switch **in the card** (the same switch as the `📷` tile of the
      *  layers panel, drawn in a second place because the radar list is in the card). */
     const val CARD_AVISOS = "card/avisos"
@@ -134,14 +128,13 @@ object RemoteUiKeys {
     const val PREFIX_CARD = "card"
     const val PREFIX_ROUTES = "routes"
 
-    /** `Calcular` in a section (the probe sweep of the route with the other knobs). */
+    /** `Calcular` in a section (the probe sweep of the route with the other route types). */
     fun calc(prefix: String) = "$prefix/calc"
 
-    /** The `Alternativas` chip of a section (the SDK's `SHOW_ALL` switch). */
-    fun alt(prefix: String) = "$prefix/alt"
-
-    /** A row of the alternatives list, keyed on the knobs the route was computed with. */
-    fun variant(prefix: String, flagsKey: String) = "$prefix/var::$flagsKey"
+    /** A row of the routes list, keyed on the [es.penlopjo.kovenav.core.RouteType] the route was
+     *  computed with (the 4 types are 4 keys, and the row that picks a route moves the Ajustes
+     *  block to that type). */
+    fun variant(prefix: String, typeKey: String) = "$prefix/var::$typeKey"
 
     // ------------------------------------------------------ el menú del móvil (owner `main`)
     // `main` es el menú, y el panel nunca lo dibuja, así que estas claves no tienen paridad
@@ -204,6 +197,21 @@ object RemoteUiKeys {
      *  gets espeja, asi que there is no parity to maintain here. */
     const val MAIN_CENSUS = "main-census"
 
+    /** El bloque **Tipo de ruta** de la forma Ajustes: las cuatro opciones excluyentes de
+     *  [es.penlopjo.kovenav.core.RouteType], cada una con su propia clave (el `key` del tipo).
+     *  Sustituyen a los tres chips `Moto`, `Sin autovías` y `Sin peajes` de la cabecera de la
+     *  carta de ruta, que se jubilan: `Moto` porque el modo `TWO_WHEELER` del SDK responde
+     *  `NO_ROUTE_FOUND` fuera de EE. UU. (esta app rueda en España), y los dos avoids porque
+     *  las cuatro combinaciones de los dos boleanos **son** las cuatro opciones del bloque.
+     *  El menú del móvil nunca se espeja, así que estas claves no tienen paridad que mantener
+     *  (`tools/ring-keys.ps1` no comprueba `ui/PhoneUi.kt`). */
+    fun settingsRouteType(t: es.penlopjo.kovenav.core.RouteType) = "ajustes/route-type::${t.key}"
+
+    /** El interruptor `Alternativas` del SDK (`SHOW_ALL`), que sale de los paneles y vive en el
+     *  mismo bloque de Ajustes: pinta las líneas grises del mapa, no es un tipo de ruta, así que
+     *  es una fila aparte dentro del bloque. */
+    const val SETTINGS_ALT_ROUTES = "ajustes/alt-routes"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
      *  its km (guiding), which is the press the row gets with a thumb. */
@@ -248,12 +256,10 @@ object RemoteUiKeys {
      *  las dibuja (el menú nunca se espeja), así que son puertas sólo del móvil. */
     const val SECTION_WIFI = "wifi"
     const val SECTION_BLE = "ble"
-    /** Los cuatro chips de la cabecera de la tarjeta de ruta. En la tarjeta (180 dp de contenido)
-     *  los cuatro chips necesitan ≈260 dp, así que el `LazyRow` compone en su buffer chips fuera
-     *  de la fila: la sección publica su rect visible y corta esos chips del anillo (P2 de
-     *  `TODO-mando-ui.md`), y ▶ en el último chip que cabe desplaza la fila. La TFT los dibuja
-     *  todos en las dos filas de su `chipFlow`, así que su ventana de página cabe entera. */
-    const val SECTION_ROUTE_CHIPS = "route-chips"
+    /** Los identificadores de las secciones de la forma Ajustes: el bloque de tipo de ruta y la
+     *  lista de rutas, que son las dos listas de la forma que el anillo puede recorrer. El menú
+     *  nunca se espeja, así que son puertas sólo del móvil. */
+    const val SECTION_ROUTE_TYPE = "route-type"
     /** La raíz del menú del móvil: un `verticalScroll` compone **todas** las filas de la pantalla
      *  (los seis `Tile`, los botones, las filas de permisos, el registro), así que la sección
      *  publica el rect de la ventana y lo que está debajo del pliegue no entra en el anillo, igual
@@ -332,20 +338,13 @@ object RemoteUiKeys {
     /** Las filas de la lista de enlaces Bluetooth: el `Usar` de cada dispositivo. */
     fun rowsOfBle(devices: List<BleBonds.BondedDevice>) = devices.map { listOf(bleUse(it.mac)) }
 
-    /** Las filas de la cabecera de la tarjeta de ruta, en el orden que las dos pantallas dibujan:
-     *  `Moto`, `Sin autovías`, `Sin peajes` y el `Alternativas` del SDK (la clave del knob, no su
-     *  label, que es la misma palabra que el chip de la sección de alternativas). */
-    fun rowsOfRouteChips() = listOf(
-        listOf(CHIP_MOTO),
-        listOf(CHIP_NO_HIGHWAYS),
-        listOf(CHIP_NO_TOLL),
-        listOf(CARD_ALT_KNOB),
-    )
-
     /** A POI row of the corridor: the `＋` that drops it at its km. */
     fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }
 
+    /** Las filas del bloque **Tipo de ruta** de la forma Ajustes, en el orden de [es.penlopjo.kovenav.core.RouteType]. */
+    fun rowsOfRouteTypes() = es.penlopjo.kovenav.core.RouteType.values().map { listOf(settingsRouteType(it)) }
+
     /** A row of the alternatives list: the route the row selects. */
     fun rowsOfVariants(prefix: String, variants: List<RouteVariant>) =
-        variants.map { listOf(variant(prefix, it.flags.key)) }
+        variants.map { listOf(variant(prefix, it.key)) }
 }

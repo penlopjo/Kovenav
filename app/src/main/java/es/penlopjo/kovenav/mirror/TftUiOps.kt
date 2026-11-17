@@ -80,9 +80,11 @@ class TftUiOps(private val ctx: Context) {
         KoveLog.add("pois", "la pill se borra desde la TFT")
     }
 
-    /** The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row. */
+    /** The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row. It
+     *  goes through [KoveState.togglePois] so the **one slot** rule is the same rule the phone
+     *  obeys (opening the paradas closes `🗺` and `🛣`). */
     fun openChips() {
-        KoveState.poisOpen.value = true
+        KoveState.togglePois("la TFT")
         KoveLog.add("pois", "la pill abre los chips desde la TFT")
     }
 
@@ -121,16 +123,9 @@ class TftUiOps(private val ctx: Context) {
         KoveRuntime.nav?.sweepVariants(RouteOps.destinationsOf(KoveRuntime.route.value))
     }
 
-    /** A variant row pressed: the knobs move to that route, and the guided route is
-     *  recomputed with them. */
-    fun pickVariant(v: RouteVariant) {
-        prefs().edit()
-            .putBoolean(MainActivity.KEY_MOTO, v.flags.twoWheeler)
-            .putBoolean(MainActivity.KEY_NO_HIGHWAYS, v.flags.avoidHighways)
-            .putBoolean(MainActivity.KEY_NO_TOLL, v.flags.avoidTolls)
-            .apply()
-        KoveRuntime.nav?.applyVariant(v)
-    }
+    /** A variant row pressed: the route **type** moves to that variant, and the guided route is
+     *  recomputed with it ([NavCoordinator.applyVariant] writes the persisted type itself). */
+    fun pickVariant(v: RouteVariant) = KoveRuntime.nav?.applyVariant(v)
 
     /** Ticking a POI category: one billable `SearchNearby` per circle of the corridor. */
     fun poiCat(key: String) {
@@ -194,39 +189,15 @@ class TftUiOps(private val ctx: Context) {
         KoveLog.add("TFT", "espejo de UI ${if (on) "activado" else "apagado"} (desde la TFT)")
     }
 
-    /** `Alternativas`: the SDK's own `SHOW_ALL` switch. It lives in the `RoutingOptions`, so
-     *  a route that is being guided is recomputed for the switch to take effect. */
-    fun showAlt(on: Boolean) {
-        KoveState.showAltRoutes.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_SHOW_ALT, on).apply()
-        KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"} (desde la TFT)")
-        if (KoveState.navRunning.value) guide()
-    }
-
-    /** The three routing knobs: the chips of the route card. */
-    fun moto() {
-        val on = !KoveState.motoRouting.value
-        KoveState.motoRouting.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_MOTO, on).apply()
-        KoveLog.add("map", "routing ${if (on) "moto (TWO_WHEELER)" else "coche (DRIVING)"} (desde la TFT)")
-        if (KoveState.navRunning.value) guide()
-    }
-
-    fun noHighways() {
-        val on = !KoveState.avoidHighways.value
-        KoveState.avoidHighways.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_NO_HIGHWAYS, on).apply()
-        KoveLog.add("map", "autovías ${if (on) "evitadas" else "permitidas"} (desde la TFT)")
-        if (KoveState.navRunning.value) guide()
-    }
-
-    fun noTolls() {
-        val on = !KoveState.avoidTolls.value
-        KoveState.avoidTolls.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_NO_TOLL, on).apply()
-        KoveLog.add("map", "peajes ${if (on) "evitados" else "permitidos"} (desde la TFT)")
-        if (KoveState.navRunning.value) guide()
-    }
+    // The routing knobs of the old card are **gone from the bike screen** (`Moto`, `Sin
+    // autovías`, `Sin peajes`, `Alternativas`), and not moved to this ops:
+    // - `Moto` asked the SDK for `TWO_WHEELER`, a mode only available in the US: in Spain and
+    //   Andorra it answered `NO_ROUTE_FOUND`, so the tile on the bike was a knob that did not
+    //   exist in this country.
+    // - The route **type** is one exclusive choice, and its form is the Ajustes of the phone
+    //   (`PhoneUi`), which the panel does not draw: the rider of the bike changes the type by
+    //   pressing a route row (`pickVariant`), which is the same key the phone row writes.
+    // A ring here for a control the panel does not have would be a key with no row.
 
     // --------------------------------------------------------- the tile column
     // The phone's right column (north, centre, zoom, `🗺`, `📍`, `■`) is drawn on the panel
