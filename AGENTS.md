@@ -38,3 +38,4 @@ Package: `es.penlopjo.kovenav`
 - After meaningful changes, commit with a clear message (git repo enabled).
 - BLE/TFT code runs against real hardware (Kove handlebar, TFT screen); when
   changing those paths, warn that physical device testing is required.
+- Think and plan in English. Write code and identifiers in English. Reply to the user in Spanish, briefly. 
