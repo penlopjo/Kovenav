@@ -381,15 +381,15 @@ fun PhoneMapScreen(
                     // The two sizes the result rows get, read from the width this container has **before**
                     // the rail: `rowSearchTiles` subtracts the rail, the paddings and the words floor.
                     val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
-                    // The heights the column gets: the row of chips only when `📍` is open, and the
-                    // list is what remains of the column after the pill row (~64 dp), the chips and the
-                    // **35% the route card had always been given** (it is the next weighted child, and it
-                    // grows with its chips and its POI list); without a route the card is not drawn, so
-                    // 64 dp of margin are enough. Clamped to 120..260 dp so a landscape screen neither
-                    // loses the words nor pushes the card out of the screen.
+                    // The heights the column gets: the row of chips only when `📍` is open, and the list is
+                    // what the column has **left** once the 60 dp of margin under the status bar, the pill
+                    // row (76 dp: 52 dp of pill + 12 dp of padding each side), the chips and the **35% the
+                    // route card had always been given** are paid — the previous fixed 260 dp, added to the
+                    // margin and to the card, measured **more** than the column had, which is what pushed
+                    // the card and the tiles out of the band. Clamped to 120..260 dp.
                     val chipsH = if (poisOpen) 44.dp else 0.dp
                     val listH =
-                        (maxHeight - 64.dp - chipsH -
+                        (maxHeight - 60.dp - 76.dp - chipsH -
                             if (route.isNotEmpty()) maxHeight * 0.35f else 64.dp).coerceIn(120.dp, 260.dp)
                     // The pill, the chips and the results are children of a **Column**, not of a Box: a
                     // Box paints them one over the other (which is what dropped the groups of POIs on top
