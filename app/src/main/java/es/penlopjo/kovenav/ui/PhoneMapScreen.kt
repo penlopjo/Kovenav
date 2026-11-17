@@ -370,10 +370,11 @@ fun PhoneMapScreen(
                 // **not** on this container: paid by the container and again by the element, the cards lost two
                 // rails and the text column of a card fell to ~49 dp, which is what folded the words into a
 // vertical strip of letters.
-                // The pill hangs **below** the status bar (the notifications shade): the 60 dp of
-                // margin are the bar plus a little air, the way Google Maps keeps its search box
-                // out of the shade.
-                Spacer(modifier = Modifier.height(60.dp))
+                // The pill hangs **below** the status bar (the notifications shade) with a **12 dp**
+                // margin: `windowInsetsPadding(safeDrawing)` already consumes the bar, so the old
+                // 60 dp were pure air on top of the bar (bar + air was double-counted) and the pill
+                // sat at ~108 dp, far from Google Maps' position hugging the shade.
+                Spacer(modifier = Modifier.height(12.dp))
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth(),
@@ -382,14 +383,12 @@ fun PhoneMapScreen(
                     // the rail: `rowSearchTiles` subtracts the rail, the paddings and the words floor.
                     val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
                     // The heights the column gets: the row of chips only when `📍` is open, and the list is
-                    // what the column has **left** once the 60 dp of margin under the status bar, the pill
+                    // what the column has **left** once the 12 dp of margin under the status bar, the pill
                     // row (76 dp: 52 dp of pill + 12 dp of padding each side), the chips and the **35% the
-                    // route card had always been given** are paid — the previous fixed 260 dp, added to the
-                    // margin and to the card, measured **more** than the column had, which is what pushed
-                    // the card and the tiles out of the band. Clamped to 120..260 dp.
+                    // route card had always been given** are paid. Clamped to 120..260 dp.
                     val chipsH = if (poisOpen) 44.dp else 0.dp
                     val listH =
-                        (maxHeight - 60.dp - 76.dp - chipsH -
+                        (maxHeight - 12.dp - 76.dp - chipsH -
                             if (route.isNotEmpty()) maxHeight * 0.35f else 64.dp).coerceIn(120.dp, 260.dp)
                     // The pill, the chips and the results are children of a **Column**, not of a Box: a
                     // Box paints them one over the other (which is what dropped the groups of POIs on top
@@ -525,7 +524,7 @@ fun PhoneMapScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 72.dp),
+                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 96.dp),
             ) {
                 RadarCard(ahead, night, navRunning)
             }
@@ -663,8 +662,9 @@ fun PhoneMapScreen(
             // 200 dp), the map-type row is words, so `LazyRow` stays for both.
             //
             // The bars are budgeted by hand (the insets are not readable in
-            // `BoxWithConstraints`), and so is the 64 dp of the pill: the panel starts
-            // **under** the pill (60 dp of margin under the status bar + 64 dp of the pill = 124 dp),
+            // `BoxWithConstraints`), and so is the pill row: with the 12 dp margin the pill row
+            // ends at 88 dp under the safe top (12 + 76), and the panel starts **under** it at
+            // 96 dp (88 + 8 of gap).
             if (layersOpen) {
                 // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
                 // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
@@ -675,12 +675,12 @@ fun PhoneMapScreen(
                 // panel bottom landed **on top** of the `N` tile.
                 val btnBlock = 44.dp * 7 + 8.dp * 6 + 120.dp + 96.dp
                 val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
-                val panelH = (maxHeight - btnBlock - 124.dp - 8.dp).coerceAtLeast(96.dp)
+                val panelH = (maxHeight - btnBlock - 96.dp - 8.dp).coerceAtLeast(96.dp)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 124.dp, start = 12.dp, end = 12.dp),
+                        .padding(top = 96.dp, start = 12.dp, end = 12.dp),
                 ) {
                     LayersPanel(
                         night,
