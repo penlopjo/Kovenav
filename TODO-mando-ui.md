@@ -48,6 +48,15 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   commit: `result row: the width of the words comes first (rowSearchTiles)`
 
 
+## Pendientes y bugs que el código ya puede cerrar
+
+2026-08-13 · [hardware] P0 TFT: la TFT mostraba solo el mapa, sin tejas, sin caja de búsqueda, sin paneles
+`TftPanelOverlay.renderAll` ponía la ventana entera `GONE` con `UI en TFT` apagado. La regla queda escrita: `UI en TFT` apaga las tarjetas del móvil que se espejan (píldora, chips rápidos, resultados, tarjeta de ruta, tarjeta de radar, barra de guía), **no** la columna de tejas `N ◎ + − 🗺 📍 🛣 ■` ni los paneles del slot de arriba. `🗺` es la puerta del propio chip `UI en TFT`, así que con la columna apagada el interruptor no tiene vuelta y el manillar se queda sin ninguna puerta. La columna se pinta siempre (`renderTiles` fuerza `tilesBox` visible), `renderAll` mantiene la ventana `VISIBLE`, y `PanelRing.visibleInOverlay` mira los **ancestros**: una fila de una tarjeta `GONE` no está en la TFT, así que sus tejas no entran en el anillo (`●` no puede pulsar lo que el rider no ve). `RemoteUiFocus.activeOwner` deja de pedir `UI en TFT` para que la TFT mande, y `TftRemoteUi.renderRemoteUi` pinta la ventana.
+
+Y el factor de escala, la otra mitad del mismo síntoma: con 0.5 una letra de tarjeta es 15 px = 1,2 mm y una teja 44 px = 3,5 mm, la mitad del tamaño físico que el mismo control tiene en el móvil (2,4 mm, 7 mm), y por debajo de 1,5 mm el reading del manillar no lee. 0.7: letra de tarjeta 21 px = 1,67 mm, teja 61 px = 4,8 mm, y las 8 tejas de guiando siguen cabiendo (8·61 + 7·11 = 565 px, de y 152 a 717, encima de la tira de datos que empieza en 768; a 0.75 la teja es 66 px y `■` cae bajo la tira, fuera de la pantalla, y el anillo la rechaza). El log lo comprueba: `columna de tejas: N tejas de y 152 a ... · la última teja queda X px por encima`, y el log del espejo dice `espejo de UI apagado · los tiles siguen en la TFT`.
+
+Prueba de campo: `▲▼` sobre las 8 tejas de guiando (la última debe quedar por encima de la tira de datos), palabras legibles al sol en la tarjeta de ruta y en la píldora, y con `UI en TFT` **apagado** `▲▼` recorre `◎ + − 🗺 📍 🛣` y `🗺` abre capas con el chip `UI en TFT` dentro. Con `UI en TFT` **encendido**, la píldora, los chips, los resultados, la tarjeta de ruta, la tarjeta de radar y la barra vuelven, y `▲▼` entra en sus filas.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.

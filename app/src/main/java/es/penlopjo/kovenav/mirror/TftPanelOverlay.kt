@@ -120,8 +120,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
          * rider reads as the same app. The Kove HUD strips (turn arrow, bike data) are window
          * geometry, so they are **not** scaled. Calibrate by eye on the real screen: the log
          * prints the factor in force, and the rider says if it is big or small.
+         *
+         * 0.5 bought rows and **cost readability**: at 320 dpi a 15 sp letter is 15 px = 1.2 mm and
+         * a 44 dp tile is 44 px = 3.5 mm, **half the physical size the same control has on the phone
+         * at 440 dpi** (2.4 mm, 7 mm). A rider at arm's length over a moving bike reads letters above
+         * 1.5 mm, so the panel became a map with invisible words on it — the exact thing the rider
+         * reported ("no veo ningún control"), with the tiles painted and the words under the reading
+         * limit. 0.7 is the factor that keeps both jobs:
+         *
+         * - a card letter is 21 px = 1.67 mm (70 % of the phone's), a tile 61 px = 4.8 mm;
+         * - **the 8 tiles of guiding fit the visible strip**: 8·61 + 7·11 px of gaps = 565 px, from
+         *   y 152 to 717, above the bike-data strip that starts at 768. At 0.75 the tile is 66 px →
+         *   640 px, so `■` lands **under** the strip, off the screen, and the ring refuses it (a tile
+         *   the rider cannot see is not a tile).
          */
-        const val PANEL_SCALE = 0.5f
+        const val PANEL_SCALE = 0.7f
 
         /**
          * Rows per page of each paginated section. They are the truncation the panel already
@@ -250,10 +263,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------- the tile column of the ring
     //
-    // The phone's right column (`N`, `◎`, `+`, `−`, `🗺`, `📍`, `■`) is drawn on the panel too,
-    // so the ring can reach the camera and the two panels with the phone asleep in the pocket:
-    // when the phone sleeps, the panel owns its own camera (see [CameraMirror]), and the phone
-    // adopts this framing when it wakes. The keys are the **glyphs** the phone tiles ring by.
+    // The phone's right column (`N`, `◎`, `+`, `−`, `🗺`, `📍`, `🛣`, `■`) is drawn on the panel too,
+    // so the ring can reach the camera and the three panels with the phone asleep in the pocket, and
+    // it is drawn in **both** states of `UI en TFT` (see [renderTiles]): when the phone sleeps, the
+    // panel owns its own camera (see [CameraMirror]), and the phone adopts this framing when it wakes.
+    // The keys are the **glyphs** the phone tiles ring by.
     internal val tilesBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
 
     /** `MapBtn` of the phone: the 44 dp square tile with the glyph, repainted on every render
@@ -261,7 +275,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private fun tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
         TextView(context).apply {
             text = glyph
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * skin.scale)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, KoveSize.TILE * KoveSize.GLYPH * skin.scale)
             gravity = Gravity.CENTER
             ring.ringSpec(key, label, this, action, static = true)
         }
@@ -270,8 +284,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  day/night palette, the Google blue of `🗺`/`📍` when the panel is open, the Google red of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
     private fun renderTiles(p: PanelSkin.Pal, night: Boolean) {
-        tilesBox.visibility = if (KoveState.tftUiMirror.value) VISIBLE else GONE
-        if (tilesBox.visibility != VISIBLE) return
+        // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
+        // own camera, `🗺 📍 🛣` open the three doors of the top slot, and `■` stops the guide. The
+        // `UI en TFT` chip is inside the layers panel `🗺` opens, so a column that went out with
+        // the mirror off left the switch with no way back (the rider read a bare map).
+        tilesBox.visibility = VISIBLE
         for (i in 0 until tilesBox.childCount) {
             val v = tilesBox.getChildAt(i) as? TextView ?: continue
             val g = v.text.toString()
@@ -284,6 +301,24 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             v.visibility = if (g == "■" && !KoveState.navRunning.value) GONE else VISIBLE
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
             v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
+        }
+        // The field reading of the column: the tiles must stay **inside the visible strip**, so the
+        // log prints the y range the column occupies and the distance to the bike-data strip. The
+        // panel scale multiplies every tile, and a tile that lands under the strip is not on the
+        // screen (the ring refuses it), so this line is the diagnosis when the rider says "no veo
+        // las tejas": the factor in force, the tiles painted and the pixels left above the strip.
+        post {
+            val h = tilesBox.measuredHeight
+            if (h > 0 && lastTilesHeight != h) {
+                lastTilesHeight = h
+                val top = topStrip + skin.dp(KoveSpace.PAD.toInt())
+                KoveLog.add(
+                    "TFT",
+                    "columna de tejas: ${tilesBox.childCount} tejas de y $top a ${top + h} · la teja es " +
+                        "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · la tira de datos de la bici " +
+                        "empieza en $bottomStrip · la última teja queda ${bottomStrip - top - h} px por encima",
+                )
+            }
         }
     }
 
@@ -391,6 +426,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      * is needed and the panel always shows one consistent snapshot (a route that is
      * half-painted is the kind of thing the rider reads as a bug).
      *
+     * **The window is the bike screen, so it is always drawn.** `UI en TFT` off hides the
+     * phone's planning cards (the pill, the quick chips, the results, the route card, the radar
+     * card, the progress strip) and **only those**: the tile column and the two panels of the top
+     * slot are the ring's own doors on the panel map, and the `UI en TFT` chip lives inside `🗺`.
+     * Hiding the window whole with the mirror off (the old rule) left a bare map: no tiles, no
+     * pill, no panel, and the switch had no door back with the phone in the pocket — the rider
+     * read "ningún control" and the ring had nothing to walk.
+     *
      * The cards are re-built, not patched: the phone's lists are dynamic (results, POI rows,
      * radar rows, chips), so the same shape is drawn from the current list on each event.
      * The lists are capped: the visible strip of the panel is 640 px (320 dp) tall, the
@@ -406,14 +449,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      * ridden).
      */
     fun renderAll() {
-        visibility = if (KoveState.tftUiMirror.value) VISIBLE else GONE
-        if (visibility != VISIBLE) {
-            lastLists = ""
-            // The panel is not on the bike screen: its keys go out of the ring, so `●` cannot
-            // press a chip that is not drawn.
-            ring.postSync()
-            return
-        }
+        // The overlay window is the bike screen: always drawn. `UI en TFT` off takes the phone's
+        // planning cards out of the screen and out of the ring, never the tiles (see the header).
+        visibility = VISIBLE
+        val uiMirrored = KoveState.tftUiMirror.value
         // The chips are rebuilt on every render, so the keys of the ring are rebuilt with
         // them: a chip that is not drawn is not in the ring. The tile column is static. The
         // page windows are rebuilt too: a section that is not drawn has no viewport.
@@ -428,6 +467,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - tilesW
 
         val sig = listOf(
+            // The mirror state itself: flipping `UI en TFT` changes which containers are drawn, so
+            // the tiles and the cards must be repainted on that press.
+            uiMirrored,
             night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,
             KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
             KoveState.mapType.value, KoveState.trafficEnabled.value,
@@ -447,18 +489,23 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             ring.pages.toSortedMap().toString(),
         ).joinToString("|")
         if (sig != lastLists) {
+            val uiWas = lastUiMirrored
             lastLists = sig
+            lastUiMirrored = uiMirrored
             // The planning UI lives **only while planning**: while guiding, Google Maps shows
             // the map and the SDK's own cards, and two turn cards stacked read as a bug.
             // **The search is the exception**: `📍` opens the pill, the quick chips and the
             // results while guiding (a stop can be added mid-ride), so the column stays
             // visible with the route card closed (`renderRouteCard` hides it guiding).
-            planColumn.visibility = if (!nav || KoveState.poisOpen.value) VISIBLE else GONE
+            // `UI en TFT` off closes the column: the phone's cards are not mirrored, so their
+            // rows are not on the bike screen and not in the ring (a GONE container draws
+            // nothing, see [PanelRing.visibleInOverlay]).
+            planColumn.visibility = if (uiMirrored && (!nav || KoveState.poisOpen.value)) VISIBLE else GONE
             renderPill(p)
             renderChips(p, night, availW)
             renderResults(p)
             renderRouteCard(p, night, availW)
-            renderRadar(p)
+            renderRadar(p, uiMirrored)
             renderLayers(p, night, availW)
             renderRoutes(p, night, availW)
             renderTiles(p, night)
@@ -466,11 +513,26 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // the rows are measured after they are added, so the keys are registered after
             // layout, not while the views are being built.
             ring.postSync()
+            if (uiWas != uiMirrored) {
+                // Field diagnosis, one line per press of the switch: what the rider sees is a map
+                // with tiles, and the door back is inside `🗺`.
+                KoveLog.add(
+                    "TFT",
+                    "espejo de UI ${if (uiMirrored) "activado" else "apagado"} · los tiles N ◎ + − 🗺 📍 🛣 siguen en la TFT: 🗺 abre capas y el chip UI en TFT vive dentro",
+                )
+            }
         }
-        renderBar(p)
+        renderBar(p, uiMirrored)
     }
     /** What the lists are drawn from: only a change here re-builds the card views. */
     private var lastLists = ""
+    /** The last mirror state painted, so the switch is logged once per press. */
+    private var lastUiMirrored = true
+    /** Last measured height of the tile column: the y range the tiles occupy is logged when it
+     *  changes (the scale, the 7/8 tiles of planning/guiding, the `■` that goes out), so "no veo
+     *  las tejas" is read in the log as a column that left the visible strip. The overlay renders
+     *  and lays out on the main thread, so a plain var is the state. */
+    private var lastTilesHeight = -1
 
     // ------------------------------------------------------------- the pill
     private fun renderPill(p: PanelSkin.Pal) {

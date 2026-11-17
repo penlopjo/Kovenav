@@ -55,14 +55,18 @@ class TftRemoteUi(
     }
 
     /**
-     * The owner gate: the panel takes the ring when the phone sleeps with the UI mirror on, and
-     * gives it back to the phone activity that is in front when it wakes (the activity answers
-     * its own owner in `onResume`, so this gate does not write the phone's owner).
+     * The owner gate: the panel takes the ring when the phone sleeps, and gives it back to the
+     * phone activity that is in front when it wakes (the activity answers its own owner in
+     * `onResume`, so this gate does not write the phone's owner).
+     *
+     * The UI mirror is **not** a condition: `UI en TFT` off closes the phone's planning cards, and
+     * the tile column plus the panels of the top slot stay on the bike screen (see
+     * [TftPanelOverlay.renderTiles]), so the rider with the phone in the pocket keeps doors to walk,
+     * and `🗺` is the door of this very chip.
      */
     private fun gate(quiet: Boolean = true) {
         val awake = KoveState.phoneAwake.value
-        val panel = KoveState.tftUiMirror.value
-        if (!awake && panel && RemoteUiFocus.activeOwner.value != owner) {
+        if (!awake && RemoteUiFocus.activeOwner.value != owner) {
             RemoteUiFocus.activeOwner.value = owner
             RemoteUiFocus.normalize()
             if (!quiet) {

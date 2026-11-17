@@ -449,9 +449,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     }
 
     // --------------------------------------------------------- the radar card
-    internal fun TftPanelOverlay.renderRadar(p: PanelSkin.Pal) {
+    /** The top-left radar card. [uiMirrored] is `UI en TFT`: with the mirror off the phone's cards
+     *  are not drawn on the bike screen, so the card is GONE and its (read-only) rows are not on
+     *  the screen. The tiles and the panels of the top slot are **not** gated by it. */
+    internal fun TftPanelOverlay.renderRadar(p: PanelSkin.Pal, uiMirrored: Boolean) {
         val ahead = KoveState.radarAhead.value
-        val show = KoveState.radarWatchOn.value && ahead != null
+        val show = uiMirrored && KoveState.radarWatchOn.value && ahead != null
         radarCard.visibility = if (show) View.VISIBLE else View.GONE
         if (ahead == null) return
         val meters = if (ahead.meters < 950) "${ahead.meters} m" else "%.1f km".format(ahead.meters / 1000.0)
@@ -468,7 +471,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     }
 
     // ------------------------------------------------------- the progress strip
-    internal fun TftPanelOverlay.renderBar(p: PanelSkin.Pal) {
+    /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
+     *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
+    internal fun TftPanelOverlay.renderBar(p: PanelSkin.Pal, uiMirrored: Boolean) {
         val route = KoveRuntime.route.value
         val coords = RouteStore.coords.value
         val pts = route.mapNotNull { pt -> coords[pt.placeId] }
@@ -476,9 +481,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val total = RouteProgress.totalKm(coords, route)
         val pos = KoveState.position.value
         val km = pos?.let { RouteProgress.kmAt(pts, it.latitude, it.longitude) }
-        val show = KoveState.navRunning.value && total > 0.0 && marks.isNotEmpty()
+        val show = uiMirrored && KoveState.navRunning.value && total > 0.0 && marks.isNotEmpty()
         barCard.visibility = if (show) View.VISIBLE else View.GONE
-        radarStack.visibility = if (radarCard.visibility == View.VISIBLE || barCard.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        radarStack.visibility =
+            if (uiMirrored && (radarCard.visibility == View.VISIBLE || barCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
         if (!show) return
         barCard.paint(p, p.blue)
         barTitle.text =

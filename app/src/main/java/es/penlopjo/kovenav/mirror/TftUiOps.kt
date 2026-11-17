@@ -182,8 +182,10 @@ class TftUiOps(private val ctx: Context) {
         KoveLog.add("espejo", "espejo de cámara ${if (on) "activado" else "apagado"} (desde la TFT)")
     }
 
-    /** `UI en TFT`: the planning UI of the panel. Off takes the panel's controls out of the
-     *  ring, because there is nothing on the bike screen to ring. The log says so. */
+    /** `UI en TFT`: the planning cards of the phone on the panel (pill, chips, results, route
+     *  card, radar, progress strip). Off takes **those cards** out of the screen and out of the
+     *  ring; the tile column and the panels of the top slot stay, because `🗺` is the door that
+     *  reaches this chip with the phone asleep, and the ring needs a tile to walk. The log says so. */
     fun tftUi(on: Boolean) {
         KoveState.tftUiMirror.value = on
         prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()

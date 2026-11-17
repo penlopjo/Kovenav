@@ -119,7 +119,9 @@ class TftWindow(
         // its view tree and a `ComposeView` cannot be composed against it. It is the **top**
         // layer, and the window is never touchable, so the taps stay on the phone; the presses
         // that reach the panel are the ones the QXS-001 ring fires ([TftRemoteUi]). The chip
-        // `UI en TFT` of the layers panel hides it.
+        // `UI en TFT` of the layers panel closes the **mirrored cards** (pill, chips, results,
+        // route card, radar, strip): the tile column and the two panels of the top slot stay on
+        // the screen, because `🗺` is the door that reaches the chip back.
         addView(
             panel,
             FrameLayout.LayoutParams(

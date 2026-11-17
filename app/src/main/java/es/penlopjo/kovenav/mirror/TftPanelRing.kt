@@ -120,6 +120,11 @@ internal class PanelRing(
         val clips = ArrayList<UiRect>()
         var p = v.parent
         while (p is View && p !== root) {
+            // A container that is GONE draws **nothing** of what is inside it, so a row of a closed
+            // card is not on the bike screen: the key registered at its rect is the dead button `●`
+            // presses with no answer on the screen (the same rule the strip and the `Clip` windows
+            // answer), and the ring that was on it goes out with the container.
+            if (p.visibility != View.VISIBLE) return null
             val dx = (p.left - p.scrollX).toFloat()
             val dy = (p.top - p.scrollY).toFloat()
             r = RemoteUiFocus.shift(r, dx, dy)
