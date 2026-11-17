@@ -339,6 +339,18 @@ commit: step of paneo = centre of the LIVE camera + a zoom-dependent value: neve
       the key `✥` went out, and no key of the column is the glyph `✥`) and of the order centro →
       añadir (`MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre`).
       commit: `tile ＋ fuera de la columna: ● en modo paneo suelta el centro`
+- [x] **`●` en modo paneo NO suelta el centre as a parada** (door removed, as asked): `●` in modo
+      mapa(paneo) **does nothing** — the log answers (`● no hace nada en modo mapa(paneo)`), same
+      rule as ◀▶ in modo mapa(zoom), because a silent key would be the dead remote of the rider.
+      Adding a point keeps being doors that are not the remote: the **tactile** long-press in the
+      map, the `＋` in the **filas** (POI of the corridor, result of search), the chips of paradas.
+      Van: the `addCentre` hook and its doc in `RemoteControlManager` (the `MAP_PAN` branch of
+      `●` now logs the refusal), the hook installed in `KoveNavApplication`, and the door `fun
+      addCentre` in `MapCentre` (the `panTarget` and `pinOf` live on, and
+      `MapCentreTest.theCentreGoesIntoTheRouteAtItsKilometre` keeps testing the rule of insertion —
+      it never called the remote key). The toast reads `Modo mapa(paneo): ▲▼◀▶ mueven la cámara ·
+      ● nada`, and the label `● click` no longer names the addition.
+      commit: `● en modo mapa(paneo) no adds: adding a point is not a key of the remote`
 - [~] **`◎` recentrado no hacía nada en planificación**: el tile leía `KoveState.position`, que
       **sólo** la escriben el feed road-snapped del preview (`MapPreviewActivity.snappedListener`),
       el del coordinador (guiando) y el de la TFT (con el móvil dormido), y en **todas** las

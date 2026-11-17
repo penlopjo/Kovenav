@@ -65,10 +65,11 @@ object RemoteUiKeys {
     const val CHIPS_CLOSE = "✕"
 
     // ------------------------------------------------------ the tile column (glyph = key)
-    // There is **no** tile for paneo: the map door with gloves is the mode cycle `● long`
-    // (`RemoteControlManager.Mode`), and **in modo mapa(paneo)** `●` adds that centre as a
-    // stop (`RemoteControlManager.addCentre` → `MapCentre`), so the column has no ✥ of its
-    // own — the ✥ tile was measured as one more button in a column that already had eight.
+    // There is **no** tile for paneo and none for adding: the map door with gloves is the mode
+    // cycle `● long` (`RemoteControlManager.Mode`), and **in modo mapa(paneo)** `●` no longer
+    // drops the centre as a stop (adding a point is no longer a key of the remote), so the column
+    // has no ✥ of its own — the ✥ tile was measured as one more button in a column that already
+    // had eight.
     const val TILE_NORTH = "N"
     const val TILE_CENTER = "◎"
     const val TILE_ZOOM_IN = "+"

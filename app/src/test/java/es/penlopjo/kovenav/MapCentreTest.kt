@@ -52,8 +52,8 @@ class MapCentreTest {
         assertNotEquals(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_ZOOM_OUT)
         // The paneo door has no tile of its own: the `✥` glyph is **not** a key of the column of
         // the two screens. Entering paneo is the mode cycle `● long` (a media key in
-        // `RemoteControlManager`), and adding the centre is `●` **in modo mapa(paneo)** (another
-        // media key, `addCentre`), so neither press is a ring key in `RemoteUiKeys`.
+        // `RemoteControlManager`), and `●` in modo mapa(paneo) no longer drops a stop (no media
+        // key adds a centre now), so none of the mode presses is a ring key in `RemoteUiKeys`.
         val column = listOf(
             RemoteUiKeys.TILE_NORTH, RemoteUiKeys.TILE_CENTER,
             RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_OUT,

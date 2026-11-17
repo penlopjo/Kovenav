@@ -1,6 +1,5 @@
 package es.penlopjo.kovenav.core
 
-import android.content.Context
 import com.google.android.gms.maps.model.LatLng
 import java.util.Locale
 import es.penlopjo.kovenav.ui.Prediction
@@ -8,25 +7,25 @@ import kotlin.math.cos
 import kotlin.math.pow
 
 /**
- * The centre of the map camera as a stop, and the pan step that reaches a point.
+ * The pan step that reaches a point: no key of the remote drops the camera centre as a stop.
  *
  * Adding a point on the map is **only** a long press with a finger
  * (`MapPreviewCamera.wireLongPress`), and a rider with gloves has no finger: the map is the one
- * control of the bike screen with no door on the remote (P3 of `TODO-mando-ui.md`). So the door
- * is the ring plus one media key:
+ * control of the bike screen with no door on the remote (P3 of `TODO-mando-ui.md`) — and no
+ * media key of the remote adds either. The remote only says **where the map looks**:
  *
  * - `● long` **cycles** the modes UI → modo mapa(zoom) → modo mapa(paneo) (see
  *   [RemoteControlManager.mode]): the cycle **enters** modo mapa(paneo) from wherever the rider
  *   is — there is no `✥` tile —, and **in modo mapa(paneo)** ▲▼◀▶ move the camera [PAN_FRACTION] of
  *   the visible screen per press, so the rider walks the centre onto a station without touching the phone;
- * - `●` **in modo mapa(paneo)** drops that centre as a stop (`RemoteControlManager.addCentre`), on
- *   the phone and on the panel, reading the camera of the screen that owns it.
+ * - `●` **in modo mapa(paneo)** no longer drops anything: it answers in the log so it does not
+ *   look like a dead remote. Adding a point keeps being the finger's door or the `＋` of the rows.
  *
- * There is **no tile** for entering paneo nor for adding: entering paneo is the mode cycle of
- * `● long`, and the press that adds is `●` **in modo mapa(paneo)**, the mode the rider is already
- * in (the `✥` tile was measured as one more button in a column that already had eight, and it
- * went out). The `＋` of the **rows** (a corridor POI, a
- * search result) is a different control and lives on.
+ * There is **no tile** and **no media key** for adding: entering paneo is the mode cycle of
+ * `● long`, and `●` **in modo mapa(paneo)** no longer adds (the remote press that added has been
+ * taken out, and the `✥` tile was measured as one more button in a column that already had eight,
+ * and it went out). The `＋` of the **rows** (a corridor POI, a search result) is a different
+ * control and lives on.
  *
  * The pan is **just the centre plus a value that depends on the zoom**: `360 / 2^zoom` is the
  * height of the visible screen in degrees, so a step is ~150 m at the riding zoom 16 and ~1.2 km
@@ -90,23 +89,4 @@ object MapCentre {
         secondary = "%.5f, %.5f".format(lat, lng),
     )
 
-    /**
-     * `●` in modo mapa(paneo): the centre of the camera goes **into** the route at the
-     * km it projects to, with the same rule as `＋` on a POI row (not appended at the end), and
-     * the guided route is recomputed by [RouteOps.insertStopInRoute].
-     *
-     * [s] is the camera of the screen that pressed: the phone's own camera when the phone is
-     * awake, the panel camera when the phone sleeps. With no camera snapshot the press answers
-     * in the log, because a press that added nothing and stayed silent is the dead remote.
-     */
-    fun addCentre(ctx: Context, s: CamSnap?, tag: String) {
-        if (s == null) {
-            KoveLog.add("ruta", "sin cámara: el centro no se añadió (la cámara de $tag no está publicada)")
-            return
-        }
-        val p = pinOf(s.lat, s.lng)
-        RouteStore.rememberCoord(p.placeId, s.lat, s.lng)
-        RouteOps.insertStopInRoute(ctx, p)
-        KoveLog.add("ruta", "centro de la cámara añadido desde $tag: ${p.secondary}")
-    }
 }

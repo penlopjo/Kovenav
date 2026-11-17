@@ -45,8 +45,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * the ring, `●` runs the ringed control); [Mode.MAP_ZOOM] is the camera zoomed (▲▼ are the zoom,
  * `●` the recenter and the voice mute, and ◀▶ **hace nada**: the layers and the chips of paradas
  * have their own tile in the column of the two screens, so the remote does not duplicate them);
- * [Mode.MAP_PAN] is the same camera walked a quarter of the visible screen per direction key,
- * so `●` drops that centre as a stop (see [MapCentre]). With gloves the map door **is** the
+ * [Mode.MAP_PAN] is the same camera walked a quarter of the visible screen per direction key
+ * (the step lives in [MapCentre]); `●` does not drop anything there (adding a point is no longer
+ * a key of the remote). With gloves the map door **is** the
  * cycle: there is no `✥` tile, the way into modo mapa(paneo) is `● long`. `KEY_POWER` (a direction
  * key held) guides or stops navigation in every mode, which is
  * the useful answer to a key no app can swallow.
@@ -119,7 +120,7 @@ object RemoteControlManager {
         DOWN_CLICK("▼ click", "zoom -1 (mapa zoom) / paneo sur (mapa paneo) / foco abajo (UI)"),
         LEFT_CLICK("◀ click", "nada en modo mapa(zoom) / paneo oeste (mapa paneo) / foco a la izquierda"),
         RIGHT_CLICK("▶ click", "nada en modo mapa(zoom) / paneo este (mapa paneo) / foco a la derecha"),
-        CENTER_CLICK("● click", "centrarse y silenciar voz (mapa zoom) / añadir el centro del mapa (mapa paneo) / accionar el control focado (UI)"),
+        CENTER_CLICK("● click", "centrarse and mute voice (mapa zoom) / control accionated (UI) · ● no-op in map mode (mapa paneo)"),
         CENTER_LONG("● long", "cambiar modo UI → mapa(zoom) → mapa(paneo) → UI"),
         POWER_LONG("long de ◀ o ▶", "guiar / parar la navegación"),
         ESCAPE("● doble", "pantalla atrás: un nivel de la pantalla en frente"),
@@ -225,20 +226,6 @@ object RemoteControlManager {
      * toast.
      */
     var toast: ((String) -> Unit)? = null
-
-    /**
-     * La puerta de `●` **en modo paneo**: **añadir el centro de la cámara como parada**
-     * (see [MapCentre]). No hay tile propio ni para entrar paneo ni para añadir: la pulsación
-     * para added is the `●` of the paneo the rider is in (the `✥` tile that used to enter paneo
-     * went out of the column, and it was midió as another button in a column that ya tenía
-     * ocho). No es una clave del anillo, así que no está en `RemoteUiKeys`.
-     *
-     * Installed by `KoveNavApplication`, for the same reason as [toast]: this object is a
-     * singleton with no context, and `RouteOps.insertStopInRoute` needs the app context to save
-     * the route. The press arrives on the binder thread of the media session, so the door runs
-     * through [runOnMain].
-     */
-    var addCentre: (() -> Unit)? = null
 
     private val listeners = CopyOnWriteArraySet<(Action) -> Unit>()
     private val unmapped = mutableSetOf<Int>()
@@ -472,8 +459,8 @@ object RemoteControlManager {
             Action.CENTER_LONG -> switchMode()
             // ▲▼ are the zoom in modo mapa(zoom), they move the ring in modo UI, and in modo
             // mapa(paneo) (see [MapCentre]) the four direction keys
-            // walk the camera a quarter of the visible screen, which is the only way a rider with
-            // gloves can put the centre of the map on a point to add it.
+            // walk the camera a quarter of the visible screen, which is how a rider with gloves
+            // aims the centre of the map without touching the phone.
             Action.UP_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.moveUp()
                 Mode.MAP_PAN -> HandlebarKeyManager.dispatchPan(1, 0)
@@ -499,10 +486,11 @@ object RemoteControlManager {
             }
             Action.CENTER_CLICK -> when (modeInFront()) {
                 Mode.UI -> RemoteUiFocus.activate()
-                // In modo mapa(paneo) the centre key is the door of adding: the point the camera
-                // is on goes into the route. It writes Compose state and saves the route, so it
-                // runs on the main thread.
-                Mode.MAP_PAN -> runOnMain { addCentre?.invoke() }
+                // `●` no longer drops the centre as a stop: adding a point is no longer a door of
+                // the remote (the finger's long press on the map, the `＋` of the rows and the
+                // chips of paradas keep it). The press answers in the log, because a silent key
+                // is the dead remote the rider reads (same rule as ◀▶ in modo mapa(zoom)).
+                Mode.MAP_PAN -> KoveLog.add("mando", "● no hace nada en modo mapa(paneo)")
                 Mode.MAP_ZOOM -> HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
             }
             // `● doble` is the arrow atrás of the screen in front, and the door belongs to the
@@ -518,7 +506,7 @@ object RemoteControlManager {
      *  `●` do in it: the rider reads the toast in the field, with gloves on. */
     private fun modeToast() = when (mode.value) {
         Mode.UI -> "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
-        Mode.MAP_PAN -> "Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● añade el centro"
+        Mode.MAP_PAN -> "Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● nada"
         Mode.MAP_ZOOM -> "Modo mapa(zoom): ▲▼ zoom · ◀▶ nada · ● centrar y voz"
     }
 
