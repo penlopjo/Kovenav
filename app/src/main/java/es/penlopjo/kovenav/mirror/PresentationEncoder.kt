@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaCodec
@@ -8,6 +9,10 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Bundle
 import android.os.SystemClock
+import android.graphics.ImageFormat
+import android.media.Image
+import android.media.Image.Plane
+import android.media.ImageReader
 import android.view.Surface
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
@@ -35,6 +40,7 @@ class PresentationEncoder(
     private var codec: MediaCodec? = null
     private var inputSurface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
+    private var glWriter: GlFrameWriter? = null
     private var loop: Thread? = null
 
     @Volatile private var streaming = false
@@ -84,8 +90,9 @@ class PresentationEncoder(
 
     fun isRunning(): Boolean = streaming
 
-    fun start() {
-        if (streaming) return
+    /** Configure the H.264 encoder and hand back its input surface. The surface is given to the
+     *  virtual display in [start], and to the app's own GL writer in [startAppPaint]. */
+    private fun configureEncoder(): Pair<MediaCodec, Surface> {
         val format = MediaFormat.createVideoFormat(MIME, width, height).apply {
             setInteger(
                 MediaFormat.KEY_COLOR_FORMAT,
@@ -123,7 +130,12 @@ class PresentationEncoder(
 
         val encoder = MediaCodec.createEncoderByType(MIME)
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val surface = encoder.createInputSurface()
+        return encoder to encoder.createInputSurface()
+    }
+
+    fun start() {
+        if (streaming) return
+        val (encoder, surface) = configureEncoder()
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         // **The flag that keeps the TFT painting with the phone asleep.** The panel window lives on this
         // display, and Android puts every display (virtual ones included) in `OFF` when the device goes
@@ -165,6 +177,52 @@ class PresentationEncoder(
         )
     }
 
+    /**
+     * **The encoder fed by the app, with no display.** The bench measured what a virtual display is on
+     * this phone: `screencap` of `KoveNavTft` is 100 % black pixels from the moment the phone screen
+     * goes off, and `lockCanvas` on the encoder input surface returns `null` — the surface is the
+     * compositor's, and the compositor paints only while the phone screen is on. So the mirror dies in
+     * the pocket, exactly as the rider reports, with the service, the sockets, the BLE and the encoder
+     * all alive.
+     *
+     * EGL on the encoder input surface is the way out: the app draws the frame (the map image, the
+     * tiles, the ring, the panels, the bike band) into a [Bitmap], uploads it as a texture, and the
+     * encoder encodes **what the app painted**, not what the phone screen shows. MudNav-like apps work
+     * this way, and the rider is right that the phone can be in the pocket.
+     *
+     * No display, so no `Display#state` to report: the truth of this mode is the GL counter
+     * (`frames GL` in [GlFrameWriter.statusLine]), because the picture has no display to be black on.
+     */
+    fun startAppPaint() {
+        if (streaming) return
+        val (encoder, surface) = configureEncoder()
+        codec = encoder
+        inputSurface = surface
+        streaming = true
+        encoder.start()
+        loop = Thread(::pumpLoop, "kove-encoder").also {
+            it.isDaemon = true
+            it.start()
+        }
+        val w = GlFrameWriter(surface, width, height)
+        w.init()
+        glWriter = w
+        KoveLog.add(
+            "Mirror",
+            "encoder alimentado por la app, sin display · ${w.statusLine()} · la app pinta el mapa, las " +
+                "tejas y el anillo, y el teléfono puede dormir (el log de la display ya no manda el cuadro)",
+        )
+    }
+
+    /** One frame the app composed, straight to the encoder. */
+    fun paintFrame(bmp: Bitmap) {
+        glWriter?.paint(bmp)
+    }
+
+    /** The GL writer, for the bench and the status line. */
+    fun glStatus(): String = glWriter?.statusLine() ?: "sin escritor GL"
+
+
     /** The state of the TFT display in words, the line the field log needs to read a black screen:
      *  `ON` means the display paints and the frames reach the TFT; `OFF` means the phone put the display
      *  to sleep, so the mirror link can be connected and the bike screen black. */
@@ -178,6 +236,99 @@ class PresentationEncoder(
             6, 7 -> "DIM"
             else -> "state=$s"
         }
+    }
+
+    /**
+     * The bench probe of the one surface the app owns.
+     *
+     * `encoder.createInputSurface()` belongs to the app, and today the app hands it to
+     * `createVirtualDisplay` as the display's output surface, so **the display compositor is the
+     * writer** and the app is the reader. `screencap` measured what that means on this Xiaomi: with
+     * the phone screen on the display holds the panel (map, tiles, bands), and 12 s after
+     * `KEYCODE_POWER` the same display is 100 % black pixels while `Display#state` keeps answering
+     * `ON`. A service can write bytes all it wants; it cannot make a display compose.
+     *
+     * The probe writes **one frame from the app** into that same surface, so the field log answers
+     * the question that decides the architecture: do the encoder frames grow when the app paints
+     * (`frames` rises with `Display#state=OFF`) → the app owns the picture, and the map can stay
+     * alive in the pocket, exactly what MudNav-like apps do; or the surface stays closed to the
+     * compositor (`lockCanvas` returns null / `frames` never moves) → the app cannot paint the
+     * stream, and the phone screen must stay awake.
+     */
+    fun appPaintProbe(label: String): String {
+        val s = inputSurface ?: return "sondeo: sin superficie de encoder"
+        if (!s.isValid) return "sondeo: superficie invalidada"
+        val t0 = SystemClock.elapsedRealtime()
+        val canvas = runCatching { s.lockCanvas(null) }.getOrNull()
+        if (canvas == null) {
+            return "sondeo: lockCanvas devolvió null · superficie $s.isValid · frames=${KoveState.frames.value} · la superficie es del compositor"
+        }
+        val w = canvas.width
+        val h = canvas.height
+        canvas.drawARGB(255, 200, 30, 30)               // red field: a colour the log can identify
+        canvas.drawText("PROBE $label", 20f, (h / 2).toFloat(), android.graphics.Paint().apply {
+            color = 0xffffffff.toInt()
+            textSize = 40f
+        })
+        val t1 = SystemClock.elapsedRealtime()
+        runCatching { s.unlockCanvasAndPost(canvas) }
+            .onFailure { e -> return "sondeo: unlockCanvasAndPost rechazado: ${e.message}" }
+        return "sondeo de la superficie de encoder: canvas ${w}x$h · lock ${t1 - t0} ms · frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value} · pantalla ${displayStateLine()}"
+    }
+
+    /**
+     * The second half of the bench: **a surface the app can write**. `createInputSurface()` hands the
+     * encoder a surface, and in the first probe (`lockCanvas devolvió null`) the answer was that the
+     * compositor owns it — an app cannot paint the surface of a display it does not own.
+     *
+     * `ImageReader` is the public API for that job: it gives the app a `Surface` the app **is** the
+     * producer of, and it hands back the bytes in `YUV_420_888`, the format the H.264 encoder accepts
+     * (`COLOR_FormatYUV420SemiPlanar`). A frame written by the app is a frame the encoder encodes,
+     * with no display, with no screen and with the phone asleep — which is the MudNav-style shape the
+     * rider asked for.
+     *
+     * The probe writes one flat red frame and reports the bytes that reach the encoder, so the field
+     * log answers whether the app owns the picture, before any map drawing is built on top of it.
+     */
+    fun appSurfaceProbe(): String {
+        val c = codec
+        val s = inputSurface
+        val lockFails = s != null && runCatching { s.lockCanvas(null) }.getOrNull() == null
+        val reader = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3)
+        val out = reader.surface
+        val t0 = SystemClock.elapsedRealtime()
+        val canvas = runCatching { out.lockCanvas(null) }.getOrNull()
+        if (canvas == null) {
+            reader.close()
+            return "sondeo 2: ImageReader también devuelve null en lockCanvas · superficie del encoder " +
+                "escrita por el compositor (lockCanvas null=$lockFails) · la app no puede pintar sus frames"
+        }
+        canvas.drawARGB(255, 210, 40, 40)
+        canvas.drawText("APP FRAME", 20f, (canvas.height / 2).toFloat(), android.graphics.Paint().apply {
+            color = 0xffffffff.toInt()
+            textSize = 44f
+        })
+        runCatching { out.unlockCanvasAndPost(canvas) }
+            .onFailure { e -> reader.close(); return "sondeo 2: unlockCanvasAndPost rechazado: ${e.message}" }
+        var first: Image? = null
+        var spin = 0
+        while (first == null && spin < 140) {
+            first = runCatching { reader.acquireNextImage() }.getOrNull()
+            spin += 1
+            if (first == null) Thread.sleep(15)
+        }
+        if (first == null) {
+            reader.close()
+            return "sondeo 2: la app pintó y postea, ImageReader no entregó imagen en 2 s · " +
+                "superficie del encoder escrita por el compositor (lockCanvas null=$lockFails)"
+        }
+        val planes = first.planes.map { p -> p.buffer.remaining() }
+        val bytes = planes.sum()
+        first.close()
+        reader.close()
+        return "sondeo 2: la app pintó ${width}x$height en su propia superficie y la imagen llegó al encoder · " +
+            "imagen ${bytes} bytes (planes=$planes) · lock+post+lectura ${SystemClock.elapsedRealtime() - t0} ms · " +
+            "superficie del encoder escrita por el compositor (lockCanvas null=$lockFails) · pantalla ${displayStateLine()}"
     }
 
     /** Force a keyframe so the TFT decoder can lock onto the stream. */
@@ -273,6 +424,8 @@ class PresentationEncoder(
         try { virtualDisplay?.release() } catch (_: Exception) {}
         virtualDisplay = null
         displayProp = null
+        try { glWriter?.release() } catch (_: Exception) {}
+        glWriter = null
         try { inputSurface?.release() } catch (_: Exception) {}
         inputSurface = null
         displayId = -1

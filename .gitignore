@@ -27,3 +27,9 @@ bl_log.txt
 bt.txt
 disp.txt
 win.txt
+
+# capturas de la display virtual y volcados del banco (diagnóstico, no repo)
+/tft*.png
+/lc.txt
+/ui.xml
+/tools/__pycache__/

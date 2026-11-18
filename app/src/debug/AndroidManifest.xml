@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bench door of the debug build only: `adb shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT`
+     starts the mirror service, so the virtual TFT display and the panel window can be created and
+     captured on the desk, with the bike off. A release build never contains this receiver. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <receiver
+            android:name=".debug.TftDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE_AGAIN" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PAINT" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

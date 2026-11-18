@@ -83,6 +83,19 @@ Queda fuera de la app, y es la pregunta del log: **la pantalla del móvil se apa
 
 Prueba en la moto (obligatoria, es la que el rider pide): entrar en el hotspot, dejar que la TFT pinte el mapa, apagar la pantalla del móvil y meterlo en el bolsillo. En el log: `pantalla TFT ON` debe sostenerse, `frames` debe seguir subiendo, y `▲▼◀▶` deben mover el mapa de la TFT. Los mandos llegan con la pantalla apagada por la media sesión (medido: `mando: sesión: código 87 … capturada=sí`, `manillar: paneo este (the step of the live camera of la TFT)`, `map: paneo del panel …`), y el `dumpsys input` del teléfono marca el QXS-001 como `IsWaking: false`, así que sus teclas no despiertan el teléfono y sólo `KEY_POWER` (mantener ◀/▶) lo enciende.
 
+2026-11-18 · [hardware] P0 arquitectura: la display virtual no es la fuente del cuadro, y la app tiene que pintarlo (`GlFrameWriter` + `TftFrameSource`)
+El rider tiene razón: **MudNav mantiene el mapa en la pantalla de la moto con el teléfono dormido**, y eso no se puede hacer pidiéndole el cuadro a la pantalla. El banco lo midió tres veces, y las tres contestan lo mismo:
+
+- `screencap -d <sf-id>` de la display `KoveNavTft`: con la pantalla del teléfono encendida, el mapa y las tejas están pintando; **12 s después de `KEYCODE_POWER`, la misma display es 100 % de píxeles negros** en las 5 bandas, y el log sigue diciendo `pantalla TFT ON (pinta)` con `frames` congelado. La display virtual la compone el sistema, y sólo la compone con la pantalla del teléfono encendida. Un servicio no puede obligarla.
+- `lockCanvas` sobre la superficie que `MediaCodec.createInputSurface()` da: **`null`**. La superficie es del compositor, y la app no puede escribir un frame en ella.
+- `ImageReader` + `lockCanvas`: la app pinta y postea, y `acquireNextImage` no entrega imagen en 2 s. La superficie de software no es el camino.
+
+La salida es la de los apps que sí hacen esto: **la app dibuja el frame y se lo da al encoder**. `GlFrameWriter` abre EGL/GLES2 sobre la superficie del encoder y sube el `Bitmap` que la app compone; `TftFrameSource` compone ese `Bitmap` (mapa + tejas + paneles + anillo + banda de datos) con el árbol de vistas de `TftPanelOverlay`. Medido en el banco, sin la moto: la config tiene que ser **opaca y `EGLExt.EGL_RECORDABLE_ANDROID`** (con `ALPHA_SIZE 8` `eglCreateWindowSurface` rechaza la superficie del encoder), y la superficie se crea **sin** los atributos `WIDTH`/`HEIGHT` (con ellos también rechaza). Con eso: `frames GL 12` pintados por la app, `frames=24` en el encoder, `último pintado 6 ms`, y el teléfono en `mWakefulness=Dozing` — **la app pintó con el teléfono dormido**. El cuadro pintado se volcó a PNG y `tools/png-probe.py` midió el contenido: columna de tejas `(44,51,57)`, panel superior derecho `(114,119,123)`, banda de la moto `(28,35,41)`, media de la pantalla `(54,60,66)`; la display negra media `(0,0,0)` en las cinco bandas.
+
+Falta lo que el cambio cuesta, y es el trabajo, no la hipótesis: **la imagen del mapa**. El área del mapa no sale de los datos de la app, así que la fuente es la **Google Static Maps API** (la imagen de 600x1024 en la posición, zoom y capa que el `CameraMirror` manda), con caché de tiles. El hotspot de la moto no tiene internet, y el proceso del servicio no está atado a él, así que la petición sale por los datos del teléfono. Cada paneo del manillar pide una imagen, y la caché es la palanca del retardo y de los datos.
+
+Prueba en la moto (obligatoria, el cuadro pintado no se ve en el banco sin la moto): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar las tejas, el anillo, los paneles y el mapa que la app compuso, y `▲▼◀▶` deben moverlo. El log: `encoder alimentado por la app, sin display` en el arranque, y `frames GL` subiendo con `mWakefulness=Dozing`.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
