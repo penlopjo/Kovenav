@@ -49,6 +49,7 @@ class TftFrameSource(
 
     private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
+    private var paintedKey = ""
 
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
     fun compose(): Bitmap {
@@ -62,6 +63,13 @@ class TftFrameSource(
         if (pic != null && cam != null) {
             val (dx, dy) = mapSrc.offsetPx(cam.lat, cam.lng)
             canvas.drawBitmap(pic, (width / 2 - dx - width / 2).toFloat(), (height / 2 - dy - height / 2).toFloat(), null)
+            // The offset is the one place the picture can fail in the field: a picture drawn outside
+            // the screen reads as a black map with the tiles on top, exactly what the rider reported.
+            val info = mapSrc.picInfo()
+            if (info != paintedKey) {
+                paintedKey = info
+                KoveLog.add("mapa", "imagen pintada: $info · desplazamiento dx=$dx dy=$dy · centro de pantalla ${width / 2}x${height / 2}")
+            }
         }
         // The panel is drawn from `KoveState`, and in this mode there is no window to drive it: the
         // render call is the frame source's job, before the tree is drawn into the bitmap.

@@ -41,6 +41,7 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
     @Volatile private var lastKey = ""
     @Volatile private var lastFail = ""
     @Volatile private var netMs = 0L
+    @Volatile private var eeaWarned = false
 
     /** The centre the last picture was asked for, and its zoom: the frame source paints the picture
      *  offset by the difference to the live camera, so a pan does not jump the picture by half a
@@ -61,16 +62,41 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
      *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench.
      *  The fetcher thread answers, and the composition paints what arrived. */
     fun request(lat: Double, lng: Double, zoom: Double, mapType: Int) {
-        pending = doubleArrayOf(lat, lng, zoom, mapType.toDouble())
+        val t = legalType(mapType)
+        pending = doubleArrayOf(lat, lng, zoom, t.toDouble())
         if (fetcher?.isAlive != true) {
             fetcher = Thread { fetchLoop() }.apply { isDaemon = true; start() }
         }
+    }
+
+    /** **Satellite and hybrid are not served in the EEA** (measured on the field log: `Static Maps 403
+     *  … satellite and hybrid map types are not available for your account and region …
+     *  /maps/comms/eea/maps-static`). Spain is EEA, and the rider's satellite layer is legal on the
+     *  phone map (the Maps SDK renders it), so the request is normalized to `roadmap`: the bike screen
+     *  shows the road, not a black square. Terrain is legal and stays. */
+    private fun legalType(t: Int): Int {
+        val legal = if (t == GoogleMap.MAP_TYPE_SATELLITE || t == GoogleMap.MAP_TYPE_HYBRID) {
+            if (!eeaWarned) {
+                eeaWarned = true
+                KoveLog.add(
+                    "mapa",
+                    "la capa satélite/híbrida no la sirve la Static Maps en la UE (EEA): la TFT pinta " +
+                        "carreteras, el móvil sí puede pintar satélite",
+                )
+            }
+            GoogleMap.MAP_TYPE_NORMAL
+        } else t
+        return legal
     }
 
     /** The picture the composition can paint right now (memory only: no disk, no network, safe on
      *  the main thread). `null` when nothing has arrived — the frame source then paints the panel on
      *  the base background, so the head unit is never a black screen with the phone asleep. */
     fun paintImage(): Bitmap? = mem[lastKey]
+
+    /** The line that proves the placement: which picture is in hand, and the camera it was asked for. */
+    fun picInfo(): String =
+        if (picZoom == 0) "sin imagen" else "clave $lastKey centro ${picLat} ${picLng} zoom $picZoom"
 
     private fun fetchLoop() {
         while (true) {
@@ -102,7 +128,8 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
      *  nothing is available: the frame source paints the tiles, the panels and the ring on the base
      *  background, so the head unit is never a black screen with the phone asleep. */
     fun image(lat: Double, lng: Double, zoom: Double, mapType: Int): Bitmap? {
-        val key = keyOf(lat, lng, zoom, mapType)
+        val t = legalType(mapType)
+        val key = keyOf(lat, lng, zoom, t)
         if (key == lastKey) return mem[key]
         mem[key]?.let { return it }
         val f = File(cacheDir, "$key.png")
@@ -111,7 +138,7 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
             if (b != null) { mem[key] = b; lastKey = key; return b }
         }
         val t0 = SystemClock.elapsedRealtime()
-        val b = fetch(lat, lng, zoom, mapType)
+        val b = fetch(lat, lng, zoom, t)
         netMs = SystemClock.elapsedRealtime() - t0
         if (b == null) return mem[lastKey]
         runCatching {
@@ -150,8 +177,20 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
             c.readTimeout = 8000
             val code = c.responseCode
             if (code != 200) {
-                lastFail = "Static Maps respondió $code"
-                KoveLog.add("mapa", "la imagen del mapa no llegó: Static Maps $code · zoom ${zoom.toInt()}")
+                // Static Maps answers the reason in the body (key restriction, API not enabled, quota).
+                // Without it, `403` is a number the rider cannot act on.
+                val body = runCatching {
+                    c.errorStream?.let {
+                        java.io.BufferedReader(java.io.InputStreamReader(it)).readLine() ?: ""
+                    } ?: ""
+                }.getOrNull() ?: ""
+                val msg = Regex("\"error_message\":\"([^\"]+)").find(body)?.groupValues?.get(1)
+                    ?: body.ifEmpty { "sin cuerpo" }
+                lastFail = "Static Maps $code: $msg"
+                KoveLog.add(
+                    "mapa",
+                    "la imagen del mapa no llegó: Static Maps $code · zoom ${zoom.toInt()} · dice: $msg",
+                )
                 return null
             }
             c.inputStream.use { BitmapFactory.decodeStream(it) }
