@@ -20,6 +20,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
 import es.penlopjo.kovenav.kove.NetworkBinding
@@ -177,6 +178,9 @@ class MirrorService : Service() {
             height = TFT_HEIGHT,
             dpi = TFT_DPI,
             fps = TFT_FPS,
+            // Satellite/hybrid is a photograph in the encoder: the roads bitrate makes it blocky, so the
+            // factor comes from the layer the rider picked (`MapLayers.isSatellite`).
+            bitFactor = if (MapLayers.isSatellite(KoveState.mapType.value)) 3 else 2,
             sink = { bytes -> server()?.writeVideo(bytes) ?: false },
         )
         encoder = enc

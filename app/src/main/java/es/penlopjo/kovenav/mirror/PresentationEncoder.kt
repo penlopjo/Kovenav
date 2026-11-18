@@ -37,6 +37,11 @@ class PresentationEncoder(
     val height: Int,
     private val dpi: Int,
     private val fps: Int,
+    /** Bits per pixel of the encoder. Roads is 2 (the measured value that kept the bike wire happy
+     *  with P-frames). A satellite/hybrid screen is a **photograph**, and the same bitrate makes a photo
+     *  encode far coarser than the flat colours of a roads map: the rider reads the blocky smear on the
+     *  bike screen, so satellite pays 3·w·h. Chosen by the layer, in [MirrorService.startMirror]. */
+    private val bitFactor: Int = 2,
     private val sink: (ByteArray) -> Boolean,
 ) {
     private var codec: MediaCodec? = null
@@ -100,12 +105,14 @@ class PresentationEncoder(
                 MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
             )
-            // 2·w·h bits: at 30 fps this is ~4.6 KB per frame. Measured on the bike with the
-            // old 3·w·h and an I-frame every frame: **5.0 KB per frame, 150 KB/s**, i.e. a stream
+            // `bitFactor`·w·h bits: at 30 fps, 2 bits is ~4.6 KB per frame. Measured on the bike with
+            // the old 3·w·h and an I-frame every frame: **5.0 KB per frame, 150 KB/s**, i.e. a stream
             // of only keyframes the TFT decoder has to rebuild from scratch 30 times a second. With
             // P-frames the same picture costs ~2 KB, and the ticker forces a sync frame every second
             // ([MirrorService.ticker]), so the head unit can still lock onto the stream at any moment.
-            setInteger(MediaFormat.KEY_BIT_RATE, width * height * 2)
+            // Satellite pays 3 bits/px: a photograph needs more bits for the same squares. The factor
+            // arrives from [MirrorService], chosen by the layer the rider picked.
+            setInteger(MediaFormat.KEY_BIT_RATE, width * height * bitFactor)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
@@ -212,7 +219,8 @@ class PresentationEncoder(
         KoveLog.add(
             "Mirror",
             "encoder alimentado por la app, sin display · ${w.statusLine()} · la app pinta el mapa, las " +
-                "tejas y el anillo, y el teléfono puede dormir (el log de la display ya no manda el cuadro)",
+                "tejas y el anillo, y el teléfono puede dormir (el log de la display ya no manda el cuadro) " +
+                "· bitrate ${width * height * bitFactor} (${bitFactor} bits/píxel)",
         )
     }
 
