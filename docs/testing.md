@@ -72,6 +72,13 @@ para un build de debug.
 Desde PowerShell `/storage/...` llega intacto. Desde un shell MSYS (git-bash) `/storage` se
 convierte en `C:/Program Files/Git/storage`, y hay que escribir `//storage/...`.
 
+Los PNG salen validos y con el lienzo que se espera: `tft_frame.png`, `tft_service.png` y
+`tft_paint_debug.png` son **600x1024** (el lienzo de la Kove), `phone.png` es **1080x2400**, y las
+teselas `roadmap` de `mapcache` **600x1024**. `capture.ps1` comprueba la firma PNG y saca la
+dimension en la lista: un fichero de 119 bytes que se llama `.png` es el texto del error de `run-as`,
+y el script lo borra. (Medido: la primera versión de `Pull-Cmd` escribió **199** de esos stubs; se
+borraron de la sesión.)
+
 ## Pruebas JVM
 
 `.\gradlew.bat test` son 15 clases y 117 tests (2026-11-18, todos verdes). El informe vive en

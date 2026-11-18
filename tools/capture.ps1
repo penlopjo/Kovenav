@@ -74,6 +74,16 @@ if ($Slug) {
     }
 }
 
+# un .png que no es .png es el texto del error que escribió el teléfono
+function Png-Dims($path) {
+    $b = [IO.File]::ReadAllBytes($path)
+    if ($b.Length -lt 24) { return '' }
+    if (-not ($b[0] -eq 0x89 -and $b[1] -eq 0x50 -and $b[2] -eq 0x4E -and $b[3] -eq 0x47)) { return '' }
+    $w = $b[16] * 16777216 + $b[17] * 65536 + $b[18] * 256 + $b[19]
+    $h = $b[20] * 16777216 + $b[21] * 65536 + $b[22] * 256 + $b[23]
+    '{0}x{1}' -f $w, $h
+}
+
 # la caja Android/data se lee con adb pull; run-as solo sirve si el build es debuggable
 function Pull-AppFile($devicePath, $out) {
     cmd /c "$adb pull $devicePath `"$out`"" 2>&1 | Out-Null
@@ -97,9 +107,12 @@ if ($Log) {
 if ($Screen) {
     $out = Join-Path $dir 'screens\phone.png'
     cmd /c "$adb exec-out screencap -p > `"$out`"" 2>&1 | Out-Null
-    $len = if (Test-Path $out) { (Get-Item $out).Length } else { 0 }
-    if ($len -gt 1000) { $ficheros += "screens/phone.png  $([math]::Round($len/1KB,1)) KB" }
-    else { Write-Host 'aviso: la captura salió vacía' }
+    $dim = if (Test-Path $out) { Png-Dims $out } else { '' }
+    if ($dim) { $ficheros += "screens/phone.png  $([math]::Round((Get-Item $out).Length/1KB,1)) KB  $dim" }
+    else {
+        if (Test-Path $out) { Remove-Item $out -Force }
+        Write-Host 'aviso: la captura no es PNG (¿permiso, o teléfono offline?)'
+    }
 }
 if ($Dump) {
     Adb-Shell "uiautomator dump /sdcard/window_dump.xml" | Out-Null
@@ -113,7 +126,11 @@ if ($Pulls) {
     foreach ($f in $RemoteGlob) {
         if ($RemoteDir) { continue }
         $out = Join-Path $dir ("pulls\{0}" -f $f)
-        if (Pull-AppFile "$RemotePath/$f" $out) { $ficheros += "pulls/$f  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB" }
+        if (Pull-AppFile "$RemotePath/$f" $out) {
+            $dim = Png-Dims $out
+            if (-not $dim) { Remove-Item $out -Force; continue }
+            $ficheros += "pulls/$f  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB  $dim"
+        }
     }
     if ($RemoteDir) {
         $names = (Adb-Shell "ls -1 $RemoteDir" | Where-Object { $_ -and $_ -notmatch 'No such file|denied' })
@@ -122,7 +139,11 @@ if ($Pulls) {
             $pat = '^' + ($RemoteGlob[0] -replace '\*', '.*') + '$'
             if (-not ($n -match $pat)) { continue }
             $out = Join-Path $dir ("pulls\{0}" -f $n)
-            if (Pull-AppFile "$RemoteDir/$n" $out) { $ficheros += "pulls/$n  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB" }
+            if (Pull-AppFile "$RemoteDir/$n" $out) {
+                $dim = Png-Dims $out
+                if (-not $dim) { Remove-Item $out -Force; continue }
+                $ficheros += "pulls/$n  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB  $dim"
+            }
         }
         if (-not $names) { Write-Host "aviso: no hay ficheros en $RemoteDir" }
     }
