@@ -115,6 +115,17 @@ El feed de GPS del servicio quedó confirmado por la posición, no por la línea
 
 Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar tejas, anillo, paneles y mapa, y `▲▼◀▶` deben moverlo. El log debe decir `encoder alimentado por la app, sin display` en el arranque y `frames GL` subiendo con la moto conectada.
 
+2026-11-18 · [hardware] El mapa negro de la TFT: dos causas medidas, y la prueba en la moto
+
+El rider contó que la TFT pinta tejas, paneles y anillo (la bomba de frames de la app llega), pero el **mapa sale negro**. El log de campo dijo las dos causas:
+
+1. **Satélite prohibido en la UE**: `Static Maps 403 · dice: satellite and hybrid map types are not available for your account and region (developers.google.com/maps/comms/eea/maps-static)`. La capa del rider es satélite, y la Static Maps no la sirve en la UE. `legalType` normaliza satélite/híbrido a `roadmap` (el satélite sí se pinta en el móvil con el Maps SDK), y el log lo dice una vez.
+2. **El hotspot de la moto no tiene internet**: `la imagen del mapa no se pudo pedir: el móvil no tiene internet en la red de la moto` — DNS `Unable to resolve host maps.googleapis.com` dentro de `CQKY_82a8c83a3`, aunque el teléfono tenga datos. La petición queda **atada a la red de datos del teléfono** con `Network#bindSocket` **antes** de conectar: `getaddrinfo` usa el netId de ese socket, TLS corre con SNI sobre el socket atado, y el HTTP se escribe a mano (`Network#openConnection` da el socket crudo, sin TLS). El TCP de la TFT se queda en la WiFi de la moto.
+
+Medido en el banco con el teléfono en WiFi de escritorio: `los datos del teléfono están disponibles: la imagen del mapa sale por ahí y el TCP de la TFT se queda en la WiFi de la moto`, `imagen pintada: clave 16_683252_-77767_roadmap centro 41.7023 -4.7465 zoom 16 · desplazamiento dx=0 dy=0`, `salida por datos del teléfono · sin fallos`, y `tools/png-probe.py` sobre el cuadro pintado: mapa `(237,238,234)`, tejas `(240,239,230)`, banda moto `(238,235,227)`, panel `(239,240,237)`, media `(238,237,231)` — **0 % negro en las cinco bandas**.
+
+Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la moto en su hotspot sin internet, la TFT debe pintar el mapa de carreteras, tejas, anillo y paneles; `▲▼◀▶` deben moverlo, y el log debe decir `salida por datos del teléfono` con `imagen pintada: clave … roadmap`. La capa satélite queda sólo en el móvil.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
