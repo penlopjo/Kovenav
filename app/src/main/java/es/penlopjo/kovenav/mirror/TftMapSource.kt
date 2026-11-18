@@ -138,6 +138,25 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return drawn
     }
 
+    /** How many of the tiles the screen needs are already in memory: the dirty check asks this without
+     *  drawing, so tiles that arrived while the camera stood still raise a frame. Memory only. */
+    fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int): Int {
+        val z = zoom.toInt().coerceIn(3, 21)
+        val g = globalPx(lat, lng, z)
+        val left = g[0] - width / 2
+        val top = g[1] - height / 2
+        val t = lyrs(legalType(mapType))
+        var n = 0
+        synchronized(lock) {
+            for (ty in floorDiv(top, tilePx)..floorDiv(top + height, tilePx)) {
+                for (tx in floorDiv(left, tilePx)..floorDiv(left + width, tilePx)) {
+                    if (mem.containsKey(key(z, tx, ty, t))) n++
+                }
+            }
+        }
+        return n
+    }
+
     private fun floorDiv(v: Double, d: Int): Int = kotlin.math.floor(v / d).toInt()
 
     private fun key(z: Int, x: Int, y: Int, t: String) = "${z}_${x}_${y}_$t"

@@ -3,7 +3,9 @@ package es.penlopjo.kovenav.mirror
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.SystemClock
 import android.view.View
+import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -18,21 +20,31 @@ import es.penlopjo.kovenav.core.KoveState
  * cannot write the frame it hands to the encoder. MudNav-like apps do not ask the phone screen for
  * the picture: **the app draws the frame itself and gives it to the encoder.**
  *
- * The app has everything needed to draw the frame: the map image (the Static Maps call, cached), the
- * panel view tree, the ring and the tiles. [compose] puts them in one 600x1024 [Bitmap], the same
- * size as the bike screen, and the GL writer gives that bitmap to the encoder. No display, no screen,
- * no compositor: the phone can be in the pocket and asleep, and the head unit shows what the app
- * painted.
+ * The app has everything needed to draw the frame: the map tiles (cached), the panel view tree, the
+ * ring and the tiles. [compose] puts them in one 600x1024 [Bitmap], the same size as the bike screen,
+ * and the GL writer gives that bitmap to the encoder. No display, no screen, no compositor: the phone
+ * can be in the pocket and asleep, and the head unit shows what the app painted.
  *
  * **The map is a tile cache, not one image per camera.** The frame composes from the tiles already in
  *  memory, so a handlebar pan slides the road under the rider at the frame rate, and the network only
  *  answers the edge tiles that enter the screen (see [TftMapSource]). The first model — one Static Maps
  *  picture per camera — jumped: the picture arrived 1–2 s after each pan, centred on the new camera.
  *
- * The view tree is touched on **one** thread: the service composes on the main thread at ~10 Hz, and
- * the panel renders the state changes on the main thread too. The map request runs on the fetcher
- * thread in [TftMapSource] (the network on the main thread was measured as
- * `NetworkOnMainThreadException` in the bench).
+ * **The panel is a cached layer.** The view tree is drawn into [panelBmp] **only when it invalidated
+ *  itself** (the ring focus, a chip row, a panel opening, a card that rebuilt), and a normal frame is
+ *  the map blits plus one blit of that layer. The measured cost of the first paint loop was a full
+ *  `renderAll` + `measure` + `layout` + `draw` of the whole tree every frame, which put the loop at
+ *  8–17 Hz. A frame that changes nothing in the panel pays one bitmap blit; the tile blits and the
+ *  upload are measured per stage in [costLine], so the field log says where the time goes.
+ *
+ * **A frame is painted only when something changed** ([needsPaint]): the camera moved, the panel
+ *  invalidated, or tiles arrived. Nothing changed means no bitmap work, no upload, no encoder frame:
+ *  the head unit keeps showing the last picture, and the battery keeps the cycles.
+ *
+ * The view tree is touched on **one** thread: the service composes on the main thread, and the panel
+ * renders the state changes on the main thread too. The map request runs on the fetcher thread in
+ * [TftMapSource] (the network on the main thread was measured as `NetworkOnMainThreadException` in the
+ * bench).
  *
  * The bench check is the bitmap, dumped to PNG and measured with `tools/png-probe.py`: the bands the
  * rider reads (map, tile column, bike-data strip, panel, top strip) must be the painted content.
@@ -49,35 +61,93 @@ class TftFrameSource(
     private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
 
+    /** The panel layer: the view tree drawn once, blitted on every frame. */
+    private val panelBmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val panelCanvas = Canvas(panelBmp)
+
+    /** The camera the last painted frame used, so a press that did not move the camera costs nothing. */
+    private var lastCamKey = ""
+    private var lastDrawn = -1
+
+    /** The measured stages, printed in [costLine] so the field reads the frame cost, not a guess. */
+    @Volatile private var panelMs = 0L
+    @Volatile private var tilesMs = 0L
+    @Volatile private var blitMs = 0L
+    @Volatile private var frameMs = 0L
+
+    /** The last handlebar step (a pan, a zoom, a follow), stamped by the kick. The number the rider
+     *  feels is not the frame cost alone: it is the time from the press to the frame that carries it. */
+    @Volatile private var lastStepAt = 0L
+    @Volatile private var stepLatMs = 0L
+
+    /** The service stamps the press from the kick door, so the compose measures the press→frame time. */
+    fun markStep() { lastStepAt = SystemClock.elapsedRealtime() }
+
+    /** Is there a new picture to send? The camera, the panel layer and the tiles that arrived are the
+     *  three things that can change what the rider sees. */
+    fun needsPaint(): Boolean {
+        val cam = CameraMirror.panelCam.value
+        val key = keyOf(cam)
+        val cached = if (cam != null)
+            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+        else 0
+        // The flag is peeked here and taken in [compose]: a tick that skips the frame must leave the
+        // panel repaint for the next tick.
+        return key != lastCamKey || panel.peekPanelDirty() || cached > lastDrawn
+    }
+
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
     fun compose(): Bitmap {
-        // The map image follows the camera the TFT owns ([CameraMirror.panelCam]): the handlebar
-        // panes the panel, the panel publishes its camera, and the frame source asks the picture of
-        // that camera (the fetcher thread answers) and paints what has arrived.
+        val t0 = SystemClock.elapsedRealtime()
         val cam = CameraMirror.panelCam.value
+        val key = keyOf(cam)
         if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+        // The panel layer is repainted only when the tree invalidated: `renderAll` + layout + draw of
+        // the whole tree is the expensive part of a frame, and the tree changes on presses, not on
+        // every frame tick.
+        if (panel.takePanelDirty()) {
+            val t1 = SystemClock.elapsedRealtime()
+            panel.renderAll()
+            panel.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            panel.layout(0, 0, width, height)
+            panelBmp.eraseColor(Color.TRANSPARENT)
+            panel.draw(panelCanvas)
+            panelMs = SystemClock.elapsedRealtime() - t1
+        }
+        val t2 = SystemClock.elapsedRealtime()
         canvas.drawColor(Color.rgb(20, 27, 34))
+        var drawn = 0
         if (cam != null) {
             // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
             // fill as the fetcher thread answers. A missing tile is the base background, never a black
             // panel with the phone asleep.
-            mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
         }
-        // The panel is drawn from `KoveState`, and in this mode there is no window to drive it: the
-        // render call is the frame source's job, before the tree is drawn into the bitmap.
-        panel.renderAll()
-        panel.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-        )
-        panel.layout(0, 0, width, height)
-        panel.draw(canvas)
+        tilesMs = SystemClock.elapsedRealtime() - t2
+        val t3 = SystemClock.elapsedRealtime()
+        canvas.drawBitmap(panelBmp, 0f, 0f, null)
+        blitMs = SystemClock.elapsedRealtime() - t3
+        lastCamKey = key
+        lastDrawn = drawn
+        frameMs = SystemClock.elapsedRealtime() - t0
+        if (key != keyOf(cam) && lastStepAt > 0) stepLatMs = SystemClock.elapsedRealtime() - lastStepAt
         return bitmap
     }
 
+    private fun keyOf(cam: CamSnap?): String =
+        cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}" } ?: "null"
+
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
-        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height"
+        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()}"
+
+    /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
+     *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
+    fun costLine(): String =
+        "frame ${frameMs} ms (panel ${panelMs} · teselas ${tilesMs} · capa ${blitMs}) · paso→frame ${stepLatMs} ms"
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */

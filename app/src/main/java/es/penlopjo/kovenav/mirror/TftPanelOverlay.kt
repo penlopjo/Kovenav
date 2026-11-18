@@ -105,6 +105,31 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  */
 class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val skin = PanelSkin(context)
+
+    /** The paint mode draws the tree into a cached layer, and the layer is repainted **only** when the
+     *  tree asked to be drawn: a child invalidation (the ring focus, a chip row, a card opening) goes
+     *  through `invalidateChild`, and the root's own repaint through `invalidate`. A frame that changes
+     *  nothing in the panel then costs a bitmap blit, not a layout plus a draw of the whole tree.
+     *  The frame source takes the flag once per frame. */
+    @Volatile private var panelDirty = true
+
+    override fun invalidate() {
+        panelDirty = true
+        super.invalidate()
+    }
+
+    /** Take the flag: true when the cached layer must be painted again. Taken by the frame source when
+     *  the layer is painted, never by the dirty check (a check that consumes the flag would drop the
+     *  repaint on a tick that skipped the frame). */
+    fun takePanelDirty(): Boolean {
+        val d = panelDirty
+        panelDirty = false
+        return d
+    }
+
+    /** Peek the flag: the dirty check asks, and the frame source takes. */
+    fun peekPanelDirty(): Boolean = panelDirty
+
     companion object {
         /**
          * The panel size scale, the knob the field calibration turns.
@@ -544,8 +569,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // The page of every paginated section: ▲▼◀▶ at the edge of a section moves its
             // window, and the card has to be rebuilt for the rows of the new page to be drawn.
             ring.pages.toSortedMap().toString(),
+            // The bar draws the km the rider has run, so the position belongs to the signature: the
+            // panel layer is cached, and a layer that does not know the GPS moved shows a bar that is
+            // stale for the whole ride. The number is rounded: a jitter of 10 m is not a repaint.
+            KoveState.position.value?.let { "%.4f-%.4f".format(it.latitude, it.longitude) },
         ).joinToString("|")
         if (sig != lastLists) {
+            // The tree changed, so the cached layer of the paint mode must be painted again.
+            panelDirty = true
             val uiWas = lastUiMirrored
             lastLists = sig
             lastUiMirrored = uiMirrored

@@ -56,6 +56,11 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
 
     private var cam: CamSnap? = null
 
+    /** The paint loop is kicked when the camera moves: a handlebar press must reach the encoder on the
+     *  next millisecond, not on the next 33 ms tick. The service installs the door (the loop lives
+     *  there), and the step calls it. */
+    var onCamera: (() -> Unit)? = null
+
     /** The camera the frame source paints. Null until the first camera arrives. */
     fun camera(): CamSnap? = cam
 
@@ -150,6 +155,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     private fun step(lat: Double, lng: Double, zoom: Float, bearing: Float, tilt: Float) {
         cam = CamSnap(lat, lng, zoom, ((bearing % 360f) + 360f) % 360f, tilt, CameraMirror.FROM_PANEL)
         CameraMirror.publishPanel(cam, true)
+        onCamera?.invoke()
     }
 
     /** The points to frame: the road the SDK published, plus the stops on screen. Same rule as the

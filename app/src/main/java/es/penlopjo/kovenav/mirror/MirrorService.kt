@@ -58,10 +58,13 @@ class MirrorService : Service() {
         private const val MAX_IP_WAITS = 15
         private const val REBIND_DELAY_MS = 1200L
 
-        /** The paint beat: ~10 Hz. A handlebar auto-repeat is ~6 presses/s, so a frame every 100 ms
-         *  answers each press, and the wire stays at the size the field measured (the 30 fps of the
-         *  display path cost 120–240 KB/s; at 10 Hz the same road costs a third of that). */
-        private const val PAINT_INTERVAL_MS = 100L
+        /** The paint beat: 30 Hz, with a frame only when the picture changed. The measured cost of the
+         *  first paint loop was a full panel layout + draw + a full bitmap upload on every tick, which
+         *  put the loop at 8–17 fps, and the rider read the handlebar pan as steps. The panel layer is
+         *  cached and a tick that changes nothing paints nothing, so the beat can be 33 ms: a press at
+         *  the handlebar auto-repeat (~6/s) is answered inside 33 ms, and the wire carries only the
+         *  frames the road actually moved. */
+        private const val PAINT_INTERVAL_MS = 33L
 
         private const val CHANNEL_ID = "kovenav_mirror"
         private const val NOTIFICATION_ID = 1001
@@ -191,6 +194,13 @@ class MirrorService : Service() {
         val ms = TftMapSource(this, TFT_WIDTH, TFT_HEIGHT)
         mapSource = ms
         frameSource = TftFrameSource(p.panel, ms, TFT_WIDTH, TFT_HEIGHT)
+        // A handlebar press must not wait for the next tick: the step kicks the paint loop, so the
+        // camera that the press produced is painted on the spot.
+        p.onCamera = {
+            frameSource?.markStep()
+            handler.removeCallbacks(paintLoop)
+            handler.post(paintLoop)
+        }
         KoveLog.add(
             "svc",
             "encoder alimentado por la app, sin display · ${enc.glStatus()} · panel ${p.describe()} · " +
@@ -315,13 +325,18 @@ class MirrorService : Service() {
             val enc = encoder
             val src = frameSource
             if (enc == null || src == null) return
-            runCatching { enc.paintFrame(src.compose()) }
-                .onFailure { e ->
-                    KoveLog.add(
-                        "TFT",
-                        "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
-                    )
-                }
+            // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
+            // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
+            // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
+            if (src.needsPaint()) {
+                runCatching { enc.paintFrame(src.compose()) }
+                    .onFailure { e ->
+                        KoveLog.add(
+                            "TFT",
+                            "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
+                        )
+                    }
+            }
             if (BuildConfig.DEBUG && SystemClock.elapsedRealtime() - lastDump > 30_000L) {
                 // The bench check: the composed frame is dumped to PNG so `tools/png-probe.py` can
                 // measure the bands of the painted picture, not just the state flags of the ticker.
@@ -345,11 +360,14 @@ class MirrorService : Service() {
         runCatching {
             val req = LocationRequest.create().apply {
                 setPriority(Priority.PRIORITY_HIGH_ACCURACY)
-                setInterval(1000L)
-                setFastestInterval(500L)
+                // 1 Hz was the measure the rider reads as steps: at 60 km/h one second is 16 m of road,
+                // so the follow map jumped once per second. 300 ms keeps the rider on the line, and the
+                // paint loop only answers when the camera really moved.
+                setInterval(300L)
+                setFastestInterval(150L)
             }
             LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, l, handler.looper)
-            KoveLog.add("svc", "la TFT pide posición cada segundo (el seguidor de la pintura necesita el rider)")
+            KoveLog.add("svc", "la TFT pide posición cada 300 ms (el seguidor de la pintura necesita el rider)")
         }.onFailure { e ->
             KoveLog.add(
                 "svc",

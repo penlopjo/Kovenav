@@ -46,10 +46,20 @@ class GlFrameWriter(
     /** The frame the app painted, in the encoder, in ms of the last paint. */
     @Volatile var lastPaintMs = 0L
         private set
+    /** The two halves of a paint, measured apart: the bitmap upload and the buffer swap. The field read
+     *  `último pintado` as one number and could not tell a slow upload from a slow swap. */
+    @Volatile var uploadMs = 0L
+        private set
+    @Volatile var swapMs = 0L
+        private set
     @Volatile var framesPainted = 0
         private set
     @Volatile var lastError = ""
         private set
+
+    /** The attribute locations are read once after the link, not once per frame. */
+    private var aPos = 0
+    private var aTex = 0
 
     init {
         // A fullscreen quad: the frame is the whole texture, so the vertex data is fixed.
@@ -96,6 +106,8 @@ class GlFrameWriter(
             check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent falló" }
             program = buildProgram()
             check(program != 0) { "el shader no se compiló" }
+            aPos = GLES20.glGetAttribLocation(program, "aPos")
+            aTex = GLES20.glGetAttribLocation(program, "aTex")
             val tex = IntArray(1)
             GLES20.glGenTextures(1, tex, 0)
             texture = tex[0]
@@ -119,10 +131,10 @@ class GlFrameWriter(
             EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
             GLES20.glViewport(0, 0, width, height)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+            val t1 = SystemClock.elapsedRealtime()
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            uploadMs = SystemClock.elapsedRealtime() - t1
             GLES20.glUseProgram(program)
-            val aPos = GLES20.glGetAttribLocation(program, "aPos")
-            val aTex = GLES20.glGetAttribLocation(program, "aTex")
             vertexBuf.position(0); texBuf.position(0)
             GLES20.glEnableVertexAttribArray(aPos)
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, vertexBuf)
@@ -131,7 +143,9 @@ class GlFrameWriter(
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(aPos)
             GLES20.glDisableVertexAttribArray(aTex)
+            val t2 = SystemClock.elapsedRealtime()
             EGL14.eglSwapBuffers(display, eglSurface)
+            swapMs = SystemClock.elapsedRealtime() - t2
             framesPainted += 1
             lastPaintMs = SystemClock.elapsedRealtime() - t0
         }.onFailure { e ->
@@ -157,7 +171,8 @@ class GlFrameWriter(
 
     /** The status line the field log reads: what the app painted, and what GL answered. */
     fun statusLine(): String =
-        "frames GL ${framesPainted} · último pintado ${lastPaintMs} ms · ${lastError.ifEmpty { "gl ok" }}"
+        "frames GL ${framesPainted} · último pintado ${lastPaintMs} ms (subida ${uploadMs} · swap ${swapMs}) · " +
+            (if (lastError.isEmpty()) "gl ok" else lastError)
 
     private fun buildProgram(): Int {
         val vs = """
