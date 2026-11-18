@@ -1,0 +1,188 @@
+# Banco de pruebas de KoveNav (`tmp/`)
+
+Los ficheros que producen las pruebas, las sondas, los benchmarks y las sesiones de campo
+van **todos** a `tmp/`. La raíz del repo es el repo: código, docs y Gradle. El directorio
+está en `.gitignore`, no lo lee Gradle, no lo lee el app, y no se commitea nunca.
+
+El motivo no es estético: la raíz llegó a tener 70 logs, PNG y volcados de uiautomator,
+48 de ellos **commiteados** (63 MB de `keys-*.log` dentro de git), y un `git clean -fd` o
+un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba midiendo.
+`tmp/` está ignorado, así que `git clean -fd` **no** lo borra (haría falta `git clean -fdx`).
+
+## Las reglas
+
+1. **La raíz no guarda artefactos.** Un `.log`, `.txt`, `.png`, `.xml` o `.json` en la raíz es
+   una fuga. `tools/root-sweep.ps1` lo comprueba: sale 1 si encuentra fugas y las mueve a
+   `tmp/device/` (la bandeja de entrada). Es el último paso de una cadena de cierre.
+2. **Una sesión = una carpeta** `tmp/<área>/AAAA-MM-DD-slug/` (slug en minúsculas, sin
+   acentos, 15-30 letras). La carpeta lleva `notes.txt`: qué se midió, con qué build, en qué
+   hardware, el orden de la prueba y el resultado.
+3. **Lo capturado no se edita**: es evidencia. El análisis escribe al lado, en `notes.txt` o
+   `stats.txt`; `tools/bench.ps1 -From` escribe `stats.txt` y deja `notes.txt` intacto.
+4. **La evidencia de un commit son las líneas del log pegadas en el mensaje**, no el fichero.
+   `tmp/` es scratch; lo que sobrevive es el commit y la línea de campo que citó
+   `TODO-mando-ui.md`.
+5. **La TFT y el manillar se miden en la Kove real** (la regla `[hardware]` de
+   `TODO-mando-ui.md`): el JVM prueba la geometría, el encuadre, las claves y el estado, no la
+   pantalla de 600x1024 a 320 dpi. Un test JVM verde no cierra una tarea `[hardware]`.
+6. **Un benchmark = un cambio.** Se mide antes y después del cambio, con la misma sesión, y se
+   escriben los números, no la impresión de "se ve más fluido".
+
+## Areas y scripts
+
+| script | qué hace | dónde escribe |
+| --- | --- | --- |
+| `tools/tmp-setup.ps1` | crea el árbol, escribe `tmp/README.md`, vacía `device/` | `tmp/` |
+| `tools/tmp-setup.ps1 -SweepRoot` | lo mismo, y barre las fugas de la raíz | `tmp/device/` |
+| `tools/tmp-setup.ps1 -CleanDays 21` | borra sesiones de más de N días | — |
+| `tools/root-sweep.ps1` | guarda la raíz: lista/mueve artefactos, exit 1 = fuga | `tmp/device/` |
+| `tools/test-jvm.ps1` | `gradlew test`, copia el informe, da los totales | `tmp/jvm/<fecha>-<slug>/` |
+| `tools/sweeps.ps1` | ring-keys (comprobación) y, con `-Apply`, los dos token sweeps | `tmp/sweeps/<fecha>-<slug>/` |
+| `tools/capture.ps1` | saca del teléfono log, captura, volcado de vista y lo que el app escribió | `tmp/field/<fecha>-<slug>/` |
+| `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
+| `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
+
+Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
+sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
+
+## Pruebas JVM
+
+`.\gradlew.bat test` son 15 clases y 117 tests (2026-11-18, todos verdes). El informe vive en
+`app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
+`tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
+
+```
+powershell -File tools/test-jvm.ps1                                    # las 15 clases
+powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
+```
+
+El filtro va a la variante de debug: `test` es una tarea de ciclo de vida y no acepta
+`--tests` (medido: `Unknown command-line option '--tests'`), y un filtro sobre todas las
+variantes falla porque la variante release no tiene tests.
+
+Qué cubre cada clase (la lista corta, para elegir el filtro):
+
+- `MapCentreTest` — el centro y el encuadre del mapa (`MapCentre.frameOf`, `topPaddingPx`).
+- `MapLayersTest` — los códigos de teselas medidos en el servidor de teselas desde Europa
+  (`lyrs=s` sin etiquetas en la UE, `lyrs=y` híbrida con etiquetas).
+- `MapProjectTest` — la proyección única lat/lng → px, y el mapa que gira con el rumbo.
+- `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
+  techo, que la cámara paga como padding.
+- `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, `📍` paradas) en el
+  estado compartido, no en un layout: la TFT pulsa las mismas puertas.
+- `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
+- `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
+- `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
+- `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.
+- `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
+- `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
+- `RouteProgressTest` — el progreso de la ruta guiada (km, minutos, paso actual).
+- `RouteVariantsTest` — las 4 variantes (los 4 combos de `avoidHighways`/`avoidTolls`), el
+  orden de la sonda y el orden que se lee.
+- `StopInsertionTest` — el slot `＋` sobre un resultado: el km en el que se inserta la parada.
+
+## Comprobaciones estáticas (antes de marcar `[x]`)
+
+```
+powershell -File tools/sweeps.ps1          # ring-keys: la paridad de claves teléfono/TFT
+powershell -File tools/sweeps.ps1 -Apply   # los dos token sweeps (EDITAN) + la comprobación
+```
+
+- `tools/ring-keys.ps1` es una **comprobación**: exit 1 = el anillo de la moto es mentira
+  (la TFT anilla una clave que el teléfono no registra, o el teléfono anilla una que la TFT no
+  dibuja). Su salida se guarda en `tmp/sweeps/`.
+- `tools/token-sweep.py` y `tools/tft-token-sweep.py` son **formateadores**: reescriben los
+  literales a mano de `ui/*.kt` y del árbol de vistas del panel hacia las tablas de
+  `ui/theme/KoveDesign.kt`. Editan código, así que solo se ejecutan cuando se piden, y la
+  revisión es `git diff`. En un árbol limpio son idemponentes (medido: `-Apply` no produce
+  diff), así que correrlos antes de un commit es seguro.
+- La cadena de cierre de una tarea es `test-jvm.ps1`, `sweeps.ps1` y `root-sweep.ps1`.
+
+## Benchmarks de campo
+
+El app escribe una línea por latido con el tiempo que el rider paga
+(`mirror/TftPanelOverlay` y el escritor TCP): `frame X ms (panel P · teselas T · capa C)`,
+`escritura TCP X ms (peor P, L lentas)`, `último pintado X ms (subida S · swap W)`.
+
+```
+powershell -File tools/bench.ps1 -Slug panel-cache -Clear -Grow -Seconds 300 -Note 'tejas y capa'
+powershell -File tools/bench.ps1 -Slug tft-idle              # el buffer de ahora mismo
+powershell -File tools/bench.ps1 -From tmp/bench/2026-11-18-tft-frames/bench.log
+```
+
+- `-Clear` limpia el anillo y `-Grow` lo pone a 16 M (`adb logcat -G 16M`): la captura de un
+  paseo entero no cabe en el buffer pequeño.
+- La captura es un **volcado del buffer** al final, no un proceso en segundo plano: en la bici
+  el teléfono va en el bolsillo, y la única forma sin manos es pedalear, parar y volcar.
+- El volcado es **binario** (los registros que dieron la vuelta no son texto), así que los
+  números se leen tras quitar los NUL: medir el `frame` en el fichero crudo da números que
+  cuentan el ruido (medido: p50 de la escritura TCP 16 ms en el crudo frente a 0 ms en el
+  limpio). `bench.log` se queda crudo como evidencia, `bench.clean.log` es la copia sana.
+- El regex del frame es **perezoso**: el número del panel está dentro de `(panel 3 · teselas 1
+  · capa 2)`, y un `.* panel` voraz nunca casa (el espacio antes de `panel` es un paréntesis).
+- El teléfono offline bloque `exec-out` en `- waiting for device -` y escribe un fichero vacío
+  que parece una captura: `get-state` se pregunta antes de capturar.
+
+**Referencia de la primera corrida** (`tmp/bench/2026-11-18-tft-frames/`, panel en capa
+cacheada + teselas, 49 lecturas, teléfono Xiaomi + TFT 600x1024):
+
+| medida | min | p50 | p90 | max |
+| --- | --- | --- | --- | --- |
+| frame ms | 2 | 6.7 | 13 | 23 |
+| panel ms | 2 | 11.3 | 21 | 21 |
+| teselas en memoria | 0 | 4.6 | 6 | 6 |
+| escritura TCP ms | 0 | 0.4 | 0 | 246 |
+
+El `peor` de la escritura TCP llegó a 14518 ms en la sesión: un corte de la WiFi de la moto,
+no un frame. Un benchmark se lee con la línea de campo al lado (el log dice
+`publicación→red sin publicación`, `sin fallos`, `salida por datos del teléfono`), y el
+`p90` es el número que el rider siente, no el promedio.
+
+## Capturas y sondas sin hardware
+
+```
+powershell -File tools/capture.ps1 -Slug tft-frames -All -Note 'el frame con tejas'
+powershell -File tools/capture.ps1 -Slug ring -Dump -Screen
+python tools/png-probe.py tmp/field/2026-11-18-tft-frames/screens/tft_paint.png
+node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_screen.png
+```
+
+- `capture.ps1` saca el log del app
+  (`/storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log`) y los PNG que
+  el app escribe en su directorio externo con `run-as` (el app es debuggable, y esa es la puerta
+  que funciona en Android 11+ sin root). La redirección la hace `cmd`, no PowerShell: PowerShell
+  decodea el stdout del programa externo y eso mata un PNG.
+- `tools/png-probe.py` (media de color de cada banda del panel) y `tools/preview/analyze.mjs`
+  (mapa de luminosidad, bandas, tinta azul/roja) leen un PNG **sin mirarlo**: el asistente no ve
+  la imagen, así que la TFT negra se responde con números. Sus entradas viven en `tmp/sim/` y
+  `tmp/field/`.
+- `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
+  son sondas de hardware: su salida es una sesión de `tmp/field/`.
+
+## Retención
+
+`tmp/` no se commitea, y su tamaño es el de las capturas: 63 MB de logs de teclas son una
+sesión, no el repo. `tools/tmp-setup.ps1 -CleanDays 21` borra las sesiones de más de 21 días;
+las sesiones que cerraron una tarea se citan en el commit (las líneas del log), así que se
+pueden borrar sin perder la evidencia.
+
+## Sesiones guardadas hoy
+
+| sesión | qué midió |
+| --- | --- |
+| `tmp/field/2026-11-13-tft-map-captions` | el mapa negro de la TFT (satélite en la UE + hotspot sin internet) |
+| `tmp/field/2026-11-14-main-ui-dump` | volcado de la vista del menú (el menú no se espeja: claves phone-only) |
+| `tmp/field/2026-11-15-ble-qxs-keys` | qué tecla manda cada botón del mando y qué anillo pinta cada pantalla |
+| `tmp/sim/2026-11-16-directions-travel-modes` | qué modos responde la Directions API en España (no hay ruta de moto en la UE) |
+| `tmp/field/2026-11-17-phone-ui-dumps` | la columna de búsqueda del mapa del teléfono (el suelo de 150 dp de las palabras) |
+| `tmp/field/2026-11-18-tft-frames` + `tmp/bench/2026-11-18-tft-frames` | el frame de la TFT con caché de teselas y panel en capa cacheada |
+
+## Checklist de cierre de una tarea (`TODO-mando-ui.md`)
+
+1. `powershell -File tools/tmp-setup.ps1` antes de la sesión (árbol + banda de entrada vacía).
+2. La medición: `test-jvm.ps1` (JVM), `sweeps.ps1` (anillos y rampa), y en campo
+   `capture.ps1` / `bench.ps1` con la bici y el manillar.
+3. `powershell -File tools/root-sweep.ps1` al final: la raíz vuelve a ser el repo.
+4. Rellenar `notes.txt` de la sesión con el resultado, y pegar la línea de campo en el commit.
+5. Marcar `[x]` solo si el log de la sesión está en `tmp/` y la tarea no era `[hardware]` sin
+   medida en la Kove real.

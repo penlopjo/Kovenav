@@ -1,40 +1,29 @@
+# Gradle / IDE / machine
 *.iml
 .gradle
-/local.properties
+/build
+/.kotlin/
+/.venv-scan/
+/captures
+.externalNativeBuild
+.cxx
+.DS_Store
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+
+# Machine-local config and the API key (the key is never committed, never printed)
 local.properties
-secrets.properties
+/secrets.properties
+/.git-commit-msg.txt
+
+# The scratch area of the tests, probes, benchmarks and field sessions: every artifact of a
+# session lands here (the rules and the layout are in docs/testing.md), never in the repo root.
+/tmp/
+
+# Tooling caches
 tools/preview/node_modules/
-
-field.log
-display.txt
-windows.txt
-windows2.txt
-mirror_state.txt
-media_session.txt
-input.txt
-bl_log.txt
-bt.txt
-disp.txt
-win.txt
-
-# capturas de la display virtual y volcados del banco (diagnóstico, no repo)
-/tft*.png
-/lc.txt
-/ui.xml
-/tools/__pycache__/
-
-# fichero de mensaje de commit (scratch, no repo)
-.git-commit-msg.txt
-bench.log
-*.log
+tools/__pycache__/

@@ -21,9 +21,34 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test`
+- Full check: `.\gradlew.bat test` (15 classes, 117 tests). The report lands in
+  `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
+  script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
+  `tmp/jvm/<date>-<slug>/`.
 - Install: `.\gradlew.bat installDebug` (needs a device/emulator connected)
 - Gradle via `gradle/libs.versions.toml` (version catalog): AGP, Kotlin Compose, secrets plugin.
+
+## Test artifacts (`tmp/`)
+
+- **Every file a test, a probe, a benchmark or a field session produces goes to `tmp/`**
+  (gitignored: never committed, never read by Gradle, never read by the app). The repo root is
+  the repo: code, docs, Gradle. The root had 70 logs, PNG and uiautomator dumps, 48 of them
+  committed (63 MB of `keys-*.log` inside git), and a `git clean -fd` deletes the evidence of the
+  session being measured.
+- Layout, one dir per session `tmp/<area>/YYYY-MM-DD-slug/` with a `notes.txt` (what was
+  measured, which build, which hardware, result): `field/` field sessions with the bike,
+  `bench/` frame benchmarks, `jvm/` unit-test reports per run, `sim/` offline probe inputs,
+  `sweeps/` token sweeps and ring-keys output, `device/` the inbox of the last pull.
+- The scripts: `tools/tmp-setup.ps1` (the tree, the README, `-SweepRoot`, `-CleanDays N`),
+  `tools/root-sweep.ps1` (exit 1 = a leak in the root), `tools/test-jvm.ps1` (gradle test +
+  report copy), `tools/sweeps.ps1` (ring-keys, plus the two token sweeps with `-Apply`, which
+  **edit** code), `tools/capture.ps1` (phone log, screenshot, uiautomator dump, the TFT PNGs the
+  app writes), `tools/bench.ps1` (the frame numbers of a ride; `-From <log>` re-reads a saved
+  capture, `stats.txt` is written next to it).
+- The canonical rules (read-only evidence, the field lines go in the commit message, the
+  retention, the reference benchmark numbers) are in **`docs/testing.md`**.
+- The new scripts print ASCII only: Windows PowerShell 5.1 reads a `.ps1` in the system ANSI
+  codepage, so accents in the source arrive as mojibake. Spanish lives in the docs.
 
 ## Secrets
 
@@ -35,6 +60,8 @@ Package: `es.penlopjo.kovenav`
 
 - Keep edits minimal and targeted; prefer existing file structure.
 - Do not touch `.idea`, `.gradle`, `build/` directories.
+- Session artifacts (logs, PNG, UI dumps, benchmark captures, test reports) go to `tmp/`, never
+  to the repo root: see **Test artifacts (`tmp/`)** and `docs/testing.md`.
 - After meaningful changes, commit with a clear message (git repo enabled).
 - BLE/TFT code runs against real hardware (Kove handlebar, TFT screen); when
   changing those paths, warn that physical device testing is required.

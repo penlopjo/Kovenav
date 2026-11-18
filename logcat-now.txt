@@ -1,5 +1,0 @@
---------- beginning of main
-11-17 07:39:53.489 29978 29978 D KoveNav : 07:39:53  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=0
-11-17 07:39:54.040 29978 29978 D KoveNav : 07:39:54  mando: QXS-001 código 85 ● long → cambiar modo UI → mapa(zoom) → mapa(paneo) → UI
-11-17 07:39:54.041 29978 29978 D KoveNav : 07:39:54  mando: modo mapa(paneo)
-11-17 07:39:55.474 29978 29978 D KoveNav : 07:39:55  mando: ventana: código 85 (KEYCODE_MEDIA_PLAY_PAUSE) acción=1
