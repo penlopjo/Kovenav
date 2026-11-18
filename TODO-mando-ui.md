@@ -242,3 +242,34 @@ en la pantalla de la moto, y el log del frame debe decir `ruta X ms`.
       pantalla de la moto, no en el emulador.
 - [ ] Ronda de campo final: anillo por todas las secciones (chips, resultados, waypoints,
       POIs, radares, alternativas, capas, tiles), con el móvil despierto y dormido.
+
+2026-11-19 · [banco en el teléfono] Capas, teselas, proyección girada, ruta pintada y chevrón,
+medidos en el Redmi Note 14 (Android 16, `pbf6aeyp5p4dxss4`) **sin la moto**
+
+El banco se midió con los datos del teléfono, posición real (Zamora/Valladolid), `mWakefulness=Dozing`
+(la pantalla del móvil apagada) y el servicio `MirrorService` corriendo:
+
+- **Capas**: `capa s` de campo real responde `última tesela 15_16047_12356_s · disco 102922 B`,
+  `screena de teselas: 6 de 6 · calentado 301 ms`, `pintadas 6`, y el PNG dice
+  `área del mapa (141, 126, 119)` con `pixeles negros 0,6 %` (foto de campo, no negro). La capa `m`
+  también: `screena 6 de 6 · calentado 0 ms`, `pintadas 6`, `última tesela 16_31902_24401_m ·
+  red 2252 B` y `área del mapa (248, 246, 243)` con `negros 0,0 %`.
+- **Teselas por pantalla**: la caja de teselas con rumbo 90° compra `6` celdas en `z 15`, `z 16`
+  compró `8` en el servicio; `pintadas` sube con las que llegan, y el log nombra la última (`red` o
+  `disco`), que es la prueba de que la bomba de fetch funcionó, y no el `sin fallos` de antes.
+- **Proyección girada**: `MapProjectTest` fija que con rumbo 90° el punto este va arriba, el norte a la
+  izquierda, el centro queda en el centro y la caja llega a las cuatro esquinas; el banco pintó `6 de 6`
+  con `rumbo 90°` en las dos capas de foto. **En la moto**: la carretera mirando al rider al driving este,
+  y el anillo/letras rectos.
+- **Ruta pintada**: `tools/png-probe.py` sobre el PNG del banco, con `routeEnvelope` de Madrid en `z 15`:
+  `azul de Google en el área del mapa 2,36 %` (híbrida) y `2,14 %` (foto), y
+  `chevrón del rider (blanco en el centro 60x60) 14,33 %` / `12,89 %` — la línea de Google y el rider
+  existen en el frame pintado, con `pintada` y `ruta 1 ms` en el log.
+- **Frame, subida y swap con el móvil dormido**: `frame 10 ms (panel 3 · teselas 8 · ruta 1 · capa 1)`,
+  `último pintado 6 ms (subida 2 · swap 4)`, `frames GL 27` subiendo, `paso→frame 0 ms` tras el pan
+  simulado del mando, `salida por datos del teléfono`, `sin fallos`, `600x1024`, y cache creciendo
+  de 6 MB a 14 MB en `mapcache/tiles`.
+
+**Prueba en la moto obligada (el banco no la sustituye)**: hotspot `CQKY_…` con la moto encendida y el
+teléfono conectado, el `17818` de control y el `15456` de vídeo abiertas, `vídeo=true` y
+`la cámara la manda la TFT` en el log, que es lo que el manillar debe mandar.
