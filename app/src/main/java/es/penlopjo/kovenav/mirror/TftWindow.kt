@@ -80,7 +80,7 @@ class TftWindow(
     base: Context,
     private val display: Display,
     private val scope: CoroutineScope?,
-) : CameraMirror.PanelMirror {
+) : CameraMirror.PanelMirror, TftPanelControl {
 
     /** One window context for the TFT display, type 2038. */
     private val windowContext: Context = base
@@ -450,17 +450,17 @@ class TftWindow(
 
     /** Handlebar remote actions on the panel camera: the rider cannot touch the phone
      *  while riding, so the map is controlled from the handlebar keys. */
-    fun zoomIn() {
+    override fun zoomIn() {
         navStep("zoomIn") { mapRef?.moveCamera(CameraUpdateFactory.zoomIn()) }
     }
 
-    fun zoomOut() {
+    override fun zoomOut() {
         navStep("zoomOut") { mapRef?.moveCamera(CameraUpdateFactory.zoomOut()) }
     }
 
     /** Re-centre on the rider: the Kove panel camera can drift after a reroute.
      *  `myLocation` NPEs in the SDK when no fix is known yet, so it is guarded. */
-    fun centerOnUser() {
+    override fun centerOnUser() {
         val loc = runCatching { mapRef?.myLocation }.getOrNull() ?: return
         navStep("centrar") {
             mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f))
@@ -475,7 +475,7 @@ class TftWindow(
      * phone sleeps, so this is the only camera the rider with gloves can move on the bike screen,
      * and the phone adopts the framing on waking ([CameraMirror.onPhoneResume]).
      */
-    fun panBy(dRow: Int, dCol: Int) {
+    override fun panBy(dRow: Int, dCol: Int) {
         val map = mapRef ?: return
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
         val target = MapCentre.panTarget(cp.target.latitude, cp.target.longitude, cp.zoom, dRow, dCol)
@@ -502,7 +502,7 @@ class TftWindow(
      * camera with the phone asleep, and the phone adopts this framing when it wakes
      * ([CameraMirror.onPhoneResume]).
      */
-    fun northUp() {
+    override fun northUp() {
         val map = mapRef ?: return
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
         navStep("norte") {
@@ -519,7 +519,7 @@ class TftWindow(
     }
 
     /** `Ver ruta` on the panel map: the whole route framed. */
-    fun frameNow() {
+    override fun frameNow() {
         overlay?.frameNow()
     }
 
@@ -527,7 +527,7 @@ class TftWindow(
         if (created) navStep("onSaveInstanceState") { navigationView.onSaveInstanceState(out) }
     }
 
-    fun close() {
+    override fun close() {
         if (!created || closed) return
         closed = true
         if (resumed) navStep("onPause") { navigationView.onPause() }
@@ -553,6 +553,6 @@ class TftWindow(
     }
 
     /** Diagnostic for the log: what the display reports. */
-    fun describe(): String =
+    override fun describe(): String =
         "display ${display.displayId} · ${display.width}x${display.height}"
 }

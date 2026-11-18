@@ -1,11 +1,9 @@
 package es.penlopjo.kovenav.mirror
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
-import android.view.ViewGroup
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -20,41 +18,51 @@ import es.penlopjo.kovenav.core.KoveState
  * cannot write the frame it hands to the encoder. MudNav-like apps do not ask the phone screen for
  * the picture: **the app draws the frame itself and gives it to the encoder.**
  *
- * The app has everything needed to draw the frame: the map image (the Static Maps call, with the
- * cache), the route [Bitmap], the panel view tree, the ring and the tiles. [compose] puts them in one
- * 600x1024 [Bitmap], the same size as the bike screen, and the GL writer gives that bitmap to the
- * encoder. No display, no screen, no compositor: the phone can be in the pocket and asleep, and the
- * head unit shows what the app painted.
+ * The app has everything needed to draw the frame: the map image (the Static Maps call, cached), the
+ * panel view tree, the ring and the tiles. [compose] puts them in one 600x1024 [Bitmap], the same
+ * size as the bike screen, and the GL writer gives that bitmap to the encoder. No display, no screen,
+ * no compositor: the phone can be in the pocket and asleep, and the head unit shows what the app
+ * painted.
+ *
+ * **The map picture is painted offset, not centered.** The cache is quantized by zoom (~0,6 km at
+ * zoom 16), so the picture the app has is centered on a point up to half a screen from the camera.
+ * `TftMapSource.offsetPx` gives the Mercator pixel of the camera inside that picture, and the picture
+ * is drawn so the **camera** lands in the middle of the screen. A handlebar pan then slides the road
+ * under the rider, and the next picture replaces the one in hand when it arrives.
+ *
+ * The view tree is touched on **one** thread: the service composes on the main thread at ~10 Hz, and
+ * the panel renders the state changes on the main thread too. The map request runs on the fetcher
+ * thread in [TftMapSource] (the network on the main thread was measured as
+ * `NetworkOnMainThreadException` in the bench).
  *
  * The bench check is the bitmap, dumped to PNG and measured with `tools/png-probe.py`: the bands the
- * rider reads (map, tile column, bike-data strip, panel, top strip) must be the painted content,
- * measured the same way as the display capture, so the two surfaces cannot drift.
+ * rider reads (map, tile column, bike-data strip, panel, top strip) must be the painted content.
  */
-class TftFrameSource(context: Context, private val width: Int, private val height: Int) {
-
-    /** The panel view tree the frame source draws. It is not attached to a window in this mode: the
-     *  bitmap is its canvas. The tree is measured and laid out at the screen size, so the tiles,
-     *  chips and panels land where [TftPanelOverlay] puts them on the real panel. */
-    private val panel = TftPanelOverlay(context)
+class TftFrameSource(
+    /** The panel view tree of [TftPaintPanel]: the tree that carries the ring, so the frame the rider
+     *  sees and the ring that presses are the same object. */
+    private val panel: TftPanelOverlay,
+    private val mapSrc: TftMapSource,
+    private val width: Int,
+    private val height: Int,
+) {
 
     private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
 
-    /** The last map image the app drew. The map area is the only content the app cannot make from
-     *  its own data, so it is the Static Maps image, cached, drawn under the panel. */
-    private var map: Bitmap? = null
-    private val mapSrc = TftMapSource(context, width, height)
-
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
     fun compose(): Bitmap {
         // The map image follows the camera the TFT owns ([CameraMirror.panelCam]): the handlebar
-        // panes the panel, the panel publishes its camera, and the frame source draws the picture
-        // of that camera under the tiles. With no internet the image is the cached one, and with
-        // neither the frame paints the tiles, the ring and the panels on the base background.
+        // panes the panel, the panel publishes its camera, and the frame source asks the picture of
+        // that camera (the fetcher thread answers) and paints what has arrived.
         val cam = CameraMirror.panelCam.value
-        if (cam != null) setMapImage(mapSrc.image(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value))
+        if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
         canvas.drawColor(Color.rgb(20, 27, 34))
-        map?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        val pic = mapSrc.paintImage()
+        if (pic != null && cam != null) {
+            val (dx, dy) = mapSrc.offsetPx(cam.lat, cam.lng)
+            canvas.drawBitmap(pic, (width / 2 - dx - width / 2).toFloat(), (height / 2 - dy - height / 2).toFloat(), null)
+        }
         // The panel is drawn from `KoveState`, and in this mode there is no window to drive it: the
         // render call is the frame source's job, before the tree is drawn into the bitmap.
         panel.renderAll()
@@ -67,17 +75,10 @@ class TftFrameSource(context: Context, private val width: Int, private val heigh
         return bitmap
     }
 
-    /** The map image the app draws under the panel. `null` paints the base background, and the tiles,
-     *  the ring and the panels stay painted — so the head unit is never a black screen with the phone
-     *  asleep: the rider keeps the tiles, the ring and the map position the app knows. */
-    fun setMapImage(bmp: Bitmap?) {
-        map = bmp
-    }
-
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
-        "mapa ${map?.width}x${map?.height} · ${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · " +
-            "${width}x$height"
+        "mapa ${mapSrc.paintImage()?.width}x${mapSrc.paintImage()?.height} · ${mapSrc.statusLine()} · " +
+            "tejas ${panel.javaClass.simpleName} · ${width}x$height"
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */

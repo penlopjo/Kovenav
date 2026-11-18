@@ -9,6 +9,10 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import com.google.android.gms.location.LocationListener
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
@@ -52,6 +56,11 @@ class MirrorService : Service() {
         private const val MAX_IP_WAITS = 15
         private const val REBIND_DELAY_MS = 1200L
 
+        /** The paint beat: ~10 Hz. A handlebar auto-repeat is ~6 presses/s, so a frame every 100 ms
+         *  answers each press, and the wire stays at the size the field measured (the 30 fps of the
+         *  display path cost 120–240 KB/s; at 10 Hz the same road costs a third of that). */
+        private const val PAINT_INTERVAL_MS = 100L
+
         private const val CHANNEL_ID = "kovenav_mirror"
         private const val NOTIFICATION_ID = 1001
     }
@@ -61,6 +70,16 @@ class MirrorService : Service() {
     private var encoder: PresentationEncoder? = null
     private var ble: BleClient? = null
     private var wakeLock: CpuWakeLock? = null
+
+    /** The picture the app paints ([TftFrameSource]) and the map image it asks for. In this mode
+     *  there is **no** virtual display and no window: the app draws the frame, so the phone can be
+     *  in the pocket with the screen off (the display path was measured black, see [TftFrameSource]). */
+    private var frameSource: TftFrameSource? = null
+    private var mapSource: TftMapSource? = null
+
+    /** The GPS feed of the paint mode. With the phone asleep the activity's road-snapped listener is
+     *  paused, so the service feeds the panel's own follow camera ([CameraMirror.panelLocation]). */
+    private var gpsListener: LocationListener? = null
 
     /**
      * The scope the TFT panel collectors run in. It belongs to the **service**, not to
@@ -141,8 +160,12 @@ class MirrorService : Service() {
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
 
-        // The virtual display first: the panel window needs its Display object, and the
-        // encoder is what keeps the TFT stream alive.
+        // The encoder, fed by the app's **own** picture. No virtual display: the measured
+        // `screencap` of `KoveNavTft` was 100 % black pixels 12 s after `POWER` while the log kept
+        // saying `pantalla TFT ON (pinta)`, `lockCanvas` on the encoder input surface answered
+        // `null` (the compositor owns it), and `ImageReader` published no image when the app painted.
+        // The app draws the frame with its own hands ([TftFrameSource] + [GlFrameWriter]) and hands it
+        // to the encoder, so the head unit keeps painting with the phone asleep in the pocket.
         val enc = PresentationEncoder(
             context = this,
             width = TFT_WIDTH,
@@ -153,14 +176,26 @@ class MirrorService : Service() {
         )
         encoder = enc
         KoveRuntime.display = enc
-        enc.start()
-        KoveRuntime.tftDisplay = enc.display
-        KoveLog.add("svc", "Virtual display id=${enc.displayId} running=${enc.isRunning()}")
+        enc.startAppPaint()
+        KoveRuntime.tftDisplay = null
+        KoveState.tftDisplayId.value = -1
 
-        // The panel is the service's window: the rider goes back to the phone UI, the
-        // shell is destroyed, and the TFT keeps the map (the encoder streams the content
-        // the display renders, so a window taken down = black screen).
-        openPanel(enc)
+        // The panel is the view tree the frame source draws, and the camera the handlebar steps
+        // ([TftPaintPanel]): with no window, the ring lives inside the tree, so `●` presses the same
+        // tiles the rider sees, and `▲▼◀▶` move the camera the picture is painted around.
+        val p = TftPaintPanel(this, scope)
+        KoveRuntime.panel = p
+        CameraMirror.attachPanel(p)
+        val ms = TftMapSource(this, TFT_WIDTH, TFT_HEIGHT)
+        mapSource = ms
+        frameSource = TftFrameSource(p.panel, ms, TFT_WIDTH, TFT_HEIGHT)
+        KoveLog.add(
+            "svc",
+            "encoder alimentado por la app, sin display · ${enc.glStatus()} · panel ${p.describe()} · " +
+                "pintando a ${1000 / PAINT_INTERVAL_MS} fps",
+        )
+        handler.postDelayed(paintLoop, PAINT_INTERVAL_MS)
+        startGpsFeed()
 
         // The servers sit on the interface the TFT can reach. Right after joining the
         // hotspot DHCP hands no IP yet (the log showed `ip=0.0.0.0` and the ports
@@ -261,10 +296,61 @@ class MirrorService : Service() {
                         "de la moto quedará negra",
                 )
             }
-            if (KoveState.tftWindow.value == "sin ventana") {
-                KoveLog.add("svc", "no hay ventana del mapa en el display de la TFT")
-            }
+            // In the paint mode there is no window and no display by design: the line the rider
+            // reads is the picture the app composed, not the state of a display the phone owns.
+            KoveLog.add("svc", "pintado: ${frameSource?.statusLine().orEmpty()} · ${encoder?.glStatus().orEmpty()}")
         }, 12_000L)
+    }
+
+    /**
+     * The paint loop: ~10 Hz on the **main** thread. The view tree is touched on one thread (the panel
+     * renders its state changes there too), and the map request runs inside [TftMapSource]'s fetcher
+     * thread, so this loop never touches the network. The frame the app composed goes to the encoder
+     * surface, and the pump writes it to the TFT socket.
+     */
+    private val paintLoop = object : Runnable {
+        override fun run() {
+            val enc = encoder
+            val src = frameSource
+            if (enc == null || src == null) return
+            runCatching { enc.paintFrame(src.compose()) }
+                .onFailure { e ->
+                    KoveLog.add(
+                        "TFT",
+                        "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
+                    )
+                }
+            handler.postDelayed(this, PAINT_INTERVAL_MS)
+        }
+    }
+
+    /** The panel's GPS feed with the phone in the pocket: the activity's road-snapped listener is
+     *  paused with the activity, so the follow camera of the paint mode needs the service's own. */
+    private fun startGpsFeed() {
+        val l = LocationListener { loc -> CameraMirror.panelLocation(loc) }
+        gpsListener = l
+        runCatching {
+            val req = LocationRequest.create().apply {
+                setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                setInterval(1000L)
+                setFastestInterval(500L)
+            }
+            LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, l, handler.looper)
+            KoveLog.add("svc", "la TFT pide posición cada segundo (el seguidor de la pintura necesita el rider)")
+        }.onFailure { e ->
+            KoveLog.add(
+                "svc",
+                "la TFT no pudo pedir posición en segundo plano: ${e.javaClass.simpleName}: ${e.message} " +
+                    "(revisa el permiso de ubicación con la app en segundo plano)",
+            )
+        }
+    }
+
+    private fun stopGpsFeed() {
+        gpsListener?.let { l ->
+            runCatching { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(l) }
+        }
+        gpsListener = null
     }
 
     /**
@@ -286,9 +372,9 @@ class MirrorService : Service() {
                 KoveLog.add(
                     "svc",
                     "frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value / 1024}KB " +
-                        "vídeo=${KoveState.videoConnected.value} ventana=${KoveState.tftWindow.value} " +
-                        "${encoder?.displayStateLine().orEmpty()} " +
+                        "vídeo=${KoveState.videoConnected.value} " +
                         "${CameraMirror.ownerLine()} espejo=${KoveState.mirrorOn.value} " +
+                        "${encoder?.glStatus().orEmpty()} ${frameSource?.statusLine().orEmpty()} " +
                         (encoder?.lagLine() ?: "sin encoder"),
                 )
             }
@@ -442,6 +528,10 @@ class MirrorService : Service() {
         KoveRuntime.panel?.close()
         KoveRuntime.panel = null
         KoveRuntime.frameRoute = null
+        stopGpsFeed()
+        handler.removeCallbacks(paintLoop)
+        frameSource = null
+        mapSource = null
         ble?.disconnect()
         ble = null
         KoveRuntime.ble = null

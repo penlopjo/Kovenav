@@ -431,7 +431,7 @@ object KoveRuntime {
     var tftDisplay: android.view.Display? = null
 
     /** The live map panel, so the handlebar keys can act on the camera. */
-    var panel: es.penlopjo.kovenav.mirror.TftWindow? = null
+    var panel: es.penlopjo.kovenav.mirror.TftPanelControl? = null
 
     /** Redraw + frame the planned route on the panel (handlebar ESC). */
     var frameRoute: (() -> Unit)? = null

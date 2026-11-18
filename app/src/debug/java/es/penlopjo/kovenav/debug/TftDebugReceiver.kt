@@ -11,6 +11,8 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.TftFrameSource
+import es.penlopjo.kovenav.mirror.TftMapSource
+import es.penlopjo.kovenav.mirror.TftPanelOverlay
 
 /**
  * A bench-only door of the debug build: it starts the mirror service on the WiFi the phone is on,
@@ -71,7 +73,14 @@ class TftDebugReceiver : BroadcastReceiver() {
                 // screen with the phone asleep is a *display* problem, not a painting problem.
                 val w = 600
                 val h = 1024
-                val src = TftFrameSource(context.applicationContext, w, h)
+                // The bench builds the panel tree with the TFT density (320 dpi), as the service does,
+                // so the tiles, the letters and the ring are measured in the panel's density.
+                val ctx = context.applicationContext.createConfigurationContext(
+                    android.content.res.Configuration().apply { densityDpi = 320 },
+                )
+                val panel = TftPanelOverlay(ctx)
+                val ms = TftMapSource(context.applicationContext, w, h)
+                val src = TftFrameSource(panel, ms, w, h)
                 // A camera the panel owns, so the frame source asks for the map picture of a real
                 // position (Madrid, the zoom a city ride rides at).
                 CameraMirror.publishPanel(

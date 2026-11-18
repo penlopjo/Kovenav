@@ -9,6 +9,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /**
@@ -40,6 +41,62 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
     @Volatile private var lastKey = ""
     @Volatile private var lastFail = ""
     @Volatile private var netMs = 0L
+
+    /** The centre the last picture was asked for, and its zoom: the frame source paints the picture
+     *  offset by the difference to the live camera, so a pan does not jump the picture by half a
+     *  screen (the cache step at zoom 16 is ~0,6 km, half the screen the rider sees). */
+    @Volatile var picLat = 0.0
+        private set
+    @Volatile var picLng = 0.0
+        private set
+    @Volatile var picZoom = 0
+        private set
+
+    /** The request the fetcher thread must answer. Coalesced: a pan at 10 Hz sets it 10 times a
+     *  second, and the fetcher takes the newest, so one pan asks one image. */
+    @Volatile private var pending: DoubleArray? = null
+    private var fetcher: Thread? = null
+
+    /** Ask for the picture of a camera, **without** touching the network here: the frame source
+     *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench.
+     *  The fetcher thread answers, and the composition paints what arrived. */
+    fun request(lat: Double, lng: Double, zoom: Double, mapType: Int) {
+        pending = doubleArrayOf(lat, lng, zoom, mapType.toDouble())
+        if (fetcher?.isAlive != true) {
+            fetcher = Thread { fetchLoop() }.apply { isDaemon = true; start() }
+        }
+    }
+
+    /** The picture the composition can paint right now (memory only: no disk, no network, safe on
+     *  the main thread). `null` when nothing has arrived — the frame source then paints the panel on
+     *  the base background, so the head unit is never a black screen with the phone asleep. */
+    fun paintImage(): Bitmap? = mem[lastKey]
+
+    private fun fetchLoop() {
+        while (true) {
+            val p = pending ?: run { Thread.sleep(200); continue }
+            pending = null
+            val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt()
+            val key = keyOf(lat, lng, zoom, type)
+            if (key == lastKey) continue
+            val f = File(cacheDir, "$key.png")
+            var b: Bitmap? = if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+            if (b == null) {
+                val t0 = SystemClock.elapsedRealtime()
+                b = fetch(lat, lng, zoom, type)
+                netMs = SystemClock.elapsedRealtime() - t0
+                if (b != null) runCatching {
+                    java.io.FileOutputStream(f.absolutePath).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+            if (b != null) {
+                mem[key] = b
+                lastKey = key
+                picLat = lat; picLng = lng; picZoom = zoom.toInt()
+                if (mem.size > 24) mem.keys.take(mem.size - 24).toList().forEach { mem.remove(it) }
+            }
+        }
+    }
 
     /** The picture for one camera, from the cache, from the disk, or from the network. `null` when
      *  nothing is available: the frame source paints the tiles, the panels and the ring on the base
@@ -81,7 +138,8 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
         else -> "roadmap"
     }
 
-    /** The Static Maps call. `size=300x512` + `scale=2` is the 600x1024 of the bike screen. */
+    /** The Static Maps call. `size=300x512` + `scale=2` is the 600x1024 of the bike screen. Runs on
+     *  the fetcher thread only. */
     private fun fetch(lat: Double, lng: Double, zoom: Double, mapType: Int): Bitmap? {
         val url = "https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}" +
             "&zoom=${zoom.toInt().coerceIn(3, 21)}&size=${width / 2}x${height / 2}&scale=2" +
@@ -109,6 +167,19 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
                 else "la imagen del mapa no se pudo pedir: ${e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")}",
             )
         }.getOrNull()
+    }
+
+    /** The picture's centre, in **pixels of the panel**, for a camera at `lat,lng` and zoom `z`:
+     *  Mercator's derivative is `px per degree of latitude = 512·2^z·sec(lat)/180` and `px per degree
+     *  of longitude = 512·2^z/360` (`scale=2` doubles the 256 px tile). The composition paints the
+     *  cached picture at this offset from the centre, so the road under the rider stays under the rider
+     *  while the pan asks the next picture. */
+    fun offsetPx(lat: Double, lng: Double): Pair<Int, Int> {
+        val z = picZoom
+        if (z == 0) return 0 to 0
+        val ppdLat = 512.0 * (1 shl z) / (180.0 * cos(Math.toRadians(lat)))
+        val ppdLng = 512.0 * (1 shl z) / 360.0
+        return (-(lat - picLat) * ppdLat).toInt() to ((lng - picLng) * cos(Math.toRadians(lat)) * ppdLng).toInt()
     }
 
     /** The line the field log reads: what the map image costs. */

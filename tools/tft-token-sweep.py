@@ -81,7 +81,16 @@ for path in FILES:
         old = f.read()
     new = sweep(old)
     lines = new.split("\n")
-    idx = max(i for i, l in enumerate(lines) if l.startswith("import "))
+    idxs = [i for i, l in enumerate(lines) if l.startswith("import ")]
+    # A file with no imports (a pure interface, a data holder) has nothing to insert: the sweep is
+    # about tokens the table gives, and a file that uses none of them cannot drift.
+    if not idxs:
+        if new != old:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
+            print("swept", path.split("\\")[-1])
+        continue
+    idx = max(idxs)
     for tok in sorted(TOKEN_IMPORTS, key=lambda t: TOKEN_IMPORTS[t]):
         imp = TOKEN_IMPORTS[tok]
         if re.search(rf"\b{tok}\.", new) and f"import {imp}" not in new:

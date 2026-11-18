@@ -96,6 +96,18 @@ La **imagen del mapa** es lo que el área del mapa no puede sacar de los datos d
 
 Prueba en la moto (obligatoria, el cuadro pintado no se ve en el banco sin la moto): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar las tejas, el anillo, los paneles y el mapa que la app compuso, y `▲▼◀▶` deben moverlo. El log: `encoder alimentado por la app, sin display` en el arranque, y `frames GL` subiendo con `mWakefulness=Dozing`.
 
+2026-11-18 · [hardware] P0 montaje: la bomba de frames vive en `MirrorService`, y el panel es un árbol de vistas sin ventana (`TftPaintPanel` + la bomba a 10 Hz)
+
+La fuente pintada ya estaba, pero el servicio seguía pidiéndole el cuadro a la display. Ahora `startMirror` crea el encoder con `startAppPaint()`, crea `TftPaintPanel` (el árbol de `TftPanelOverlay` + `RemoteUiScreen(OWNER_TFT)` + la cámara), y lanza la bomba: `paintLoop` compone y pinta cada 100 ms (10 fps) en el **hilo principal**, porque el árbol de vistas se toca en un solo hilo (los renders del panel publican en el principal) y la red de la imagen vive en el hilo de `TftMapSource`. Se eligió 10 fps, no 30: el field log midió 120–240 KB/s a 30 fps, y el auto-repeat del manillar es ~6 pulsos/s, así que un cuadro cada 100 ms contesta cada pulso a un tercio del coste.
+
+La cámara sin NavView es `TftPaintPanel`: `applyMirror` adopta la del móvil, `followTo` pinta el seguimiento heading-up, `zoomIn/Out`, `panBy` (`MapCentre.panTarget`), `centerOnUser`, `northUp` y `frameNow` (los bounds de `MapCentre.frameOf` y el zoom `log2(360/span)` que los mete en la pantalla, porque el `overview()` de la SDK necesita navigator y actividad vivos). Todo se publica por `CameraMirror.publishPanel`, así que la regla de quién manda la cámara sigue escrita una sola vez. `TftPanelControl` es la interfaz compartida por la ventana y el pintado, y `KoveRuntime.panel` es de ese tipo, así que `HandlebarKeyManager`, `TftUiOps` y `MapPreviewActivity` no cambiaron: `▲▼◀▶●` mueven la cámara en los dos modos.
+
+La imagen en caché se partió en dos: `request()` (el hilo de `TftMapSource`, la red) y `paintImage()` (el compositor, memoria sola). La imagen se pinta **desplazada**, no centrada: la caché está cuantizada (~0,6 km a zoom 16, media pantalla), así que `offsetPx` da el píxel Mercator de la cámara dentro de la imagen y la imagen se dibuja para que **la cámara** caiga en el centro; el paneo desliza la carretera bajo el rider mientras llega la siguiente imagen.
+
+El GPS del modo pintado lo pide el servicio (`startGpsFeed`, 1 s, `Priority.PRIORITY_HIGH_ACCURACY`) porque el listener de la actividad está pausado con la actividad en el bolsillo; por eso el manifest añade `ACCESS_BACKGROUND_LOCATION` (API 29+: un feed de posición en segundo plano necesita el permiso, y el servicio ya es `foregroundServiceType=location`).
+
+Medidas pendientes (el teléfono no estaba conectado esta sesión): en el banco, con `mWakefulness=Dozing`, `frames` debe subir y `pintado:` debe decir la imagen cacheada; en la moto, la pantalla con las tejas y el mapa, y `▲▼◀▶` moviéndolo. Ninguna de las dos sustituye la Kove real.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
