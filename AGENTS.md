@@ -44,7 +44,10 @@ Package: `es.penlopjo.kovenav`
   report copy), `tools/sweeps.ps1` (ring-keys, plus the two token sweeps with `-Apply`, which
   **edit** code), `tools/capture.ps1` (phone log, screenshot, uiautomator dump, the TFT PNGs the
   app writes), `tools/bench.ps1` (the frame numbers of a ride; `-From <log>` re-reads a saved
-  capture, `stats.txt` is written next to it).
+  capture, `stats.txt` is written next to it), `tools/fps.ps1` (the frames per second the rider
+  sees, from the `frames=` counter of the `svc:` heartbeat; `fps.txt` is written next to the log).
+  `p50` in both scripts is the **median**, not the mean: a long tail disguised as an average is the
+  classic way to lose a frame budget.
 - The canonical rules (read-only evidence, the field lines go in the commit message, the
   retention, the reference benchmark numbers) are in **`docs/testing.md`**.
 - The new scripts print ASCII only: Windows PowerShell 5.1 reads a `.ps1` in the system ANSI

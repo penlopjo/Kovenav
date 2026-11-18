@@ -41,6 +41,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/capture.ps1` | saca del teléfono log, captura, volcado de vista y lo que el app escribió | `tmp/field/<fecha>-<slug>/` |
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
+| `tools/fps.ps1 -Log <log>` | los **frames por segundo** del contador `frames=` del latido `svc:` (el fps que ve el rider) | `fps.txt` junto al log |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
@@ -163,14 +164,39 @@ powershell -File tools/bench.ps1 -From tmp/bench/2026-11-18-tft-frames/bench.log
   no compara: el número contra el que se compara es el del paseo completo.
 
 **Referencia de la primera corrida** (`tmp/bench/2026-11-18-tft-frames/`, panel en capa
-cacheada + teselas, 49 lecturas, teléfono Xiaomi + TFT 600x1024):
+cacheada + teselas, 49 lecturas, teléfono Xiaomi + TFT 600x1024). `p50` es **mediana**, no media: la
+función `Stat` de `bench.ps1` y `fps.ps1` da la mediana, porque con media una cola larga se disfraza
+en el promedio:
 
 | medida | min | p50 | p90 | max |
 | --- | --- | --- | --- | --- |
-| frame ms | 2 | 6.7 | 13 | 23 |
-| panel ms | 2 | 11.3 | 21 | 21 |
-| teselas en memoria | 0 | 4.6 | 6 | 6 |
-| escritura TCP ms | 0 | 0.4 | 0 | 246 |
+| frame ms | 2 | 6 | 13 | 23 |
+| panel ms | 2 | 8 | 21 | 21 |
+| teselas pintadas | 0 | 3 | 7 | 22 |
+| teselas en memoria | 0 | 6 | 6 | 6 |
+| escritura TCP ms | 0 | 0 | 0 | 246 |
+| peor escritura | 0 | 1 | 2 | 14518 |
+
+**Los frames por segundo que da la TFT** (`tools/fps.ps1` sobre el log de 6 h de
+`tmp/field/2026-11-18-kove-check`, 2955 tramos de 5 s):
+
+| medida | min | p50 | p90 | max |
+| --- | --- | --- | --- | --- |
+| **fps** | 0 | **7.8** | 10.6 | 11.6 |
+| frame ms (pintar) | 2 | 10 | 19 | 91 |
+| publicacion ms | 0 | 318 | 482 | 2133 |
+| payload B | 2252 | 3185 | 48683 | 102922 |
+
+El panel se pinta en 10 ms (100 fps de capacidad del teléfono), y el fps que ve el rider es 7.8. El
+cuello no es la pintura: es la publicación. Con 3185 B en 318 ms el enlace va a ~10 KB/s; con el p90
+(48 KB en 482 ms) va a ~100 KB/s, y a 8 fps una frame completa de 600x1024 (100 KB) pediría 800 KB/s:
+**el fps es una pregunta de payload, no de velocidad de pintura**. Los 329 tramos con 0 fps son el
+momento en que no hay nada que publicar, y el contador no crece. El techo de una publicación en serie
+es 1000 / 318 ms = **3.1 fps**; los 7.8 medidos salen de que las publicaciones van encadenadas (una
+escritura en vuelo mientras se pinta la siguiente).
+
+La banda que se defiende en la calle: **p50 ≥ 7 fps y p90 ≥ 10 fps** con `frame ms p90 < 13`. Si el
+p50 de publicación sube de 400 ms, el fps cae de 5 y el rider ve el panel con retardo.
 
 El `peor` de la escritura TCP llegó a 14518 ms en la sesión: un corte de la WiFi de la moto,
 no un frame. Un benchmark se lee con la línea de campo al lado (el log dice
@@ -186,10 +212,10 @@ python tools/png-probe.py tmp/field/2026-11-18-tft-frames/screens/tft_paint.png
 node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_screen.png
 ```
 
-- `capture.ps1` saca el log del app
-  (`/storage/emulated/0/Android/data/es.penlopjo.kovenav/files/logs/kovenav.log`) y los PNG que
-  el app escribe en su directorio externo con `run-as` (el app es debuggable, y esa es la puerta
-  que funciona en Android 11+ sin root). La redirección la hace `cmd`, no PowerShell: PowerShell
+- `capture.ps1` saca el log del app y los PNG que el app escribe en su caja
+  `Android/data/es.penlopjo.kovenav/files` con `adb pull`, y la captura de la pantalla con
+  `exec-out screencap`. `run-as` es el respaldo para un build de debug: con el build instalado
+  (release) responde `Permission denied`. La redirección la hace `cmd`, no PowerShell: PowerShell
   decodea el stdout del programa externo y eso mata un PNG.
 - `tools/png-probe.py` (media de color de cada banda del panel) y `tools/preview/analyze.mjs`
   (mapa de luminosidad, bandas, tinta azul/roja) leen un PNG **sin mirarlo**: el asistente no ve
@@ -212,9 +238,11 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
    eso es lo que cierra una tarea `[hardware]`.
 4. **Rellena `notes.txt`**: hardware (Kove encendida, batería, versión del build), orden de la prueba
    y resultado. Lo capturado no se edita.
-5. `bench.ps1 -From tmp/bench/<sesión>/bench.log` reproduce los números sin teléfono. Se comparan con
-   la referencia (`frame p50 6.7 | p90 13`), y la línea de campo que lo dice se cita en
-   `TODO-mando-ui.md`.
+5. `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log` da los fps del paseo y escribe
+   `fps.txt` junto al log. Es el número que el rider siente (p50 ≥ 7, p90 ≥ 10).
+6. `bench.ps1 -From tmp/bench/<sesión>/bench.log` reproduce los números sin teléfono. Se comparan con
+   la referencia (`frame p50 6 | p90 13`, `fps p50 7.8 | p90 10.6`), y la línea de campo que lo dice
+   se cita en `TODO-mando-ui.md`.
 
 ## Retención
 

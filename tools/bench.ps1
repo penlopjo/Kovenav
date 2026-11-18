@@ -49,8 +49,11 @@ function Resolve-Adb($root) {
 function Stat($nums) {
     if (-not $nums) { return 'sin datos' }
     $s = $nums | Sort-Object
-    $p = [int][math]::Ceiling(($s.Count - 1) * 0.9)
-    "min $($s[0]) | p50 $([math]::Round(($s | Measure-Object -Average).Average,1)) | p90 $($s[$p]) | max $($s[-1])"
+    # p50 es la mediana, no la media: con 3 lecturas la media es la lectura del medio, con 200
+    # lecturas la media es el promedio, y llamar p50 a la media disfraza una cola larga de 13 ms
+    $m = [int][math]::Ceiling(0.5 * ($s.Count - 1))
+    $p = [int][math]::Ceiling(0.9 * ($s.Count - 1))
+    "min $($s[0]) | p50 $($s[$m]) | p90 $($s[$p]) | max $($s[-1])"
 }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd'
