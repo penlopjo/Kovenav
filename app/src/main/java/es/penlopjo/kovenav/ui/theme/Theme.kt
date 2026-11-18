@@ -67,6 +67,17 @@ private fun koveScheme(night: Boolean) = kovePal(night).let { pal ->
         outline = pal.outline,
         outlineVariant = pal.outline,
         surfaceTint = pal.accent,
+        // The Material 1.2 container set is not named by the app, and the base of the day mode is
+        // the light scheme, so a `Switch`/`TextField` of Ajustes would land as a light gray chip
+        // inside the dark card. The containers are the card and the page: CartoDroid is flat, so
+        // there is no tonal ladder, and the containers do not drift from the painted cards.
+        surfaceContainer = pal.fill,
+        surfaceContainerLow = pal.screen,
+        surfaceContainerLowest = pal.screen,
+        surfaceContainerHigh = pal.fill,
+        surfaceContainerHighest = pal.fill,
+        surfaceDim = pal.screen,
+        surfaceBright = pal.fill,
         inverseSurface = pal.screen,
         inverseOnSurface = pal.ink,
         inversePrimary = pal.accent,
