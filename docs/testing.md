@@ -45,6 +45,33 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
 
+## El teléfono (medido con el Xiaomi conectado)
+
+`local.properties` da el SDK con el escape de Java properties (`sdk.dir=C\:\\Users\...`), así que
+`capture.ps1` y `bench.ps1` lo desescapan antes de llamar a `adb`.
+
+```
+$ adb devices -l
+pbf6aeyp5p4dxss4  device  model:24117RN76E      # Android 16, Xiaomi
+$ adb get-state
+device
+```
+
+`get-state` es una orden de `adb`, **no** de `adb shell` (esta última responde
+`inaccessible or not found`). El estado se pregunta antes de capturar: un teléfono offline no da
+error en `exec-out`, da un fichero de 0 bytes. El USB de este teléfono se cae al bloquear la
+pantalla: `adb devices` quedó vacío a media extracción, así que la pantalla va encendida y
+desbloqueada durante la captura.
+
+Los ficheros del app salen de su caja `Android/data/es.penlopjo.kovenav/files` con `adb pull` (log
+1.7 MB, `tft_frame.png` 1.5 MB, `tft_service.png` 128 KB, `tft_paint_debug.png` 140 KB, teselas
+`mapcache/11_*_roadmap.png` de 100-143 KB). `run-as` responde `Permission denied`: el build
+instalado no es debuggable, así que la caja es la puerta directa, y `run-as` queda como respaldo
+para un build de debug.
+
+Desde PowerShell `/storage/...` llega intacto. Desde un shell MSYS (git-bash) `/storage` se
+convierte en `C:/Program Files/Git/storage`, y hay que escribir `//storage/...`.
+
 ## Pruebas JVM
 
 `.\gradlew.bat test` son 15 clases y 117 tests (2026-11-18, todos verdes). El informe vive en
@@ -122,6 +149,11 @@ powershell -File tools/bench.ps1 -From tmp/bench/2026-11-18-tft-frames/bench.log
   · capa 2)`, y un `.* panel` voraz nunca casa (el espacio antes de `panel` es un paréntesis).
 - El teléfono offline bloque `exec-out` en `- waiting for device -` y escribe un fichero vacío
   que parece una captura: `get-state` se pregunta antes de capturar.
+- La cadena quedó **medida con el teléfono conectado** (`tmp/bench/2026-11-18-kove-bench`, `-Clear
+  -Grow -Seconds 15`): `frame min 11 | p50 12.3 | p90 15 | max 15`, `panel p50 4`, `teselas pintadas
+  p50 8.7`, `TCP p50 0 (peor 1)`, y `-From` reproduce los mismos números. Con 3 lecturas el p90 es la
+  lectura más alta, así que la corrida corta **prueba la cadena** (limpiar, volcar, sanear, contar) y
+  no compara: el número contra el que se compara es el del paseo completo.
 
 **Referencia de la primera corrida** (`tmp/bench/2026-11-18-tft-frames/`, panel en capa
 cacheada + teselas, 49 lecturas, teléfono Xiaomi + TFT 600x1024):
@@ -176,6 +208,9 @@ pueden borrar sin perder la evidencia.
 | `tmp/sim/2026-11-16-directions-travel-modes` | qué modos responde la Directions API en España (no hay ruta de moto en la UE) |
 | `tmp/field/2026-11-17-phone-ui-dumps` | la columna de búsqueda del mapa del teléfono (el suelo de 150 dp de las palabras) |
 | `tmp/field/2026-11-18-tft-frames` + `tmp/bench/2026-11-18-tft-frames` | el frame de la TFT con caché de teselas y panel en capa cacheada |
+| `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app |
+| `tmp/field/2026-11-18-kove-tiles` | teselas `11_*_roadmap.png` sacadas de `mapcache` con `-RemoteDir` |
+| `tmp/bench/2026-11-18-kove-bench` | la cadena de `bench.ps1` medida en el teléfono: `frame p50 12.3 \| p90 15` |
 
 ## Checklist de cierre de una tarea (`TODO-mando-ui.md`)
 

@@ -1,117 +1,138 @@
+<#
+Captura lo que hay en el teléfono: log, captura, volcado de la vista y lo que el app escribió
+En tmp\device, y de ahí a la sesión con -Slug (o tmp\device a secas, sin slug)
+
+-capture.ps1 -Slug 2026-11-18-kove-check -All
+-capture.ps1 -Slug kove-check -All
+-capture.ps1 -Slug kove-check -Log
+-capture.ps1 -Slug kove-check -Screen -Dump
+-capture.ps1 -Slug kove-check -Pulls -Note 'la TFT pintada y el log del paseo'
+
+Lo que se saca:
+  logs/kovenav.log  el registro del app: la caja de herramientas Android/data es accesible
+                     para el adb shell; si un build la bloquea, run-as es la puerta de atrás
+  screens/phone.png la captura de la pantalla (adb screencap)
+  dumps/ui.xml      el volcado de la vista (uiautomator dump)
+  pulls/tft_*.png   lo que el app escribe en su caja de Android/data (la TFT pintada)
+  pulls/<nombre>    lo que se liste con -RemotePath y -RemoteGlob (las teselas en mapcache)
+
+La puerta: get-state antes de capturar. Un teléfono offline bloquea exec-out
+(sale un fichero de 0 bytes, no un error), y la captura de la pantalla sin
+permiso se traga el texto del error como si fuera la captura.
+El volcado de la vista necesita que la pantalla esté encendida y desbloqueada.
+
+No toca la moto, la TFT ni el BLE. Con -Note se escribe el notes.txt de la sesión.
+#>
 param(
-    [string]$Slug = 'sesion',
-    [string]$Serial = '',
-    [switch]$Log,      # app log (kovenav.log) + the logcat ring buffer
-    [switch]$Screen,   # screenshot of the phone
-    [switch]$Dump,     # uiautomator view tree (the panel and the phone ring)
-    [switch]$Pulls,    # what the app wrote in its external files dir (the TFT PNG dumps)
+    [string]$Slug = '',
+    [string]$Note = '',
+    [switch]$Log,
+    [switch]$Screen,
+    [switch]$Dump,
+    [switch]$Pulls,
     [switch]$All,
-    [string]$Note = ''
+    [string]$RemotePath = '/storage/emulated/0/Android/data/es.penlopjo.kovenav/files',
+    [string[]]$RemoteGlob = @('tft_service.png', 'tft_frame.png', 'tft_paint_debug.png'),
+    [string]$RemoteDir = ''
 )
 
-# One session, one folder, pulled in one command: `tmp/field/<date>-<slug>/`.
-#
-# The field sessions produced the evidence of the fixes (the tile band, the frame ms, the ring
-# key of the route row), and the files landed loose in the repo root. The app writes its own log
-# and the TFT frame dumps in its external files dir, so the pull is `run-as` (the app is
-# debuggable, so run-as reads that dir on Android 11+ without root).
-#
-#   powershell -File tools/capture.ps1 -Slug tft-frames -All -Note 'el frame de la TFT con tejas'
-#   powershell -File tools/capture.ps1 -Slug ring -Dump -Screen
-#   powershell -File tools/capture.ps1 -Slug log-bench -Log -Serial pbf6aeyp5p4dxss4
-#
-# The binary pulls are redirected by `cmd`, not by PowerShell: PowerShell decodes the stdout of
-# the external program and that kills a PNG.
-#
-# The rules of the tree, the naming and the retention are in `docs/testing.md`.
-
-$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$pkg = 'es.penlopjo.kovenav'
-$appDir = "/storage/emulated/0/Android/data/$pkg/files"
+$sdk = (Get-Content (Join-Path $root 'local.properties') | Where-Object { $_ -match '^sdk\.dir=' } | Select-Object -First 1) -replace '^sdk\.dir=', ''
+# Java properties escapa el dos puntos y las barras: C\:\\Users\\... → C:\Users\
+$sdk = ($sdk -replace '\\:', ':' -replace '\\\\', '\').TrimEnd('\\')
+$adb = Join-Path $sdk 'platform-tools\adb.exe'
 
-function Resolve-Adb($root) {
-    $lp = Join-Path $root 'local.properties'
-    if (Test-Path $lp) {
-        $line = (Select-String -Path $lp -Pattern '^sdk\.dir=' -ErrorAction SilentlyContinue).Line
-        if ($line) {
-            $sdk = ($line -replace '^sdk\.dir=', '') -replace '\\:', ':' -replace '\\\\', '\'
-            $p = Join-Path $sdk 'platform-tools\adb.exe'
-            if (Test-Path $p) { return $p }
-        }
-    }
-    return 'adb'
+function Adb-Shell($cmd) { & $adb shell $cmd 2>&1 }
+
+if (-not (Get-Command $adb -ErrorAction SilentlyContinue)) {
+    Write-Host "no encuentro adb: revisa local.properties (sdk.dir)"
+    exit 2
 }
-
-$adb = Resolve-Adb $root
-$target = if ($Serial) { "$adb -s $Serial" } else { $adb }
-
-# A device that is **offline** makes `exec-out` block in "- waiting for device -" and the pull
-# writes an empty file that reads as a capture, so the state is asked before capturing. The exit
-# code is the answer: `adb get-state` is 0 only when the device is ready (an error record from
-# stderr under $ErrorActionPreference=Stop is why the text is not read).
-& cmd /c "$target get-state > NUL 2>&1"
-if ($LASTEXITCODE -ne 0) {
-    "el telefono no esta listo (get-state no dio 0). Comprueba: $adb devices"
+$state = ((cmd /c "$adb get-state 2>NUL") | Out-String) -replace '\r|\n', ''
+if ($state -ne 'device') {
+    Write-Host "el teléfono no está listo (get-state: $state) · conecta y autoriza la depuración USB"
     exit 1
 }
 
+$pkg = 'es.penlopjo.kovenav'
 $stamp = Get-Date -Format 'yyyy-MM-dd'
-$slug = ($Slug -replace '[^a-zA-Z0-9-]', '-')
-$dir = Join-Path $root "tmp\field\$stamp-$slug"
-foreach ($s in @('logs', 'screens', 'dumps', 'pulls')) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $dir $s) | Out-Null
+
+if ($All) { $Log = $true; $Screen = $true; $Dump = $true; $Pulls = $true }
+if (-not ($Log -or $Screen -or $Dump -or $Pulls)) {
+    Write-Host 'nada que capturar: usa -Log -Screen -Dump -Pulls o -All'
+    exit 2
 }
 
-$captured = @()
-
-function Pull-Cmd($line, $out) {
-    cmd /c "$line > `"$out`""
-    if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { $captured += $out }
-}
-
-if ($Log -or $All) {
-    Pull-Cmd "$target exec-out run-as $pkg cat $appDir/logs/kovenav.log" (Join-Path $dir 'logs\kovenav.log')
-    Pull-Cmd "$target logcat -d -v time" (Join-Path $dir 'logs\logcat.txt')
-}
-
-if ($Screen -or $All) {
-    Pull-Cmd "$target exec-out screencap -p" (Join-Path $dir 'screens\phone.png')
-}
-
-if ($Dump -or $All) {
-    & cmd /c "$target shell uiautomator dump /sdcard/window_dump.xml" | Out-Null
-    & cmd /c "$target pull /sdcard/window_dump.xml `"$dir\dumps\ui.xml`"" | Out-Null
-    & cmd /c "$target shell rm /sdcard/window_dump.xml" | Out-Null
-    if ((Test-Path "$dir\dumps\ui.xml") -and ((Get-Item "$dir\dumps\ui.xml").Length -gt 0)) { $captured += "$dir\dumps\ui.xml" }
-}
-
-if ($Pulls -or $All) {
-    $listing = & cmd /c "$target shell find $appDir -type f" 2>$null
-    foreach ($line in ($listing -split "`r?`n")) {
-        $f = $line.Trim()
-        if ($f -notmatch '^/.*\.(png|log|txt|gpx|kml|json)$') { continue }
-        $name = Split-Path $f -Leaf
-        Pull-Cmd "$target exec-out run-as $pkg cat $f" (Join-Path $dir "pulls\$name")
+# tmp\device es la bandeja: el volcado cae ahí, y con -Slug se guarda en la sesión
+$inbox = Join-Path $root 'tmp\device'
+if (-not (Test-Path $inbox)) { New-Item -ItemType Directory -Force -Path $inbox | Out-Null }
+$dir = $inbox
+if ($Slug) {
+    $dir = Join-Path $root ("tmp\field\{0}-{1}" -f $stamp, ($Slug -replace '^\d{4}-\d{2}-\d{2}-', ''))
+    foreach ($sub in 'logs', 'screens', 'dumps', 'pulls') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $dir $sub) | Out-Null
     }
 }
 
-$model = (& cmd /c "$target shell getprop ro.product.model" 2>$null | Select-Object -First 1).Trim()
-$rel = (& cmd /c "$target shell getprop ro.build.version.release" 2>$null | Select-Object -First 1).Trim()
+# la caja Android/data se lee con adb pull; run-as solo sirve si el build es debuggable
+function Pull-AppFile($devicePath, $out) {
+    cmd /c "$adb pull $devicePath `"$out`"" 2>&1 | Out-Null
+    if ((Test-Path $out) -and (Get-Item $out).Length -eq 0) { Remove-Item $out -Force }
+    if (-not (Test-Path $out)) {
+        cmd /c "$adb shell run-as $pkg cat $devicePath > `"$out`"" 2>&1 | Out-Null
+        if (Test-Path $out) {
+            $first = Get-Content $out -TotalCount 1
+            if ($first -match 'run-as|Permission denied|No such file') { Remove-Item $out -Force }
+        }
+    }
+    Test-Path $out
+}
 
-$note = @(
-    "sesion: $stamp-$slug",
-    "fecha:  $((Get-Date -Format 'yyyy-MM-dd HH:mm'))",
-    "telefono: $model | Android $rel | build debug",
-    "hardware: (rellena: Kove TFT 600x1024, manillar QXS-001, llave del manillar)",
-    "que se midio: " + $(if ($Note) { $Note } else { '(rellena)' }),
-    'orden de la prueba: (rellena)',
-    'resultado: (rellena)',
-    "capturados: $($captured.Count) ficheros",
-    'no se edita lo capturado: es la evidencia. El analisis escribe aqui mismo, en notes.txt'
-)
-[IO.File]::WriteAllLines((Join-Path $dir 'notes.txt'), $note)
+$ficheros = @()
+if ($Log) {
+    $out = Join-Path $dir 'logs\kovenav.log'
+    if (Pull-AppFile "$RemotePath/logs/kovenav.log" $out) { $ficheros += "logs/kovenav.log  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB" }
+    else { Write-Host 'aviso: no hay log en la caja de Android/data (¿el app sin correr, o la caja bloqueada?)' }
+}
+if ($Screen) {
+    $out = Join-Path $dir 'screens\phone.png'
+    cmd /c "$adb exec-out screencap -p > `"$out`"" 2>&1 | Out-Null
+    $len = if (Test-Path $out) { (Get-Item $out).Length } else { 0 }
+    if ($len -gt 1000) { $ficheros += "screens/phone.png  $([math]::Round($len/1KB,1)) KB" }
+    else { Write-Host 'aviso: la captura salió vacía' }
+}
+if ($Dump) {
+    Adb-Shell "uiautomator dump /sdcard/window_dump.xml" | Out-Null
+    cmd /c "$adb pull /sdcard/window_dump.xml `"$dir\dumps\ui.xml`"" 2>&1 | Out-Null
+    if ((Test-Path "$dir\dumps\ui.xml") -and (Get-Item "$dir\dumps\ui.xml").Length -gt 0) {
+        $ficheros += "dumps/ui.xml  $([math]::Round((Get-Item "$dir\dumps\ui.xml").Length / 1KB, 1)) KB"
+    }
+    Adb-Shell "rm /sdcard/window_dump.xml" | Out-Null
+}
+if ($Pulls) {
+    foreach ($f in $RemoteGlob) {
+        if ($RemoteDir) { continue }
+        $out = Join-Path $dir ("pulls\{0}" -f $f)
+        if (Pull-AppFile "$RemotePath/$f" $out) { $ficheros += "pulls/$f  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB" }
+    }
+    if ($RemoteDir) {
+        $names = (Adb-Shell "ls -1 $RemoteDir" | Where-Object { $_ -and $_ -notmatch 'No such file|denied' })
+        foreach ($n in $names) {
+            $n = $n -replace '\r|\n', ''
+            $pat = '^' + ($RemoteGlob[0] -replace '\*', '.*') + '$'
+            if (-not ($n -match $pat)) { continue }
+            $out = Join-Path $dir ("pulls\{0}" -f $n)
+            if (Pull-AppFile "$RemoteDir/$n" $out) { $ficheros += "pulls/$n  $([math]::Round((Get-Item $out).Length / 1KB, 1)) KB" }
+        }
+        if (-not $names) { Write-Host "aviso: no hay ficheros en $RemoteDir" }
+    }
+}
 
-"sesion: tmp\field\$stamp-$slug"
-foreach ($c in $captured) { "  " + (Split-Path $c -Leaf) + "  $([math]::Round((Get-Item $c).Length / 1KB, 1)) KB" }
-if ($captured.Count -eq 0) { '  nada capturado: el telefono esta offline o la ruta no existe (run-as pide un app debuggable)' }
+if (-not $ficheros) { Write-Host 'el teléfono devolvió nada · revisa estado y permisos'; exit 1 }
+if ($Slug -and $Note -and -not (Test-Path (Join-Path $dir 'notes.txt'))) {
+    $lines = @("sesion $stamp-$Slug", '', $Note, '', 'ficheros:') + $ficheros
+    [IO.File]::WriteAllLines((Join-Path $dir 'notes.txt'), $lines)
+}
+Write-Host "sesion: $($dir.Substring($root.Length + 1))"
+$ficheros | ForEach-Object { Write-Host "  $_" }
+exit 0
