@@ -24,11 +24,10 @@ import es.penlopjo.kovenav.core.KoveState
  * no compositor: the phone can be in the pocket and asleep, and the head unit shows what the app
  * painted.
  *
- * **The map picture is painted offset, not centered.** The cache is quantized by zoom (~0,6 km at
- * zoom 16), so the picture the app has is centered on a point up to half a screen from the camera.
- * `TftMapSource.offsetPx` gives the Mercator pixel of the camera inside that picture, and the picture
- * is drawn so the **camera** lands in the middle of the screen. A handlebar pan then slides the road
- * under the rider, and the next picture replaces the one in hand when it arrives.
+ * **The map is a tile cache, not one image per camera.** The frame composes from the tiles already in
+ *  memory, so a handlebar pan slides the road under the rider at the frame rate, and the network only
+ *  answers the edge tiles that enter the screen (see [TftMapSource]). The first model — one Static Maps
+ *  picture per camera — jumped: the picture arrived 1–2 s after each pan, centred on the new camera.
  *
  * The view tree is touched on **one** thread: the service composes on the main thread at ~10 Hz, and
  * the panel renders the state changes on the main thread too. The map request runs on the fetcher
@@ -49,7 +48,6 @@ class TftFrameSource(
 
     private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
-    private var paintedKey = ""
 
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
     fun compose(): Bitmap {
@@ -59,17 +57,11 @@ class TftFrameSource(
         val cam = CameraMirror.panelCam.value
         if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
         canvas.drawColor(Color.rgb(20, 27, 34))
-        val pic = mapSrc.paintImage()
-        if (pic != null && cam != null) {
-            val (dx, dy) = mapSrc.offsetPx(cam.lat, cam.lng)
-            canvas.drawBitmap(pic, (width / 2 - dx - width / 2).toFloat(), (height / 2 - dy - height / 2).toFloat(), null)
-            // The offset is the one place the picture can fail in the field: a picture drawn outside
-            // the screen reads as a black map with the tiles on top, exactly what the rider reported.
-            val info = mapSrc.picInfo()
-            if (info != paintedKey) {
-                paintedKey = info
-                KoveLog.add("mapa", "imagen pintada: $info · desplazamiento dx=$dx dy=$dy · centro de pantalla ${width / 2}x${height / 2}")
-            }
+        if (cam != null) {
+            // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
+            // fill as the fetcher thread answers. A missing tile is the base background, never a black
+            // panel with the phone asleep.
+            mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
         }
         // The panel is drawn from `KoveState`, and in this mode there is no window to drive it: the
         // render call is the frame source's job, before the tree is drawn into the bitmap.
@@ -85,8 +77,7 @@ class TftFrameSource(
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
-        "mapa ${mapSrc.paintImage()?.width}x${mapSrc.paintImage()?.height} · ${mapSrc.statusLine()} · " +
-            "tejas ${panel.javaClass.simpleName} · ${width}x$height"
+        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height"
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */
