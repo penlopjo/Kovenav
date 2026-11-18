@@ -41,7 +41,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/capture.ps1` | saca del teléfono log, captura, volcado de vista y lo que el app escribió | `tmp/field/<fecha>-<slug>/` |
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
-| `tools/fps.ps1 -Log <log>` | los **frames por segundo** del contador `frames=` del latido `svc:` (el fps que ve el rider) | `fps.txt` junto al log |
+| `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
@@ -177,26 +177,36 @@ en el promedio:
 | escritura TCP ms | 0 | 0 | 0 | 246 |
 | peor escritura | 0 | 1 | 2 | 14518 |
 
-**Los frames por segundo que da la TFT** (`tools/fps.ps1` sobre el log de 6 h de
-`tmp/field/2026-11-18-kove-check`, 2955 tramos de 5 s):
+**La meta son 30 fps, y el código ya la pide**: `TFT_FPS = 30` y `PAINT_INTERVAL_MS = 33`
+(`mirror/MirrorService`). El teléfono tiene presupuesto para 30: pintar el panel cuesta 10 ms p50
+(p90 19), subir la textura 1 ms, swap 3 ms, y la escritura TCP 0-1 ms p50, que son 15 ms de los 33 de
+la cadencia. Con frames P el encoder paga ~2 KB por frame, o sea **60 KB/s a 30 fps**
+(`mirror/PresentationEncoder`).
+
+**Lo que la corrida de hoy midió es 0 fps entregados** (`tools/fps.ps1`, log de 6 h de
+`tmp/field/2026-11-18-kove-check`, 2953 tramos de 5 s):
 
 | medida | min | p50 | p90 | max |
 | --- | --- | --- | --- | --- |
-| **fps** | 0 | **7.8** | 10.6 | 11.6 |
-| frame ms (pintar) | 2 | 10 | 19 | 91 |
-| publicacion ms | 0 | 318 | 482 | 2133 |
-| payload B | 2252 | 3185 | 48683 | 102922 |
+| fps **computados** por el teléfono | 0 | 7.8 | 10.6 | 11.6 |
+| **ENTREGADOS a la TFT (KB/s)** | 0 | **0** | 0 | 0 |
+| tramos sin bytes | — | 2953 de 2953 | — | — |
+| frames descartados | — | — | — | 103800 |
+| `vídeo=true` / `vídeo=false` | — | 0 / 3261 latidos | — | — |
 
-El panel se pinta en 10 ms (100 fps de capacidad del teléfono), y el fps que ve el rider es 7.8. El
-cuello no es la pintura: es la publicación. Con 3185 B en 318 ms el enlace va a ~10 KB/s; con el p90
-(48 KB en 482 ms) va a ~100 KB/s, y a 8 fps una frame completa de 600x1024 (100 KB) pediría 800 KB/s:
-**el fps es una pregunta de payload, no de velocidad de pintura**. Los 329 tramos con 0 fps son el
-momento en que no hay nada que publicar, y el contador no crece. El techo de una publicación en serie
-es 1000 / 318 ms = **3.1 fps**; los 7.8 medidos salen de que las publicaciones van encadenadas (una
-escritura en vuelo mientras se pinta la siguiente).
+`bytes=NKB` del latido es `bytesSent` (el cable hacia la pantalla), y en la sesión entera fue 0. La
+línea `Mirror: N frames descartados: la TFT no tiene abierto el puerto de vídeo` llegó a 103800. El
+contador `frames` dice que el encoder corre, **no** que un frame llegó a la bici: `MirrorService` lo
+escribe en el latido, y `fps.ps1` sale con **exit 1** cuando no se entregó nada. Una sesión así no es
+un número de benchmark, es la prueba de que la Kove no está recibiendo.
 
-La banda que se defiende en la calle: **p50 ≥ 7 fps y p90 ≥ 10 fps** con `frame ms p90 < 13`. Si el
-p50 de publicación sube de 400 ms, el fps cae de 5 y el rider ve el panel con retardo.
+Corrección de la lectura anterior: `última red X ms` / `red X B` del latido es la **descarga de la
+tesela desde internet** (`mirror/TftMapSource`), no el cable a la pantalla. Esos 318 ms p50 / 482 p90
+limitan cuándo llega una capa al panel, no cuántos fps van a la Kove.
+
+La banda que se defiende en la calle, con el puerto de vídeo abierto: **KB/s entregados p50 ≥ 60**
+(30 frames de ~2 KB), con `frame ms p90 < 13` y `vídeo=true` en todos los latidos. Si `bytes` no crece,
+la corrida se lee como "la pantalla no recibe", y el enlace se arregla antes de tocar el panel.
 
 El `peor` de la escritura TCP llegó a 14518 ms en la sesión: un corte de la WiFi de la moto,
 no un frame. Un benchmark se lee con la línea de campo al lado (el log dice
@@ -238,10 +248,11 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
    eso es lo que cierra una tarea `[hardware]`.
 4. **Rellena `notes.txt`**: hardware (Kove encendida, batería, versión del build), orden de la prueba
    y resultado. Lo capturado no se edita.
-5. `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log` da los fps del paseo y escribe
-   `fps.txt` junto al log. Es el número que el rider siente (p50 ≥ 7, p90 ≥ 10).
+5. `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log` escribe `fps.txt` junto al log: los fps
+   que computa el teléfono y los **KB/s entregados** a la Kove. La meta es p50 ≥ 60 KB/s (30 frames de
+   ~2 KB) con `vídeo=true`; si no llegó nada, el script sale 1 y la tarea [hardware] no está cerrada.
 6. `bench.ps1 -From tmp/bench/<sesión>/bench.log` reproduce los números sin teléfono. Se comparan con
-   la referencia (`frame p50 6 | p90 13`, `fps p50 7.8 | p90 10.6`), y la línea de campo que lo dice
+   la referencia (`frame p50 6 | p90 13`, `KB/s entregados p50 ≥ 60`), y la línea de campo que lo dice
    se cita en `TODO-mando-ui.md`.
 
 ## Retención
@@ -261,7 +272,7 @@ pueden borrar sin perder la evidencia.
 | `tmp/sim/2026-11-16-directions-travel-modes` | qué modos responde la Directions API en España (no hay ruta de moto en la UE) |
 | `tmp/field/2026-11-17-phone-ui-dumps` | la columna de búsqueda del mapa del teléfono (el suelo de 150 dp de las palabras) |
 | `tmp/field/2026-11-18-tft-frames` + `tmp/bench/2026-11-18-tft-frames` | el frame de la TFT con caché de teselas y panel en capa cacheada |
-| `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app |
+| `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app, `fps.txt` con **0 KB/s entregados** y 103800 frames descartados |
 | `tmp/field/2026-11-18-kove-tiles` | teselas `11_*_roadmap.png` sacadas de `mapcache` con `-RemoteDir` |
 | `tmp/bench/2026-11-18-kove-bench` | la cadena de `bench.ps1` medida en el teléfono: `frame p50 12.3 \| p90 15` |
 

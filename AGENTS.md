@@ -44,8 +44,10 @@ Package: `es.penlopjo.kovenav`
   report copy), `tools/sweeps.ps1` (ring-keys, plus the two token sweeps with `-Apply`, which
   **edit** code), `tools/capture.ps1` (phone log, screenshot, uiautomator dump, the TFT PNGs the
   app writes), `tools/bench.ps1` (the frame numbers of a ride; `-From <log>` re-reads a saved
-  capture, `stats.txt` is written next to it), `tools/fps.ps1` (the frames per second the rider
-  sees, from the `frames=` counter of the `svc:` heartbeat; `fps.txt` is written next to the log).
+  capture, `stats.txt` is written next to it), `tools/fps.ps1` (what reaches the Kove: the `bytes=`
+  KB/s of the `svc:` heartbeat, measured against the **30 fps** design (`TFT_FPS = 30`,
+  `PAINT_INTERVAL_MS = 33` in `MirrorService`). The `frames=` counter is phone **computation**, not the
+  bike screen; the script exits 1 when nothing was delivered, and writes `fps.txt` next to the log).
   `p50` in both scripts is the **median**, not the mean: a long tail disguised as an average is the
   classic way to lose a frame budget.
 - The canonical rules (read-only evidence, the field lines go in the commit message, the
