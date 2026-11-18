@@ -70,8 +70,8 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
+import es.penlopjo.kovenav.ui.theme.CardNight
+import es.penlopjo.kovenav.ui.theme.CardLight
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveElev
@@ -82,8 +82,10 @@ import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
- * Google Maps' speed-camera card, in the same slot (top-left): the limit in Google red,
- * the metres of route left to the camera, and the OSM label (the road and the km the
+ * The speed-camera card, in CartoDroid's own attention colour: the limit painted in
+ * `#FFFF00` (the solid form of `FLASH_COLOR` `#88FFFF00`, the yellow CRTDRD flashes a selected
+ * feature with), the
+ * metres of route left to the camera, and the OSM label (the road and the km the
  * mapper wrote, e.g. `A-6 Km 171.09 DIR Coruña`).
  *
  * The card is what the rider sees **while guiding**: the 1 Hz radar watch projects the
@@ -95,8 +97,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
     val meters = if (ahead.meters < 950) "${ahead.meters} m" else "%.1f km".format(ahead.meters / 1000.0)
     val pal = kovePalNow()
-    // The card is the **card** language (radius, lift, hairline); the alarm state is the
-    // accent border, so the red border and the red circle are the only two accents.
+    // The card is the **card** language (radius, hairline); the alarm state is the
+    // accent border, so the yellow border and the yellow circle are the only two accents.
     Row(
         modifier = Modifier
             .width(230.dp)
@@ -104,24 +106,26 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
                 radius = KoveShape.CARD,
                 elev = KoveElev.CARD,
                 stroke = KoveStroke.ACCENT,
-                accent = pal.red,
+                accent = pal.warn,
                 fill = pal.fill,
             )
             .padding(KoveSpace.ROW_V.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
-        // The limit circle, the same red circle Google Maps puts on its camera card.
+        // The limit circle, in CartoDroid's yellow. The letters go in the dark brown of
+        // `colorPrimaryDark`: white on `#FFFF00` is 1.7:1, and a limit the rider cannot read at
+        // 60 km/h is not a limit.
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .background(pal.red, CircleShape),
+                .background(pal.warn, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 ahead.limitKmh?.toString() ?: "📷",
                 style = KoveType.cardTitle,
-                color = Color(0xFFFFFFFF),
+                color = pal.onWarn,
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -134,14 +138,15 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
             Text(
                 if (guiding) "aviso activo" else "lista de la ruta",
                 style = KoveType.caption,
-                color = pal.red,
+                color = pal.warn,
             )
         }
     }
 }
 
 /**
- * The ride as a progress bar: the line is the whole route, painted blue up to the rider,
+ * The ride as a progress bar: the line is the whole route, painted cyan (CartoDroid's
+ * `colorAccent`) up to the rider,
  * with one tick per mark at its kilometre — `●` waypoint, `🏁` destination, `⛽` gas
  * station, `📷` radar that faces the rider. The summary line above says how far the rider
  * is along it, the line below counts what is ahead, so a glance answers "how much is left
@@ -164,7 +169,7 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                 radius = KoveShape.CARD,
                 elev = KoveElev.CARD,
                 stroke = KoveStroke.ACCENT,
-                accent = pal.blue,
+                accent = pal.accent,
                 fill = pal.fill,
             )
             .padding(KoveSpace.ROW_V.dp),
@@ -192,7 +197,7 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                         .fillMaxWidth((kmNow / totalKm).toFloat().coerceIn(0f, 1f))
                         .height(5.dp)
                         .align(Alignment.Center)
-                        .background(pal.blue, RoundedCornerShape(3.dp)),
+                        .background(pal.accent, RoundedCornerShape(3.dp)),
                 )
             }
             marks.forEach { m ->
@@ -202,7 +207,7 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                         .size(18.dp)
                         .align(Alignment.Center)
                         .offset(x = (w * frac) - 9.dp)
-                        .background(if (night) PillDark else PillLight, CircleShape),
+                        .background(if (night) CardNight else CardLight, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -213,7 +218,7 @@ internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, k
                             else -> "●"
                         },
                         style = KoveType.micro,
-                        color = if (m.kind == RouteProgress.DEST) pal.red else Color.Unspecified,
+                        color = if (m.kind == RouteProgress.DEST) pal.warn else Color.Unspecified,
                     )
                 }
             }

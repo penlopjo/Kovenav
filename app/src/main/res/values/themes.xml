@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.KoveNav" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- The window theme, in CartoDroid's own terms (`Theme.CartoDroid` in CRTDRD's
+         `styles.xml`): the window and the status bar are the dark gray of `DARK_GRAY`
+         (`#222222`, the colour every panel, dialog and settings page of CartoDroid is painted
+         with, and the root of CRTDRD's own map screen), with white letters, and the
+         primary/accent of the window are the brown and the cyan of the app.
+         The base is the dark Material theme: a `#222222` bar needs white letters, and the light
+         base gives black letters that are 1.6:1 on it.
+         The Compose half of the palette is `ui/theme/Color.kt` + `KoveDesign.kt`; this file is
+         what the window itself reads. -->
+    <style name="Theme.KoveNav" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/kove_dark_gray</item>
+        <item name="android:statusBarColor">@color/kove_dark_gray</item>
+        <item name="android:navigationBarColor">@color/kove_dark_gray</item>
+        <item name="android:colorPrimary">@color/kove_brown</item>
+        <item name="android:colorPrimaryDark">@color/kove_brown_dark</item>
+        <item name="android:colorAccent">@color/kove_cyan</item>
+        <item name="android:textColorLink">@color/kove_cyan</item>
+    </style>
 </resources>

@@ -50,7 +50,11 @@ import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
+import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
+import es.penlopjo.kovenav.ui.theme.CartBrownDark
+import es.penlopjo.kovenav.ui.theme.CartYellow
+import es.penlopjo.kovenav.ui.theme.kovePal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
@@ -191,22 +195,26 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
         navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }
-        // The Google Maps speedometer: a white circle with black digits, and Google
-        // red when the rider is over the limit (the SDK's MAJOR alert severity). In
-        // the night map it is the dark pill with white digits, same red for over.
-        // The parameter order is: bg day/minor, bg night/minor, text day/minor, text
-        // night/minor, then the same four for the over-limit (major) severity.
+        // The speedometer, painted as CartoDroid paints its HUD (`activity_gmaps.xml`: `#7000`
+        // panels with `#EEE` letters, `FLASH_COLOR` yellow for what must be seen). The normal
+        // plate is the card of the palette (`pal.fill` / `pal.ink`), so `🌙` moves it with the
+        // cards. Over the limit the plate is CartoDroid's yellow `#FFFF00` in both modes with the
+        // dark brown letters of `colorPrimaryDark`: the SDK gives white digits on a red pill, and
+        // white on yellow is 1.7:1 — the over-limit number is the one the rider must read at a
+        // glance (`WarnInkDay`). The parameter order is: bg day/minor, bg night/minor, text
+        // day/minor, text night/minor, then the same four for the over-limit (major) severity.
         navStep("speedometerStyle") {
+            val pal = kovePal(KoveState.nightMode.value)
             nv.setSpeedometerUiOptions(
                 SpeedometerUiOptions(
-                    0xFFFFFFFF.toInt(), // day, normal: white
-                    0xFF303134.toInt(), // night, normal: dark pill
-                    0xFF202124.toInt(), // day, normal: near-black digits
-                    0xFFE8EAED.toInt(), // night, normal: white digits
-                    0xFFEA4335.toInt(), // day, over limit: Google red
-                    0xFFC5221F.toInt(), // night, over limit: darker red
-                    0xFFFFFFFF.toInt(), // day, over limit: white digits
-                    0xFFFFFFFF.toInt(), // night, over limit: white digits
+                    pal.fill.toArgb(), // day, normal: the day card (47 % black over the map)
+                    pal.fill.toArgb(), // night, normal: the panel gray of CartoDroid
+                    pal.ink.toArgb(), // day, normal: `#EEE`, the HUD letters of CRTDRD
+                    pal.ink.toArgb(), // night, normal: white
+                    CartYellow.toArgb(), // day, over limit: the attention yellow
+                    CartYellow.toArgb(), // night, over limit: the same yellow
+                    CartBrownDark.toArgb(), // day, over limit: `colorPrimaryDark` on yellow
+                    CartBrownDark.toArgb(), // night, over limit: the same pair
                 ),
             )
         }

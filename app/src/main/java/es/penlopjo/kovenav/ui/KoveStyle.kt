@@ -64,14 +64,14 @@ fun kovePalNow(): KovePal = kovePal(LocalKoveNight.current)
  *  tiles, the remote rows) rather than reading the local. */
 fun kovePalNow(night: Boolean): KovePal = kovePal(night)
 
-/** The surface every card, panel, pill and tile of the app uses: the soft lift, the fill, the
- *  hairline outline. `accent` is the outline of a card that carries a colour of its own (the radar
- *  card is Google red, the progress strip is Google blue), and `fill` overrides the card fill
- *  (the filled blue tile of a switch that is ON).
+/** The surface every card, panel, pill and tile of the app uses: the fill, the hairline outline,
+ *  and no lift. `accent` is the outline of a card that carries a colour of its own (the radar
+ *  card is the yellow of CartoDroid's flash, the progress strip its cyan), and `fill` overrides
+ *  the card fill (the filled cyan tile of a switch that is ON).
  *
- *  The shadow comes first, then the fill, then the outline: a border painted over a lifted card
- *  sits on the card's own edge, and a shadow under the fill is what makes the card read as
- *  floating over the map. */
+ *  The shadow comes first, then the fill, then the outline. `KoveElev` is 0 in every slot: a
+ *  CartoDroid panel has no lift, its edge is the `SEPARATOR` hairline, and a shadow is not a
+ *  separator. The call keeps the order so a future lift cannot land by accident. */
 @Composable
 fun Modifier.koveSurface(
     radius: Float = KoveShape.CARD,
@@ -115,7 +115,7 @@ fun KoveSectionCard(
             .padding(KoveSpace.PAD.dp),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
     ) {
-        Text(title, style = KoveType.section, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(KoveType.head(title), style = KoveType.section, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         content()
     }
 }
@@ -134,7 +134,7 @@ fun KoveTileShell(
     val pal = kovePalNow()
     val fill = when {
         accent != Color.Unspecified && selected -> accent
-        selected -> pal.blue
+        selected -> pal.accent
         else -> pal.fill
     }
     Box(
@@ -151,9 +151,9 @@ fun KoveTileShell(
 }
 
 /** The stadium chip: the quick POI chips, the map-type chips, the category chips. A chip that is
- *  **not** ticked is a white pill with a hairline and the darkest ink the palette has; a ticked chip
- *  is the light blue Google gives a selected filter, with the blue outline, so the tick is the pair
- *  fill+outline and not a letter. */
+ *  **not** ticked is a card surface with a hairline and the darkest ink the palette has; a ticked
+ *  chip is the cyan wash CartoDroid gives a selected row (`DARKCYAN_SELECTED`), with the cyan
+ *  outline, so the tick is the pair fill+outline and not a letter. */
 @Composable
 fun KoveChipShell(
     selected: Boolean,
@@ -164,23 +164,23 @@ fun KoveChipShell(
     val shape = RoundedCornerShape(KoveShape.CHIP.dp)
     Box(
         modifier = modifier
-            .background(if (selected) pal.blueSoft else pal.fill, shape)
+            .background(if (selected) pal.accentSoft else pal.fill, shape)
             .border(
                 KoveStroke.HAIR.dp,
-                if (selected) pal.blue else pal.outline,
+                if (selected) pal.accent else pal.outline,
                 shape,
             ),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
-/** The status chip of the link card (`BLE ✓`, `Vídeo —`): the colour is the state, so `✓` is blue
- *  and `—` is red, and the chip carries its own outline. */
+/** The status chip of the link card (`BLE ✓`, `Vídeo —`): the colour is the state, so `✓` is the
+ *  cyan of the action and `—` is the yellow of the flash, and the chip carries its own outline. */
 @Composable
 fun KoveStatusChip(label: String, on: Boolean) {
     val pal = kovePalNow()
     val shape = RoundedCornerShape(KoveShape.CHIP.dp)
-    val line = if (on) pal.blue else pal.red
+    val line = if (on) pal.accent else pal.warn
     Text(
         "$label ${if (on) "✓" else "—"}",
         style = KoveType.meta,
@@ -188,7 +188,7 @@ fun KoveStatusChip(label: String, on: Boolean) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .background(if (on) pal.blueSoft else Color.Transparent, shape)
+            .background(if (on) pal.accentSoft else Color.Transparent, shape)
             .border(KoveStroke.HAIR.dp, line.copy(alpha = 0.45f), shape)
             .padding(horizontal = KoveSpace.SM.dp, vertical = KoveSpace.XS.dp),
     )
@@ -248,7 +248,7 @@ fun KovePillField(
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = KoveType.body.copy(color = pal.ink),
-            cursorBrush = SolidColor(pal.blue),
+            cursorBrush = SolidColor(pal.accent),
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focus),

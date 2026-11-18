@@ -1112,7 +1112,9 @@ fun PhoneUi(
                     }
                     if (media.isNotEmpty()) Text("Suena: $media", fontSize = KoveSp.META.sp)
                     if (call.isNotEmpty()) {
-                        Text("Llamada entrante: $call", fontSize = KoveSp.META.sp, color = Color.Red)
+                        // The incoming call is the attention of the card: CartoDroid's yellow
+                        // (`warn`), not a red that is not in the palette.
+                        Text("Llamada entrante: $call", fontSize = KoveSp.META.sp, color = kovePalNow().warn)
                     }
                     if (handlebar.isNotEmpty()) {
                         Text(
@@ -1501,7 +1503,7 @@ private fun StatusCard(
                     "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
                     "recibir la orden de mirroring.",
                 style = KoveType.meta,
-                color = kovePalNow().red,
+                color = kovePalNow().accent,
             )
         }
         if (running && tftWindow == "sin ventana") {
@@ -1509,7 +1511,7 @@ private fun StatusCard(
                 "No hay ventana del mapa en el display de la TFT: revisa el permiso " +
                     "«mostrar encima de otras apps».",
                 style = KoveType.meta,
-                color = kovePalNow().red,
+                color = kovePalNow().accent,
             )
         }
     }
@@ -1532,7 +1534,7 @@ private fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) 
             if (ok) "✓ $label" else "$label — falta",
             style = KoveType.body,
             modifier = Modifier.weight(1f),
-            color = if (ok) kovePalNow().blue else kovePalNow().red,
+            color = if (ok) kovePalNow().accent else kovePalNow().accent,
         )
         OutlinedButton(
             onClick = action,
@@ -1545,9 +1547,9 @@ private fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) 
 
 /**
  * The link chips of the status card: the state is the colour of the chip and its outline, so
- * `BLE ✓` is the blue chip of a live link and `Vídeo —` is the red chip of a link that is not
- * there. The chip is the shared stadium of the app (see [KoveStatusChip]), so the menu and the
- * map read the same sign.
+ * `BLE ✓` is the cyan chip (`accent`) of a live link and `Vídeo —` is the yellow chip (`warn`) of
+ * a link that is not there. The chip is the shared stadium of the app (see [KoveStatusChip]), so
+ * the menu and the map read the same sign.
  */
 @Composable
 private fun Chip(label: String, on: Boolean) {

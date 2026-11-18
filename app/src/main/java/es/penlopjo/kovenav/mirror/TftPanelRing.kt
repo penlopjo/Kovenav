@@ -37,7 +37,7 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.theme.kovePalInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -48,7 +48,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 /**
  * The **ring of the remote** on the panel window: the key registration of the chips
  * (the same keys the phone controls carry, see [RemoteUiFocus]), the page windows of the
- * paginated lists, and the red ring painted on the overlay canvas after layout.
+ * paginated lists, and the focus ring painted on the overlay canvas after layout (the
  *
  * Split from [TftPanelOverlay]: the overlay calls [ringSpec] when it builds a control,
  * [pageStart]/[sectionViewport] when it draws a paginated section, [syncRing] after its
@@ -249,11 +249,11 @@ internal class PanelRing(
     }
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = GoogleRed.toArgb()
+        color = kovePalInt(KoveState.nightMode.value).ring
         strokeWidth = skin.dpf(KoveStroke.RING)
     }
     private val ringLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = GoogleRed.toArgb()
+        color = kovePalInt(KoveState.nightMode.value).ring
         textSize = skin.sp(KoveSp.META)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
@@ -269,8 +269,12 @@ internal class PanelRing(
      *
      * The line at the top names the mode and **who fires `●`** (`la TFT` / `el móvil`): with
      * the phone in the pocket, the toast of `●` long is invisible, so the switch is read on the
-     * bike screen. In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde rojo
-     * sobre un glyph dice que el anillo vive cuando no vive.
+     * bike screen. In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde de
+     * focus sobre un glyph dice que el anillo vive cuando no vive.
+     *
+     * The ring takes the palette ring of the current night flag (brown by day, yellow at
+     * night, see `RingDay` / `RingNight`): one colour cannot read on the white card and on
+     * `#222222` at the same time, and the ring is painted on the two cards of one ride.
      */
     internal fun paintRing(canvas: Canvas) {
         // The ring is painted while it is **live** (see [RemoteControlManager.ringLive]):
@@ -278,6 +282,11 @@ internal class PanelRing(
         // map modes only exist on the mapa screens, so a menu answer with a map mode set
         // rings on the phone and the panel keeps painting the same key on its chips.
         if (!RemoteControlManager.ringLive(RemoteControlManager.mode.value, RemoteUiFocus.activeOwner.value)) return
+        // The ring colour is repainted on this pass: `🌙` mid-ride changes the card, and a
+        // brown ring on the night card is 2.4:1.
+        val ringCol = kovePalInt(KoveState.nightMode.value).ring
+        ringStroke.color = ringCol
+        ringLabel.color = ringCol
         val key = RemoteUiFocus.focused.value ?: return
         val spec = ringAll[key] ?: return
         if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return

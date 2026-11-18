@@ -202,9 +202,9 @@ internal fun LayersPanel(
             // panel keeps the word chips — the screen of the bike has no touch and is read
             // at a distance, so there the labels stay (see `TftPanelOverlay.renderLayers`).
             // The state is painted in the **tile**, not in the glyph: these four are emoji
-            // and Android paints an emoji from its color font, so a blue letter would be
-            // the same blue letter in both states (see [MapBtn]). ON fills the square in
-            // Google blue, OFF leaves it empty with its thin border, exactly as `🗺`/`📍`
+            // and Android paints an emoji from its color font, so a cyan letter would be
+            // the same cyan letter in both states (see [MapBtn]). ON fills the square in
+            // CartoDroid's cyan, OFF leaves it empty with its thin border, exactly as `🗺`/`📍`
             // do in the column under it.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
                 // The traffic layer of the map.

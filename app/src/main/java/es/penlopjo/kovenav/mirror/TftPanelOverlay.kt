@@ -37,18 +37,10 @@ import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
 import es.penlopjo.kovenav.ui.distanceLabel
-import es.penlopjo.kovenav.ui.theme.ChipGrayDark
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GoogleBlueSoft
-import es.penlopjo.kovenav.ui.theme.GoogleGreen
-import es.penlopjo.kovenav.ui.theme.GoogleRed
-import es.penlopjo.kovenav.ui.theme.PillDark
-import es.penlopjo.kovenav.ui.theme.PillLight
-import es.penlopjo.kovenav.ui.theme.SubtleDark
-import es.penlopjo.kovenav.ui.theme.SubtleLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
@@ -65,10 +57,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  *
  * Plain views are not an excuse to draw flat text blocks. The rider reads the bike screen
  * as *the same app*, so every card here is built with the **same shapes** the phone's
- * Compose cards have: the same corner radius, the same 1 dp outline, the same Google
- * palette (`PillLight`/`PillDark`, `SubtleLight`/`SubtleDark`, `GoogleBlue`,
- * `GoogleBlueSoft`, `GoogleRed`, `GoogleGreen`), the same chip rows, the red limit circle
- * of the radar card, the blue-outlined progress bar with its marks. A `GradientDrawable`
+ * Compose cards have: the same corner radius, the same 1 dp outline, the same **CartoDroid**
+ * palette (`CardLight`/`CardNight`, `InkDay`/`InkNight`, `AccentDay`/`AccentNight`,
+ * `AccentWashDay`/`AccentWashNight`, `CartYellow`, `CartBrown`), the same chip rows, the yellow
+ * limit circle of the radar card, the cyan-outlined progress bar with its marks. A `GradientDrawable`
  * with a corner radius and a stroke is the view-tree version of `RoundedCornerShape` +
  * `border`, so the panel shows the dialogs the phone shows, not a text dump.
  *
@@ -201,7 +193,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         ring.paintRing(canvas)
     }
 
-    /** `MapChip` of the phone: `GoogleBlueSoft` + blue bold when ticked, the chip outline
+    /** `MapChip` of the phone: the cyan wash + accent bold when ticked, the chip outline
      *  always, so a chip that is **off** reads as a chip on a white card.
      *
      * [key] is the ring key, the **same word** the phone chip of the same control carries (the
@@ -221,9 +213,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         text = label
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         typeface = Typeface.create(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
-        setTextColor(if (selected) p.blue else if (night) p.ink else ChipGrayDark.toArgb())
+        setTextColor(if (selected) p.accent else if (night) p.ink else p.soft)
         setPadding(skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()))
-        background = skin.rounded(radiusDp, if (selected) p.blueSoft else p.fill, KoveStroke.HAIR, p.border)
+        background = skin.rounded(radiusDp, if (selected) p.accentSoft else p.fill, KoveStroke.HAIR, p.border)
         if (action != null) ring.ringSpec(key, label, this, action)
     }
 
@@ -282,13 +274,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val routeCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.PAD.toInt())
 
     // --------------------------------------------------- the top-left radar card
-    // The Google Maps speed-camera slot: the red-outlined card with the limit circle, and
-    // the blue-outlined progress bar under it. The planning column is hidden while
+    // The speed-camera slot: the yellow-outlined card with the limit circle (CartoDroid's
+    // attention colour), and the cyan-outlined progress bar under it. The planning column is hidden while
     // guiding, so these two are what the rider reads during the ride.
 
     internal val radarStack = LinearLayout(context).apply { orientation = skin.VERTICAL }
     internal val radarCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10, horizontal = true)
-    internal val radarCircle = skin.tv("", KoveSp.CARD, 0xFFFFFFFF.toInt(), bold = true)
+    internal val radarCircle = skin.tv("", KoveSp.CARD, CartWhite.toArgb(), bold = true)
     internal val radarTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
     internal val radarLabel = skin.tv("", KoveSp.META, 0, lines = 2)
     internal val radarMode = skin.tv("", KoveSp.META, 0)
@@ -330,7 +322,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
 
     /** The tiles are a static view tree, so they are **repainted** on every render: the
-     *  day/night palette, the Google blue of `🗺`/`📍` when the panel is open, the Google red of
+     *  day/night palette, the cyan of `🗺`/`📍` when the panel is open, the yellow of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
     private fun renderTiles(p: PanelSkin.Pal, night: Boolean, uiMirrored: Boolean) {
         // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
@@ -362,7 +354,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 else -> VISIBLE
             }
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
-            v.setTextColor(if (g == "■") p.red else if (sel) p.blue else p.ink)
+            v.setTextColor(if (g == "■") p.warn else if (sel) p.accent else p.ink)
         }
         // The field reading of the column: the tiles must stay **inside the band the rider can see**, so
         // the log prints the y range the column occupies and the **top of the bike-data strip** in the same
@@ -631,10 +623,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         pillLens.setTextColor(p.ink)
         val q = KoveState.searchQuery.value
         pillText.text = if (q.isEmpty()) "Buscar lugar…" else q
-        pillText.setTextColor(if (q.isEmpty()) SubtleLight.toArgb() else p.ink)
+        pillText.setTextColor(if (q.isEmpty()) p.soft else p.ink)
         pillClear.visibility = if (q.isEmpty()) GONE else VISIBLE
-        pillClear.setTextColor(p.blue)
-        pillMic.setTextColor(p.blue)
+        pillClear.setTextColor(p.accent)
+        pillMic.setTextColor(p.accent)
     }
 
     /** The collectors: each flow event repaints the panel with the current values. They

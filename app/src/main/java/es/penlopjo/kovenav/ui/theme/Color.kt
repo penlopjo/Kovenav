@@ -3,57 +3,135 @@ package es.penlopjo.kovenav.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * The Google Maps palette the rider recognises: Google blue for actions, the route
- * line in Google blue with a light casing, the chip gray of the layer buttons, the
- * white pill of the search box, and the dark surfaces of Google Maps' night mode.
+ * The **CartoDroid** palette. Every value here is a colour of `CRTDRD`'s
+ * `app/src/main/res/values/color.xml` (`colorPrimary`, `colorPrimaryDark`, `colorAccent`,
+ * `DARK_GRAY`, `DARKCYAN_SELECTED`, `SEPARATOR`, `disabled_text`, `link_color`) or of its route
+ * line (`NAVIGATIONLINE_STROKE_COLOR_TOP` / `_BOTTOM` in `RendererImplAndroid`).
  *
- * These replace the Material3 dynamic colours (the purple that made the app look
- * generic): the map UI is blue/gray, so every control uses the same palette the map
- * itself draws with, on both the phone and the TFT panel.
+ * The identity, in CartoDroid's own words:
+ *
+ * - **brown** `#977D66` is the body of the app (the bars, the FAB, the progress tints), and dark
+ *   brown `#503321` is its dark half (`colorPrimaryDark`, `ITA_DARKBROWN`);
+ * - **cyan** is the action: `#00BEF3` is the link and the accent, `#0099CC` is the fill a
+ *   selected row gets (`DARKCYAN_SELECTED`, the background of the pager title strip);
+ * - **dark gray** `#222222` is every panel, dialog, settings page and status bar, with **white**
+ *   letters and the `#AAFFFFFF` hairline (`SEPARATOR`, `handle_background`);
+ * - **yellow** `#FFFF00` is what CartoDroid flashes (`FLASH_COLOR #88FFFF00`) and what it draws
+ *   its navigation line with, so in KoveNav it is the attention colour: the focus ring, the radar
+ *   card, the `🏁` destination, the `■` stop tile.
+ *
+ * The corners are CartoDroid's: `rounded_background` is a 12 dp box, `rounded_top` a 16 dp sheet,
+ * `handle_background` a 4 dp bar (see [KoveShape]). The cards have **no lift**: CartoDroid is flat,
+ * the hairline is the edge, and a shadow is not a separator (see [KoveElev]).
+ *
+ * The card that floats over the map is **translucent**: CartoDroid hangs its map HUD (coordinates,
+ * scale, loading) as `#7000` — 44 % black — over the map, and a card that is fully opaque hides the
+ * road it is talking about.
  */
-val GoogleBlue = Color(0xFF1A73E8)
-val GoogleBlueLight = Color(0xFF4285F4)
-val GoogleBlueSoft = Color(0xFFE9F2FF)
-val GoogleGreen = Color(0xFF34A853)
-val GoogleRed = Color(0xFFEA4335)
-val GoogleYellow = Color(0xFFFBBC04)
 
-/** Route line on the map: Google blue over a light casing (the Google Maps look). */
-val RouteBlue = Color(0xFF4285F4)
-val RouteCasingLight = Color(0xFFFFFFFF)
-val RouteCasingDark = Color(0xFF5F6368)
+// ------------------------------------------------------- the CartoDroid identity (shared by both modes)
+/** `colorPrimary` / `ITA_LIGHTBROWN`: the body of the app. */
+val CartBrown = Color(0xFF977D66)
+/** `colorPrimaryDark` / `ITA_DARKBROWN`: the dark half of the bar, the ink on a yellow fill. */
+val CartBrownDark = Color(0xFF503321)
+/** `colorAccent` / `link_color`: the action and the link, on the night card. */
+val CartCyan = Color(0xFF00BEF3)
+/** `DARKCYAN_SELECTED`: the fill of a selected row, the action on the day card. */
+val CartCyanSelected = Color(0xFF0099CC)
+/** `DARK_GRAY` (`GRAY_SELECTED`): every panel, dialog and status bar of CartoDroid. */
+val CartDarkGray = Color(0xFF222222)
+/** `WHITE`: the day window, the night ink, the ink of a filled cyan tile. */
+val CartWhite = Color(0xFFFFFFFF)
+/** `SEPARATOR` `#AAFFFFFF`: the hairline of a dark card. */
+val CartSeparator = Color(0xAAFFFFFF.toInt())
+/** `disabled_text` `#6E6E6E`: the secondary ink of the day card, the night trail. */
+val CartDisabled = Color(0xFF6E6E6E)
+/** `FLASH_COLOR` (`#88FFFF00`, the yellow a selected feature flashes with) and
+ *  `NAVIGATIONLINE_STROKE_COLOR_TOP` (`#FFFFFF00`, the road): CartoDroid's attention colour,
+ *  taken here in its solid form. */
+val CartYellow = Color(0xFFFFFF00.toInt())
 
-/** Layer chips, the search pill and the cards: Google's chip gray and white. */
-val ChipGrayLight = Color(0xFFE8EAED)
-val ChipGrayDark = Color(0xFF3C4043)
-val PillLight = Color(0xFFFFFFFF)
-val PillDark = Color(0xFF303134)
-val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceTintLight = Color(0xFFF1F3F4)
-val SurfaceDark = Color(0xFF202124)
-val SurfaceDarkAlt = Color(0xFF303134)
-val OnSurfaceLight = Color(0xFF202124)
-val OnSurfaceDark = Color(0xFFE8EAED)
-val SubtleLight = Color(0xFF5F6368)
-val SubtleDark = Color(0xFFBDC1C6)
+/** The letters the app prints on a yellow fill: CartoDroid's dark brown, not white (white on yellow
+ *  is a 1.7:1 contrast, unreadable at 60 km/h). */
+val WarnInkDay = CartBrownDark
+val WarnInkNight = Color(0xFF1A130F)
 
-/** The hairline a Google card carries: Google's `#DADCE0` in the day card, the mid gray of the
- *  night card. It is **not** the secondary ink: a 1 dp line drawn in `#5F6368` on a white card is
- *  a gray band, not an outline, and the cards read as heavy boxes. */
-val OutlineLight = Color(0xFFDADCE0)
-val OutlineDark = Color(0xFF5F6368)
-/** The blue line that marks the selected chip (Google's `#1A73E8` outline). */
-val ChipSelectedOutline = GoogleBlue
+/** The focus ring of the handlebar: the colour the ring is drawn with on the phone and on the panel.
+ *  CartoDroid flashes a selected feature with `FLASH_COLOR` `#88FFFF00` over the dark map, and
+ *  KoveNav's cards are dark in both modes (see the day card), so the ring is one colour: yellow
+ *  `#FFFF00`, 19.6:1 on the card. Day / night is a table slot, not two colours. */
+val RingDay = CartYellow
+val RingNight = CartYellow
 
-/** The gray Google Maps leaves for the road already driven (light map / night map). */
-val TrailGrayLight = Color(0xFFBDC1C6)
-val TrailGrayDark = Color(0xFF5F6368)
+// --------------------------------------------------------------- the day card (CartoDroid HUD)
+/** CRTDRD paints its whole map HUD with `#7000` (= 47 % black) and `#EEE` letters
+ *  (`activity_gmaps.xml`), and its layers dialog is `DARK_GRAY`: **the card is dark in both
+ *  modes**, the day card is the translucent black over the map, the night card the opaque panel
+ *  gray. A white card with dark letters is Google, not this app. */
+/** The card, the pill, the tile: `#7000`, 47 % black, the map reads through it. */
+val CardLight = Color(0x77000000.toInt())
+/** The screen behind the cards (the menu, the pages): CRTDRD paints the root of its map screen
+ *  `DARK_GRAY` (`activity_gmaps.xml`), so the page is the panel gray in both modes. With `#EEE`
+ *  letters, the white hairline, cyan actions and yellow attention, the app is one dark surface by
+ *  day and by night; the only thing `🌙` moves is how translucent the card over the map is. */
+val ScreenLight = CartDarkGray
+/** The primary ink: `#EEE`, the letters CRTDRD writes on its HUD. */
+val InkDay = Color(0xFFEEEEEE)
+/** The secondary ink: `#6E6E6E` is CartoDroid's `disabled_text`, and on a 47 % black card it is
+ *  2.6:1, so the secondary line is the brown of the app, lightened. */
+val SoftDay = Color(0xFFB7A99A)
+/** The hairline: `SEPARATOR` `#AAFFFFFF`, as CartoDroid outlines a dark panel. */
+val OutlineDay = CartSeparator
+/** The action ink and the fill of a selected chip: `colorAccent` `#00BEF3` (6.3:1 on the dark card;
+ *  `#0099CC` is 4.6:1, and the darker cyan is CRTDRD's *fill of a selected row*, not its link). */
+val AccentDay = CartCyan
+/** The wash a ticked chip gets: the cyan, at 20 %. */
+val AccentWashDay = Color(0x3300BEF3.toInt())
+/** The ink of a filled cyan tile: white on `#00BEF3` is 1.75:1, so the tile takes near-black ink. */
+val OnAccentDay = Color(0xFF0B1B24)
+/** The "ok / activo" ink: the brown, lightened (CartoDroid's `#977D66` is 3.3:1 on the dark card). */
+val OkDay = Color(0xFFC2A98C)
 
-/** Kept for the legacy dynamic-colour fallback on pre-Android 12 phones. */
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// -------------------------------------------------------------- the night card (CartoDroid dark)
+/** The card: `DARK_GRAY` at 80 %, the panel colour CartoDroid paints its dialogs, settings and
+ *  About pages with, made translucent so the map stays under it. */
+val CardNight = Color(0xCC222222.toInt())
+/** The screen behind the cards: the black of CartoDroid's drawer (`#000`), lifted one step. */
+val ScreenNight = Color(0xFF101010)
+/** The ink: `WHITE` (CartoDroid's white letters on every dark panel). */
+val InkNight = CartWhite
+/** The secondary ink: brown at 70 % — `#6E6E6E` is CartoDroid's disabled gray, and on `#222222` it
+ *  is 2.9:1, so a secondary line is written in the brown of the app, lightened. */
+val SoftNight = Color(0xFFB7A99A)
+/** The hairline: `SEPARATOR` `#AAFFFFFF`, exactly as CartoDroid outlines a dark panel. */
+val OutlineNight = CartSeparator
+/** The action ink: `#00BEF3` (6.3:1 on `#222222`, the `link_color` of CartoDroid). */
+val AccentNight = CartCyan
+/** The wash a ticked chip gets: the cyan, at 20 %. */
+val AccentWashNight = Color(0x3300BEF3.toInt())
+/** The ink of a filled cyan tile: white on `#00BEF3` is 1.75:1, so the tile takes near-black ink. */
+val OnAccentNight = Color(0xFF0B1B24)
+/** The "ok / activo" ink: the brown, lightened for a dark card. */
+val OkNight = Color(0xFFC2A98C)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// ------------------------------------------------------------------ the route line (CartoDroid)
+/** `NAVIGATIONLINE_STROKE_COLOR_TOP` `#FFFFFF00`, 8 dp: the road CartoDroid draws. It is yellow,
+ *  not Google blue, and the casing is the black of `NAVIGATIONLINE_STROKE_COLOR_BOTTOM` (14 dp),
+ *  so the line reads on a white road map and on a night map with one pair of numbers. */
+val RouteYellow = CartYellow
+val RouteCasing = Color(0xFF000000)
+/** The road the rider has already driven: `disabled_text` `#6E6E6E`, the gray CartoDroid
+ *  writes a disabled row with. It is one gray in both modes: the trail is the road that is
+ *  behind the rider, and a trail that changes colour mid-ride is not a trail.
+ *  `TrailBrown` is `colorPrimary`, the brown of the app, kept for a trail drawn on the panel. */
+val TrailBrown = CartBrown
+val TrailGray = CartDisabled
+
+/** The gray of a radar camera the rider is **not** driving towards: CartoDroid's `disabled_text`
+ *  (`#6E6E6E`) lightened, because a disabled gray on a night map is 2.9:1 against the panel and a
+ *  pin the rider has to spare a glance for has to be seen. The pin that faces the rider keeps the
+ *  yellow of the road, so the two grays say "on my way" / "not on my way". */
+val RadarPale = Color(0xFFB4B4B4)
+/** The outline a pin is drawn with over the map: the casing black of `NAVIGATIONLINE_STROKE_COLOR_BOTTOM`
+ *  at 25 %, so the pin edge does not compete with the road it sits on. */
+val PinShadow = Color(0x40000000)

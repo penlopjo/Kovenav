@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.kove.RemoteControlManager
-import es.penlopjo.kovenav.ui.theme.GoogleRed
+import es.penlopjo.kovenav.ui.kovePalNow
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -65,9 +65,9 @@ import es.penlopjo.kovenav.ui.theme.KoveStroke
  * phone and, mirrored, on the screen of the bike; with the phone asleep the panel is the
  * screen the ring walks and `●` fires.
  *
- * [remoteUiRing] paints the red border on the ringed control, on the screen that is in
+ * [remoteUiRing] paints the ring border on the ringed control, on the screen that is in
  * front, and **only in modo UI**: in modo mapa(zoom) ▲▼ are the zoom and in modo mapa(paneo) the
- * four cursor keys walk the camera, so a red border sitting on a tile says the ring is live when it
+ * four cursor keys walk the camera, so a focus border sitting on a tile says the ring is live when it
  * is not. The ringed control is remembered, so going back to UI mode repaints the border where it
  * was.
  *
@@ -175,17 +175,18 @@ fun Modifier.remoteUiRing(id: String, radius: Dp = KoveSpace.MD.dp): Modifier {
     // two map modes only exist on the mapa of the phone and on the panel, so the menu with
     // a map mode set still works the ring and paints the border (see the gate of
     // `RemoteControlManager.switchMode`). In modo mapa on a map screen ▲▼◀▶ are the camera
-    // and the layers, so a red border on a tile would say the ring is live when it is not.
+    // and the layers, so a ring border on a tile would say the ring is live when it is not.
+    // The ring takes the palette ring: CartoDroid's flash yellow `#FFFF00` (`RingDay` /
+    // `RingNight`), 19.6:1 on the card of both modes (the card is dark by day and by night, see
+    // `CardLight` / `CardNight`). It is the colour CRTDRD flashes a selected feature with.
     // The ringed control is kept, so returning to a live answer paints the border where it was.
     //
     // The match is on the **key**, not on the namespaced id: the same key is painted on the
     // phone chip and on the panel chip, so the ring travels with the mirror and the rider
     // reads it on the bike screen while the phone is awake.
     return if (RemoteControlManager.ringLive(mode, ownerInFront) && focused == id) {
-        // Google red, 3 dp: the ring has to read against the white chip of the day map and
-        // the dark chip of the night map with the same colour, and red is the accent the
-        // rider already associates with the stop.
-        this.then(Modifier.border(KoveStroke.RING.dp, GoogleRed, RoundedCornerShape(radius)))
+        // The palette ring, 3 dp: brown by day, yellow at night (see `RingDay` / `RingNight`).
+        this.then(Modifier.border(KoveStroke.RING.dp, kovePalNow().ring, RoundedCornerShape(radius)))
     } else {
         this
     }

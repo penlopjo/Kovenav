@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
- * The **skin** of the panel: the density math, the Google palette and the view factories
+ * The **skin** of the panel: the density math, the CartoDroid palette and the view factories
  * (`tv`, `rounded`, `Card`, `Clip`, `BarView`, the chip flow, the row card). Split from
  * [TftPanelOverlay] so the overlay file keeps only the render of the lists and the layout.
  *
@@ -89,21 +89,25 @@ internal class PanelSkin(val context: Context) {
     // ---------------------------------------------------------------- palette
     // The palette is the shared table of the app ([KovePalInt]), read with the **app's** night
     // flag, so the panel cannot drift from the phone: one table, converted for the view tree.
-    // The hairline is the palette `outline` (not the old `Subtle` gray, which is the secondary
-    // ink), so the card border and the secondary text are two different tokens, as on the phone.
+    // The hairline is the palette `outline` (CartoDroid's `SEPARATOR` `#AAFFFFFF` on the night card,
+    // the brown hairline on the day card), so the card border and the secondary text are two
+    // different tokens, as on the phone.
 
+    // The names are the slots of `KovePal` (accent = CartoDroid's cyan, warn = its yellow, ok = its
+    // brown), so the panel and the phone read one table with one vocabulary.
     internal class Pal(
         val fill: Int,
         val border: Int,
         val ink: Int,
         val soft: Int,
-        val blue: Int,
-        val blueSoft: Int,
-        val red: Int,
-        val green: Int,
+        val accent: Int,
+        val accentSoft: Int,
+        val onAccent: Int,
+        val warn: Int,
+        val onWarn: Int,
+        val ok: Int,
+        val ring: Int,
         val chipInk: Int,
-        val onBlue: Int,
-        val white: Int = 0xFFFFFFFF.toInt(),
     )
 
     internal fun pal(night: Boolean): Pal {
@@ -113,12 +117,14 @@ internal class PanelSkin(val context: Context) {
             border = p.outline,
             ink = p.ink,
             soft = p.soft,
-            blue = p.blue,
-            blueSoft = p.blueSoft,
-            red = p.red,
-            green = p.green,
+            accent = p.accent,
+            accentSoft = p.accentSoft,
+            onAccent = p.onAccent,
+            warn = p.warn,
+            onWarn = p.onWarn,
+            ok = p.ok,
+            ring = p.ring,
             chipInk = p.chipInk,
-            onBlue = p.onBlue,
         )
     }
 
@@ -160,8 +166,8 @@ internal class PanelSkin(val context: Context) {
         }
 
         /** Repainted on every flow event, so the day/night switch is live. The radar card
-         *  and the progress strip pass their own outline colour (Google red / Google blue),
-         *  the rest of the cards use the card outline of the palette. */
+         *  and the progress strip pass their own outline colour (the yellow of the radar /
+         *  the cyan of the strip), the rest of the cards use the card outline of the palette. */
         fun paint(p: Pal, stroke: Int = p.border) {
             bg.setColor(p.fill)
             if (strokeW > 0f) bg.setStroke(px(strokeW), stroke)
@@ -275,7 +281,7 @@ internal class PanelSkin(val context: Context) {
             val kmv = kmNow
             if (kmv != null && totalKm > 0.0) {
                 val x = w * (kmv / totalKm).toFloat().coerceIn(0f, 1f)
-                val fill = Paint().apply { isAntiAlias = true; color = p.blue }
+                val fill = Paint().apply { isAntiAlias = true; color = p.accent }
                 canvas.drawRoundRect(0f, y0, x, y1, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
             }
             if (totalKm <= 0.0) return
@@ -296,7 +302,7 @@ internal class PanelSkin(val context: Context) {
                     RouteProgress.RADAR -> "📷"
                     else -> "●"
                 }
-                glyph.color = if (m.kind == RouteProgress.DEST) p.red else p.ink
+                glyph.color = if (m.kind == RouteProgress.DEST) p.warn else p.ink
                 canvas.drawText(g, x, mid - (fm.ascent + fm.descent) / 2f, glyph)
             }
         }

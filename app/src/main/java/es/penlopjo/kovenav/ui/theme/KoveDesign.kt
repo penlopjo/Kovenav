@@ -19,32 +19,37 @@ import androidx.compose.ui.unit.sp
  * **system** night mode while the map followed the app's `🌙` switch — the same rider, on the
  * same ride, read two palettes.
  *
- * The scale is Google Maps' own: the cards are the white card with a hairline outline and a soft
- * shadow, the chips are stadium pills, the map buttons are 44 dp squares, the ink is Google's
- * dark gray, the secondary line is Google's mid gray, and one blue `#1A73E8` for every action.
+ * The scale is **CartoDroid's** (`CRTDRD`): `rounded_background` is a 12 dp box, `rounded_top` a
+ * 16 dp sheet, `handle_background` a 4 dp bar, the selection is a 12 dp box, the letters of a
+ * label are 16 sp and the title strip is 18 sp **in caps**, and the panels are flat: the hairline
+ * `SEPARATOR` is the edge, so the lift is zero (see [KoveElev]). The map buttons keep the 44 dp
+ * square a gloved thumb needs, which is a rider size, not a CartoDroid size.
  */
 
 // ------------------------------------------------------------------ the shape scale (dp)
 object KoveShape {
-    /** The search pill (a 52 dp pill is a 26 dp radius = half its height). */
-    const val PILL = 26f
+    /** The search box: `rounded_top` is CartoDroid's 16 dp sheet, so the pill is a rounded
+     *  rectangle, not a stadium. */
+    const val PILL = 16f
     /** Every card: the result rows, the route card, the radar card, the progress strip, the
-     *  layers panel, the routes panel, the menu sections, the menu tiles. One card radius for
-     *  the whole app: the rider learns one shape, not four. */
-    const val CARD = 16f
-    /** The panel that floats over the map (Material `shapes.large` reads it too). */
-    const val PANEL = 20f
+     *  layers panel, the routes panel, the menu sections, the menu tiles. `rounded_background`
+     *  is CartoDroid's 12 dp box, and the box the selection gets is the same 12 dp box, so one
+     *  radius is the whole app: the rider learns one shape, not four. */
+    const val CARD = 12f
+    /** The panel that floats over the map (Material `shapes.large` reads it too): `rounded_top`. */
+    const val PANEL = 16f
     /** The square map tiles (the right column, the four switch tiles of the layers panel). */
     const val TILE = 12f
-    /** Stadium chips: a radius bigger than half the height is the Google Maps chip. */
-    const val CHIP = 999f
-    /** The row action tiles (`＋` `🏁`) inside a result card. */
-    const val ACTION = 10f
+    /** The chip: CartoDroid ticks a row by painting a 12 dp box under it, so a chip is a rounded
+     *  rectangle, not a stadium. */
+    const val CHIP = 12f
+    /** The row action tiles (`＋` `🏁`) inside a result card: `handle_background` is 4 dp. */
+    const val ACTION = 4f
     /** The place photo square. */
-    const val PHOTO = 10f
-    /** The fields and the buttons of the menu (Material `shapes.small`). */
-    const val FIELD = 12f
-    /** The progress bar line. */
+    const val PHOTO = 4f
+    /** The fields and the buttons of the menu (Material `shapes.small`): the 4 dp handle. */
+    const val FIELD = 4f
+    /** The progress bar line (CartoDroid's 5 dp handle). */
     const val BAR = 3f
 }
 
@@ -64,31 +69,34 @@ object KoveSpace {
 
 // ------------------------------------------------------------------ strokes and elevation (dp)
 object KoveStroke {
-    /** The hairline a Google card carries (the panel reads it as a `setStroke` of 1 dp). */
+    /** The hairline a card carries (the panel reads it as a `setStroke` of 1 dp). */
     const val HAIR = 1f
-    /** The outline of a card that carries an accent (the radar card is red, the strip is blue). */
+    /** The outline of a card that carries an accent (the radar card is the yellow of `warn`, the
+     *  progress strip is the cyan of `accent`). */
     const val ACCENT = 1.5f
     /** The QXS-001 focus ring. */
     const val RING = 3f
     const val NONE = 0f
-    /** The route line, as Google Maps draws it: the blue over its casing, the gray trail the rider
-     *  left behind. The phone `GoogleMap` polyline and the painted frame of the bike screen pay the
-     *  **same** numbers: a road that is 11 dp on the phone and 22 px on the bike is the same road read
-     *  at two sizes, and a route that is thinner on one screen is the route the rider trusts less. */
-    const val ROUTE = 11f
-    const val ROUTE_CASING = 22f
-    const val TRAIL = 8f
+    /** The route line, as **CartoDroid** draws it: `NAVIGATIONLINE_STROKE_WIDTH_TOP` is 8 (the yellow
+     *  line) over `NAVIGATIONLINE_STROKE_WIDTH_BOTTOM` 14 (the black casing), and the trail the rider
+     *  left behind is one step thinner. The phone `GoogleMap` polyline and the painted frame of the bike
+     *  screen pay the **same** numbers: a road that is 8 dp on the phone and 16 px on the bike is the
+     *  same road read at two sizes, and a route that is thinner on one screen is the route the rider
+     *  trusts less. */
+    const val ROUTE = 8f
+    const val ROUTE_CASING = 14f
+    const val TRAIL = 6f
 }
 
 object KoveElev {
-    /** A tile: it sits on the map, so a small lift is enough. */
-    const val TILE = 2f
-    /** A card. */
-    const val CARD = 3f
-    /** A panel that floats over the map (Google's layers card). */
-    const val PANEL = 6f
-    /** The search pill. */
-    const val PILL = 4f
+    /** CartoDroid is **flat**: every panel, dialog and card of it is a fill with a hairline, and no
+     *  surface has a lift. The lift is what made KoveNav read as a Google Maps clone; here the edge is
+     *  the `SEPARATOR` hairline, so the four elevations are zero and the cards are stacked by their
+     *  outlines, the way CartoDroid stacks a list. */
+    const val TILE = 0f
+    const val CARD = 0f
+    const val PANEL = 0f
+    const val PILL = 0f
 }
 
 // ------------------------------------------------------------------ the control sizes (dp)
@@ -165,10 +173,12 @@ object KoveScroll {
 object KoveSp {
     /** The title of a screen (the menu header). */
     const val TITLE = 20f
-    /** The head of a card section, and the head of a panel. */
-    const val SECTION = 15f
-    /** The title of a card, and the title of a result row (the place name). */
-    const val CARD = 15f
+    /** The head of a card section, and the head of a panel: CartoDroid's title strip is 18 sp
+     *  (`UserFormPagerTitleStrip`). */
+    const val SECTION = 18f
+    /** The title of a card, and the title of a result row (the place name): CartoDroid labels its
+     *  rows at 16 sp (`toc_drawer_list_item`, `layername`). */
+    const val CARD = 16f
     /** The words the rider reads at speed. */
     const val BODY = 14f
     /** The secondary line of a row (address, category, distance). */
@@ -194,8 +204,13 @@ object KoveType {
         fontWeight = FontWeight.SemiBold,
         fontSize = KoveSp.SECTION.sp,
         lineHeight = (KoveSp.SECTION + 5).sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 1.2.sp,
     )
+    /** CartoDroid writes every section title in caps (`UserFormPagerTitleStrip`, the
+     *  `textAllCaps` of its layout XML): the head of a section is a strip, not a sentence.
+     *  Compose `TextStyle` has no caps flag, so the head takes the uppercase of its word
+     *  through this helper at the two section-head surfaces (see [KoveSectionCard]). */
+    fun head(text: String) = text.uppercase()
     val cardTitle = TextStyle(
         fontWeight = FontWeight.Bold,
         fontSize = KoveSp.CARD.sp,
@@ -252,6 +267,12 @@ object KoveType {
  * One palette, read with the **app's** night flag (`KoveState.nightMode`, the `🌙` of the layers
  * panel), not the system's. The map is the app, and the rider switches the map to night with
  * `🌙`; the menu, the cards and the Kove panel follow the same flag, so one ride reads one palette.
+ *
+ * The names are **what the colour does**, not what it is: `accent` is the action (CartoDroid's
+ * cyan), `warn` is the attention (CartoDroid's yellow flash), `ok` is the state that is ticked
+ * (CartoDroid's brown primary), and `onAccent` / `onWarn` are the inks that sit on those fills.
+ * The old names (`blue`, `red`, `green`) said what pigment the slot had; the slots moved to
+ * cyan, yellow and brown, so a `pal.red` that paints yellow is not a table the rider can read.
  */
 data class KovePal(
     /** The card / pill / tile surface. */
@@ -266,28 +287,40 @@ data class KovePal(
     val outline: Color,
     /** The ink of a chip that is not ticked. */
     val chipInk: Color,
-    val blue: Color,
-    val blueSoft: Color,
-    val red: Color,
-    val green: Color,
-    /** The ink that sits on a filled blue tile. */
-    val onBlue: Color,
-    /** The shadow of a card (the same black on both modes, so the lift reads the same). */
-    val shadow: Color = Color(0x33000000),
+    /** The action: the link, the selected chip, the filled tile, the progress bar. */
+    val accent: Color,
+    /** The wash a ticked chip gets. */
+    val accentSoft: Color,
+    /** The ink that sits on a filled accent tile. */
+    val onAccent: Color,
+    /** The attention: the focus ring, the radar card, the `🏁` destination, the `■` stop. */
+    val warn: Color,
+    /** The ink that sits on a filled warn surface. */
+    val onWarn: Color,
+    /** The state that is ticked (`✓`, `usar`). */
+    val ok: Color,
+    /** The focus ring of the handlebar: CartoDroid's flash yellow, the colour that reads on the
+     *  dark card of both modes (see `RingDay` / `RingNight`). */
+    val ring: Color,
+    /** CartoDroid is flat, so there is no shadow: `KoveElev` is zero and this ink never lands.
+     *  It stays in the table because `koveSurface` passes it to `Modifier.shadow`. */
+    val shadow: Color = Color(0x00000000),
 )
 
 fun kovePal(night: Boolean) = KovePal(
-    fill = if (night) PillDark else PillLight,
-    screen = if (night) SurfaceDark else SurfaceLight,
-    ink = if (night) OnSurfaceDark else OnSurfaceLight,
-    soft = if (night) SubtleDark else SubtleLight,
-    outline = if (night) OutlineDark else OutlineLight,
-    chipInk = if (night) OnSurfaceDark else ChipGrayDark,
-    blue = GoogleBlue,
-    blueSoft = GoogleBlueSoft,
-    red = GoogleRed,
-    green = GoogleGreen,
-    onBlue = Color(0xFFFFFFFF),
+    fill = if (night) CardNight else CardLight,
+    screen = if (night) ScreenNight else ScreenLight,
+    ink = if (night) InkNight else InkDay,
+    soft = if (night) SoftNight else SoftDay,
+    outline = if (night) OutlineNight else OutlineDay,
+    chipInk = if (night) InkNight else InkDay,
+    accent = if (night) AccentNight else AccentDay,
+    accentSoft = if (night) AccentWashNight else AccentWashDay,
+    onAccent = if (night) OnAccentNight else OnAccentDay,
+    warn = CartYellow,
+    onWarn = if (night) WarnInkNight else WarnInkDay,
+    ok = if (night) OkNight else OkDay,
+    ring = if (night) RingNight else RingDay,
 )
 
 /** The same palette for the Kove panel view tree (the ints the `Paint`/`GradientDrawable` take). */
@@ -298,11 +331,13 @@ data class KovePalInt(
     val soft: Int,
     val outline: Int,
     val chipInk: Int,
-    val blue: Int,
-    val blueSoft: Int,
-    val red: Int,
-    val green: Int,
-    val onBlue: Int,
+    val accent: Int,
+    val accentSoft: Int,
+    val onAccent: Int,
+    val warn: Int,
+    val onWarn: Int,
+    val ok: Int,
+    val ring: Int,
 )
 
 fun kovePalInt(night: Boolean): KovePalInt {
@@ -314,11 +349,13 @@ fun kovePalInt(night: Boolean): KovePalInt {
         soft = p.soft.toArgb(),
         outline = p.outline.toArgb(),
         chipInk = p.chipInk.toArgb(),
-        blue = p.blue.toArgb(),
-        blueSoft = p.blueSoft.toArgb(),
-        red = p.red.toArgb(),
-        green = p.green.toArgb(),
-        onBlue = p.onBlue.toArgb(),
+        accent = p.accent.toArgb(),
+        accentSoft = p.accentSoft.toArgb(),
+        onAccent = p.onAccent.toArgb(),
+        warn = p.warn.toArgb(),
+        onWarn = p.onWarn.toArgb(),
+        ok = p.ok.toArgb(),
+        ring = p.ring.toArgb(),
     )
 }
 

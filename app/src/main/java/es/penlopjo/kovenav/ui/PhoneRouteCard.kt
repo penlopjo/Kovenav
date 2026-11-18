@@ -157,11 +157,11 @@ internal fun RouteCard(
                     "Seguir ruta",
                     fontSize = KoveSp.BODY.sp,
                     fontWeight = FontWeight.Bold,
-                    color = pal.blue,
+                    color = pal.accent,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", onStart)
-                        .background(pal.blueSoft, RoundedCornerShape(KoveShape.CARD.dp))
+                        .background(pal.accentSoft, RoundedCornerShape(KoveShape.CARD.dp))
                         .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.CARD.dp)
                         .clickable(onClick = onStart)
                         .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
@@ -169,7 +169,7 @@ internal fun RouteCard(
                 Text(
                     "Vaciar",
                     fontSize = KoveSp.BODY.sp,
-                    color = pal.blue,
+                    color = pal.accent,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", onClear)
@@ -206,7 +206,7 @@ internal fun RouteCard(
                             (if (last) "🏁 " else "· ") + p.primary,
                             fontSize = KoveSp.BODY.sp,
                             fontWeight = if (last) FontWeight.Bold else FontWeight.Normal,
-                            color = if (last) pal.red else Color.Unspecified,
+                            color = if (last) pal.warn else Color.Unspecified,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -218,7 +218,7 @@ internal fun RouteCard(
                             Text(
                                 "▲",
                                 fontSize = KoveSp.BODY.sp,
-                                color = pal.blue,
+                                color = pal.accent,
                                 modifier = Modifier
                                     .remoteUiTarget(RemoteUiKeys.wayUp(p.placeId), "▲ ${p.primary}", { onMove(p, -1) })
                                     .remoteUiRing(RemoteUiKeys.wayUp(p.placeId), KoveShape.FIELD.dp)
@@ -230,7 +230,7 @@ internal fun RouteCard(
                             Text(
                                 "▼",
                                 fontSize = KoveSp.BODY.sp,
-                                color = pal.blue,
+                                color = pal.accent,
                                 modifier = Modifier
                                     .remoteUiTarget(RemoteUiKeys.wayDown(p.placeId), "▼ ${p.primary}", { onMove(p, 1) })
                                     .remoteUiRing(RemoteUiKeys.wayDown(p.placeId), KoveShape.FIELD.dp)
@@ -241,7 +241,7 @@ internal fun RouteCard(
                         Text(
                             "✕",
                             fontSize = KoveSp.CARD.sp,
-                            color = pal.blue,
+                            color = pal.accent,
                             modifier = Modifier
                                 .remoteUiTarget(RemoteUiKeys.wayDel(p.placeId), "✕ ${p.primary}", { onRemove(p) })
                                 .remoteUiRing(RemoteUiKeys.wayDel(p.placeId), KoveShape.FIELD.dp)
@@ -346,7 +346,7 @@ internal fun RouteCard(
                                     color = pal.soft,
                                 )
                             }
-                            Text("＋", fontSize = KoveSp.CARD.sp, color = pal.blue, modifier = Modifier.padding(horizontal = KoveSpace.SM.dp))
+                            Text("＋", fontSize = KoveSp.CARD.sp, color = pal.accent, modifier = Modifier.padding(horizontal = KoveSpace.SM.dp))
                         }
                     }
                 }
@@ -416,7 +416,7 @@ internal fun RouteCard(
                             Text(
                                 if (r.facing) "mira ✔" else "sentido contrario",
                                 fontSize = KoveSp.META.sp,
-                                color = if (r.facing) pal.green else pal.red,
+                                color = if (r.facing) pal.ok else pal.warn,
                             )
                         }
                         if (r.radar.label.isNotBlank()) {

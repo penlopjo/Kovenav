@@ -21,11 +21,13 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.ui.theme.KoveStroke
-import es.penlopjo.kovenav.ui.theme.RouteBlue
-import es.penlopjo.kovenav.ui.theme.RouteCasingDark
-import es.penlopjo.kovenav.ui.theme.RouteCasingLight
-import es.penlopjo.kovenav.ui.theme.TrailGrayDark
-import es.penlopjo.kovenav.ui.theme.TrailGrayLight
+import es.penlopjo.kovenav.ui.theme.RouteYellow
+import es.penlopjo.kovenav.ui.theme.RouteCasing
+import es.penlopjo.kovenav.ui.theme.TrailGray
+import es.penlopjo.kovenav.ui.theme.CartBrownDark
+import es.penlopjo.kovenav.ui.theme.CartCyan
+import es.penlopjo.kovenav.ui.theme.CartWhite
+import es.penlopjo.kovenav.ui.theme.RadarPale
 
 /**
  * Draws the planned route: a line through the waypoints, one pin per stop, and the
@@ -33,12 +35,16 @@ import es.penlopjo.kovenav.ui.theme.TrailGrayLight
  * its own route line over the roads, so this overlay is the planning preview, and it
  * steps aside when guidance runs ([draw] clears itself and stops framing).
  *
- * The line is drawn like Google Maps draws it: Google blue over a light casing,
- * rounded joints, non-geodesic (a geodesic line arcs across the screen on long
+ * The line is drawn the way CartoDroid draws it: the yellow road of
+ * `NAVIGATIONLINE_STROKE_COLOR_TOP` (`#FFFFFF00`, 8 dp) over the black casing of
+ * `NAVIGATIONLINE_STROKE_COLOR_BOTTOM` (`#FF000000`, 14 dp), rounded joints,
+ * non-geodesic (a geodesic line arcs across the screen on long
  * routes, which no maps app does), round start cap and the arrow as end cap.
  *
- * The pins are the Google Maps style: a numbered pin per intermediate stop, green for
- * the start, red for the destination. They are drawn as bitmaps here (see
+ * The pins are a numbered pin per intermediate stop, cyan (CartoDroid `colorAccent`) for
+ * the start, dark brown (`colorPrimaryDark`) for the destination, yellow for the numbers.
+ * The letter goes in dark brown over yellow, which is the pair CRTDRD uses for a
+ * selected feature. They are drawn as bitmaps here (see
  * `pinBitmap`): the Maps SDK bundled in the Navigation SDK has no `PinConfig` in
  * `AdvancedMarkerOptions`, and a bitmap needs no special renderer, so the same pin
  * shows on the phone **and** on the virtual TFT display.
@@ -73,7 +79,8 @@ class MapRouteOverlay(private val map: GoogleMap) {
             addPin(ll, title, pts.size, i)
         }
         if (pts.size >= 2) {
-            // Casing under, route blue over: the Google Maps route line.
+            // Casing under, road over: CartoDroid's line (`NAVIGATIONLINE_STROKE_COLOR_BOTTOM`
+            // black, `NAVIGATIONLINE_STROKE_COLOR_TOP` yellow), not Google blue.
             addPolyline(pts, CASING_WIDTH, casingColor(), CASING_Z, JointType.ROUND, RoundCap(), RoundCap())
             line = addPolyline(pts, ROUTE_WIDTH, routeColor(), ROUTE_Z, JointType.ROUND, RoundCap(), SquareCap())
         }
@@ -81,7 +88,8 @@ class MapRouteOverlay(private val map: GoogleMap) {
     }
 
     /**
-     * The radars of the corridor as pins: a gray circle with the speed limit, so the
+     * The radars of the corridor as pins: a yellow circle (the attention colour of the
+     * phone radar card) with the speed limit in dark brown, so the
      * rider can see the cameras of the route **before** getting on the bike, and tell
      * where the ride is going to be tight.
      *
@@ -97,7 +105,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
         if (KoveState.navRunning.value) return
         radars.forEach { r ->
             val glyph = r.radar.limitKmh?.toString() ?: "R"
-            val background = if (r.facing) RADAR_GRAY else RADAR_GRAY_PALE
+            val background = if (r.facing) ROUTE_COLOR else RADAR_GRAY_PALE
             try {
                 map.addMarker(
                     MarkerOptions()
@@ -106,7 +114,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
                             "Radar ${r.radar.limitKmh?.toString() ?: "¿"} · km ${"%.1f".format(r.kmAlong)} " +
                                 "· ${r.radar.label}".trimEnd(' '),
                         )
-                        .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyph, background)))
+                        .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyph, background, inkOn(background))))
                         .anchor(0.5f, 0.5f),
                 )?.let { radarMarkers.add(it) }
             } catch (e: Exception) {
@@ -118,7 +126,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
         }
     }
 
-    /** Adds one pin: green start, red destination, numbered in between. */
+    /** Adds one pin: cyan start, dark brown destination, yellow numbers in between. */
     private fun addPin(ll: LatLng, title: String, size: Int, index: Int) {
         val isStart = size > 1 && index == 0
         val isEnd = index == size - 1
@@ -127,13 +135,13 @@ class MapRouteOverlay(private val map: GoogleMap) {
             isEnd -> "Z"
             else -> (index + 1).toString()
         }
-        val background = if (isStart) GOOGLE_GREEN else if (isEnd) GOOGLE_RED else ROUTE_COLOR
+        val background = if (isStart) PIN_START else if (isEnd) PIN_END else ROUTE_COLOR
         try {
             map.addMarker(
                 MarkerOptions()
                     .position(ll)
                     .title(title)
-                    .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyphText, background)))
+                    .icon(BitmapDescriptorFactory.fromBitmap(pinBitmap(glyphText, background, inkOn(background))))
                     .anchor(0.5f, 0.5f),
             )?.let { markers.add(it) }
         } catch (e: Exception) {
@@ -142,12 +150,13 @@ class MapRouteOverlay(private val map: GoogleMap) {
     }
 
     /**
-     * The Google Maps numbered pin, drawn here (a filled circle with the letter in
-     * white): the bundled Maps SDK has no `PinConfig` in `AdvancedMarkerOptions`, and
-     * the classic red alferiz did not match the phone UI. Drawing a bitmap needs no
+     * The numbered pin, drawn here (a filled circle with the letter in the ink of the
+     * fill): the bundled Maps SDK has no `PinConfig` in `AdvancedMarkerOptions`, and
+     * the pair is CartoDroid's — dark brown letters over the yellow road, white over
+     * cyan and brown. Drawing a bitmap needs no
      * special renderer, so it works on the phone **and** on the virtual TFT display.
      */
-    private fun pinBitmap(label: String, color: Int): Bitmap {
+    private fun pinBitmap(label: String, color: Int, ink: Int): Bitmap {
         val s = PIN_PX
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -160,7 +169,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
         fill.color = 0x40000000
         canvas.drawCircle(s / 2f, s / 2f, s / 2f - 2f, fill)
         val text = Paint(Paint.ANTI_ALIAS_FLAG)
-        text.color = 0xFFFFFFFF.toInt()
+        text.color = ink
         text.textAlign = Paint.Align.CENTER
         text.textSize = s * 0.44f
         text.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -168,6 +177,11 @@ class MapRouteOverlay(private val map: GoogleMap) {
         canvas.drawText(label, s / 2f, y, text)
         return bmp
     }
+
+    /** The ink of a letter over a fill: white letters on cyan and brown, the dark brown of
+     *  `colorPrimaryDark` over yellow (white on `#FFFF00` is 1.7:1). */
+    private fun inkOn(color: Int): Int =
+        if (color == ROUTE_COLOR) CartBrownDark.toArgb() else CartWhite.toArgb()
 
     private fun addPolyline(
         pts: List<LatLng>,
@@ -197,23 +211,24 @@ class MapRouteOverlay(private val map: GoogleMap) {
     }
 
     /**
-     * The trail the rider has already driven, in Google gray. The SDK paints the
-     * remaining route in blue; it does not paint what has been driven, so the map
-     * forgets the ride behind the rider. This is the gray line Google Maps keeps.
+     * The trail the rider has already driven, in CartoDroid's unselected road gray
+     * (`disabled_text`, `#6E6E6E`). The SDK paints the
+     * remaining route in yellow; it does not paint what has been driven, so the map
+     * forgets the ride behind the rider. This is the gray trail CRTDRD keeps.
      */
     fun paintTraveled(pts: List<LatLng>) {
         traveled?.remove()
         traveled = null
         if (pts.size < 2) return
-        val gray = (if (KoveState.nightMode.value) TrailGrayDark else TrailGrayLight).toArgb()
+        val gray = TrailGray.toArgb()
         traveled = addPolyline(pts, TRAVELED_WIDTH, gray, TRAVELED_Z, JointType.ROUND, RoundCap(), RoundCap())
     }
 
-    /** The casing colour follows the map style: white on the light map, gray at night. */
-    private fun casingColor(): Int =
-        (if (KoveState.nightMode.value) RouteCasingDark else RouteCasingLight).toArgb()
+    /** The casing is CartoDroid's black road casing (`NAVIGATIONLINE_STROKE_COLOR_BOTTOM`),
+     *  in both modes: the pair does not change with the map style. */
+    private fun casingColor(): Int = RouteCasing.toArgb()
 
-    private fun routeColor(): Int = RouteBlue.toArgb()
+    private fun routeColor(): Int = RouteYellow.toArgb()
 
     /**
      * Frame the camera on the whole route, with padding for the Kove HUD strips.
@@ -298,15 +313,15 @@ class MapRouteOverlay(private val map: GoogleMap) {
         /** The gray trail sits under the route line. */
         const val TRAVELED_Z = 0f
         val TRAVELED_WIDTH = KoveStroke.TRAIL
-        val ROUTE_COLOR = 0xFF4285F4.toInt()
-        val GOOGLE_GREEN = 0xFF34A853.toInt()
-        val GOOGLE_RED = 0xFFEA4335.toInt()
+        val ROUTE_COLOR = RouteYellow.toArgb()
+        /** The start pin is CartoDroid's accent cyan, the destination its dark brown. */
+        val PIN_START = CartCyan.toArgb()
+        val PIN_END = CartBrownDark.toArgb()
         /** Pin size in pixels: the phone pins and the TFT panel pins are drawn at the
          *  same size, so both screens show the same pin. */
         const val PIN_PX = 100
-        /** The radar pin is gray (Google's own speed-camera icon is gray), and paler
-         *  when the camera looks the other way. */
-        val RADAR_GRAY = 0xFF707070.toInt()
-        val RADAR_GRAY_PALE = 0xFFB4B4B4.toInt()
+        /** The radar pin is the yellow of the road (the same attention colour the phone radar card
+         *  uses), and the pale gray of `RadarPale` when the camera looks the other way. */
+        val RADAR_GRAY_PALE = RadarPale.toArgb()
     }
 }

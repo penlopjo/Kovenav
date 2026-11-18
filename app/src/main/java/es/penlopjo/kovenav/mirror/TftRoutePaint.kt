@@ -11,11 +11,13 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.ui.theme.RouteBlue
-import es.penlopjo.kovenav.ui.theme.RouteCasingDark
-import es.penlopjo.kovenav.ui.theme.RouteCasingLight
-import es.penlopjo.kovenav.ui.theme.TrailGrayDark
-import es.penlopjo.kovenav.ui.theme.TrailGrayLight
+import es.penlopjo.kovenav.ui.theme.RouteYellow
+import es.penlopjo.kovenav.ui.theme.RouteCasing
+import es.penlopjo.kovenav.ui.theme.TrailGray
+import es.penlopjo.kovenav.ui.theme.CartCyan
+import es.penlopjo.kovenav.ui.theme.CartBrownDark
+import es.penlopjo.kovenav.ui.theme.CartWhite
+import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
@@ -25,13 +27,15 @@ import es.penlopjo.kovenav.ui.theme.KoveStroke
  * [MapRouteOverlay] draws the route with `GoogleMap.addPolyline`, and paint mode has **no
  * `GoogleMap`**: the frame is a bitmap the app composes, so the road the SDK published
  * (`KoveState.routeEnvelope`, [es.penlopjo.kovenav.nav.NavCoordinator.routeEnvelopeOf]) has to be drawn
- * by the app with the same projection the tiles are painted with ([MapProject]). The casing under, the
- * blue line over, the gray trail behind the rider — the same three lines Google draws, at the same
+ * by the app with the same projection the tiles are painted with ([MapProject]). The black casing
+ * under, the yellow road over, the gray trail behind the rider — the same three lines CartoDroid draws
+ * (`NAVIGATIONLINE_STROKE_COLOR_BOTTOM` casing, `NAVIGATIONLINE_STROKE_COLOR_TOP` road,
+ * `disabled_text` trail), at the same
  * widths, from the same table ([KoveStroke]), so the phone card, the phone map and the bike screen
  * cannot state three different road thicknesses.
  *
  * The lines are painted **inside** [MapProject.tilesTransform] (the tile layer's rotation), so the
- * blue line lands on the road, not beside it. The pins, the chevron and every letter are painted
+ * yellow line lands on the road, not beside it. The pins, the chevron and every letter are painted
  * **outside** it: the HUD does not turn around the rider, and a number in a pin that rotates with the
  * map is unreadable at 60 km/h.
  *
@@ -50,7 +54,7 @@ object TftRoutePaint {
     private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        color = 0xFFFFFFFF.toInt()
+        color = CartWhite.toArgb()
     }
 
     /**
@@ -60,7 +64,6 @@ object TftRoutePaint {
      */
     fun draw(canvas: Canvas, cam: CamSnap, w: Int, h: Int, dpPx: Float) {
         val z = cam.zoom.toInt().coerceIn(3, 21)
-        val night = KoveState.nightMode.value
         val road = KoveState.routeEnvelope.value
         val trail = KoveState.traveledRoute.value
         val stops = RouteStore.pointsOf(KoveRuntime.route.value).map { LatLng(it.first, it.second) }
@@ -68,16 +71,16 @@ object TftRoutePaint {
         // The lines live in the tile layer's rotation, together with the tiles.
         MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing)
         if (trail.size >= 2) {
-            line.color = (if (night) TrailGrayDark else TrailGrayLight).toArgb()
+            line.color = TrailGray.toArgb()
             line.strokeWidth = KoveStroke.TRAIL * dpPx
             canvas.drawPath(MapProject.roadPath(trail, z), line)
         }
         if (road.size >= 2) {
             val path = MapProject.roadPath(road, z)
-            line.color = (if (night) RouteCasingDark else RouteCasingLight).toArgb()
+            line.color = RouteCasing.toArgb()
             line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
             canvas.drawPath(path, line)
-            line.color = RouteBlue.toArgb()
+            line.color = RouteYellow.toArgb()
             line.strokeWidth = KoveStroke.ROUTE * dpPx
             canvas.drawPath(path, line)
         }
@@ -89,11 +92,14 @@ object TftRoutePaint {
             val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing)
             val isStart = stops.size > 1 && i == 0
             val isEnd = i == stops.size - 1
-            fill.color = if (isStart) GOOGLE_GREEN else if (isEnd) GOOGLE_RED else RouteBlue.toArgb()
+            fill.color = if (isStart) CartCyan.toArgb() else if (isEnd) CartBrownDark.toArgb() else RouteYellow.toArgb()
+            // The letter takes the ink of the fill: dark brown over yellow (white on
+            // `#FFFF00` is 1.7:1), white over cyan and brown.
+            glyph.color = if (isStart || isEnd) CartWhite.toArgb() else CartBrownDark.toArgb()
             canvas.drawCircle(p[0], p[1], pinR, fill)
             line.style = Paint.Style.STROKE
             line.strokeWidth = 4f * dpPx
-            line.color = 0x40000000
+            line.color = PinShadow.toArgb()
             canvas.drawCircle(p[0], p[1], pinR, line)
             line.style = Paint.Style.FILL
             glyph.textSize = pinR * 0.9f
@@ -110,7 +116,8 @@ object TftRoutePaint {
         // rider is on comes out of it. Guiding only: planning has no heading to paint.
         if (KoveState.navRunning.value) {
             val r = KoveSize.TILE * dpPx / 2f
-            fill.color = RouteBlue.toArgb()
+            // The rider is CartoDroid's position marker: the accent cyan of `colorAccent`.
+            fill.color = CartCyan.toArgb()
             val chevron = Path()
             chevron.moveTo(w / 2f, h / 2f - r)
             chevron.lineTo(w / 2f + r * 0.72f, h / 2f + r)
@@ -126,10 +133,8 @@ object TftRoutePaint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 3f
-        p.color = 0xFFFFFFFF.toInt()
+        p.color = CartWhite.toArgb()
         return p
     }
 
-    private val GOOGLE_GREEN = 0xFF34A853.toInt()
-    private val GOOGLE_RED = 0xFFEA4335.toInt()
 }

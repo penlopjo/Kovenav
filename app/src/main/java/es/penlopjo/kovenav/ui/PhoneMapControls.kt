@@ -73,7 +73,6 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -82,7 +81,6 @@ import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveType
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
-import es.penlopjo.kovenav.ui.theme.GoogleRed
 
 @Composable
 internal fun SearchPill(
@@ -140,7 +138,7 @@ internal fun SearchPill(
                 // The ink follows the **map's** night flag, because the pill is the night-driven
                 // surface, not the system theme.
                 textStyle = KoveType.body.copy(color = pal.ink),
-                cursorBrush = SolidColor(pal.blue),
+                cursorBrush = SolidColor(pal.accent),
                 modifier = Modifier
                     .weight(1f)
                     .remoteUiTarget(RemoteUiKeys.PILL_FIELD, "Campo de la pill", { pillFocus.requestFocus() })
@@ -160,7 +158,7 @@ internal fun SearchPill(
                 Text(
                     "✕",
                     style = KoveType.cardTitle,
-                    color = pal.blue,
+                    color = pal.accent,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", onClear)
                         .remoteUiRing(RemoteUiKeys.PILL_CLEAR, KoveShape.CHIP.dp)
@@ -171,7 +169,7 @@ internal fun SearchPill(
             Text(
                 "🎤",
                 style = KoveType.body,
-                color = pal.blue,
+                color = pal.accent,
                 modifier = Modifier
                     .remoteUiTarget(RemoteUiKeys.PILL_VOICE, "Voz para buscar", onVoice)
                     .remoteUiRing(RemoteUiKeys.PILL_VOICE, KoveShape.CHIP.dp)
@@ -233,14 +231,16 @@ internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
 }
 
 /**
- * The autocomplete results as Google Maps' white cards. The list is drawn in the planning
+ * The autocomplete results as cards: the `CardLight` surface of the table (white over the
+ * map), with the hairline and the flat edge CartoDroid uses. The list is drawn in the planning
  * column (260 dp, as today) **and** in the guiding search block (200 dp, so the SDK's own
  * cards and footer stay free at the bottom of the screen), and the rows carry the two
  * route actions when a route is active:
  *
  * - `＋` drops the place **in the route**, at the km it projects to on the corridor (the
  *   same `＋` the POI rows of the route card use), not at the end;
- * - `🏁` is Google Maps' `Llegar aquí`: the place is the destination of the ride.
+ * - `🏁` is `Llegar aquí`: the place is the destination of the ride, painted in CartoDroid's
+ *   yellow (the `FLASH_COLOR` CRTDRD flashes a selected feature with).
  *
  * Both re-compute the guided route (`startGuidance`), so the SDK line, the voice and the
  * Kove HUD follow the new stops. The place card is fetched on an explicit press (the
@@ -310,10 +310,10 @@ internal fun ResultsList(
     // the ring (modo UI) can reach; the rest of the list enters the viewport with the scroll
     // door of `RemoteUiFocus` in modo UI.
     // The `＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula` line
-    // is **not printed**: the row itself draws `＋` and `🏁` in Google blue/red, and the line ate
+    // is **not printed**: the row itself draws `＋` in cyan and `🏁` in yellow, and the line ate
     // a line of the results block every time a route was active, which is the common case.
     // The meanings live in this note (and in the docs of `ResultsList`): `＋` inserts the place
-    // at the km it projects on the corridor, `🏁` is Google Maps' `Llegar here` (the destination
+    // at the km it projects on the corridor, `🏁` is `Llegar aquí` (the destination
     // of the ride), and both re-compute the guided route.
     if (guiding && !routeActive) {
         Text(
@@ -339,40 +339,40 @@ internal fun MapChip(
     onClick: () -> Unit,
 ) {
     val pal = kovePalNow()
-    // The chip is the stadium of Google Maps (a radius bigger than half its height), and the tick is
-    // the **pair** fill+outline in Google blue: an un-ticked group has to be read before it is
-    // pressed, so its letter is the darkest ink the palette has (`#3C4043` on the white day chip,
-    // the near-white ink on the night chip), and the ticked chip is the light blue Google gives a
-    // selected filter.
+    // The chip is the stadium (a radius bigger than half its height), and the tick is the
+    // **pair** fill+outline in CartoDroid's cyan: an un-ticked group has to be read before it is
+    // pressed, so its letter is the darkest ink the palette has (the `#222222` of `DARK_GRAY` on
+    // the day chip, `WHITE` on the night chip), and the ticked chip is the cyan wash of
+    // `DARKCYAN_SELECTED` a selected row gets.
     val shape = RoundedCornerShape(KoveShape.CHIP.dp)
     Text(
         label,
         style = KoveType.body,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        color = if (selected) pal.blue else pal.chipInk,
+        color = if (selected) pal.accent else pal.chipInk,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .remoteUiTarget(id, label, onClick)
-            .background(if (selected) pal.blueSoft else pal.fill, shape)
-            .border(KoveStroke.HAIR.dp, if (selected) pal.blue else pal.outline, shape)
+            .background(if (selected) pal.accentSoft else pal.fill, shape)
+            .border(KoveStroke.HAIR.dp, if (selected) pal.accent else pal.outline, shape)
             .remoteUiRing(id, KoveShape.CHIP.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
     )
 }
 
-/** Google Maps' square map button: white tile (dark pill at night), thin border, glyph
- *  centred. **`selected` fills the tile** in Google blue (the layers and POI switches),
+/** The square map button: white tile (dark pill at night), thin border, glyph
+ *  centred. **`selected` fills the tile** in CartoDroid's cyan (the layers and POI switches),
  *  because the state cannot travel in the glyph: these glyphs are **emoji** (`🚗` `🔊`
  *  `🌙` `📷` `🗺` `📍`), and Android paints an emoji from its **color** font, so `color =`
  *  and `fontWeight =` reach neither of them. Painting the state in the letter made the
  *  four tiles of the layers panel draw the same square with the switch on and with it
  *  off, and the rider had no way to know whether Tráfico, Voz, Noche or the radar watch
- *  were pulsated. The state therefore lives in the **tile**: ON is the filled blue square,
+ *  were pulsated. The state therefore lives in the **tile**: ON is the filled cyan square,
  *  OFF is the empty square with its thin border — the same filled/empty pair `MapChip`
- *  paints with a word, where the letter *can* take the color. `accent` is the Google red
- *  of the stop. `desc` is the word the glyph stands for, read by TalkBack (`contentDescription`
+ *  paints with a word, where the letter *can* take the color. `accent` is the yellow of the
+ *  stop (CartoDroid's attention colour). `desc` is the word the glyph stands for, read by TalkBack (`contentDescription`
  *  **plus its state**): an emoji says nothing about ON/OFF on its own, so an unlabelled
  *  accessibility tree would leave a screen reader with the same dead end the eye has. */
 @Composable
@@ -388,7 +388,7 @@ internal fun MapBtn(
     val pal = kovePalNow()
     // The tile is the square language of the app: the hairline and the lift of a card, the radius
     // of [KoveShape.TILE], and the state in the **fill**, not in the glyph.
-    val fill = if (selected) pal.blue else pal.fill
+    val fill = if (selected) pal.accent else pal.fill
     Box(
         modifier = Modifier
             .remoteUiTarget(glyph, desc ?: glyph, onClick)
@@ -425,11 +425,11 @@ internal fun MapBtn(
             // the glyph came out near-white, so the six buttons read as disabled.
             color = when {
                 accent != Color.Unspecified -> accent
-                // ON: the tile is Google blue, so a letter that is **not** an emoji (the
+                // ON: the tile is CartoDroid cyan, so a letter that is **not** an emoji (the
                 // `N`, the `◎`, the `＋−`, the `■` family) goes white on it or it would
                 // vanish into the fill. The emoji ignore this and keep their own colors,
                 // which is exactly why the fill, not the glyph, is the state sign.
-                selected -> pal.onBlue
+                selected -> pal.onAccent
                 else -> pal.ink
             },
         )
@@ -477,8 +477,8 @@ internal fun ResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
     ) {
-        // The place's own photo (FetchPhoto), in the square Google Maps puts at the
-        // left of each result row.
+        // The place's own photo (FetchPhoto), in the photo square at the left of each
+        // result row.
         // The photo square only when there is room for it: on a narrow phone it eats a sixth
         // of the card and the words are what matters, so `photoTile` arrives 0 dp there and the
         // row starts with the words (see the width rule at the search container in
@@ -488,7 +488,7 @@ internal fun ResultRow(
             Box(
                 modifier = Modifier
                     .size(photoTile)
-                    .background(pal.blueSoft, RoundedCornerShape(KoveShape.PHOTO.dp)),
+                    .background(pal.accentSoft, RoundedCornerShape(KoveShape.PHOTO.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 val photo = card?.photo
@@ -523,7 +523,7 @@ internal fun ResultRow(
             // its content and the free space: the words get what they need up to the row, and
             // the distance/category chips always keep their slice.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
-                // The title is a **link** (Google blue, underline): it is the door that
+                // The title is a **link** (CartoDroid cyan, underline): it is the door that
                 // expands the place card in the row. A link on a ~200 dp text gives the
                 // gloved thumb a zone bigger than any 34 dp tile, and the `★` tile went
                 // out of the row: the row press (`onPick`) is the add, the title press
@@ -533,7 +533,7 @@ internal fun ResultRow(
                 Text(
                     p.primary,
                     style = KoveType.cardTitle,
-                    color = pal.blue,
+                    color = pal.accent,
                     textDecoration = TextDecoration.Underline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -544,7 +544,7 @@ internal fun ResultRow(
                         .clickable(onClick = onShowDetail),
                 )
                 if (distance.isNotEmpty()) {
-                    Text(distance, style = KoveType.metaBold, color = pal.blue, maxLines = 1)
+                    Text(distance, style = KoveType.metaBold, color = pal.accent, maxLines = 1)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -557,14 +557,14 @@ internal fun ResultRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (category.isNotEmpty()) {
-                    Text(category, style = KoveType.meta, color = pal.blue, maxLines = 1)
+                    Text(category, style = KoveType.meta, color = pal.accent, maxLines = 1)
                 }
             }
             if (card != null) {
                 Text(
                     "${card.rating} · ${card.address} · ${card.status}",
                     style = KoveType.caption,
-                    color = pal.blue,
+                    color = pal.accent,
                     maxLines = 2,
                 )
                 // The Places Terms oblige showing the photo attribution, so the credit
@@ -601,10 +601,11 @@ internal fun ResultRow(
             if (routeActive) {
                 // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
                 // destination. Both re-compute the guided route, so the SDK line, the voice and
-                // the Kove HUD follow the change. Google red on `🏁` is the colour Google Maps
-                // gives the destination, so the two presses are not read as one.
-                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.blue, actionTile, { onAddStop(p) })
-                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, pal.red, actionTile, { onSetDestination(p) })
+                // the Kove HUD follow the change. CartoDroid yellow on `🏁` is the attention
+                // colour (the `FLASH_COLOR` CRTDRD flashes a selected feature with), so the two
+                // presses are not read as one.
+                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.accent, actionTile, { onAddStop(p) })
+                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, pal.warn, actionTile, { onSetDestination(p) })
             }
         }
     }

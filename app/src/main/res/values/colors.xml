@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <!-- The palette of the app, the same values `ui/theme/Color.kt` uses. The XML side is what
+         the window (status bar, bar background) reads; the letters, the cards and the painted
+         route read the Kotlin table. The names are CartoDroid's. -->
+    <color name="kove_white">#FFFFFFFF</color>
+    <color name="kove_brown">#FF977D66</color>
+    <color name="kove_brown_dark">#FF503321</color>
+    <color name="kove_cyan">#FF00BEF3</color>
+    <color name="kove_cyan_selected">#FF0099CC</color>
+    <color name="kove_dark_gray">#FF222222</color>
+    <color name="kove_yellow">#FFFFFF00</color>
+    <color name="kove_separator">#AAFFFFFF</color>
+    <color name="kove_disabled">#FF6E6E6E</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

@@ -31,6 +31,10 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.kovePalInt
+import es.penlopjo.kovenav.ui.theme.RouteYellow
+import es.penlopjo.kovenav.ui.theme.TrailBrown
+import es.penlopjo.kovenav.ui.theme.CartBrownDark
+import es.penlopjo.kovenav.ui.theme.CartYellow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
@@ -292,7 +296,8 @@ class TftWindow(
      * - the **trip progress + ETA card** are on (the Google Maps bottom cards);
      * - the recenter button is off: the TFT is not a touch screen the rider can use
      *   with gloves, the handlebar keys move the camera;
-     * - the theme colour is Google blue, so the SDK cards match the phone screen.
+     * - the theme colour is CartoDroid's yellow road line, so the SDK cards match the phone
+     *   screen and the painted route.
      *
      * Every call is guarded: the SDK throws `ApiIllegalStateException` from its state
      * machine, which on a bike (no PC) means a black panel and a dead process.
@@ -302,15 +307,18 @@ class TftWindow(
      */
     private fun configureUi() {
         navStep("styling") {
-            // The strip is painted with the palette blue, so the guided screen is the same blue as the
-            // map panels, the ring and the phone card (`kovePalInt`), not a second Google constant.
-            val blue = kovePalInt(KoveState.nightMode.value).blue
+            // The strip is painted with the CartoDroid palette: the yellow line of the route
+            // (`RouteYellow`, the `NAVIGATIONLINE_STROKE_COLOR_TOP` CRTDRD paints its navigation
+            // line with) as primary, and the brown of `colorPrimary` as secondary, so the
+            // SDK strip matches the painted route on the overlay and the card on the phone.
+            val yellow = RouteYellow.toArgb()
+            val brown = TrailBrown.toArgb()
             navigationView.setStylingOptions(
                 StylingOptions()
-                    .primaryDayModeThemeColor(blue)
-                    .primaryNightModeThemeColor(blue)
-                    .secondaryDayModeThemeColor(blue)
-                    .secondaryNightModeThemeColor(blue),
+                    .primaryDayModeThemeColor(yellow)
+                    .primaryNightModeThemeColor(yellow)
+                    .secondaryDayModeThemeColor(brown)
+                    .secondaryNightModeThemeColor(brown),
             )
         }
         navStep("navUi") { navigationView.setNavigationUiEnabled(true) }
@@ -321,21 +329,23 @@ class TftWindow(
         navStep("etaCard") { navigationView.setEtaCardEnabled(true) }
         navStep("recenter") { navigationView.setRecenterButtonEnabled(false) }
         navStep("reportIncident") { navigationView.setReportIncidentButtonEnabled(false) }
-        // The Google Maps speedometer, same colours as the phone (white circle / black
-        // digits, Google red when over the limit; dark pill + white digits at night).
+        // The speedometer, same colours as the phone: the card of the palette (`pal.fill` with
+        // `pal.ink`) so `🌙` moves it with the cards, and CartoDroid's yellow `#FFFF00` with the
+        // dark brown of `colorPrimaryDark` when over the limit.
         // Parameter order: bg day/minor, bg night/minor, text day/minor, text
         // night/minor, then the same four for the over-limit severity.
         navStep("speedometerStyle") {
+            val pal = kovePalInt(KoveState.nightMode.value)
             navigationView.setSpeedometerUiOptions(
                 SpeedometerUiOptions(
-                    0xFFFFFFFF.toInt(),
-                    0xFF303134.toInt(),
-                    0xFF202124.toInt(),
-                    0xFFE8EAED.toInt(),
-                    0xFFEA4335.toInt(),
-                    0xFFC5221F.toInt(),
-                    0xFFFFFFFF.toInt(),
-                    0xFFFFFFFF.toInt(),
+                    pal.fill, // day, normal: the day card (47 % black over the map)
+                    pal.fill, // night, normal: the panel gray of CartoDroid
+                    pal.ink, // day, normal: `#EEE`, the HUD letters of CRTDRD
+                    pal.ink, // night, normal: white
+                    CartYellow.toArgb(), // day, over limit: the attention yellow
+                    CartYellow.toArgb(), // night, over limit: the same yellow
+                    CartBrownDark.toArgb(), // day, over limit: `colorPrimaryDark` on yellow
+                    CartBrownDark.toArgb(), // night, over limit: the same pair
                 ),
             )
         }

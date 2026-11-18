@@ -83,6 +83,21 @@ Package: `es.penlopjo.kovenav`
   by the system dark mode: `KoveNavTheme` takes `nightMode` as its dark flag, the phone surfaces read
   `LocalKoveNight` (`kovePalNow()`), the panel reads `pal(night)`. A `KoveShape`/`KoveSp` value is
   written in one place; the Material `Typography` and `Shapes` are built from the same table.
+- The palette is **CartoDroid's** (`CRTDRD`, `values/color.xml`): brown `#977D66` (`colorPrimary`),
+  dark brown `#503321` (`colorPrimaryDark`, the ink on yellow), cyan `#00BEF3` (`colorAccent`, the link)
+  and `#0099CC` (`DARKCYAN_SELECTED`, the fill of a selected row), dark gray `#222222` panels with
+  white letters and the `#AAFFFFFF` hairline (`SEPARATOR`), yellow `#FFFF00` (`FLASH_COLOR`, the
+  navigation line) as the attention colour. The route is the yellow road over the black casing
+  (`NAVIGATIONLINE_STROKE_COLOR_TOP`/`_BOTTOM`, 8/14 dp = `KoveStroke.ROUTE`/`ROUTE_CASING`) and the
+  trail is `disabled_text` gray: **no Google blue is painted anywhere**. `KoveElev` is 0 (CartoDroid is
+  flat, the hairline is the edge), the radii are 12/16/4 dp (`rounded_background`/`rounded_top`/
+  `handle_background`), the section head is 18 sp caps (`UserFormPagerTitleStrip`, via
+  `KoveType.head`), and the status bar is `#222222` with white letters (`themes.xml` + the
+  `SideEffect` of `KoveNavTheme`). A new colour comes from `ui/theme/Color.kt`, never a literal.
+- The focus ring is **CartoDroid's flash yellow** (`CartYellow`, `FLASH_COLOR` `#88FFFF00`,
+  `RingDay`/`RingNight`): the card is dark in both modes, so yellow is 19.6:1 on it. `KovePal.ring` /
+  `KovePalInt.ring` is the table, `RemoteUiCompose.remoteUiRing` and `TftPanelRing.paintRing` read it
+  (the panel repaints its paints on every ring pass).
 - Shared surfaces: `koveSurface`, `koveCard`, `KoveSectionCard`, `KoveTileShell`, `KoveChipShell`,
   `KoveStatusChip`, `KovePillField` (`ui/KoveStyle.kt`). A new panel/tile/chip must go through these, not
   through a hand-written `.background(..., RoundedCornerShape(14.dp))`.

@@ -95,9 +95,9 @@ internal fun RoutesPanel(
             // The head names what the panel is the door of, in words: the tile is a glyph, and a
             // rider who opens it with the ring reads the line, not the glyph.
             Text(
-                "Rutas de estos stops",
+                KoveType.head("Rutas de estos stops"),
                 style = KoveType.section,
-                color = kovePalNow().blue,
+                color = kovePalNow().accent,
             )
             VariantsSection(
                 variants,
@@ -156,11 +156,11 @@ internal fun VariantsSection(
         Text(
             "Calcular",
             style = KoveType.bodyBold,
-            color = pal.blue,
+            color = pal.accent,
             maxLines = 1,
             modifier = Modifier
                 .remoteUiTarget(RemoteUiKeys.calc(prefix), "Calcular rutas", onCalc)
-                .background(pal.blueSoft, RoundedCornerShape(KoveShape.CHIP.dp))
+                .background(pal.accentSoft, RoundedCornerShape(KoveShape.CHIP.dp))
                 .remoteUiRing(RemoteUiKeys.calc(prefix), KoveShape.CHIP.dp)
                 .clickable(onClick = onCalc)
                 .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
@@ -224,7 +224,7 @@ internal fun VariantsSection(
                         if (active) "✓" else if (v.ok) "usar" else "—",
                         style = KoveType.caption,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) pal.green else pal.blue,
+                        color = if (active) pal.ok else pal.accent,
                     )
                 }
             }

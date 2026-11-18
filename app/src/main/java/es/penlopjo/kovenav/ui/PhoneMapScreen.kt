@@ -116,14 +116,15 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   are not POI results: they come from the OSM census in the APK ([RadarStore]), and
  *   they are **read-only** (a speed camera is not a stop the rider can add);
  * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
- *   and the metres left, in Google red. It is the **1000 m band** of the 1 Hz radar watch
+ *   and the metres left, in CartoDroid yellow. It is the **1000 m band** of the 1 Hz radar watch
  *   ([RadarWatch]), the switch of `Radares avisos` / `Avisos`: **500 m** adds the voice
  *   (`Radar 50, 500 metros`, only when `Voz` is on) and **200 m** the voice + the buzz.
  *   Each band is announced once per radar per ride, radars that look the other way are
  *   skipped, and the watch runs on the projected route metres, not as the crow flies. The
  *   card is mirrored to the TFT as everything on this screen is.
  * - the **progress bar** at top-left, under the radar card, **while guiding**: the whole
- *   route as a line painted blue up to the rider, with one tick per mark at its kilometre
+ *   route as a line painted cyan (CartoDroid `colorAccent`) up to the rider, with one tick per
+ *   mark at its kilometre
  *   — `●` waypoint, `🏁` destination, `⛽` gas station, `📷` radar that faces the rider —
  *   and the counts of what is ahead. The SDK's own trip progress bar cannot be marked
  *   (`setTripProgressBarEnabled` only shows/hides it, `StylingOptions` only tints it), so
@@ -817,7 +818,7 @@ fun PhoneMapScreen(
                     // The stop lives here, not in the SDK footer: the rider reaches it in the
                     // same column as the zoom, and the SDK's footer stays free for its own
                     // ETA card.
-                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, kovePalNow(night).red, tile = tile, desc = "Parar la guía")
+                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, kovePalNow(night).accent, tile = tile, desc = "Parar la guía")
                 }
             }
     }
