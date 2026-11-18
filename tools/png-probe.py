@@ -131,6 +131,23 @@ def share_of_route(rows, channels, x0, y0, x1, y1, step=3):
     return round(100 * hit / n, 2) if n else None
 
 
+def share_of_white(rows, ch, x0, y0, x1, y1, step=2):
+    """Near-white pixels of a window. Measured **at the screen centre** (the rider's square): the painted
+    frame draws the rider's chevron in white, `0xFFFFFFFF`, exactly at the centre when guiding, so a
+    non-zero share is the chevron on the screen, and 0 % with `navRunning` is the rider missing from the
+    bike picture."""
+    hit = n = 0
+    for y in range(y0, y1, step):
+        line = rows[y]
+        for x in range(x0, x1, step):
+            k = x * ch
+            r, g, b = line[k], line[k + 1], line[k + 2]
+            if r > 230 and g > 230 and b > 230:
+                hit += 1
+            n += 1
+    return round(100 * hit / n, 2) if n else None
+
+
 def main():
     path = sys.argv[1]
     w, h, ch, rows = decode(path)
@@ -156,6 +173,11 @@ def main():
     mx0, my0, mx1, my1 = 110, 140, min(w - 10, w), min(700, h)
     if mx1 > mx0 and my1 > my0:
         print(f"ruta pintada (azul de Google en el area del mapa): {share_of_route(rows, ch, mx0, my0, mx1, my1)} %")
+    # The rider is painted at the centre of the screen (heading-up puts the road under it).
+    cx, cy = w // 2, h // 2
+    if cx > 30 and cy > 30:
+        rider = share_of_white(rows, ch, cx - 30, cy - 30, cx + 30, cy + 30)
+        print(f"chevron del rider (blanco en el centro 60x60): {rider} %")
     total = band(rows, ch, 0, 0, w, h)
     print(f"media de toda la pantalla: {total}")
 
