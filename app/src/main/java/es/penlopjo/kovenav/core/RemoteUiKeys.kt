@@ -103,6 +103,11 @@ object RemoteUiKeys {
     const val CHIP_MAP = "Mapa"
     const val CHIP_TERRAIN = "Relieve"
     const val CHIP_SATELLITE = "Foto"
+    /** `Híbrida` is the satellite tile with the road labels on it (`lyrs=y`), which is the layer a
+     *  rider guides by: the photo of the ground **and** the names of the streets. It is a separate key
+     *  from `Foto` because the ring must be able to select the labelled photo without selecting the
+     *  bare one. */
+    const val CHIP_HYBRID = "Híbrida"
     const val CHIP_MIRROR = "Espejo"
     const val CHIP_UI_IN_TFT = "UI en TFT"
     /** `Ver ruta` frames the route on the camera that owns it. */

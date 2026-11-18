@@ -173,14 +173,24 @@ internal fun LayersPanel(
                         onMapType(GoogleMap.MAP_TYPE_NORMAL)
                     }
                 }
-                item {
-                    MapChip(RemoteUiKeys.CHIP_TERRAIN, mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
-                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
-                    }
-                }
+                // The aerial pair is drawn together: `Foto` is the tile server layer `s`, `Híbrida` is
+                // `y` (the same photo with the road labels), and the rider who wants the photo picks
+                // one of the two, not a chip that promises a layer the app cannot paint. The tile
+                // server answers both layers from Spain (measured, see `MapLayers`), so the four chips
+                // are four layers the painted frame really paints.
                 item {
                     MapChip(RemoteUiKeys.CHIP_SATELLITE, mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
                         onMapType(GoogleMap.MAP_TYPE_SATELLITE)
+                    }
+                }
+                item {
+                    MapChip(RemoteUiKeys.CHIP_HYBRID, mapType == GoogleMap.MAP_TYPE_HYBRID, night) {
+                        onMapType(GoogleMap.MAP_TYPE_HYBRID)
+                    }
+                }
+                item {
+                    MapChip(RemoteUiKeys.CHIP_TERRAIN, mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
+                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
                     }
                 }
             }
