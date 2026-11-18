@@ -198,6 +198,24 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
 - `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
   son sondas de hardware: su salida es una sesión de `tmp/field/`.
 
+## Protocolo de la salida (la prueba física)
+
+1. **Antes de salir**, con el teléfono en el escritorio: `tmp-setup.ps1` y la cadena de cierre
+   (`test-jvm.ps1`, `sweeps.ps1`, `root-sweep.ps1`). El build que se prueba en la calle es el build
+   que salió verde, y `installDebug` lo pone en el teléfono.
+2. **Arranque de la medición**: `bench.ps1 -Slug kove-<prueba> -Clear -Grow -Seconds <minutos>`.
+   Limpia el anillo, espera el paseo y vuelca al final. El teléfono va en el bolsillo; el script no
+   toca la bici, la TFT ni el BLE.
+3. **En la parada**, con el cable y la pantalla desbloqueada:
+   `capture.ps1 -Slug kove-<prueba> -All` (log, captura, volcado de vista y los tres PNG de la TFT).
+   Los PNG `600x1024` son lo que el app pintó; la imagen en la pantalla de la Kove la ve el ojo, y
+   eso es lo que cierra una tarea `[hardware]`.
+4. **Rellena `notes.txt`**: hardware (Kove encendida, batería, versión del build), orden de la prueba
+   y resultado. Lo capturado no se edita.
+5. `bench.ps1 -From tmp/bench/<sesión>/bench.log` reproduce los números sin teléfono. Se comparan con
+   la referencia (`frame p50 6.7 | p90 13`), y la línea de campo que lo dice se cita en
+   `TODO-mando-ui.md`.
+
 ## Retención
 
 `tmp/` no se commitea, y su tamaño es el de las capturas: 63 MB de logs de teclas son una
