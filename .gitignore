@@ -33,3 +33,6 @@ win.txt
 /lc.txt
 /ui.xml
 /tools/__pycache__/
+
+# fichero de mensaje de commit (scratch, no repo)
+.git-commit-msg.txt
