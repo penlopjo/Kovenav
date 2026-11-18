@@ -9,6 +9,7 @@ import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RouteStore
 
 /**
  * The picture the app makes with its own hands.
@@ -29,6 +30,17 @@ import es.penlopjo.kovenav.core.KoveState
  *  memory, so a handlebar pan slides the road under the rider at the frame rate, and the network only
  *  answers the edge tiles that enter the screen (see [TftMapSource]). The first model — one Static Maps
  *  picture per camera — jumped: the picture arrived 1–2 s after each pan, centred on the new camera.
+ *
+ * **The route is drawn by the app, from the road the SDK published.** Paint mode has no `GoogleMap`, so
+ *  [MapRouteOverlay] (polylines added to a live map) cannot exist here. `KoveState.routeEnvelope` is the
+ *  polyline `Navigator.routeSegments` gave the phone, and [TftRoutePaint] draws it with [MapProject] —
+ *  the same projection the tiles are painted with, inside the same rotation, so the blue line lands on
+ *  the road, not beside it. The pins and the chevron are drawn in screen space: the HUD does not turn.
+ *
+ * **The map is heading-up.** The tile layer is rotated by `-bearing` around the camera, so the road the
+ *  rider drives is up, and the tile box the fetcher asks is the square the rotated screen sweeps (see
+ *  [MapProject.tileBox]). The panel layer is painted **outside** the transform: the cards, the ring and
+ *  the letters never rotate around the rider.
  *
  * **The panel is a cached layer.** The view tree is drawn into [panelBmp] **only when it invalidated
  *  itself** (the ring focus, a chip row, a panel opening, a card that rebuilt), and a normal frame is
@@ -67,11 +79,13 @@ class TftFrameSource(
 
     /** The camera the last painted frame used, so a press that did not move the camera costs nothing. */
     private var lastCamKey = ""
+    private var lastRouteKey = ""
     private var lastDrawn = -1
 
     /** The measured stages, printed in [costLine] so the field reads the frame cost, not a guess. */
     @Volatile private var panelMs = 0L
     @Volatile private var tilesMs = 0L
+    @Volatile private var routeMs = 0L
     @Volatile private var blitMs = 0L
     @Volatile private var frameMs = 0L
 
@@ -88,12 +102,13 @@ class TftFrameSource(
     fun needsPaint(): Boolean {
         val cam = CameraMirror.panelCam.value
         val key = keyOf(cam)
+        val rk = routeKeyOf()
         val cached = if (cam != null)
-            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
         else 0
         // The flag is peeked here and taken in [compose]: a tick that skips the frame must leave the
         // panel repaint for the next tick.
-        return key != lastCamKey || panel.peekPanelDirty() || cached > lastDrawn
+        return key != lastCamKey || rk != lastRouteKey || panel.peekPanelDirty() || cached > lastDrawn
     }
 
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
@@ -101,7 +116,8 @@ class TftFrameSource(
         val t0 = SystemClock.elapsedRealtime()
         val cam = CameraMirror.panelCam.value
         val key = keyOf(cam)
-        if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+        val rk = routeKeyOf()
+        if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
         // The panel layer is repainted only when the tree invalidated: `renderAll` + layout + draw of
         // the whole tree is the expensive part of a frame, and the tree changes on presses, not on
         // every frame tick.
@@ -123,14 +139,24 @@ class TftFrameSource(
         if (cam != null) {
             // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
             // fill as the fetcher thread answers. A missing tile is the base background, never a black
-            // panel with the phone asleep.
-            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value)
+            // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
+            // and the route line is drawn with the same projection, inside the same transform.
+            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
         }
         tilesMs = SystemClock.elapsedRealtime() - t2
+        val tR = SystemClock.elapsedRealtime()
+        if (cam != null) {
+            // The route the SDK published, the trail the rider drove, the pins of the stops and the
+            // rider's chevron. Paint mode has no `GoogleMap`, so the app draws the road itself
+            // (`TftRoutePaint`), from `KoveState.routeEnvelope`.
+            TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density)
+        }
+        routeMs = SystemClock.elapsedRealtime() - tR
         val t3 = SystemClock.elapsedRealtime()
         canvas.drawBitmap(panelBmp, 0f, 0f, null)
         blitMs = SystemClock.elapsedRealtime() - t3
         lastCamKey = key
+        lastRouteKey = rk
         lastDrawn = drawn
         frameMs = SystemClock.elapsedRealtime() - t0
         if (key != keyOf(cam) && lastStepAt > 0) stepLatMs = SystemClock.elapsedRealtime() - lastStepAt
@@ -140,6 +166,13 @@ class TftFrameSource(
     private fun keyOf(cam: CamSnap?): String =
         cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}" } ?: "null"
 
+    /** The route data the frame draws: the road the SDK published, the trail driven, the stops whose
+     *  coordinates have arrived, and the palette the line colors come from. A point that arrives is a
+     *  new line the rider must see, so the sizes are the key, not a flag the panel owns. */
+    private fun routeKeyOf(): String =
+        "${KoveState.routeEnvelope.value.size}-${KoveState.traveledRoute.value.size}-" +
+            "${RouteStore.coords.value.size}-${KoveState.nightMode.value}-${KoveState.navRunning.value}"
+
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
         "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()}"
@@ -147,7 +180,8 @@ class TftFrameSource(
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
-        "frame ${frameMs} ms (panel ${panelMs} · teselas ${tilesMs} · capa ${blitMs}) · paso→frame ${stepLatMs} ms"
+        "frame ${frameMs} ms (panel ${panelMs} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
+            "paso→frame ${stepLatMs} ms"
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */

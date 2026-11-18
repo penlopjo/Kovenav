@@ -9,21 +9,16 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.SystemClock
-import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.core.KoveLog
-import java.io.ByteArrayInputStream
+import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.MapProject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URL
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
-import kotlin.math.cos
-import kotlin.math.ln
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.tan
+import kotlin.math.floor
 
 /**
  * The map the app draws under its tiles, **with the phone asleep**, as a **tile cache**.
@@ -43,11 +38,12 @@ import kotlin.math.tan
  * Mercator gives the pixel of the camera inside the tile grid, and the grid is drawn so the camera lands
  * in the middle of the screen. A `+`/`-` changes zoom level `z` (the grid is re-asked at the new zoom).
  *
- * **Satellite in the EEA**: Static Maps refuses satellite/hybrid in the European Economic Area
- * (measured in the field log: `Static Maps 403 … satellite and hybrid map types are not available for
- * your account and region … /maps/comms/eea/maps-static`). The tile server answers the same rule for
- * satellite, so a failing satellite tile drops the layer to roads with one log line, and the phone map
- * (the Maps SDK) keeps satellite. Roads are what the bike screen shows in the EU.
+ * **Satellite and hybrid are served in the EU by the tile server.** The EEA refusal (`Static Maps 403
+ * … satellite and hybrid map types are not available for your account and region`) is the **Static
+ * Maps API** rule, and the first tile model (one Static Maps picture per camera) obeyed it, so the
+ * bike screen fell to roads. The tile server was measured from Europe and answers satellite (`lyrs=s`,
+ * JPEG, 72,5 KB) and hybrid (`lyrs=y`, JPEG, 85 KB) with 200. The bike screen paints the layer the
+ * rider picked; the layer codes are the table of [MapLayers], and `MapLayersTest` fixes them.
  *
  * **The network is the phone's data, bound before connecting**: the bike hotspot has no gateway and its
  * DNS answers `Unable to resolve host` (measured inside `CQKY_82a8c83a3`), so `Network#bindSocket`
@@ -63,15 +59,21 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     private val cacheDir = File(context.getExternalFilesDir(null), "mapcache/tiles").also { it.mkdirs() }
 
     /** The tile bitmaps. Guarded by `synchronized(mem)`: the fetcher writes, the composition (main
-     *  thread, 10 Hz) reads. A `LinkedHashMap` is not thread-safe. */
-    private val mem = linkedMapOf<String, Bitmap>()
+     *  thread, 30 Hz) reads. A `LinkedHashMap` is not thread-safe.
+     *
+     *  **Access order = LRU by use.** `drawTiles` asks for the tiles of the screen every frame, so the
+     *  tiles the rider is looking at move to the end of the map, and the eviction drops the tiles the
+     *  pan left behind, not the tiles the rider is reading. A satellite tile decodes to ~1 MB
+     *  (512x512x4), so the cap is **bytes**, not tiles: 24 MB holds the screen plus the ring of tiles a
+     *  pan needs, and the rest of the ride comes from disk. */
+    private val mem = java.util.LinkedHashMap<String, Bitmap>(16, 0.75f, true)
     private val lock = Any()
 
     @Volatile private var lastFail = ""
     @Volatile private var netMs = 0L
     @Volatile private var lastZoom = 0
-    @Volatile private var eeaWarned = false
-    @Volatile private var satFallen = false
+    @Volatile private var lastLayer = "m"
+    @Volatile private var memBytes = 0L
     private var gridLogged = ""
 
     /** The camera the fetcher must answer. Coalesced: a pan at 10 Hz sets it 10 times a second, and the
@@ -93,15 +95,16 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         override fun onLost(n: Network) { if (dataNet == n) dataNet = null }
     }
 
-    /** The drawn tile: 256 px, asked at `scale=2` so one tile is 512 px on the bike screen. */
+    /** The drawn tile: 256 px, asked at `scale=2` so one tile is 512 px on the bike screen
+     *  (`MapProject.TILE_PX`, the same number the projection is written with). */
     private val tile = 256
     private val scale = 2
     private val tilePx = tile * scale
 
     /** Ask for the tiles around a camera, **without** touching the network here: the frame source
      *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench. */
-    fun request(lat: Double, lng: Double, zoom: Double, mapType: Int) {
-        pending = doubleArrayOf(lat, lng, zoom, legalType(mapType).toDouble())
+    fun request(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float) {
+        pending = doubleArrayOf(lat, lng, zoom, mapType.toDouble(), bearing.toDouble())
         if (fetcher?.isAlive != true) {
             fetcher = Thread { fetchLoop() }.apply { isDaemon = true; start() }
         }
@@ -110,29 +113,32 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     /** The tiles the frame can paint right now, drawn so the **camera** lands in the middle of the
      *  screen. Memory only (no disk, no network): safe on the main thread at 10 Hz. Tiles that have not
      *  arrived are left as the base background, so the frame is ready and fills as tiles land. */
-    fun drawTiles(canvas: Canvas, lat: Double, lng: Double, zoom: Double, mapType: Int): Int {
+    fun drawTiles(canvas: Canvas, lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float): Int {
         val z = zoom.toInt().coerceIn(3, 21)
-        val g = globalPx(lat, lng, z)
-        val left = g[0] - width / 2
-        val top = g[1] - height / 2
-        val t = lyrs(legalType(mapType))
+        val t = MapLayers.tileLyrs(mapType)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
         var drawn = 0
+        // The tile layer is turned by `-bearing` around the camera, so the road the rider drives is up.
+        // The panel layer is painted outside this transform (see `TftFrameSource`): the HUD, the cards
+        // and the ring do not turn around the rider.
+        MapProject.tilesTransform(canvas, lat, lng, z, width, height, bearing, tilePx)
         synchronized(lock) {
-            for (ty in floorDiv(top, tilePx)..floorDiv(top + height, tilePx)) {
-                for (tx in floorDiv(left, tilePx)..floorDiv(left + width, tilePx)) {
+            for (ty in box[1]..box[3]) {
+                for (tx in box[0]..box[2]) {
                     val b = mem[key(z, tx, ty, t)] ?: continue
-                    canvas.drawBitmap(b, (tx * tilePx - left).toFloat(), (ty * tilePx - top).toFloat(), null)
+                    canvas.drawBitmap(b, (tx * tilePx).toFloat(), (ty * tilePx).toFloat(), null)
                     drawn++
                 }
             }
         }
-        val grid = "z$z tx${floorDiv(left, tilePx)}..${floorDiv(left + width, tilePx)} " +
-            "ty${floorDiv(top, tilePx)}..${floorDiv(top + height, tilePx)}"
+        canvas.restore()
+        val grid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
         if (grid != gridLogged) {
             gridLogged = grid
             KoveLog.add(
                 "mapa",
-                "teselas en pantalla: $grid · pintadas $drawn · centro $lat $lng · capa $t",
+                "teselas en pantalla: $grid · pintadas $drawn · centro $lat $lng · " +
+                    "rumbo ${bearing.toInt()}° · capa $t",
             )
         }
         return drawn
@@ -140,16 +146,14 @@ class TftMapSource(context: Context, private val width: Int, private val height:
 
     /** How many of the tiles the screen needs are already in memory: the dirty check asks this without
      *  drawing, so tiles that arrived while the camera stood still raise a frame. Memory only. */
-    fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int): Int {
+    fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float): Int {
         val z = zoom.toInt().coerceIn(3, 21)
-        val g = globalPx(lat, lng, z)
-        val left = g[0] - width / 2
-        val top = g[1] - height / 2
-        val t = lyrs(legalType(mapType))
+        val t = MapLayers.tileLyrs(mapType)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
         var n = 0
         synchronized(lock) {
-            for (ty in floorDiv(top, tilePx)..floorDiv(top + height, tilePx)) {
-                for (tx in floorDiv(left, tilePx)..floorDiv(left + width, tilePx)) {
+            for (ty in box[1]..box[3]) {
+                for (tx in box[0]..box[2]) {
                     if (mem.containsKey(key(z, tx, ty, t))) n++
                 }
             }
@@ -157,20 +161,17 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return n
     }
 
-    private fun floorDiv(v: Double, d: Int): Int = kotlin.math.floor(v / d).toInt()
-
     private fun key(z: Int, x: Int, y: Int, t: String) = "${z}_${x}_${y}_$t"
 
     /** The tile grid the fetcher must answer, **nearest to the screen centre first**: the centre fills
      *  and the rider sees the road under the marker, and the edges arrive after. */
-    private fun tilesNeeded(lat: Double, lng: Double, z: Int, t: String): List<String> {
-        val g = globalPx(lat, lng, z)
-        val left = g[0] - width / 2
-        val top = g[1] - height / 2
-        val cx = floorDiv(g[0], tilePx); val cy = floorDiv(g[1], tilePx)
+    private fun tilesNeeded(lat: Double, lng: Double, z: Int, t: String, bearing: Float): List<String> {
+        val g = MapProject.globalPx(lat, lng, z, tilePx)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        val cx = floor(g[0] / tilePx).toInt(); val cy = floor(g[1] / tilePx).toInt()
         val out = ArrayList<String>()
-        for (ty in floorDiv(top, tilePx)..floorDiv(top + height, tilePx)) {
-            for (tx in floorDiv(left, tilePx)..floorDiv(left + width, tilePx)) {
+        for (ty in box[1]..box[3]) {
+            for (tx in box[0]..box[2]) {
                 out.add(key(z, tx, ty, t))
             }
         }
@@ -183,43 +184,40 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         while (true) {
             val p = pending ?: run { Thread.sleep(150); continue }
             pending = null
-            val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt()
+            val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt(); val bearing = p[4].toFloat()
             val z = zoom.toInt().coerceIn(3, 21)
             lastZoom = z
-            var t = lyrs(type)
-            val need = tilesNeeded(lat, lng, z, t)
-            for (k in need) {
-                val has = synchronized(lock) { mem.containsKey(k) }
-                if (has) continue
-                val f = File(cacheDir, "$k.png")
+            val t = MapLayers.tileLyrs(type)
+            lastLayer = t
+            for (k in tilesNeeded(lat, lng, z, t, bearing)) {
+                if (synchronized(lock) { mem.containsKey(k) }) continue
+                val f = File(cacheDir, "$k.img")
                 var b: Bitmap? = if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
                 if (b == null) {
                     val parts = k.split("_")
                     val t0 = SystemClock.elapsedRealtime()
-                    b = fetchTile(parts[1].toInt(), parts[2].toInt(), z, parts[3])
+                    // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
+                    // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
+                    // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
+                    // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
+                    val raw = fetchTile(parts[1].toInt(), parts[2].toInt(), z, parts[3])
                     netMs = SystemClock.elapsedRealtime() - t0
-                    if (b == null && parts[3] != "m") {
-                        // Satellite/hybrid is refused in the EEA: the layer drops to roads once, and the
-                        // log says why. The phone map keeps satellite.
-                        if (!satFallen) {
-                            satFallen = true
-                            KoveLog.add(
-                                "mapa",
-                                "la capa satélite no la sirve el servidor de teselas en la UE: la TFT " +
-                                    "pinta carreteras, el móvil sí puede pintar satélite",
-                            )
-                        }
-                        t = "m"
-                        continue
+                    if (raw == null) continue    // `fetchTile` logged the reason once
+                    runCatching {
+                        java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
                     }
-                    if (b != null) runCatching {
-                        java.io.FileOutputStream(f.absolutePath).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    }
+                    b = BitmapFactory.decodeByteArray(raw, 0, raw.size)
                 }
                 if (b != null) {
                     synchronized(lock) {
                         mem[k] = b
-                        if (mem.size > 96) mem.keys.take(mem.size - 96).toList().forEach { mem.remove(it) }
+                        memBytes += b.byteCount
+                        // LRU: the oldest entry of an access-order map is the tile the screen stopped
+                        // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
+                        for (old in mem.keys.toList()) {
+                            if (memBytes <= MAX_MEM_BYTES) break
+                            memBytes -= mem.remove(old)?.byteCount ?: 0
+                        }
                     }
                 }
             }
@@ -281,7 +279,7 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  on the bound socket, and the HTTP request is written by hand (`Network#openConnection` gives the
      *  raw socket, no TLS). The tile URL takes **no key**: the tile server is the one the Google Maps
      *  apps use, and the bike screen only needs the road picture. */
-    private fun fetchTile(x: Int, y: Int, z: Int, t: String): Bitmap? {
+    private fun fetchTile(x: Int, y: Int, z: Int, t: String): ByteArray? {
         return runCatching {
             val ssl = ensureSock() ?: return null
             val out = ssl.getOutputStream()
@@ -312,10 +310,10 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             val body = readBody(input, headStr)
             if (code != 200 || body.isEmpty()) {
                 val why = String(body, Charsets.UTF_8).take(90).replace("\r", " ").replace("\n", " ")
-                lastFail = "tesela $z/$x/$y respondió $code: $why"
+                lastFail = "tesela $z/$x/$y ($t) respondió $code: $why"
                 return null
             }
-            BitmapFactory.decodeStream(ByteArrayInputStream(body))
+            body
         }.onFailure { e ->
             // A failed read leaves bytes in the socket: close it so the next tile starts clean,
             // otherwise the next request reads the previous body as its status line.
@@ -330,17 +328,6 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                 else "las teselas no se pudieron pedir: ${e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")}",
             )
         }.getOrNull()
-    }
-
-    /** Mercator pixel of the camera inside the tile grid, in **drawn** pixels (`scale` doubles the 256 px
-     *  tile): `gx = (lng+180)/360 · 2^z · tilePx`, `gy = (1 - ln(tan φ + sec φ)/π)/2 · 2^z · tilePx`.
-     *  Latitude is clamped to the Mercator limit so the poles cannot divide by zero. */
-    private fun globalPx(lat: Double, lng: Double, z: Int): DoubleArray {
-        val n = 1 shl z
-        val gx = (lng + 180.0) / 360.0 * n * tilePx
-        val phi = Math.toRadians(lat.coerceIn(-85.0, 85.0))
-        val gy = (1.0 - ln(tan(phi) + 1.0 / cos(phi)) / PI) / 2.0 * n * tilePx
-        return doubleArrayOf(gx, gy)
     }
 
     /** The body of one answer, leaving the socket clean for the **next** request on the same connection.
@@ -394,30 +381,20 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return sb.toString()
     }
 
-    private fun lyrs(t: Int): String = when (t) {
-        GoogleMap.MAP_TYPE_SATELLITE -> "s"
-        GoogleMap.MAP_TYPE_HYBRID -> "h"
-        GoogleMap.MAP_TYPE_TERRAIN -> "m"
-        else -> "m"
-    }
-
-    /** Satellite/hybrid are refused in the EEA. The tile server answers the same rule as Static Maps, so
-     *  the bike screen keeps roads; the phone map keeps satellite. The rule is logged once. */
-    private fun legalType(t: Int): Int {
-        if ((t == GoogleMap.MAP_TYPE_SATELLITE || t == GoogleMap.MAP_TYPE_HYBRID) && !eeaWarned) {
-            eeaWarned = true
-            KoveLog.add(
-                "mapa",
-                "la capa satélite/híbrida no la sirve Google en la UE (EEA): la TFT pinta carreteras, " +
-                    "el móvil sí puede pintar satélite",
-            )
-        }
-        return if (t == GoogleMap.MAP_TYPE_SATELLITE || t == GoogleMap.MAP_TYPE_HYBRID) GoogleMap.MAP_TYPE_NORMAL else t
-    }
-
-    /** The line the field log reads: what the tiles cost. */
+    /** The line the field log reads: what the tiles cost, and which layer they are being asked for.
+     *  `capa s` is satellite, `capa y` hybrid: the layer the rider picked on the phone is the layer the
+     *  bike screen asks, and the field reads the letter, so `la TFT pinta carreteras` is no longer a
+     *  hypothesis the log has to guess. */
     fun statusLine(): String =
-        "teselas ${synchronized(lock) { mem.size }} en memoria · z $lastZoom · última red ${netMs} ms · " +
+        "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
+            "z $lastZoom · capa $lastLayer · última red ${netMs} ms · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
+
+    private companion object {
+        /** The memory cap of the tile cache, in bytes. A satellite tile decodes to ~1 MB, a roads tile
+         *  to ~350 KB, so the cap has to count bytes: 96 tiles of satellite would be 96 MB of the
+         *  phone's RAM for a screen that shows 10. */
+        const val MAX_MEM_BYTES = 24L * 1024 * 1024
+    }
 }
