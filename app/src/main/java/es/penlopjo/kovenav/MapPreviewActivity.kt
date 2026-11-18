@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -428,6 +429,21 @@ class MapPreviewActivity : ComponentActivity() {
         lifecycleScope.launch {
             RadarStore.census.collect { KoveLog.add("radar", it) }
         }
+        // The screen of the phone keeps the virtual TFT display awake: measured in the field
+        // (`pantalla TFT OFF` in the `svc` line), HyperOS duermes **every** display when the phone
+        // sleeps, so the map of the panel window stops painting, the encoder publishes nothing
+        // (`publicación→red sin publicación`) and the bike screen is black with the TCP link alive.
+        // The flag lives in the window, so the phone stays awake while the mirror is on.
+        lifecycleScope.launch {
+            KoveState.mirroring.collect { on ->
+                applyKeepScreenOn(on)
+                KoveLog.add(
+                    "espejo",
+                    if (on) "la pantalla del móvil queda encendida mientras la TFT espeja (la display virtual se duermes con ella)"
+                    else "la pantalla del móvil vuelve a su propio reposo",
+                )
+            }
+        }
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
     }
 
@@ -436,9 +452,23 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("onStart") { navView?.onStart() }
     }
 
+    /**
+     * The one rule that keeps the TFT map alive in the pocket: the window flag that keeps the
+     * phone screen awake, applied while the mirror is running. The virtual display follows the
+     * state of the phone screen, so an off phone screen means `pantalla TFT OFF` and a black bike
+     * screen even when `vídeo=true`; the rider asked for the phone closed, and the answer is that
+     * the phone screen stays on while the TFT is mirrored, not that the display is forced.
+     */
+    private fun applyKeepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onResume() {
         super.onResume()
         navStep("onResume") { navView?.onResume() }
+        // The flag is set by the window, so it has to be re-applied when the activity comes back.
+        applyKeepScreenOn(KoveState.mirroring.value)
         // The phone screen is on and the map is in front: the phone owns the camera, and
         // adopts the framing the TFT had while the phone slept.
         CameraMirror.onPhoneResume()
@@ -481,6 +511,9 @@ class MapPreviewActivity : ComponentActivity() {
 
     override fun onStop() {
         navStep("onStop") { navView?.onStop() }
+        // The map is not the visible window any more: the flag of this window stops counting, so
+        // the phone can sleep. The mirror keeps running in the pocket, and the panel is the
+        // window the handlebar drives (see [CameraMirror.onPhonePause]).
         // The screen the rider was looking at is covered, so its doors go out: the map cannot
         // close a panel the rider is not looking at, and its controls leave the ring, so `●`
         // cannot press a chip that is behind.
