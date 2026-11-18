@@ -32,7 +32,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 
 | script | qué hace | dónde escribe |
 | --- | --- | --- |
-| `tools/tmp-setup.ps1` | crea el árbol, escribe `tmp/README.md`, vacía `device/` | `tmp/` |
+| `tools/tmp-setup.ps1` | crea el árbol, escribe `tmp/README.md` (`-Force` lo reescribe), vacía `device/` | `tmp/` |
 | `tools/tmp-setup.ps1 -SweepRoot` | lo mismo, y barre las fugas de la raíz | `tmp/device/` |
 | `tools/tmp-setup.ps1 -CleanDays 21` | borra sesiones de más de N días | — |
 | `tools/root-sweep.ps1` | guarda la raíz: lista/mueve artefactos, exit 1 = fuga | `tmp/device/` |

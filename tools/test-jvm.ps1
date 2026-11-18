@@ -71,7 +71,7 @@ $note = @(
     'que midio esta prueba: (rellena)',
     'resultado en campo:   (rellena: la TFT y el manillar no se prueban en el JVM)'
 )
-Set-Content -LiteralPath (Join-Path $dir 'notes.txt') -Value $note -Encoding UTF8
+[IO.File]::WriteAllLines((Join-Path $dir 'notes.txt'), $note)
 
 "total: tests $tests, fallidas $fail, errores $err, exit $code"
 if (-not $NoCopy) { "copiado a: $dir" }

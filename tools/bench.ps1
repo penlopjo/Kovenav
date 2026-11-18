@@ -122,7 +122,8 @@ $lines = @(
 # -From re-reads a capture that already has its notes, so the numbers go to stats.txt and
 # notes.txt is not touched (the evidence of the session keeps its own words).
 $noteFile = if ($From) { 'stats.txt' } else { 'notes.txt' }
-Set-Content -LiteralPath (Join-Path $dir $noteFile) -Value $lines -Encoding UTF8
+# WriteAllLines: UTF-8 without BOM (Set-Content -Encoding UTF8 adds one under PowerShell 5.1).
+[IO.File]::WriteAllLines((Join-Path $dir $noteFile), $lines)
 
 "sesion: tmp\bench\$sess"
 foreach ($l in $lines) { $l }

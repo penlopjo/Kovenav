@@ -66,7 +66,9 @@ if ($Force -or -not (Test-Path $readme)) {
         '',
         'La raiz del repo no guarda artefactos: `tools/root-sweep.ps1` los mueve aqui.'
     )
-    Set-Content -LiteralPath $readme -Value $lines -Encoding UTF8
+# WriteAllLines (not Set-Content -Encoding UTF8): Windows PowerShell 5.1 writes a BOM with
+# Set-Content, and the notes are read as text by hand, by grep and by python.
+[IO.File]::WriteAllLines($readme, $lines)
 }
 
 if ($CleanDays -gt 0) {

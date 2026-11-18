@@ -110,7 +110,7 @@ $note = @(
     "capturados: $($captured.Count) ficheros",
     'no se edita lo capturado: es la evidencia. El analisis escribe aqui mismo, en notes.txt'
 )
-Set-Content -LiteralPath (Join-Path $dir 'notes.txt') -Value $note -Encoding UTF8
+[IO.File]::WriteAllLines((Join-Path $dir 'notes.txt'), $note)
 
 "sesion: tmp\field\$stamp-$slug"
 foreach ($c in $captured) { "  " + (Split-Path $c -Leaf) + "  $([math]::Round((Get-Item $c).Length / 1KB, 1)) KB" }

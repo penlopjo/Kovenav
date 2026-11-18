@@ -52,7 +52,7 @@ $note = @(
     'que cambio se esta comprobando: (rellena)',
     'despues: powershell -File tools/test-jvm.ps1 y powershell -File tools/root-sweep.ps1'
 )
-Set-Content -LiteralPath (Join-Path $dir 'notes.txt') -Value $note -Encoding UTF8
+[IO.File]::WriteAllLines((Join-Path $dir 'notes.txt'), $note)
 
 "guardados en: $dir"
 exit $code
