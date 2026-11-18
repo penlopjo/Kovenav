@@ -6,6 +6,8 @@ import android.content.Intent
 import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.TftFrameSource
@@ -70,18 +72,35 @@ class TftDebugReceiver : BroadcastReceiver() {
                 val w = 600
                 val h = 1024
                 val src = TftFrameSource(context.applicationContext, w, h)
-                val bmp = src.compose()
+                // A camera the panel owns, so the frame source asks for the map picture of a real
+                // position (Madrid, the zoom a city ride rides at).
+                CameraMirror.publishPanel(
+                    CamSnap(40.4164, -3.7028, 15.0f, 0f, 0f, CameraMirror.FROM_PANEL), true
+                )
+                // The receiver runs on the main thread, and the map picture is a network call: in the
+                // service the frame loop is a thread, so the bench must be a thread too, or the
+                // Android policy kills the request (`NetworkOnMainThreadException`, measured).
                 val path = java.io.File(
                     context.getExternalFilesDir(null), "tft_frame.png"
                 ).absolutePath
-                KoveLog.add("debug", src.dumpPng(path))
+                val done = java.util.concurrent.CountDownLatch(1)
+                var bmp: android.graphics.Bitmap? = null
+                Thread {
+                    bmp = src.compose()
+                    // The second compose hits the picture cache (same camera key), so the dump costs
+                    // no second network call: the cache rule is the same one the frame loop rides on.
+                    KoveLog.add("debug", src.dumpPng(path))
+                    done.countDown()
+                }.start()
+                done.await(15, java.util.concurrent.TimeUnit.SECONDS)
                 val enc = PresentationEncoder(context.applicationContext, w, h, 320, 30) { true }
                 enc.startAppPaint()
-                repeat(12) { enc.paintFrame(bmp); Thread.sleep(50) }
+                val b = bmp
+                if (b != null) repeat(12) { enc.paintFrame(b); Thread.sleep(50) }
                 KoveLog.add(
                     "debug",
                     "banco de la app como fuente: ${enc.glStatus()} · frames=${KoveState.frames.value} · " +
-                        "bytes=${KoveState.bytesSent.value / 1024} KB · bitmap ${bmp.width}x${bmp.height}",
+                        "bytes=${KoveState.bytesSent.value / 1024} KB · bitmap ${b?.width}x${b?.height}",
                 )
                 enc.stop()
             }

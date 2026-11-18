@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 
@@ -42,9 +43,16 @@ class TftFrameSource(context: Context, private val width: Int, private val heigh
     /** The last map image the app drew. The map area is the only content the app cannot make from
      *  its own data, so it is the Static Maps image, cached, drawn under the panel. */
     private var map: Bitmap? = null
+    private val mapSrc = TftMapSource(context, width, height)
 
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
     fun compose(): Bitmap {
+        // The map image follows the camera the TFT owns ([CameraMirror.panelCam]): the handlebar
+        // panes the panel, the panel publishes its camera, and the frame source draws the picture
+        // of that camera under the tiles. With no internet the image is the cached one, and with
+        // neither the frame paints the tiles, the ring and the panels on the base background.
+        val cam = CameraMirror.panelCam.value
+        if (cam != null) setMapImage(mapSrc.image(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value))
         canvas.drawColor(Color.rgb(20, 27, 34))
         map?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         // The panel is drawn from `KoveState`, and in this mode there is no window to drive it: the
@@ -68,7 +76,8 @@ class TftFrameSource(context: Context, private val width: Int, private val heigh
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
-        "mapa ${map?.width}x${map?.height} · tejas ${panel.javaClass.simpleName} · ${width}x$height"
+        "mapa ${map?.width}x${map?.height} · ${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · " +
+            "${width}x$height"
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */
