@@ -13,6 +13,7 @@
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE_AGAIN" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PAN" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_PAINT" />
             </intent-filter>
         </receiver>

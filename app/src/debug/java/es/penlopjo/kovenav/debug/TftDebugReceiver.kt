@@ -65,6 +65,18 @@ class TftDebugReceiver : BroadcastReceiver() {
                 }
                 KoveLog.add("debug", enc.appSurfaceProbe())
             }
+            ACTION_PAN -> {
+                // The bench measures the latency the rider feels: the press is stamped, and the painted
+                // frame answers `paso→frame` in the `svc:` line. Two tiles down is the same pan a
+                // handlebar press does.
+                val p = KoveRuntime.panel
+                if (p == null) {
+                    KoveLog.add("debug", "paneo de banco sin panel: la TFT no está en modo pintura")
+                } else {
+                    KoveLog.add("debug", "banco: pan simulado del mando (▼▼), la pintura responde en el paso→frame")
+                    p.panBy(2, 0)
+                }
+            }
             ACTION_PAINT -> {
                 // The picture the app makes with its own hands, measured without the bike: the frame
                 // source composes map + tiles + panels + ring into a 600x1024 Bitmap, the GL writer
@@ -121,6 +133,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PROBE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE"
         const val ACTION_PROBE_AGAIN = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_AGAIN"
         const val ACTION_PROBE_SURFACE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE"
+        const val ACTION_PAN = "es.penlopjo.kovenav.DEBUG_TFT_PAN"
         const val ACTION_PAINT = "es.penlopjo.kovenav.DEBUG_TFT_PAINT"
     }
 }
