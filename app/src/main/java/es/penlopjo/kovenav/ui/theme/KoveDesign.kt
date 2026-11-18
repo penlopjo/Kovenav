@@ -71,6 +71,13 @@ object KoveStroke {
     /** The QXS-001 focus ring. */
     const val RING = 3f
     const val NONE = 0f
+    /** The route line, as Google Maps draws it: the blue over its casing, the gray trail the rider
+     *  left behind. The phone `GoogleMap` polyline and the painted frame of the bike screen pay the
+     *  **same** numbers: a road that is 11 dp on the phone and 22 px on the bike is the same road read
+     *  at two sizes, and a route that is thinner on one screen is the route the rider trusts less. */
+    const val ROUTE = 11f
+    const val ROUTE_CASING = 22f
+    const val TRAIL = 8f
 }
 
 object KoveElev {

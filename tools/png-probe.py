@@ -112,6 +112,25 @@ def share_of_dark(rows, channels, x0, y0, x1, y1, step=6, limit=18):
     return round(100 * dark / n, 1) if n else None
 
 
+def share_of_route(rows, channels, x0, y0, x1, y1, step=3):
+    """The share of pixels that are the Google blue of the route line (`#4285F4`) and of the stop pins.
+
+    The route is drawn by `TftRoutePaint` from `KoveState.routeEnvelope`, and the painted frame is the
+    only place it exists with the phone asleep. The probe counts blue in the map area, so `la TFT no
+    pinta la ruta` is a number: 0 % blue means the envelope never reached the frame, and a few tenths of
+    a percent is the line the rider reads (22 dp casing + 11 dp blue over a 600x1024 screen)."""
+    hit = n = 0
+    for y in range(y0, y1, step):
+        line = rows[y]
+        for x in range(x0, x1, step):
+            k = x * channels
+            r, g, b = line[k], line[k + 1], line[k + 2]
+            if b > 150 and b - r > 90 and b - g > 60:
+                hit += 1
+            n += 1
+    return round(100 * hit / n, 2) if n else None
+
+
 def main():
     path = sys.argv[1]
     w, h, ch, rows = decode(path)
@@ -133,6 +152,10 @@ def main():
         rgb = band(rows, ch, x0, y0, x1, y1)
         dark = share_of_dark(rows, ch, x0, y0, x1, y1)
         print(f"{name}: media RGB {rgb} · pixeles negros {dark}%")
+    # The route line is measured over the map area, where the app paints it.
+    mx0, my0, mx1, my1 = 110, 140, min(w - 10, w), min(700, h)
+    if mx1 > mx0 and my1 > my0:
+        print(f"ruta pintada (azul de Google en el area del mapa): {share_of_route(rows, ch, mx0, my0, mx1, my1)} %")
     total = band(rows, ch, 0, 0, w, h)
     print(f"media de toda la pantalla: {total}")
 

@@ -1,0 +1,135 @@
+package es.penlopjo.kovenav.mirror
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.gms.maps.model.LatLng
+import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapProject
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.ui.theme.RouteBlue
+import es.penlopjo.kovenav.ui.theme.RouteCasingDark
+import es.penlopjo.kovenav.ui.theme.RouteCasingLight
+import es.penlopjo.kovenav.ui.theme.TrailGrayDark
+import es.penlopjo.kovenav.ui.theme.TrailGrayLight
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+
+/**
+ * The route **on the painted frame**, with the phone asleep.
+ *
+ * [MapRouteOverlay] draws the route with `GoogleMap.addPolyline`, and paint mode has **no
+ * `GoogleMap`**: the frame is a bitmap the app composes, so the road the SDK published
+ * (`KoveState.routeEnvelope`, [es.penlopjo.kovenav.nav.NavCoordinator.routeEnvelopeOf]) has to be drawn
+ * by the app with the same projection the tiles are painted with ([MapProject]). The casing under, the
+ * blue line over, the gray trail behind the rider — the same three lines Google draws, at the same
+ * widths, from the same table ([KoveStroke]), so the phone card, the phone map and the bike screen
+ * cannot state three different road thicknesses.
+ *
+ * The lines are painted **inside** [MapProject.tilesTransform] (the tile layer's rotation), so the
+ * blue line lands on the road, not beside it. The pins, the chevron and every letter are painted
+ * **outside** it: the HUD does not turn around the rider, and a number in a pin that rotates with the
+ * map is unreadable at 60 km/h.
+ *
+ * While guiding, the SDK owns the road and the chevron points up (heading-up is the rule), so the
+ * chevron is drawn at the screen centre as the rider. In planning the rider's last position is a dot,
+ * not a chevron: planning does not have a heading.
+ */
+object TftRoutePaint {
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = 0xFFFFFFFF.toInt()
+    }
+
+    /**
+     * The three lines, the pins and the rider. `dpPx` is the panel's dp→px factor (the Kove screen is
+     * 320 dpi, so a token of 11 dp is 22 px on the bike screen, and the same token is 11 dp on the
+     * phone's `GoogleMap` line): the widths come from [KoveStroke], so both surfaces pay one table.
+     */
+    fun draw(canvas: Canvas, cam: CamSnap, w: Int, h: Int, dpPx: Float) {
+        val z = cam.zoom.toInt().coerceIn(3, 21)
+        val night = KoveState.nightMode.value
+        val road = KoveState.routeEnvelope.value
+        val trail = KoveState.traveledRoute.value
+        val stops = RouteStore.pointsOf(KoveRuntime.route.value).map { LatLng(it.first, it.second) }
+
+        // The lines live in the tile layer's rotation, together with the tiles.
+        MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing)
+        if (trail.size >= 2) {
+            line.color = (if (night) TrailGrayDark else TrailGrayLight).toArgb()
+            line.strokeWidth = KoveStroke.TRAIL * dpPx
+            canvas.drawPath(MapProject.roadPath(trail, z), line)
+        }
+        if (road.size >= 2) {
+            val path = MapProject.roadPath(road, z)
+            line.color = (if (night) RouteCasingDark else RouteCasingLight).toArgb()
+            line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
+            canvas.drawPath(path, line)
+            line.color = RouteBlue.toArgb()
+            line.strokeWidth = KoveStroke.ROUTE * dpPx
+            canvas.drawPath(path, line)
+        }
+        canvas.restore()
+
+        // The pins and the rider are painted in screen space: the letters do not rotate.
+        val pinR = KoveSize.TILE * dpPx / 2f
+        stops.forEachIndexed { i, ll ->
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing)
+            val isStart = stops.size > 1 && i == 0
+            val isEnd = i == stops.size - 1
+            fill.color = if (isStart) GOOGLE_GREEN else if (isEnd) GOOGLE_RED else RouteBlue.toArgb()
+            canvas.drawCircle(p[0], p[1], pinR, fill)
+            line.style = Paint.Style.STROKE
+            line.strokeWidth = 4f * dpPx
+            line.color = 0x40000000
+            canvas.drawCircle(p[0], p[1], pinR, line)
+            line.style = Paint.Style.FILL
+            glyph.textSize = pinR * 0.9f
+            val y = p[1] - (glyph.fontMetrics.descent + glyph.fontMetrics.ascent) / 2f
+            val label = when {
+                isStart && stops.size > 1 -> "A"
+                isEnd -> "Z"
+                else -> (i + 1).toString()
+            }
+            canvas.drawText(label, p[0], y, glyph)
+        }
+
+        // The rider: heading-up means the chevron is the screen centre, pointing up, and the road the
+        // rider is on comes out of it. Guiding only: planning has no heading to paint.
+        if (KoveState.navRunning.value) {
+            val r = KoveSize.TILE * dpPx / 2f
+            fill.color = RouteBlue.toArgb()
+            val chevron = Path()
+            chevron.moveTo(w / 2f, h / 2f - r)
+            chevron.lineTo(w / 2f + r * 0.72f, h / 2f + r)
+            chevron.lineTo(w / 2f, h / 2f + r * 0.45f)
+            chevron.lineTo(w / 2f - r * 0.72f, h / 2f + r)
+            chevron.close()
+            canvas.drawCircle(w / 2f, h / 2f, r * 1.15f, whiteRing())
+            canvas.drawPath(chevron, fill)
+        }
+    }
+
+    private fun whiteRing(): Paint {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3f
+        p.color = 0xFFFFFFFF.toInt()
+        return p
+    }
+
+    private val GOOGLE_GREEN = 0xFF34A853.toInt()
+    private val GOOGLE_RED = 0xFFEA4335.toInt()
+}

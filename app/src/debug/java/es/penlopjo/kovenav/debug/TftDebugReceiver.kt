@@ -3,12 +3,15 @@ package es.penlopjo.kovenav.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
@@ -78,54 +81,93 @@ class TftDebugReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_PAINT -> {
-                // The picture the app makes with its own hands, measured without the bike: the frame
-                // source composes map + tiles + panels + ring into a 600x1024 Bitmap, the GL writer
-                // feeds the encoder with no display, and the PNG is dumped so `tools/png-probe.py` can
-                // read the bands. If the bitmap has content, the app owns the picture, and the black
-                // screen with the phone asleep is a *display* problem, not a painting problem.
-                val w = 600
-                val h = 1024
-                // The bench builds the panel tree with the TFT density (320 dpi), as the service does,
-                // so the tiles, the letters and the ring are measured in the panel's density.
-                val ctx = context.applicationContext.createConfigurationContext(
-                    android.content.res.Configuration().apply { densityDpi = 320 },
-                )
-                val panel = TftPanelOverlay(ctx)
-                val ms = TftMapSource(context.applicationContext, w, h)
-                val src = TftFrameSource(panel, ms, w, h)
-                // A camera the panel owns, so the frame source asks for the map picture of a real
-                // position (Madrid, the zoom a city ride rides at).
-                CameraMirror.publishPanel(
-                    CamSnap(40.4164, -3.7028, 15.0f, 0f, 0f, CameraMirror.FROM_PANEL), true
-                )
-                // The receiver runs on the main thread, and the map picture is a network call: in the
-                // service the frame loop is a thread, so the bench must be a thread too, or the
-                // Android policy kills the request (`NetworkOnMainThreadException`, measured).
-                val path = java.io.File(
-                    context.getExternalFilesDir(null), "tft_frame.png"
-                ).absolutePath
-                val done = java.util.concurrent.CountDownLatch(1)
-                var bmp: android.graphics.Bitmap? = null
-                Thread {
-                    bmp = src.compose()
-                    // The second compose hits the picture cache (same camera key), so the dump costs
-                    // no second network call: the cache rule is the same one the frame loop rides on.
-                    KoveLog.add("debug", src.dumpPng(path))
-                    done.countDown()
-                }.start()
-                done.await(15, java.util.concurrent.TimeUnit.SECONDS)
-                val enc = PresentationEncoder(context.applicationContext, w, h, 320, 30) { true }
-                enc.startAppPaint()
-                val b = bmp
-                if (b != null) repeat(12) { enc.paintFrame(b); Thread.sleep(50) }
-                KoveLog.add(
-                    "debug",
-                    "banco de la app como fuente: ${enc.glStatus()} · frames=${KoveState.frames.value} · " +
-                        "bytes=${KoveState.bytesSent.value / 1024} KB · bitmap ${b?.width}x${b?.height}",
-                )
-                enc.stop()
+                paintBench(context, KoveState.mapType.value, 0f)
             }
+            ACTION_HYBRID -> {
+                // The layer question measured in the desk: the tile server answers the layer the rider
+                // asked for, so the bench asks `lyrs=y` (hybrid) and `lyrs=s` (satellite) and dumps the
+                // frame. `tools/png-probe.py` then reads the bands of the PNG the phone wrote.
+                // The camera is published with `bearing = 90`: heading-up is exercised, so the tile box
+                // the fetcher asks is the square the rotated screen sweeps, not the axis rectangle, and
+                // the route line is drawn inside the same rotation as the tiles.
+                paintBench(context, GoogleMap.MAP_TYPE_HYBRID, 90f)
+            }
+            ACTION_SATELLITE -> paintBench(context, GoogleMap.MAP_TYPE_SATELLITE, 90f)
         }
+    }
+
+    /**
+     * The picture the app makes with its own hands, measured without the bike: the frame source
+     * composes map + tiles + panels + ring into a 600x1024 Bitmap, the GL writer feeds the encoder with
+     * no display, and the PNG is dumped so `tools/png-probe.py` can read the bands. If the bitmap has
+     * content, the app owns the picture, and the black screen with the phone asleep is a *display*
+     * problem, not a painting problem.
+     *
+     * `layer` is the tile layer the bench requests: with the phone on data/WiFi the tiles are real
+     * downloads, so the layer codes are measured against the server, not argued. The satellite tiles
+     * decode to ~1 MB each, so the `ms.statusLine()` reports the memory the cache holds, which is the
+     * number the OOM question turns on.
+     */
+    private fun paintBench(context: Context, layer: Int, bearing: Float) {
+        val w = 600
+        val h = 1024
+        // The bench builds the panel tree with the TFT density (320 dpi), as the service does, so the
+        // tiles, the letters and the ring are measured in the panel's density.
+        val ctx = context.applicationContext.createConfigurationContext(
+            android.content.res.Configuration().apply { densityDpi = 320 },
+        )
+        val panel = TftPanelOverlay(ctx)
+        val ms = TftMapSource(context.applicationContext, w, h)
+        val src = TftFrameSource(panel, ms, w, h)
+        KoveState.mapType.value = layer
+        // The route the frame has to draw, painted by the app (no `GoogleMap` in paint mode): a short
+        // road around the Madrid camera, so `tools/png-probe.py` counts Google blue in the map area and
+        // `la TFT no pinta la ruta` is a number, not an impression. `navRunning` puts the chevron in the
+        // centre: heading-up is measured with the rider on the screen.
+        KoveState.routeEnvelope.value = listOf(
+            LatLng(40.4164, -3.7028),
+            LatLng(40.4264, -3.7028),
+            LatLng(40.4264, -3.7128),
+            LatLng(40.4164, -3.7128),
+        )
+        KoveState.traveledRoute.value = KoveState.routeEnvelope.value.take(2)
+        KoveState.navRunning.value = true
+        // A camera the panel owns, so the frame source asks for the map picture of a real position
+        // (Madrid, the zoom a city ride rides at).
+        CameraMirror.publishPanel(
+            CamSnap(40.4164, -3.7028, 15.0f, bearing, 0f, CameraMirror.FROM_PANEL), true
+        )
+        // The receiver runs on the main thread, and the map picture is a network call: in the service
+        // the frame loop is a thread, so the bench must be a thread too, or the Android policy kills
+        // the request (`NetworkOnMainThreadException`, measured).
+        val path = java.io.File(context.getExternalFilesDir(null), "tft_frame.png").absolutePath
+        val done = java.util.concurrent.CountDownLatch(1)
+        var bmp: android.graphics.Bitmap? = null
+        Thread {
+            bmp = src.compose()
+            // The second compose hits the picture cache (same camera key), so the dump costs
+            // no second network call: the cache rule is the same one the frame loop rides on.
+            KoveLog.add("debug", src.dumpPng(path))
+            KoveLog.add("debug", "bench de capa ${MapLayers.tileLyrs(layer)}: ${ms.statusLine()}")
+            done.countDown()
+        }.start()
+        done.await(15, java.util.concurrent.TimeUnit.SECONDS)
+        val enc = PresentationEncoder(
+            context.applicationContext, w, h, 320, 30,
+            // The bench measures the config the field rides: the encoder bitrate depends on the
+            // layer the rider has chosen.
+            bitFactor = if (MapLayers.isSatellite(layer)) 3 else 2,
+            sink = { true },
+        )
+        enc.startAppPaint()
+        val b = bmp
+        if (b != null) repeat(12) { enc.paintFrame(b); Thread.sleep(50) }
+        KoveLog.add(
+            "debug",
+            "banco de la app como fuente: ${enc.glStatus()} · frames=${KoveState.frames.value} · " +
+                "bytes=${KoveState.bytesSent.value / 1024} KB · bitmap ${b?.width}x${b?.height}",
+        )
+        enc.stop()
     }
 
     companion object {
@@ -135,5 +177,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PROBE_SURFACE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE"
         const val ACTION_PAN = "es.penlopjo.kovenav.DEBUG_TFT_PAN"
         const val ACTION_PAINT = "es.penlopjo.kovenav.DEBUG_TFT_PAINT"
+        const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"
+        const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
     }
 }

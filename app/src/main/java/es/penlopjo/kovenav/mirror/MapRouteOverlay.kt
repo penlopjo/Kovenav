@@ -20,6 +20,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.RouteBlue
 import es.penlopjo.kovenav.ui.theme.RouteCasingDark
 import es.penlopjo.kovenav.ui.theme.RouteCasingLight
@@ -170,7 +171,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
 
     private fun addPolyline(
         pts: List<LatLng>,
-        width: Int,
+        width: Float,
         color: Int,
         zIndex: Float,
         joint: Int,
@@ -180,7 +181,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
         map.addPolyline(
             PolylineOptions()
                 .addAll(pts)
-                .width(width.toFloat())
+                .width(width)
                 .color(color)
                 .zIndex(zIndex)
                 .jointType(joint)
@@ -287,13 +288,16 @@ class MapRouteOverlay(private val map: GoogleMap) {
         // ARGB (the alpha byte is not optional): `0x4285F4` has alpha 0, and a Paint /
         // Polyline with alpha 0 draws nothing, so these constants had to be widened to
         // 8 digits to make the pins and the route line actually visible.
-        const val ROUTE_WIDTH = 11
-        const val CASING_WIDTH = 22
+        // The three line widths are the design table, not local numbers: the painted bike-screen frame
+        // (`TftRoutePaint`) draws the same road with the same tokens, and the table is where the two
+        // surfaces cannot drift (`KoveStroke`).
+        val ROUTE_WIDTH = KoveStroke.ROUTE
+        val CASING_WIDTH = KoveStroke.ROUTE_CASING
         const val ROUTE_Z = 2f
         const val CASING_Z = 1f
         /** The gray trail sits under the route line. */
         const val TRAVELED_Z = 0f
-        const val TRAVELED_WIDTH = 8
+        val TRAVELED_WIDTH = KoveStroke.TRAIL
         val ROUTE_COLOR = 0xFF4285F4.toInt()
         val GOOGLE_GREEN = 0xFF34A853.toInt()
         val GOOGLE_RED = 0xFFEA4335.toInt()
