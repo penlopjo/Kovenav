@@ -36,3 +36,5 @@ win.txt
 
 # fichero de mensaje de commit (scratch, no repo)
 .git-commit-msg.txt
+bench.log
+*.log
