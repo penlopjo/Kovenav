@@ -10,8 +10,12 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   (el hash se lee con `git log --oneline`), y dejar la evidencia de campo si se midió en la bici
   (líneas `mando:` / `TFT:` del log, pegadas en el commit).
 - Una tarea por commit, mensaje claro en español (convención del repo).
-- ``.\gradlew.bat test` y `powershell -File tools/ring-keys.ps1` tienen que pasar antes de marcar
-  `[x]`.
+- `.\gradlew.bat test`, `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1`
+  tienen que pasar antes de marcar `[x]` (la salida se guarda en `tmp/jvm/` y `tmp/sweeps/`, y la
+  raíz del repo no guarda artefactos).
+- La evidencia de la sesión va a `tmp/field/<AAAA-MM-DD-slug>/` con su `notes.txt`, y los números
+  del frame de la TFT a `tmp/bench/<AAAA-MM-DD-slug>/`: `docs/testing.md` es el banco
+  (`tools/capture.ps1` saca del teléfono, `tools/bench.ps1` cronometra el paseo).
 - Las tareas que tocan TFT/BLE/cámara marcan `[hardware]`: **no se consideran hechas**
   hasta medirlas en la Kove real (pantalla TFT + manillar), no en el emulador.
 
