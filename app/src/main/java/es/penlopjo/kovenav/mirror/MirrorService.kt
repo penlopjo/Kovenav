@@ -8,12 +8,14 @@ import android.content.Intent
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import com.google.android.gms.location.LocationListener
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -320,9 +322,20 @@ class MirrorService : Service() {
                         "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
                     )
                 }
+            if (BuildConfig.DEBUG && SystemClock.elapsedRealtime() - lastDump > 30_000L) {
+                // The bench check: the composed frame is dumped to PNG so `tools/png-probe.py` can
+                // measure the bands of the painted picture, not just the state flags of the ticker.
+                // The path is the app's **external** files dir: the internal `filesDir` is not pullable
+                // with adb, and the field bench is a pull.
+                lastDump = SystemClock.elapsedRealtime()
+                val out = getExternalFilesDir(null)?.resolve("tft_service.png")
+                if (out != null) KoveLog.add("pintado", src.dumpPng(out.absolutePath))
+            }
             handler.postDelayed(this, PAINT_INTERVAL_MS)
         }
     }
+
+    private var lastDump = 0L
 
     /** The panel's GPS feed with the phone in the pocket: the activity's road-snapped listener is
      *  paused with the activity, so the follow camera of the paint mode needs the service's own. */

@@ -18,6 +18,7 @@ def decode(png_path):
     pos = 8
     width = height = bit_depth = color_type = None
     idat = b""
+    palette = b""
     while pos < len(data):
         ln = struct.unpack(">I", data[pos:pos + 4])[0]
         typ = data[pos + 4:pos + 8]
@@ -27,11 +28,13 @@ def decode(png_path):
             width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk[:10])
         elif typ == b"IDAT":
             idat += chunk
+        elif typ == b"PLTE":
+            palette = chunk
         elif typ == b"IEND":
             break
-    if bit_depth != 8 or color_type not in (2, 6):
-        raise SystemExit(f"only 8-bit RGB/RGBA supported (got {bit_depth}, {color_type})")
-    channels = 3 if color_type == 2 else 4
+    if bit_depth != 8 or color_type not in (0, 2, 3, 6):
+        raise SystemExit(f"8-bit gray, RGB, RGBA o paleta soportados (got {bit_depth}, {color_type})")
+    channels = 3 if color_type == 2 else (4 if color_type == 6 else 1)
     stride = width * channels
     raw = zlib.decompress(idat)
     prev = bytearray(stride)
@@ -65,6 +68,20 @@ def decode(png_path):
                 line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 0xFF
         rows.append(line)
         prev = line
+    if color_type in (0, 3):
+        # Google tiles come as 8-bit indexed PNG: expand the indices through the palette, and grayscale
+        # to the same triples, so `band` always reads three channels.
+        out_rows = []
+        for line in rows:
+            out = bytearray()
+            for v in line:
+                if color_type == 0:
+                    out += bytes((v, v, v))
+                else:
+                    out += bytes((palette[v * 3], palette[v * 3 + 1], palette[v * 3 + 2]))
+            out_rows.append(out)
+        rows = out_rows
+        channels = 3
     return width, height, channels, rows
 
 
@@ -107,6 +124,12 @@ def main():
         "panel superior derecho": (100, 140, w - 10, 420),
     }
     for name, (x0, y0, x1, y1) in bands.items():
+        # The probe is used on arbitrary sizes (a tile is 512x512, the panel is 600x1024): clamp the band
+        # window to the picture, so a small PNG is measured, not crashed.
+        x0, y0, x1, y1 = max(0, min(x0, w)), max(0, min(y0, h)), max(0, min(x1, w)), max(0, min(y1, h))
+        if x1 <= x0 or y1 <= y0:
+            print(f"{name}: fuera de la imagen {w}x{h}")
+            continue
         rgb = band(rows, ch, x0, y0, x1, y1)
         dark = share_of_dark(rows, ch, x0, y0, x1, y1)
         print(f"{name}: media RGB {rgb} · pixeles negros {dark}%")
