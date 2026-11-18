@@ -2,13 +2,22 @@ package es.penlopjo.kovenav.mirror
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.SystemClock
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
 import java.io.File
-import java.net.HttpURLConnection
+import java.io.ByteArrayInputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
@@ -42,6 +51,77 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
     @Volatile private var lastFail = ""
     @Volatile private var netMs = 0L
     @Volatile private var eeaWarned = false
+
+    /** The phone's **data** network, with internet. The bike hotspot has no gateway: the field log
+     *  measured `Unable to resolve host maps.googleapis.com` inside `CQKY_82a8c83a3`, and the phone's
+     *  mobile data does answer. Binding is the app's door: the listen socket of the TFT keeps the
+     *  hotspot (the video must go through it), and the map image goes through the data. */
+    private val cm = context.getSystemService(ConnectivityManager::class.java)
+    @Volatile private var dataNet: Network? = null
+    private val netCb = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) {
+            dataNet = n
+            KoveLog.add(
+                "mapa",
+                "los datos del teléfono están disponibles: la imagen del mapa sale por ahí y el TCP de " +
+                    "la TFT se queda en la WiFi de la moto",
+            )
+        }
+        override fun onLost(n: Network) { if (dataNet == n) dataNet = null }
+    }
+
+    /** Ask for the cellular network once. The callback answers async, so the first request of a ride
+     *  may go unbound; the fetcher loop asks again on the next pan. */
+    private fun ensureNet() {
+        if (dataNet != null) return
+        runCatching {
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                .build()
+            cm.requestNetwork(req, netCb)
+        }.onFailure { e ->
+            KoveLog.add("mapa", "el teléfono no pudo pedir su red de datos: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    /** Ask the picture over the **phone's data network**: the socket is bound to the network **before**
+     *  it connects, so `getaddrinfo` uses that network's netId (the hotspot, with no gateway, answers
+     *  `Unable to resolve host maps.googleapis.com`), TLS runs with SNI on the host, and the HTTP request
+     *  is written by hand. `Network#openConnection` gives the raw socket (no TLS), so the handshake is
+     *  done here on the bound, connected socket. */
+    private fun fetchBound(url: URL, n: Network): Bitmap? {
+        val s = Socket()
+        runCatching { n.bindSocket(s) }.onFailure { e ->
+            KoveLog.add("mapa", "el socket de la imagen no quedó atado a los datos: ${e.javaClass.simpleName} ${e.message}")
+            return null
+        }
+        s.connect(InetSocketAddress(url.host, 443), 8000)
+        val ssl = (SSLContext.getDefault().socketFactory as SSLSocketFactory).createSocket(s, url.host, 443, true)
+            as javax.net.ssl.SSLSocket
+        ssl.startHandshake()
+        val out = ssl.getOutputStream()
+        out.write("GET ${url.file} HTTP/1.1\r\nHost: ${url.host}\r\nConnection: close\r\nAccept: image/png\r\n\r\n".toByteArray())
+        out.flush()
+        val input = ssl.getInputStream()
+        val head = StringBuilder()
+        while (head.length < 900) {
+            val c = input.read()
+            if (c == -1) break
+            head.append(c.toChar())
+            if (head.endsWith("\r\n\r\n")) break
+        }
+        val code = Regex("HTTP/1.[01] (\\d{3})").find(head)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val body = input.readAllBytes()
+        if (code != 200) {
+            val msg = Regex("\"error_message\":\"([^\"]+)").find(String(body, Charsets.UTF_8))
+                ?.groupValues?.get(1) ?: String(body, Charsets.UTF_8).take(80).ifEmpty { "sin cuerpo" }
+            lastFail = "Static Maps $code: $msg"
+            KoveLog.add("mapa", "la imagen del mapa no llegó: Static Maps $code · por los datos del teléfono · dice: $msg")
+            return null
+        }
+        return BitmapFactory.decodeStream(ByteArrayInputStream(body))
+    }
 
     /** The centre the last picture was asked for, and its zoom: the frame source paints the picture
      *  offset by the difference to the live camera, so a pan does not jump the picture by half a
@@ -99,6 +179,7 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
         if (picZoom == 0) "sin imagen" else "clave $lastKey centro ${picLat} ${picLng} zoom $picZoom"
 
     private fun fetchLoop() {
+        ensureNet()
         while (true) {
             val p = pending ?: run { Thread.sleep(200); continue }
             pending = null
@@ -172,7 +253,9 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
             "&zoom=${zoom.toInt().coerceIn(3, 21)}&size=${width / 2}x${height / 2}&scale=2" +
             "&maptype=${typeName(mapType)}&key=${BuildConfig.MAPS_API_KEY}"
         return runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
+            val n = dataNet
+            if (n != null) return@runCatching fetchBound(URL(url), n)
+            val c = URL(url).openConnection() as HttpsURLConnection
             c.connectTimeout = 6000
             c.readTimeout = 8000
             val code = c.responseCode
@@ -224,5 +307,6 @@ class TftMapSource(context: android.content.Context, private val width: Int, pri
     /** The line the field log reads: what the map image costs. */
     fun statusLine(): String =
         "imagen ${if (lastKey.isEmpty()) "sin pedir" else "cacheada $lastKey"} · última red ${netMs} ms · " +
+            "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
 }
