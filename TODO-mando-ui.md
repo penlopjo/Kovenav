@@ -107,6 +107,13 @@ La imagen en caché se partió en dos: `request()` (el hilo de `TftMapSource`, l
 El GPS del modo pintado lo pide el servicio (`startGpsFeed`, 1 s, `Priority.PRIORITY_HIGH_ACCURACY`) porque el listener de la actividad está pausado con la actividad en el bolsillo; por eso el manifest añade `ACCESS_BACKGROUND_LOCATION` (API 29+: un feed de posición en segundo plano necesita el permiso, y el servicio ya es `foregroundServiceType=location`).
 
 Medidas pendientes (el teléfono no estaba conectado esta sesión): en el banco, con `mWakefulness=Dozing`, `frames` debe subir y `pintado:` debe decir la imagen cacheada; en la moto, la pantalla con las tejas y el mapa, y `▲▼◀▶` moviéndolo. Ninguna de las dos sustituye la Kove real.
+2026-11-18 · [hardware] Banco en verde: la app pinta con el teléfono dormido, y el cuadro pintado se mide
+
+Medido en el teléfono, sin la moto, con `mWakefulness=Dozing` después de `KEYCODE_POWER`: `frames GL` subiendo `299 → 342 → 429 → 516 → 603 → 690 → 733`, `frames` del encoder `598 → 683 → 1205 → 1466`, `último pintado 5–6 ms`, `gl ok`, `mapa 600x1024`, `imagen cacheada … · última red 0 ms · sin fallos`, `la cámara la manda la TFT`. El log dice `frame pintado volcado (debug) en tft_paint_debug.png · frames=602 · pantalla del móvil APAGADA`, y `tools/png-probe.py` midió ese PNG con la pantalla negra: banda superior `(242,240,229)`, columna de tejas `(240,239,230)`, área del mapa `(237,238,234)`, banda de la moto `(238,235,227)`, panel superior derecho `(239,240,238)`, media de la pantalla `(239,238,231)` — **0 % de píxeles negros en las cinco bandas**, con la pantalla del teléfono apagada y sin display ni compositor en la cadena.
+
+El feed de GPS del servicio quedó confirmado por la posición, no por la línea del log: la clave de la caché pasó de `16_683251_-77767` a `16_683252_-77768` (lat 41,678, lng -4,748: la posición real del rider, no la cámara de banco de Madrid), así que el feed de 1 s llegó con el móvil dormido, `ACCESS_BACKGROUND_LOCATION` fue aceptado, y la imagen se pidió y cacheó desde el hilo de `TftMapSource`. La bomba pinta ~8,6 fps reales en el banco, y `600 frames descartados: la TFT no tiene abierto el puerto de vídeo` es lo que se paga sin la moto.
+
+Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar tejas, anillo, paneles y mapa, y `▲▼◀▶` deben moverlo. El log debe decir `encoder alimentado por la app, sin display` en el arranque y `frames GL` subiendo con la moto conectada.
 
 ## Pruebas
 

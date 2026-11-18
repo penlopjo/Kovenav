@@ -2,6 +2,8 @@ package es.penlopjo.kovenav.mirror
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import es.penlopjo.kovenav.BuildConfig
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaCodec
@@ -217,6 +219,22 @@ class PresentationEncoder(
     /** One frame the app composed, straight to the encoder. */
     fun paintFrame(bmp: Bitmap) {
         glWriter?.paint(bmp)
+        // The bench dump (debug builds only): the frame the app painted, on the phone's files, so
+        // `tools/png-probe.py` can measure the bands **while the phone is asleep**. The display capture
+        // was the tool that proved black content, and this mode has no display, so the app's own bitmap
+        // is the picture to measure. Every 300 encoder frames = one PNG every ~30 s: no field cost.
+        if (BuildConfig.DEBUG && KoveState.frames.value % 300L == 0L) {
+            runCatching {
+                val f = java.io.File(context.getExternalFilesDir(null), "tft_paint_debug.png")
+                java.io.FileOutputStream(f.absolutePath).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val pm = context.getSystemService(android.os.PowerManager::class.java)
+                KoveLog.add(
+                    "TFT",
+                    "frame pintado volcado (debug) en ${f.name} · frames=${KoveState.frames.value} · " +
+                        "pantalla del móvil ${if (pm.isInteractive) "ENCENDIDA" else "APAGADA"}",
+                )
+            }.onFailure { e -> KoveLog.add("TFT", "el volcado del frame pintado falló: ${e.message}") }
+        }
     }
 
     /** The GL writer, for the bench and the status line. */
