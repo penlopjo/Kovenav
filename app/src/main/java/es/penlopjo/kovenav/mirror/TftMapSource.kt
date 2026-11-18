@@ -73,6 +73,10 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     @Volatile private var netMs = 0L
     @Volatile private var lastZoom = 0
     @Volatile private var lastLayer = "m"
+    /** The last tile the fetcher put in memory, and where it came from: the log has to answer "the
+     *  screen is empty" with the tile that arrived, the one the server refused, or the fetcher not
+     *  running at all. `última red 0 ms` with no tile name is the fetcher not running. */
+    @Volatile private var lastTile = "ninguna"
     @Volatile private var memBytes = 0L
     private var gridLogged = ""
 
@@ -161,6 +165,16 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return n
     }
 
+    /** How many tile cells the screen buys at this camera, zoom and bearing. `countCached` answers how
+     *  many of them are in memory; the bench uses the two numbers to know the screen is **whole**, which
+     *  is the measurement of "the map arrives": at zoom 15 a 600x1024 screen buys 6 cells, and a rotated
+     *  screen buys more than the axis rectangle. */
+    fun boxCells(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float): Int {
+        val z = zoom.toInt().coerceIn(3, 21)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        return (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
+    }
+
     private fun key(z: Int, x: Int, y: Int, t: String) = "${z}_${x}_${y}_$t"
 
     /** The tile grid the fetcher must answer, **nearest to the screen centre first**: the centre fills
@@ -193,7 +207,10 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                 if (synchronized(lock) { mem.containsKey(k) }) continue
                 val f = File(cacheDir, "$k.img")
                 var b: Bitmap? = if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+                var bytes = if (b != null) f.length().toInt() else 0
+                var from = "disco"
                 if (b == null) {
+                    from = "red"
                     val parts = k.split("_")
                     val t0 = SystemClock.elapsedRealtime()
                     // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
@@ -203,12 +220,14 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                     val raw = fetchTile(parts[1].toInt(), parts[2].toInt(), z, parts[3])
                     netMs = SystemClock.elapsedRealtime() - t0
                     if (raw == null) continue    // `fetchTile` logged the reason once
+                    bytes = raw.size
                     runCatching {
                         java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
                     }
                     b = BitmapFactory.decodeByteArray(raw, 0, raw.size)
                 }
                 if (b != null) {
+                    lastTile = "$k · $from $bytes B"
                     synchronized(lock) {
                         mem[k] = b
                         memBytes += b.byteCount
@@ -387,7 +406,7 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  hypothesis the log has to guess. */
     fun statusLine(): String =
         "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
-            "z $lastZoom · capa $lastLayer · última red ${netMs} ms · " +
+            "z $lastZoom · capa $lastLayer · última red ${netMs} ms · última tesela $lastTile · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
 

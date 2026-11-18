@@ -145,13 +145,30 @@ class TftDebugReceiver : BroadcastReceiver() {
         var bmp: android.graphics.Bitmap? = null
         Thread {
             bmp = src.compose()
-            // The second compose hits the picture cache (same camera key), so the dump costs
-            // no second network call: the cache rule is the same one the frame loop rides on.
+            // The first compose draws the tiles the memory has **at that moment**: the fetcher answers
+            // from disk and network in its own thread, so the bench warms the screen and composes again.
+            // The warm loop is the measurement of "the map arrives": `teselas N de M` with the time it
+            // took, which is what the rider sees when the pan asks tiles the phone has not answered.
+            val cells = ms.boxCells(40.4164, -3.7028, 15.0, layer, bearing)
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            var cached = ms.countCached(40.4164, -3.7028, 15.0, layer, bearing)
+            while (cached < cells && android.os.SystemClock.elapsedRealtime() - t0 < 12_000) {
+                Thread.sleep(300)
+                cached = ms.countCached(40.4164, -3.7028, 15.0, layer, bearing)
+            }
+            val warmMs = android.os.SystemClock.elapsedRealtime() - t0
+            val last = src.compose()
+            bmp = last
+            KoveLog.add(
+                "debug",
+                "screena de teselas: $cached de $cells · calentado $warmMs ms · capa " +
+                    MapLayers.tileLyrs(layer) + " · z 15 · rumbo ${bearing.toInt()}°",
+            )
             KoveLog.add("debug", src.dumpPng(path))
             KoveLog.add("debug", "bench de capa ${MapLayers.tileLyrs(layer)}: ${ms.statusLine()}")
             done.countDown()
         }.start()
-        done.await(15, java.util.concurrent.TimeUnit.SECONDS)
+        done.await(20, java.util.concurrent.TimeUnit.SECONDS)
         val enc = PresentationEncoder(
             context.applicationContext, w, h, 320, 30,
             // The bench measures the config the field rides: the encoder bitrate depends on the
