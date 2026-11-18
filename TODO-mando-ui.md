@@ -126,6 +126,101 @@ Medido en el banco con el teléfono en WiFi de escritorio: `los datos del teléf
 
 Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la moto en su hotspot sin internet, la TFT debe pintar el mapa de carreteras, tejas, anillo y paneles; `▲▼◀▶` deben moverlo, y el log debe decir `salida por datos del teléfono` con `imagen pintada: clave … roadmap`. La capa satélite queda sólo en el móvil.
 
+2026-11-19 · [hardware] Banco en verde: la TFT pinta con la pantalla del móvil apagada, y el mapa
+ya es caché de teselas
+
+La bomba de frames vive en `MirrorService.paintLoop` (10 fps), la fuente es `TftFrameSource` (mapa +
+capa de panel), y el cuadro se vuelca a PNG en el directorio externo de la app. El banco midió: `frames
+GL` subiendo con `pantalla del móvil APAGADA`, `frame 2–13 ms`, `subida GL 1–3 ms`, `swap 1–4 ms`, y
+`tools/png-probe.py` sobre `tft_service.png` (600x1024): **`pixeles negros 0.0 %` en las cinco bandas**,
+media del área del mapa `(237, 237, 232)`. El panel es capa cacheada (`panelDirty`): `renderAll +
+measure + layout + draw` sólo cuando el árbol invalidó, y el frame se compone cuando la cámara, el
+panel, las teselas que llegaron o el estado de la ruta cambiaron.
+
+La imagen del mapa **no** es una imagen por cámara: `TftMapSource` cachea teselas `z/x/y/lyrs` en
+memoria y en disco, pide primero las más cercanas al centro, reutiliza la conexión TLS entre teselas,
+va atada a los datos del teléfono, exige `User-Agent` (sin él el servidor contestó 403), lee las
+respuestas `chunked` enteras y pide `scale=2` (teselas de 512 px). El pan no salta: la carretera se
+desliza bajo el rider.
+
+commit: `mapa: el mapa de la TFT es caché de teselas que se desplaza con el mando, en vez de una imagen
+por cámara` · `espejo: el panel es capa cacheada, el frame se pinta solo cuando algo cambió, y el paso
+del mando se cronometra` · `espejo: el frame que pinta el servicio se vuelca al directorio externo de la
+app, y el probador de píxeles lee PNG de paleta` · `banco: la puerta de pan simulado mide el paso→frame
+del mando, sin manillar`
+
+**Prueba en la Kove real (obligatoria, el banco no la sustituye):** con el teléfono en el bolsillo y la
+pantalla apagada, la TFT debe pintar las teselas, el anillo, los paneles y la carretera; `▲▼◀▶` deben
+mover el mapa sin saltos, y el log debe decir `pintadas N` teselas con `frame X ms`.
+
+2026-11-19 · [hardware] Capas de la TFT: la mesa es `MapLayers` (`y` híbrida, `s` foto, `p` relieve,
+`m` carreteras), la chip `Híbrida` existe, y la foto paga 3 bits por píxel
+
+El servidor de teselas **sí** responde satélite e híbrida desde Europa (medido en el banco): `lyrs=m`
+carreteras PNG, `lyrs=s` foto JPEG, `lyrs=y` foto con etiquetas de carreteras JPEG, `lyrs=p` relieve
+JPEG, `lyrs=t` etiquetas de relieve. `lyrs=h` **no** es híbrida: el servidor lo responde con la capa de
+carreteras, y por eso la TFT pintaba carretera cuando el rider pedía híbrida. La negativa de la UE
+(`Static Maps 403 · satellite and hybrid map types are not available for your account and region`) es de
+la **Static Maps API**, que era la fuente vieja; la mesa de teselas no la sufre. La mesa queda como una
+tabla sola (`MapLayers`) y `MapLayersTest` la clava en la JVM: si híbrida vuelve a `h`, el test lo
+prohíbe.
+
+La chip `Híbrida` (`RemoteUiKeys.CHIP_HYBRID`) se dibuja en la carta de capas del móvil y de la TFT, y
+el anillo la selecciona por su clave. La benchmark del banco lanza la híbrida y la foto por action
+propio, y el codificador paga `3·w·h` bits con capa de foto (`bitFactor`), `2·w·h` con carretera: la
+mesa clavada en 2 hacía la foto por cuadrados (medido: frame de 136 KB, 3200 Kbps). El codificador no
+se reinicia al cambiar de capa a mitad de ruta, así que el factor queda del arranque.
+
+commit: `mapa: la capa híbrida de la TFT es lyrs=y, que sí trae las etiquetas de carreteras sobre la
+foto, y la foto es lyrs=s` · `mapa: la pantalla de la moto tiene la chip Híbrida, que es la foto con las
+etiquetas de carreteras` · `espejo: la capa de foto paga 3 bits por píxel, la carretera sigue pagando 2`
+
+**Prueba en la Kove real (obligatoria):** tocar `Foto` y `Híbrida` con el manillar y ver la foto y la
+foto con las calles escritas en la pantalla de la moto, con el teléfono dormido; medir si la foto
+sigue siendo legible con el bitrate de 3 bits, y si al cambiar de capa hay que reiniciar el codificador.
+
+2026-11-19 · [hardware] Proyección única y heading-up: la mesa gira con el rumbo, la interfaz no
+
+El paneo centraba el mapa por cuenta de teselas (`latC = lat + dy·256/(2^z·512)`), que acumula una
+tesela de error, y el mapa nunca giraba: el manillar escribía `KoveState.bearing` y nadie lo pintaba.
+`MapProject` es la proyección única (píxel global, caja de teselas de la pantalla **girada**, transform
+del lienzo, píxel de pantalla de un punto), y `TftMapSource` la usa para pintar, para contar las teselas
+que faltan y para pedir las que necesita. La caja sale de las cuatro esquinas de la pantalla rotadas
+-90° alrededor de la cámara; un fijo 3×3 deja esquinas sin teselas en una pantalla girada. La capa de
+teselas gira; el panel, la carta, el HUD y el anillo se pintan **fuera** del transform.
+
+`MapProjectTest` clava la norma en la JVM: la cámara cae en el centro exacto, el norte queda arriba
+conduciendo al norte y **a la izquierda** conduciendo al este, la caja de una pantalla girada tapa las
+cuatro esquinas, y el zoom del manillar (10, 15, 18, 16) sigue comprando pocas teselas con la tesela de
+la cámara dentro.
+
+commit: `mapa: la proyección es una sola, y el mapa de la moto gira con el rumbo del rider`
+
+**Prueba en la Kove real (obligatoria):** conduciendo con rumbo 90° (este), la carretera debe quedar
+arriba y el norte a la izquierda, el panel y el anillo rectos, y el paneo/zoom con `▲▼◀▶` debe deslizar
+la carretera sin acumular la tesela de error. El rumbo llega del manillar (`manillar: rumbo`), no de la
+bench de banco.
+
+2026-11-19 · [hardware] La ruta pintada en el frame: línea azul, funda, rastro gris, pines y chevrón
+
+En modo pintado no hay `GoogleMap`, así que la carretera que el SDK publicó la pinta `TftRoutePaint`
+con la misma proyección de las teselas: la línea azul `0xFF4285F4` sobre su funda (`KoveStroke.ROUTE` /
+`ROUTE_CASING`), el rastro gris ya recorrido (`KoveStroke.TRAIL`), los pines (verde el origen `A`, rojo
+el fin `Z`, numeradas las intermedias, azul la parada seleccionada) y el chevrón del rider cuando
+el chevrón del rider cuando `navRunning`. Los pines, el chevrón y las letras se pintan **fuera** del
+transform, para que no den vueltas alrededor del rider.
+
+El ancho de las tres líneas es la tabla de diseño, que el `GoogleMap` del móvil (`MapRouteOverlay`) y el
+frame de la moto pagan igual: una carretera no puede ser más fina en una pantalla que en la otra. El
+probador de píxeles (`tools/png-probe.py`) cuenta el azul de Google en la zona del mapa, y la bench del
+banco pinta una ruta de dos paradas en híbrida y en satélite con rumbo 90°.
+
+commit: `espejo: la ruta, el rastro, los pines y el chevrón del rider se pintan en el frame de la moto`
+
+**Prueba en la Kove real (obligatoria):** guiar una ruta real y ver la línea azul sobre la carretera, el
+rastro gris detrás, los pines de las paradas y el chevrón con rumbo; `Ver ruta` debe encuadrar la ruta
+en la pantalla de la moto, y el log del frame debe decir `ruta X ms`.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
@@ -137,10 +232,11 @@ Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono
       anillo que no se queda en la clave que salió de la ventana, la fila de la TFT bajo el
       salpicadero (`topStrip`/`bottomStrip`) y los clips anidados de una sección dentro de otra.
       commit: `mando QXS-001: el anillo sólo registra el rect visible (P2)`
-- [ ] **Las líneas `commit:` de P0 y de P1 llevan hashes que no están en el historial**
-      (`6345808`, `c17395b`, `13168d0`): el protocolo de arriba dice que la línea `commit:` lleva el
-      **mensaje** y que el hash se lee con `git log --oneline`, así que los hashes escritos en la lista
-      son un error de sesiones anteriores. Las entradas de P0 y P1 se limpian dejando el mensaje.
+- [x] **Las líneas `commit:` de P0 y de P1 llevaban hashes que no estaban en el historial**
+      (`6345808`, `c17395b`, `13168d0`): la lista ya no lleva ninguno. El protocolo dice que la línea
+      `commit:` escribe el **mensaje** y que el hash se lee con `git log --oneline`; la única línea que
+      quedaba con hash (`4774ee7`, la del rail) sí está en el historial. commit: `docs: la lista del mando
+      queda sin hashes inventados`
 - [ ] `.\gradlew.bat installDebug` + sesión de campo: pegar en el commit las líneas
       `mando:` (modo UI, foco, accionada) y `TFT:` del log, porque el anillo se lee en la
       pantalla de la moto, no en el emulador.
