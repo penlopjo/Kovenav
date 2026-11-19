@@ -225,6 +225,60 @@ commit: `espejo: la ruta, el rastro, los pines y el chevrón del rider se pintan
 rastro gris detrás, los pines de las paradas y el chevrón con rumbo; `Ver ruta` debe encuadrar la ruta
 en la pantalla de la moto, y el log del frame debe decir `ruta X ms`.
 
+2026-11-19 · [hardware] El cuadrado `＋` de añadir parada es rojo, en las dos pantallas
+
+El `＋` que cae una parada en la ruta (a los km que proyecta) era el cyan de la acción, el mismo
+color que cualquier otro tile: con guantes a 60 km/h, el rider no distingue la parada de un
+control. La mesa añade el slot `danger` (`DangerRed` `#C0362C`) con su tinta `onDanger`
+(`CartWhite`, 5,6:1), y el tile `＋` del móvil (`RowActionChip` con `fill`) y la letra de la carta
+pintada de la TFT (`TftPanelRender`, square de `KoveSize.ACTION` con `KoveShape.ACTION`, sin
+hairline) lo pagan de la misma mesa: el `🏁` de destino sigue con el yellow de CartoDroid, que es
+la atención de la guía (`FLASH_COLOR`), así que las dos puertas no se leen como una.
+
+commit: `mando: el cuadrado ＋ de añadir parada es rojo, en la fila del móvil y en la carta pintada de la TFT`
+
+**Prueba en la Kove real (obligatoria):** con una ruta guiada, la fila de un resultado de la carta
+pintada de la moto tiene que mostrar el cuadrado **rojo** con el `＋` blanco, y el anillo del mando
+(`▲▼` llega a la fila, `●` la acciona) tiene que quedar sobre el cuadrado, no sobre la letra suelta.
+El `🏁` sigue yellow. Con guantes y sol, el rojo y el yellow se distinguen.
+
+2026-11-19 · [hardware] Transparencia de las cartas: el slider de Ajustes mueve el alfa de la mesa,
+y la TFT repinta con él
+
+El alfa de las cartas es un ajuste del rider, escrito por la mesa de diseño: `KovePanelAlpha`
+(`MAX = 80`, `STEP = 10`, `DEFAULT = 0`) y `KoveState.panelTransparency` son la mesa, y
+`panelFill(...)` multiplica sobre el fill base (CartoDroid `#7000` de día, `#CC222222` de noche).
+Como `kovePal` / `kovePalInt` son la **misma** mesa, la carta del móvil y la carta pintada de la
+moto llevan el mismo alfa. El slider vive en Ajustes (`Transparencia de las cartas`,
+clave `ajustes/panel-alpha`, la forma no se espeja), se persiste con `KEY_PANEL_ALPHA`, y la capa
+pintada de la TFT se repinta al moverlo (`TftPanelOverlay` recolecta el Flow). Solo el **fill**
+se mueve: las letras, la hairline, el anillo y los acentos (cyan, yellow, rojo) no se vuelven
+translúcidos. El techo es 80, no 100: una carta sin carta no es un panel (el anillo, la hairline
+y la fila que el pulgar presiona necesitan cuerpo).
+
+commit: `ajustes: el slider de transparencia de las cartas escribe el alfa de la mesa, y la TFT repinta con él`
+
+**Prueba en la Kove real (obligatoria):** poner el slider al 80 % y leer la carta de ruta / la
+píldora / los chips en la TFT: la carretera tiene que verse por detrás, las letras tienen que
+seguir opacas, y el anillo del `●` tiene que marcar la fila entera. Al volver al 0 %, la carta
+pintada tiene que repintarse sin tocar el manillar. Medir el frame del panel (`panel X ms`) con
+el slider movido, y ver el `Dozing` del móvil.
+
+2026-11-19 · La letra por defecto de los formularios era negro sobre negro
+
+`MaterialTheme` no provee `LocalContentColor`, y su valor por defecto es `Color.Black`. Esta app no
+tiene `Scaffold` ni `Surface` (sus cartas son `koveCard` pintado con `pal.fill`), así que todo
+`Text` de las formas Ajustes / Conexión / Tracks que no escribía color caía en negro, y de noche la
+carta es `#CC222222` y la página `#101010`: letras negras sobre panel negro. `KoveNavTheme` provee
+una sola vez `LocalContentColor` con la tinta de la paleta, que es la mesa de las dos superficies.
+
+commit: `tema: la letra por defecto de los formularios es la tinta de la paleta, no negro`
+
+**Prueba en la Kove real (obligatoria):** leer la forma Ajustes con modo noche puesto (la forma no
+se espeja, se lee en el móvil) y comprobar que la letra de las filas, los sliders y los interruptores
+es la tinta clara de la paleta. En la TFT, `TftPanelRender` ya escribe `p.ink` en cada letra, así que
+la carta pintada no cae en negro: leerlo en la pantalla de la moto.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
