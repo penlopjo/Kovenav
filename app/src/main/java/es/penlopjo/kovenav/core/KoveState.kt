@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import android.graphics.Bitmap
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
@@ -87,6 +88,15 @@ object KoveState {
     /** Night map style on the TFT panel: the Kove screen faces the sun, so the rider
      *  picks it, not the app. */
     val nightMode = MutableStateFlow(false)
+
+    /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
+     *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
+     *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the
+     *  tile), and the painted bike screen reads it in `kovePalInt(night)`, which is the same table
+     *  converted for the view tree — the alpha that moves the phone card is the alpha the Kove panel
+     *  card gets, so one slider cannot make the two screens drift. The ink, the hairline, the ring
+     *  and the accents never move with it. */
+    val panelTransparency = MutableStateFlow(KovePanelAlpha.DEFAULT)
 
     /** Map type picked on the phone preview (normal/terrain/satellite/hybrid);
      *  the TFT panel follows it so both screens show the same kind of map. */

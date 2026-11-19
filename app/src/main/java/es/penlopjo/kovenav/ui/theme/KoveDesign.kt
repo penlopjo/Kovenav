@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import es.penlopjo.kovenav.core.KoveState
 
 /**
  * The design tokens of the app: **one table** the phone (Compose), the Kove panel (the plain
@@ -147,6 +148,18 @@ object KoveSize {
     const val PANEL_INSET = 24f
 }
 
+// ------------------------------------------------------------------ the panel transparency (Ajustes)
+/**
+ * The transparency the rider sets for the panels in Ajustes, in percent. The ceiling is **80**, not
+ * 100: a panel at 100 % is letters floating on the map with no card under them, and a card with no
+ * card is not a panel (the ring, the hairline and the row the thumb presses need a body).
+ */
+object KovePanelAlpha {
+    const val MAX = 80
+    const val STEP = 10
+    const val DEFAULT = 0
+}
+
 /** The height a scroll section reserves: a section with a scroll is drawn at a fixed height, and
  *  the remote focus/clip math uses that height. `KoveScroll.PAGE` is the normal page, `PAGE_WIDE`
  *  the page with the big blocks, `MAX` the ceiling a section may ask for. */
@@ -273,6 +286,16 @@ object KoveType {
  * (CartoDroid's brown primary), and `onAccent` / `onWarn` are the inks that sit on those fills.
  * The old names (`blue`, `red`, `green`) said what pigment the slot had; the slots moved to
  * cyan, yellow and brown, so a `pal.red` that paints yellow is not a table the rider can read.
+ *
+ * `danger` is the **route-stop** square: `＋` drops a stop in the route, and the rider presses it
+ * with gloves at speed, so it is the colour of a stop, not the cyan of an action. CartoDroid has
+ * no red slot, so this is the app's own: a red that keeps white ink on it in both modes (white on
+ * the tile is 5,6:1, and a dark ink on a red tile is not readable at 60 km/h).
+ *
+ * The card fill is **the transparency the rider sets in Ajustes**: `KoveState.panelTransparency`
+ * moves the alpha of `fill` from its own base (CartoDroid's `#7000` by day, `#222222` at 80 % by
+ * night) down, so the road stays under the panel the rider is reading. The ink, the hairline and
+ * the accents do not move with it: a panel that fades its letters is a panel the rider cannot read.
  */
 data class KovePal(
     /** The card / pill / tile surface. */
@@ -299,6 +322,11 @@ data class KovePal(
     val onWarn: Color,
     /** The state that is ticked (`✓`, `usar`). */
     val ok: Color,
+    /** The route-stop square: `＋` (the stop dropped in the route at its km). It is a **fill**,
+     *  so the ink that sits on it is `onDanger`. */
+    val danger: Color,
+    /** The ink that sits on a filled danger square. */
+    val onDanger: Color,
     /** The focus ring of the handlebar: CartoDroid's flash yellow, the colour that reads on the
      *  dark card of both modes (see `RingDay` / `RingNight`). */
     val ring: Color,
@@ -308,7 +336,7 @@ data class KovePal(
 )
 
 fun kovePal(night: Boolean) = KovePal(
-    fill = if (night) CardNight else CardLight,
+    fill = panelFill(if (night) CardNight else CardLight),
     screen = if (night) ScreenNight else ScreenLight,
     ink = if (night) InkNight else InkDay,
     soft = if (night) SoftNight else SoftDay,
@@ -320,9 +348,21 @@ fun kovePal(night: Boolean) = KovePal(
     warn = CartYellow,
     onWarn = if (night) WarnInkNight else WarnInkDay,
     ok = if (night) OkNight else OkDay,
+    danger = DangerRed,
+    onDanger = OnDangerRed,
     ring = if (night) RingNight else RingDay,
 )
 
+/**
+ * The alpha the card fill gets in **Ajustes** (`Transparencia de paneles`, 0 = the panel as the
+ * table has it, 80 = the road almost whole). The multiplication, not a subtraction: a panel asked
+ * for 80 % of transparency keeps its base translucency (CartoDroid's `#7000` by day is already 47 %),
+ * and a fixed `255 - t` would make the day card more transparent than the rider asked for it to be.
+ */
+fun panelFill(base: Color, transparency: Int = KoveState.panelTransparency.value): Color {
+    val t = transparency.coerceIn(0, KovePanelAlpha.MAX)
+    return base.copy(alpha = base.alpha * (1f - t / 100f))
+}
 /** The same palette for the Kove panel view tree (the ints the `Paint`/`GradientDrawable` take). */
 data class KovePalInt(
     val fill: Int,
@@ -337,6 +377,8 @@ data class KovePalInt(
     val warn: Int,
     val onWarn: Int,
     val ok: Int,
+    val danger: Int,
+    val onDanger: Int,
     val ring: Int,
 )
 
@@ -355,6 +397,8 @@ fun kovePalInt(night: Boolean): KovePalInt {
         warn = p.warn.toArgb(),
         onWarn = p.onWarn.toArgb(),
         ok = p.ok.toArgb(),
+        danger = p.danger.toArgb(),
+        onDanger = p.onDanger.toArgb(),
         ring = p.ring.toArgb(),
     )
 }

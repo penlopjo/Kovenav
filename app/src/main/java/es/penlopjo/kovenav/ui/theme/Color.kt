@@ -51,6 +51,17 @@ val CartDisabled = Color(0xFF6E6E6E)
  *  taken here in its solid form. */
 val CartYellow = Color(0xFFFFFF00.toInt())
 
+/** The **route-stop** red. CartoDroid has no red in its `color.xml` (its attention is the yellow of
+ *  `FLASH_COLOR`, its action is cyan, its body is brown), so this slot is the app's own, and it is
+ *  one red for the two modes: `＋` drops a stop in the ride, and the square has to read as a stop in
+ *  day and in night with one pigment, because a stop that changes colour mid-ride is not the same
+ *  control. The ink on it is **white** (`OnDangerRed`): a dark ink on `#C0362C` is 2,5:1, and gloves
+ *  + sun + 60 km/h do not forgive a 2,5:1 glyph.
+ *  The `RouteCasing` black is CartoDroid's road casing, not an ink: it is the casing under the yellow
+ *  line, and the only black the app writes is a line, never a letter. */
+val DangerRed = Color(0xFFC0362C)
+val OnDangerRed = CartWhite
+
 /** The letters the app prints on a yellow fill: CartoDroid's dark brown, not white (white on yellow
  *  is a 1.7:1 contrast, unreadable at 60 km/h). */
 val WarnInkDay = CartBrownDark
@@ -117,7 +128,9 @@ val OkNight = Color(0xFFC2A98C)
 // ------------------------------------------------------------------ the route line (CartoDroid)
 /** `NAVIGATIONLINE_STROKE_COLOR_TOP` `#FFFFFF00`, 8 dp: the road CartoDroid draws. It is yellow,
  *  not Google blue, and the casing is the black of `NAVIGATIONLINE_STROKE_COLOR_BOTTOM` (14 dp),
- *  so the line reads on a white road map and on a night map with one pair of numbers. */
+ *  so the line reads on a white road map and on a night map with one pair of numbers.
+ *  **The casing black is the road's edge**: it is the only black the app paints, and no letter of
+ *  the app is written in it (see `DangerRed`: a red is a stop, and black is a line). */
 val RouteYellow = CartYellow
 val RouteCasing = Color(0xFF000000)
 /** The road the rider has already driven: `disabled_text` `#6E6E6E`, the gray CartoDroid

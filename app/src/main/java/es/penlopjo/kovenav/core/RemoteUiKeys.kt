@@ -217,6 +217,13 @@ object RemoteUiKeys {
      *  es una fila aparte dentro del bloque. */
     const val SETTINGS_ALT_ROUTES = "ajustes/alt-routes"
 
+    /** El slider **Transparencia de paneles** de Ajustes: la tarjeta, la píldora, el tile y el chip
+     *  del mapa se vuelven translúcidos con la TFT, y el alfa lo escribe la mesa de diseño
+     *  (`KovePanelAlpha` + `KoveState.panelTransparency`), así que la pantalla del móvil y la
+     *  pintada de la moto llevan el mismo. La forma Ajustes **no** se espeja, y `tools/ring-keys.ps1`
+     *  no escanea `ui/PhoneUi.kt`, así que esta clave es teléfono. */
+    const val SETTINGS_PANEL_ALPHA = "ajustes/panel-alpha"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
      *  its km (guiding), which is the press the row gets with a thumb. */

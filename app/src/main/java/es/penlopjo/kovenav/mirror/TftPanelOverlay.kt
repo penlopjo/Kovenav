@@ -644,6 +644,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveState.radarWatchOn.collect { renderAll() } }
         scope.launch { KoveState.navRunning.collect { renderAll() } }
         scope.launch { KoveState.nightMode.collect { renderAll() } }
+        // La transparencia de las cartas es una carta nueva: el fill de la píldora, la carta de ruta y
+        // el chip se escribe al dibujar el árbol, así que un slider movido en Ajustes tiene que
+        // repintar la capa de la TFT (el móvil y la moto leen la misma mesa, y la moto solo cambia
+        // cuando algo del árbol cambió). No hay anillo aquí: la forma Ajustes no se espeja.
+        scope.launch { KoveState.panelTransparency.collect { renderAll() } }
         scope.launch { KoveState.mapType.collect { renderAll() } }
         scope.launch { KoveState.trafficEnabled.collect { renderAll() } }
         scope.launch { KoveState.layersOpen.collect { renderAll() } }

@@ -68,6 +68,7 @@ import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.wifi.WifiProbe
 import kotlinx.coroutines.delay
+import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -151,6 +152,10 @@ fun PhoneUi(
      *  ruta y vive en el mismo bloque: pinta las líneas grises del mapa, así que no es una de las
      *  cuatro opciones excluyentes. */
     onShowAlt: (Boolean) -> Unit,
+    /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
+     *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
+     *  pantalla pintada de la moto (`kovePalInt`). */
+    onPanelAlpha: (Int) -> Unit,
     onPerms: (List<String>) -> Unit,
     /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
      *  registered below). */
@@ -1056,6 +1061,46 @@ fun PhoneUi(
                                 .remoteUiRing(RemoteUiKeys.LAYERS_NIGHT, KoveShape.FIELD.dp),
                         )
                     }
+                    // **Transparencia de las cartas**: cuánto se ve la carretera por detrás del panel.
+                    // El alfa vive en la mesa de diseño (`KovePanelAlpha` +
+                    // `KoveState.panelTransparency`), que es la mesa de las cartas, así que la
+                    // pantalla del móvil y la pintada de la TFT llevan el mismo valor: un slider que
+                    // solo moviera la carta del móvil sería una carta que se vuelve opaca al rider que
+                    // la lee en la moto. Solo el **fill** de la carta se mueve; las letras, la hairline,
+                    // el anillo y los acentos (cyan, yellow, red) no se vuelven translúcidos: una carta
+                    // que desvanece sus letras es una carta que el rider no puede leer.
+                    val alpha by KoveState.panelTransparency.collectAsState()
+                    val alphaKey = RemoteUiKeys.SETTINGS_PANEL_ALPHA
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Transparencia de las cartas",
+                            fontSize = KoveSp.BODY.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("$alpha %", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
+                    }
+                    // El slider arrastra con el dedo del rider en el móvil; el mando no arrastra un
+                    // slider, así que `●` es la puerta de **un paso**: sube 10 % y, al llegar al
+                    // techo, vuelve a 0 (la carta opaca de la mesa), que es la misma rueda que
+                    // `●` hace con un tile.
+                    Slider(
+                        value = alpha.toFloat(),
+                        onValueChange = { onPanelAlpha(it.toInt()) },
+                        valueRange = 0f..KovePanelAlpha.MAX.toFloat(),
+                        steps = KovePanelAlpha.MAX / KovePanelAlpha.STEP - 1,
+                        modifier = Modifier
+                            .remoteUiTarget(
+                                alphaKey,
+                                "Transparencia $alpha %",
+                                { onPanelAlpha(if (alpha >= KovePanelAlpha.MAX) 0 else alpha + KovePanelAlpha.STEP) },
+                            )
+                            .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
+                    )
+                    Text(
+                        "0 % es la carta opaca; 80 % deja la carretera casi entera detrás de las cartas",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Arrancar mirroring solo al unirse al hotspot de la moto",

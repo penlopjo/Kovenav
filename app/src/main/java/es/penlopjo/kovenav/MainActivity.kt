@@ -38,6 +38,7 @@ import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
+import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
 
 /**
@@ -130,6 +131,11 @@ class MainActivity : ComponentActivity() {
         // the map (the route is read cleaner without them) gets the map clean after a
         // restart, not a map that came back with four gray lines.
         KoveState.showAltRoutes.value = prefs.getBoolean(KEY_SHOW_ALT, true)
+        // La transparencia de las cartas sobrevive al kill del proceso MIUI: el rider que puso el
+        // panel al 40 % para ver la carretera bajo las cartas (la carta de ruta en la TFT a mediodía)
+        // recibe el mismo panel tras el arranque, no una carta opaca que volvió sola.
+        KoveState.panelTransparency.value =
+            prefs.getInt(KEY_PANEL_ALPHA, KovePanelAlpha.DEFAULT).coerceIn(0, KovePanelAlpha.MAX)
         // The radar watch survives the kill: a rider who silences the radar alerts on a
         // ride expects them to stay silent when the app is restarted mid-ride.
         KoveState.radarWatchOn.value = prefs.getBoolean(KEY_RADAR_WATCH, true)
@@ -196,6 +202,14 @@ class MainActivity : ComponentActivity() {
                     KoveState.showAltRoutes.value = on
                     prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()
                     KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
+                },
+                // El slider **Transparencia de las cartas** de Ajustes: el alfa lo escribe la mesa de
+                // diseño, y el móvil (`kovePal`) y la TFT pintada (`kovePalInt`) leen el mismo Flow, así
+                // que aquí solo se persiste lo que la mesa ya escribió.
+                onPanelAlpha = { t ->
+                    val v = t.coerceIn(0, KovePanelAlpha.MAX)
+                    KoveState.panelTransparency.value = v
+                    prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()
                 },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
@@ -500,6 +514,9 @@ class MainActivity : ComponentActivity() {
         /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray
          *  Google Maps lines of the other routes of the same destination. */
         const val KEY_SHOW_ALT = "show_alt_routes"
+        /** El alfa de las cartas que el rider pone en Ajustes (`Transparencia de las cartas`),
+         *  en porcentaje: la mesa de diseño (`KovePanelAlpha`) lo multiplica sobre el fill base. */
+        const val KEY_PANEL_ALPHA = "panel_alpha"
         /** El bloque **Tipo de ruta** de la forma Ajustes: la clave del [RouteType] elegido (las 4
          *  opciones excluyentes), no los dos boleanos de avoids, que se derivan del tipo. */
         const val KEY_ROUTE_TYPE = "route_type"
