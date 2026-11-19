@@ -253,12 +253,35 @@ Package: `es.penlopjo.kovenav`
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.
 
+## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
+
+- **Awake → `startEspejo`**: `createVirtualDisplay` + the `TftWindow` panel on that display, the same
+  `NavigationView`/`GoogleMap` as the phone. The system composites the display **while the phone screen is
+  on**, so the encoder streams the phone picture and the app asks **no tiles**. The rider asked for exactly
+  this awake (`funcione en modo mirror`), so it lives in the code and in the log.
+- **Asleep → `startPintado`**: no display, no window, `GlFrameWriter` owns the encoder surface, the
+  `TftPaintPanel` view tree + `TftMapSource` tiles + ring compose the frame. The measured reason is fixed:
+  `screencap` of `KoveNavTft` is 100 % black pixels from the moment the phone screen goes off, and
+  `lockCanvas` on the encoder input surface answers `null`, so painting cannot survive the sleep.
+- **The switch is live, not a restart**: the service registers `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`
+  (`registerScreenReceiver`, `RECEIVER_NOT_EXPORTED` on API 33+ — the phone in the pocket has no alive
+  activity to hear it). `startEspejo` closes the paint path (paint loop, GPS feed, tile workers, panel) and
+  configures the encoder for the display; `startPintado` closes window/display/codec and configures the GL
+  writer. `mode` is one string, `"espejo"` / `"pintado"`, written once per switch, and the field check
+  prints `modo espejo: display N · ventana …` or `pintado: <frame line>`.
+- **The mirror window needs the overlay permission**: `TftWindow.show()` needs
+  `TYPE_APPLICATION_OVERLAY`, so awake without it the log says it and the picture is black. A black TFT
+  awake is that permission, not the display.
+- **Physical test required**: awake the TFT shows the phone map (`modo espejo`, `display N`), asleep it
+  shows tile filling (`modo pintado`, `cola N`); `vídeo=true` in both and `KB/s entregados` measured with
+  `tools/fps.ps1`.
+
 ## Tile cache, two engines, and the `A` gate (`TftMapSource`)
 
-- **The map on the Kove screen is painted by the app, never a mirror of the phone screen**: the rider
-  requirement is *the map visible on the TFT with the phone screen off*, so the frame is composed by
-  `TftFrameSource` from `TftMapSource`'s tile cache. `screencap`/`PixelCopy`/`VirtualDisplay` mirror
-  paths are not the map source (they go black asleep, and they carry the cards/HUD).
+- **The tile path is the asleep path**: with the phone awake the paint path is closed (no `TftMapSource`,
+  no queue, no workers, no prefetch), so the tile cache only lives in `startPintado`. The awake branch of
+  the dispatcher (one `main` connection, sequential, center-first, queue cleared) is the path of the debug
+  bench, not the field awake.
 - **The tile provider is decided: Google tiles stay.** The rider wants the Google map (the phone
   shows Google, the Kove must show the same look), so `TftMapSource` keeps asking
   `mt1.google.com` tiles. The consequence is written: **there is no shared cache** — the phone SDK
@@ -272,18 +295,16 @@ Package: `es.penlopjo.kovenav`
   P4/P7), **not** as the current path.
 - **Two caches exist because two engines exist**: the phone map is the Navigation SDK `GoogleMap`
   (`MapPreviewActivity`, private SDK cache with no `z/x/y` files), the TFT paints from
-  `mapcache/tiles` (`TftMapSource`). A tile seen on the phone is **not** in the TFT cache. Sharing the
-  cache requires the two surfaces asking the same `z/x/y` tiles from one licensed server
-  (`TODO-mando-ui.md` P4/P7), and the Google key does **not** cover the `mt1.google.com/vt` tile server.
-- **`A` (parallel tile fetch) is active only with the phone screen off; awake it is the normal mirror.**
-  `PARALLEL = 3` workers, each with its own `Conn` (socket bound to the phone data **before** connect,
-  TLS SNI, `keep-alive`, `Content-Length`), the queue is a `LinkedBlockingQueue` filled **center-first**.
-  **Awake, all workers are parked and the dispatcher fills the screen with its own single connection
-  (`main`), sequentially, center-first, with no queue and no prefetch** — the awake mirror does exactly
-  what it did before `A`. Asleep, the workers take the queue. A failed read closes **that** connection
-  only, `stopFetching()` closes them at mirror stop, and the log line carries
-  `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla N ·
-  última red N ms` for `tools/bench.ps1` / `tools/fps.ps1`.
+  `mapcache/tiles` (`TftMapSource`). A tile seen on the phone is **not** in the TFT cache. Awake, the TFT
+  shows the SDK window (mirrored), not the tile cache. Sharing the cache requires the two surfaces asking
+  the same `z/x/y` tiles from one licensed server (`TODO-mando-ui.md` P4/P7), and the Google key does
+  **not** cover the `mt1.google.com/vt` tile server.
+- **`A` (parallel tile fetch) is active only in the paint mode (phone asleep).** `PARALLEL = 3` workers,
+  each with its own `Conn` (socket bound to the phone data **before** connect, TLS SNI, `keep-alive`,
+  `Content-Length`), the queue is a `LinkedBlockingQueue` filled **center-first**. A failed read closes
+  **that** connection only, `stopFetching()` closes them at mirror stop / mode switch, and the log line
+  carries `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla
+  N · última red N ms` for `tools/bench.ps1` / `tools/fps.ps1`.
 - Measured field cost that motivated it: `última red 318 ms p50`, 482 ms p90, 2133 ms max, 6–10 tiles
   per screen, one socket → 2–4 s for a new screen. Targets: center tile < 300 ms, new screen < 1.5 s,
   pan refill < 300 ms, painted tiles p50 ≥ 6, `frame ms` p90 < 13, delivered KB/s p50 ≥ 60.

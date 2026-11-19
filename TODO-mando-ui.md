@@ -386,17 +386,25 @@ eso sólo lo da la app pintando sus propias teselas.
     -All`, `tools/fps.ps1 -Log ...`. Leer `conexiones 3 de 3 · cola N · pantalla N` y `última red`.
     Tres conexiones al mismo servidor es lo que hacen los navegadores (6), pero hay que comprobarlo en
     la Kove.
+  - Con el cambio de la vía espejo, **la `A` vive sólo en el modo pintado**: encendido el pintado está
+    cerrado (no hay cola, no hay workers, no hay teselas), así que la prueba física se hace con la
+    pantalla **apagada** y el log de la línea `modo pintado`.
 - [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`, **sólo con el móvil
   apagado** — despierto el dispatcher llena la pantalla en secuencia con una sola conexión y vacía la cola);
   `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
   vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
   teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
   y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.
-- [ ] **P3 — puente de la snapshot del SDK, sólo despierto** `[hardware]` — `MapPreviewActivity` +
-  `TftFrameSource`. `getMapSnapshotAsync` da el `Bitmap` del mapa del SDK (sus teselas y su ruta) y se
-  usa como capa base cuando el teléfono está despierto. No es cache compartida: es una imagen, tarda
-  100–300 ms, y la TFT sigue necesitando sus teselas con la pantalla apagada. **Opcional y último**:
-  sólo si el campo muestra un caso real.
+- [x] **P3 — el puente del móvil encendido: la ventana del SDK sobre la display virtual, no la
+  snapshot** — **en código** (`startEspejo` en `MirrorService`). Lo que pidió el rider era literal: **con
+  el móvil encendido, la TFT espeja la pantalla, no la app pintando teselas**. Con la pantalla encendida
+  el sistema compone la display `KoveNavTft`, así que la ventana de `TftWindow` (el `NavigationView` del
+  SDK) se pinta en ella y el encoder manda ese cuadro: las teselas **no** se piden. Al apagarse la
+  pantalla el sistema deja de componer y el servicio pasa al modo pintado (la app compone el frame, las
+  teselas en paralelo `A`, la prefetch `P2`). El `getMapSnapshotAsync` queda descartado: la ventana espeja
+  da el mapa del SDK entero, con su ruta, en el momento en que el móvil está encendido.
+  `[hardware]` pendiente: ver en la Kove que encendido se espeja el teléfono y apagado se rellena con
+  teselas, y la línea `modo espejo` / `modo pintado` en el log.
 - [!] **P4 — decideada: las teselas de Google se quedan** — el rider quiere el mapa de Google en
   las dos pantallas, así que `TftMapSource` sigue pidiendo a `mt1.google.com`. Consecuencia escrita:
   **no hay cache compartida** (dos almacenes, dos motores), y la velocidad viene de `A` + `P2`, no de

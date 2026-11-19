@@ -227,27 +227,37 @@ abierto el puerto de vídeo`, `el móvil se ha ido del hotspot: está en MOVISTA
 MOVISTAR_PLUS_7E60)`. El teléfono puede seguir con internet por datos o WiFi de casa; solo los puertos
 TFT van a la red de la moto.
 
-En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto, y el panel
-se pinta offscreen en el `PresentationEncoder`. `display=-1` y `sin ventana` son normales en la fuente
-headless; lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo. El `receiver` de banco
-(`tools/tft-bank.ps1`) arranca la fuente sin la moto, para volcar PNGs en el escritorio; ese camino no
-entra en la pantalla de la Kove y entrega 0 bytes.
+En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto. El
+cuadro sale de dos vías, y la cambia el estado de la pantalla del móvil en caliente (el servicio escucha
+`ACTION_SCREEN_ON`/`ACTION_SCREEN_OFF`):
+
+- **Encendido → `modo espejo`**: la display virtual y la ventana del SDK (`TftWindow`) sobre ella. El
+  sistema compone la display mientras la pantalla está encendida, así que la TFT espeja el teléfono y la
+  app **no** pide teselas. Requiere el permiso de superposición; sin él el log lo dice y la pantalla queda
+  negra. `display N` y una ventana en la línea son normales aquí.
+- **Apagado → `modo pintado`**: sin display, sin ventana, la app compone el frame con sus teselas. Con la
+  pantalla apagada el sistema deja de componer la display y `lockCanvas` del surface del encoder da `null`,
+  por eso el espejo no sobrevive en el bolsillo. `display=-1` y `sin ventana` son normales en esta vía.
+
+En los dos modos lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo, y la línea del modo
+(`modo espejo: display N …` / `modo pintado: z … cola N …`). El `receiver` de banco
+(`tools/tft-bank.ps1`) arranca la fuente pintada sin la moto, para volcar PNGs en el escritorio; ese camino
+no entra en la pantalla de la Kove y entrega 0 bytes.
 
 ### La latencia de las teselas (la `A`)
 
-El mapa de la Kove lo pinta la app con sus propias teselas, **con la pantalla del teléfono apagada**: no
-se puede pintar la pantalla del teléfono. La tesela que el teléfono ya ve en su mapa del SDK **no** está
-en la cache de la TFT (la cache del SDK es privada, sin claves `z/x/y`), así que la pantalla de la moto
-se llena pidiendo teselas a `mt1.google.com` por los datos del teléfono.
+**Con el móvil encendido la Kove espeja la pantalla del teléfono** (la ventana del SDK sobre la display),
+no la app pintando teselas: así lo pidió el rider y así va el servicio. Las teselas son la vía del móvil
+apagado: con la pantalla dormida no hay ventana que componer, y la tesela que el teléfono veía en su mapa
+del SDK **no** está en la cache de la TFT (la cache del SDK es privada, sin claves `z/x/y`), así que la
+pantalla de la moto se llena pidiendo teselas a `mt1.google.com` por los datos del teléfono.
 
 Medido en campo: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo, 6–10 teselas por pantalla con **una
 sola conexión** → 2–4 s de mapa vacío al panear (20 s con la cola de 630 ms). La `A` son `PARALLEL = 3`
-conexiones, **centro primero**, y entra **sólo con la pantalla apagada**: **encendido los workers están
-parados y el dispatcher llena la pantalla con su única conexión, en secuencia, centro primero, sin cola y
-sin prefetch — el espejo del móvil encendido hace exactamente lo que hacía antes de la `A`**. Cada worker
-tiene su propio socket atado a los datos antes del `connect`; la lectura fallida cierra ese socket, no los
-otros. El log lo hace legible: `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en
-paralelo)`.
+conexiones, **centro primero**, y vive **sólo en el modo pintado**: encendido el pintado está cerrado (no
+hay cola, no hay workers, no hay prefetch). Cada worker tiene su propio socket atado a los datos antes del
+`connect`; la lectura fallida cierra ese socket, no los otros. El log lo hace legible: `conexiones N de N
+(móvil encendido: 1 conexión / móvil apagado: en paralelo)` y la línea del modo.
 
 La meta, medida en la salida con la moto encendida y `Iniciar mirroring`:
 
