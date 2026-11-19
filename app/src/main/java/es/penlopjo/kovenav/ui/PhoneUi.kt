@@ -1538,7 +1538,7 @@ private fun StatusCard(
             style = KoveType.body,
         )
         Text(
-            "Ventana TFT: display $tftDisplay · $tftWindow",
+            "Pantalla TFT: display $tftDisplay · $tftWindow",
             style = KoveType.bodyBold,
         )
         // Field diagnosis: the rider reads the missing step in words, no PC needed.
@@ -1553,8 +1553,9 @@ private fun StatusCard(
         }
         if (running && tftWindow == "sin ventana") {
             Text(
-                "No hay ventana del mapa en el display de la TFT: revisa el permiso " +
-                    "«mostrar encima de otras apps».",
+                "La TFT está pintando teselas, no espejando el móvil: el espejo de la pantalla " +
+                    "necesita que aceptes «capturar pantalla» al Iniciar mirroring. Sin esa aceptación " +
+                    "el mapa del teléfono no se mueve en la Kove.",
                 style = KoveType.meta,
                 color = kovePalNow().accent,
             )

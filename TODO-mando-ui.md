@@ -395,16 +395,21 @@ eso sólo lo da la app pintando sus propias teselas.
   vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
   teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
   y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.
-- [x] **P3 — el puente del móvil encendido: la ventana del SDK sobre la display virtual, no la
-  snapshot** — **en código** (`startEspejo` en `MirrorService`). Lo que pidió el rider era literal: **con
-  el móvil encendido, la TFT espeja la pantalla, no la app pintando teselas**. Con la pantalla encendida
-  el sistema compone la display `KoveNavTft`, así que la ventana de `TftWindow` (el `NavigationView` del
-  SDK) se pinta en ella y el encoder manda ese cuadro: las teselas **no** se piden. Al apagarse la
-  pantalla el sistema deja de componer y el servicio pasa al modo pintado (la app compone el frame, las
-  teselas en paralelo `A`, la prefetch `P2`). El `getMapSnapshotAsync` queda descartado: la ventana espeja
-  da el mapa del SDK entero, con su ruta, en el momento en que el móvil está encendido.
-  `[hardware]` pendiente: ver en la Kove que encendido se espeja el teléfono y apagado se rellena con
-  teselas, y la línea `modo espejo` / `modo pintado` en el log.
+- [x] **P3 — el espejo del móvil encendido: `MediaProjection` + `AUTO_MIRROR`, ni la snapshot ni la
+  ventana de la app** — **en código** (`startEspejo` en `MirrorService`,
+  `PresentationEncoder.startScreenMirror`, `projectionLauncher` en `MainActivity`). Lo que pidió el rider era
+  literal: **con el móvil encendido, la TFT espeja la pantalla**. La primera intentada fue la ventana del SDK
+  (`TftWindow`) sobre una display `PRESENTATION`, y la calle la rechazó: **no se actualiza la pantalla del TFT
+  si se modifica la del móvil** — la display llevaba una ventana de la app, no el contenido del teléfono, y la
+  cámara awake la manda el teléfono, así que la ventana no seguía. La display del espejo se crea ahora con
+  `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR` desde la `MediaProjection` y con la superficie del encoder, y el cuadro
+  que llega es el del teléfono. La aceptación la lanza `Iniciar mirroring` (`createScreenCaptureIntent`), el
+  resultado viaja al servicio (`EXTRA_PROJECTION_CODE`/`EXTRA_PROJECTION_DATA`), y el servicio construye la
+  proyección después de ser foreground (`mediaProjection` en el manifiesto +
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION`); al dormir la pantalla la proyección se suelta y entra el pintado.
+  `getMapSnapshotAsync` queda descartado. `[hardware]` pendiente: ver en la Kove que encendido se espeja el
+  teléfono y apagado se rellena con teselas, las líneas `modo espejo` / `modo pintado`, y si la Kove estira el
+  cuadro (teléfono 1080x2400, display 600x1024) o mete bandas.
 - [!] **P4 — decideada: las teselas de Google se quedan** — el rider quiere el mapa de Google en
   las dos pantallas, así que `TftMapSource` sigue pidiendo a `mt1.google.com`. Consecuencia escrita:
   **no hay cache compartida** (dos almacenes, dos motores), y la velocidad viene de `A` + `P2`, no de

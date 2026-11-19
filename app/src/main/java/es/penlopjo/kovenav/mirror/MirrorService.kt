@@ -8,6 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -53,6 +55,11 @@ class MirrorService : Service() {
         const val ACTION_SHARE = "es.penlopjo.kovenav.action.SHARE_LOG"
         const val EXTRA_BLE_MAC = "ble_mac"
         const val EXTRA_SSID = "ssid"
+        /** The consent of the system screen capture: the activity launches
+         *  `createScreenCaptureIntent`, and the result (code + data) travels to the service, which is
+         *  the only one that can build the `MediaProjection` after it has gone foreground. */
+        const val EXTRA_PROJECTION_CODE = "projection_code"
+        const val EXTRA_PROJECTION_DATA = "projection_data"
 
         /** Kove 800X TFT panel: 600x1024 portrait. */
         const val TFT_WIDTH = 600
@@ -88,17 +95,19 @@ class MirrorService : Service() {
     private var frameSource: TftFrameSource? = null
     private var mapSource: TftMapSource? = null
 
-    /** The panel window on the virtual display (the SDK map of [TftWindow]): the **awake** path.
-     *  The display is composited by the system only while the phone screen is on, so with the phone
-     *  awake the picture the encoder streams is the map window, and the app asks **no** tiles. */
-    private var panelWindow: TftWindow? = null
     /** The view tree of the paint path ([TftPaintPanel]), kept to close it on the switch. */
     private var paintPanel: TftPaintPanel? = null
     /** `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`: the two doors that change the path live. */
     private var screenReceiver: BroadcastReceiver? = null
+    /** The consent of the capture (code + data of the system dialog) and the projection built from it.
+     *  Awake, the mirror needs it; asleep, the projection is released so the paint path owns the
+     *  encoder and the phone battery. */
+    private var projCode = 0
+    private var projData: Intent? = null
+    private var projection: MediaProjection? = null
 
-    /** The path the encoder is fed by right now: `"espejo"` (display + ventana del SDK, el móvil
-     *  encendido) or `"pintado"` (la app pinta el frame, el móvil puede dormir). Written once per
+    /** The path the encoder is fed by right now: `"espejo"` (la pantalla del móvil, con
+     *  `MediaProjection`) or `"pintado"` (la app pinta el frame, el móvil puede dormir). Written once per
      *  switch, so the field log and the status line say which picture the bike screen is getting. */
     private var mode = ""
 
@@ -134,6 +143,17 @@ class MirrorService : Service() {
             else -> {
                 startForeground(NOTIFICATION_ID, buildNotification())
                 KoveState.serviceRunning.value = true
+                // The consent travels with the start: on API 34 the projection can only be built after
+                // the service is foreground with the mediaProjection type, and the dialog was answered
+                // in the activity, which is the only surface that can launch it.
+                val code = intent?.getIntExtra(EXTRA_PROJECTION_CODE, 0) ?: 0
+                @Suppress("DEPRECATION")
+                val d = intent?.getParcelableExtra<Intent>(EXTRA_PROJECTION_DATA)
+                if (d != null) {
+                    projCode = code
+                    projData = d
+                    KoveLog.add("espejo", "la captura del móvil está aceptada: encendido, la TFT espeja la pantalla")
+                }
                 startMirror(
                     intent?.getStringExtra(EXTRA_BLE_MAC).orEmpty(),
                     intent?.getStringExtra(EXTRA_SSID).orEmpty(),
@@ -222,14 +242,15 @@ class MirrorService : Service() {
             openServersNow(ip, network)
         }
 
-        // No activity is launched at connect: the field log showed what the shell did
-        // to the rider. `TftActivity` was launched as the TFT shell, so joining the
-        // hotspot threw a blank page on the phone screen, and the panel window died with
-        // it when the system trimmed the shell. The service owns the window and drives
-        // the NavView transitions itself (see [TftWindow]), so the phone stays on the
-        // UI the rider was using.
-        if (!Settings.canDrawOverlays(this)) {
-            KoveLog.add("svc", "falta el permiso de superposición: la TFT no tendrá ventana")
+        // The awake mirror is the screen of the phone, and Android only lets a service project after the
+        // user answered the capture dialog in the activity. Without the consent, the awake path paints
+        // with tiles, and the rider reads in the log why the TFT does not follow the phone.
+        if (projData == null) {
+            KoveLog.add(
+                "svc",
+                "falta la aceptación de capturar pantalla: encendido la app pinta con teselas y la TFT no " +
+                    "espeja el móvil (el botón Iniciar mirroring abre la ventana del sistema la primera vez)",
+            )
         }
 
         KoveState.mirroring.value = true
@@ -257,27 +278,63 @@ class MirrorService : Service() {
     private fun phoneIsAwake(): Boolean =
         (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
-    /** **El espejo (el móvil encendido)**: la display virtual y la ventana del SDK sobre ella. El
-     *  compositor pinta la ventana mientras la pantalla del teléfono está encendida, así el encoder
-     *  manda el mapa que el rider ve en el teléfono, y la app **no** pide teselas. La ventana requiere el
-     *  permiso de superposición; sin él el log lo dice y la pantalla queda negra.
+    /** **El espejo (el móvil encendido)**: `MediaProjection` + una display virtual con
+     *  `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, que es **la pantalla del teléfono** volcada en la superficie
+     *  del encoder. No hay ventana de la app: al mover el mapa del teléfono, la TFT se mueve, y la app
+     *  **no** pide teselas. Requiere la aceptación del usuario (la ventana del sistema al Iniciar
+     *  mirroring); sin esa aceptación el log lo dice y la app sigue pintando con teselas.
      *
      *  Al pasar se cierra la vía pintada (panel, cola de teselas, GPS del panel, loop de pintura) y se
-     *  suelta el encoder, que se configura de nuevo para la display. */
+     *  suelta el encoder, que se configura de nuevo para la display del espejo. */
     private fun startEspejo() {
         if (mode == "espejo") return
-        mode = "espejo"
         stopPintadoPath()
         val enc = encoder ?: return
-        enc.start()
+        val p = ensureProjection()
+        if (p == null) {
+            mode = ""
+            KoveLog.add(
+                "espejo",
+                "el espejo necesita la aceptación del móvil (la ventana de capturar pantalla al Iniciar " +
+                    "mirroring): sin ella la app pinta con teselas y la pantalla del móvil no se espeja",
+            )
+            startPintado()
+            return
+        }
+        mode = "espejo"
+        val line = enc.startScreenMirror(p)
         KoveRuntime.tftDisplay = enc.display
-        openPanel(enc)
+        KoveState.tftDisplayId.value = enc.displayId
+        KoveState.tftWindow.value = "espejo de la pantalla del móvil"
         enc.requestSyncFrame()
-        KoveLog.add(
-            "svc",
-            "modo espejo: display ${enc.displayId} + ventana del SDK · la pantalla del móvil encendida " +
-                "compone el cuadro · la app no pide teselas · ${KoveState.tftWindow.value}",
-        )
+        KoveLog.add("svc", "modo espejo: $line · la app no pide teselas · ${enc.displayStateLine()}")
+    }
+
+    /** The projection, built once from the accepted consent. The service is already foreground with the
+     *  `mediaProjection` type (Android 14 asks that order), so the call is legal here. The callback is
+     *  the field signal of the mirror dying: the system stops the projection when the user cancels the
+     *  capture, and the paint path takes the encoder back. */
+    private fun ensureProjection(): MediaProjection? {
+        projection?.let { return it }
+        val d = projData ?: return null
+        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val p = runCatching { mgr.getMediaProjection(projCode, d) }.getOrNull() ?: return null
+        projection = p
+        val cb = object : MediaProjection.Callback() {
+            override fun onStop() {
+                runCatching { p.unregisterCallback(this) }
+                if (projection === p) projection = null
+                KoveLog.add("espejo", "la captura la paró el sistema: el espejo se apaga y entra el pintado")
+                handler.post { if (mode == "espejo") startPintado() }
+            }
+        }
+        p.registerCallback(cb, handler)
+        return p
+    }
+
+    private fun releaseProjection() {
+        projection?.let { runCatching { it.stop() } }
+        projection = null
     }
 
     /** **El pintado (el móvil apagado)**: sin display, sin ventana. La app compone el frame (teselas +
@@ -315,14 +372,14 @@ class MirrorService : Service() {
         )
     }
 
-    /** Close the mirror path: the window first (the NavView transitions belong to it), then the
-     *  display and the codec, so the next path configures its own encoder. */
+    /** Close the mirror path: the projection first (the system capture belongs to the service), then
+     *  the display and the codec, so the next path configures its own encoder. */
     private fun stopEspejoPath() {
-        panelWindow?.close()
-        panelWindow = null
+        releaseProjection()
         encoder?.stop()
         KoveRuntime.tftDisplay = null
         KoveState.tftDisplayId.value = -1
+        KoveState.tftWindow.value = "sin ventana"
     }
 
     /** Close the paint path: the loop, the tile workers (each closes its own socket), the GPS feed of
@@ -365,49 +422,15 @@ class MirrorService : Service() {
         screenReceiver = r
         KoveLog.add(
             "espejo",
-            "el servicio escucha la pantalla del móvil: encendida → espejo (la ventana del SDK compone " +
-                "el cuadro, la app no pide teselas), apagada → pintado (la app pinta el frame con las " +
-                "teselas en paralelo)",
+            "el servicio escucha la pantalla del móvil: encendida → espejo (la pantalla del teléfono se " +
+                "volca a la TFT, la app no pide teselas), apagada → pintado (la app pinta el frame con " +
+                "las teselas en paralelo)",
         )
     }
 
     private fun unregisterScreenReceiver() {
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         screenReceiver = null
-    }
-
-    /**
-     * The map window on the TFT display, owned here. Created, started and resumed by the
-     * service, so the panel is live even with the shell activity gone, and it is closed
-     * only when mirroring stops.
-     */
-    private fun openPanel(enc: PresentationEncoder) {
-        val display = enc.display ?: run {
-            KoveLog.add("svc", "sin display TFT: el panel no se crea")
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            KoveLog.add("svc", "sin permiso de superposición: no se añade la ventana del mapa")
-            return
-        }
-        val p = TftWindow(this, display, scope)
-        try {
-            p.show()
-            p.start()
-            p.resume()
-            KoveRuntime.panel = p
-            panelWindow = p
-            KoveRuntime.tftDisplay = display
-            KoveLog.add("svc", "panel del servicio: ${p.describe()}")
-        } catch (e: Exception) {
-            // A rejected window is the field case for a black TFT: the log says which
-            // exception, instead of the process dying in the SDK.
-            KoveLog.add(
-                "svc",
-                "la ventana del panel fue rechazada (${e.javaClass.simpleName}): ${e.message} " +
-                    "(revisa el permiso de superposición)",
-            )
-        }
     }
 
     /**
@@ -443,7 +466,8 @@ class MirrorService : Service() {
             KoveLog.add(
                 "svc",
                 if (mode == "espejo")
-                    "espejo: display ${encoder?.displayId} · ${encoder?.displayStateLine()} · ventana=${KoveState.tftWindow.value} · ${panelWindow?.describe().orEmpty()}"
+                    "espejo: display ${encoder?.displayId} · ${encoder?.displayStateLine()} · la pantalla " +
+                        "del móvil manda el cuadro · frames=${KoveState.frames.value}"
                 else
                     "pintado: ${frameSource?.statusLine().orEmpty()} · ${encoder?.glStatus().orEmpty()}",
             )
@@ -695,7 +719,7 @@ class MirrorService : Service() {
         KoveRuntime.panel?.close()
         KoveRuntime.panel = null
         KoveRuntime.frameRoute = null
-        panelWindow = null
+        releaseProjection()
         unregisterScreenReceiver()
         stopGpsFeed()
         handler.removeCallbacks(paintLoop)

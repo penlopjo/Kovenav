@@ -79,6 +79,13 @@ import kotlinx.coroutines.launch
  * threw a blank page on the phone screen at every connection (the rider saw it instead of
  * the map UI they were using), and the SDK transitions do not need one — `show()` +
  * `start()` + `resume()` from the service are enough.
+ *
+ * **It is not the awake mirror any more** (measured in the field, 2026-11-19): with the phone awake the
+ * display carried this window, not the phone content, so moving the phone map did not move the TFT — the
+ * rider's words were *no se actualiza la pantalla del TFT si se modifica la del móvil*. `MirrorService`
+ * mirrors the phone screen with `MediaProjection` + `AUTO_MIRROR` awake, and paints the frame with
+ * `TftPaintPanel` asleep, so no window is opened. The file stays for the ring keys it carries and as the
+ * window machinery; if the field confirms the mirror, this class can go.
  */
 class TftWindow(
     base: Context,

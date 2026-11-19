@@ -1,9 +1,11 @@
 package es.penlopjo.kovenav
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -81,6 +83,30 @@ class MainActivity : ComponentActivity() {
         val ok = Settings.canDrawOverlays(this)
         KoveState.overlayGranted.value = ok
         KoveLog.add("perm", "overlay ${if (ok) "granted" else "DENIED"}")
+    }
+
+    /** **La aceptación de la pantalla del móvil para el espejo.** With the phone awake, the TFT shows
+     *  the phone screen, and Android only lets the service project once the rider answered this dialog.
+     *  The result (code + data) travels with the start of the mirroring, so the service builds the
+     *  `MediaProjection` after it is foreground. Refusing the dialog is a legal answer: the log says the
+     *  TFT keeps painting tiles, and the phone screen is not mirrored.
+     *
+     *  Only an activity can launch the capture dialog, so the button `Iniciar mirroring` goes through
+     *  here once, before the service starts. */
+    private var pendingMac = ""
+    private var pendingSsid = ""
+    private val projectionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            KoveRuntime.startMirror(this, pendingMac, pendingSsid, res.resultCode, res.data)
+        } else {
+            KoveLog.add(
+                "espejo",
+                "el móvil no aceptó capturar la pantalla: el mirroring pinta con teselas y la TFT no " +
+                    "espeja el teléfono (Iniciar mirroring vuelve a preguntar)",
+            )
+        }
     }
 
     /** Importing a touring route: the picker returns a content uri (GPX / KML). */
@@ -414,7 +440,12 @@ class MainActivity : ComponentActivity() {
         val bike = WifiProbe.networks.value.firstOrNull { it.connected && it.bikeHotspot }
         if (bike != null) {
             KoveLog.add("conectar", "dentro del hotspot ${bike.ssid} · IP ${bike.phoneIp}: mirroring")
-            KoveRuntime.startMirror(this, m, s)
+            // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the
+            // activity; the service builds the projection with the result it gets back.
+            pendingMac = m
+            pendingSsid = s
+            val mgr = getSystemService(MediaProjectionManager::class.java)
+            projectionLauncher.launch(mgr.createScreenCaptureIntent())
         } else {
             KoveLog.add(
                 "conectar",

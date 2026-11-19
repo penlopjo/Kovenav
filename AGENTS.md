@@ -255,26 +255,39 @@ Package: `es.penlopjo.kovenav`
 
 ## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
 
-- **Awake → `startEspejo`**: `createVirtualDisplay` + the `TftWindow` panel on that display, the same
-  `NavigationView`/`GoogleMap` as the phone. The system composites the display **while the phone screen is
-  on**, so the encoder streams the phone picture and the app asks **no tiles**. The rider asked for exactly
-  this awake (`funcione en modo mirror`), so it lives in the code and in the log.
-- **Asleep → `startPintado`**: no display, no window, `GlFrameWriter` owns the encoder surface, the
-  `TftPaintPanel` view tree + `TftMapSource` tiles + ring compose the frame. The measured reason is fixed:
-  `screencap` of `KoveNavTft` is 100 % black pixels from the moment the phone screen goes off, and
-  `lockCanvas` on the encoder input surface answers `null`, so painting cannot survive the sleep.
+- **Awake → `startEspejo`**: `MediaProjection` + `createVirtualDisplay` with
+  `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, and the surface of the display **is** the encoder input surface. The
+  virtual display carries **the content of the phone screen**, not a window of the app: moving the phone map
+  moves the TFT, and the app asks **no tiles**. This is what the rider asked awake (`funcione en modo
+  mirror`); the earlier awake path (a `TftWindow` panel on a `PRESENTATION` display) was a second map that
+  did not follow the phone, and it is retired.
+- **The mirror needs the rider's acceptance**: only an activity can launch
+  `MediaProjectionManager.createScreenCaptureIntent()`, so `Iniciar mirroring` goes through
+  `projectionLauncher` in `MainActivity` first, and the result (code + data) travels to the service as
+  `EXTRA_PROJECTION_CODE` / `EXTRA_PROJECTION_DATA`. The service builds the projection **after** it is
+  foreground, so the manifest carries `mediaProjection` in `foregroundServiceType` and the permission
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION`. Refusing the dialog is legal: the log says the TFT keeps painting
+  tiles, and the awake path stays the tile path.
+- **Asleep → `startPintado`**: the projection is released (the system capture is not needed, the phone
+  battery is), `GlFrameWriter` owns the encoder surface, the `TftPaintPanel` view tree + `TftMapSource`
+  tiles + ring compose the frame. The measured reason is fixed: `screencap` of the virtual display is 100 %
+  black pixels from the moment the phone screen goes off, and `lockCanvas` on the encoder input surface
+  answers `null`, so painting cannot survive the sleep.
 - **The switch is live, not a restart**: the service registers `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`
   (`registerScreenReceiver`, `RECEIVER_NOT_EXPORTED` on API 33+ — the phone in the pocket has no alive
-  activity to hear it). `startEspejo` closes the paint path (paint loop, GPS feed, tile workers, panel) and
-  configures the encoder for the display; `startPintado` closes window/display/codec and configures the GL
-  writer. `mode` is one string, `"espejo"` / `"pintado"`, written once per switch, and the field check
-  prints `modo espejo: display N · ventana …` or `pintado: <frame line>`.
-- **The mirror window needs the overlay permission**: `TftWindow.show()` needs
-  `TYPE_APPLICATION_OVERLAY`, so awake without it the log says it and the picture is black. A black TFT
-  awake is that permission, not the display.
-- **Physical test required**: awake the TFT shows the phone map (`modo espejo`, `display N`), asleep it
-  shows tile filling (`modo pintado`, `cola N`); `vídeo=true` in both and `KB/s entregados` measured with
-  `tools/fps.ps1`.
+  activity to hear it). `startEspejo` closes the paint path (paint loop, GPS feed, tile workers, panel);
+  `startPintado` releases the projection, stops the display and the codec, and configures the GL writer.
+  `mode` is one string, `"espejo"` / `"pintado"`, written once per switch, and the field check prints
+  `modo espejo: display N · pantalla TFT ON (pinta)` or `pintado: <frame line>`.
+- **The phone UI says the mode**: `Pantalla TFT: display N · espejo de la pantalla del móvil` awake, and
+  awake without the capture consent the warning reads `La TFT está pintando teselas, no espejando el móvil`
+  (the old overlay-permission wording is gone: awake, the mirror is the projection, no overlay window).
+- **Physical test required**: awake the TFT shows the phone screen (`modo espejo`, `display N`,
+  `pantalla TFT ON`), asleep it shows tile filling (`modo pintado`, `cola N`); `vídeo=true` in both and
+  `KB/s entregados` measured with `tools/fps.ps1`. The encoder size is the Kove panel (600x1024), the phone
+  is 1080x2400, and the log prints both aspects: **whether the Kove stretches the mirrored frame or letterboxes
+  it is a field measurement**, not a code fact. `TftWindow.kt` stays in the repo (the ring keys are scanned
+  from it), but the awake mirror no longer opens a window.
 
 ## Tile cache, two engines, and the `A` gate (`TftMapSource`)
 

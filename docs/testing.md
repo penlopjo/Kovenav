@@ -231,25 +231,29 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 cuadro sale de dos vías, y la cambia el estado de la pantalla del móvil en caliente (el servicio escucha
 `ACTION_SCREEN_ON`/`ACTION_SCREEN_OFF`):
 
-- **Encendido → `modo espejo`**: la display virtual y la ventana del SDK (`TftWindow`) sobre ella. El
-  sistema compone la display mientras la pantalla está encendida, así que la TFT espeja el teléfono y la
-  app **no** pide teselas. Requiere el permiso de superposición; sin él el log lo dice y la pantalla queda
-  negra. `display N` y una ventana en la línea son normales aquí.
-- **Apagado → `modo pintado`**: sin display, sin ventana, la app compone el frame con sus teselas. Con la
-  pantalla apagada el sistema deja de componer la display y `lockCanvas` del surface del encoder da `null`,
-  por eso el espejo no sobrevive en el bolsillo. `display=-1` y `sin ventana` son normales en esta vía.
+- **Encendido → `modo espejo`**: `MediaProjection` + una display virtual con `AUTO_MIRROR`, y la
+  superficie de esa display es la del encoder. La display lleva **el contenido de la pantalla del teléfono**,
+  no una ventana de la app: al mover el mapa del teléfono, la TFT se mueve, y la app **no** pide teselas. La
+  ventana de aceptación la lanza `Iniciar mirroring` en la activity (sólo una activity puede lanzarla), y el
+  resultado viaja al servicio; sin esa aceptación el log lo dice y la TFT sigue pintando teselas. `display N`
+  y `pantalla TFT ON (pinta)` en la línea son normales aquí.
+- **Apagado → `modo pintado`**: la proyección se suelta, no hay display, la app compone el frame con sus
+  teselas. Con la pantalla apagada el sistema deja de volcar contenido y `lockCanvas` del surface del encoder
+  da `null`, por eso el espejo no sobrevive en el bolsillo. `display=-1` y `sin ventana` son normales en esta
+  vía.
 
 En los dos modos lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo, y la línea del modo
 (`modo espejo: display N …` / `modo pintado: z … cola N …`). El `receiver` de banco
 (`tools/tft-bank.ps1`) arranca la fuente pintada sin la moto, para volcar PNGs en el escritorio; ese camino
-no entra en la pantalla de la Kove y entrega 0 bytes.
+no entra en la pantalla de la Kove y entrega 0 bytes. El espejo encendido no se puede sondear sin el móvil:
+la proyección la da el sistema, y la pantalla del teléfono tiene que estar encendida.
 
 ### La latencia de las teselas (la `A`)
 
-**Con el móvil encendido la Kove espeja la pantalla del teléfono** (la ventana del SDK sobre la display),
+**Con el móvil encendido la Kove espeja la pantalla del teléfono** (`MediaProjection` + `AUTO_MIRROR`),
 no la app pintando teselas: así lo pidió el rider y así va el servicio. Las teselas son la vía del móvil
-apagado: con la pantalla dormida no hay ventana que componer, y la tesela que el teléfono veía en su mapa
-del SDK **no** está en la cache de la TFT (la cache del SDK es privada, sin claves `z/x/y`), así que la
+apagado: con la pantalla dormida la proyección se suelta, y la tesela que el teléfono veía en su mapa del
+SDK **no** está en la cache de la TFT (la cache del SDK es privada, sin claves `z/x/y`), así que la
 pantalla de la moto se llena pidiendo teselas a `mt1.google.com` por los datos del teléfono.
 
 Medido en campo: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo, 6–10 teselas por pantalla con **una

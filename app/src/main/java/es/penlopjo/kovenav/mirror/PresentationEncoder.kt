@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.projection.MediaProjection
 import es.penlopjo.kovenav.BuildConfig
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -184,6 +185,56 @@ class PresentationEncoder(
                 "móvil está idle (flag=$idleOn, SDK dice $idleOnFromSdk) · la pantalla negra con enlace " +
                 "vivo es esta display en OFF",
         )
+    }
+
+    /**
+     * **El espejo de la pantalla del móvil** (`MediaProjection` + `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`).
+     * Es la vía que el rider pidió para el móvil encendido: la display virtual no lleva una ventana de
+     * la app, lleva **el contenido de la display del teléfono**, y el sistema lo vuelca en la superficie
+     * del encoder. Así, cuando el mapa del teléfono se mueve, la TFT se mueve: no hay que aplicar la
+     * cámara a ninguna ventana, y la app **no** pide teselas.
+     *
+     * La display toma el tamaño del encoder (600x1024@320), que es el panel nativo de la Kove; la
+     * relación de la pantalla del teléfono se anota en el log, porque una relación distinta es la que el
+     * rider ve estirada en la pantalla de la moto, y eso lo decide la prueba física.
+     *
+     * El espejo muere con la pantalla: al dormir el móvil el sistema deja de volcar contenido, así que
+     * esta vía es la del móvil encendido y el pintado es el del bolsillo.
+     */
+    fun startScreenMirror(projection: MediaProjection): String {
+        if (streaming) return "encoder ya corriendo"
+        val (encoder, surface) = configureEncoder()
+        codec = encoder
+        inputSurface = surface
+        streaming = true
+        encoder.start()
+        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+        val vd = projection.createVirtualDisplay(
+            "KoveNavMirror", width, height, dpi, flags, surface, null, null,
+        ) ?: return "la display del espejo no se creó (MediaProjection rechazó la superficie)"
+        virtualDisplay = vd
+        displayId = vd.display.displayId
+        displayProp = vd.display
+        loop = Thread(::pumpLoop, "kove-encoder").also {
+            it.isDaemon = true
+            it.start()
+        }
+        // The phone panel the rider is mirroring: its aspect is what the Kove screen shows.
+        val shape = runCatching {
+            val m = context.getSystemService(android.view.WindowManager::class.java)
+                .currentWindowMetrics.bounds
+            val pa = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", m.width() / m.height().toFloat())
+            val da = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", width / height.toFloat())
+            "teléfono ${m.width()}x${m.height()} (relación $pa), display ${width}x$height (relación $da): " +
+                "el cuadro se escala a la display, y la prueba física dice si la Kove estira o mete bandas"
+        }.getOrDefault("teléfono?=?")
+        KoveLog.add(
+            "Mirror",
+            "espejo de la pantalla del móvil (AUTO_MIRROR, sin ventana de la app) · display $displayId " +
+                "${width}x$height@$dpi · la superficie del encoder la escribe el sistema · $shape",
+        )
+        return "espejo de la pantalla del móvil · display $displayId"
     }
 
     /**

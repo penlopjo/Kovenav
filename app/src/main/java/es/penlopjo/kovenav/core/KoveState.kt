@@ -468,12 +468,24 @@ object KoveRuntime {
     /** Sent to the mirror service when a TBT update must be pushed to the TFT. */
     var tbtSender: (() -> Unit)? = null
 
-    fun startMirror(context: Context, bleMac: String, ssid: String) {
+    fun startMirror(
+        context: Context,
+        bleMac: String,
+        ssid: String,
+        projCode: Int = 0,
+        projData: Intent? = null,
+    ) {
         context.startForegroundService(
             Intent(context, MirrorService::class.java).apply {
                 action = MirrorService.ACTION_START
                 putExtra(MirrorService.EXTRA_BLE_MAC, bleMac)
                 putExtra(MirrorService.EXTRA_SSID, ssid)
+                // The accepted capture travels to the service: Android 14 only lets the projection be
+                // built by a service that is already foreground with the `mediaProjection` type.
+                if (projData != null) {
+                    putExtra(MirrorService.EXTRA_PROJECTION_CODE, projCode)
+                    putExtra(MirrorService.EXTRA_PROJECTION_DATA, projData)
+                }
             },
         )
     }
