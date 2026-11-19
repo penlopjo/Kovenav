@@ -593,6 +593,9 @@ class NavCoordinator(private val app: Application) {
         KoveState.navStatus.value = "Stopped"
         KoveState.tbt.value = TbtInfo()
         tbtRunning.set(false)
+        // La guía del router se para aquí: el router no es el SDK, así que `stopGuidance`
+        // no lo toca, y la tarjeta del router no debe quedar viva después de `■`.
+        OsmNav.stop()
         // Each SDK call is guarded: the SDK throws ApiIllegalStateException from its
         // own state machine, and a crash on the bike means no log and a dead app.
         runCatching { navigator?.stopGuidance() }
@@ -653,18 +656,42 @@ class NavCoordinator(private val app: Application) {
         scheduler.scheduleAtFixedRate({ sendTbtNow() }, 0, 1000, TimeUnit.MILLISECONDS)
     }
 
+    /**
+     * `Seguir ruta` with the router guide (P6). The SDK is not touched: the road is one Google
+     * has not computed, so `setDestinations` has nothing to guide, and the only thing the ride
+     * needs is the 1 Hz beat, which is the same loop that feeds the Kove card, the radar and
+     * `OsmNav.tick`. `navRunning` is the flag that keeps the beat alive, so the rider sees
+     * `Guía router` in the status and `■` stops the ride.
+     */
+    fun startOsmRide() {
+        KoveState.navRunning.value = true
+        KoveState.navStatus.value = "Guía router"
+        KoveLog.add("guia-osm", "el latido de 1 Hz arranca sin SDK (el router no es un navigator)")
+        startTbtLoop()
+    }
+
     private fun sendTbtNow() {
         if (!KoveState.navRunning.value) return
         // The radar watch rides on the same 1 Hz beat as the HUD feed: the position is
         // projected on the route, and the bands 1000/500/200 m are checked once a second,
         // which is the rate a Kove covers 500 m at (50 km/h ≈ 4,6 s).
         RadarWatch.tick(KoveState.position.value)
+        // La guía del router (P6) vive en el mismo latido: con la carretera que el router
+        // publicó, el GPS de 1 Hz escribe la tarjeta (`KoveState.tbt`), la proyección
+        // (`KoveState.osmGuidance`, el rumbo de la cámara) y las bandas de voz. Un solo tick
+        // para la Kove, el HUD y la voz, así que la frase del SDK no se corta.
+        KoveState.position.value?.let { OsmNav.tick(it.latitude, it.longitude) }
         val tcp = KoveRuntime.tcp ?: return
         if (!tcp.isVideoConnected()) return
         val t = KoveState.tbt.value
+        // El icono Kove (1 izq / 2 der / 3-4 suave / 7 rotonda / 8 recto / 11 llegar). Con guía
+        // del router el icono es el del paso del router (`OsmGuide.icon`), porque `maneuver` es
+        // -1: una carretera que Google no calculó no tiene maniobra del SDK.
+        val icon = if (KoveState.osmGuiding.value) KoveState.osmGuidance.value?.icon ?: 0
+        else KoveProtocol.koveIcon(t.maneuver)
         tcp.sendControlJson(
             KoveProtocol.tbtJson(
-                icon = KoveProtocol.koveIcon(t.maneuver),
+                icon = icon,
                 road = t.road,
                 distanceToStepMeters = t.distanceToStepMeters,
                 remainingMeters = t.remainingMeters,

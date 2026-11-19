@@ -11,6 +11,8 @@ import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavCoordinator
+import es.penlopjo.kovenav.nav.OsmNav
+import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.PlacesSearch
 
 /**
@@ -84,5 +86,14 @@ class KoveNavApplication : Application() {
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
         KoveLog.add("radar", "vigilancia de radares ${if (KoveState.radarWatchOn.value) "on" else "off"}")
+        // La guía del router (P6): la voz es su propia `TextToSpeech` (la del SDK no se corta),
+        // la vibración es la misma puerta que el radar, y el servidor se lee de prefs, así que
+        // un router propio es la misma puerta que el público.
+        OsmNav.init(this)
+        val osmPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        KoveState.osmRouterHost.value = osmPrefs.getString(MainActivity.KEY_OSM_HOST, OsmRouter.DEFAULT_HOST)
+            ?: OsmRouter.DEFAULT_HOST
+        KoveState.osmGuiding.value = osmPrefs.getBoolean(MainActivity.KEY_OSM_GUIDE, false)
+        KoveLog.add("guia-osm", "router ${KoveState.osmRouterHost.value} · guía ${if (KoveState.osmGuiding.value) "on" else "off"}")
     }
 }

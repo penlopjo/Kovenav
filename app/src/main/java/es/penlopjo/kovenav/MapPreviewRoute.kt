@@ -43,6 +43,8 @@ import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.OsmNav
+import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.RemoteUiScreen
@@ -209,12 +211,44 @@ import kotlinx.coroutines.launch
         )
     }
 
-    /** `Seguir ruta` from the route card: the SDK paints the route over the roads. */
+    /** `Seguir ruta` from the route card: the SDK paints the route over the roads.
+     *  Con la **guía del router** encendida (P6) la puerta es otra: el SDK no guía una
+     *  carretera que Google no ha calculado, así que la guía son los pasos del router, y el
+     *  latido de 1 Hz escribe la tarjeta, la voz y la cámara. Si el router no ha contestado,
+     *  se pide el camino y `Seguir ruta` se vuelve a tocar: una guía sin pasos no tiene
+     *  maniobra que decir, y arrancar a ciegas pintaría una tarjeta vacía. */
     internal fun MapPreviewActivity.startGuidance() {
         val route = KoveRuntime.route.value
         if (route.isEmpty()) return
+        if (KoveState.osmGuiding.value) {
+            val plan = KoveState.osmPlan.value
+            if (plan == null) {
+                KoveLog.add("guia-osm", "el router no ha contestado: se pide el camino, y `Seguir ruta` se toca otra vez")
+                OsmRouter.request(waypointsOfRoute(route), KoveState.osmRouterHost.value)
+                return
+            }
+            OsmNav.start(plan)
+            KoveRuntime.nav?.startOsmRide()
+            KoveLog.add("guia-osm", "Seguir ruta con el router: ${plan.steps.size} pasos, ${plan.totalMeters} m")
+            return
+        }
         KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
         KoveLog.add("map", "guiando ${route.size} waypoint(s) desde el preview")
+    }
+
+    /**
+     * The stops as (lat, lng) for the router ask. A stop whose coordinates are not known
+     * (`FetchPlace` pending) is skipped: a gap in the waypoints routes between the neighbours,
+     * and the log names it, so the rider reads why a station did not enter the road.
+     */
+    internal fun waypointsOfRoute(route: List<Prediction>): List<Pair<Double, Double>> {
+        val out = route.mapNotNull { p ->
+            p.coordPin()?.let { it.latitude to it.longitude } ?: RouteStore.coords.value[p.placeId]
+        }
+        if (out.size < route.size) {
+            KoveLog.add("guia-osm", "${route.size - out.size} parada(s) sin coordenadas no entran en la petición al router")
+        }
+        return out
     }
 
     /** `Ver ruta`: frame the whole route when planning, the SDK overview when guiding. */

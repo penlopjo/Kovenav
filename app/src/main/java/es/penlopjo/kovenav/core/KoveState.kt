@@ -350,6 +350,28 @@ object KoveState {
         KoveLog.add("ruta", "se pide encuadrar la ruta: $reason")
     }
 
+    // ─── Guía del router (P6) ───────────────────────────────────────────────────────
+    //
+    // El SDK no guía una carretera que Google no ha calculado, así que la ruta importada
+    // (`.gpx` / `.kml` / `.geojson` / polyline) se guía con los pasos del router
+    // (`OsmSteps` / `OsmGuide` / `OsmVoice`, que son JVM puro). Estos Flows son la puerta
+    // Android: el mapa pinta la línea, la Kove lee la tarjeta, la voz sale de `OsmNav`.
+
+    /** La ruta decodificada del router (`OsmSteps.decode`). `null` = el router no ha contestado. */
+    val osmPlan = MutableStateFlow<OsmPlan?>(null)
+
+    /** Lo que el GPS de 1 Hz proyecta sobre esa ruta. Es la tarjeta Kove y la voz. */
+    val osmGuidance = MutableStateFlow<OsmGuidance?>(null)
+
+    /** The rider has chosen the router guidance for this ride. */
+    val osmGuiding = MutableStateFlow(false)
+
+    /**
+     * The router server. The default is the public OSRM bike profile; a self-hosted router
+     * (OSRM or Valhalla) is the same door, and the reply is read by the same decoder.
+     */
+    val osmRouterHost = MutableStateFlow("https://routing.openstreetmap.de/routed-bike")
+
     /**
      * The geometry of the route the SDK has **just computed**, as points: `Navigator.routeSegments`
      * publishes one `RouteSegment` per stop with its `latLngs`, which is the road Google drew — not

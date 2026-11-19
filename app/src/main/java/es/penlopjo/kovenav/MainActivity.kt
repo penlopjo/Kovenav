@@ -157,6 +157,13 @@ class MainActivity : ComponentActivity() {
         // the map (the route is read cleaner without them) gets the map clean after a
         // restart, not a map that came back with four gray lines.
         KoveState.showAltRoutes.value = prefs.getBoolean(KEY_SHOW_ALT, true)
+        // La guía del router sobrevive al kill del proceso: el rider que eligió guiar la carretera
+        // del router (P6) la vuelve a tener tras el arranque, y el servidor se lee de prefs, así que
+        // un router propio es la misma puerta que el público.
+        KoveState.osmGuiding.value = prefs.getBoolean(KEY_OSM_GUIDE, false)
+        KoveState.osmRouterHost.value =
+            prefs.getString(KEY_OSM_HOST, "https://routing.openstreetmap.de/routed-bike")
+                ?: "https://routing.openstreetmap.de/routed-bike"
         // La transparencia de las cartas sobrevive al kill del proceso MIUI: el rider que puso el
         // panel al 40 % para ver la carretera bajo las cartas (la carta de ruta en la TFT a mediodía)
         // recibe el mismo panel tras el arranque, no una carta opaca que volvió sola.
@@ -228,6 +235,14 @@ class MainActivity : ComponentActivity() {
                     KoveState.showAltRoutes.value = on
                     prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()
                     KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
+                },
+                // El interruptor **Guía OSM (router)**: la elección se persiste, y `Calcular` pide el
+                // camino al router con las paradas actuales cuando está encendido (ver
+                // `MapPreviewActivity` / `OsmRouter`).
+                onOsmGuide = { on ->
+                    KoveState.osmGuiding.value = on
+                    prefs.edit().putBoolean(KEY_OSM_GUIDE, on).apply()
+                    KoveLog.add("guia-osm", "guía del router ${if (on) "on" else "off"}")
                 },
                 // El slider **Transparencia de las cartas** de Ajustes: el alfa lo escribe la mesa de
                 // diseño, y el móvil (`kovePal`) y la TFT pintada (`kovePalInt`) leen el mismo Flow, así
@@ -555,5 +570,9 @@ class MainActivity : ComponentActivity() {
         /** El bloque **Tipo de ruta** de la forma Ajustes: la clave del [RouteType] elegido (las 4
          *  opciones excluyentes), no los dos boleanos de avoids, que se derivan del tipo. */
         const val KEY_ROUTE_TYPE = "route_type"
+        /** El interruptor **Guía OSM (router)** de la forma Ajustes (P6). */
+        const val KEY_OSM_GUIDE = "osm_guide"
+        /** El servidor del router (OSRM / Valhalla). La default es el perfil público de bici. */
+        const val KEY_OSM_HOST = "osm_host"
     }
 }

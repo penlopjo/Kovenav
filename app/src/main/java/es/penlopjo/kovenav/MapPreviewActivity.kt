@@ -48,6 +48,7 @@ import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.RemoteUiScreen
@@ -370,7 +371,18 @@ class MapPreviewActivity : ComponentActivity() {
                     // at a time, every probe asked with `SHOW_ALL` so each route is **drawn in full**
                     // on the map. The rows land in the card and in the routes panel as each route
                     // answers, because the list is a Flow, and the map ends on the chosen type.
-                    onCalcVariants = { KoveRuntime.nav?.sweepVariants(destinationsOf(KoveRuntime.route.value)) },
+                    onCalcVariants = {
+                        val r = KoveRuntime.route.value
+                        KoveRuntime.nav?.sweepVariants(destinationsOf(r))
+                        // La guía del router (P6): `Calcular` pide también el camino al router con
+                        // las mismas paradas, y la respuesta publica la línea (`OsmSteps.publish`),
+                        // que es la carretera que el pintor, la tarjeta y la cámara leen. Con la guía
+                        // off el router no se pide: una petición a un servidor externo en cada
+                        // `Calcular` no es lo que el rider pidió.
+                        if (KoveState.osmGuiding.value) {
+                            OsmRouter.request(waypointsOfRoute(r), KoveState.osmRouterHost.value)
+                        }
+                    },
                     // A row pressed: the Ajustes block moves to the type that route was computed
                     // with (persisted, as the block is) and its route is drawn on the map. The row
                     // does **not** start guidance: `Seguir ruta` (`onStartNav`) is the door that
@@ -393,6 +405,16 @@ class MapPreviewActivity : ComponentActivity() {
             combine(KoveRuntime.route, KoveRuntime.roadPoiCats) { r, c -> r to c }
                 .collect { refreshRoadPois() }
         }
+        // La guía del router (P6): la cámara va **heading-up** con el rumbo del paso, que es el
+        // de la carretera proyectada (`OsmGuide.bearing`), no el del teléfono. Con la guía del
+        // router el SDK no tiene ruta, así que este es el único lazo de cámara que se mueve con
+        // la bici; el lazo de seguimiento del SDK no entra aquí (es `navRunning` con SDK).
+        lifecycleScope.launch {
+            KoveState.osmGuidance.collectLatest { g ->
+                if (KoveState.osmGuiding.value && g != null) KoveState.position.value?.let { osmCam(g, it.latitude, it.longitude) }
+            }
+        }
+
         // The two knobs of the Ajustes block live in the `RoutingOptions` of `setDestinations`, so
         // a change taken in the menu (the owner of the Ajustes form) must recompute the route that
         // is being guided in this map: the type and the `Alternativas` switch are collected here.

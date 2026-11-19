@@ -444,8 +444,10 @@ eso sólo lo da la app pintando sus propias teselas.
   - **Pendiente `[hardware]`**: ver la línea de OSM pintada en la TFT con el mirroring en marcha, y
     el encuadre de una curva que rodea la ciudad.
 - [~] **P6 — guía OSM con pasos propios** `[hardware]` — **el núcleo de la guía está en código y
-  probado en JVM** (`core/JsonSmall.kt`, `core/OsmSteps.kt`, `core/OsmGuide.kt`, `core/OsmVoice.kt`,
-  43 pruebas en 4 clases, 176 en total); la puerta Android y el `[hardware]` quedan pendientes.
+  probado en JVM, y la puerta Android está escrita** (`core/JsonSmall.kt`, `core/OsmSteps.kt`,
+  `core/OsmGuide.kt`, `core/OsmVoice.kt`, `nav/OsmRouter.kt`, `nav/OsmNav.kt`; 48 pruebas en 5
+  clases, 181 en total); el `[hardware]` queda pendiente, y la puerta física es la única forma de
+  cerrar la tarea.
   `StepsDataService` + `TtsQueue` + `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` /
   Valhalla) → maniobra, distancia, tiempo en tarjetas del panel y TTS, cámara `heading-up`,
   recálculo con `RouteStore`. Navegación propia sin SDK, con la ruta pintada por la app y visible
@@ -490,10 +492,40 @@ eso sólo lo da la app pintando sus propias teselas.
     - `OsmGuide.tbtOf` publica el payload que las tarjetas **ya** leen (`TbtInfo`, `maneuver = -1`
       porque una ruta OSM no tiene maniobra del SDK; el icono Kove va directo en el NAVI JSON, no por
       `koveIcon(-1)`).
-  - **Pendiente (puerta Android)**: `NavCoordinator` mantiene `OsmPlan` + `OsmVoiceState`, pide la
-    ruta al router, mete el GPS de 1 Hz en `OsmGuide`, escribe `KoveState.tbt` y
-    `KoveState.routeEnvelope` (`OsmSteps.publish`), y manda el texto a `TtsQueue` **después** de la
-    voz del SDK; `MapPreviewActivity` levanta la cámara `heading-up` con el `bearing` del guía.
+  - **Hecho (puerta Android, 2026-11-20, código y pruebas JVM verdes; la pantalla Kove pendiente)**:
+    - `nav/OsmRouter.kt` — la petición al router es una sola URL: **`lon,lat`** en la lista de
+      paradas (el bug clásico de OSRM es mandar `lat,lon`, que contesta una carretera que empieza
+      en el agua), con `steps=true`, `overview=full` y `geometries=polyline` (la línea completa en
+      el forma de 5 dígitos que `OsmSteps.polyline` lee). `urlOf` es función pura, así que el orden
+      está fijado en JVM (`OsmRouterTest`, 5 pruebas). El servidor es un pref
+      (`MainActivity.KEY_OSM_HOST`), así que un router propio es la misma puerta que el público.
+      La respuesta que no es `200`, la que no es JSON legible y la que no tiene pasos escriben
+      `KoveState.osmPlan = null`: **un 502 de HTML no se publica como carretera**.
+    - `nav/OsmNav.kt` — el latido de 1 Hz: `OsmGuide.guide` con la posición road-snapped, la
+      tarjeta en `KoveState.tbt` (`OsmGuide.tbtOf`), la proyección en `KoveState.osmGuidance` (el
+      `bearing` de la cámara), y las bandas de `OsmVoice` con la memoria por paso. La voz es su
+      propia `TextToSpeech` con `QUEUE_ADD`: **la frase del SDK en el aire no se corta**, y la
+      vibración es la misma puerta del radar (300 ms). La voz de guía off (`KoveState.voiceGuidance`)
+      calla la frase y la escribe en el log, así que el rider ve lo que se dijo y cuándo.
+    - `NavCoordinator.sendTbtNow` — el mismo latido que el radar y la Kove: `OsmNav.tick` entra en
+      `sendTbtNow`, y el icono del NAVI JSON es `OsmGuide.icon` con la guía del router encendida
+      (`maneuver` es -1: una carretera que Google no calculó no tiene maniobra del SDK).
+      `startOsmRide` levanta el latido sin SDK (el SDK no tiene ruta que guiar), y `stopNavigation`
+      para la guía del router con `■`.
+    - `MapPreviewRoute.startGuidance` — `Seguir ruta` es la puerta: con la guía del router encendida
+      arranca `OsmNav.start(plan)` + `startOsmRide()`, y sin plan pedido se pide el camino y la
+      puerta se toca otra vez (una guía sin pasos no tiene maniobra que decir).
+      `waypointsOfRoute` salta la parada sin coordenadas y lo escribe en el log.
+    - `MapPreviewActivity` — `Calcular` pide también el camino al router con las paradas actuales
+      **solo** con la guía encendida, y el lazo de cámara `osmCam` pone la cámara
+      **heading-up** con el `bearing` de la carretera proyectada, manteniendo el zoom del rider.
+      `OsmSteps.publish` publica la línea como `KoveState.routeEnvelope`, así que el pintor
+      (`MapRouteOverlay`), el pintor de la TFT (`TftRoutePaint`), el encuadre (`MapCentre.frameOf`) y
+      `KoveState.routesFrame` leen la misma carretera, sin licencia nueva.
+    - `KoveState` tres Flows nuevos (`osmPlan`, `osmGuidance`, `osmGuiding`) y `osmRouterHost`; el
+      interruptor **Guía OSM (router)** vive en la forma Ajustes (`ajustes/osm-guide`, puerta sólo
+      del móvil: la TFT nunca dibuja el menú, y `ring-keys.ps1` no escanea `ui/PhoneUi.kt`), con la
+      línea del servidor y la elección persistida (`MainActivity.KEY_OSM_GUIDE`).
   - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
     con la pantalla apagada (modo pintado), TTS + vibración, recálculo con `RouteStore` al salir de la
     línea, y la línea OSM visible bajo el mirroring.

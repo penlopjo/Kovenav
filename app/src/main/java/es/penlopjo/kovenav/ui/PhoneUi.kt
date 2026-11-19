@@ -152,6 +152,11 @@ fun PhoneUi(
      *  ruta y vive en el mismo bloque: pinta las líneas grises del mapa, así que no es una de las
      *  cuatro opciones excluyentes. */
     onShowAlt: (Boolean) -> Unit,
+    /** El interruptor **Guía OSM (router)** de Ajustes (P6): los pasos del router mandan la carta
+     *  Kove, la voz y la cámara heading-up, y `Calcular` pide el camino con las paradas actuales.
+     *  Con la guía off el router no se pide: una petición a un servidor externo en cada `Calcular`
+     *  no es lo que el rider pidió. */
+    onOsmGuide: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
      *  pantalla pintada de la moto (`kovePalInt`). */
@@ -1264,6 +1269,38 @@ fun PhoneUi(
                     }
                     Text(
                         "tocar una opción la pone, y la ruta se calcula con ella",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Section("Guía OSM (router)") {
+                    // La guía de una carretera que Google no ha calculado: el SDK responde
+                    // `NO_ROUTE_FOUND` en una ruta importada, así que la guía son los pasos del
+                    // router (`OsmSteps` / `OsmGuide` / `OsmVoice`, que son JVM puro), y la línea se
+                    // publica como la envolvente de la ruta, de modo que el pintor, la carta Kove y
+                    // el encuadre leen la misma carretera. La forma Ajustes no se espeja, así que la
+                    // clave es de teléfono (`ring-keys.ps1` la lista como hueco de teléfono).
+                    val osmGuiding by KoveState.osmGuiding.collectAsState()
+                    val osmHost by KoveState.osmRouterHost.collectAsState()
+                    val osmKey = RemoteUiKeys.SETTINGS_OSM_GUIDE
+                    Row(
+                        modifier = Modifier
+                            .remoteUiTarget(osmKey, "Guía OSM (router)", { onOsmGuide(!osmGuiding) })
+                            .fillMaxWidth()
+                            .remoteUiRing(osmKey, KoveShape.ACTION.dp)
+                            .clickable { onOsmGuide(!osmGuiding) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Guía de la ruta del router (OSRM / Valhalla)",
+                            fontSize = KoveSp.BODY.sp,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(if (osmGuiding) "✓" else "", fontSize = KoveSp.BODY.sp)
+                    }
+                    Text(
+                        "router: $osmHost",
                         fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )

@@ -45,6 +45,7 @@ import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.core.OsmGuidance
 import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.RemoteUiScreen
@@ -58,6 +59,28 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import java.util.Locale
 import kotlinx.coroutines.launch
+    /**
+     * The camera of the router guide (P6): **heading-up** with the bearing of the road the rider
+     * is on (`OsmGuide.bearing` is the projected segment, not the phone), keeping the zoom the
+     * rider has. With the router guide the SDK has no route, so this is the only camera loop
+     * that moves with the bike; the SDK follow camera is not involved.
+     */
+    internal fun MapPreviewActivity.osmCam(g: OsmGuidance, lat: Double, lng: Double) {
+        val m = mapRef ?: return
+        runCatching {
+            val cp = m.cameraPosition
+            m.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(lat, lng))
+                        .zoom(cp.zoom)
+                        .bearing(((g.bearing % 360).toFloat() + 360f) % 360f)
+                        .tilt(cp.tilt)
+                        .build(),
+                ),
+            )
+        }.onFailure { e -> KoveLog.add("guia-osm", "cámara heading-up rechazada: ${e.message}") }
+    }
     /** Google Maps' compass button: the camera goes back to north-up and flat, keeping
      *  the centre it is on (the SDK's recenter button does the same with the bearing). */
     internal fun MapPreviewActivity.northUp() {
