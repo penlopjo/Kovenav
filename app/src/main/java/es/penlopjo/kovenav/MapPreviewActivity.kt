@@ -19,7 +19,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -31,6 +33,7 @@ import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import com.google.android.libraries.navigation.SpeedometerUiOptions
+import com.google.android.libraries.navigation.StylingOptions
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import es.penlopjo.kovenav.ui.theme.CartBrownDark
 import es.penlopjo.kovenav.ui.theme.CartYellow
+import es.penlopjo.kovenav.ui.theme.TrailBrown
 import es.penlopjo.kovenav.ui.theme.kovePal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -195,29 +199,8 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("trafficCards") { nv.setTrafficIncidentCardsEnabled(true) }
         navStep("trafficPrompts") { nv.setTrafficPromptsEnabled(true) }
         navStep("reportIncident") { nv.setReportIncidentButtonEnabled(true) }
-        // The speedometer, painted as CartoDroid paints its HUD (`activity_gmaps.xml`: `#7000`
-        // panels with `#EEE` letters, `FLASH_COLOR` yellow for what must be seen). The normal
-        // plate is the card of the palette (`pal.fill` / `pal.ink`), so `🌙` moves it with the
-        // cards. Over the limit the plate is CartoDroid's yellow `#FFFF00` in both modes with the
-        // dark brown letters of `colorPrimaryDark`: the SDK gives white digits on a red pill, and
-        // white on yellow is 1.7:1 — the over-limit number is the one the rider must read at a
-        // glance (`WarnInkDay`). The parameter order is: bg day/minor, bg night/minor, text
-        // day/minor, text night/minor, then the same four for the over-limit (major) severity.
-        navStep("speedometerStyle") {
-            val pal = kovePal(KoveState.nightMode.value)
-            nv.setSpeedometerUiOptions(
-                SpeedometerUiOptions(
-                    pal.fill.toArgb(), // day, normal: the day card (47 % black over the map)
-                    pal.fill.toArgb(), // night, normal: the panel gray of CartoDroid
-                    pal.ink.toArgb(), // day, normal: `#EEE`, the HUD letters of CRTDRD
-                    pal.ink.toArgb(), // night, normal: white
-                    CartYellow.toArgb(), // day, over limit: the attention yellow
-                    CartYellow.toArgb(), // night, over limit: the same yellow
-                    CartBrownDark.toArgb(), // day, over limit: `colorPrimaryDark` on yellow
-                    CartBrownDark.toArgb(), // night, over limit: the same pair
-                ),
-            )
-        }
+        // The SDK guidance UI is painted with the CRTDRD palette (see `applyGuidanceStyle`).
+        applyGuidanceStyle()
 
         setContent {
             KoveNavTheme {
@@ -455,9 +438,23 @@ class MapPreviewActivity : ComponentActivity() {
         KoveLog.add("map", "preview con NavigationView (UI de navegación del SDK)")
     }
 
+    /**
+     * The SDK style is imperative, so `🌙` must re-apply it: the collector runs on `STARTED`
+     * (the first emission is the current mode, so it also re-applies after a process death).
+     */
+    /**
+     * The SDK style is imperative (a `StylingOptions` applied once), so `🌙` must re-apply it:
+     * the collector runs on `STARTED` and the first emission is the current mode, so the style
+     * is also re-applied after a process death.
+     */
     override fun onStart() {
         super.onStart()
         navStep("onStart") { navView?.onStart() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                KoveState.nightMode.collect { applyGuidanceStyle() }
+            }
+        }
     }
 
     /**
@@ -467,6 +464,79 @@ class MapPreviewActivity : ComponentActivity() {
      * screen even when `vídeo=true`; the rider asked for the phone closed, and the answer is that
      * the phone screen stays on while the TFT is mirrored, not that the display is forced.
      */
+    /**
+     * The guidance UI of the SDK (turn card, route line, speedometer, trip bar) painted with
+     * the CRTDRD palette: the **yellow** line of the route over the map with the **brown**
+     * secondary (CRTDRD paints its navigation line `#FFFFFF00`), the card letters of the
+     * palette (`pal.ink` / `pal.soft`) and CartoDroid's cyan `#00BEF3` for the maneuver icons.
+     * The SDK style is **imperative** (a `StylingOptions` object applied once), so it is
+     * re-applied when `🌙` flips: the inks of the card move with the mode.
+     *
+     * **Physical test required**: the SDK cards land on the map, so the tint has to be seen
+     * riding (the route yellow at speed, the letters of the header against the card).
+     */
+    private fun applyGuidanceStyle() {
+        val nv = navView ?: return
+        val pal = kovePal(KoveState.nightMode.value)
+        val yellow = CartYellow.toArgb()
+        val brown = TrailBrown.toArgb()
+        val inkOnYellow = if (KoveState.nightMode.value) pal.ink.toArgb() else CartBrownDark.toArgb()
+        val inkIcons = if (KoveState.nightMode.value) pal.accent.toArgb() else CartBrownDark.toArgb()
+        // `🌙` **forces** the SDK's night mode, so the card of the SDK follows the app's
+        // night flag: the card of day is painted with the theme color (yellow) and needs
+        // dark brown letters, the card of night is dark and needs white. Left in AUTO, the
+        // SDK card follows the time of the place, and the app's `🌙` would paint letters
+        // that do not match the card the rider is looking at.
+        navStep("forceNight") {
+            nv.setForceNightMode(if (KoveState.nightMode.value) ForceNightMode.FORCE_NIGHT else ForceNightMode.FORCE_DAY)
+        }
+        navStep("styling") {
+            nv.setStylingOptions(
+                StylingOptions()
+                    .primaryDayModeThemeColor(yellow)
+                    .primaryNightModeThemeColor(yellow)
+                    .secondaryDayModeThemeColor(brown)
+                    .secondaryNightModeThemeColor(brown)
+                    // The SDK paints the guidance header **with the theme color**, so in day mode
+                    // the card is the attention yellow of CRTDRD: the letters must be the dark
+                    // brown of `colorPrimaryDark` (10.6:1 on yellow; white on yellow is 1.7:1,
+                    // and white letters are the SDK's default). In night mode the card is the dark
+                    // panel with the yellow accent, so the letters are the card ink of the palette.
+                    .headerInstructionsTextColor(inkOnYellow)
+                    .headerDistanceValueTextColor(inkOnYellow)
+                    .headerDistanceUnitsTextColor(inkOnYellow)
+                    .headerNextStepTextColor(inkOnYellow)
+                    // The maneuver arrow: brown on the yellow card of day, CartoDroid cyan on the
+                    // dark card of night (the cyan is the accent of CRTDRD on dark panels).
+                    .headerLargeManeuverIconColor(inkIcons)
+                    .headerSmallManeuverIconColor(inkIcons)
+                    .headerGuidanceRecommendedLaneColor(inkIcons),
+            )
+        }
+        // The speedometer, painted as CartoDroid paints its HUD (`activity_gmaps.xml`: `#7000`
+        // panels with `#EEE` letters, `FLASH_COLOR` yellow for what must be seen). The normal
+        // plate is the card of the palette (`pal.fill` / `pal.ink`), so `🌙` moves it with the
+        // cards. Over the limit the plate is CartoDroid's yellow `#FFFF00` in both modes with the
+        // dark brown letters of `colorPrimaryDark`: the SDK gives white digits on a red pill, and
+        // white on yellow is 1.7:1 — the over-limit number is the one the rider must read at a
+        // glance (`WarnInkDay`). The parameter order is: bg day/minor, bg night/minor, text
+        // day/minor, text night/minor, then the same four for the over-limit (major) severity.
+        navStep("speedometerStyle") {
+            nv.setSpeedometerUiOptions(
+                SpeedometerUiOptions(
+                    pal.fill.toArgb(), // day, normal: the day card (47 % black over the map)
+                    pal.fill.toArgb(), // night, normal: the panel gray of CartoDroid
+                    pal.ink.toArgb(), // day, normal: `#EEE`, the HUD letters of CRTDRD
+                    pal.ink.toArgb(), // night, normal: white
+                    CartYellow.toArgb(), // day, over limit: the attention yellow
+                    CartYellow.toArgb(), // night, over limit: the same yellow
+                    CartBrownDark.toArgb(), // day, over limit: `colorPrimaryDark` on yellow
+                    CartBrownDark.toArgb(), // night, over limit: the same pair
+                ),
+            )
+        }
+    }
+
     private fun applyKeepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
