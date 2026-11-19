@@ -252,3 +252,26 @@ Package: `es.penlopjo.kovenav`
 
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.
+
+## Tile cache, two engines, and the `A` gate (`TftMapSource`)
+
+- **The map on the Kove screen is painted by the app, never a mirror of the phone screen**: the rider
+  requirement is *the map visible on the TFT with the phone screen off*, so the frame is composed by
+  `TftFrameSource` from `TftMapSource`'s tile cache. `screencap`/`PixelCopy`/`VirtualDisplay` mirror
+  paths are not the map source (they go black asleep, and they carry the cards/HUD).
+- **Two caches exist because two engines exist**: the phone map is the Navigation SDK `GoogleMap`
+  (`MapPreviewActivity`, private SDK cache with no `z/x/y` files), the TFT paints from
+  `mapcache/tiles` (`TftMapSource`). A tile seen on the phone is **not** in the TFT cache. Sharing the
+  cache requires the two surfaces asking the same `z/x/y` tiles from one licensed server
+  (`TODO-mando-ui.md` P4/P7), and the Google key does **not** cover the `mt1.google.com/vt` tile server.
+- **`A` (parallel tile fetch) is active only with the phone screen off; awake it is the normal mirror.**
+  `PARALLEL = 3` workers, each with its own `Conn` (socket bound to the phone data **before** connect,
+  TLS SNI, `keep-alive`, `Content-Length`), the queue is a `LinkedBlockingQueue` filled **center-first**,
+  worker 0 answers always and workers 1–2 join only when `KoveState.phoneAwake == false`. A failed read
+  closes **that** connection only, `stopFetching()` closes them at mirror stop, and the log line carries
+  `conexiones N de N · cola N · pantalla N · última red N ms` for `tools/bench.ps1` / `tools/fps.ps1`.
+- Measured field cost that motivated it: `última red 318 ms p50`, 482 ms p90, 2133 ms max, 6–10 tiles
+  per screen, one socket → 2–4 s for a new screen. Targets: center tile < 300 ms, new screen < 1.5 s,
+  pan refill < 300 ms, painted tiles p50 ≥ 6, `frame ms` p90 < 13, delivered KB/s p50 ≥ 60.
+  **Physical test required**: the numbers close on the Kove with the bike powered and
+  `Iniciar mirroring`, not on the bench.

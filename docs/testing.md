@@ -233,6 +233,33 @@ headless; lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo
 (`tools/tft-bank.ps1`) arranca la fuente sin la moto, para volcar PNGs en el escritorio; ese camino no
 entra en la pantalla de la Kove y entrega 0 bytes.
 
+### La latencia de las teselas (la `A`)
+
+El mapa de la Kove lo pinta la app con sus propias teselas, **con la pantalla del teléfono apagada**: no
+se puede pintar la pantalla del teléfono. La tesela que el teléfono ya ve en su mapa del SDK **no** está
+en la cache de la TFT (la cache del SDK es privada, sin claves `z/x/y`), así que la pantalla de la moto
+se llena pidiendo teselas a `mt1.google.com` por los datos del teléfono.
+
+Medido en campo: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo, 6–10 teselas por pantalla con **una
+sola conexión** → 2–4 s de mapa vacío al panear (20 s con la cola de 630 ms). La `A` son `PARALLEL = 3`
+conexiones, **centro primero**, y entra **sólo con la pantalla apagada**: worker 0 responde siempre,
+workers 1–2 sólo cuando `KoveState.phoneAwake == false`; despierto responde una sola conexión (espejo
+normal). Cada worker tiene su propio socket atado a los datos antes del `connect`; la lectura fallida
+cierra ese socket, no los otros.
+
+La meta, medida en la salida con la moto encendida y `Iniciar mirroring`:
+
+- `tesela del centro < 300 ms`, `pantalla nueva entera < 1,5 s`, `paneo rellena 4 teselas < 300 ms`;
+- `teselas pintadas p50 ≥ 6`, `frame ms p90 < 13`, `KB/s entregados p50 ≥ 60`, `vídeo=true`;
+- en el log: `conexiones 3 de 3 · cola N · pantalla N` (apagado) y `cola 0` al repetir una carretera
+  (todo en cache).
+
+Comandos: `tools/bench.ps1 -Slug kove-tile-A -Clear -Grow -Seconds 30` mientras se panea, `tools/capture.ps1
+-Slug kove-tile-A -All` al parar, `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log`. Si la cola no
+llena en la Kove, se lee `última tesela` (la tesela nombrada es la que llegó) y `salida por datos del
+teléfono`; un `salida por WiFi` significa que las teselas están saliendo por la red de la moto, que no
+tiene internet.
+
 ## Capturas y sondas sin hardware
 
 ```
