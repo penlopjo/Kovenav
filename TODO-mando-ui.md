@@ -237,6 +237,14 @@ la atención de la guía (`FLASH_COLOR`), así que las dos puertas no se leen co
 
 commit: `mando: el cuadrado ＋ de añadir parada es rojo, en la fila del móvil y en la carta pintada de la TFT`
 
+commit: `banco: la mesa fija el rojo de parada y el alfa del slider, que solo mueve la carta`
+
+En el banco (JVM, sin teléfono conectado): `PanelAlphaTest` fija que el cuadrado es
+red-dominante con tinta blanca en los dos modos, y que la pantalla pintada de la moto recibe el mismo
+slot (`kovePalInt`), y fija la multiplicación del alfa (0 % = la carta de la mesa, 50 % = la mitad, el
+techo es 80, y el slider no pasa de ahí) y que la tinta, la hairline, el anillo, el cyan, el yellow y el rojo no se mueven
+con el slider.
+
 **Prueba en la Kove real (obligatoria):** con una ruta guiada, la fila de un resultado de la carta
 pintada de la moto tiene que mostrar el cuadrado **rojo** con el `＋` blanco, y el anillo del mando
 (`▲▼` llega a la fila, `●` la acciona) tiene que quedar sobre el cuadrado, no sobre la letra suelta.
@@ -257,6 +265,9 @@ translúcidos. El techo es 80, no 100: una carta sin carta no es un panel (el an
 y la fila que el pulgar presiona necesitan cuerpo).
 
 commit: `ajustes: el slider de transparencia de las cartas escribe el alfa de la mesa, y la TFT repinta con él`
+
+El banco fija la mesa: `PanelAlphaTest` (techo 80, paso 10, default 0, el alfa multiplicado sobre el
+fill base de los dos modos, y las letras, el anillo y los acentos opacos).
 
 **Prueba en la Kove real (obligatoria):** poner el slider al 80 % y leer la carta de ruta / la
 píldora / los chips en la TFT: la carretera tiene que verse por detrás, las letras tienen que
