@@ -60,6 +60,10 @@ import kotlin.math.floor
  *  poisons one connection, not the whole tile stream. The parallelism does not change the order — the
  *  centre tiles go first, and the edges follow, because the queue is the sorted list.
  *
+ *  **La `A` entra sólo con el móvil apagado**: encendido, los workers están parados y el dispatcher llena
+ *  la pantalla por su única conexión, en secuencia, centro primero — el espejo del móvil encendido hace
+ *  exactamente lo que hacía antes. La cola de prefetch (P2) tampoco corre despierto: se vacía.
+ *
  * The cache lives in the phone's own files dir, so a ride that repeats a road asks nothing, and the
  * panel paints the map from disk.
  */
@@ -214,11 +218,20 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return out
     }
 
-    /** The dispatcher: it turns a camera into the queue of tiles the screen needs, in the order the
-     *  centre fills first. It does **no** network and **no** decode: the workers answer. */
+    /** The dispatcher. **Despierto**: la pantalla se llena por la vía de siempre — una sola conexión
+     *  (`main`), centro primero, secuencia directa, **sin cola ni sondeo**: el espejo normal del móvil
+     *  encendido funciona exactamente como antes de la `A`.
+     *
+     *  **Apagado**: la cámara se convierte en la cola (centro primero) que responden los workers, y la
+     *  cola de la marcha (P2) se añade al **final**: el vecino que el paneo asoma (la caja crece **en el
+     *  rumbo**, `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el
+     *  corredor de la ruta. La pantalla visible se llena primero y la prefetch nunca la adelanta.
+     *
+     *  El dispatcher no hace red ni decode en el caso apagado: los workers responden. */
     private fun fetchLoop() {
         ensureNet()
         ensureWorkers()
+        val main = Conn()   // la conexión del espejo normal: la única cuando el móvil está encendido
         while (!stop) {
             val p = pending ?: run { Thread.sleep(150); continue }
             pending = null
@@ -229,14 +242,18 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             lastLayer = t
             val need = tilesNeeded(lat, lng, z, t, bearing)
             lastCount = need.size   // las teselas que la pantalla pide: el log de la pintura
+            val asleep = !KoveState.phoneAwake.value
+            if (!asleep) {
+                // El móvil encendido es la pantalla del móvil: la vía de siempre, una conexión, en
+                // secuencia, centro primero. La cola de prefetch se vacía: despierto no se pretrae.
+                queue.clear()
+                for (k in need) fetchVia(main, k)
+                continue
+            }
             for (k in need) {
                 if (synchronized(lock) { mem.containsKey(k) }) continue
                 queue.put(k)
             }
-            // La cola de la marcha (P2): el vecino que el paneo asoma (la caja crece **en el rumbo**,
-            // `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el
-            // corredor de la ruta. Van al **final** de la cola: la pantalla visible se llena primero y
-            // la prefetch nunca la adelanta; lo que ya está en memoria se salta.
             if (queue.size < 40) {
                 val plan = MapPrefetch.plan(
                     lat, lng, z, t, bearing, width, height,
@@ -246,45 +263,54 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                 for (k in plan) queue.put(k)
             }
         }
+        main.drop()
     }
 
-    /** One worker: it owns one connection, pulls the next tile of the queue, and answers it. **Disk
-     *  first** (a ride that repeats a road asks nothing), then its own connection.
+    /** One tile answered on a given connection: disk first (a ride that repeats a road asks nothing),
+     *  then the server, then memory. A tile another worker already brought is dropped without asking.
+     *  Shared by the workers (asleep) and by the dispatcher's own connection (awake). */
+    private fun fetchVia(conn: Conn, k: String) {
+        if (synchronized(lock) { mem.containsKey(k) }) return
+        val parts = k.split("_")
+        val z = parts[0].toInt()
+        val f = File(cacheDir, "$k.img")
+        val disk = if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
+        if (disk != null) { putCached(k, disk, "disco", f.length().toInt()); return }
+        val t0 = SystemClock.elapsedRealtime()
+        // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
+        // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
+        // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
+        // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
+        val raw = conn.fetch(parts[1].toInt(), parts[2].toInt(), z, parts[3])
+        netMs = SystemClock.elapsedRealtime() - t0
+        if (raw == null) return    // `Conn.fetch` logged the reason once, and closed its socket
+        runCatching {
+            java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
+        }
+        val b = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return
+        putCached(k, b, "red", raw.size)
+    }
+
+    /** One worker: it owns one connection, pulls the next tile of the queue, and answers it with
+     *  `fetchVia` (disk first, then its own connection).
      *
-     *  **`A` entra sólo con la pantalla del teléfono apagada**: worker 0 alone answers when the phone is
-     *  awake (the normal mirror, the same single connection the phone map has always shared), and workers
-     *  1..N join when the phone sleeps — asleep, the centre tiles of a new screen are answered at once
-     *  over the phone data, which is the ride case that was slow (`última red 318 ms p50` serialized
-     *  6–10 tiles into 2–4 s of blank map). Awake, the extra workers stay parked: the phone map is on
-     *  the phone, the rider sees the map arrive on the phone screen, and the queue order is unchanged
-     *  (the queue is **center-first**, the workers take the head, and a tile already in memory is
-     *  dropped without asking the server).
-     */
+     *  **`A` entra sólo con la pantalla del teléfono apagada**: los `PARALLEL` workers responden cuando
+     *  el móvil duerme, así las teselas del centro de una pantalla nueva se contestan a la vez por los
+     *  datos del teléfono (el caso de la ruta que era lento: `última red 318 ms p50` serializaba 6–10
+     *  teselas en 2–4 s de mapa en blanco). **Encendido los workers están parados**: la pantalla la llena
+     *  el dispatcher con su única conexión, la vía de siempre, y el espejo normal del móvil encendido no
+     *  cambia de comportamiento (la cola se vacía, no se pretrae). */
     private fun workerLoop(id: Int) {
         val conn = Conn()
         while (!stop) {
-            val asleep = !KoveState.phoneAwake.value
-            if (id > 0 && !asleep) { Thread.sleep(120); continue }   // espejo normal: una conexión
-            val k = queue.poll() ?: run { Thread.sleep(60); continue }
-            if (synchronized(lock) { mem.containsKey(k) }) continue   // otro worker la trajo ya
-            val parts = k.split("_")
-            val z = parts[0].toInt()
-            val f = File(cacheDir, "$k.img")
-            val disk = if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
-            if (disk != null) { putCached(k, disk, "disco", f.length().toInt()); continue }
-            val t0 = SystemClock.elapsedRealtime()
-            // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
-            // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
-            // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
-            // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
-            val raw = conn.fetch(parts[1].toInt(), parts[2].toInt(), z, parts[3])
-            netMs = SystemClock.elapsedRealtime() - t0
-            if (raw == null) continue    // `Conn.fetch` logged the reason once, and closed its socket
-            runCatching {
-                java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
+            // **Solo con la pantalla apagada**: despierto los workers están parados y la pantalla la
+            // llena el dispatcher con su única conexión (la vía de siempre).
+            if (!KoveState.phoneAwake.value) {
+                val k = queue.poll()
+                if (k != null) fetchVia(conn, k) else Thread.sleep(60)
+            } else {
+                Thread.sleep(120)
             }
-                    val b = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: continue
-            putCached(k, b, "red", raw.size)
         }
         conn.drop()   // the mirror stopped: the worker's socket is closed, not left in the phone
     }
@@ -307,8 +333,9 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     }
 
     /** `PARALLEL` workers, started once by the dispatcher. Daemon: they die with the process, and their
-     *  sockets die with them. **A** answers asleep; awake, worker 1..N are parked (the normal mirror, one
-     *  connection). The line is written once, so the field can read the parallelism. */
+     *  sockets die with them. **A** answers asleep; awake, **all** workers are parked: the dispatcher
+     *  fills the screen with its single connection (the normal mirror, la vía de siempre). The line is
+     *  written once, so the field can read the parallelism. */
     private fun ensureWorkers() {
         if (workers.isNotEmpty()) return
         for (i in 0 until PARALLEL) {
@@ -494,7 +521,7 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  hypothesis the log has to guess. */
     fun statusLine(): String =
         "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
-            "conexiones ${workers.size} de $PARALLEL · cola ${queue.size} · pantalla $lastCount · z $lastZoom · capa $lastLayer · " +
+            "conexiones ${workers.size} de $PARALLEL (${if (KoveState.phoneAwake.value) "móvil encendido: 1 conexión" else "móvil apagado: en paralelo"}) · cola ${queue.size} · pantalla $lastCount · z $lastZoom · capa $lastLayer · " +
             "última red ${netMs} ms · última tesela $lastTile · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")

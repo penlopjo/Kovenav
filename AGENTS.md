@@ -277,10 +277,13 @@ Package: `es.penlopjo.kovenav`
   (`TODO-mando-ui.md` P4/P7), and the Google key does **not** cover the `mt1.google.com/vt` tile server.
 - **`A` (parallel tile fetch) is active only with the phone screen off; awake it is the normal mirror.**
   `PARALLEL = 3` workers, each with its own `Conn` (socket bound to the phone data **before** connect,
-  TLS SNI, `keep-alive`, `Content-Length`), the queue is a `LinkedBlockingQueue` filled **center-first**,
-  worker 0 answers always and workers 1–2 join only when `KoveState.phoneAwake == false`. A failed read
-  closes **that** connection only, `stopFetching()` closes them at mirror stop, and the log line carries
-  `conexiones N de N · cola N · pantalla N · última red N ms` for `tools/bench.ps1` / `tools/fps.ps1`.
+  TLS SNI, `keep-alive`, `Content-Length`), the queue is a `LinkedBlockingQueue` filled **center-first**.
+  **Awake, all workers are parked and the dispatcher fills the screen with its own single connection
+  (`main`), sequentially, center-first, with no queue and no prefetch** — the awake mirror does exactly
+  what it did before `A`. Asleep, the workers take the queue. A failed read closes **that** connection
+  only, `stopFetching()` closes them at mirror stop, and the log line carries
+  `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla N ·
+  última red N ms` for `tools/bench.ps1` / `tools/fps.ps1`.
 - Measured field cost that motivated it: `última red 318 ms p50`, 482 ms p90, 2133 ms max, 6–10 tiles
   per screen, one socket → 2–4 s for a new screen. Targets: center tile < 300 ms, new screen < 1.5 s,
   pan refill < 300 ms, painted tiles p50 ≥ 6, `frame ms` p90 < 13, delivered KB/s p50 ≥ 60.
@@ -324,7 +327,9 @@ Package: `es.penlopjo.kovenav`
   assumed: the Kove tiles are `tile * scale` (512 px at scale 2), and the tile indices of
   `MapProject` are in that unit.
 - `TftMapSource.fetchLoop` queues the plan only when `queue.size < 40` (a deep queue means a new
-  visible screen is already waiting; a long corridor must never starve it), budget 40.
+  visible screen is already waiting; a long corridor must never starve it), budget 40. The plan runs
+  **only with the phone asleep**: awake, `fetchLoop` fetches sequentially on its own single connection
+  and clears the queue, so the awake mirror neither queues nor prefetches (the behaviour it always had).
 - 5 JVM tests (`MapPrefetchTest`): the ring excludes the visible box, the `z-1` layer fills the
   short ring (the plan mixes layers — asserted, not assumed), cached keys are never queued twice,
   the router corridor is on the plan, the budget caps and `z <= 2` answers nothing.

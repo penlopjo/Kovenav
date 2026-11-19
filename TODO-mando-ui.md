@@ -373,11 +373,12 @@ eso sólo lo da la app pintando sus propias teselas.
 - [ ] **P1 — `A`: teselas en paralelo, `A` entra sólo con la pantalla apagada** `[hardware]` —
   `TftMapSource`.
   - En código: `PARALLEL = 3` workers, cada uno con su `Conn` (socket atado a los datos **antes** del
-    `connect`, TLS SNI, `keep-alive`, `Content-Length`), cola `LinkedBlockingQueue` **centro primero**,
-    worker 0 responde siempre, workers 1–2 sólo cuando `KoveState.phoneAwake == false` (despierto
-    responde una sola conexión = espejo normal), disco primero, lectura fallida cierra **esa** conexión,
-    `stopFetching()` cierra las conexiones al parar el mirroring, `cola`/`pantalla`/`conexiones` en el
-    log.
+    `connect`, TLS SNI, `keep-alive`, `Content-Length`), cola `LinkedBlockingQueue` **centro primero**.
+    **Encendido: los workers están parados y el dispatcher llena la pantalla con su única conexión, en
+    secuencia, centro primero, sin cola y sin prefetch (el espejo del móvil encendido hace lo de siempre).
+    Apagado: los workers toman la cola.** Disco primero, lectura fallida cierra **esa** conexión,
+    `stopFetching()` cierra las conexiones al parar el mirroring, `cola`/`pantalla`/`conexiones` con el
+    estado del móvil en el log.
   - Meta: `tesela del centro < 300 ms`, `pantalla nueva entera < 1,5 s`, `paneo rellena 4 teselas <
     300 ms`, `teselas pintadas p50 ≥ 6`, `frame ms p90 < 13`, `KB/s entregados p50 ≥ 60`.
   - **Prueba física obligatoria** (moto encendida, `Iniciar mirroring` con SSID + MAC, móvil apagado):
@@ -385,7 +386,9 @@ eso sólo lo da la app pintando sus propias teselas.
     -All`, `tools/fps.ps1 -Log ...`. Leer `conexiones 3 de 3 · cola N · pantalla N` y `última red`.
     Tres conexiones al mismo servidor es lo que hacen los navegadores (6), pero hay que comprobarlo en
     la Kove.
-- [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`); `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
+- [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`, **sólo con el móvil
+  apagado** — despierto el dispatcher llena la pantalla en secuencia con una sola conexión y vacía la cola);
+  `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
   vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
   teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
   y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.

@@ -242,10 +242,12 @@ se llena pidiendo teselas a `mt1.google.com` por los datos del teléfono.
 
 Medido en campo: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo, 6–10 teselas por pantalla con **una
 sola conexión** → 2–4 s de mapa vacío al panear (20 s con la cola de 630 ms). La `A` son `PARALLEL = 3`
-conexiones, **centro primero**, y entra **sólo con la pantalla apagada**: worker 0 responde siempre,
-workers 1–2 sólo cuando `KoveState.phoneAwake == false`; despierto responde una sola conexión (espejo
-normal). Cada worker tiene su propio socket atado a los datos antes del `connect`; la lectura fallida
-cierra ese socket, no los otros.
+conexiones, **centro primero**, y entra **sólo con la pantalla apagada**: **encendido los workers están
+parados y el dispatcher llena la pantalla con su única conexión, en secuencia, centro primero, sin cola y
+sin prefetch — el espejo del móvil encendido hace exactamente lo que hacía antes de la `A`**. Cada worker
+tiene su propio socket atado a los datos antes del `connect`; la lectura fallida cierra ese socket, no los
+otros. El log lo hace legible: `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en
+paralelo)`.
 
 La meta, medida en la salida con la moto encendida y `Iniciar mirroring`:
 
