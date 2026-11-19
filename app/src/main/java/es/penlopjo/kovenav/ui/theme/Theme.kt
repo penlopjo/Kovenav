@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -122,7 +123,18 @@ fun KoveNavTheme(
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
-    CompositionLocalProvider(LocalKoveNight provides darkTheme) {
+    CompositionLocalProvider(
+        LocalKoveNight provides darkTheme,
+        // Material's default content colour **is black**, and `MaterialTheme` does not provide it
+        // (`Scaffold`/`Surface` do, and this app has neither: its cards are the hand-built
+        // `koveCard`, painted with `pal.fill`). So every `Text` of the Ajustes / Conexión / Tracks
+        // forms that writes no colour landed in black, and by night the card it sits on is
+        // `#CC222222` and the page is `#121212` — black letters on a black panel, which is the
+        // symptom the rider reads. One local at the root of the screen gives the palette ink to
+        // every widget that has no colour of its own, and the scheme's `onSurface`/`onBackground`
+        // (`Theme.kt` copies them from the same palette) stay what the Material widgets ask for.
+        LocalContentColor provides kovePal(darkTheme).ink,
+    ) {
         MaterialTheme(
             colorScheme = koveScheme(darkTheme),
             typography = Typography,
