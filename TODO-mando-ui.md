@@ -443,10 +443,63 @@ eso sólo lo da la app pintando sus propias teselas.
   recorta la latitud a ±90**, así que una precisión mal elegida se ve como una ruta en el polo.
   - **Pendiente `[hardware]`**: ver la línea de OSM pintada en la TFT con el mirroring en marcha, y
     el encuadre de una curva que rodea la ciudad.
-- [ ] **P6 — guía OSM con pasos propios** `[hardware]` — `StepsDataService` + `TtsQueue` +
-  `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` / Valhalla) → maniobra, distancia, tiempo
-  en tarjetas del panel y TTS, cámara `heading-up`, recálculo con `RouteStore`. Navegación propia sin
-  SDK, con la ruta pintada por la app y visible con la pantalla apagada.
+- [~] **P6 — guía OSM con pasos propios** `[hardware]` — **el núcleo de la guía está en código y
+  probado en JVM** (`core/JsonSmall.kt`, `core/OsmSteps.kt`, `core/OsmGuide.kt`, `core/OsmVoice.kt`,
+  43 pruebas en 4 clases, 176 en total); la puerta Android y el `[hardware]` quedan pendientes.
+  `StepsDataService` + `TtsQueue` + `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` /
+  Valhalla) → maniobra, distancia, tiempo en tarjetas del panel y TTS, cámara `heading-up`,
+  recálculo con `RouteStore`. Navegación propia sin SDK, con la ruta pintada por la app y visible
+  con la pantalla apagada.
+  - **Hecho (JVM, sin Android ni red)**:
+    - `JsonSmall` — lector JSON estricto (el `org.json` es de Android y no se puede probar en JVM).
+      Cadena sin terminar, carácter de control dentro de la cadena, texto pegado al final del
+      documento, anidado de más de 40 niveles, número malo → `null`: **una respuesta cortada de la
+      red no se publica como carretera**, y el log dice la razón, no un crash.
+    - `OsmSteps.decode` — `code`/`routes`/`legs`/`steps` de OSRM, con `maneuver` (`type`/`modifier`/
+      `exit_count`) y `name`/`ref`/`destinations` al nivel del paso; Valhalla (`slight_left`,
+      `continue`) se lee con la misma tabla. La línea completa es la unión de las geometrías de los
+      pasos **sin el punto que comparten dos pasos**: un segmento de 0 m es un rumbo 0, y la cámara
+      heading-up mira al norte en cada giro. `code` que no es `Ok` (`NoRoute`, `NotFound`), `legs`
+      vacías, `steps` vacías y HTML de un 502 → `null`.
+    - Iconos Kove (el `icon` del NAVI JSON, puerto 17818): **1** izquierda brusca, **2** derecha
+      brusca, **3** izquierda leve, **4** derecha leve, **7** cambio de sentido, **8** rotonda,
+      **11** destino, **0** nada. No son los enteros del SDK: un paso OSM no tiene maniobra Google.
+    - Palabras en español, **una sola función para la tarjeta y la voz** (el rider nunca oye un
+      texto que la tarjeta no muestra): `Gira a la derecha en Calle de Beta`, `Al final de la calle,
+      gira a la izquierda`, `Gira levemente a la derecha`, `Haz un cambio de sentido`, `En la rotonda,
+      toma la salida 2 en Aparcamientos de Gamma`, `Coge la salida a la derecha hacia Barcelona`,
+      `Mantente a la izquierda`, `Continúa por C-310`. La calle es la única palabra de carretera; `ref`
+      y `destinations` entran cuando no hay nombre (el caso de la autovía).
+    - `OsmGuide.guide(plan, lat, lng)` — la guía de 1 Hz: proyección con `RoadPois.projectFull` (el
+      **mismo** km de la barra de progreso y de los radares, no una segunda proyección), paso que se
+      conduce, y **el maniobra del paso siguiente** (OSRM pone el maniobra al START del paso: decir el
+      del paso actual es decirle al rider el giro que ya hizo), metros al maniobra, km y minutos que
+      quedan (la fracción del paso actual + los pasos de delante), rumbo de la línea, `offRoute` con
+      el **mismo 1 km** de `RadarWatch`, y `ARRIVED_M = 15` para no decir "llega" 40 m antes del sitio.
+    - `OsmVoice` bandas, y su memoria: **400 m** `En 300 metros, gira...` (redondeado a centenas: el
+      rider no puede usar `En 337 metros`), **120 m** la maniobra + **vibración** (7 s a 60 km/h, con
+      guantes y el móvil en el bolsillo), **150 m** `Llega a tu destino`, y `Estás fuera de la ruta`
+      **una vez por salida**. Cada banda de cada paso se dice **una vez por ruta** (la memoria es por
+      índice de paso, así dos giros de la misma ruta tienen sus dos llamadas cada uno), y `reset()` al
+      cambiar de plan. La banda más cercana gana: a 110 m el rider no oye `En 100 metros` después de
+      oír el giro.
+    - `OsmFixtures` construye las respuestas del router **desde puntos**, con las distancias medidas
+      por `RoadPois.km`, y el codificador de referencia de polyline 5/6 (la cadena que
+      `OsmRouteTest` ya fija), así que el odómetro de `distance` y el de geometría son el mismo número
+      por construcción: una prueba que no puede distinguir un paso malo de uno bueno no es una prueba.
+    - `OsmGuide.tbtOf` publica el payload que las tarjetas **ya** leen (`TbtInfo`, `maneuver = -1`
+      porque una ruta OSM no tiene maniobra del SDK; el icono Kove va directo en el NAVI JSON, no por
+      `koveIcon(-1)`).
+  - **Pendiente (puerta Android)**: `NavCoordinator` mantiene `OsmPlan` + `OsmVoiceState`, pide la
+    ruta al router, mete el GPS de 1 Hz en `OsmGuide`, escribe `KoveState.tbt` y
+    `KoveState.routeEnvelope` (`OsmSteps.publish`), y manda el texto a `TtsQueue` **después** de la
+    voz del SDK; `MapPreviewActivity` levanta la cámara `heading-up` con el `bearing` del guía.
+  - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
+    con la pantalla apagada (modo pintado), TTS + vibración, recálculo con `RouteStore` al salir de la
+    línea, y la línea OSM visible bajo el mirroring.
+  commit: guía OSM: el núcleo de la guía en JVM (lector JSON estricto, pasos de OSRM con iconos
+  Kove y palabras en español, guía de 1 Hz con el maniobra del paso siguiente, bandas de voz
+  400/120/150 con memoria por paso); 43 pruebas nuevas, 176 verdes
 - [ ] **P7 — un solo motor de mapa (la misma pantalla en los dos sitios)** `[hardware]` — decisión.
   Motor único: teléfono y TFT pintan la misma fuente con la misma cámara (`CameraMirror`), cache una,
   ruta encima. Con proveedor con licencia es legal. Con Google: mover el teléfono a osmdroid + tiles
