@@ -385,7 +385,7 @@ eso sólo lo da la app pintando sus propias teselas.
     -All`, `tools/fps.ps1 -Log ...`. Leer `conexiones 3 de 3 · cola N · pantalla N` y `última red`.
     Tres conexiones al mismo servidor es lo que hacen los navegadores (6), pero hay que comprobarlo en
     la Kove.
-- [ ] **P2 — pretraer la cola de la marcha** `[hardware]` — `TftMapSource`. Pretraer el anillo de 8
+- [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`); `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
   vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
   teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
   y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.

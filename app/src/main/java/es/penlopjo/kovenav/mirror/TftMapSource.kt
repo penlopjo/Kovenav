@@ -12,6 +12,7 @@ import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.MapPrefetch
 import es.penlopjo.kovenav.core.MapProject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -231,6 +232,18 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             for (k in need) {
                 if (synchronized(lock) { mem.containsKey(k) }) continue
                 queue.put(k)
+            }
+            // La cola de la marcha (P2): el vecino que el paneo asoma (la caja crece **en el rumbo**,
+            // `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el
+            // corredor de la ruta. Van al **final** de la cola: la pantalla visible se llena primero y
+            // la prefetch nunca la adelanta; lo que ya está en memoria se salta.
+            if (queue.size < 40) {
+                val plan = MapPrefetch.plan(
+                    lat, lng, z, t, bearing, width, height,
+                    env = KoveState.routeEnvelope.value, tilePx = tilePx, budget = 40,
+                    cached = synchronized(lock) { mem.keys.toSet() } + queue.toSet(),
+                )
+                for (k in plan) queue.put(k)
             }
         }
     }

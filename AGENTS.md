@@ -300,3 +300,20 @@ Package: `es.penlopjo.kovenav`
   `maneuver`/`distance`/`instruction`) through `StepsDataService`/`TtsQueue`, with `CameraMirror`
   heading-up. **Physical test required**. And the Google tile layer does not draw the cycleway the
   road runs on — the visible layer for those roads is the licensed-layer decision documented above.
+
+## The prefetch ring (`core/MapPrefetch.kt`, queued behind the visible screen)
+
+- `MapPrefetch.plan` answers the **next beat** of the same gesture: the neighbour the pan reveals
+  (`MapProject.tileBox` grown to `w*3`/`h*3` px — the corners rotate with the `bearing`, so the
+  forward neighbour is inside the ring), the `z-1` layer a zoom-out needs, and the corridor of
+  `KoveState.routeEnvelope` (the road the rider follows, sampled by `budget`).
+- Keys are `"z_x_y_layer"` — the **cache key of `TftMapSource`** — so `cached` and the queue
+  content skip what is already answered, and the plan goes to the **tail** of the queue:
+  center-first is untouched, a prefetch never delays the visible screen. `tilePx` is passed, not
+  assumed: the Kove tiles are `tile * scale` (512 px at scale 2), and the tile indices of
+  `MapProject` are in that unit.
+- `TftMapSource.fetchLoop` queues the plan only when `queue.size < 40` (a deep queue means a new
+  visible screen is already waiting; a long corridor must never starve it), budget 40.
+- 5 JVM tests (`MapPrefetchTest`): the ring excludes the visible box, the `z-1` layer fills the
+  short ring (the plan mixes layers — asserted, not assumed), cached keys are never queued twice,
+  the router corridor is on the plan, the budget caps and `z <= 2` answers nothing.
