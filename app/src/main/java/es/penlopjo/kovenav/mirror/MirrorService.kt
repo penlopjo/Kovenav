@@ -566,6 +566,9 @@ class MirrorService : Service() {
         stopGpsFeed()
         handler.removeCallbacks(paintLoop)
         frameSource = null
+        // The workers leave their loops and each closes its own connection, so a stopped mirror
+        // leaves no tile socket open in the phone.
+        mapSource?.stopFetching()
         mapSource = null
         ble?.disconnect()
         ble = null

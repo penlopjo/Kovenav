@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MapProject
 import java.io.ByteArrayOutputStream
@@ -51,6 +52,13 @@ import kotlin.math.floor
  * stays in the hotspot WiFi. `Network#openConnection` hands a raw socket without TLS, so the TLS
  * handshake runs here on the bound, connected socket.
  *
+ * **The fetcher is `PARALLEL` connections, not one.** One connection serialized the round trips: a
+ *  screen buys 6–10 tiles, `última red 318 ms p50` medido contra la Kove, así que la pantalla nueva
+ *  tardaba 2–4 s, y eso es lo que el rider llama `las tiles tardan mucho`. The queue is center-first,
+ *  `PARALLEL` workers pull it in parallel, and each worker owns **its own** socket: a half-read body
+ *  poisons one connection, not the whole tile stream. The parallelism does not change the order — the
+ *  centre tiles go first, and the edges follow, because the queue is the sorted list.
+ *
  * The cache lives in the phone's own files dir, so a ride that repeats a road asks nothing, and the
  * panel paints the map from disk.
  */
@@ -77,6 +85,9 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  screen is empty" with the tile that arrived, the one the server refused, or the fetcher not
      *  running at all. `última red 0 ms` with no tile name is the fetcher not running. */
     @Volatile private var lastTile = "ninguna"
+    /** The tile count the dispatcher queued for the last screen: the paint log says `teselas de la
+     *  pantalla N`, and `pantalla 0` means the screen had every tile in memory (nothing to fetch). */
+    @Volatile private var lastCount = 0
     @Volatile private var memBytes = 0L
     private var gridLogged = ""
 
@@ -84,6 +95,15 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  fetcher takes the newest, so one pan asks the tiles that enter the screen once. */
     @Volatile private var pending: DoubleArray? = null
     private var fetcher: Thread? = null
+    /** The mirror stopped: the dispatcher and the workers leave their loops, and each worker closes
+     *  **its own** connection. A stopped mirror that leaves sockets open keeps the WiFi radio busy for
+     *  nothing, and the tile count keeps growing in the log with no rider. */
+    @Volatile private var stop = false
+
+    /** The tile queue: **center-first**, pulled by `PARALLEL` workers. A `LinkedBlockingQueue` keeps the
+     *  order the dispatcher inserted, so the three workers answer tiles 0, 1, 2 (the centre) at once. */
+    private val queue = java.util.concurrent.LinkedBlockingQueue<String>()
+    private val workers = ArrayList<Thread>()
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     @Volatile private var dataNet: Network? = null
@@ -193,9 +213,12 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return out
     }
 
+    /** The dispatcher: it turns a camera into the queue of tiles the screen needs, in the order the
+     *  centre fills first. It does **no** network and **no** decode: the workers answer. */
     private fun fetchLoop() {
         ensureNet()
-        while (true) {
+        ensureWorkers()
+        while (!stop) {
             val p = pending ?: run { Thread.sleep(150); continue }
             pending = null
             val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt(); val bearing = p[4].toFloat()
@@ -203,44 +226,86 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             lastZoom = z
             val t = MapLayers.tileLyrs(type)
             lastLayer = t
-            for (k in tilesNeeded(lat, lng, z, t, bearing)) {
+            val need = tilesNeeded(lat, lng, z, t, bearing)
+            lastCount = need.size   // las teselas que la pantalla pide: el log de la pintura
+            for (k in need) {
                 if (synchronized(lock) { mem.containsKey(k) }) continue
-                val f = File(cacheDir, "$k.img")
-                var b: Bitmap? = if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-                var bytes = if (b != null) f.length().toInt() else 0
-                var from = "disco"
-                if (b == null) {
-                    from = "red"
-                    val parts = k.split("_")
-                    val t0 = SystemClock.elapsedRealtime()
-                    // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
-                    // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
-                    // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
-                    // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
-                    val raw = fetchTile(parts[1].toInt(), parts[2].toInt(), z, parts[3])
-                    netMs = SystemClock.elapsedRealtime() - t0
-                    if (raw == null) continue    // `fetchTile` logged the reason once
-                    bytes = raw.size
-                    runCatching {
-                        java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
-                    }
-                    b = BitmapFactory.decodeByteArray(raw, 0, raw.size)
-                }
-                if (b != null) {
-                    lastTile = "$k · $from $bytes B"
-                    synchronized(lock) {
-                        mem[k] = b
-                        memBytes += b.byteCount
-                        // LRU: the oldest entry of an access-order map is the tile the screen stopped
-                        // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
-                        for (old in mem.keys.toList()) {
-                            if (memBytes <= MAX_MEM_BYTES) break
-                            memBytes -= mem.remove(old)?.byteCount ?: 0
-                        }
-                    }
-                }
+                queue.put(k)
             }
         }
+    }
+
+    /** One worker: it owns one connection, pulls the next tile of the queue, and answers it. **Disk
+     *  first** (a ride that repeats a road asks nothing), then its own connection.
+     *
+     *  **`A` entra sólo con la pantalla del teléfono apagada**: worker 0 alone answers when the phone is
+     *  awake (the normal mirror, the same single connection the phone map has always shared), and workers
+     *  1..N join when the phone sleeps — asleep, the centre tiles of a new screen are answered at once
+     *  over the phone data, which is the ride case that was slow (`última red 318 ms p50` serialized
+     *  6–10 tiles into 2–4 s of blank map). Awake, the extra workers stay parked: the phone map is on
+     *  the phone, the rider sees the map arrive on the phone screen, and the queue order is unchanged
+     *  (the queue is **center-first**, the workers take the head, and a tile already in memory is
+     *  dropped without asking the server).
+     */
+    private fun workerLoop(id: Int) {
+        val conn = Conn()
+        while (!stop) {
+            val asleep = !KoveState.phoneAwake.value
+            if (id > 0 && !asleep) { Thread.sleep(120); continue }   // espejo normal: una conexión
+            val k = queue.poll() ?: run { Thread.sleep(60); continue }
+            if (synchronized(lock) { mem.containsKey(k) }) continue   // otro worker la trajo ya
+            val parts = k.split("_")
+            val z = parts[0].toInt()
+            val f = File(cacheDir, "$k.img")
+            val disk = if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
+            if (disk != null) { putCached(k, disk, "disco", f.length().toInt()); continue }
+            val t0 = SystemClock.elapsedRealtime()
+            // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
+            // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
+            // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
+            // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
+            val raw = conn.fetch(parts[1].toInt(), parts[2].toInt(), z, parts[3])
+            netMs = SystemClock.elapsedRealtime() - t0
+            if (raw == null) continue    // `Conn.fetch` logged the reason once, and closed its socket
+            runCatching {
+                java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
+            }
+                    val b = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: continue
+            putCached(k, b, "red", raw.size)
+        }
+        conn.drop()   // the mirror stopped: the worker's socket is closed, not left in the phone
+    }
+
+    /** The tile that landed, in memory and counted in the cap. `from` is `red` or `disco`: the field log
+     *  answers "the screen is empty" with the tile that arrived, the one the server refused, or the
+     *  worker not running at all. */
+    private fun putCached(k: String, b: Bitmap, from: String, bytes: Int) {
+        lastTile = "$k · $from $bytes B"
+        synchronized(lock) {
+            mem[k] = b
+            memBytes += b.byteCount
+            // LRU: the oldest entry of an access-order map is the tile the screen stopped
+            // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
+            for (old in mem.keys.toList()) {
+                if (memBytes <= MAX_MEM_BYTES) break
+                memBytes -= mem.remove(old)?.byteCount ?: 0
+            }
+        }
+    }
+
+    /** `PARALLEL` workers, started once by the dispatcher. Daemon: they die with the process, and their
+     *  sockets die with them. **A** answers asleep; awake, worker 1..N are parked (the normal mirror, one
+     *  connection). The line is written once, so the field can read the parallelism. */
+    private fun ensureWorkers() {
+        if (workers.isNotEmpty()) return
+        for (i in 0 until PARALLEL) {
+            workers.add(Thread { workerLoop(i) }.apply { isDaemon = true; name = "tft-tile-$i"; start() })
+        }
+        KoveLog.add(
+            "mapa",
+            "los workers de teselas: $PARALLEL conexiones, centro primero — A entra con la pantalla " +
+                "apagada, despierto responde una sola conexión (espejo normal)",
+        )
     }
 
     /** Ask the phone's data network once. The callback answers async, so the first request of a ride may
@@ -258,11 +323,12 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         }
     }
 
-    /** One TLS connection, kept open for the whole tile stream. A handshake per tile measured as the
-     *  cost of filling a screen: 15 tiles, each with a connect and a handshake, fill the screen in
-     *  seconds, and the rider sees the map arrive piece by piece. With `Connection: keep-alive` (the
-     *  HTTP/1.1 default) and a `Content-Length` read, the same socket answers every tile. */
-    private var tileSock: javax.net.ssl.SSLSocket? = null
+    /** One connection **per worker**, kept open for the whole tile stream. A handshake per tile measured
+     *  as the cost of filling a screen: 15 tiles, each with a connect and a handshake, fill the screen in
+     *  seconds. With `Connection: keep-alive` (the HTTP/1.1 default) and a `Content-Length` read, the same
+     *  socket answers every tile that worker asks. **`PARALLEL` sockets fill the screen in parallel**: the
+     *  field measured `última red 318 ms p50` and 6–10 tiles per screen, so one connection serialized 2–4 s
+     *  for a new screen, and that is the `las tiles tardan mucho` the rider reads. */
     private val tileHost = "mt1.google.com"
 
     /** The tile server answers **403 without a `User-Agent`** (measured: the same tile at `z16/31904/24400`
@@ -270,83 +336,92 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  sends no UA, so the UA is part of the request line block. */
     private val ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
 
-    private fun ensureSock(): javax.net.ssl.SSLSocket? {
-        tileSock?.let { return it }
-        val s = Socket()
-        val n = dataNet
-        if (n != null) {
-            runCatching { n.bindSocket(s) }.onFailure { e ->
-                KoveLog.add("mapa", "el socket de la tesela no quedó atado a los datos: ${e.javaClass.simpleName} ${e.message}")
-                return null
-            }
-        }
-        return runCatching {
-            s.connect(InetSocketAddress(tileHost, 443), 8000)
-            val ssl = (SSLContext.getDefault().socketFactory as SSLSocketFactory)
-                .createSocket(s, tileHost, 443, true) as javax.net.ssl.SSLSocket
-            ssl.startHandshake()
-            tileSock = ssl
-            ssl
-        }.onFailure { e ->
-            lastFail = e.message ?: "fallo de conexión"
-            tileSock = null
-        }.getOrNull()
-    }
+    /** A worker's own connection. A half-read body poisons **this** socket only, so the other workers
+     *  keep answering, and the screen keeps filling. */
+    private inner class Conn {
+        private var sock: javax.net.ssl.SSLSocket? = null
 
-    /** One tile, bound to the phone's data: the socket is bound **before** connecting, so `getaddrinfo`
-     *  uses that netId (the hotspot with no gateway answers `Unable to resolve host`), TLS runs with SNI
-     *  on the bound socket, and the HTTP request is written by hand (`Network#openConnection` gives the
-     *  raw socket, no TLS). The tile URL takes **no key**: the tile server is the one the Google Maps
-     *  apps use, and the bike screen only needs the road picture. */
-    private fun fetchTile(x: Int, y: Int, z: Int, t: String): ByteArray? {
-        return runCatching {
-            val ssl = ensureSock() ?: return null
-            val out = ssl.getOutputStream()
-            out.write("GET /vt/lyrs=$t&x=$x&y=$y&z=$z&scale=$scale HTTP/1.1\r\nHost: $tileHost\r\nUser-Agent: $ua\r\n\r\n".toByteArray())
-            out.flush()
-            val input = ssl.getInputStream()
-            val head = StringBuilder()
-            var headDone = false
-            while (head.length < 2000) {
-                val c = input.read()
-                if (c == -1) break
-                head.append(c.toChar())
-                if (head.endsWith("\r\n\r\n")) {
-                    headDone = true
-                    break
+        /** The connection, bound to the phone's data **before** connecting, so `getaddrinfo` uses that
+         *  netId (the hotspot with no gateway answers `Unable to resolve host`), TLS runs with SNI on the
+         *  bound socket, and the TCP link of the TFT stays in the hotspot WiFi. */
+        fun ensure(): javax.net.ssl.SSLSocket? {
+            sock?.let { return it }
+            val s = Socket()
+            val n = dataNet
+            if (n != null) {
+                runCatching { n.bindSocket(s) }.onFailure { e ->
+                    KoveLog.add("mapa", "el socket de la tesela no quedó atado a los datos: ${e.javaClass.simpleName} ${e.message}")
+                    return null
                 }
             }
-            if (!headDone) {
-                // The tile header block is over 1000 bytes (CSP, Report-To, Alt-Svc), and a cut header
-                // means the body is still in the socket: the connection must be closed, not reused.
-                runCatching { ssl.close() }
-                tileSock = null
-                lastFail = "la cabecera de la tesela pasó de 2000 bytes (conexión cerrada)"
-                return null
-            }
-            val headStr = head.toString()
-            val code = Regex("HTTP/1.[01] (\\d{3})").find(headStr)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val body = readBody(input, headStr)
-            if (code != 200 || body.isEmpty()) {
-                val why = String(body, Charsets.UTF_8).take(90).replace("\r", " ").replace("\n", " ")
-                lastFail = "tesela $z/$x/$y ($t) respondió $code: $why"
-                return null
-            }
-            body
-        }.onFailure { e ->
-            // A failed read leaves bytes in the socket: close it so the next tile starts clean,
-            // otherwise the next request reads the previous body as its status line.
-            runCatching { tileSock?.close() }
-            tileSock = null
-            lastFail = e.message ?: "fallo de red"
-            val dns = e.message?.contains("Unable to resolve host") == true
-            KoveLog.add(
-                "mapa",
-                if (dns) "las teselas no se pudieron pedir: el móvil no tiene internet en la red de la " +
-                    "moto, las teselas salen por los datos del teléfono"
-                else "las teselas no se pudieron pedir: ${e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")}",
-            )
-        }.getOrNull()
+            return runCatching {
+                s.connect(InetSocketAddress(tileHost, 443), 8000)
+                val ssl = (SSLContext.getDefault().socketFactory as SSLSocketFactory)
+                    .createSocket(s, tileHost, 443, true) as javax.net.ssl.SSLSocket
+                ssl.startHandshake()
+                sock = ssl
+                ssl
+            }.onFailure { e ->
+                lastFail = e.message ?: "fallo de conexión"
+                sock = null
+            }.getOrNull()
+        }
+
+        /** A failed read leaves bytes in **this** socket: close it so the next tile this worker asks starts
+         *  clean, otherwise it reads the previous body as its status line. */
+        fun drop() {
+            runCatching { sock?.close() }
+            sock = null
+        }
+
+        /** One tile on this connection. The tile URL takes **no key**: the tile server is the one the Google
+         *  Maps apps use, and the bike screen only needs the road picture. */
+        fun fetch(x: Int, y: Int, z: Int, t: String): ByteArray? {
+            return runCatching {
+                val ssl = ensure() ?: return null
+                val out = ssl.getOutputStream()
+                out.write("GET /vt/lyrs=$t&x=$x&y=$y&z=$z&scale=$scale HTTP/1.1\r\nHost: $tileHost\r\nUser-Agent: $ua\r\n\r\n".toByteArray())
+                out.flush()
+                val input = ssl.getInputStream()
+                val head = StringBuilder()
+                var headDone = false
+                while (head.length < 2000) {
+                    val c = input.read()
+                    if (c == -1) break
+                    head.append(c.toChar())
+                    if (head.endsWith("\r\n\r\n")) {
+                        headDone = true
+                        break
+                    }
+                }
+                if (!headDone) {
+                    // The tile header block is over 1000 bytes (CSP, Report-To, Alt-Svc), and a cut header
+                    // means the body is still in **this** socket: the connection is closed, not reused.
+                    drop()
+                    lastFail = "la cabecera de la tesela pasó de 2000 bytes (conexión cerrada)"
+                    return null
+                }
+                val headStr = head.toString()
+                val code = Regex("HTTP/1.[01] (\\d{3})").find(headStr)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                val body = readBody(input, headStr)
+                if (code != 200 || body.isEmpty()) {
+                    val why = String(body, Charsets.UTF_8).take(90).replace("\r", " ").replace("\n", " ")
+                    lastFail = "tesela $z/$x/$y ($t) respondió $code: $why"
+                    return null
+                }
+                body
+            }.onFailure { e ->
+                drop()
+                lastFail = e.message ?: "fallo de red"
+                val dns = e.message?.contains("Unable to resolve host") == true
+                KoveLog.add(
+                    "mapa",
+                    if (dns) "las teselas no se pudieron pedir: el móvil no tiene internet en la red de la " +
+                        "moto, las teselas salen por los datos del teléfono"
+                    else "las teselas no se pudieron pedir: ${e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")}",
+                )
+            }.getOrNull()
+        }
     }
 
     /** The body of one answer, leaving the socket clean for the **next** request on the same connection.
@@ -406,14 +481,27 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  hypothesis the log has to guess. */
     fun statusLine(): String =
         "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
-            "z $lastZoom · capa $lastLayer · última red ${netMs} ms · última tesela $lastTile · " +
+            "conexiones ${workers.size} de $PARALLEL · cola ${queue.size} · pantalla $lastCount · z $lastZoom · capa $lastLayer · " +
+            "última red ${netMs} ms · última tesela $lastTile · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
+
+    /** Stops the tile engine: the dispatcher and the workers leave their loops, the queue is emptied,
+     *  and the workers close their connections. Called by the mirror service when the ride ends. */
+    fun stopFetching() {
+        stop = true
+        queue.clear()
+    }
 
     private companion object {
         /** The memory cap of the tile cache, in bytes. A satellite tile decodes to ~1 MB, a roads tile
          *  to ~350 KB, so the cap has to count bytes: 96 tiles of satellite would be 96 MB of the
          *  phone's RAM for a screen that shows 10. */
         const val MAX_MEM_BYTES = 24L * 1024 * 1024
+        /** The tile connections in parallel. Medido: una sola conexión serializa 6–10 teselas de
+         *  pantalla a 318 ms p50, así que la pantalla nueva tarda 2–4 s. Tres conexiones al mismo
+         *  servidor (el que usan las apps de Maps, y los navegadores abren 6) llenan la pantalla en
+         *  una tanda, centro primero. */
+        const val PARALLEL = 3
     }
 }

@@ -356,3 +356,63 @@ El banco se midió con los datos del teléfono, posición real (Zamora/Valladoli
 **Prueba en la moto obligada (el banco no la sustituye)**: hotspot `CQKY_…` con la moto encendida y el
 teléfono conectado, el `17818` de control y el `15456` de vídeo abiertas, `vídeo=true` y
 `la cámara la manda la TFT` en el log, que es lo que el manillar debe mandar.
+
+## Teselas: la pantalla que tarda en llenarse (plan en fases)
+
+2026-11-19 · [medido en campo] `última red 318 ms p50` · 482 ms p90 · 2133 ms máximo ·
+6–10 teselas por pantalla · 1 conexión. El campo lo describió el rider:
+`las tiles tardan mucho en cargarse en la tft cuando ya están en el mapa de teléfono`
+(`tmp/field/2026-11-18-kove-check/logs/kovenav.log`).
+
+Por qué tardan: `TftMapSource` tiene **una sola conexión** para todas las teselas, y la cache del
+`GoogleMap` de `MapPreviewActivity` es **privada del SDK** (no tiene claves `z/x/y` en disco), así que
+la tesela vista en el teléfono **no** está en la cache de la TFT. Dos caches = dos motores. La
+condición que no se mueve: **el mapa debe verse en la TFT con la pantalla del teléfono apagada**, y
+eso sólo lo da la app pintando sus propias teselas.
+
+- [ ] **P1 — `A`: teselas en paralelo, `A` entra sólo con la pantalla apagada** `[hardware]` —
+  `TftMapSource`.
+  - En código: `PARALLEL = 3` workers, cada uno con su `Conn` (socket atado a los datos **antes** del
+    `connect`, TLS SNI, `keep-alive`, `Content-Length`), cola `LinkedBlockingQueue` **centro primero**,
+    worker 0 responde siempre, workers 1–2 sólo cuando `KoveState.phoneAwake == false` (despierto
+    responde una sola conexión = espejo normal), disco primero, lectura fallida cierra **esa** conexión,
+    `stopFetching()` cierra las conexiones al parar el mirroring, `cola`/`pantalla`/`conexiones` en el
+    log.
+  - Meta: `tesela del centro < 300 ms`, `pantalla nueva entera < 1,5 s`, `paneo rellena 4 teselas <
+    300 ms`, `teselas pintadas p50 ≥ 6`, `frame ms p90 < 13`, `KB/s entregados p50 ≥ 60`.
+  - **Prueba física obligatoria** (moto encendida, `Iniciar mirroring` con SSID + MAC, móvil apagado):
+    `tools/bench.ps1 -Slug kove-tile-A -Clear -Grow -Seconds 30`, `tools/capture.ps1 -Slug kove-tile-A
+    -All`, `tools/fps.ps1 -Log ...`. Leer `conexiones 3 de 3 · cola N · pantalla N` y `última red`.
+    Tres conexiones al mismo servidor es lo que hacen los navegadores (6), pero hay que comprobarlo en
+    la Kove.
+- [ ] **P2 — pretraer la cola de la marcha** `[hardware]` — `TftMapSource`. Pretraer el anillo de 8
+  vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
+  teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
+  y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.
+- [ ] **P3 — puente de la snapshot del SDK, sólo despierto** `[hardware]` — `MapPreviewActivity` +
+  `TftFrameSource`. `getMapSnapshotAsync` da el `Bitmap` del mapa del SDK (sus teselas y su ruta) y se
+  usa como capa base cuando el teléfono está despierto. No es cache compartida: es una imagen, tarda
+  100–300 ms, y la TFT sigue necesitando sus teselas con la pantalla apagada. **Opcional y último**:
+  sólo si el campo muestra un caso real.
+- [ ] **P4 — cache compartida con proveedor de teselas con licencia** `[hardware]` — `TftMapSource` y
+  la pantalla del teléfono. La cache compartida sólo existe si los dos pedimos la misma tesela a un
+  servidor con licencia (`z/x/y` en `mapcache/tiles`, una descarga, dos pantallas — KoveMirror lo hace
+  con osmdroid + `MapStateHolder`). La clave de Maps **no** cubre `mt1.google.com/vt` (no hay producto
+  en Console para scrape de teselas) y usar la clave ahí es riesgo para la clave del proyecto.
+  Proveedor: OSM (libre, con uso razonable + atribución), MapTiler, Mapbox, HERE, ESRI (satélite).
+  Decisión de producto y licencia, documentada en `AGENTS.md`.
+- [ ] **P5 — rutas de OSM pintadas con el sistema actual** `[hardware]` — `RouteStore` +
+  `KoveState.routeEnvelope` + `TftRoutePaint` + `MapRouteOverlay`. Un router OSM (OSRM/Valhalla, con
+  bicis) responde `GeoJSON`/`polyline`/`GPX` de caminos que Google no gestiona; decodificar a
+  `List<LatLng>` y pintar la línea azul, el `sleeve`, el `trail`, el `▲` y el encuadre
+  (`MapCentre.frameOf` + `KoveState.routesFrame`) ya existe, y `GpxKml` (GPX/KML) también. La pintada
+  no necesita licencia nueva. **La guía no la da el SDK**: `Navigator` exige renderizar en `GoogleMap`.
+- [ ] **P6 — guía OSM con pasos propios** `[hardware]` — `StepsDataService` + `TtsQueue` +
+  `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` / Valhalla) → maniobra, distancia, tiempo
+  en tarjetas del panel y TTS, cámara `heading-up`, recálculo con `RouteStore`. Navegación propia sin
+  SDK, con la ruta pintada por la app y visible con la pantalla apagada.
+- [ ] **P7 — un solo motor de mapa (la misma pantalla en los dos sitios)** `[hardware]` — decisión.
+  Motor único: teléfono y TFT pintan la misma fuente con la misma cámara (`CameraMirror`), cache una,
+  ruta encima. Con proveedor con licencia es legal. Con Google: mover el teléfono a osmdroid + tiles
+  deja el SDK de Navegación fuera de la pantalla (licencia/riesgo de clave); hay que decidir si el SDK
+  se queda sólo para guiar.
