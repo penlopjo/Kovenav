@@ -213,6 +213,26 @@ no un frame. Un benchmark se lee con la línea de campo al lado (el log dice
 `publicación→red sin publicación`, `sin fallos`, `salida por datos del teléfono`), y el
 `p90` es el número que el rider siente, no el promedio.
 
+### La puerta de la pantalla TFT
+
+La pantalla de la Kove no entra porque el app pinte. Entra cuando la cadena de la moto está completa:
+
+1. el teléfono está en el hotspot de la moto, con la moto encendida;
+2. `Iniciar mirroring` desde la app, con el **BLE MAC `CQKY_…`** y el **SSID del hotspot** de la moto;
+3. la TFT abre primero el puerto de control (`17818`), la app manda la orden de mirroring;
+4. la TFT abre entonces el puerto de vídeo (`15456`), y el `bytes` del latido empieza a crecer.
+
+El log lo dice con nombres: `la TFT no abrió el puerto de control`, `frames descartados: la TFT no tiene
+abierto el puerto de vídeo`, `el móvil se ha ido del hotspot: está en MOVISTAR_7E60 (la moto es
+MOVISTAR_PLUS_7E60)`. El teléfono puede seguir con internet por datos o WiFi de casa; solo los puertos
+TFT van a la red de la moto.
+
+En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto, y el panel
+se pinta offscreen en el `PresentationEncoder`. `display=-1` y `sin ventana` son normales en la fuente
+headless; lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo. El `receiver` de banco
+(`tools/tft-bank.ps1`) arranca la fuente sin la moto, para volcar PNGs en el escritorio; ese camino no
+entra en la pantalla de la Kove y entrega 0 bytes.
+
 ## Capturas y sondas sin hardware
 
 ```
@@ -241,7 +261,9 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
    que salió verde, y `installDebug` lo pone en el teléfono.
 2. **Arranque de la medición**: `bench.ps1 -Slug kove-<prueba> -Clear -Grow -Seconds <minutos>`.
    Limpia el anillo, espera el paseo y vuelca al final. El teléfono va en el bolsillo; el script no
-   toca la bici, la TFT ni el BLE.
+   toca la bici, la TFT ni el BLE. Antes de rodar: el teléfono **en el hotspot de la moto** con la
+   moto encendida, y `Iniciar mirroring` **desde la app** (con MAC `CQKY_…` y SSID de la moto), no desde
+   `adb` ni desde el receiver de banco.
 3. **En la parada**, con el cable y la pantalla desbloqueada:
    `capture.ps1 -Slug kove-<prueba> -All` (log, captura, volcado de vista y los tres PNG de la TFT).
    Los PNG `600x1024` son lo que el app pintó; la imagen en la pantalla de la Kove la ve el ojo, y
@@ -272,7 +294,7 @@ pueden borrar sin perder la evidencia.
 | `tmp/sim/2026-11-16-directions-travel-modes` | qué modos responde la Directions API en España (no hay ruta de moto en la UE) |
 | `tmp/field/2026-11-17-phone-ui-dumps` | la columna de búsqueda del mapa del teléfono (el suelo de 150 dp de las palabras) |
 | `tmp/field/2026-11-18-tft-frames` + `tmp/bench/2026-11-18-tft-frames` | el frame de la TFT con caché de teselas y panel en capa cacheada |
-| `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app, `fps.txt` con **0 KB/s entregados** y 103800 frames descartados |
+| `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app, `fps.txt` con **0 KB/s entregados** y 103800 frames descartados; diagnóstico de la puerta TFT: teléfono en `MOVISTAR_7E60` (casa), no en `MOVISTAR_PLUS_7E60` (moto), `vídeo=false`, `control=false`, `display=-1`, `sin ventana`, sesión lanzada desde el receiver de banco |
 | `tmp/field/2026-11-18-kove-tiles` | teselas `11_*_roadmap.png` sacadas de `mapcache` con `-RemoteDir` |
 | `tmp/bench/2026-11-18-kove-bench` | la cadena de `bench.ps1` medida en el teléfono: `frame p50 12.3 \| p90 15` |
 

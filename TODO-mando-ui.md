@@ -54,6 +54,20 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pendientes y bugs que el código ya puede cerrar
 
+2026-11-19 · [hardware] Ver la pantalla TFT en el teléfono, sin moto
+
+La app no entra en un modo de pantalla TFT en el teléfono. No hay `TftActivity` en el manifiesto, el panel
+se pinta offscreen, y el log de la sesión lo firma: `15600 frames descartados: la TFT no tiene abierto el
+puerto de vídeo`, `video=false`, `bytes=0`, `display=-1`, `sin ventana`, `el móvil se ha ido del hotspot:
+está en MOVISTAR_7E60 (la moto es MOVISTAR_PLUS_7E60)`. El banco de escritorio es una fuente, no una pantalla.
+
+La puerta física es `Iniciar mirroring` desde la app, con el **BLE MAC `CQKY_…`** y el **SSID de la moto**,
+en el hotspot de la moto. La puerta de banco es elegir una de tres: mostrar el surface del encoder en un
+`SurfaceView`/`TextureView` del teléfono, montar el `VirtualDisplay` en el display del teléfono, o pintar el
+`TftPanel` sobre un canvas del teléfono. La primera conserva la fuente única de `TftFrameSource`; la segunda
+cambia la arquitectura; la tercera duplica la pintura. La prueba sin moto se cierra con el PNG
+`tft_paint_debug.png` (616 volcados en la sesión), no con la pantalla del teléfono.
+
 2026-08-13 · [hardware] P0 TFT: la TFT mostraba solo el mapa, sin tejas, sin caja de búsqueda, sin paneles
 `TftPanelOverlay.renderAll` ponía la ventana entera `GONE` con `UI en TFT` apagado. La regla queda escrita: `UI en TFT` apaga las tarjetas del móvil que se espejan (píldora, chips rápidos, resultados, tarjeta de ruta, tarjeta de radar, barra de guía), **no** la columna de tejas `N ◎ + − 🗺 📍 🛣 ■` ni los paneles del slot de arriba. `🗺` es la puerta del propio chip `UI en TFT`, así que con la columna apagada el interruptor no tiene vuelta y el manillar se queda sin ninguna puerta. La columna se pinta siempre (`renderTiles` fuerza `tilesBox` visible), `renderAll` mantiene la ventana `VISIBLE`, y `PanelRing.visibleInOverlay` mira los **ancestros**: una fila de una tarjeta `GONE` no está en la TFT, así que sus tejas no entran en el anillo (`●` no puede pulsar lo que el rider no ve). `RemoteUiFocus.activeOwner` deja de pedir `UI en TFT` para que la TFT mande, y `TftRemoteUi.renderRemoteUi` pinta la ventana.
 
