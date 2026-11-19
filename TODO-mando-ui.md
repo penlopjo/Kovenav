@@ -394,7 +394,16 @@ eso sólo lo da la app pintando sus propias teselas.
   usa como capa base cuando el teléfono está despierto. No es cache compartida: es una imagen, tarda
   100–300 ms, y la TFT sigue necesitando sus teselas con la pantalla apagada. **Opcional y último**:
   sólo si el campo muestra un caso real.
-- [ ] **P4 — cache compartida con proveedor de teselas con licencia** `[hardware]` — `TftMapSource` y
+- [!] **P4 — decideada: las teselas de Google se quedan** — el rider quiere el mapa de Google en
+  las dos pantallas, así que `TftMapSource` sigue pidiendo a `mt1.google.com`. Consecuencia escrita:
+  **no hay cache compartida** (dos almacenes, dos motores), y la velocidad viene de `A` + `P2`, no de
+  un servidor único. El riesgo de licencia de `mt1.google.com/vt` (la clave no lo cubre) se acepta con
+  las mitigaciones que ya viven en la app: teselas `scale=2`, cache en disco, `MAX_MEM_BYTES`, la gate
+  de pantalla apagada, y cero redistribución. Un proveedor con licencia (OSM/MapTiler/Mapbox/HERE/
+  ESRI) **reabre** esta tarea: sería la puerta legal de la cache compartida y de la capa de caminos
+  OSM. **P7 queda abierto** con esta decisión: el motor único no se hace mientras el mapa de Google
+  manda en la pantalla del teléfono (el SDK exige `GoogleMap` en pantalla).
+- [ ] ~~**P4 — cache compartida con proveedor de teselas con licencia**~~ `[hardware]` — `TftMapSource` y
   la pantalla del teléfono. La cache compartida sólo existe si los dos pedimos la misma tesela a un
   servidor con licencia (`z/x/y` en `mapcache/tiles`, una descarga, dos pantallas — KoveMirror lo hace
   con osmdroid + `MapStateHolder`). La clave de Maps **no** cubre `mt1.google.com/vt` (no hay producto

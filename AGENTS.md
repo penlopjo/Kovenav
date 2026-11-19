@@ -259,6 +259,17 @@ Package: `es.penlopjo.kovenav`
   requirement is *the map visible on the TFT with the phone screen off*, so the frame is composed by
   `TftFrameSource` from `TftMapSource`'s tile cache. `screencap`/`PixelCopy`/`VirtualDisplay` mirror
   paths are not the map source (they go black asleep, and they carry the cards/HUD).
+- **The tile provider is decided: Google tiles stay.** The rider wants the Google map (the phone
+  shows Google, the Kove must show the same look), so `TftMapSource` keeps asking
+  `mt1.google.com` tiles. The consequence is written: **there is no shared cache** — the phone SDK
+  cache and the TFT cache are two stores, and a tile seen on the phone is not in the TFT cache. The
+  speed path is `A` (parallel, screen-off gate) + `P2` (the prefetch ring), not one server.
+- **The license risk of the tile server is known and accepted**: the Maps key does not cover
+  `mt1.google.com/vt` (Console has no tile-scraping product), so the tile path is outside the
+  licensed surface. The mitigation the app keeps: scale-2 tiles, disk cache, `MAX_MEM_BYTES`, the
+  screen-off gate, and no redistribution. A licensed provider (OSM/MapTiler/Mapbox/HERE/ESRI) is
+  the door that would make one cache legal; it stays open as a product decision (`TODO-mando-ui.md`
+  P4/P7), **not** as the current path.
 - **Two caches exist because two engines exist**: the phone map is the Navigation SDK `GoogleMap`
   (`MapPreviewActivity`, private SDK cache with no `z/x/y` files), the TFT paints from
   `mapcache/tiles` (`TftMapSource`). A tile seen on the phone is **not** in the TFT cache. Sharing the
