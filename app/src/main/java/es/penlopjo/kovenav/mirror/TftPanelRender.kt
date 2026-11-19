@@ -149,9 +149,20 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             // the place **in the route** at its km, `🏁` makes it the destination. The two
             // presses live on the panel too: with the phone asleep, `●` runs them through
             // [TftUiOps], which writes the same route the phone card writes.
+            // `＋` is the **stop square in red**, the same tile the phone row paints: red fill
+            // (`p.danger`), white sign (`p.onDanger`), 34 dp square, no hairline. The bike screen
+            // reads the square through the same design table, so `＋` cannot be cyan on one screen
+            // and red on the other.
             if (KoveRuntime.route.value.isNotEmpty()) {
                 val plus = ring.glyph(
-                    skin.tv("＋", KoveSp.CARD, p.accent, bold = true),
+                    skin.tv("＋", KoveSp.CARD, p.onDanger, bold = true).apply {
+                        gravity = Gravity.CENTER
+                        background = skin.rounded(KoveShape.ACTION, p.danger, KoveStroke.NONE, 0)
+                        val pad = skin.dp(KoveSpace.XS.toInt())
+                        setPadding(pad, pad, pad, pad)
+                        minWidth = skin.dp(KoveSize.ACTION.toInt())
+                        minHeight = skin.dp(KoveSize.ACTION.toInt())
+                    },
                     RemoteUiKeys.resAddStop(r.placeId),
                     "＋ ${r.primary}",
                     { ops.addStop(r) },

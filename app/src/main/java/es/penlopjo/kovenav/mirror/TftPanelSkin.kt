@@ -106,6 +106,8 @@ internal class PanelSkin(val context: Context) {
         val warn: Int,
         val onWarn: Int,
         val ok: Int,
+        val danger: Int,
+        val onDanger: Int,
         val ring: Int,
         val chipInk: Int,
     )
@@ -123,6 +125,8 @@ internal class PanelSkin(val context: Context) {
             warn = p.warn,
             onWarn = p.onWarn,
             ok = p.ok,
+            danger = p.danger,
+            onDanger = p.onDanger,
             ring = p.ring,
             chipInk = p.chipInk,
         )

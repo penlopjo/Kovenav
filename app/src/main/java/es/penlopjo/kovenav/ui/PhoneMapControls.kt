@@ -601,10 +601,12 @@ internal fun ResultRow(
             if (routeActive) {
                 // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
                 // destination. Both re-compute the guided route, so the SDK line, the voice and
-                // the Kove HUD follow the change. CartoDroid yellow on `🏁` is the attention
-                // colour (the `FLASH_COLOR` CRTDRD flashes a selected feature with), so the two
-                // presses are not read as one.
-                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.accent, actionTile, { onAddStop(p) })
+                // the Kove HUD follow the change. `＋` is the **stop square in red** (`pal.danger`
+                // with `pal.onDanger` white): the rider drops a stop with gloves at speed, and the
+                // square has to read as a stop, not as the cyan of an action. `🏁` keeps CartoDroid
+                // yellow on the card square: the destination is the attention of the ride
+                // (`FLASH_COLOR`), and the two presses are not read as one.
+                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.onDanger, actionTile, { onAddStop(p) }, fill = pal.danger)
                 RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, pal.warn, actionTile, { onSetDestination(p) })
             }
         }
@@ -620,6 +622,11 @@ internal fun ResultRow(
  *  `resFlag`; the `resCard` of the walk lives on the title link, not on a tile). The empty
  *  tile look matches the map buttons: light fill, thin border. The radius and the glyph follow
  *  the size, so a 20 dp tile still reads as a square with a sign inside it.
+ *
+ *  `fill` paints a **filled** square (the `＋` of a route stop is `pal.danger`, the red of a stop, with
+ *  `pal.onDanger` white on it), and the hairline goes with a fill: a red square with a hairline is a
+ *  sign, not a square. A tile that has no fill stays the card square the map buttons use, so the
+ *  `🏁` destination keeps the yellow glyph on the card it has.
  */
 @Composable
 internal fun RowActionChip(
@@ -630,13 +637,20 @@ internal fun RowActionChip(
     color: Color,
     size: Dp,
     onClick: () -> Unit,
+    fill: Color = Color.Unspecified,
 ) {
     val pal = kovePalNow()
+    val painted = fill != Color.Unspecified
     Box(
         modifier = Modifier
             .remoteUiTarget(id, "$glyph $label", onClick)
             .size(size)
-            .koveSurface(radius = KoveShape.ACTION, elev = KoveElev.TILE)
+            .koveSurface(
+                radius = KoveShape.ACTION,
+                elev = KoveElev.TILE,
+                stroke = if (painted) KoveStroke.NONE else KoveStroke.HAIR,
+                fill = fill,
+            )
             .remoteUiRing(id, KoveShape.ACTION.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
