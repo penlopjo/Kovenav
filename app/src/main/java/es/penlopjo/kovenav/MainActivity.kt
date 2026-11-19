@@ -278,6 +278,10 @@ class MainActivity : ComponentActivity() {
                             "application/vnd.google-earth.kml+xml",
                             "text/xml",
                             "text/plain",
+                            // Un router OSM (OSRM, Valhalla, GraphHopper) responde GeoJSON o
+                            // polyline: el rider guarda la respuesta y la importa por esta puerta.
+                            "application/geo+json",
+                            "application/json",
                         ),
                     )
                 },

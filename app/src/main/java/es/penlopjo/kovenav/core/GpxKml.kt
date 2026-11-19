@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.core
 
 import android.content.Context
 import android.net.Uri
+import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.ui.Prediction
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -23,8 +24,24 @@ object GpxKml {
     /** One imported point, in the order it appears in the file. */
     data class Point(val lat: Double, val lon: Double, val name: String)
 
-    /** Parses the file text. The format is picked by the tag that shows up first. */
+    /** Parses the file text. The format is picked by the tag that shows up first.
+     *
+     *  **A JSON object/array, or a string that is not XML, is an OSM router reply** (GeoJSON
+     *  `LineString`, encoded polyline): the road goes to [OsmRoute], and its points become
+     *  waypoints like any file, so the phone overlay and the TFT paint it with the same code the
+     *  GPX import uses. XML (GPX/KML) is read here: the XML reader needs Android, so the JVM test
+     *  never walks this branch ([OsmRouteTest] proves the two decoders). */
     fun parse(text: String, fileName: String): List<Point> {
+        val t = text.trim()
+        if (t.isNotEmpty() && !t.startsWith("<")) {
+            val pts = OsmRoute.decode(text, fileName).map { Point(it.latitude, it.longitude, "") }
+            if (pts.isEmpty()) {
+                KoveLog.add("route", "$fileName no tenía puntos (polyline/GeoJSON)")
+            } else {
+                KoveLog.add("route", "$fileName: ${pts.size} punto(s) de la ruta del router")
+            }
+            return pts
+        }
         return try {
             val parser = XmlPullParserFactory.newInstance().newPullParser()
             parser.setInput(StringReader(text))
@@ -103,6 +120,9 @@ object GpxKml {
             val placeId = "import:$name:$i"
             RouteStore.rememberCoord(placeId, p.lat, p.lon)
         }
+        // The imported line is the road, so it is published as the envelope: the phone overlay,
+        // the TFT paint and the framing (`MapCentre.frameOf`, 5 % margin) read the same points.
+        OsmRoute.publish(pts.map { LatLng(it.lat, it.lon) }, "ruta importada de $name")
         val added = pts.mapIndexed { i, p ->
             Prediction(
                 placeId = "import:$name:$i",

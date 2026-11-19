@@ -275,3 +275,28 @@ Package: `es.penlopjo.kovenav`
   pan refill < 300 ms, painted tiles p50 ≥ 6, `frame ms` p90 < 13, delivered KB/s p50 ≥ 60.
   **Physical test required**: the numbers close on the Kove with the bike powered and
   `Iniciar mirroring`, not on the bench.
+
+## Rutas de OSM: la fila de puntos entra en el pintor actual (`core/OsmRoute.kt`)
+
+- **`OsmRoute` is the router-side input door**: `decode(text, name)` picks the format by the text
+  (`"type"` + `"coordinates"` is GeoJSON, parsed with `JsonParser`; a leading `<` goes to `GpxKml`,
+  the KML/GPX owner; anything else is an encoded polyline). `polyline(s, precision)` scales by
+  10^digits, with `polyline6` in the name as the hint. `publish(pts, tag)` writes
+  `KoveState.routeEnvelope` and raises `KoveState.routesFrame` (the framing Flow), so the phone
+  (`MapRouteOverlay` + `MapPreviewActivity`) and the bike (`TftRoutePaint` + `renderRoutes`) paint it
+  as any SDK route, with **no new license**: `routeEnvelope` holds raw `LatLng` points.
+- **The decoder is one function (`deltasOf`)**: `polyline` scales the deltas, and the unit test
+  prints the same deltas the app reads. **The SDK `LatLng` clamps the latitude to ±90**, so the field
+  symptom of a wrong precision is a route parked at the pole (a 6 km road read as 60 km). The test
+  asserts the scale on the deltas, not on the clamped `LatLng`.
+- **GeoJSON is `[lon, lat]`** (the standard), GPX/KML is `lat`/`lon` attributes: each format's order
+  is read by its own decoder, and altitude is ignored (`[lon,lat,alt]` is legal). `points(pts)`
+  yields `lat to lng`, the type `MapCentre.frameOf` and `MapRouteOverlay` consume.
+- **`GpxKml.importFrom` routes non-XML text to `OsmRoute`**, so *Importar ruta* accepts `.geojson` /
+  `.polyline` / `.txt` next to `.gpx` / `.kml`; imported roads keep living in `RouteStore`
+  (`rememberCoord`) and under *Limpiar rutas*.
+- **The guide of an OSM road needs its own steps (next phase)**: the SDK `Navigator` cannot guide a
+  road Google did not compute, so that guide runs on the router's turn-by-turn (OSRM/Valhalla
+  `maneuver`/`distance`/`instruction`) through `StepsDataService`/`TtsQueue`, with `CameraMirror`
+  heading-up. **Physical test required**. And the Google tile layer does not draw the cycleway the
+  road runs on — the visible layer for those roads is the licensed-layer decision documented above.

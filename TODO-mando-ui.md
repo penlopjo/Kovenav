@@ -401,12 +401,23 @@ eso sólo lo da la app pintando sus propias teselas.
   en Console para scrape de teselas) y usar la clave ahí es riesgo para la clave del proyecto.
   Proveedor: OSM (libre, con uso razonable + atribución), MapTiler, Mapbox, HERE, ESRI (satélite).
   Decisión de producto y licencia, documentada en `AGENTS.md`.
-- [ ] **P5 — rutas de OSM pintadas con el sistema actual** `[hardware]` — `RouteStore` +
+- [ ] **P5 — rutas de OSM pintadas con el sistema actual** — **la parte de pintado está en código** (`core/OsmRoute.kt`, 11 pruebas JVM); `[hardware]` pendiente
   `KoveState.routeEnvelope` + `TftRoutePaint` + `MapRouteOverlay`. Un router OSM (OSRM/Valhalla, con
   bicis) responde `GeoJSON`/`polyline`/`GPX` de caminos que Google no gestiona; decodificar a
   `List<LatLng>` y pintar la línea azul, el `sleeve`, el `trail`, el `▲` y el encuadre
   (`MapCentre.frameOf` + `KoveState.routesFrame`) ya existe, y `GpxKml` (GPX/KML) también. La pintada
   no necesita licencia nueva. **La guía no la da el SDK**: `Navigator` exige renderizar en `GoogleMap`.
+  - **Hecho**: `OsmRoute.decode(text, name)` elige el formato por el texto (`type`+`coordinates` →
+  GeoJSON con `[lon,lat]`; `<` → `GpxKml` (KML/GPX); demás → polyline con `precision` 5/6, y
+  `polyline6` en el nombre manda la precisión de 6 dígitos). `polyline` decodifica con `deltasOf`
+  (un solo decodificador, el que la prueba imprime) y `publish` escribe `KoveState.routeEnvelope` y
+  levanta `KoveState.routesFrame` con margen corto. `GpxKml.importFrom` enruta el texto no-XML a
+  `OsmRoute`, y `MainActivity` acepta `application/geo+json` y `application/json`, así que
+  *Importar ruta* lee `.geojson` / `.polyline` / `.txt` junto a `.gpx` / `.kml`, y la fila vive en
+  `RouteStore` (`rememberCoord`) bajo *Limpiar rutas*. Hallado en la prueba: **el `LatLng` del SDK
+  recorta la latitud a ±90**, así que una precisión mal elegida se ve como una ruta en el polo.
+  - **Pendiente `[hardware]`**: ver la línea de OSM pintada en la TFT con el mirroring en marcha, y
+    el encuadre de una curva que rodea la ciudad.
 - [ ] **P6 — guía OSM con pasos propios** `[hardware]` — `StepsDataService` + `TtsQueue` +
   `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` / Valhalla) → maniobra, distancia, tiempo
   en tarjetas del panel y TTS, cámara `heading-up`, recálculo con `RouteStore`. Navegación propia sin
