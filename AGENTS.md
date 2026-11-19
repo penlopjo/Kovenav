@@ -109,6 +109,30 @@ Package: `es.penlopjo.kovenav`
   height, the 44 dp squares, the opaque panels, the ring and the ▲▼ scrolls must be checked on the real
   TFT (the density scale multiplies every token by `skin.scale`).
 
+## What the app paints and what the Nav SDK paints (measured on the phone, 1080x2400)
+
+- The app paints its own surfaces (pill, chips, cards, tiles, strip, radar, speedometer plate, route
+  line, pins) from the table. The **map tiles and the SDK's own guidance cards are not ours**:
+  `StylingOptions` (8.1.0, measured with `javap`) exposes only theme colors (day/night primary and
+  secondary), header letters/sizes/typefaces, maneuver icons and the recommended-lane color — **no**
+  knob for the card background, the footer, the ETA card, the trip bar or the tiles.
+- `primaryDayModeThemeColor` / `primaryNightModeThemeColor` tint **both** the route line and the
+  guidance header card: with the yellow of CRTDRD the header is yellow in day **and** night (measured
+  69 % of the top band), so its letters and icons must be `CartBrownDark` in both modes (10,6:1). The
+  SDK's own white letters on that card measured 1,3:1; the app's `pal.ink` night white on it measured
+  1,7:1. Secondary is brown (`TrailBrown`).
+- `setForceNightMode(FORCE_DAY / FORCE_NIGHT)` is the only door that moves the SDK card with `🌙`: left
+  in `AUTO` the SDK card follows the time of the place, not the app flag, so `🌙` painted letters that
+  did not match the card. The style is imperative, so `applyGuidanceStyle()` in `MapPreviewActivity`
+  is re-applied on every `nightMode` emission (`repeatOnLifecycle(STARTED)` in `onStart`).
+- `setTripProgressBarEnabled(false)` is a **request**: the SDK keeps a bar in its footer (blue
+  `#0420D2` by day, cyan `#00BEF3` by night). The marked bar is the app's `GuidanceProgressStrip`
+  (cyan up to the rider, one tick per `●` `🏁` `⛽` `📷`); the SDK bar carries no marks.
+- Google tiles in SDK night mode measure `#404B65` (blue-gray), not `#222222`: the app's dark card
+  reads over them and the route yellow reads over both. No token, doc or script claims the tiles.
+- `tools/palette-audit.ps1` is the tool that measures a screenshot (top N colors, the box of one
+  color, crops) without PIL; it is what wrote the numbers above.
+
 ## Map search column (pill + chips + results on `PhoneMapScreen`)
 
 

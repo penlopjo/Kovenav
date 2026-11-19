@@ -186,7 +186,13 @@ class MapPreviewActivity : ComponentActivity() {
         navStep("navUi") { nv.setNavigationUiEnabled(true) }
         navStep("header") { nv.setHeaderEnabled(true) }
         navStep("etaCard") { nv.setEtaCardEnabled(true) }
-        navStep("tripProgress") { nv.setTripProgressBarEnabled(true) }
+        // The SDK's trip progress bar is asked **off** and measured in the field: the SDK
+        // keeps drawing a bar in its footer (blue `#0420D2` by day, cyan `#00BEF3` by night,
+        // measured 1080x2400), so the call is a request, not a guarantee — the SDK owns the
+        // footer and `StylingOptions` has no field for the bar. The bar the rider reads is
+        // the app's: cyan up to the rider with one tick per mark (`●` `🏁` `⛽` `📷`, see
+        // `PhoneGuidanceCards.GuidanceProgressStrip`), which the SDK bar cannot carry.
+        navStep("tripProgress") { nv.setTripProgressBarEnabled(false) }
         navStep("speedometer") { nv.setSpeedometerEnabled(true) }
         navStep("speedLimit") { nv.setSpeedLimitIconEnabled(true) }
         // The SDK's own recenter button is **off**: the `◎` tile of the right column is the
@@ -480,8 +486,14 @@ class MapPreviewActivity : ComponentActivity() {
         val pal = kovePal(KoveState.nightMode.value)
         val yellow = CartYellow.toArgb()
         val brown = TrailBrown.toArgb()
-        val inkOnYellow = if (KoveState.nightMode.value) pal.ink.toArgb() else CartBrownDark.toArgb()
-        val inkIcons = if (KoveState.nightMode.value) pal.accent.toArgb() else CartBrownDark.toArgb()
+        // Measured on the phone: `primaryNightModeThemeColor` tints the guidance card
+        // **in both modes**, so the card is CRTDRD's flash yellow at day and at night. The
+        // letters that read on yellow are the dark brown of `colorPrimaryDark` (10.6:1) — the
+        // app's `pal.ink` (white at night) measured 1.7:1 on the yellow card, so the header
+        // ink is brown in both modes. The inks of the card of the palette are for the cards
+        // the app paints, not for the card the SDK paints with its theme color.
+        val inkOnYellow = CartBrownDark.toArgb()
+        val inkIcons = CartBrownDark.toArgb()
         // `🌙` **forces** the SDK's night mode, so the card of the SDK follows the app's
         // night flag: the card of day is painted with the theme color (yellow) and needs
         // dark brown letters, the card of night is dark and needs white. Left in AUTO, the

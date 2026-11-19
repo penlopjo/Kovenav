@@ -325,7 +325,10 @@ class TftWindow(
         navStep("header") { navigationView.setHeaderEnabled(false) }
         navStep("speedometer") { navigationView.setSpeedometerEnabled(true) }
         navStep("speedLimit") { navigationView.setSpeedLimitIconEnabled(true) }
-        navStep("tripProgress") { navigationView.setTripProgressBarEnabled(true) }
+        // Same as the phone: the SDK bar is asked off, and measured on the phone it stays in
+        // the footer (the SDK owns it, `StylingOptions` has no knob for it). The marked bar
+        // the rider reads is the app's strip (see `TftPanelRender`).
+        navStep("tripProgress") { navigationView.setTripProgressBarEnabled(false) }
         navStep("etaCard") { navigationView.setEtaCardEnabled(true) }
         navStep("recenter") { navigationView.setRecenterButtonEnabled(false) }
         navStep("reportIncident") { navigationView.setReportIncidentButtonEnabled(false) }
