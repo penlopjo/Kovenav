@@ -411,7 +411,7 @@ class MapPreviewActivity : ComponentActivity() {
         // la bici; el lazo de seguimiento del SDK no entra aquí (es `navRunning` con SDK).
         lifecycleScope.launch {
             KoveState.osmGuidance.collectLatest { g ->
-                if (KoveState.osmGuiding.value && g != null) KoveState.position.value?.let { osmCam(g, it.latitude, it.longitude) }
+                if (KoveState.osmRiding.value && g != null) KoveState.position.value?.let { osmCam(g, it.latitude, it.longitude) }
             }
         }
 

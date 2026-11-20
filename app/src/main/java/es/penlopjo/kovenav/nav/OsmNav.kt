@@ -62,14 +62,18 @@ object OsmNav {
         voiceState = OsmVoiceState()
         lastSpoke = -1
         lastOffSpoke = -1.0
-        KoveState.osmGuiding.value = true
+        KoveState.osmRiding.value = true
         OsmSteps.publish(plan, "empieza la guía del router")
         KoveState.requestRoutesFrame("empieza la guía del router")
         KoveLog.add(TAG, "guía del router: ${plan.steps.size} pasos, ${plan.totalMeters} m")
     }
 
     fun stop() {
-        KoveState.osmGuiding.value = false
+        // The choice (`osmGuiding`) is the rider's Ajustes switch; stopping a ride lowers the
+        // riding flag only. A stop that flipped the switch made the next `Calcular` skip the
+        // router request: on the phone (2026-11-20, 24117RN76E), after `■` `Calcular` answered
+        // with the SDK probes and asked no road to the router.
+        KoveState.osmRiding.value = false
         KoveState.osmGuidance.value = null
         KoveLog.add(TAG, "guía del router parada")
     }
@@ -81,7 +85,7 @@ object OsmNav {
      */
     fun tick(lat: Double, lng: Double) {
         val plan = KoveState.osmPlan.value
-        if (!KoveState.osmGuiding.value || plan == null) return
+        if (!KoveState.osmRiding.value || plan == null) return
         val g = OsmGuide.guide(plan, lat, lng) ?: return
         KoveState.osmGuidance.value = g
         KoveState.tbt.value = OsmGuide.tbtOf(plan, g)

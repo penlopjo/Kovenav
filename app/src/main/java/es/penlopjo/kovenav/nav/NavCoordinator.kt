@@ -687,7 +687,7 @@ class NavCoordinator(private val app: Application) {
         // El icono Kove (1 izq / 2 der / 3-4 suave / 7 rotonda / 8 recto / 11 llegar). Con guía
         // del router el icono es el del paso del router (`OsmGuide.icon`), porque `maneuver` es
         // -1: una carretera que Google no calculó no tiene maniobra del SDK.
-        val icon = if (KoveState.osmGuiding.value) KoveState.osmGuidance.value?.icon ?: 0
+        val icon = if (KoveState.osmRiding.value) KoveState.osmGuidance.value?.icon ?: 0
         else KoveProtocol.koveIcon(t.maneuver)
         tcp.sendControlJson(
             KoveProtocol.tbtJson(

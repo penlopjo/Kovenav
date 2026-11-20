@@ -363,8 +363,13 @@ object KoveState {
     /** Lo que el GPS de 1 Hz proyecta sobre esa ruta. Es la tarjeta Kove y la voz. */
     val osmGuidance = MutableStateFlow<OsmGuidance?>(null)
 
-    /** The rider has chosen the router guidance for this ride. */
+    /** The rider has chosen the router guidance for this ride. It is the Ajustes switch, and
+     * stopping a ride does **not** flip it: the choice survives the stop. */
     val osmGuiding = MutableStateFlow(false)
+
+    /** The router guide is riding now. `OsmNav.start` raises it, `stop` lowers it; `tick` runs
+     * only riding, `Calcular` requests the road when the choice (`osmGuiding`) is on. */
+    val osmRiding = MutableStateFlow(false)
 
     /**
      * The router server. The default is the public OSRM bike profile; a self-hosted router
