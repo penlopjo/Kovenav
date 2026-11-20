@@ -363,7 +363,7 @@ class NavCoordinator(private val app: Application) {
     }
 
     /**
-     * `Calcular` de la carta de ruta / del panel de rutas: las alternativas del viaje, como una
+     * `Calcular` del bloque de rutas de la carta (`🛣`): las alternativas del viaje, como una
      * **tanda de sondas**.
      *
      * The Navigation SDK publishes no list of the routes it found (the public API gives the

@@ -579,7 +579,7 @@ class RemoteUiRingTest {
 
     @Test
     fun theRoutesRowsAreASectionAndTheRowThatArrivesLandsUnderTheRing() {
-        // El panel de rutas tiene 4 tipos de ruta y la ventana de la sección de la TFT pinta 2 filas:
+        // La carta de ruta (`🛣` abre el bloque) tiene 4 tipos de ruta y la ventana de la sección de la TFT pinta 2 filas:
         // las filas de debajo la lista las compone y la ventana no las dibuja, así que su clave no
         // puede entrar en el anillo (el mismo agujero P2 que cerró la tarjeta de capas, en la sección
         // de las rutas). El `LazyRow` de chips de la vieja tarjeta ya no existe: `Moto` (modo
@@ -594,30 +594,30 @@ class RemoteUiRingTest {
             RouteVariant(RouteType.SecondaryRoads, 41200, 3100, "OK"),
         )
         section(
-            "map", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES), "rutas por tipo",
+            "map", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD), "rutas por tipo",
             0f, 0f, 180f, 80f,
             pages = 2,
-            rows = RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_ROUTES, variants),
+            rows = RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants),
         )
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.Fastest.key), 0f, 0f, 170f, 38f, page)
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoTollMotorways.key), 0f, 40f, 170f, 78f, page)
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key), 0f, 0f, 170f, 38f, page)
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoTollMotorways.key), 0f, 40f, 170f, 78f, page)
         // `Sin Autopistas/Autovías` empieza más allá del borde de la ventana: la lista lo compone, la
         // ventana no lo dibuja, y su clave no entra en el anillo.
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), 0f, 82f, 170f, 120f, page)
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.Fastest.key), focused())
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), 0f, 82f, 170f, 120f, page)
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key), focused())
         RemoteUiFocus.moveDown()
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoTollMotorways.key), focused())
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoTollMotorways.key), focused())
         // ▼ en la última fila que cabe en la ventana: no hay fila compuesta abajo, así que la sección
         // se desplaza y el anillo cae sobre la fila que llega a su posición.
         RemoteUiFocus.moveDown()
-        assertEquals(listOf("routes/variants pág1"), scrolls)
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), focused())
+        assertEquals(listOf("card/variants pág1"), scrolls)
+        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), focused())
         assertTrue(KoveLog.dump().contains("modo UI: rutas por tipo se desplaza abajo (pág 2/2)"))
         // La ventana se ha desplazado: la fila que llega se compone dentro de la ventana, y `●` la
-        // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en la sección de las rutas).
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key), 0f, 0f, 170f, 38f, page)
+        // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en el bloque de rutas de la carta).
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), 0f, 0f, 170f, 38f, page)
         RemoteUiFocus.activate()
-        assertEquals(listOf("map::routes/var::no_motorways"), presses)
+        assertEquals(listOf("map::card/var::no_motorways"), presses)
     }
 
     // -------------------------------------------------------------- the visible rect
@@ -781,7 +781,7 @@ class RemoteUiRingTest {
         // an empty rect, and every row of its lazy buffer is cut out of the ring.
         val card = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
         assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(0f, 300f, 300f, 420f), card))
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
+        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
         assertNull(focused())
         RemoteUiFocus.activate()
         assertTrue(presses.isEmpty())
@@ -834,21 +834,20 @@ class RemoteUiRingTest {
     }
 
     @Test
-    fun theTwoCopiesOfTheAlternativesSectionAreTwoKeys() {
-        // The route card and the routes panel draw the same section, and the rider can have both
-        // open (the card is planning-left, `🛣` is top-right and openable while guiding): `●` must
-        // press the copy the rider is looking at, so the prefix is part of the key.
-        assertNotEquals(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES))
-        // La sección de la lista de rutas también es dos secciones (las dos copias pueden estar en
-        // pantalla a la vez), y la fila de un tipo lleva el prefijo de su copia.
-        assertNotEquals(
-            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
-            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
-        )
-        assertNotEquals(
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key),
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, RouteType.NoMotorways.key),
-        )
+    fun theRoutesBlockHasOnePrefixBecauseItLivesOnlyInTheCard() {
+        // The routes panel that drew the same section with a second prefix is gone: the card is
+        // the only route surface, `🛣` opens the block inside it, and the phone, the bike screen
+        // and the ring all read the **same** keys. One `Calcular`, one section, one row per type.
+        assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
+        assertEquals("card/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD))
+        assertEquals("card/var::no_motorways", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key))
+        val words = RemoteUiKeys::class.java.fields
+            .filter { it.type == String::class.java && !it.isSynthetic }
+            .map { it.get(RemoteUiKeys) as String }
+        // A second prefix (`routes`) or a second section (`routes-panel`) is the two-copies bug:
+        // `●` would press the copy the rider is not looking at.
+        assertEquals(false, words.contains("routes"))
+        assertEquals(false, words.contains("routes-panel"))
     }
 
     @Test

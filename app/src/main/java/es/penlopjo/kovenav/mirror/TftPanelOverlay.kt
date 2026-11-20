@@ -251,10 +251,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private fun vBox() = LinearLayout(context).apply { orientation = skin.VERTICAL }
     internal val wayBox = vBox()
     internal val varBox = vBox()
-    /** The rows of the routes panel: its own container, because the route card (planning) and the
-     *  routes panel can be on screen at the same time, and one container cannot sit in two cards.
-     *  The page window of the panel is a separate section (`routes/variants`). */
-    internal val routesBox = vBox()
     internal val poiCatsBox = vBox()
     internal val poiBox = vBox()
     internal val radarBox = vBox()
@@ -292,10 +288,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ----------------------------------------------------- the layers panel (bottom)
     internal val layersCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())
-    // The routes panel of the phone (`🛣`): the same **slot** as the layers card (one panel open at
-    // a time, see [KoveState]), so it hangs in the same bottom-end anchor and only one of the two
-    // is visible at a time. It owns `Calcular`, `Alternativas` and the rows of the routes.
-    internal val routesCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())
 
     // ------------------------------------------------------- the tile column of the ring
     //
@@ -423,14 +415,27 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         )
         planColumn.addView(chipsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         planColumn.addView(resultsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // The route card hangs at the bottom of the free space, exactly like the phone's
-        // weighted child (`fill = false`): the results keep their room, the card takes what
-        // is left, so it never paints over the list the rider is reading.
+        // The weight spacer keeps the search column bottom-anchored in the band; the route card is
+        // **not** in this column: it is the only route surface, painted in planning **and** guiding
+        // (`renderRouteCard`), while the search column is hidden guiding, so a card inside the
+        // column would disappear on the ride. It hangs **bottom-left** of the band, the same anchor
+        // the phone card has (see [PhoneMapScreen]), so the rider reads the routes in the same place
+        // on the phone and on the bike screen.
         planColumn.addView(View(context), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        planColumn.addView(routeCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = bandTop })
         planClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        planClip.addView(
+            routeCard,
+            skin.fl(
+                skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
+            ).apply {
+                marginStart = skin.dp(KoveSpace.PAD.toInt())
+                bottomMargin = skin.dp(KoveSpace.PAD.toInt())
+            },
+        )
         addView(radarStack, skin.fl(skin.dpf(KoveSize.GUIDE_CARD_W).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
             marginStart = skin.dp(KoveSpace.PAD.toInt())
@@ -444,13 +449,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
             bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
         })
-        // The routes card takes the **same** anchor as the layers card: one panel is open at a
-        // time (the one-slot rule of [KoveState]), so the two cards never share the strip, and the
-        // rider reads the routes in the same place the layers chips are.
-        addView(routesCard, skin.fl(skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
-        })
+        // The routes are **not** a second card: `🛣` opens the routes block inside `routeCard` (see
+        // `renderRouteCard`), so the panel has one route surface, the same one the phone draws, and
+        // the layers card keeps its bottom-end slot to itself.
         // The tile column, at the right edge under the top strip: the phone's column, so the
         // ring reaches the camera and the two panels with the phone asleep in the pocket. The
         // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
@@ -574,9 +575,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             lastUiMirrored = uiMirrored
             // The planning UI lives **only while planning**: while guiding, Google Maps shows
             // the map and the SDK's own cards, and two turn cards stacked read as a bug.
-            // **The search is the exception**: `📍` opens the pill, the quick chips and the
-            // results while guiding (a stop can be added mid-ride), so the column stays
-            // visible with the route card closed (`renderRouteCard` hides it guiding).
+            // **Two are the exceptions**: `📍` opens the pill, the quick chips and the results
+            // while guiding (a stop can be added mid-ride), and the **route card** is painted in
+            // both modes — it is the only route surface, anchored bottom-left, so `🛣` has the same
+            // home guiding as planning (`renderRouteCard` hides it only when the route is empty).
             // `UI en TFT` off closes the column: the phone's cards are not mirrored, so their
             // rows are not on the bike screen and not in the ring (a GONE container draws
             // nothing, see [PanelRing.visibleInOverlay]).
@@ -587,7 +589,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRouteCard(p, night, availW)
             renderRadar(p, uiMirrored)
             renderLayers(p, night, cardInner)
-            renderRoutes(p, night, availW)
             renderTiles(p, night, uiMirrored)
             // The ring rects are the rects measured on **this** layout pass: the chips wrap and
             // the rows are measured after they are added, so the keys are registered after

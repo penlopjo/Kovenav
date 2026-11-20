@@ -239,9 +239,10 @@ class TftUiOps(private val ctx: Context) {
 
     fun pois() = KoveState.togglePois("la TFT")
 
-    /** `🛣` opens/closes the routes panel on **both** screens: the same one-slot rule as `🗺`
-     *  and `📍` lives in the shared state (`KoveState.toggleRoutes`), so a press on the bike
-     *  screen closes the layers panel and the search UI exactly as a press on the phone does. */
+    /** `🛣` opens/closes the routes block **inside the route card** on **both** screens: the same
+     *  rule as `🗺` and `📍` lives in the shared state (`KoveState.toggleRoutes`), so a press on the
+     *  bike screen closes the layers panel and the search UI exactly as a press on the phone does,
+     *  and the block that opens is the same card with the same `card` keys. */
     fun routes() = KoveState.toggleRoutes("la TFT")
 
     /** The layers panel opened from the bike screen: `Ver ruta` frames the route on the panel

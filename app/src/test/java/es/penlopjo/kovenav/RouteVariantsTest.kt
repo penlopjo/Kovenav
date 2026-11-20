@@ -136,12 +136,14 @@ class RouteVariantsTest {
     }
 
     @Test
-    fun theRowKeyIsTheTypeKeySoPhoneRowAndPanelRowAreOneRing() {
+    fun theRowKeyIsTheTypeKeySoTheCardRowIsTheOnlyRing() {
         val v = RouteVariant(RouteType.NoMotorways, 1000, 60, "OK")
         assertEquals(RouteType.NoMotorways.key, v.key)
+        // One prefix: the card is the only surface that draws the rows, planning and guiding, phone
+        // and Kove, so the key the phone row writes is the key the Kove row rings.
         assertEquals(
-            "routes/var::no_motorways",
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.key),
+            "card/var::no_motorways",
+            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
         )
         // The same key the phone row writes is the key the active route is matched with: pressing
         // a row sets the type, and the `✓` is the type the state carries.

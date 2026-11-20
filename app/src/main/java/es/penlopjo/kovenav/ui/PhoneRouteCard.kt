@@ -76,14 +76,22 @@ import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.ui.kovePalNow
 
-/** The route card: the waypoints in order (last = destination), Google Maps style, with
- *  the POIs found in the corridor of the route, the radars of the corridor (the OSM census,
- *  read-only: a camera is an alert, not a stop), and the list of routes the app computed for
- *  these stops. The routing knobs are **not** in this card: the route type is the one-choice
- *  block of the Ajustes form (see [RouteType]), and the old chips `Moto`, `Sin autovías`,
- *  `Sin peajes` and `Alternativas` are retired with it. */
+/** The route card: **the one and only route surface**, anchored bottom-left on the phone and
+ *  painted in planning **and** guiding (see the layout note in [PhoneMapScreen]). It carries the
+ *  waypoints in order (last = destination), the POIs found in the corridor of the route, the
+ *  radars of the corridor (the OSM census, read-only: a camera is an alert, not a stop), and —
+ *  with `🛣` open — `Calcular` and the rows of the 4 route types (see [VariantsSection]).
+ *
+ *  The `🛣` routes **panel** is gone: a card and a panel that showed the same list gave the ring
+ *  two `Calcular` keys, two sets of row keys and the Kove screen two painted surfaces answering
+ *  the same rider in two words. One card, one prefix `card`, one door per control.
+ *
+ *  The routing knobs are **not** in this card: the route type is the one-choice block of the
+ *  Ajustes form (see [RouteType]), and the old chips `Moto`, `Sin autovías`, `Sin peajes` and
+ *  `Alternativas` are retired with it. */
 @Composable
 internal fun RouteCard(
     route: List<Prediction>,
@@ -95,6 +103,11 @@ internal fun RouteCard(
     /** `📍` opens/closes **both** POI lists of the card: the groups (the category chips)
      *  and the individual POIs (with the radar rows, searched on the same corridor). */
     poisOpen: Boolean,
+    /** `🛣` opens the routes block **inside this card** (`Calcular` and the rows of the 4 route
+     *  types), in planning **and** guiding: swapping a route mid-ride is one press of the same tile,
+     *  and the block is the only tenant of the routes door (the routes panel is gone; the SDK's
+     *  `Alternativas` switch lives in the Ajustes block, next to the route types). */
+    routesOpen: Boolean,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
@@ -257,17 +270,20 @@ internal fun RouteCard(
             // the three knobs above, each route with the km and the minutes the SDK
             // reports. The SDK publishes no list of the routes it found, so the app asks
             // for them as a probe sweep (see NavCoordinator.sweepVariants).
-            VariantsSection(
-                variants,
-                variantsBusy,
-                activeKey,
-                onCalcVariants,
-                onPickVariant,
-                // The ring ids of the card: the same section is drawn in the routes panel, and
-                // the rider can have both on screen (see the `prefix` parameter).
-                RemoteUiKeys.PREFIX_CARD,
-            )
             Spacer(Modifier.height(2.dp))
+            // `🛣` is the door of this block, in **both** modes: `Calcular`, the rows of the 4 types
+            // and the `✓` of the active type. The ring keys are the `card` keys the bike panel
+            // paints, so the rider of the phone and the rider of the Kove press the same ids.
+            if (routesOpen) {
+                VariantsSection(
+                    variants,
+                    variantsBusy,
+                    activeKey,
+                    onCalcVariants,
+                    onPickVariant,
+                )
+                Spacer(Modifier.height(2.dp))
+            }
             // The POIs of the way: the categories are ticked here (one billable
             // `SearchNearby` per tick, in the corridor of the route), and the results
             // come in route order with the km of the corridor where they sit. `＋` drops
@@ -428,5 +444,127 @@ internal fun RouteCard(
             }
             }
         }
+    }
+}
+
+/**
+ * The routes of a destination: the 4 route types of the Ajustes block, each computed on the
+ * **same** stops, with the km and the minutes the SDK reported for it, and `✓` on the type the
+ * Ajustes block is on.
+ *
+ * `Calcular` asks the SDK for 4 route computations on the same waypoints, chained (the SDK
+ * answers one `setDestinations` at a time). The Navigation SDK publishes no list of the routes it
+ * found, so a route type is a route computed with the two avoids of that type (see [RouteType]).
+ * The `Alternativas` switch of the SDK (the gray lines on the map) is **not** in this section: it
+ * lives in the Ajustes block, next to the route types.
+ *
+ * Pressing a row moves the Ajustes block to that type and draws that route on the map; it does not
+ * start guidance (`Seguir ruta` is the door that starts it). The section lives **only** in the
+ * route card, behind `🛣`, in planning **and** guiding: the routes panel that repeated it with a
+ * second prefix is gone (one card = one `Calcular` key, one set of row keys, one painted card on
+ * the Kove screen).
+ */
+@Composable
+internal fun VariantsSection(
+    variants: List<RouteVariant>,
+    busy: Boolean,
+    activeKey: String,
+    onCalc: () -> Unit,
+    onPick: (RouteVariant) -> Unit,
+) {
+    val pal = kovePalNow()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Rutas por tipo (${variants.size})",
+            style = KoveType.caption,
+            color = pal.soft,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "Calcular",
+            style = KoveType.bodyBold,
+            color = pal.accent,
+            maxLines = 1,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", onCalc)
+                .background(pal.accentSoft, RoundedCornerShape(KoveShape.CHIP.dp))
+                .remoteUiRing(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), KoveShape.CHIP.dp)
+                .clickable(onClick = onCalc)
+                .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
+        )
+    }
+    if (busy) {
+        Text(
+            "pidiendo rutas al SDK…",
+            style = KoveType.caption,
+            color = pal.soft,
+        )
+    }
+    if (variants.isNotEmpty()) {
+        val varState = rememberLazyListState()
+        RemoteUiLazyColumn(
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+            "rutas alternativas",
+            varState,
+            rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
+            modifier = Modifier.heightIn(max = KoveScroll.MIN.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+        ) {
+            items(variants) { v ->
+                val active = v.key == activeKey
+                val varId = RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key)
+                Row(
+                    modifier = Modifier
+                        .remoteUiTarget(
+                            varId,
+                            if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.type)}"
+                            else v.status,
+                            { onPick(v) },
+                        )
+                        .fillMaxWidth()
+                        .remoteUiRing(varId, KoveShape.ACTION.dp)
+                        .clickable { onPick(v) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        // The two numbers the SDK reports for this route. A route the SDK refused
+                        // is named by its status, so `NO_ROUTE_FOUND` reads as the answer it is,
+                        // not as a route of 0 km.
+                        Text(
+                            if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}"
+                            else v.status,
+                            style = KoveType.bodyBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            RouteVariants.label(v.type),
+                            style = KoveType.meta,
+                            color = pal.soft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // `✓` is the type the Ajustes block is on; pressing a row moves that block to
+                    // the type of the row, so the check answers "which of these am I riding".
+                    Text(
+                        if (active) "✓" else if (v.ok) "usar" else "—",
+                        style = KoveType.caption,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) pal.ok else pal.accent,
+                    )
+                }
+            }
+        }
+        // No help line and no page sentence under the rows. The rider reads the routes **on the
+        // map** (the sweep paints them in full), and the page of the section is not a sentence: ▲▼
+        // at the edge of the list bring the rows in, the rows that arrive are the page the rider
+        // sees, and the log line (`KoveScrollLog`) is the diagnosis, not a caption.
+    } else if (!busy) {
+        // The sweep takes the **route card as it is now**, so `Calcular` works before guidance: the
+        // routes of the stops on screen are compared, and painted, without a trip started.
     }
 }

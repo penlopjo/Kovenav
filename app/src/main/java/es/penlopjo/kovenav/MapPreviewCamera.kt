@@ -301,15 +301,16 @@ import kotlinx.coroutines.launch
      * `N ◎ + − 🗺 🛣 📍`.
      *
      * The padding also carries the **top band** the phone is hanging things from ([MapTopBand]):
-     * the `🛣`/`🗺` panel, the search pill with its chips and results, the radar card, the progress
+     * the layers panel `🗺`, the search pill with its chips and results, the radar card, the progress
      * strip. The band is the **measured** bottom of the tallest top container, and it is what puts a
-     * framed route in the **lower part** of the map: the routes panel sits at the top and is not
+     * framed route in the **lower part** of the map: the layers panel sits at the top and is not
      * transparent to the route, so the padding grows to its bottom and `newLatLngBounds` centers the
      * route below it. With no band, the base 64 dp of the SDK turn card is the top room.
      *
-     * The bottom side carries the **bottom band** ([MapBottomBand]): the planning route card, which
-     * hangs at the bottom of the map column on the left and is not in the 168 dp the SDK footer
-     * pays. The padding is the max of the footer and the room the card measures, so the route the
+     * The bottom side carries the **bottom band** ([MapBottomBand]): the route card, painted in
+     * planning **and** guiding and anchored bottom-left, which is not in the 168 dp the SDK footer
+     * pays, and gets taller when `🛣` opens the routes block inside it. The padding is the max of the
+     * footer and the room the card measures, so the route the
      * rider asked to see whole is framed **out of the card** (the line is not painted behind a card
      * of stops), and closing the card gives the map back.
      */

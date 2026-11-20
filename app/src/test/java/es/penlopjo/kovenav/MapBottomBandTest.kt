@@ -8,13 +8,15 @@ import org.junit.Test
 
 /**
  * The bottom band: the top edge of what the phone screen hangs from the bottom, measured by Compose
- * and read by the camera padding. Today that is the planning route card, and the rule it pays is
- * the one [MapTopBand] writes on the top side: **a framed route is framed in the area the rider can
- * see**, and a card of stops on the left is part of what the rider cannot see.
+ * and read by the camera padding. Today that is the **route card** — the only route surface, anchored
+ * bottom-left in planning **and** guiding — plus the `🛣` routes block that opens **inside** it
+ * (`Calcular` + the 4 rows of the types), which makes the card taller and raises its measured top.
+ * The rule it pays is the one [MapTopBand] writes on the top side: **a framed route is framed in the
+ * area the rider can see**, and a card of stops on the left is part of what the rider cannot see.
  *
  * The phone is the one the field measures (1080x2400 at 450 dpi, density 3,0): the SDK footer
- * (168 dp) is 504 px, the nav bar 60 px, the 8 dp of gap 24 px. The card is a weighted child, so
- * its top is where the results list left it, and the room the route has to clear is from that top
+ * (168 dp) is 504 px, the nav bar 60 px, the 8 dp of gap 24 px. The card is anchored bottom-left, so
+ * its top is where its height leaves it, and the room the route has to clear is from that top
  * down to the bottom of the screen.
  */
 class MapBottomBandTest {
@@ -96,9 +98,9 @@ class MapBottomBandTest {
     }
 
     /**
-     * The two bands are the walls the route fits between: the `🛣` panel is at the top (1224 px
-     * measured in the field), the card is at the bottom (1500 px). The route lands between them, and
-     * the strip that is left is where it is framed.
+     * The two bands are the walls the route fits between: the layers panel `🗺` is at the top (1224 px
+     * measured in the field), the route card is at the bottom (1500 px). The route lands between them,
+     * and the strip that is left is where it is framed.
      */
     @Test
     fun `the_route_fits_between_the_panel_and_the_card`() {
@@ -114,6 +116,32 @@ class MapBottomBandTest {
         assertTrue("la franja entre las dos paredes existe", top < h - bottom)
         assertTrue("el encuadre cae entre el panel y la carta: $y",
             y > top && y < h - bottom)
+        MapBottomBand.reset()
+    }
+
+    /** `🛣` opens the routes block **inside** the card: `Calcular` and the 4 rows of the types make
+     *  the card **taller**, so its measured top rises, and the framed route has to clear the rows of
+     *  the route types, not only the stops. Closing the block gives the room back, and clearing the
+     *  route gives the whole screen back: the card exists in **both** modes, so this is the band a
+     *  rider guiding sees. */
+    @Test
+    fun `the_routes_block_inside_the_card_raises_the_band`() {
+        MapBottomBand.reset()
+        // Stops only: a short card, its top measured at 1700 px.
+        MapBottomBand.setSlot(MapBottomBand.SLOT_ROUTE_CARD, 1700)
+        val stops = MapCentre.bottomPaddingPx(MapBottomBand.topPx.value, h, base, sysBottom, gap)
+        assertEquals(724, stops)
+        // `🛣` open, inside the **same** card: `Calcular` + the 4 rows of the types.
+        MapBottomBand.setSlot(MapBottomBand.SLOT_ROUTE_CARD, 1380)
+        val block = MapCentre.bottomPaddingPx(MapBottomBand.topPx.value, h, base, sysBottom, gap)
+        assertEquals(1044, block)
+        assertTrue("la banda sube con el bloque de rutas: $block vs $stops", block > stops)
+        // The route is framed between the layers panel (the top wall) and the routes block (bottom).
+        val top = MapCentre.topPaddingPx(bandPx = 1224, basePx = 192, sysBarPx = 60, gapPx = 24)
+        val y = MapCentre.visibleCenterY(top, block, h)
+        assertTrue("el encuadre cae entre el panel y el bloque: $y", y > top && y < h - block)
+        MapBottomBand.clearSlot(MapBottomBand.SLOT_ROUTE_CARD)
+        assertEquals(-1, MapBottomBand.topPx.value)
         MapBottomBand.reset()
     }
 

@@ -8,19 +8,20 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * The one-slot rule of the three top panels of the phone screen (`🗺` layers, `🛣` routes,
- * `📍` paradas), measured in the shared state, not in one layout.
+ * The one-slot rule of the three doors of the phone screen (`🗺` layers, `🛣` routes, `📍` paradas),
+ * measured in the shared state, not in one layout.
  *
  * The rule lives in [KoveState] (`toggleLayers`, `toggleRoutes`, `togglePois`,
- * `searchTakesPanelSlot`, `escapePanels`) because the phone and the bike screen draw the
- * panels from the same Flows: a rule written in the phone layout would let the panel press
- * a door that puts two panels in one slot. The field bug the tests guard: the layers panel
- * and the search UI shared the top-right slot, and the rider read a list of paradas painted
- * under an opaque panel — the ring pressed chips that were not on screen.
+ * `searchTakesPanelSlot`, `escapePanels`) because the phone and the bike screen draw the same
+ * Flows: a rule written in the phone layout would let the panel press a door that puts two
+ * panels in one slot. The field bug the tests guard: the layers panel and the search UI shared
+ * the top-right slot, and the rider read a list of paradas painted under an opaque panel — the
+ * ring pressed chips that were not on screen.
  *
- * The phone added `🛣` (the routes panel, openable **while guiding**, the door to
- * `Calcular` / `Alternativas` / the rows once the trip has started), so the slot has three
- * doors and the mutual exclusion has to hold for each pair.
+ * `🛣` is the door of the routes **block inside the route card** (the routes panel is gone: one
+ * card, one prefix `card`), and it is openable **while guiding**, so `Calcular` and the rows can
+ * be reached once the trip has started. The slot keeps three doors, and the mutual exclusion has
+ * to hold for each pair.
  */
 class PanelSlotTest {
     private fun reset() {
@@ -125,14 +126,24 @@ class PanelSlotTest {
 
     /** The key of the routes tile is the glyph the phone tile rings by, so the ring on the phone
      *  tile and the ring on the panel tile are one ring (see `tools/ring-keys.ps1`). It must not
-     *  collide with the layers or the POI tile. */
+     *  collide with the layers or the POI tile. And the routes block lives **in the card**: the
+     *  keys it draws carry the `card` prefix, the only prefix of the section (the routes panel
+     *  that repeated it is gone, so `Calcular` and the rows have one key each).
+     */
     @Test
-    fun theRoutesTileIsItsOwnKey() {
+    fun theRoutesTileIsItsOwnKeyAndTheRoutesBlockCarriesTheCardPrefix() {
         assertEquals("🛣", RemoteUiKeys.TILE_ROUTES)
-        assertEquals("routes", RemoteUiKeys.PREFIX_ROUTES)
-        assertEquals("routes-panel", RemoteUiKeys.SECTION_ROUTES)
-        assertEquals("routes/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES))
+        assertEquals("card", RemoteUiKeys.PREFIX_CARD)
+        assertEquals("card/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD))
+        assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_LAYERS)
         assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_POIS)
+        // The second prefix of the routes panel must not come back: a table field equal to
+        // `routes` is the two-copies bug the rider asked to close.
+        val fields = RemoteUiKeys::class.java.fields
+            .filter { it.type == String::class.java && !it.isSynthetic }
+            .map { it.get(RemoteUiKeys) as String }
+        assertEquals(false, fields.contains("routes"))
+        assertEquals(false, fields.contains("routes-panel"))
     }
 }

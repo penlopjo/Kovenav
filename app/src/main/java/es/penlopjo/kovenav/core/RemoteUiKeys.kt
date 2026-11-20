@@ -76,12 +76,13 @@ object RemoteUiKeys {
     const val TILE_ZOOM_OUT = "−"
     const val TILE_LAYERS = "🗺"
     /**
-     * `🛣`: the routes panel, the **third** door of the top-right slot (`🗺` layers, `📍` paradas,
-     * `🛣` routes): one slot holds one panel, and the mutual exclusion lives in [KoveState]
-     * (`toggleRoutes`), so the phone and the bike screen answer one same press. The panel owns
-     * `Calcular`, `Alternativas` and the rows of the routes the SDK computed for the same stops, and
-     * the tile is drawn in **both** modes (planning and guiding): swapping a route mid-ride is the
-     * point of the panel, and the route card is planning-only.
+     * `🛣`: the door of the **routes block inside the route card** (`Calcular` + the 4 rows of the route
+     * types). It is not a tenant of the top-right slot: the card hangs **bottom-left**, so `🛣` opening
+     * takes the card's room, not the panel slot (`🗺` layers, `📍` paradas stay the two doors of that
+     * slot, and their mutual exclusion lives in [KoveState] `toggleLayers` / `togglePois`).
+     *
+     * The tile is drawn in **both** modes (planning and guiding): swapping a route mid-ride is the
+     * point of the door, and the card is drawn in both, so the block has the same home in both.
      *
      * The phone column has eight tiles while guiding, so the tile budget of the column is computed
      * with the tiles the column has in each mode (see the note at the column in `PhoneMapScreen`).
@@ -125,15 +126,14 @@ object RemoteUiKeys {
      *  layers panel, drawn in a second place because the radar list is in the card). */
     const val CARD_AVISOS = "card/avisos"
 
-    // ---------------------------------------------------------------- the prefixes
-    // The route card and the routes panel draw the same alternatives section, and the rider can
-    // have both on screen (the card is planning-left, the panel is top-right), so the key carries
-    // which copy is being rung. The layers panel no longer draws the section: routes have their
-    // own panel and tile, and one slot holds one panel.
+    // ---------------------------------------------------------------- the prefix
+    // The **route card** is the only surface that draws the routes section, behind `🛣`, in planning
+    // **and** guiding, so there is **one** prefix: one `Calcular` key, one set of row keys, one
+    // painted card on the Kove. The routes panel that repeated the section with a second prefix is
+    // gone (a card and a panel with the same list were two rings answering the same rider).
     const val PREFIX_CARD = "card"
-    const val PREFIX_ROUTES = "routes"
 
-    /** `Calcular` in a section (the probe sweep of the route with the other route types). */
+    /** `Calcular` in the card's routes section (the probe sweep of the route with the other types). */
     fun calc(prefix: String) = "$prefix/calc"
 
     /** A row of the routes list, keyed on the [es.penlopjo.kovenav.core.RouteType] the route was
@@ -254,14 +254,8 @@ object RemoteUiKeys {
     const val SECTION_POIS = "pois"
     const val SECTION_RADARS = "radars"
     const val SECTION_LAYERS = "layers"
-    /** La ventana del panel de rutas del móvil (`🛣`): un `verticalScroll` compone todas las filas
-     *  del `Calcular` y de las alternativas, así que la sección publica su rect y lo que cae por
-     *  debajo del pliegue no entra en el anillo (el mismo hueco P2 que cerró `SECTION_LAYERS`). La
-     *  TFT dibuja las rutas en la tarjeta de ruta, con el prefijo `card`, así que esta ventana es
-     *  una puerta sólo del móvil. */
-    const val SECTION_ROUTES = "routes-panel"
-    /** The alternatives section is drawn twice on the phone (route card and routes panel), with
-     *  the same prefixes the rows of the section carry. */
+    /** The alternatives section of the **route card** (`🛣` opens it): one section, one prefix, so
+     *  the section id is the prefix the rows carry. */
     fun sectionVariants(prefix: String) = "$prefix/variants"
     const val SECTION_POI_CATS = "poi-cats"
     /** Las dos listas de la pantalla de conexión (redes WiFi, enlaces Bluetooth): la TFT no

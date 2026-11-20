@@ -5,9 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The **bottom band**: the top edge (in px, root coordinates) of the thing the phone screen hangs
- * from the bottom. Today that is the planning route card: a weighted child of the map column
- * (`weight(1f, fill = false)`) that hangs at the bottom of the free area, on the left, and grows to
- * a third of the screen when the POI list of the corridor opens inside it.
+ * from the bottom. Today that is the **route card** — the only route surface, anchored bottom-left
+ * in planning **and** guiding, `heightIn(max = cardH)` wide 0.78 of the screen — which grows when
+ * `🛣` opens the routes block (`Calcular` + the 4 rows of the types) inside it, and grows again when
+ * the POI list of the corridor opens inside it.
  *
  * The camera padding is a rectangle, and the side paid today is the SDK footer (168 dp + the nav
  * bar, measured). The card is not in that side, so a route the rider asked to see whole can be
@@ -31,8 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
  * [MapPreviewCamera] collects the band, re-applies the padding, and re-frames the route **in
  * planning** (the follow camera owns the frame while guiding, as always).
  *
- * The top band ([MapTopBand]) is the same rule on the other side: the `🛣` panel, the pill, the
- * radar card, the strip. The two bands are the walls the framed route has to fit between.
+ * The top band ([MapTopBand]) is the same rule on the other side: the layers panel, the pill, the
+ * radar card, the strip. The two bands are the walls the framed route has to fit between, and the
+ * routes block is in the **bottom** wall (it lives inside the card), never in the top.
  */
 object MapBottomBand {
 

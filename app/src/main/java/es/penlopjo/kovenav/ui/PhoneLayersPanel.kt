@@ -102,9 +102,9 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *  the panel measured 297 dp against the 279 dp of room the screen leaves above the button
  *  column, so it forced the scroll on a panel that had nothing to scroll.
  *
- *  The routes of the destination are **not** in this panel: `🛣` opens the routes panel
- *  ([RoutesPanel]), which owns `Calcular`, `Alternativas` and the list of rows. The two
- *  panels share **one** top-right slot, so a section in each of them would be a list the
+ *  The routes of the destination are **not** in this panel: `🛣` opens the routes block **inside the
+ *  route card** (`Calcular` and the rows of the 4 route types), which hangs bottom-left. The layers
+ *  panel and the POI UI share **one** top-right slot, so a section in each of them would be a list the
  *  rider reads in two places with two keys; the one-slot rule lives in [KoveState].
  */
 @Composable

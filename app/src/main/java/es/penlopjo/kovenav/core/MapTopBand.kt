@@ -5,11 +5,13 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The **top band**: the bottom edge (in px, in root coordinates) of the tallest thing the phone
- * screen hangs from the top — the `🛣`/`🗺` panel, the search pill with its chips and results,
- * the radar card, the progress strip.
+ * screen hangs from the top — the layers panel (`🗺`), the search pill with its chips and results,
+ * the radar card, the progress strip. The **routes** are not here: `🛣` opens the routes block inside
+ * the route card, which hangs at the **bottom** ([MapBottomBand]), so opening `🛣` never pushes a top
+ * band down over the map.
  *
  * The camera padding is what turns the map into the **visible area**, and `newLatLngBounds`
- * centers the route bounds in that area: the routes panel is at the top, so a route framed with
+ * centers the route bounds in that area: the layers panel is at the top, so a route framed with
  * the old top padding lands under the panel. Measured: the panel of the bike phone (1080x2400 at
  * 450 dpi) measured 300 dp from its 96 dp top offset, so its bottom sat at ~850 px, and the route
  * centered at ~1050 px of 2400 — inside the panel's own rows.

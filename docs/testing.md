@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 28 clases y 210 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 28 clases y 211 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -100,9 +100,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 
 - `MapCentreTest` — el centro y el encuadre del mapa (`MapCentre.frameOf`, `topPaddingPx`).
 - `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
-  del fondo), el hueco que la carta deja libre, el **techo de media pantalla** (un padding que se traga
-  la pantalla hace que `newLatLngBounds` responda un zoom degenerado), y el centro del encuadre que cae
-  **entre** el panel `🛣` abierto y la carta.
+  del fondo, en la esquina izquierda, y se pinta planeando **y** guiando), el hueco que la carta deja
+  libre, el bloque de rutas de `🛣` abierto **dentro** de la carta (el bloque sube la banda, y el
+  encuadre cae entre el panel `🗺` y las filas del bloque), el **techo de media pantalla** (un padding
+  que se traga la pantalla hace que `newLatLngBounds` responda un zoom degenerado), y el centro del
+  encuadre que cae **entre** el panel `🗺` abierto y la carta.
 - `MapLayersTest` — los códigos de teselas medidos en el servidor de teselas desde Europa
   (`lyrs=s` sin etiquetas en la UE, `lyrs=y` híbrida con etiquetas).
 - `MapPrefetchTest` — la cola de la vecina: el rect crecido, la capa `z-1`, el corredor de la ruta, la
@@ -118,8 +120,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   bandas de voz 400/120/150 con memoria por paso, la URL `lon,lat`, la línea polyline/GeoJSON/GPX, y el
   **recálculo fuera de la ruta** (`OsmRecalcTest`: 8 s sostenidos, no repite en 120 s, el rider entra
   primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
-- `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, `📍` paradas) en el
-  estado compartido, no en un layout: la TFT pulsa las mismas puertas.
+- `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `📍` paradas) y de la puerta `🛣` del bloque de
+  rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
+  y una sola clave `card` para `Calcular` y las filas (el `routes` de la segunda copia no vuelve).
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
@@ -343,14 +346,17 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   mide las bandas de la imagen publicada (la TFT negra se responde con números). Con la preview cerrada, el
   latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
-  con la carta de ruta abierta (la lista de paradas del corredor abierta), y `capture.ps1 -Slug route-card
-  -Dump -Screen`. El log debe decir `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el
-  **borde de arriba** de la carta, que es lo que la banda publica. Si la línea amarilla sale detrás de la
-  carta, la pared **izquierda** entra en el padding (la carta está a la izquierda, y su Box ya sabe su
-  ancho: 78 % de pantalla). La aritmética la fija la JVM (`MapBottomBandTest`, 6 pruebas, en el móvil del
-  campo 1080x2400 density 3,0: banda vacía = pie 564 px, carta con borde a 1500 px paga 924 px, carta que
-  llega a 1000 px queda topada a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, y
-  con el panel `🛣` abierto (1308 px arriba) y la carta (924 px abajo) el centro cae entre las dos paredes).
+  con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. El log debe decir
+  `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba** de la carta, que
+  es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
+  que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
+  del SDK (168 dp) quedan fuera de la carta. Si la línea sale detrás de la carta, la pared **izquierda**
+  entra en el padding (la carta está a la izquierda, y su Box ya sabe su ancho: 78 % de pantalla). La
+  aritmética la fija la JVM (`MapBottomBandTest`, 7 pruebas, en el móvil del campo 1080x2400 density 3,0:
+  banda vacía = pie 564 px, carta con borde a 1500 px paga 924 px, carta que llega a 1000 px queda topada
+  a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, el bloque `🛣` abierto dentro de
+  la carta paga 1044 px, y con el panel `🗺` abierto (1308 px arriba) y la carta (924 px abajo) el centro
+  cae entre las dos paredes).
 
 ## Protocolo de la salida (la prueba física)
 

@@ -180,8 +180,8 @@ fun PhoneMapScreen(
     onPoiCat: (String) -> Unit,
     onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: (Boolean) -> Unit,
-    /** `Calcular` in the route card / the routes panel: the SDK is asked for the routes of the
-     *  same destination with the other route types (see NavCoordinator.sweepVariants). */
+    /** `Calcular` in the card's routes block (the only door, behind `🛣`): the SDK is asked for the
+     *  routes of the same destination with the other route types (see NavCoordinator.sweepVariants). */
     onCalcVariants: () -> Unit,
     /** A row of the list is pressed: that route becomes the guided route, and the Ajustes block
      *  moves to its type. */
@@ -249,9 +249,10 @@ fun PhoneMapScreen(
      * list.
      */
     val poisOpen by KoveState.poisOpen.collectAsState()
-    /** `🛣`: the routes panel, the third door of the same top-right slot as `🗺` and `📍` (see
-     *  the one-slot rule at [KoveState.toggleLayers]). It owns `Calcular`, `Alternativas` and
-     *  the rows, and it is openable while guiding. */
+    /** `🛣`: the door of the **routes block inside the route card** (`Calcular` + the rows of the 4
+     *  route types). The card hangs bottom-left in **both** modes, so `🛣` is not a tenant of the
+     *  top-right slot: `🗺` and `📍` are its two doors (see the one-slot rule at
+     *  [KoveState.toggleLayers]), and opening `🛣` takes the card's room, not the slot. */
     val routesOpen by KoveState.routesOpen.collectAsState()
     /**
      * `📍` off, the `✕` of the chips row and unticking a group in the route card are the
@@ -338,6 +339,13 @@ fun PhoneMapScreen(
         // not compete with a tile; in landscape the column is taller than the band, so the pill
         // stops at the rail too.
         val pillRail = if (maxWidth < maxHeight) 12.dp else rail
+        // The **route card** (the only route surface, drawn in planning **and** guiding, anchored
+        // bottom-left) has a **share** of the screen, not the space the results leave: as a weighted
+        // child of the planning column it ate what the list left, and while guiding the column it
+        // lived in was not composed, so the rider who had started the trip had no route surface at
+        // all. 35 % is the share the planning card always had, with a floor of 150 dp so the stops,
+        // `Seguir ruta`, `Vaciar` and (with `🛣` open) `Calcular` + the rows fit.
+        val cardH = (maxHeight * 0.35f).coerceAtLeast(150.dp)
         // The widths the row sizes come from are read **inside** each search Column (a
         // `ColumnWithConstraints`), where `maxWidth` is already the safe width minus the rail.
 
@@ -397,7 +405,7 @@ fun PhoneMapScreen(
                     val chipsH = if (poisOpen) 44.dp else 0.dp
                     val listH =
                         (maxHeight - 12.dp - 76.dp - chipsH -
-                            if (route.isNotEmpty()) maxHeight * 0.35f else 64.dp).coerceIn(120.dp, 260.dp)
+                            if (route.isNotEmpty()) cardH else 64.dp).coerceIn(120.dp, 260.dp)
                     // The pill, the chips and the results are children of a **Column**, not of a Box: a
                     // Box paints them one over the other (which is what dropped the groups of POIs on top
                     // of the search box). The Column is the only child of the `BoxWithConstraints`, so it
@@ -451,64 +459,10 @@ fun PhoneMapScreen(
                     }
                 }
 
-                // ------------------------------------------------ route card (left) + POIs of the way
-                // The planning card lives on the **left** and the map buttons on the right, the
-                // way Google Maps lays the phone out while riding: the thumb works on the right
-                // edge, the list of stops is read on the left. The POI section is part of the
-                // card: the categories are ticked here, and the POIs found in the corridor of
-                // the route are listed in route order, so a stop can be dropped mid-ride.
-                //
-                // It is the **last child of the same column** as the pill and the results, not
-                // a sibling aligned `BottomStart`: as a sibling the card is measured with the
-                // whole screen height and painted **over** the results list, so the rider
-                // picked a result that the card was covering. As a weighted child it gets the
-                // space the results leave (`fill = false`, so it never steals their 260 dp) and
-                // hangs at the bottom of the free area.
-                if (route.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .fillMaxWidth(0.78f)
-                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
-                            .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
-                    ) {
-                        RouteCard(
-                            route,
-                            night,
-                            poiCats,
-                            roadPois,
-                            radars,
-                            radarWatch,
-                            poisOpen,
-                            onStartNav,
-                            onClearRoute,
-                            onRemove,
-                            onMove,
-                            onOverview,
-                            // The group chips are **switches of the POI list**: ticking a group
-                            // opens the list (the rider has asked for that category), and tapping
-                            // a group that is **already active** unticks it and hides the list, so
-                            // one press on the chip is the whole switch. `poiCats` is the Flow
-                            // value read at the press, so the state is computed here, not read back
-                            // after `onPoiCat` (the Flow updates asynchronously).
-                            { key ->
-                                val wasOn = poiCats.contains(key)
-                                onPoiCat(key)
-                                // Unticking a group closes the POI UI as a whole, the same
-                                // door as `📍` and the `✕` of the chips row.
-                                if (wasOn) closePois() else KoveState.poisOpen.value = true
-                            },
-                            onAddPoi,
-                            { onRadarWatch(!radarWatch) },
-                            census,
-                            routeVariants,
-                            variantsBusy,
-                            activeKey,
-                            onCalcVariants,
-                            onPickVariant,
-                        )
-                    }
-                }
+                // The route card is **not** in this column any more: it is the single route
+                // surface, anchored bottom-left in planning **and** guiding (see the section
+                // below), so the results list gets the room the column has and the card gets its
+                // share of the screen.
             }
         }
 
@@ -673,7 +627,7 @@ fun PhoneMapScreen(
             // `BoxWithConstraints`), and so is the pill row: with the 12 dp margin the pill row
             // ends at 88 dp under the safe top (12 + 76), and the panel starts **under** it at
             // 96 dp (88 + 8 of gap).
-            if (layersOpen || routesOpen) {
+            if (layersOpen) {
                 // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
                 // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
                 // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
@@ -697,41 +651,97 @@ fun PhoneMapScreen(
                         // has to clear, because the panel is **not** transparent to the route.
                         .topBandSlot(MapTopBand.SLOT_PANEL),
                 ) {
-                    if (layersOpen) {
-                        LayersPanel(
-                            night,
-                            mapType,
-                            traffic,
-                            voiceGuidance,
-                            route.size > 1,
-                            radarWatch,
-                            onMapType,
-                            onTraffic,
-                            onVoiceGuidance,
-                            onNight,
-                            onOverview,
-                            onRadarWatch,
-                            mirrorCam,
-                            onMirrorCam,
-                            tftUi,
-                            onTftUi,
-                            maxW = panelW,
-                            maxH = panelH,
-                        )
-                    } else {
-                        // The routes panel takes the same slot and the same budget: `Calcular`,
-                        // `Alternativas` and the rows of the routes the SDK computed for these
-                        // stops, openable **while guiding** (the route card is planning-only).
-                        RoutesPanel(
-                            routeVariants,
-                            variantsBusy,
-                            activeKey,
-                            onCalcVariants,
-                            onPickVariant,
-                            maxW = panelW,
-                            maxH = panelH,
-                        )
-                    }
+                    // The panel is the sheet language, the same as the layers panel: one radius,
+                    // one hairline, one fill. `layersOpen` is the only tenant of this slot: the
+                    // routes block lives **inside** the route card (`🛣` opens it), so the slot is
+                    // no longer shared by a routes panel (see the card below).
+                    LayersPanel(
+                        night,
+                        mapType,
+                        traffic,
+                        voiceGuidance,
+                        route.size > 1,
+                        radarWatch,
+                        onMapType,
+                        onTraffic,
+                        onVoiceGuidance,
+                        onNight,
+                        onOverview,
+                        onRadarWatch,
+                        mirrorCam,
+                        onMirrorCam,
+                        tftUi,
+                        onTftUi,
+                        maxW = panelW,
+                        maxH = panelH,
+                    )
+                }
+            }
+
+            // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
+            // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
+            // the stops, `Seguir ruta`, `Vaciar`, the `📍` sections, and — with `🛣` open — `Calcular`
+            // and the rows of the 4 types. The `🛣` routes **panel** is gone (one card, one prefix
+            // `card`: one `Calcular` key, one set of row keys, one painted card on the Kove), because
+            // a card and a panel showing the same list were two rings, two `Calcular` and two painted
+            // surfaces answering the same rider in two words.
+            //
+            // `heightIn(max = cardH)`: the card does not scroll, so its height is bounded by the
+            // screen share, and the framed route lands **below** it: the card publishes its own
+            // **top** through `bottomBandSlot`, the band is the room under it, and the camera padding
+            // pays that room (see [MapBottomBand], and the log `la carta de ruta ocupa Npx de abajo`).
+            //
+            // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 📍 ■` paint over it, as the
+            // panel does, and the card never hides a tile.
+            if (route.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .fillMaxWidth(0.78f)
+                        .heightIn(max = cardH)
+                        .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
+                        .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
+                ) {
+                    RouteCard(
+                        route,
+                        night,
+                        poiCats,
+                        roadPois,
+                        radars,
+                        radarWatch,
+                        poisOpen,
+                        // `🛣` is the door of the routes block **inside** the card: `Calcular`, the
+                        // rows of the 4 types and `Alternativas` are drawn when it is open, in both
+                        // modes, so swapping a route mid-ride is one press of the same tile.
+                        routesOpen,
+                        onStartNav,
+                        onClearRoute,
+                        onRemove,
+                        onMove,
+                        onOverview,
+                        // The group chips are **switches of the POI list**: ticking a group
+                        // opens the list (the rider has asked for that category), and tapping
+                        // a group that is **already active** unticks it and hides the list, so
+                        // one press on the chip is the whole switch. `poiCats` is the Flow
+                        // value read at the press, so the state is computed here, not read back
+                        // after `onPoiCat` (the Flow updates asynchronously).
+                        { key ->
+                            val wasOn = poiCats.contains(key)
+                            onPoiCat(key)
+                            // Unticking a group closes the POI UI as a whole, the same
+                            // door as `📍` and the `✕` of the chips row.
+                            if (wasOn) closePois() else KoveState.poisOpen.value = true
+                        },
+                        onAddPoi,
+                        { onRadarWatch(!radarWatch) },
+                        census,
+                        routeVariants,
+                        variantsBusy,
+                        activeKey,
+                        onCalcVariants,
+                        onPickVariant,
+                    )
                 }
             }
 
@@ -803,11 +813,11 @@ fun PhoneMapScreen(
                     tile = tile,
                     desc = "Chips de paradas",
                 )
-                // `🛣` is the door of the routes panel, the third door of the same slot: `Calcular`,
-                // `Alternativas` and the rows of the routes the SDK computed for these stops. It is
-                // drawn in **both** modes, because swapping a route mid-ride is the point of the
-                // panel (the route card is planning-only, so before this tile a rider who had
-                // started the trip had no door to the routes at all).
+                // `🛣` is the door of the routes block **inside the route card**: `Calcular` and the
+                // rows of the 4 route types. It is drawn in **both** modes, because swapping a route
+                // mid-ride is the point of the door, and the card is painted in both, so the block has
+                // the same home in both (before this tile, a rider who had started the trip had no
+                // door to the routes at all).
                 MapBtn(
                     RemoteUiKeys.TILE_ROUTES,
                     night,
@@ -862,8 +872,11 @@ private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
 /**
  * Publishes the bottom edge of this container (px, root coordinates) as one slot of the top band
  * ([MapTopBand]), and clears the slot when the container leaves the composition. Each top container
- * is one slot, so the band is the **max** of what is really on screen: closing the `🛣` panel gives
+ * is one slot, so the band is the **max** of what is really on screen: closing the layers panel gives
  * the whole screen back, and a results list that grows with the rows that arrive takes part of it.
+ *
+ * The routes block is **not** a top slot: `🛣` opens it inside the route card, which hangs at the
+ * bottom, so the routes never push a top band over the map (see [bottomBandSlot]).
  *
  * Measured, never budgeted: the panel is laid out with `heightIn` (it measures less than its
  * budget when the rows are few), and the dp formulas in this file are budgets for the **layout**, not
@@ -880,15 +893,16 @@ private fun Modifier.topBandSlot(slot: String): Modifier {
 }
 
 /**
- * Publishes the **top** edge of this container (px, root coordinates) as one slot of the bottom
- * band ([MapBottomBand]), and clears the slot when the container leaves the composition. The card
- * hangs at the bottom of the map column, so the bottom edge measures the gap under it: the room the
- * camera padding has to pay is from the container's **top** down to the bottom of the screen, and
- * the band is the **min** of the slots (the topmost edge is the tallest room).
+ * Publishes the **top** edge of this container (px, root coordinates) as one slot of the bottom band
+ * ([MapBottomBand]), and clears the slot when the container leaves the composition. Today the slot is
+ * the **route card**, anchored bottom-left in planning **and** guiding, and the `🛣` routes block that
+ * opens inside it. The card hangs at the bottom, so the bottom edge measures the gap under it: the
+ * room the camera padding has to pay is from the container's **top** down to the bottom of the
+ * screen, and the band is the **min** of the slots (the topmost edge is the tallest room).
  *
- * Measured, never budgeted: the card is a weighted child whose height is what the results list
- * leaves, its POI section opens inside it, and the rows come and go with the route. The camera
- * padding reads the px the screen measured, not the dp the layout budgeted.
+ * Measured, never budgeted: the card is `heightIn(max = cardH)`, its POI section opens inside it, the
+ * routes block opens inside it, and the rows come and go with the route. The camera padding reads the
+ * px the screen measured, not the dp the layout budgeted.
  */
 @Composable
 private fun Modifier.bottomBandSlot(slot: String): Modifier {

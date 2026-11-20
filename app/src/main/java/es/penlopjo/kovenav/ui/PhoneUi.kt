@@ -1165,7 +1165,7 @@ fun PhoneUi(
                 Section("Tipo de ruta") {
                     // El bloque de una sola opción: las 4 rutas excluyentes del SDK (ver [RouteType]),
                     // que sustituyen a los chips `Moto`, `Sin autovías`, `Sin peajes` y `Alternativas`
-                    // de la carta de ruta y del panel de rutas. El tipo elegido va a las
+                    // de la carta de ruta. El tipo elegido va a las
                     // `RoutingOptions` de `setDestinations`, y el mapa recolecta el Flow y recompute
                     // la ruta guiada, así que una elección a pie de ruta se aplica en el primer
                     // segundo. `Moto` no está: el modo `TWO_WHEELER` del SDK responde

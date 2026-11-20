@@ -33,7 +33,7 @@ object KoveShape {
      *  rectangle, not a stadium. */
     const val PILL = 16f
     /** Every card: the result rows, the route card, the radar card, the progress strip, the
-     *  layers panel, the routes panel, the menu sections, the menu tiles. `rounded_background`
+     *  layers panel, the menu sections, the menu tiles. `rounded_background`
      *  is CartoDroid's 12 dp box, and the box the selection gets is the same 12 dp box, so one
      *  radius is the whole app: the rider learns one shape, not four. */
     const val CARD = 12f

@@ -366,11 +366,11 @@ class MapPreviewActivity : ComponentActivity() {
                     // the menu (MainActivity) is the one that refreshes the dataset. The map
                     // only reads the line, in its radar card and in the card of the route.
 
-                    // `Calcular` in the card / the routes panel: the SDK is asked for the routes of
+                    // `Calcular` in the card's routes block (`🛣`): the SDK is asked for the routes of
                     // the stops **on the card right now**, with the 4 route types, one computation
                     // at a time, every probe asked with `SHOW_ALL` so each route is **drawn in full**
-                    // on the map. The rows land in the card and in the routes panel as each route
-                    // answers, because the list is a Flow, and the map ends on the chosen type.
+                    // on the map. The rows land in the card as each route answers, because the list is
+                    // a Flow, and the map ends on the chosen type.
                     onCalcVariants = {
                         val r = KoveRuntime.route.value
                         KoveRuntime.nav?.sweepVariants(destinationsOf(r))

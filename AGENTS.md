@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (28 classes, 210 tests). The report lands in
+- Full check: `.\gradlew.bat test` (28 classes, 211 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -166,25 +166,33 @@ Package: `es.penlopjo.kovenav`
   + `weight(1f)` on the text) so the taps land in one column; long names use `maxLines = 1` + `Ellipsis`
   (one piece of info = one line) and the title link opens the full card. Ring ids unchanged: `resRow`
   / `resAddStop` / `resFlag` / `resCard` (the title link carries `resCard`; `●` runs the row action). 
-## Top-right panel slot (`🗺` layers / `🛣` routes / `📍` paradas)
+## One route surface (`🛣` opens the routes block **inside** the route card)
 
-- One slot, **one panel open at a time**. The mutual exclusion lives in `KoveState`
-  (`toggleLayers` / `toggleRoutes` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never
-  in one layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose
-  would let the bike screen press a door that puts two panels in one slot (`PanelSlotTest.kt`).
-- `🛣` (`ui/PhoneRoutesPanel.kt`) owns `Calcular`, `Alternativas` and the rows of the routes; the
-  `VariantsSection` was moved out of `PhoneLayersPanel.kt` (one panel = one list), and its rows
-  carry the `routes` prefix (`PREFIX_ROUTES`) so they are not the rows of the route card
-  (`PREFIX_CARD`) the rider may have on screen at the same time. The tile is drawn in planning
-  **and** guiding (swapping a route mid-ride is the point; the route card is planning-only), and
-  the bike panel draws the same card (`renderRoutes` in `TftPanelRender.kt`, `routesCard`).
-- The column has **7 tiles planning / 8 guiding**: `tiles` and the panel budget
-  (`btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp`) are computed from the tiles
-  the column really has in the mode — a fixed seven left the panel bottom on top of `■` guiding.
-- After touching the tile or the rows: `powershell -File tools/ring-keys.ps1` (the panel draws
-  `TILE_ROUTES` and the `routes` rows; `SECTION_ROUTES` is a known phone-only gap, listed in the
-  script). **Physical test required**: the routes card hangs in the layers-card anchor of the Kove
-  screen (600x1024 at 320 dpi), and chip rows wrap there.
+- **There is only one route surface**: the route card, anchored **bottom-left**, painted in planning
+  **and** guiding. `🛣` opens/closes the routes block **inside** the card (`Calcular` + the 4 rows of
+  the route types); it is not a panel of the top-right slot. `ui/PhoneRoutesPanel.kt` is deleted, and
+  `RemoteUiKeys.PREFIX_ROUTES` / `SECTION_ROUTES` are gone: with two surfaces the same `Calcular` and
+  the same 4 rows had two keys each (`card/calc` vs `routes/calc`), two rings and two painted cards,
+  and `●` pressed the copy the rider was not looking at.
+- **One prefix, `card`**: `card/calc`, `card/variants` (the section), `card/var::<tipo>` (the rows),
+  `card-start`, `card-clear`, `card/avisos`. The phone registers them, the Kove card paints the same
+  keys, and `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap
+  is closed).
+- The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
+  `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never in one
+  layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose would let the
+  bike screen put two panels in one slot (`PanelSlotTest.kt`). `toggleRoutes` keeps taking the slot in
+  the same state: opening `🛣` closes `🗺`, `📍` and the typed search, because the card's rows and the
+  layers panel cannot both cover the map; closing `🛣` is a plain close and keeps the typed text.
+- The escape ladder (`● doble`) starts at the routes block of the card, then `🗺`, then the whole POI
+  UI. The column keeps **7 tiles planning / 8 guiding** (`tiles` and the panel budget
+  `btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp` are computed from the tiles the
+  column really has in the mode); `🛣` is drawn in both modes, because swapping a route mid-ride is the
+  point of the door.
+- After touching the tile, the block or the rows: `powershell -File tools/ring-keys.ps1` (the card
+  registers `TILE_ROUTES`, `card/calc`, `card/variants` and the rows; the script no longer scans a
+  routes-panel file). **Physical test required**: the card hangs bottom-left on the Kove screen
+  (600x1024 at 320 dpi), its rows wrap inside it, and the yellow line must not run behind it.
 
 ## Route type (`Tipo de ruta` in Ajustes) — and why there is no `Moto`
 
@@ -240,13 +248,15 @@ Package: `es.penlopjo.kovenav`
   `applyMapPadding` adds the right side (44 dp tile + 8 dp end padding) so the frame centers in
   the area the rider sees, not under `N ◎ + − 🗺 🛣 📍`. Framing mid-guidance stays the rider's
   explicit `Ver ruta`: the follow camera owns the frame at 60 km/h.
-- **The route is framed in the lower part of the map, because the panel is at the top.** `MapTopBand` (core) is the
+- **The route is framed in the lower part of the map, because the layers panel is at the top.**
+  `MapTopBand` (core) is the
   measured bottom, in px, of the tallest thing the phone hangs from the top: each top container of `PhoneMapScreen` (the
-  `🛣`/`🗺` panel, the planning pill column, the guiding search block, the radar card, the progress strip) publishes its
+  `🗺` panel, the planning pill column, the guiding search block, the radar card, the progress strip) publishes its
   `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `radar` /
   `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
   of the slots. The band is measured, never budgeted: `heightIn` lays the panel out (it measures less than its budget when
-  the rows are few) and the results list grows with the rows that arrive.
+  the rows are few) and the results list grows with the rows that arrive. **The routes are not a top band**: `🛣` opens the
+  block inside the card, which hangs at the bottom.
 - `MapCentre.topPaddingPx(band, base, sysBar, gap)` is the top padding, and `applyMapPadding` applies it: `setPadding`
   defines the visible area, `newLatLngBounds` centers the bounds in the visible area, so the padding of the band is the
   door that puts the route **below** the panel (on the bike phone, the panel bottom at 1224 px puts the center at 1572 px
@@ -255,15 +265,16 @@ Package: `es.penlopjo.kovenav`
   down, closing it gives the whole map back, and the first emission (band 0 at app start) is not a band change. While
   guiding the follow camera owns the frame, as always.
 - **The bottom band is measured too, and the route card is in it.** `core/MapBottomBand.kt` is
-  `MapTopBand` on the other side: the route card (planning, left, up to a third of the screen when the
-  corridor stop list opens) publishes its **top** edge through `onGloballyPositioned` (the card hangs at
-  the bottom, so its bottom edge measures the 16 dp gap under it, which is not the room the route must
+  `MapTopBand` on the other side: the route card (bottom-left, planning **and** guiding, `heightIn(max`
+  `= cardH)`, and taller when `🛣` opens the routes block or the corridor stop list opens inside it)
+  publishes its **top** edge through `onGloballyPositioned` (the card hangs at
+  the bottom, so its bottom edge measures the 12 dp gap under it, which is not the room the route must
   leave free), the slot is cleared by `DisposableEffect`, and the band is the **min** of the slots.
   `MapCentre.bottomPaddingPx` is the **max** of the SDK footer (168 dp) and the room of the card + 8 dp
   gap, **capped at half the screen**: a padding that swallows the screen makes `newLatLngBounds` answer a
   degenerate zoom. The two bands are the walls the frame has to fit between. `MapPreviewCamera` collects
   `MapBottomBand.topPx` and re-frames **only in planning**; while guiding the follow camera owns the
-  frame, as always. The field check: `Calcular` + `Ver ruta` with the route card open, the yellow line
+  frame, as always. The field check: `Calcular` + `Ver ruta` with `🛣` open, the yellow line
   must not run behind the card, and the log prints `la carta de ruta ocupa Npx de abajo`. The card is on
   the **left**, so if the field shows the line behind it, the card's **bottom** edge belongs in the left
   padding too (the card Box already knows its width, 78 % of the screen).
@@ -276,7 +287,8 @@ Package: `es.penlopjo.kovenav`
   ring** (it is drawn only when the ring is inside the section, and this screen has no scroll).
 
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
-  `route-type` keys are phone-only by rule; the shared rows key (`routes/variants`) **is** scanned.
+  `route-type` keys are phone-only by rule; the shared key of the routes block (`card/variants`, and
+  its `card/var::<tipo>` rows) **is** scanned.
 
 ## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
 
@@ -377,7 +389,7 @@ Package: `es.penlopjo.kovenav`
   the KML/GPX owner; anything else is an encoded polyline). `polyline(s, precision)` scales by
   10^digits, with `polyline6` in the name as the hint. `publish(pts, tag)` writes
   `KoveState.routeEnvelope` and raises `KoveState.routesFrame` (the framing Flow), so the phone
-  (`MapRouteOverlay` + `MapPreviewActivity`) and the bike (`TftRoutePaint` + `renderRoutes`) paint it
+  (`MapRouteOverlay` + `MapPreviewActivity`) and the bike (`TftRoutePaint` + `renderRouteCard`) paint it
   as any SDK route, with **no new license**: `routeEnvelope` holds raw `LatLng` points.
 - **The decoder is one function (`deltasOf`)**: `polyline` scales the deltas, and the unit test
   prints the same deltas the app reads. **The SDK `LatLng` clamps the latitude to ±90**, so the field

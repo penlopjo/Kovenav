@@ -205,9 +205,16 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     }
 
     // --------------------------------------------------------- the route card
+    /** **The one route surface of the bike screen**, drawn in planning **and** guiding, anchored
+     *  bottom-left of the band (see `TftPanelOverlay` layout), with the same keys the phone card
+     *  registers (`card/calc`, `card/var::<tipo>`, `card-start`, `card-clear`). The `routes` panel
+     *  of the panel is gone: `🛣` opens the routes block inside this card, in both modes.
+     */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         val route = KoveRuntime.route.value
-        routeCard.visibility = if (route.isNotEmpty() && !KoveState.navRunning.value) View.VISIBLE else View.GONE
+        // Visible in **both** modes: swapping a route mid-ride is the point of `🛣`, and the card is
+        // now the surface that block lives in (the routes panel is gone), so guiding keeps the card.
+        routeCard.visibility = if (route.isNotEmpty()) View.VISIBLE else View.GONE
         if (routeCard.visibility != View.VISIBLE) return
         routeCard.removeAllViews()
         routeCard.paint(p)
@@ -288,71 +295,75 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // too, with the phone's keys (`card/calc`, `card/var::<tipo>`), so the ring the rider
         // has on the phone card is the ring the rider has on the bike card. The `✓` is the
         // route type the app is routing with.
-        val variants = KoveState.routeVariants.value
-        val activeKey = KoveState.routeType.value.key
-        val varHead = skin.addRow(routeCard)
-        varHead.addView(
-            skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
-            skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        val calc = skin.tv("Calcular", KoveSp.BODY, p.accent)
-        ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
-        val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
-        varHead.addView(calc, calcLp)
-        if (KoveState.variantsBusy.value) {
-            routeCard.addView(
-                skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
-            )
-        }
-        val varStart = ring.pageStart(
-            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
-            variants.size,
-            TftPanelOverlay.VARIANTS_PAGE,
-        )
-        skin.addBox(routeCard, varBox)
-        variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
-            val active = v.key == activeKey
-            val row = skin.addRow(varBox)
-            // The row is the press: `●` sets the route type to that variant and paints its route on
-            // the map, the same press the phone row has. On the bike screen this row IS the
-            // route-type control: there is no Ajustes form here, and the rider of the bike changes
-            // the type by pressing a type. The row never starts guidance: `Seguir ruta` is the door.
-            ring.ringSpec(
-                RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
-                if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
-                row,
-                { ops.pickVariant(v) },
-            )
-            row.addView(
-                // A route the SDK refused is named by its status, not as 0 km.
-                skin.tv(
-                    if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}" else v.status,
-                    12f,
-                    p.ink,
-                    bold = true,
-                ),
+        // `🛣` is the door of this block in **both** modes (the phone card draws the same keys, and the
+        // routes panel that repeated them with a second prefix is gone: one card, one prefix `card`).
+        if (KoveState.routesOpen.value) {
+            val variants = KoveState.routeVariants.value
+            val activeKey = KoveState.routeType.value.key
+            val varHead = skin.addRow(routeCard)
+            varHead.addView(
+                skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            row.addView(
-                skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", KoveSp.META, if (active) p.ok else p.accent),
-                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) },
+            val calc = skin.tv("Calcular", KoveSp.BODY, p.accent)
+            ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
+            val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
+            varHead.addView(calc, calcLp)
+            if (KoveState.variantsBusy.value) {
+                routeCard.addView(
+                    skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
+                    skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
+                )
+            }
+            val varStart = ring.pageStart(
+                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+                variants.size,
+                TftPanelOverlay.VARIANTS_PAGE,
             )
-            varBox.addView(
-                skin.tv(v.type.label, KoveSp.META, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            skin.addBox(routeCard, varBox)
+            variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
+                val active = v.key == activeKey
+                val row = skin.addRow(varBox)
+                // The row is the press: `●` sets the route type to that variant and paints its route on
+                // the map, the same press the phone row has. On the bike screen this row IS the
+                // route-type control: there is no Ajustes form here, and the rider of the bike changes
+                // the type by pressing a type. The row never starts guidance: `Seguir ruta` is the door.
+                ring.ringSpec(
+                    RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
+                    if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
+                    row,
+                    { ops.pickVariant(v) },
+                )
+                row.addView(
+                    // A route the SDK refused is named by its status, not as 0 km.
+                    skin.tv(
+                        if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}" else v.status,
+                        12f,
+                        p.ink,
+                        bold = true,
+                    ),
+                    skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                row.addView(
+                    skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", KoveSp.META, if (active) p.ok else p.accent),
+                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) },
+                )
+                varBox.addView(
+                    skin.tv(v.type.label, KoveSp.META, p.soft),
+                    skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                )
+            }
+            ring.sectionViewport(
+                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+                "rutas alternativas",
+                varBox,
+                variants.size,
+                TftPanelOverlay.VARIANTS_PAGE,
+                vertical = true,
+                rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
             )
         }
-        ring.sectionViewport(
-            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
-            "rutas alternativas",
-            varBox,
-            variants.size,
-            TftPanelOverlay.VARIANTS_PAGE,
-            vertical = true,
-            rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
-        )
         // No help line under the rows: `Calcular` paints the routes on the map in full, and the
         // rider reads them there. The sentence under the list was a row the card paid in height, and
         // the bike card has no scroll, so the last row of the list was clipped by the Kove HUD strip.
@@ -574,104 +585,3 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // screen does not have would be an anillo mentira for the rider of the bike.
     }
 
-    // ---------------------------------------------------------- the routes panel (`🛣`)
-    /**
-     * The routes panel of the phone (`🛣`) drawn in the panel window: the head, `Calcular`,
-     * `Alternativas` and the rows of the routes the SDK computed for the same stops.
-     *
-     * It is a **card of its own** (`routesCard`), in the same bottom-end anchor the layers card
-     * takes: the phone has one top-right slot for the three panels, and the panel window takes
-     * the same rule (see [KoveState]), so only one card is visible at a time.
-     *
-     * The rows are the rows of the phone's routes panel, so their keys carry the `routes` prefix
-     * the phone carries, not the `card` prefix of the route card. The two sections can be drawn on
-     * the same screen at the same time (planning: the card is open, the panel is open), and two
-     * rows with one key are the ring pressing a row the rider is not looking at (see the `id`
-     * parameter of the phone's `MapChip`).
-     *
-     * It is openable **while guiding**: the route card is hidden guiding (the phone hides it too),
-     * so on the bike screen this is the only door to the routes of a ride that has started.
-     */
-    internal fun TftPanelOverlay.renderRoutes(p: PanelSkin.Pal, night: Boolean, availW: Int) {
-        routesCard.visibility = if (KoveState.routesOpen.value) View.VISIBLE else View.GONE
-        if (routesCard.visibility != View.VISIBLE) return
-        routesCard.removeAllViews()
-        routesCard.paint(p)
-        val box = LinearLayout(context).apply { orientation = skin.VERTICAL }
-        routesCard.addView(box, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // The head names the door in words: the tile is a glyph, and the rider who opens it with
-        // the ring reads the line.
-        box.addView(
-            skin.tv("Rutas de estos stops", KoveSp.BODY, p.accent, bold = true),
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
-        val variants = KoveState.routeVariants.value
-        val activeKey = KoveState.routeType.value.key
-        val head = skin.addRow(box)
-        head.addView(
-            skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
-            skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        val calc = skin.tv("Calcular", KoveSp.BODY, p.accent)
-        ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_ROUTES), "Calcular rutas", calc, { ops.calcVariants() })
-        val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
-        head.addView(calc, calcLp)
-        if (KoveState.variantsBusy.value) {
-            box.addView(
-                skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
-            )
-        }
-        if (variants.isNotEmpty()) {
-            val varStart = ring.pageStart(
-                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
-                variants.size,
-                TftPanelOverlay.VARIANTS_PAGE,
-            )
-            skin.addBox(box, routesBox)
-            variants.slice(varStart until min(variants.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { v ->
-                val active = v.key == activeKey
-                val row = skin.addRow(routesBox)
-                // `●` sets the route type to that variant and paints its route on the map, the same
-                // press the phone row has — and on the bike screen this row is the route-type control
-                // itself (no Ajustes form here). The row never starts guidance: `Seguir ruta`
-                // (`card-start`) is the door that starts the selected route.
-                ring.ringSpec(
-                    RemoteUiKeys.variant(RemoteUiKeys.PREFIX_ROUTES, v.key),
-                    if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
-                    row,
-                    { ops.pickVariant(v) },
-                )
-                row.addView(
-                    skin.tv(
-                        if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}" else v.status,
-                        12f,
-                        p.ink,
-                        bold = true,
-                    ),
-                    skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
-                row.addView(
-                    skin.tv(if (active) "✓" else if (v.ok) "usar" else "—", KoveSp.META, if (active) p.ok else p.accent),
-                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) },
-                )
-                routesBox.addView(
-                    skin.tv(v.type.label, KoveSp.META, p.soft),
-                    skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-                )
-            }
-            ring.sectionViewport(
-                RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_ROUTES),
-                "rutas alternativas",
-                routesBox,
-                variants.size,
-                TftPanelOverlay.VARIANTS_PAGE,
-                vertical = true,
-                rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_ROUTES, variants) },
-            )
-            // No help line under the rows (the same rule the phone panel and the card of the bike
-            // have): the sweep paints the routes on the map in full, and the rider of the bike
-            // presses `Seguir ruta` (`card-start`) to run the selected one.
-        }
-    }
