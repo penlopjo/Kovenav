@@ -526,6 +526,16 @@ eso sólo lo da la app pintando sus propias teselas.
       interruptor **Guía OSM (router)** vive en la forma Ajustes (`ajustes/osm-guide`, puerta sólo
       del móvil: la TFT nunca dibuja el menú, y `ring-keys.ps1` no escanea `ui/PhoneUi.kt`), con la
       línea del servidor y la elección persistida (`MainActivity.KEY_OSM_GUIDE`).
+  - **Medido en el móvil, sin la bici (2026-11-20, `tmp/device/2026-11-20-osm/notes.txt`)**: la
+    tarjeta de Ajustes está en pantalla y persiste (`GUÍA OSM (ROUTER)`, `router: …`), el TTS de la
+    guía se crea al arrancar (`guia-osm: TTS lista (es-ES)`), y `Calcular` con la guía encendida pide
+    el router **a la vez** que barre las 4 sondas del SDK. El servidor público respondió **403** al
+    `User-Agent` de Java (`router: el router respondió 403`), así que la petición se manda con
+    `User-Agent` de la app (`5e7def5`). Hubo respuesta HTTP: la petición **llega** al servidor, y la
+    puerta de red (los datos del móvil, con el hotspot de la Kove sin internet) sirve para el router.
+    El móvil quedó **bloqueado con clave** a mitad de sesión (`isKeyguardShowing=true`) y los taps
+    siguientes cayeron en el keyguard: la respuesta 200 y el arranque de `Seguir ruta` siguen sin
+    medirse.
   - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
     con la pantalla apagada (modo pintado), TTS + vibración, recálculo con `RouteStore` al salir de la
     línea, y la línea OSM visible bajo el mirroring.
