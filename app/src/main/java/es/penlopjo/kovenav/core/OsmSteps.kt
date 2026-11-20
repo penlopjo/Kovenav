@@ -217,6 +217,11 @@ object OsmSteps {
         "roundabout", "roundabout turn" ->
             if (s.exit > 0) "En la rotonda, toma la salida ${s.exit}${onto(s)}"
             else "En la rotonda, " + turnVerb(s.modifier) + onto(s)
+        // OSRM-bike (the profile the app asks) answers the exit of a roundabout as its own step,
+        // and the Spanish roundabouts have no `exit_count`: what the rider needs is the road he
+        // leaves the circle on, which lives in `ref`/`name` of this step. Measured in the
+        // Valladolid reply: `ref` = `VA-900`, `name` empty, `exit_count` absent.
+        "exit roundabout" -> "Sal de la rotonda" + onto(s)
         "continue" -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
         "new name" -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
         "notification" -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
@@ -226,7 +231,7 @@ object OsmSteps {
     /** The Kove HUD icon id of a step (the `icon` of the NAVI JSON, port 17818). */
     fun icon(s: OsmStep): Int = when (s.type) {
         "arrive" -> 11
-        "roundabout", "roundabout turn" -> 8
+        "roundabout", "roundabout turn", "exit roundabout" -> 8
         "uturn", "u-turn" -> 7
         "depart", "new name", "notification", "continue" -> 0
         else -> when (dirOf(s.modifier)) {

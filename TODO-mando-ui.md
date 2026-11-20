@@ -463,6 +463,27 @@ eso sólo lo da la app pintando sus propias teselas.
       pasos **sin el punto que comparten dos pasos**: un segmento de 0 m es un rumbo 0, y la cámara
       heading-up mira al norte en cada giro. `code` que no es `Ok` (`NoRoute`, `NotFound`), `legs`
       vacías, `steps` vacías y HTML de un 502 → `null`.
+    - **La respuesta real de OSRM está en la prueba** (`app/src/test/resources/osrm-valladolid-trim.json`, Valladolid → Madrid, `routed-bike`, HTTP 200, `code: Ok`, 416 pasos, 207.892 m,
+      recortada a 13 pasos + llegada, 4.785 m declarados): el decoder lee **14 pasos** y el
+      odómetro de cada paso cierra sobre la distancia que el router publicó
+      (`4.785` = suma de las geometrías, medido, no supuesto), la geometría de cada paso
+      empieza en su propio `maneuver.location` (paso 12: 41,702230,-4,759210 vs location
+      41,702232,-4,759208) y su longitud es el `distance` del paso (3.478 km vs 3478 m), así que
+      **`geometries=polyline` es de 5 dígitos** y `OsmRouter` decodea con 5 (2026-11-20).
+      Con 6 la línea queda a 1/10 (0,55 km para los 4,8 km del fixture) y el rider real
+      (41,70,-4,75) está a >100 km de la línea: la guía no sale del paso 1, y la pantalla pintada
+      no muestra carretera. El decoder **no adivina escalas**: un servidor que responda
+      `polyline6` se pide con `polyline6`, y el host es un pref.
+    - **El perfil de bici de `routing.openstreetmap.de` responde las rotondas sin `exit_count`**
+      (medido en España), y la salida de la rotonda es su propio paso `exit roundabout`: el texto
+      es `Sal de la rotonda en <ref|nombre>` (el paso real dice `Sal de la rotonda en Avenida
+      Pernalta`; con `ref` `VA-900` y nombre vacío, `Sal de la rotonda en VA-900`), el icono es el
+      de rotonda (**8**), no la derecha brusca que da un `turn` genérico. La rotonda sin número
+      dice `En la rotonda, ...` y el `onto` prefiere el nombre a la `ref` (así lo mide la réplica).
+    - **La trampa de los escapes `` está probada**: leer el texto crudo del fixture con regex
+      deja al decoder dos caracteres por escape, y la línea de 62 m se convierte en 5.377 km. La
+      prueba lee la geometría con `JsonSmall`, que es la puerta del router, y la longitud medida
+      vuelve a 62 m. Ninguna lectura de la respuesta es sobre el texto sin desescapar.
     - Iconos Kove (el `icon` del NAVI JSON, puerto 17818): **1** izquierda brusca, **2** derecha
       brusca, **3** izquierda leve, **4** derecha leve, **7** cambio de sentido, **8** rotonda,
       **11** destino, **0** nada. No son los enteros del SDK: un paso OSM no tiene maniobra Google.
