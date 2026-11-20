@@ -42,6 +42,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
+| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` (sin hotspot, así que el espejo se niega y entra el pintado), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame` | `tmp/bench/<fecha>-<slug>/` |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
@@ -82,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 26 clases y 186 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 26 clases y 201 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -98,11 +99,25 @@ variantes falla porque la variante release no tiene tests.
 Qué cubre cada clase (la lista corta, para elegir el filtro):
 
 - `MapCentreTest` — el centro y el encuadre del mapa (`MapCentre.frameOf`, `topPaddingPx`).
+- `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
+  del fondo), el hueco que la carta deja libre, el **techo de media pantalla** (un padding que se traga
+  la pantalla hace que `newLatLngBounds` responda un zoom degenerado), y el centro del encuadre que cae
+  **entre** el panel `🛣` abierto y la carta.
 - `MapLayersTest` — los códigos de teselas medidos en el servidor de teselas desde Europa
   (`lyrs=s` sin etiquetas en la UE, `lyrs=y` híbrida con etiquetas).
+- `MapPrefetchTest` — la cola de la vecina: el rect crecido, la capa `z-1`, el corredor de la ruta, la
+  clave `z_x_y_layer` de la cache, y el `z <= 2` que no pide nada.
 - `MapProjectTest` — la proyección única lat/lng → px, y el mapa que gira con el rumbo.
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding.
+- `OsmRealReplyTest` — la respuesta **real** de `routing.openstreetmap.de` (fixture de Valladolid→Madrid):
+  `geometries=polyline` es de **5 dígitos**, el odómetro de cada paso cierra sobre su `distance`, y la
+  rotonda responde sin `exit_count`.
+- `OsmStepsTest` / `OsmGuideTest` / `OsmVoiceTest` / `OsmRouterTest` / `OsmRouteTest` / `OsmRecalcTest` —
+  la guía del router: pasos de OSRM con iconos Kove, guía de 1 Hz con el maniobra del paso siguiente, las
+  bandas de voz 400/120/150 con memoria por paso, la URL `lon,lat`, la línea polyline/GeoJSON/GPX, y el
+  **recálculo fuera de la ruta** (`OsmRecalcTest`: 8 s sostenidos, no repite en 120 s, el rider entra
+  primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, `📍` paradas) en el
   estado compartido, no en un layout: la TFT pulsa las mismas puertas.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
@@ -296,6 +311,15 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tmp/field/`.
 - `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
   son sondas de hardware: su salida es una sesión de `tmp/field/`.
+- **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
+  con la carta de ruta abierta (la lista de paradas del corredor abierta), y `capture.ps1 -Slug route-card
+  -Dump -Screen`. El log debe decir `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el
+  **borde de arriba** de la carta, que es lo que la banda publica. Si la línea amarilla sale detrás de la
+  carta, la pared **izquierda** entra en el padding (la carta está a la izquierda, y su Box ya sabe su
+  ancho: 78 % de pantalla). La aritmética la fija la JVM (`MapBottomBandTest`, 6 pruebas, en el móvil del
+  campo 1080x2400 density 3,0: banda vacía = pie 564 px, carta con borde a 1500 px paga 924 px, carta que
+  llega a 1000 px queda topada a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, y
+  con el panel `🛣` abierto (1308 px arriba) y la carta (924 px abajo) el centro cae entre las dos paredes).
 
 ## Protocolo de la salida (la prueba física)
 

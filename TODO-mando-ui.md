@@ -304,6 +304,32 @@ se espeja, se lee en el móvil) y comprobar que la letra de las filas, los slide
 es la tinta clara de la paleta. En la TFT, `TftPanelRender` ya escribe `p.ink` en cada letra, así que
 la carta pintada no cae en negro: leerlo en la pantalla de la moto.
 
+- [~] **La carta de ruta entra en el padding de abajo** — **en código** (`core/MapBottomBand.kt`,
+  `MapCentre.bottomPaddingPx`, `MapPreviewCamera`, `bottomBandSlot` en `PhoneMapScreen`). La banda de
+  arriba (`MapTopBand`) pagaba el panel `🛣`, la pastilla, la tarjeta de radar y la barra; abajo se
+  pagaba el pie del SDK (168 dp) más la barra de navegación. La carta de ruta (planning, a la
+  izquierda, hasta un tercio de la pantalla cuando abre la lista de paradas del corredor) no estaba en
+  ese lado: `Ver ruta` encuadraba la carretera y la línea amarilla quedaba **detrás** de la carta, que
+  es lo que el rider lee en marcha. La banda de abajo es la regla de `MapTopBand` en el lado contrario:
+  cada contenedor publica su borde por `onGloballyPositioned`, el slot se borra al salir de la
+  composición, y la banda es el **min** de los slots. Se publica el **borde de arriba** de la carta (la
+  carta cuelga del fondo, así que su borde de abajo mide el hueco de 16 dp que hay bajo ella, que no es
+  el hueco que la ruta tiene que dejar libre). El hueco que se paga es `altura de pantalla - borde`, con
+  8 dp de gap, y está **topado a media pantalla**: un padding que se traga la pantalla hace que
+  `newLatLngBounds` responda un zoom degenerado (la carretera entera en una franja de píxeles). El
+  encuadre solo se rehace en planificación, con la carta en pantalla; con guía en marcha la cámara de
+  seguimiento es la dueña del encuadre. 6 pruebas JVM (`MapBottomBandTest`, 201 en total), medidas en el
+  móvil del campo (1080x2400, density 3,0): banda vacía = pie (564 px), carta con borde a 1500 px paga
+  924 px, una carta que llega a 1000 px queda topada a 1200 px y deja área visible, el centro del
+  encuadre sube 180 px al abrir la carta, y con el panel `🛣` abierto (1308 px arriba) y la carta (924
+  px abajo) el centro cae entre las dos paredes.
+  commit: `1854f82`
+  **Prueba en el móvil (obligatoria):** `Calcular` + `Ver ruta` con la carta de ruta abierta (lista de
+  paradas del corredor abierta), la línea amarilla no pasa detrás de la carta, y el log dice
+  `la carta de ruta ocupa Npx de abajo`. La carta está a la izquierda, así que la pared izquierda también
+  cuenta: si la línea queda detrás de la carta, el **borde de abajo** de la carta entra en el padding de
+  la izquierda, y la banda se publica desde el Box de la carta, que ya sabe su ancho (78 % de pantalla).
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.
@@ -395,7 +421,7 @@ eso sólo lo da la app pintando sus propias teselas.
   vecinos en la dirección del `bearing` (la caja `MapProject.tileBox` ya lo recibe), los `z±1` de las
   teselas visibles y el corredor de la ruta (`KoveState.routeEnvelope` → `tileBox`), con prioridad baja
   y `MAX_MEM_BYTES` mandando. Meta: `pantalla nueva < 1 s` y paneo sin tocar la red.
-- [x] **P3 — el espejo del móvil encendido: `MediaProjection` + `AUTO_MIRROR`, ni la snapshot ni la
+- [~] **P3 — el espejo del móvil encendido: `MediaProjection` + `AUTO_MIRROR`, ni la snapshot ni la
   ventana de la app** — **en código** (`startEspejo` en `MirrorService`,
   `PresentationEncoder.startScreenMirror`, `projectionLauncher` en `MainActivity`). Lo que pidió el rider era
   literal: **con el móvil encendido, la TFT espeja la pantalla**. La primera intentada fue la ventana del SDK
@@ -410,6 +436,8 @@ eso sólo lo da la app pintando sus propias teselas.
   `getMapSnapshotAsync` queda descartado. `[hardware]` pendiente: ver en la Kove que encendido se espeja el
   teléfono y apagado se rellena con teselas, las líneas `modo espejo` / `modo pintado`, y si la Kove estira el
   cuadro (teléfono 1080x2400, display 600x1024) o mete bandas.
+  commit: espejo `4b93cdc` (la display lleva el contenido del teléfono, no una ventana de la app; la
+  aceptación la lanza `Iniciar mirroring`, y el servicio suelta la proyección al dormir la pantalla)
 - [!] **P4 — decideada: las teselas de Google se quedan** — el rider quiere el mapa de Google en
   las dos pantallas, así que `TftMapSource` sigue pidiendo a `mt1.google.com`. Consecuencia escrita:
   **no hay cache compartida** (dos almacenes, dos motores), y la velocidad viene de `A` + `P2`, no de
@@ -445,9 +473,9 @@ eso sólo lo da la app pintando sus propias teselas.
     el encuadre de una curva que rodea la ciudad.
 - [~] **P6 — guía OSM con pasos propios** `[hardware]` — **el núcleo de la guía está en código y
   probado en JVM, y la puerta Android está escrita** (`core/JsonSmall.kt`, `core/OsmSteps.kt`,
-  `core/OsmGuide.kt`, `core/OsmVoice.kt`, `nav/OsmRouter.kt`, `nav/OsmNav.kt`; 48 pruebas en 5
-  clases, 181 en total); el `[hardware]` queda pendiente, y la puerta física es la única forma de
-  cerrar la tarea.
+  `core/OsmGuide.kt`, `core/OsmVoice.kt`, `nav/OsmRouter.kt`, `nav/OsmNav.kt`, `core/OsmRecalc.kt`;
+  56 pruebas en 7 clases, 201 en total); el `[hardware]` queda pendiente, y la puerta física es la única
+  forma de cerrar la tarea.
   `StepsDataService` + `TtsQueue` + `CameraMirror`. Router OSM con `steps` (OSRM `steps=true` /
   Valhalla) → maniobra, distancia, tiempo en tarjetas del panel y TTS, cámara `heading-up`,
   recálculo con `RouteStore`. Navegación propia sin SDK, con la ruta pintada por la app y visible
@@ -547,6 +575,42 @@ eso sólo lo da la app pintando sus propias teselas.
       interruptor **Guía OSM (router)** vive en la forma Ajustes (`ajustes/osm-guide`, puerta sólo
       del móvil: la TFT nunca dibuja el menú, y `ring-keys.ps1` no escanea `ui/PhoneUi.kt`), con la
       línea del servidor y la elección persistida (`MainActivity.KEY_OSM_GUIDE`).
+  - **Hecho (2026-11-20, separar el interruptor de la guía en marcha)**: `KoveState.osmGuiding` es el
+    interruptor de Ajustes y `KoveState.osmRiding` es la guía en marcha. Con `osmGuiding` encendida el
+    rider toca `■` y `Calcular`: el ajuste queda encendido (`Calcular` sigue pidiendo el camino), pero el
+    latido, el lazo de cámara de `MapPreviewActivity` y el icono del manillar leen `osmRiding`, que
+    `OsmNav.start` levanta y `OsmNav.stop` baja. Con la bandera única, `■` dejaba la guía parada y la
+    bandera encendida: la cámara seguía mirando la carretera de una guía parada, y `Calcular` pedía al
+    router una ruta que el rider no estaba guiando. `startOsmRide` se llama antes de `OsmNav.start`
+    para no crear un estado transitorio (`stop` baja `osmRiding`).
+    commit: `e4bfb10`
+  - **Hecho (2026-11-20, el recálculo fuera de la ruta)**: `core/OsmRecalc.kt` es la regla y
+    `OsmNav.tick` es el latido que la ejecuta. Detectar no es recalcular: `OsmGuide.offRoute` (el mismo
+    1 km de `RadarWatch`) avisaba, y la guía seguía dando las palabras de una carretera que el rider ya
+    no sigue, con la TFT pintando la línea vieja. La regla: **8 s sostenidos** fuera de la línea antes de
+    pedir (`OFF_S = 8`), y **no se repite en 120 s** (`REASK_S = 120`) porque el hotspot del manillar es
+    la batería de la moto, que es la batería de la app. La nueva petición **empieza en el rider**: primer
+    waypoint la posición, luego las paradas **por delante** en el orden de la ruta (proyectadas sobre la
+    línea; las de detrás caen, y la parada bajo el rider cae porque su primera pierna es 0 m), y **el
+    destino se mantiene** aunque su proyección caiga fuera de la ventana corta de 0,3 km (la ventana
+    corta es lo que se recalcula, no lo que se pide). Un 120 s sin recalcular es la regla de que la
+    posición de un stop **no** es el centro de la cámara en la guía OSM. La memoria es por **ticks de la
+    guía**, no por reloj del sistema: `tickSecs` cuenta el latido de 1 Hz, `start(plan)` borra la memoria,
+    y la **firma del plan** (`steps:metros:first:last`) abre memoria nueva, así una carretera paralela a
+    2,5 km al este (mismos pasos, mismos metros, mismos giros, extremos distintos) es un plan nuevo y no
+    se le aplica el throttle del plan viejo. 9 pruebas JVM (`OsmRecalcTest`): el latido no pide hasta
+    sostener, no repite en 200 s, el rider entra primero, las paradas de detrás caen, el destino se
+    mantiene, la firma cambia, la guía nueva borra la memoria y no se salta el primer latido.
+    commit: `6bb2f1c`
+  - **Pendiente `[hardware]` de la cámara: la posición del rider es el centro** — con la guía del router
+    en marcha, `MapPreviewActivity` `osmCam` pone la cámara heading-up con el `bearing` de la carretera
+    proyectada, y `updatePosition` del SDK no se ejecuta (el SDK no tiene ruta que guiar): **la cámara no
+    sigue al rider solo con la carretera en pantalla**. Hay que medirlo en la Kove, con la guía en marcha
+    y la pantalla apagada.
+  - **Pendiente `[hardware]` de la voz, la vibración y el recálculo: la puerta está bloqueada por el
+    keyguard, no por el código.** El móvil quedó bloqueado con clave a mitad de la sesión de 2026-11-20
+    (`isKeyguardShowing=true`), los taps siguientes cayeron en el keyguard, y la respuesta 200 del router y
+    el arranque de `Seguir ruta` siguen sin medirse. Hacen falta los dedos del rider.
   - **Medido en el móvil, sin la bici (2026-11-20, `tmp/device/2026-11-20-osm/notes.txt`)**: la
     tarjeta de Ajustes está en pantalla y persiste (`GUÍA OSM (ROUTER)`, `router: …`), el TTS de la
     guía se crea al arrancar (`guia-osm: TTS lista (es-ES)`), y `Calcular` con la guía encendida pide
@@ -558,8 +622,8 @@ eso sólo lo da la app pintando sus propias teselas.
     siguientes cayeron en el keyguard: la respuesta 200 y el arranque de `Seguir ruta` siguen sin
     medirse.
   - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
-    con la pantalla apagada (modo pintado), TTS + vibración, recálculo con `RouteStore` al salir de la
-    línea, y la línea OSM visible bajo el mirroring.
+    con la pantalla apagada (modo pintado), TTS + vibración, el recálculo después de 8 s sostenidos
+    fuera de la línea, y la línea OSM visible bajo el mirroring.
   commit: guía OSM: el núcleo de la guía en JVM (lector JSON estricto, pasos de OSRM con iconos
   Kove y palabras en español, guía de 1 Hz con el maniobra del paso siguiente, bandas de voz
   400/120/150 con memoria por paso); 43 pruebas nuevas, 176 verdes

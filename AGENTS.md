@@ -16,12 +16,14 @@ Package: `es.penlopjo.kovenav`
 - `.../ui/PhoneMapScreen.kt` — Google Maps style overlay of the phone map (search pill,
   quick bike-stop chips, layer chips, turn card, route card); `MapPreviewActivity` hosts
   the Navigation SDK `NavigationView` under it
-- Activities: `MapPreviewActivity` (phone map = NavView), `TftActivity`
+- Activities: `MapPreviewActivity` (phone map = NavView). There is **no `TftActivity`** in the manifest:
+  the Kove screen is painted by `MirrorService` (espejo awake, pintado asleep), and the bench that drives
+  the paint path without the bike is `tools/tft-bank.ps1`.
 
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (26 classes, 186 tests). The report lands in
+- Full check: `.\gradlew.bat test` (26 classes, 201 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -48,6 +50,10 @@ Package: `es.penlopjo.kovenav`
   KB/s of the `svc:` heartbeat, measured against the **30 fps** design (`TFT_FPS = 30`,
   `PAINT_INTERVAL_MS = 33` in `MirrorService`). The `frames=` counter is phone **computation**, not the
   bike screen; the script exits 1 when nothing was delivered, and writes `fps.txt` next to the log).
+  `tools/tft-bank.ps1` is the TFT bench **without the bike**: it wakes the screen, starts `MirrorService`
+  by `DEBUG_TFT` broadcast (no hotspot, so the mirror is refused and the paint path runs), warms the tile
+  screen, pans with `KEYCODE_POWER` + `-Asleep` (the queue and the 3 workers only enter asleep), pulls the
+  log and the PNGs, and prints `p50`/`p90` of `calentado`, `ultima red` and `frame`.
   `p50` in both scripts is the **median**, not the mean: a long tail disguised as an average is the
   classic way to lose a frame budget.
 - The canonical rules (read-only evidence, the field lines go in the commit message, the
@@ -239,9 +245,19 @@ Package: `es.penlopjo.kovenav`
   re-applies the padding, and re-frames **only in planning with a route on the map**: opening the panel pushes the route
   down, closing it gives the whole map back, and the first emission (band 0 at app start) is not a band change. While
   guiding the follow camera owns the frame, as always.
-- **Caveat for the field**: the bottom padding is the SDK footer (168 dp), and the **route card** (left, up to 35 % of
-  the height) is not paid on the bottom side. A framed route can still sit behind the card on the left, so the card's
-  measured bottom belongs to the bottom padding if the field shows it covering the line.
+- **The bottom band is measured too, and the route card is in it.** `core/MapBottomBand.kt` is
+  `MapTopBand` on the other side: the route card (planning, left, up to a third of the screen when the
+  corridor stop list opens) publishes its **top** edge through `onGloballyPositioned` (the card hangs at
+  the bottom, so its bottom edge measures the 16 dp gap under it, which is not the room the route must
+  leave free), the slot is cleared by `DisposableEffect`, and the band is the **min** of the slots.
+  `MapCentre.bottomPaddingPx` is the **max** of the SDK footer (168 dp) and the room of the card + 8 dp
+  gap, **capped at half the screen**: a padding that swallows the screen makes `newLatLngBounds` answer a
+  degenerate zoom. The two bands are the walls the frame has to fit between. `MapPreviewCamera` collects
+  `MapBottomBand.topPx` and re-frames **only in planning**; while guiding the follow camera owns the
+  frame, as always. The field check: `Calcular` + `Ver ruta` with the route card open, the yellow line
+  must not run behind the card, and the log prints `la carta de ruta ocupa Npx de abajo`. The card is on
+  the **left**, so if the field shows the line behind it, the card's **bottom** edge belongs in the left
+  padding too (the card Box already knows its width, 78 % of the screen).
 - **No help sentences and no page sentence under the routes.** Gone: "tocar una ruta la pone y
   arranca la guía" (phone panel, phone card, bike card), the page sentence
   `▲▼◀▶ traen las filas de rutas por tipo: 1–4 de 4` (`RemoteUiScrollHint` of the routes panel), and
@@ -367,3 +383,39 @@ Package: `es.penlopjo.kovenav`
 - 5 JVM tests (`MapPrefetchTest`): the ring excludes the visible box, the `z-1` layer fills the
   short ring (the plan mixes layers — asserted, not assumed), cached keys are never queued twice,
   the router corridor is on the plan, the budget caps and `z <= 2` answers nothing.
+
+## Guía OSM (router propio, sin SDK): el interruptor, la guía en marcha y el recálculo
+
+- **`osmGuiding` is the Ajustes switch, `osmRiding` is the guide running.** One flag was not the same
+  thing: with the switch on, the rider presses `■` and `Calcular`. The switch stays on (it is a setting,
+  `Calcular` keeps asking the router), but the 1 Hz tick, the `osmCam` collector of `MapPreviewActivity`
+  and the handlebar icon read `osmRiding`, which `OsmNav.start` raises and `OsmNav.stop` lowers. With the
+  single flag, `■` left the guide stopped **and the flag on**: the camera kept watching the road of a
+  stopped guide, and `Calcular` asked the router for a route the rider was not guiding. `startOsmRide` is
+  called **before** `OsmNav.start` so no transient state exists (`stop` lowers `osmRiding`).
+- **Detecting is not recalculating.** `OsmGuide.offRoute` (the same 1 km as `RadarWatch`) warned, and the
+  guide kept speaking the words of a road the rider no longer follows, with the TFT painting the old line.
+  `core/OsmRecalc.kt` is the rule, `OsmNav.tick` executes it: **8 s sustained** off the line before asking
+  (`OFF_S = 8`), and **no re-ask for 120 s** (`REASK_S = 120`) because the handlebar hotspot is the bike
+  battery, which is the app battery.
+- **A recalculation starts at the rider.** First waypoint is the position, then the stops **ahead** in the
+  order of the route (projected on the line; the ones behind drop, the stop under the rider drops because
+  its first leg is 0 m), and **the destination is kept** even when its projection falls outside the short
+  0.3 km window: the short window is what is recalculated, not what is asked. `OsmRecalc.stopsOf` projects
+  on `plan.pts` with the same `RoadPois.projectFull` km as the progress bar.
+- **The memory is ticks of the guide, not the system clock.** `tickSecs` counts the 1 Hz beat, `start(plan)`
+  wipes the memory, and the **plan signature** (`steps:metres:first:last`) opens a new memory. Metres and
+  steps alone do not separate two parallel roads: a copy of the fixture 2.5 km east has the same steps, the
+  same metres and the same turns, and it is a new plan. The endpoints are in the signature because the
+  endpoints are what changes when the road moves.
+- **`updatePosition` of the SDK does not run in the OSM guide, so the rider's position must be the camera
+  centre.** `osmCam` puts the camera heading-up with the projected `bearing`; the SDK has no route to
+  guide, so nothing moves the camera with the rider. **Physical test required** (guide running, phone
+  asleep, Kove screen): the camera must follow the rider, not the road.
+- **The door is blocked by the keyguard, not by the code.** The 2026-11-20 session had the phone locked
+  mid-run (`isKeyguardShowing=true`) and the taps fell on the keyguard: the router's HTTP **200** and the
+  start of `Seguir ruta` are still unmeasured. The rider's fingers are required (the 403 of the Java
+  `User-Agent` was fixed in `5e7def5`, and the request carries the app's `User-Agent`).
+- 9 JVM tests (`OsmRecalcTest`, 201 in total): the beat does not ask until sustained, does not repeat in
+  200 s, the rider is first, the stops behind drop, the destination is kept, the signature changes with a
+  parallel road, a new guide wipes the memory and the first tick is not skipped.
