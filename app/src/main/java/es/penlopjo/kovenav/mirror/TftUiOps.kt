@@ -118,9 +118,9 @@ class TftUiOps(private val ctx: Context) {
         KoveLog.add("mando", "navegación parada desde la TFT")
     }
 
-    /** `Calcular`: the probe sweep on the stops of the card as it is. */
+    /** `Calcular`: la tanda sobre los stops de la carta tal como está. */
     fun calcVariants() {
-        KoveRuntime.nav?.sweepVariants(RouteOps.destinationsOf(KoveRuntime.route.value))
+        RouteOps.calcVariants("la TFT")
     }
 
     /** A variant row pressed: the route **type** moves to that variant and its route is drawn in

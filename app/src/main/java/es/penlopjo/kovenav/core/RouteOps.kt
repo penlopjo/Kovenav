@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.core
 import android.content.Context
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.ui.coordPin
@@ -51,6 +52,39 @@ object RouteOps {
         KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
         KoveLog.add("mando", "guiando ${route.size} waypoint(s) desde $tag")
         return true
+    }
+
+    /** `Calcular` de la carta: la tanda de 4 tipos sobre la carta **tal como está**. Es activa
+     *  siempre que la carta tenga al menos un stop; con la carta vacía el `Calcular` queda sin
+     *  objeto, y el log lo dice. `Calcular` no arranca la guía: `Seguir ruta` es la puerta de la guía. */
+    fun calcVariants(tag: String = "la carta"): Boolean {
+        val route = KoveRuntime.route.value
+        if (route.isEmpty()) {
+            KoveLog.add("ruta", "la carta está vacía: no hay destino para calcular rutas")
+            return false
+        }
+        KoveRuntime.nav?.sweepVariants(destinationsOf(route))
+        // La guía del router (P6): `Calcular` pide también el camino al router con las mismas
+        // paradas, y la respuesta publica la línea (`OsmSteps.publish`), que es la carretera que
+        // el pintor, la tarjeta y la cámara leen. Con la guía off el router no se pide: una
+        // petición a un servidor externo en cada `Calcular` no es lo que el rider pidió.
+        if (KoveState.osmGuiding.value) {
+            OsmRouter.request(osmPoints(route), KoveState.osmRouterHost.value)
+        }
+        KoveLog.add("ruta", "Calcular desde $tag: ${route.size} stop(s)")
+        return true
+    }
+
+    /** The stops as (lat, lng) for the router ask. A stop whose coordinates are not known
+     *  (`FetchPlace` pending) is skipped, so the corridor routes between neighbours. */
+    fun osmPoints(route: List<Prediction>): List<Pair<Double, Double>> {
+        val out = route.mapNotNull { p ->
+            p.coordPin()?.let { it.latitude to it.longitude } ?: RouteStore.coords.value[p.placeId]
+        }
+        if (out.size < route.size) {
+            KoveLog.add("guia-osm", "${route.size - out.size} parada(s) sin coordenadas no entran en la petición al router")
+        }
+        return out
     }
 
     /** A place picked from the results: appended as the last stop (the destination), with the

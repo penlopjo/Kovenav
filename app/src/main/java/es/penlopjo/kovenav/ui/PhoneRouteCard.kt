@@ -492,7 +492,7 @@ internal fun VariantsSection(
                 .remoteUiTarget(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", onCalc)
                 .background(pal.accentSoft, RoundedCornerShape(KoveShape.CHIP.dp))
                 .remoteUiRing(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), KoveShape.CHIP.dp)
-                .clickable(onClick = onCalc)
+                .clickable(enabled = !busy, onClick = onCalc)
                 .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
         )
     }

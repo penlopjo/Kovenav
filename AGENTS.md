@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (29 classes, 214 tests). The report lands in
+- Full check: `.\gradlew.bat test` (30 classes, 217 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -178,6 +178,11 @@ Package: `es.penlopjo.kovenav`
   `card-start`, `card-clear`, `card/avisos`. The phone registers them, the Kove card paints the same
   keys, and `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap
   is closed).
+- **`Calcular` is active whenever the route card has one stop.** `RouteOps.calcVariants("la carta")` is
+  the door for the phone and `TftUiOps.calcVariants("la TFT")` is the same door on the Kove ring. The
+  card is drawn when `route.isNotEmpty()`, so a single stop makes `Calcular` clickable; only `busy`
+  disables the phone row while the SDK sweep is running, and the empty card logs `la carta está vacía`.
+  `CalcVariantsActiveTest` asserts the one-stop/empty-card rule, not a Compose layout.
 - The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
   `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never in one
   layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose would let the

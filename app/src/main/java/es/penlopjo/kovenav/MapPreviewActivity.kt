@@ -367,19 +367,9 @@ class MapPreviewActivity : ComponentActivity() {
                     // the stops **on the card right now**, with the 4 route types, one computation
                     // at a time, every probe asked with `SHOW_ALL` so each route is **drawn in full**
                     // on the map. The rows land in the card as each route answers, because the list is
-                    // a Flow, and the map ends on the chosen type.
-                    onCalcVariants = {
-                        val r = KoveRuntime.route.value
-                        KoveRuntime.nav?.sweepVariants(destinationsOf(r))
-                        // La guía del router (P6): `Calcular` pide también el camino al router con
-                        // las mismas paradas, y la respuesta publica la línea (`OsmSteps.publish`),
-                        // que es la carretera que el pintor, la tarjeta y la cámara leen. Con la guía
-                        // off el router no se pide: una petición a un servidor externo en cada
-                        // `Calcular` no es lo que el rider pidió.
-                        if (KoveState.osmGuiding.value) {
-                            OsmRouter.request(waypointsOfRoute(r), KoveState.osmRouterHost.value)
-                        }
-                    },
+                    // a Flow, and the map ends on the chosen type. `RouteOps.calcVariants` is active
+                    // whenever the card has a stop, phone and Kove.
+                    onCalcVariants = { RouteOps.calcVariants("la carta") },
                     // A row pressed: the Ajustes block moves to the type that route was computed
                     // with (persisted, as the block is) and its route is drawn on the map. The row
                     // does **not** start guidance: `Seguir ruta` (`onStartNav`) is the door that

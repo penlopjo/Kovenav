@@ -357,7 +357,8 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   mirando. La regla nueva: **una superficie** (la carta, anclada **abajo-izquierda**, pintada planeando
   **y** guiando), **una puerta** (`🛣` abre/cierra el bloque `Calcular` + las 4 filas **dentro** de la
   carta), **un prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`,
-  `card-clear`, `card/avisos`. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
+  `card-clear`, `card/avisos`. **`Calcular` está activo si la carta tiene al menos un stop**: `RouteOps.calcVariants("la carta")` es la puerta, `TftUiOps` usa la misma puerta, y la fila `Calcular` de la carta
+  queda deshabilitada solo con la tanda en curso. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
   porque un `Calcular` de planning deja la línea del SDK en el mapa, y `RouteDraw.plan` responde `CLEAR`
   cuando la carta no tiene puntos, que limpia el overlay. `PREFIX_ROUTES` y `SECTION_ROUTES` salen de la tabla, y
   `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil 54
@@ -366,8 +367,9 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   cierra `🗺`, `📍` y la búsqueda escrita, porque las filas de la carta y el panel de capas no pueden
   tapar el mapa a la vez). 7 pruebas JVM (`MapBottomBandTest` añade el bloque `🛣` dentro de la carta:
   pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
+  `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino),
   `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 214 en total.
+  que no queda ninguna clave `routes`. 217 en total.
   **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre la carta abajo-izquierda
   con `Calcular` y las filas de los 4 tipos; la línea amarilla y el pie del SDK (168 dp) quedan fuera de
   la carta, `Vaciar` quita la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del

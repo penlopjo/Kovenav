@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 29 clases y 214 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 30 clases y 217 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 29 clases
+powershell -File tools/test-jvm.ps1                                    # las 30 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -124,6 +124,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
   y una sola clave `card` para `Calcular` y las filas (el `routes` de la segunda copia no vuelve).
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
+- `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
+  dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
+  coordenadas.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
 - `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.
@@ -349,7 +352,8 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   mide las bandas de la imagen publicada (la TFT negra se responde con números). Con la preview cerrada, el
   latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
-  con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. El log debe decir
+  con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
+  carta, `Calcular` debe estar activo (tappable); con la carta vacía, no, y `RouteOps` registra la razón. El log debe decir
   `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba** de la carta, que
   es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
   que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
