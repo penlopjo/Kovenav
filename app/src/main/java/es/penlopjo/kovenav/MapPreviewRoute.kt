@@ -233,21 +233,25 @@ import kotlinx.coroutines.launch
             }
             OsmNav.start(plan)
             KoveRuntime.nav?.startOsmRide()
+            KoveState.navRunning.value = true
             if (closeCard) {
                 KoveState.routeCardOpen.value = false
                 KoveState.routesOpen.value = false
                 KoveLog.add("ruta", "la carta de ruta se cierra al arrancar la guía")
             }
             KoveLog.add("guia-osm", "Seguir ruta con el router: ${plan.steps.size} pasos, ${plan.totalMeters} m")
+            KoveLog.add("guía", "la guía del router arranca: `navRunning` es true, así que `■` está en la columna")
             return
         }
         KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
+        KoveState.navRunning.value = true
         if (closeCard) {
             KoveState.routeCardOpen.value = false
             KoveState.routesOpen.value = false
             KoveLog.add("ruta", "la carta de ruta se cierra al arrancar la guía")
         }
         KoveLog.add("map", "guiando ${route.size} waypoint(s) desde el preview")
+        KoveLog.add("guía", "la guía arranca: `navRunning` es true, así que `■` está en la columna")
     }
 
     /**

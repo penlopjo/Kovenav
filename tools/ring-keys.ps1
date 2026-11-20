@@ -49,10 +49,11 @@ $root = Split-Path -Parent $PSScriptRoot
 
 $keysFile = Join-Path $root "app/src/main/java/es/penlopjo/kovenav/core/RemoteUiKeys.kt"
 # The phone screen is **not one file**: it was split (`PhoneMapScreen` + `PhoneMapControls` +
-# `PhoneRouteCard` + `PhoneLayersPanel`), and the pill lives in `PhoneMapControls`, so scanning
-# only `PhoneMapScreen` reported drift on a clean tree (`PILL`, `PILL_CLEAR` as keys the phone
-# registers and the script never looked at). The phone side is the whole ring package, and
-# `ui/PhoneUi.kt` stays out for the rule written in the header of this script.
+# `PhoneRouteCard` + `PhoneLayersPanel` + `PhoneGuidanceCards`), the pill lives in `PhoneMapControls`,
+# and the top-left guidance stack lives in `PhoneGuidanceCards`, so scanning only `PhoneMapScreen`
+# reported drift on a clean tree (`PILL`, `PILL_CLEAR` as keys the phone registers and the script never
+# looked at). The phone side is the whole ring package, and `ui/PhoneUi.kt` stays out for the rule
+# written in the header of this script.
 $uiDir = "app/src/main/java/es/penlopjo/kovenav/ui"
 $phoneFiles = if ($PhoneFile) {
     @($PhoneFile)
@@ -60,7 +61,7 @@ $phoneFiles = if ($PhoneFile) {
     # The routes block is **not** a file of its own: `🛣` opens `Calcular` and the rows inside the route
     # card, so the card file is the whole ring package of the routes (the routes panel that carried a
     # second prefix is gone).
-    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt') |
+    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt', 'PhoneGuidanceCards.kt') |
         ForEach-Object { Join-Path $root "$uiDir\$_" }
 }
 # The panel is **not one file** either (`TftPanelOverlay` = the window and the tile column,
@@ -122,7 +123,11 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 # `CHIP_RADAR_LIST` is not a gap: the panel draws the **same** key with the short `Radar` word,
 # and it reaches the key through `catKey` (the builder), so the constant appears only on the
 # phone, where the label is the long `Radar (lista)`.
-$phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST')
+# The phone guidance card has one extra stop square, `guidance-stop`: it is the phone card surface, and
+# the right column keeps the shared `TILE_STOP` tile, which the panel draws. `PhoneGuidanceCards.kt` is
+# scanned, so the card key is known, and the gap is documented: the bike screen stops guidance from the
+# tile, not from the card.
+$phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST', 'GUIDANCE_STOP')
 
 # The ids of the scrollable sections (`SECTION_*`) are part of the contract of the scroll door
 # too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The two

@@ -127,6 +127,8 @@ object KoveSize {
     const val GUIDE_CARD_W = 230f
     /** The speed circle inside the radar card, in dp. */
     const val LIMIT_CIRCLE = 42f
+    /** The top room the SDK turn card occupies; the phone guidance card starts below it. */
+    const val SDK_TOP = 64f
     /** The progress mark radius, in dp. The phone uses `MARK_R * 2` as its size. */
     const val MARK_R = 9f
     /** The row the progress bar rides in, in dp. */

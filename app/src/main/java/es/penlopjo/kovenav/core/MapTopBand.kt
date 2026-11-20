@@ -4,9 +4,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The **top band**: the bottom edge (in px, in root coordinates) of the tallest thing the phone
+ * The top band: the bottom edge (in px, in root coordinates) of the tallest thing the phone
  * screen hangs from the top — the layers panel (`🗺`), the search pill with its chips and results,
- * the radar card, the progress strip. The **routes** are not here: `🛣` opens the routes block inside
+ * the top-left guidance stack (turn card, radar card, progress strip), and the progress strip. The
+ * **routes** are not here: `🛣` opens the routes block inside
  * the route card, which hangs at the **bottom** ([MapBottomBand]), so opening `🛣` never pushes a top
  * band down over the map.
  *
@@ -32,6 +33,8 @@ object MapTopBand {
     const val SLOT_SEARCH_GUIDING = "search-guiding"
     const val SLOT_RADAR = "radar"
     const val SLOT_BAR = "bar"
+    /** The top-left guidance stack: turn card, radar card, progress strip. One column, one slot. */
+    const val SLOT_GUIDANCE = "guidance"
 
     private val slots: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
     private val _bandPx = MutableStateFlow(0)

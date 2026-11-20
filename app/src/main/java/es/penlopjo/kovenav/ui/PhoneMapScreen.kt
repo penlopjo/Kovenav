@@ -77,6 +77,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.GuidanceCard
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -470,45 +471,42 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ the radar card (top-left, while guiding)
-        // Google Maps puts its speed-camera card at the top-left of the map, and this is
-        // the same slot: the radar ahead, its limit and the metres of route left to it.
-        // It is drawn **while guiding**, because the 1 Hz radar watch only runs on the
-        // guidance feed; the planning list lives in the route card. `radarAhead` is a
-        // delegated Flow value, so it is copied to a local before the null check (a smart
-        // cast on a delegate is not allowed).
+        // ------------------------------------------------ the top-left guidance stack (guiding)
+        // The turn card, the radar card and the progress bar are **one** top-left column, not three
+        // absolute boxes: a stack is the layout that keeps `●` on a stop square inside the turn card,
+        // the radar below it, and the bar below the radar, with one measured band slot. The SDK's own
+        // turn card owns the 64 dp top band, so the app card starts under it when it is drawn; when no
+        // app card is drawn, the radar/strip keep the old top room. The search guiding block is drawn
+        // later, so opening the mid-ride search covers this column and closing it gives the column back.
         val ahead = radarAhead
-        if (radarWatch && ahead != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 12.dp, top = if (navRunning) 12.dp else 96.dp)
-                    .topBandSlot(MapTopBand.SLOT_RADAR),
-            ) {
-                RadarCard(ahead, night, navRunning)
-            }
-        }
-
-        // ------------------------------------------------ the progress bar (guiding)
-        // The bar the rider asked for, on the **same geometry** the radar watch uses. The
-        // SDK's trip progress bar lives inside the `NavigationView`: its content is not
-        // readable and its marks are not ours to place, so the marks of a Kove ride (the
-        // waypoints, the gas stations, the radars that face us) go on a bar the app lays
-        // out. It hangs under the radar card, in the same top-left slot, because the SDK's
-        // cards and footer sit bottom-center.
-        if (navRunning && barTotal > 0 && barMarks.isNotEmpty()) {
-            Box(
+        val tbt = KoveState.tbt.collectAsState().value
+        val showGuidanceCard = GuidanceCard.visible(
+            navRunning = navRunning,
+            guidanceText = tbt.guidanceText,
+            maneuver = tbt.maneuver,
+            distanceToStepMeters = tbt.distanceToStepMeters,
+        )
+        if (showGuidanceCard || (radarWatch && ahead != null) || (navRunning && barTotal > 0 && barMarks.isNotEmpty())) {
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(
                         start = KoveSpace.MD.dp,
-                        top = if (radarWatch && ahead != null) 96.dp else 12.dp,
+                        top = if (showGuidanceCard) KoveSize.SDK_TOP.dp else KoveSpace.MD.dp,
                     )
-                    .topBandSlot(MapTopBand.SLOT_BAR),
+                    .topBandSlot(MapTopBand.SLOT_GUIDANCE),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
             ) {
-                GuidanceProgressStrip(barMarks, barTotal, barKm, night)
+                if (showGuidanceCard) {
+                    GuidanceTurnCard(tbt, night, onStop)
+                }
+                if (radarWatch && ahead != null) {
+                    RadarCard(ahead, night, navRunning)
+                }
+                if (navRunning && barTotal > 0 && barMarks.isNotEmpty()) {
+                    GuidanceProgressStrip(barMarks, barTotal, barKm, night)
+                }
             }
         }
 

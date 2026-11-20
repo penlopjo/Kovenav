@@ -8,8 +8,10 @@ import org.junit.Test
 
 /**
  * The top band: the bottom edge of what the phone screen hangs from the top, measured by Compose
- * and read by the camera padding. The routes panel is at the top, so the route the rider asks to
- * see has to land **below** it, in the lower part of the map.
+ * and read by the camera padding. The layers panel is at the top, so the route the rider asks to
+ * see has to land **below** it, in the lower part of the map. The top-left guidance stack is a
+ * top slot too: the turn card, the radar card and the strip are one column, and closing that column
+ * gives the band back.
  *
  * The band is the **max** of the slots (the panel, the pill column, the radar card, the strip): the
  * tallest thing is the wall the route must clear. The padding is what turns that wall into the
@@ -62,6 +64,20 @@ class MapTopBandTest {
         assertTrue("la ruta cae en la mitad baja", yOpen > h / 2)
         assertTrue("la ruta sube por encima de la mitad con el panel cerrado", yClosed < h / 2)
         assertTrue("la franja visible existe", yOpen - yClosed > 250)
+    }
+
+    @Test
+    fun `theGuidanceStackIsATopSlotAndClosesFromTheBand`() {
+        MapTopBand.reset()
+        MapTopBand.setSlot(MapTopBand.SLOT_GUIDANCE, 220)
+        assertEquals(220, MapTopBand.bandPx.value)
+        MapTopBand.setSlot(MapTopBand.SLOT_PANEL, 1224)
+        assertEquals(1224, MapTopBand.bandPx.value)
+        MapTopBand.clearSlot(MapTopBand.SLOT_PANEL)
+        assertEquals(220, MapTopBand.bandPx.value)
+        MapTopBand.clearSlot(MapTopBand.SLOT_GUIDANCE)
+        assertEquals(0, MapTopBand.bandPx.value)
+        MapTopBand.reset()
     }
 
     /** The band is a px number, never negative: a container measured before it is laid out (0) does

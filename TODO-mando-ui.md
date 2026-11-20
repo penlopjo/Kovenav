@@ -369,7 +369,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
   `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino),
   `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 221 en total.
+  que no queda ninguna clave `routes`. 227 en total.
   **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre la carta abajo-izquierda
   con `Calcular` y las filas de los 4 tipos; la línea amarilla y el pie del SDK (168 dp) quedan fuera de
   la carta, `Vaciar` quita la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del
@@ -392,13 +392,29 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir ruta`
   está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
   carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
-  carta+bloque / cierra solo bloque. 221 en total.
+  carta+bloque / cierra solo bloque. 227 en total.
   **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir ruta` arranca y la carta desaparece
   del mapa; `🛣` la trae de nuevo; `■` es rojo, no cian; con la carta vacía `Seguir ruta` no está
   seleccionable y el log dice `no hay ruta`.
   **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir ruta` pinta y luego la carta deja de
   pintarse, `🛣` la trae, `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre
   `Seguir ruta` no arranca si no hay ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
+
+- [~] **La carta de guiado y `■` pintan al arrancar la guía** — **en código** (`core/GuidanceCard.kt`,
+  `core/GuidanceArrow.kt`, `core/MapTopBand.kt`, `ui/PhoneGuidanceCards.kt`, `ui/PhoneMapScreen.kt`,
+  `MapPreviewRoute.kt`, `ui/theme/KoveDesign.kt`). Tres defectos: al guiar no se veían las indicaciones en
+  el teléfono; `■` de parar no aparecía en la pantalla porque `navRunning` se dejaba al callback del SDK; y
+  la carta de ruta ya se cierra al arrancar, así que el mapa guiado necesita una superficie de giro. La
+  nueva regla: `GuidanceTurnCard` pinta arriba-izquierda la carta de giro con el glifo/bitmap de la
+  maniobra, `GuidanceArrow` lee la instrucción de OSRM, `KoveProtocol.koveIcon` lee el int del SDK, los
+  metros y los km que quedan. La carta tiene su propio `■` rojo (`RemoteUiKeys.GUIDANCE_STOP`,
+  `pal.danger/onDanger`), la columna derecha conserva `TILE_STOP`, y `startGuidance()` pone
+  `KoveState.navRunning = true` sin esperar al SDK. La carta sólo se pinta si `GuidanceCard.visible` es
+  true, no si el payload TBT está vacío, y la top band usa un solo slot `guidance` para carta, radar y
+  barra. `tools/ring-keys.ps1` acepta `guidance-stop` como hueco solo de móvil. 6 pruebas JVM de
+  `GuidanceCardTest` + 1 de `MapTopBandTest`. **Prueba en el móvil (obligatoria):** tras `Seguir ruta` se ve
+  la carta, `■` está rojo, `capture.ps1 -Slug guia-turn-card -Dump -Screen` y el log dice `la guía arranca:
+  navRunning es true, así que ■ está en la columna`.
 
 - [~] **Preview del frame del pintado en el teléfono** — **en código** (`core/TftPreview.kt`,
   `KoveState.tftPreview`/`tftPreviewOn`/`tftStatusLine`, el latido de `MirrorService.paintLoop`, la fila de

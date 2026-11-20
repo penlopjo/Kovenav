@@ -122,6 +122,8 @@ object RemoteUiKeys {
     // ---------------------------------------------------------------- the route card
     const val CARD_START = "card-start"
     const val CARD_CLEAR = "card-clear"
+    /** The phone guidance card owns its stop square; the right column has the shared `■` tile. */
+    const val GUIDANCE_STOP = "guidance-stop"
     /** The 1 Hz radar watch switch **in the card** (the same switch as the `📷` tile of the
      *  layers panel, drawn in a second place because the radar list is in the card). */
     const val CARD_AVISOS = "card/avisos"

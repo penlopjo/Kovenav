@@ -44,6 +44,7 @@ import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.core.OsmGuidance
@@ -305,7 +306,7 @@ import kotlinx.coroutines.launch
      * strip. The band is the **measured** bottom of the tallest top container, and it is what puts a
      * framed route in the **lower part** of the map: the layers panel sits at the top and is not
      * transparent to the route, so the padding grows to its bottom and `newLatLngBounds` centers the
-     * route below it. With no band, the base 64 dp of the SDK turn card is the top room.
+     * route below it. With no band, the base `KoveSize.SDK_TOP` (64 dp) is the top room.
      *
      * The bottom side carries the **bottom band** ([MapBottomBand]): the route card, painted in
      * planning **and** guiding and anchored bottom-left, which is not in the 168 dp the SDK footer
@@ -319,7 +320,7 @@ import kotlinx.coroutines.launch
         val d = resources.displayMetrics.density
         val top = MapCentre.topPaddingPx(
             bandPx = MapTopBand.bandPx.value,
-            basePx = (64 * d).toInt(),
+            basePx = (KoveSize.SDK_TOP * d).toInt(),
             sysBarPx = sysBar.top,
             gapPx = (8 * d).toInt(),
         )

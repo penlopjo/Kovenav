@@ -70,6 +70,9 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.GuidanceArrow
+import es.penlopjo.kovenav.core.TbtInfo
+import es.penlopjo.kovenav.kove.KoveProtocol
 import es.penlopjo.kovenav.ui.theme.CardNight
 import es.penlopjo.kovenav.ui.theme.CardLight
 import kotlinx.coroutines.delay
@@ -141,6 +144,98 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
                 color = pal.warn,
             )
         }
+    }
+}
+
+/**
+ * The phone turn card: the maneuver, the metres to the maneuver, the kilometres left, and the
+ * red square that stops the guidance. The SDK card is the SDK's own UI and is not ours to mark up
+ * (`StylingOptions` only tints it); this card is the app card for the same guided ride, so the
+ * rider sees the next step even when the SDK card is not on the phone map, and `■` is painted on
+ * the card itself, not only in the right column.
+ *
+ * The card uses the same TBT payload as the Kove HUD: `guidanceText` is the router instruction
+ * when OSM is guiding, `maneuverIcon` is the Google maneuver bitmap when the SDK is guiding, and
+ * `KoveProtocol.koveIcon` maps the SDK maneuver int to the Kove icon table. A card without a step
+ * is not painted (`GuidanceCard.visible`).
+ *
+ * **Physical test required**: the card is a map surface, so the turn glyph, the SDK bitmap, the
+ * red square and the top band padding must be seen on the phone with the bike guiding.
+ */
+@Composable
+internal fun GuidanceTurnCard(
+    tbt: TbtInfo,
+    night: Boolean,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pal = kovePalNow()
+    val icon = if (KoveState.osmRiding.value) {
+        KoveState.osmGuidance.value?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
+    } else {
+        KoveProtocol.koveIcon(tbt.maneuver)
+    }
+    val glyph = GuidanceArrow.glyphOf(icon)
+    val meters = if (tbt.distanceToStepMeters >= 0) "${tbt.distanceToStepMeters} m" else null
+    val remaining = if (tbt.remainingMeters >= 0) "${"%.1f".format(tbt.remainingMeters / 1000.0)} km" else null
+    val summary = listOfNotNull(meters, remaining).joinToString(" · ")
+    val title = when {
+        tbt.guidanceText.isNotBlank() -> tbt.guidanceText
+        tbt.road.isNotBlank() -> "Seguir por ${tbt.road}"
+        else -> "Guía"
+    }
+
+    Row(
+        modifier = modifier
+            .width(KoveSize.GUIDE_CARD_W.dp)
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                stroke = KoveStroke.ACCENT,
+                accent = pal.warn,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+    ) {
+        // The maneuver plate is CartoDroid's attention yellow, with the SDK bitmap when the SDK
+        // has one, and the Kove icon glyph when the router has no bitmap. The red square is the
+        // stop door, so it sits on the card the rider is looking at.
+        Box(
+            modifier = Modifier
+                .size(KoveSize.LIMIT_CIRCLE.dp)
+                .background(pal.warn, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            val bmp = tbt.maneuverIcon
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "manipura",
+                    modifier = Modifier.size(KoveSize.MANEUVER_ICON.dp),
+                )
+            } else {
+                Text(glyph, style = KoveType.cardTitle, color = pal.onWarn)
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = KoveType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (summary.isNotBlank()) {
+                Text(summary, style = KoveType.meta, color = pal.soft)
+            }
+            Text("guía en marcha", style = KoveType.caption, color = pal.warn)
+        }
+        RowActionChip(
+            RemoteUiKeys.GUIDANCE_STOP,
+            RemoteUiKeys.TILE_STOP,
+            "Parar la guía",
+            night,
+            pal.onDanger,
+            KoveSize.TILE.dp,
+            onStop,
+            fill = pal.danger,
+        )
     }
 }
 

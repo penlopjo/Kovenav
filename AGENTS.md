@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (30 classes, 221 tests). The report lands in
+- Full check: `.\gradlew.bat test` (31 classes, 227 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -275,12 +275,20 @@ Package: `es.penlopjo.kovenav`
 - **The route is framed in the lower part of the map, because the layers panel is at the top.**
   `MapTopBand` (core) is the
   measured bottom, in px, of the tallest thing the phone hangs from the top: each top container of `PhoneMapScreen` (the
-  `🗺` panel, the planning pill column, the guiding search block, the radar card, the progress strip) publishes its
-  `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `radar` /
-  `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
+  `🗺` panel, the planning pill column, the guiding search block, the top-left guidance column, the radar card, the progress
+  strip) publishes its
+  `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `guidance` /
+  `radar` / `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
   of the slots. The band is measured, never budgeted: `heightIn` lays the panel out (it measures less than its budget when
   the rows are few) and the results list grows with the rows that arrive. **The routes are not a top band**: `🛣` opens the
   block inside the card, which hangs at the bottom.
+- **The guidance card is painted by the app, not by the SDK.** `PhoneGuidanceCards.GuidanceTurnCard` is the top-left turn card
+  for the guided ride: `GuidanceCard.visible` opens it only when `navRunning` has a TBT payload (SDK `maneuver`, router
+  `guidanceText`, or metres to a step), `GuidanceArrow` picks the glyph from the router instruction when there is no SDK bitmap,
+  `KoveProtocol.koveIcon` maps the SDK maneuver int, and `KoveSize.SDK_TOP` (64 dp) is the top room of the SDK card. The card
+  carries its own red `■` (`RemoteUiKeys.GUIDANCE_STOP`, `RowActionChip` with `pal.danger` / `pal.onDanger`), and the right
+  column keeps the shared `TILE_STOP` tile. `startGuidance()` raises `KoveState.navRunning` immediately, so `■` is drawn from
+  the first second of guidance, not after the SDK route-status callback.
 - `MapCentre.topPaddingPx(band, base, sysBar, gap)` is the top padding, and `applyMapPadding` applies it: `setPadding`
   defines the visible area, `newLatLngBounds` centers the bounds in the visible area, so the padding of the band is the
   door that puts the route **below** the panel (on the bike phone, the panel bottom at 1224 px puts the center at 1572 px
@@ -312,7 +320,9 @@ Package: `es.penlopjo.kovenav`
 
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys are phone-only by rule; the shared key of the routes block (`card/variants`, and
-  its `card/var::<tipo>` rows) **is** scanned.
+  its `card/var::<tipo>` rows) **is** scanned. `PhoneGuidanceCards.kt` is scanned: its `guidance-stop` square is a phone-only
+  gap, documented in `tools/ring-keys.ps1`, because the bike panel stops guidance from the shared `TILE_STOP` tile, not from
+  the phone card.
 
 ## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
 
