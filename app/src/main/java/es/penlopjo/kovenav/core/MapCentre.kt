@@ -108,6 +108,29 @@ object MapCentre {
     fun topPaddingPx(bandPx: Int, basePx: Int, sysBarPx: Int, gapPx: Int = 24): Int =
         maxOf(basePx, bandPx + gapPx) + sysBarPx
 
+    /**
+     * The bottom camera padding, in px: the room the SDK footer needs (168 dp + the nav bar,
+     * measured on the phone), and the room the phone hangs from the bottom ([MapBottomBand.topPx])
+     * on a screen of [screenPx], with a gap. The **max** of the two: the planning route card hangs
+     * on the left, at the bottom of the map column, and the padding is the door that keeps the
+     * framed route **out of the card** — without it, the line the rider asked to see whole is
+     * painted behind a card of stops.
+     *
+     * `screenPx - topPx` is measured in root coordinates, so it already covers the nav bar area
+     * (the window is edge-to-edge); the base is the side that pays the bar, so the two are added
+     * on their own terms, not doubled.
+     *
+     * The room is **capped at half the screen**: a bottom container taller than that means the
+     * route cannot be framed on this screen at all, and a padding that swallows the visible area
+     * makes `newLatLngBounds` answer a degenerate zoom (the camera packs the whole route into a
+     * strip of pixels the rider cannot read).
+     */
+    fun bottomPaddingPx(topPx: Int, screenPx: Int, basePx: Int, sysBarPx: Int, gapPx: Int = 24): Int {
+        val base = basePx + sysBarPx
+        if (topPx < 0) return base
+        return maxOf(base, minOf(screenPx - topPx + gapPx, screenPx / 2))
+    }
+
     /** The y (px) the visible area centers at, with [topPx] and [bottomPx] of padding on a screen
      *  of [heightPx]. This is where a route framed with `newLatLngBounds` lands, and the number the
      *  tests assert: with a top band, the center is **below the middle of the screen**. */

@@ -67,6 +67,7 @@ import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteProgress
@@ -468,7 +469,8 @@ fun PhoneMapScreen(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .fillMaxWidth(0.78f)
-                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp),
+                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
+                            .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
                     ) {
                         RouteCard(
                             route,
@@ -874,5 +876,26 @@ private fun Modifier.topBandSlot(slot: String): Modifier {
     }
     return this.onGloballyPositioned { coords ->
         MapTopBand.setSlot(slot, coords.boundsInRoot().bottom.toInt())
+    }
+}
+
+/**
+ * Publishes the **top** edge of this container (px, root coordinates) as one slot of the bottom
+ * band ([MapBottomBand]), and clears the slot when the container leaves the composition. The card
+ * hangs at the bottom of the map column, so the bottom edge measures the gap under it: the room the
+ * camera padding has to pay is from the container's **top** down to the bottom of the screen, and
+ * the band is the **min** of the slots (the topmost edge is the tallest room).
+ *
+ * Measured, never budgeted: the card is a weighted child whose height is what the results list
+ * leaves, its POI section opens inside it, and the rows come and go with the route. The camera
+ * padding reads the px the screen measured, not the dp the layout budgeted.
+ */
+@Composable
+private fun Modifier.bottomBandSlot(slot: String): Modifier {
+    DisposableEffect(slot) {
+        onDispose { MapBottomBand.clearSlot(slot) }
+    }
+    return this.onGloballyPositioned { coords ->
+        MapBottomBand.setSlot(slot, coords.boundsInRoot().top.toInt())
     }
 }

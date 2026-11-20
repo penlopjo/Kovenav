@@ -34,6 +34,7 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -255,6 +256,24 @@ import kotlinx.coroutines.launch
                 if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
             }
         }
+        // The bottom band: the planning route card hangs at the bottom of the map column, on the
+        // left, and the footer padding (168 dp) does not cover it. The padding follows the card, so
+        // the route the rider asked to see whole is framed **out of the card**, and closing the card
+        // gives the map back. The first emission (no card on screen) is not a band change, and while
+        // guiding the card is planning-only, so the follow camera keeps owning the frame.
+        var bottomSeen = false
+        lifecycleScope.launch {
+            MapBottomBand.topPx.collect { top ->
+                applyMapPadding()
+                if (!bottomSeen) {
+                    bottomSeen = true
+                    return@collect
+                }
+                val room = MapBottomBand.roomPx(top, resources.displayMetrics.heightPixels)
+                KoveLog.add("map", "la carta de ruta ocupa ${room}px de abajo: la ruta se encuadra fuera de la carta")
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+            }
+        }
         lifecycleScope.launch {
             KoveState.nightMode.collectLatest { on ->
                 navStep("forceNightMode") {
@@ -287,6 +306,12 @@ import kotlinx.coroutines.launch
      * framed route in the **lower part** of the map: the routes panel sits at the top and is not
      * transparent to the route, so the padding grows to its bottom and `newLatLngBounds` centers the
      * route below it. With no band, the base 64 dp of the SDK turn card is the top room.
+     *
+     * The bottom side carries the **bottom band** ([MapBottomBand]): the planning route card, which
+     * hangs at the bottom of the map column on the left and is not in the 168 dp the SDK footer
+     * pays. The padding is the max of the footer and the room the card measures, so the route the
+     * rider asked to see whole is framed **out of the card** (the line is not painted behind a card
+     * of stops), and closing the card gives the map back.
      */
     internal fun MapPreviewActivity.applyMapPadding() {
         val m = mapRef ?: return
@@ -302,7 +327,13 @@ import kotlinx.coroutines.launch
                 sysBar.left,
                 top,
                 sysBar.right + (52 * d).toInt(),
-                (168 * d).toInt() + sysBar.bottom,
+                MapCentre.bottomPaddingPx(
+                    topPx = MapBottomBand.topPx.value,
+                    screenPx = resources.displayMetrics.heightPixels,
+                    basePx = (168 * d).toInt(),
+                    sysBarPx = sysBar.bottom,
+                    gapPx = (8 * d).toInt(),
+                ),
             )
         }.onFailure { e -> KoveLog.add("map", "padding del mapa rechazado: ${e.message}") }
     }

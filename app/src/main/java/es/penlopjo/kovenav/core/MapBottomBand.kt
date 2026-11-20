@@ -1,0 +1,70 @@
+package es.penlopjo.kovenav.core
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The **bottom band**: the top edge (in px, root coordinates) of the thing the phone screen hangs
+ * from the bottom. Today that is the planning route card: a weighted child of the map column
+ * (`weight(1f, fill = false)`) that hangs at the bottom of the free area, on the left, and grows to
+ * a third of the screen when the POI list of the corridor opens inside it.
+ *
+ * The camera padding is a rectangle, and the side paid today is the SDK footer (168 dp + the nav
+ * bar, measured). The card is not in that side, so a route the rider asked to see whole can be
+ * drawn **behind** the card: the line the rider wanted is under a card of stops, and the rider
+ * reads the card, not the road. So the card's measured edge belongs to the bottom padding — the
+ * room the padding has to pay from the bottom edge is `screen height - card top`, and the padding
+ * is the max of that room and the footer.
+ *
+ * **The top edge, not the bottom edge**: the card hangs at the bottom, so the bottom edge of the
+ * card measures the gap under it (the 16 dp of padding), which is not the room the card takes. The
+ * room the route has to clear is from the card's **top** down to the bottom of the screen, and the
+ * frame the camera asks for has to land above it.
+ *
+ * Measured, never budgeted: the card's height is what the results list leaves, its POI section
+ * opens and closes, its rows come and go with the route, and no dp formula keeps up with what the
+ * screen ended up drawing. Each container publishes its top through
+ * [androidx.compose.ui.layout.onGloballyPositioned], the slot is cleared when the container leaves
+ * the composition, and the band is the **min** of the slots (the topmost edge is the tallest room).
+ * `-1` is the empty band: nothing is hanging at the bottom, so the footer is the padding.
+ *
+ * [MapPreviewCamera] collects the band, re-applies the padding, and re-frames the route **in
+ * planning** (the follow camera owns the frame while guiding, as always).
+ *
+ * The top band ([MapTopBand]) is the same rule on the other side: the `🛣` panel, the pill, the
+ * radar card, the strip. The two bands are the walls the framed route has to fit between.
+ */
+object MapBottomBand {
+
+    const val SLOT_ROUTE_CARD = "route-card"
+
+    private val slots: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    private val _topPx = MutableStateFlow(-1)
+
+    /** The top edge of the tallest bottom container, in px. `-1` = nothing hangs at the bottom. */
+    val topPx: StateFlow<Int> = _topPx
+
+    /** The room a slot takes from the bottom edge of a screen of `screenPx`. 0 when no band. */
+    fun roomPx(topPx: Int, screenPx: Int): Int = if (topPx < 0) 0 else screenPx - topPx
+
+    fun setSlot(slot: String, px: Int) {
+        val next = slots.value + (slot to px.coerceAtLeast(0))
+        if (next == slots.value) return
+        slots.value = next
+        _topPx.value = next.values.minOrNull() ?: -1
+    }
+
+    /** The container left the composition: its slot is not on screen, so it is not the band. */
+    fun clearSlot(slot: String) {
+        val next = slots.value - slot
+        if (next == slots.value) return
+        slots.value = next
+        _topPx.value = next.values.minOrNull() ?: -1
+    }
+
+    /** The test resets, because the band is process state (the two screens share the process). */
+    fun reset() {
+        slots.value = emptyMap()
+        _topPx.value = -1
+    }
+}
