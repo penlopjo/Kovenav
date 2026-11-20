@@ -330,6 +330,22 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   cuenta: si la línea queda detrás de la carta, el **borde de abajo** de la carta entra en el padding de
   la izquierda, y la banda se publica desde el Box de la carta, que ya sabe su ancho (78 % de pantalla).
 
+- [~] **Preview del frame del pintado en el teléfono** — **en código** (`core/TftPreview.kt`,
+  `KoveState.tftPreview`/`tftPreviewOn`/`tftStatusLine`, el latido de `MirrorService.paintLoop`, la fila de
+  Ajustes **Ver en el teléfono el frame del pintado**, `ajustes/tft-preview`). Con el móvil encendido la Kove
+  espeja la pantalla del teléfono, así que la pantalla del teléfono **ya es** el preview de esa vía, y lo que
+  el bolsillo no puede ver es el frame que entra al encoder con el móvil apagado. La caja pinta la **misma**
+  fuente del encoder: **un solo** `compose()` por latido, publicado **después** de que el encoder lo tome, a
+  media resolución (300x512), cada `BEATS = 10` frames (30 fps → ~330 ms), y **solo si el rider abrió la
+  preview** (cerrada, el pintado no paga copia en el bolsillo). La línea de abajo es la `statusLine()` de las
+  teselas, la cadena que leen `tools/bench.ps1` / `tools/fps.ps1`, no un texto segundo. El ratio de la caja es
+  el lienzo de la Kove (600x1024, vertical), no un supuesto de layout. 4 pruebas JVM (`TftPreviewTest`, 205
+  en total).
+  **Prueba en el teléfono (obligatoria, con la Kove en marcha)**: Ajustes → abrir la preview, `Iniciar
+  mirroring`, apagar la pantalla del móvil: la caja tiene que pintar teselas y paneles, no un cuadrado negro,
+  y la línea tiene que decir `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N`. Con la
+  preview cerrada, el latido no compone copia.
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.

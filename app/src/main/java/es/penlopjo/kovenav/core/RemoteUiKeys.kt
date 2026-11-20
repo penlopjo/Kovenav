@@ -275,6 +275,9 @@ object RemoteUiKeys {
     /** El interruptor **Guía OSM (router)** de la forma Ajustes (P6): la TFT nunca dibuja el menú,
      *  así que es una puerta sólo del móvil, como el bloque de tipo de ruta. */
     const val SETTINGS_OSM_GUIDE = "ajustes/osm-guide"
+    /** El interruptor **Preview de la TFT** de la forma Ajustes: la caja pinta el frame del pintado (la
+     *  fuente del encoder), y el menú nunca se espeja, así que es una puerta sólo del móvil. */
+    const val SETTINGS_TFT_PREVIEW = "ajustes/tft-preview"
     /** La raíz del menú del móvil: un `verticalScroll` compone **todas** las filas de la pantalla
      *  (los seis `Tile`, los botones, las filas de permisos, el registro), así que la sección
      *  publica el rect de la ventana y lo que está debajo del pliegue no entra en el anillo, igual

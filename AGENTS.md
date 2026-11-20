@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (26 classes, 201 tests). The report lands in
+- Full check: `.\gradlew.bat test` (27 classes, 205 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -298,6 +298,17 @@ Package: `es.penlopjo.kovenav`
 - **The phone UI says the mode**: `Pantalla TFT: display N · espejo de la pantalla del móvil` awake, and
   awake without the capture consent the warning reads `La TFT está pintando teselas, no espejando el móvil`
   (the old overlay-permission wording is gone: awake, the mirror is the projection, no overlay window).
+- **The phone can show the frame of the paint path, and only the frame of the paint path.** Awake, the Kove
+  mirrors the phone screen, so the phone screen **is** the preview of the awake path; what the pocket cannot
+  see is the asleep frame that enters the encoder. `core/TftPreview.kt` publishes the composed `Bitmap` of
+  the paint loop to `KoveState.tftPreview` (Ajustes row **Ver en el teléfono el frame del pintado**,
+  `ajustes/tft-preview`, phone-only by rule): **one** `compose()` per beat, published **after** the encoder
+  took it, at half resolution, every `BEATS = 10` frames (~330 ms of the 30 fps loop), and **only when the
+  rider opened the preview** (closed, the pocket path pays no copy). The box is drawn with the Kove canvas
+  ratio (`TftPreview.ASPECT` 600/1024, portrait), and the line under it is the tile `statusLine()` the field
+  log reads, not a second text. 4 JVM tests (`TftPreviewTest`). **Phone test required**: open the preview,
+  `Iniciar mirroring`, sleep the phone, and the box must show tiles and panels, not a black square (the
+  encoder bitmap is the picture the Kove receives).
 - **Physical test required**: awake the TFT shows the phone screen (`modo espejo`, `display N`,
   `pantalla TFT ON`), asleep it shows tile filling (`modo pintado`, `cola N`); `vídeo=true` in both and
   `KB/s entregados` measured with `tools/fps.ps1`. The encoder size is the Kove panel (600x1024), the phone

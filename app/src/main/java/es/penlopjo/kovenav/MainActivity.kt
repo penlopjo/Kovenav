@@ -27,6 +27,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
+import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -161,6 +162,10 @@ class MainActivity : ComponentActivity() {
         // del router (P6) la vuelve a tener tras el arranque, y el servidor se lee de prefs, así que
         // un router propio es la misma puerta que el público.
         KoveState.osmGuiding.value = prefs.getBoolean(KEY_OSM_GUIDE, false)
+        // El preview de la TFT en el teléfono es un ajuste de banco: el rider que lo abrió para ver el
+        // frame del pintado lo vuelve a tener tras el arranque, y la bandera manda la publicación en el
+        // latido de pintado (`TftPreview.publish`), así que cerrada el bolsillo no paga copia.
+        KoveState.tftPreviewOn.value = prefs.getBoolean(KEY_TFT_PREVIEW, false)
         KoveState.osmRouterHost.value =
             prefs.getString(KEY_OSM_HOST, "https://routing.openstreetmap.de/routed-bike")
                 ?: "https://routing.openstreetmap.de/routed-bike"
@@ -243,6 +248,21 @@ class MainActivity : ComponentActivity() {
                     KoveState.osmGuiding.value = on
                     prefs.edit().putBoolean(KEY_OSM_GUIDE, on).apply()
                     KoveLog.add("guia-osm", "guía del router ${if (on) "on" else "off"}")
+                },
+                // El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
+                // el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está
+                // mirando, y el bitmap de 300x512 no se queda vivo en el proceso).
+                onTftPreview = { on ->
+                    KoveState.tftPreviewOn.value = on
+                    prefs.edit().putBoolean(KEY_TFT_PREVIEW, on).apply()
+                    if (!on) {
+                        KoveState.tftPreview.value = null
+                        KoveState.tftStatusLine.value = ""
+                    }
+                    KoveLog.add(
+                        "tft-preview",
+                        "preview del pintado ${if (on) "on (cada ${TftPreview.BEATS} frames, media resolución)" else "off"}",
+                    )
                 },
                 // El slider **Transparencia de las cartas** de Ajustes: el alfa lo escribe la mesa de
                 // diseño, y el móvil (`kovePal`) y la TFT pintada (`kovePalInt`) leen el mismo Flow, así
@@ -572,6 +592,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_ROUTE_TYPE = "route_type"
         /** El interruptor **Guía OSM (router)** de la forma Ajustes (P6). */
         const val KEY_OSM_GUIDE = "osm_guide"
+        const val KEY_TFT_PREVIEW = "tft_preview"
         /** El servidor del router (OSRM / Valhalla). La default es el perfil público de bici. */
         const val KEY_OSM_HOST = "osm_host"
     }

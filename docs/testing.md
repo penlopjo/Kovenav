@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 26 clases y 201 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 27 clases y 205 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 26 clases
+powershell -File tools/test-jvm.ps1                                    # las 27 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -130,6 +130,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RouteVariantsTest` — las 4 variantes (los 4 combos de `avoidHighways`/`avoidTolls`), el
   orden de la sonda y el orden que se lee.
 - `StopInsertionTest` — el slot `＋` sobre un resultado: el km en el que se inserta la parada.
+- `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
+  no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
+  y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
 
 ## Comprobaciones estáticas (antes de marcar `[x]`)
 
@@ -311,6 +314,14 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tmp/field/`.
 - `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
   son sondas de hardware: su salida es una sesión de `tmp/field/`.
+- **El preview del pintado en el teléfono (comprobación sólo del móvil, con la Kove en marcha)**: Ajustes →
+  **Ver en el teléfono el frame del pintado**, `Iniciar mirroring`, y apagar la pantalla del móvil: la caja
+  tiene que pintar teselas y paneles, **no un cuadrado negro**, y la línea de abajo es la cadena del log
+  (`teselas N en memoria · conexiones 3 de 3 · cola N · pantalla N · z N · capa y · última red N ms`). La
+  caja pinta el bitmap que el encoder recibe, así que lo que se ve en el teléfono es lo que la Kove ve con
+  el móvil en el bolsillo. `capture.ps1 -Slug tft-preview -Screen` saca la captura, y `tools/png-probe.py`
+  mide las bandas de la imagen publicada (la TFT negra se responde con números). Con la preview cerrada, el
+  latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
   con la carta de ruta abierta (la lista de paradas del corredor abierta), y `capture.ps1 -Slug route-card
   -Dump -Screen`. El log debe decir `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el

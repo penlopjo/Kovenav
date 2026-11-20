@@ -75,6 +75,16 @@ object KoveState {
     val tftDisplayId = MutableStateFlow(-1)
     val tftWindow = MutableStateFlow("sin ventana")
 
+    /** Preview de la TFT en el teléfono (Ajustes). Con el móvil encendido la Kove espeja la pantalla del
+     *  teléfono, así que la pantalla del teléfono **ya es** el preview de esa vía; lo que el bolsillo no
+     *  puede ver es el **pintado**, el frame que entra al encoder con el móvil apagado. La bandera manda
+     *  la publicación: con la preview cerrada, la vía de pintado no paga una copia de frame en el bolsillo
+     *  (`TftPreview.publish` es la regla, y la regla es el coste). La línea de estado es la misma cadena
+     *  que lee el log de campo, no un segundo texto. */
+    val tftPreviewOn = MutableStateFlow(false)
+    val tftPreview = MutableStateFlow<Bitmap?>(null)
+    val tftStatusLine = MutableStateFlow("")
+
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */
     val stepsKeys = MutableStateFlow<List<String>>(emptyList())

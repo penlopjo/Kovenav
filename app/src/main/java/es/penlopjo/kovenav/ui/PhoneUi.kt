@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +65,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
@@ -157,6 +160,7 @@ fun PhoneUi(
      *  Con la guía off el router no se pide: una petición a un servidor externo en cada `Calcular`
      *  no es lo que el rider pidió. */
     onOsmGuide: (Boolean) -> Unit,
+    onTftPreview: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
      *  pantalla pintada de la moto (`kovePalInt`). */
@@ -1301,6 +1305,65 @@ fun PhoneUi(
                     }
                     Text(
                         "router: $osmHost",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Section("Preview de la TFT") {
+                    // El bolsillo no puede ver el frame que entra al encoder: con el móvil encendido la Kove
+                    // espeja la pantalla del teléfono, así que la pantalla del teléfono **ya es** el preview
+                    // de esa vía, y con el móvil apagado el pintado compone el frame en la sombra. El box
+                    // pinta la **misma** fuente del encoder (el bitmap de `TftFrameSource.compose`), copiada
+                    // a media resolución y cada 10 frames, nunca un segundo dibujado, y la línea de estado es
+                    // la cadena que lee el log de campo, no un texto inventado. La fila es puerta sólo del
+                    // móvil (el menú nunca se espeja), como la guía OSM.
+                    val previewOn by KoveState.tftPreviewOn.collectAsState()
+                    val previewBmp by KoveState.tftPreview.collectAsState()
+                    val statusLine by KoveState.tftStatusLine.collectAsState()
+                    val previewKey = RemoteUiKeys.SETTINGS_TFT_PREVIEW
+                    Row(
+                        modifier = Modifier
+                            .remoteUiTarget(previewKey, "Preview de la TFT", { onTftPreview(!previewOn) })
+                            .fillMaxWidth()
+                            .remoteUiRing(previewKey, KoveShape.ACTION.dp)
+                            .clickable { onTftPreview(!previewOn) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Ver en el teléfono el frame del pintado",
+                            fontSize = KoveSp.BODY.sp,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(if (previewOn) "✓" else "", fontSize = KoveSp.BODY.sp)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.42f)
+                            .aspectRatio(TftPreview.ASPECT)
+                            .koveCard(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bmp = previewBmp
+                        if (bmp != null && !bmp.isRecycled) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "el frame que entra al encoder",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Text(
+                                "sin frame pintado",
+                                fontSize = KoveSp.META.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                    Text(
+                        if (statusLine.isEmpty())
+                            "el pintado no corre: con el móvil encendido la TFT espeja la pantalla del teléfono" else
+                            statusLine,
                         fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )

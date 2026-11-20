@@ -28,6 +28,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
 import es.penlopjo.kovenav.kove.NetworkBinding
@@ -489,13 +490,27 @@ class MirrorService : Service() {
             // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
             // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
             if (src.needsPaint()) {
-                runCatching { enc.paintFrame(src.compose()) }
-                    .onFailure { e ->
-                        KoveLog.add(
-                            "TFT",
-                            "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
-                        )
+                // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
+                // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
+                val bmp = runCatching { src.compose() }.getOrNull()
+                if (bmp != null) {
+                    runCatching { enc.paintFrame(bmp) }
+                        .onFailure { e ->
+                            KoveLog.add(
+                                "TFT",
+                                "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
+                            )
+                        }
+                    // El preview del teléfono: con la preview cerrada el bolsillo no paga copia, y con la
+                    // preview abierta la copia es a media resolución y cada 10 frames (`TftPreview.publish`
+                    // es la regla, y la regla es el coste). Se publica **después** de pintar.
+                    if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
+                        runCatching {
+                            KoveState.tftPreview.value = TftPreview.copyForUi(bmp)
+                            KoveState.tftStatusLine.value = src.statusLine()
+                        }
                     }
+                }
             }
             if (BuildConfig.DEBUG && SystemClock.elapsedRealtime() - lastDump > 30_000L) {
                 // The bench check: the composed frame is dumped to PNG so `tools/png-probe.py` can
