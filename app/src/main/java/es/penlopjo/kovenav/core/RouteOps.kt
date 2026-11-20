@@ -42,14 +42,22 @@ object RouteOps {
     }
 
     /** Start guidance on the route as it is on the card. `false` when the card is empty: the
-     *  log says so, because the rider pressed `Seguir ruta` on a card with no stops. */
-    fun guide(tag: String = "mando"): Boolean {
+     *  log says so, because the rider pressed `Seguir ruta` on a card with no stops. When this
+     *  is a **new** start, the route card closes: the rider asked for guidance, not for a card
+     *  covering the map. Recomputing a guided route (`＋` in the middle of the ride) keeps the card
+     *  open, because `closeCard = false` is the rule of that insert. */
+    fun guide(tag: String = "mando", closeCard: Boolean = true): Boolean {
         val route = KoveRuntime.route.value
         if (route.isEmpty()) {
             KoveLog.add("mando", "no hay ruta: elige destinos en la pill antes de guiar")
             return false
         }
         KoveRuntime.nav?.navigate(destinationsOf(route), simulate = false, speedKmh = 60f)
+        if (closeCard) {
+            KoveState.routeCardOpen.value = false
+            KoveState.routesOpen.value = false
+            KoveLog.add("ruta", "la carta de ruta se cierra al arrancar la guía")
+        }
         KoveLog.add("mando", "guiando ${route.size} waypoint(s) desde $tag")
         return true
     }
@@ -182,8 +190,9 @@ object RouteOps {
         if (coord == null || pts.size < 2) {
             if (!appendWp(ctx, p)) return
             KoveLog.add("ruta", "'${p.primary}' no tiene coordenadas: se añade al final de la ruta")
-            // The guided route must see the new stop.
-            if (KoveState.navRunning.value) guide()
+            // The guided route must see the new stop. `＋` during guidance is a recomputation, not
+            // the `Seguir ruta` door, so the card stays where the rider can keep reading it.
+            if (KoveState.navRunning.value) guide("＋ sin coords", closeCard = false)
             return
         }
         val (kmAlong, offKm) = RoadPois.project(pts, coord.first, coord.second)
@@ -201,7 +210,7 @@ object RouteOps {
             "ruta",
             "parada en el km ${"%.1f".format(kmAlong)} (${RoadPois.distLabel((offKm * 1000).toInt())} de la carretera) → posición ${idx + 1}: ${p.primary}",
         )
-        if (KoveState.navRunning.value) guide()
+        if (KoveState.navRunning.value) guide("＋ en el km", closeCard = false)
     }
 
     /** `🏁` on a result row: the place becomes the destination of the ride. */

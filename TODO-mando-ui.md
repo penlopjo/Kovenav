@@ -369,7 +369,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
   `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino),
   `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 217 en total.
+  que no queda ninguna clave `routes`. 221 en total.
   **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre la carta abajo-izquierda
   con `Calcular` y las filas de los 4 tipos; la línea amarilla y el pie del SDK (168 dp) quedan fuera de
   la carta, `Vaciar` quita la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del
@@ -379,6 +379,26 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   `Calcular` barre las 4 variantes en la misma carta, `Seguir ruta` arranca y `Vaciar` vacía la ruta.
   La carta cuelga del ancla de la carta de ruta (600x1024 a 320 dpi), y las filas se ajustan dentro de
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
+
+- [~] **La carta se cierra al seguir ruta, y `■` es rojo** — **en código** (`core/KoveState.kt`,
+  `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `MapPreviewRoute.kt`,
+  `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`). Tres defectos: `Seguir ruta` dejaba la carta
+  tapando el mapa guiando; `■` era azul/cian de acción, no rojo de parada; `Seguir ruta` se podía pulsar
+  sin ruta elegida. La nueva regla: `Seguir ruta` es la puerta de una guía nueva, así que `RouteOps.guide(...,
+  closeCard = true)` cierra `routeCardOpen` y `routesOpen`; la recomputación de `＋` en una guía en curso
+  usa `closeCard = false` para no cerrar la carta que el rider está editando. `routeCardOpen` es Flow
+  compartida: `KoveState.toggleRoutes` la abre cuando `🛣` trae el bloque de rutas, y la escalera de escape
+  (`● doble`) cierra bloque → carta → capas → paradas. `■` pinta `pal.danger` en el teléfono y la TFT
+  (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir ruta`
+  está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
+  carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
+  carta+bloque / cierra solo bloque. 221 en total.
+  **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir ruta` arranca y la carta desaparece
+  del mapa; `🛣` la trae de nuevo; `■` es rojo, no cian; con la carta vacía `Seguir ruta` no está
+  seleccionable y el log dice `no hay ruta`.
+  **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir ruta` pinta y luego la carta deja de
+  pintarse, `🛣` la trae, `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre
+  `Seguir ruta` no arranca si no hay ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
 
 - [~] **Preview del frame del pintado en el teléfono** — **en código** (`core/TftPreview.kt`,
   `KoveState.tftPreview`/`tftPreviewOn`/`tftStatusLine`, el latido de `MirrorService.paintLoop`, la fila de

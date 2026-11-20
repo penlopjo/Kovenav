@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
@@ -10,6 +11,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CalcVariantsActiveTest {
+
+    private fun resetPanelSlotState() {
+        KoveState.layersOpen.value = false
+        KoveState.routesOpen.value = false
+        KoveState.poisOpen.value = false
+        KoveState.routeCardOpen.value = false
+        KoveState.searchQuery.value = ""
+        KoveState.searchChipQuery.value = ""
+        KoveRuntime.searchResults.value = emptyList()
+    }
 
     @Test
     fun `a card with one stop makes Calcular active`() {
@@ -23,6 +34,50 @@ class CalcVariantsActiveTest {
         KoveRuntime.nav = null
         KoveRuntime.route.value = emptyList()
         assertFalse(RouteOps.calcVariants("prueba"))
+    }
+
+    @Test
+    fun `an empty card says there is no route to follow, and leaves the card open`() {
+        KoveRuntime.nav = null
+        KoveRuntime.route.value = emptyList()
+        KoveState.routeCardOpen.value = true
+        KoveState.routesOpen.value = true
+        assertFalse(RouteOps.guide("la carta vacía"))
+        assertEquals(true, KoveState.routeCardOpen.value)
+        assertEquals(true, KoveState.routesOpen.value)
+        assertTrue(KoveLog.dump().contains("no hay ruta"))
+    }
+
+    /** `Seguir ruta` is a new guidance start, so the card goes away. The insert-stop recomputation
+     *  is the opposite: it asks for the same guidance with `closeCard = false`, and the card must
+     *  stay as the surface the rider is editing. */
+    @Test
+    fun `Seguir ruta closes the route card, and the insert recomputation keeps it`() {
+        KoveRuntime.nav = null
+        KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
+        KoveState.routeCardOpen.value = true
+        KoveState.routesOpen.value = true
+        assertTrue(RouteOps.guide("la carta", closeCard = true))
+        assertEquals(false, KoveState.routeCardOpen.value)
+        assertEquals(false, KoveState.routesOpen.value)
+
+        assertTrue(RouteOps.guide("＋ en el km", closeCard = false))
+        assertEquals(false, KoveState.routeCardOpen.value)
+        assertEquals(false, KoveState.routesOpen.value)
+    }
+
+    /** `🛣` is the door that returns the card and the routes block: opening routes sets both, and
+     *  closing the routes block leaves the card where the rider left it. */
+    @Test
+    fun `the routes door returns the card and the routes block`() {
+        resetPanelSlotState()
+        KoveState.routeCardOpen.value = false
+        KoveState.toggleRoutes("la carta")
+        assertEquals(true, KoveState.routeCardOpen.value)
+        assertEquals(true, KoveState.routesOpen.value)
+        KoveState.toggleRoutes("la carta")
+        assertEquals(false, KoveState.routesOpen.value)
+        assertEquals(true, KoveState.routeCardOpen.value)
     }
 
     @Test

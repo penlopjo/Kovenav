@@ -87,9 +87,9 @@ class PanelSlotTest {
         assertEquals("gasolinera", KoveState.searchQuery.value)
     }
 
-    /** The escape ladder (`● doble`): the open panel closes first, then the POI UI. Routes is
-     *  the first door of the ladder, because it is the panel of the tile column that the rider
-     *  can open mid-ride. */
+    /** The escape ladder (`● doble`): the open routes block closes first, then the route card,
+     *  then the layers panel, then the POI UI. Routes is the first rung because the block lives
+     *  inside the route card, and the card is the route surface the rider is looking at. */
     @Test
     fun escapeClosesRoutesThenLayersThenThePoiUi() {
         reset()
@@ -106,6 +106,20 @@ class PanelSlotTest {
         assertEquals(true, KoveState.escapePanels("el test"))
         assertEquals(false, KoveState.poisOpen.value)
         assertEquals(false, KoveState.escapePanels("el test"))
+    }
+
+    /** A route card left on screen with no routes block is a shared surface, so `● doble` closes
+     *  it before the layers panel. */
+    @Test
+    fun escapeClosesTheRouteCardBeforeTheLayersPanel() {
+        reset()
+        KoveState.routeCardOpen.value = true
+        KoveState.layersOpen.value = true
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.routeCardOpen.value)
+        assertEquals(true, KoveState.layersOpen.value)
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.layersOpen.value)
     }
 
     /** A search that arrives while a panel holds the slot takes the slot back: the phone's

@@ -254,6 +254,10 @@ fun PhoneMapScreen(
      *  top-right slot: `🗺` and `📍` are its two doors (see the one-slot rule at
      *  [KoveState.toggleLayers]), and opening `🛣` takes the card's room, not the slot. */
     val routesOpen by KoveState.routesOpen.collectAsState()
+    /** The route card itself. `Seguir ruta` closes it after guidance starts; `🛣` opens the card
+     *  and its routes block. The card is visible only while this flag is open and the route is not
+     *  empty. */
+    val routeCardOpen by KoveState.routeCardOpen.collectAsState()
     /**
      * `📍` off, the `✕` of the chips row and unticking a group in the route card are the
      * same door: they close the **whole** POI UI. Closing only `poisOpen` left the list of
@@ -686,6 +690,9 @@ fun PhoneMapScreen(
             // a card and a panel showing the same list were two rings, two `Calcular` and two painted
             // surfaces answering the same rider in two words.
             //
+            // `routeCardOpen`: the card is the only route surface, and `Seguir ruta` closes it when
+            // guidance starts (the route lives on the map, not under a card). `🛣` is the door that
+            // brings the card back, with its routes block inside.
             // `heightIn(max = cardH)`: the card does not scroll, so its height is bounded by the
             // screen share, and the framed route lands **below** it: the card publishes its own
             // **top** through `bottomBandSlot`, the band is the room under it, and the camera padding
@@ -693,7 +700,7 @@ fun PhoneMapScreen(
             //
             // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 📍 ■` paint over it, as the
             // panel does, and the card never hides a tile.
-            if (route.isNotEmpty()) {
+            if (route.isNotEmpty() && routeCardOpen) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -715,6 +722,7 @@ fun PhoneMapScreen(
                         // rows of the 4 types and `Alternativas` are drawn when it is open, in both
                         // modes, so swapping a route mid-ride is one press of the same tile.
                         routesOpen,
+
                         onStartNav,
                         onClearRoute,
                         onRemove,
@@ -829,8 +837,9 @@ fun PhoneMapScreen(
                 if (navRunning) {
                     // The stop lives here, not in the SDK footer: the rider reaches it in the
                     // same column as the zoom, and the SDK's footer stays free for its own
-                    // ETA card.
-                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, kovePalNow(night).accent, tile = tile, desc = "Parar la guía")
+                    // ETA card. It is **red** (the route-stop `danger`), not the cyan action:
+                    // a red square is the stop, and the phone/Kove tile must say the same thing.
+                    MapBtn(RemoteUiKeys.TILE_STOP, night, false, onStop, kovePalNow(night).danger, tile = tile, desc = "Parar la guía")
                 }
             }
     }

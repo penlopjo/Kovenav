@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 30 clases y 217 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 30 clases y 221 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -126,7 +126,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
 - `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
-  coordenadas.
+  coordenadas. La carta vacía no arranca guía; `Seguir ruta` cierra la carta al arrancar, `＋` en una
+  guía en curso no la cierra, y `🛣` abre carta+bloque mientras cerrar el bloque no cierra la carta.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
 - `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.

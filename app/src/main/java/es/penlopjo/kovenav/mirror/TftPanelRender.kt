@@ -212,9 +212,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         val route = KoveRuntime.route.value
-        // Visible in **both** modes: swapping a route mid-ride is the point of `🛣`, and the card is
-        // now the surface that block lives in (the routes panel is gone), so guiding keeps the card.
-        routeCard.visibility = if (route.isNotEmpty()) View.VISIBLE else View.GONE
+        // Visible in **both** modes when the card is open. `Seguir ruta` closes the card (the route
+        // is the map), `🛣` opens the card and the routes block inside it.
+        routeCard.visibility = if (route.isNotEmpty() && KoveState.routeCardOpen.value) View.VISIBLE else View.GONE
         if (routeCard.visibility != View.VISIBLE) return
         routeCard.removeAllViews()
         routeCard.paint(p)

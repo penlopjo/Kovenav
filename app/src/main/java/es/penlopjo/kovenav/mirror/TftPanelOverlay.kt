@@ -314,7 +314,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
 
     /** The tiles are a static view tree, so they are **repainted** on every render: the
-     *  day/night palette, the cyan of `🗺`/`📍` when the panel is open, the yellow of
+     *  day/night palette, the cyan of `🗺`/`📍` when the panel is open, the red of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
     private fun renderTiles(p: PanelSkin.Pal, night: Boolean, uiMirrored: Boolean) {
         // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
@@ -330,6 +330,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // - `📍` is drawn **with the mirror on**: the paradas chips and the autocomplete rows are the
         //   phone's mirrored cards, so with the mirror off `📍` opens a column that is `GONE` and the
         //   tile must go out with the cards it opens. The rider keeps `🗺`, the door of the switch.
+        // The stop tile is red in the phone and in the panel: it is a stop square, not an action tile.
         tilesBox.visibility = VISIBLE
         for (i in 0 until tilesBox.childCount) {
             val v = tilesBox.getChildAt(i) as? TextView ?: continue
@@ -346,7 +347,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 else -> VISIBLE
             }
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
-            v.setTextColor(if (g == "■") p.warn else if (sel) p.accent else p.ink)
+            v.setTextColor(if (g == "■") p.danger else if (sel) p.accent else p.ink)
         }
         // The field reading of the column: the tiles must stay **inside the band the rider can see**, so
         // the log prints the y range the column occupies and the **top of the bike-data strip** in the same
@@ -546,6 +547,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // the tiles and the cards must be repainted on that press.
             uiMirrored,
             night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,
+            KoveState.routeCardOpen.value,
             KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
             KoveState.mapType.value, KoveState.trafficEnabled.value,
             KoveState.routeType.value,
@@ -654,6 +656,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveState.trafficEnabled.collect { renderAll() } }
         scope.launch { KoveState.layersOpen.collect { renderAll() } }
         scope.launch { KoveState.routesOpen.collect { renderAll() } }
+        scope.launch { KoveState.routeCardOpen.collect { renderAll() } }
         scope.launch { KoveState.poisOpen.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPois.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPoiCats.collect { renderAll() } }

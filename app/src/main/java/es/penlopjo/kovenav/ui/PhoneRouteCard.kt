@@ -176,7 +176,7 @@ internal fun RouteCard(
                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", onStart)
                         .background(pal.accentSoft, RoundedCornerShape(KoveShape.CARD.dp))
                         .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.CARD.dp)
-                        .clickable(onClick = onStart)
+                        .clickable(enabled = route.isNotEmpty(), onClick = onStart)
                         .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
                 )
                 Text(

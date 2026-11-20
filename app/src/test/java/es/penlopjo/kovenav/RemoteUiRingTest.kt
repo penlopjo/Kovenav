@@ -996,6 +996,8 @@ class RemoteUiRingTest {
      *  the chip; typed text is not a chip, so it stays. */
     @Test
     fun theEscapeLadderClosesTheLayersThenThePoiUi() {
+        KoveState.routeCardOpen.value = false
+        KoveState.routesOpen.value = false
         KoveState.layersOpen.value = true
         KoveState.poisOpen.value = true
         KoveState.searchChipQuery.value = "Gasolinera"

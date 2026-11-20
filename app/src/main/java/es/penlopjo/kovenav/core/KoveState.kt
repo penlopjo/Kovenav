@@ -148,10 +148,16 @@ object KoveState {
      *  prefix is gone, and the card is painted in planning **and** guiding. */
     val routesOpen = MutableStateFlow(false)
 
+    /** The visibility of the route card itself. It starts open so the rider sees the card with the
+     *  first stop. `Seguir ruta` closes it once guidance starts: the route is the map, not a card
+     *  sitting on the map, and `🛣` opens the card/routes block again when the rider wants to swap
+     *  the route mid-ride. */
+    val routeCardOpen = MutableStateFlow(true)
+
     /**
      * The escape ladder of the shared surfaces (`● doble` on the remote, see the escape door of
-     * [RemoteUiFocus]): the routes block of the card closes first, then the layers panel, then the
-     * **whole** POI UI (the row of groups, the lists, the chip query and the results), because closing
+     * [RemoteUiFocus]): the routes block of the card closes first, then the route card itself, then the
+     * layers panel, then the **whole** POI UI (the row of groups, the lists, the chip query and the results), because closing
      * only `poisOpen` left a list of paradas on screen with no group row to explain it (see
      * `ui/PhoneMapScreen.kt`).
      *
@@ -163,6 +169,11 @@ object KoveState {
         if (routesOpen.value) {
             routesOpen.value = false
             KoveLog.add("mando", "escape: el bloque de rutas de la carta se cierra desde $from")
+            return true
+        }
+        if (routeCardOpen.value) {
+            routeCardOpen.value = false
+            KoveLog.add("mando", "escape: la carta de ruta se cierra desde $from")
             return true
         }
         if (layersOpen.value) {
@@ -216,8 +227,9 @@ object KoveState {
     }
 
     /**
-     * `🛣`: the door of the routes block **inside the route card**. Opening takes the block, so the
-     * layers panel and the **whole** search UI go with it (typed text included, same rule as
+     * `🛣`: the door of the routes block **inside the route card**, and the door that brings the card
+     * back when the card has been closed (`Seguir ruta` closes the card after guidance starts).
+     * Opening takes the block, so the layers panel and the **whole** search UI go with it (typed text included, same rule as
      * [toggleLayers]: the pill would keep writing a debounced search whose results the card paints
      * over). Closing is a plain close. The block is the only tenant of the route list, so `Calcular`
      * and the rows of the 4 route types live there and nowhere else.
@@ -237,6 +249,7 @@ object KoveState {
             clearSearchUi()
         }
         routesOpen.value = true
+        routeCardOpen.value = true
         KoveLog.add("map", "bloque de rutas abierta (desde $from)")
     }
 

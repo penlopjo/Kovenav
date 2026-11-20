@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (30 classes, 217 tests). The report lands in
+- Full check: `.\gradlew.bat test` (30 classes, 221 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -183,6 +183,17 @@ Package: `es.penlopjo.kovenav`
   card is drawn when `route.isNotEmpty()`, so a single stop makes `Calcular` clickable; only `busy`
   disables the phone row while the SDK sweep is running, and the empty card logs `la carta está vacía`.
   `CalcVariantsActiveTest` asserts the one-stop/empty-card rule, not a Compose layout.
+- `Seguir ruta` starts guidance from the card, so it closes the card: `RouteOps.guide(..., closeCard = true)`
+  sets `KoveState.routeCardOpen` and `routesOpen` false. The `＋` stop insert recomputes guidance with
+  `closeCard = false`, so a stop inserted mid-ride does not close the card the rider is editing.
+  `routeCardOpen` is shared (`PhoneMapScreen`, `TftPanelRender`), `🛣` opens it with the routes block, and the
+  escape ladder is routes block → route card → `🗺` → POI UI. `Seguir ruta` is disabled when the card is
+  empty, and `RouteOps.guide` logs `no hay ruta` when the door is pressed with no stops.
+- The right column colour rule is **semantic**, not decorative: `▲` / `＋` are cyan action, `N` / `◎` yellow
+  attention, and `■` is `pal.danger` (CartoDroid red) on the phone and `KovePalInt.danger` on the painted
+  Kove panel. A stop button is not a cyan action. `●` long cycles `UI` → `MAP_ZOOM` → `MAP_PAN` → `UI`, and
+  `MAP_PAN` leaves `▲▼◀▶` panning while `●` does nothing; long `◀` / `▶` start and stop guidance, so `■`
+  stays in the tile column as the visible stop door, not the SDK footer.
 - The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
   `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never in one
   layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose would let the
