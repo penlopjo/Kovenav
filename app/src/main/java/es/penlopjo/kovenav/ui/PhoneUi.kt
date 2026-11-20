@@ -1070,46 +1070,6 @@ fun PhoneUi(
                                 .remoteUiRing(RemoteUiKeys.LAYERS_NIGHT, KoveShape.FIELD.dp),
                         )
                     }
-                    // **Transparencia de las cartas**: cuánto se ve la carretera por detrás del panel.
-                    // El alfa vive en la mesa de diseño (`KovePanelAlpha` +
-                    // `KoveState.panelTransparency`), que es la mesa de las cartas, así que la
-                    // pantalla del móvil y la pintada de la TFT llevan el mismo valor: un slider que
-                    // solo moviera la carta del móvil sería una carta que se vuelve opaca al rider que
-                    // la lee en la moto. Solo el **fill** de la carta se mueve; las letras, la hairline,
-                    // el anillo y los acentos (cyan, yellow, red) no se vuelven translúcidos: una carta
-                    // que desvanece sus letras es una carta que el rider no puede leer.
-                    val alpha by KoveState.panelTransparency.collectAsState()
-                    val alphaKey = RemoteUiKeys.SETTINGS_PANEL_ALPHA
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Transparencia de las cartas",
-                            fontSize = KoveSp.BODY.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("$alpha %", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
-                    }
-                    // El slider arrastra con el dedo del rider en el móvil; el mando no arrastra un
-                    // slider, así que `●` es la puerta de **un paso**: sube 10 % y, al llegar al
-                    // techo, vuelve a 0 (la carta opaca de la mesa), que es la misma rueda que
-                    // `●` hace con un tile.
-                    Slider(
-                        value = alpha.toFloat(),
-                        onValueChange = { onPanelAlpha(it.toInt()) },
-                        valueRange = 0f..KovePanelAlpha.MAX.toFloat(),
-                        steps = KovePanelAlpha.MAX / KovePanelAlpha.STEP - 1,
-                        modifier = Modifier
-                            .remoteUiTarget(
-                                alphaKey,
-                                "Transparencia $alpha %",
-                                { onPanelAlpha(if (alpha >= KovePanelAlpha.MAX) 0 else alpha + KovePanelAlpha.STEP) },
-                            )
-                            .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
-                    )
-                    Text(
-                        "0 % es la carta opaca; 80 % deja la carretera casi entera detrás de las cartas",
-                        fontSize = KoveSp.META.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Arrancar mirroring solo al unirse al hotspot de la moto",
@@ -1364,6 +1324,53 @@ fun PhoneUi(
                         if (statusLine.isEmpty())
                             "el pintado no corre: con el móvil encendido la TFT espeja la pantalla del teléfono" else
                             statusLine,
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Section("Transparencia de las cartas") {
+                    // Las superficies que van encima del mapa (la píldora, la carta de ruta, los tiles, los
+                    // chips, la carta del radar, la tira de progreso) son **una** mesa: el alfa vive en
+                    // `KovePanelAlpha` + `KoveState.panelTransparency`, leído por el móvil (`panelFill`) y por
+                    // la TFT (`kovePalInt`), así que un control que solo moviera la carta del móvil sería una
+                    // carta opaca para el rider que la lee en la moto. El percent es el **cuerpo que se quita**,
+                    // no una escala sobre la translucencia de la mesa: **0 % es la carta opaca**, y las dos
+                    // cartas de CartoDroid (el HUD `#7000` de día, el panel `#222222` al 80 % de noche) son
+                    // **posiciones del slider** (56 % y 20 %), no el estado 0. El slider arrastra con el dedo
+                    // del rider; el mando no arrastra, así que `●` es la puerta de **un paso**: sube 10 % y, al
+                    // techo, vuelve a 0. Solo el **fill** de la carta se mueve: las letras, la hairline, el
+                    // anillo y los acentos (cyan, yellow, red) no desvaneen, porque una carta que desvanece sus
+                    // letras es una carta que el rider no puede leer a 60 km/h.
+                    val alpha by KoveState.panelTransparency.collectAsState()
+                    val alphaKey = RemoteUiKeys.SETTINGS_PANEL_ALPHA
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Transparencia de las cartas",
+                            fontSize = KoveSp.BODY.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("$alpha %", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
+                    }
+                    Slider(
+                        value = alpha.toFloat(),
+                        onValueChange = { onPanelAlpha(it.toInt()) },
+                        valueRange = 0f..KovePanelAlpha.MAX.toFloat(),
+                        steps = KovePanelAlpha.MAX / KovePanelAlpha.STEP - 1,
+                        modifier = Modifier
+                            .remoteUiTarget(
+                                alphaKey,
+                                "Transparencia $alpha %",
+                                { onPanelAlpha(if (alpha >= KovePanelAlpha.MAX) 0 else alpha + KovePanelAlpha.STEP) },
+                            )
+                            .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
+                    )
+                    Text(
+                        "0 % es la carta opaca; 80 % deja la carretera casi entera detrás de las cartas",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "la carta de CartoDroid está en 56 % de día y 20 % de noche",
                         fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )

@@ -265,23 +265,39 @@ pintada de la moto tiene que mostrar el cuadrado **rojo** con el `＋` blanco, y
 El `🏁` sigue yellow. Con guantes y sol, el rojo y el yellow se distinguen.
 
 2026-11-19 · [hardware] Transparencia de las cartas: el slider de Ajustes mueve el alfa de la mesa,
-y la TFT repinta con él
+y la TFT repinta con él · **2026-11-20: el slider entra en Ajustes, y 0 % es la carta opaca**
 
 El alfa de las cartas es un ajuste del rider, escrito por la mesa de diseño: `KovePanelAlpha`
-(`MAX = 80`, `STEP = 10`, `DEFAULT = 0`) y `KoveState.panelTransparency` son la mesa, y
-`panelFill(...)` multiplica sobre el fill base (CartoDroid `#7000` de día, `#CC222222` de noche).
-Como `kovePal` / `kovePalInt` son la **misma** mesa, la carta del móvil y la carta pintada de la
-moto llevan el mismo alfa. El slider vive en Ajustes (`Transparencia de las cartas`,
-clave `ajustes/panel-alpha`, la forma no se espeja), se persiste con `KEY_PANEL_ALPHA`, y la capa
-pintada de la TFT se repinta al moverlo (`TftPanelOverlay` recolecta el Flow). Solo el **fill**
-se mueve: las letras, la hairline, el anillo y los acentos (cyan, yellow, rojo) no se vuelven
-translúcidos. El techo es 80, no 100: una carta sin carta no es un panel (el anillo, la hairline
-y la fila que el pulgar presiona necesitan cuerpo).
+(`MAX = 80`, `STEP = 10`, `DEFAULT = 0`, `CRTDRD_DAY = 56`, `CRTDRD_NIGHT = 20`) y
+`KoveState.panelTransparency` son la mesa, y `panelFill(...)` escribe el alfa del fill. Como
+`kovePal` / `kovePalInt` son la **misma** mesa, la carta del móvil y la carta pintada de la moto
+llevan el mismo alfa. El percent es el **cuerpo que se quita**: 0 % es la carta **opaca**, y las dos
+cartas de CartoDroid (el HUD `#7000` de día = byte 112, el panel `#222222` de noche = byte 204) son
+**posiciones del slider** (56 % y 20 %), no el estado 0. El antiguo `base.alpha * (1 - t/100)` dejaba
+carta translúcida con el slider a 0, y el rider lo midió en el teléfono («siempre hay transparencia,
+aunque esté al 0 %»): la mesa se corrigió, y la prueba compara **bytes de alfa** (255 opaco, 230 al
+10 %, 51 al techo, 112 y 204 en las posiciones de CartoDroid), no `Float`, que es la medida con la que
+el canvas y Compose pintan.
 
-commit: `ajustes: el slider de transparencia de las cartas escribe el alfa de la mesa, y la TFT repinta con él`
+El slider vive en **Ajustes** (`Transparencia de las cartas`, clave `ajustes/panel-alpha`, la forma no
+se espeja), se persiste con `KEY_PANEL_ALPHA`, y la capa pintada de la TFT se repinta al moverlo
+(`TftPanelOverlay` recolecta el Flow). Antes estaba en **Conexión con la moto**, sección *Mirroring en
+la TFT*, y el rider no lo encontraba al buscarlo en Ajustes: se **movió**, no se duplicó, así que la
+clave sigue viviendo en una sola pantalla. Solo el **fill** se mueve: las letras, la hairline, el
+anillo y los acentos (cyan, yellow, rojo) no se vuelven translúcidos. El techo es 80, no 100: una carta
+sin carta no es un panel (el anillo, la hairline y la fila que el pulgar pulsa necesitan cuerpo).
 
-El banco fija la mesa: `PanelAlphaTest` (techo 80, paso 10, default 0, el alfa multiplicado sobre el
-fill base de los dos modos, y las letras, el anillo y los acentos opacos).
+commit: `ajustes: la transparencia de las cartas entra en Ajustes, y 0 % es la carta opaca`
+
+El banco fija la mesa: `PanelAlphaTest` (6 pruebas: byte 255 al 0 % en los dos modos, el pigmento no
+se mueve, paso de 25 bytes al 10 %, byte 51 al techo y al clamp, bytes 112/204 en las posiciones de
+CartoDroid, y las letras, la hairline, el anillo y los acentos opacos; la carta pintada de la Kove
+recibe la misma regla, opaca al 0 %).
+
+**Prueba en el teléfono (obligatoria, sin bici):** `Transparencia de las cartas` al 0 % y `capture.ps1
+-Slug panel-alpha -Screen`: la píldora, la carta de ruta y los chips tienen que ser **opacos** (el mapa
+no se ve a través), y `tools/palette-audit.ps1` lo mide en la zona de la carta; al 56 % de día la carta
+tiene que ser la `#70` de CartoDroid, y el mando llega con `●` (un paso de 10, y al techo vuelve a 0).
 
 **Prueba en la Kove real (obligatoria):** poner el slider al 80 % y leer la carta de ruta / la
 píldora / los chips en la TFT: la carretera tiene que verse por detrás, las letras tienen que

@@ -22,16 +22,25 @@ import org.junit.Test
  * - the stop square `＋` is red with white ink, in both modes, and the painted bike screen reads
  *   the same slot (`kovePalInt` is the same table converted for the view tree), so `＋` cannot be
  *   cyan on the phone and red on the Kove;
- * - the transparency slider of Ajustes multiplies the **alpha of the card fill** only. The ink,
- *   the hairline, the ring, the cyan of the action, the yellow of the destination and the red of
- *   the stop never fade: a panel that fades its letters is a panel the rider cannot read at
- *   60 km/h, and a ring that fades is a ring the rider cannot follow.
+ * - the transparency slider of Ajustes moves the **alpha of the card fill** only, and the percent es el
+ *   **cuerpo que se quita**: 0 % es la carta **opaca** (el rider lo midió en el teléfono: con el antiguo
+ *   `base.alpha * (1 - t/100)` la carta era translúcida con el slider a 0, y se leía como «siempre hay
+ *   transparencia»), las dos cartas de CartoDroid son posiciones del slider (día 56 %, noche 20 %), y el
+ *   techo 80 deja cuerpo de carta. The ink, the hairline, the ring, the cyan of the action, the yellow of
+ *   the destination and the red of the stop never fade: a panel that fades its letters is a panel the rider
+ *   cannot read at 60 km/h, and a ring that fades is a ring the rider cannot follow.
  *
  * The ceiling is 80, not 100 (a card with no card is not a panel: the ring, the hairline and the
  * row the thumb presses need a body), the step is 10 (the step `●` moves on a tile), and the
- * default is 0 (the panel the table has).
+ * default is 0 (the opaque card, the one the rider asked for).
  */
 class PanelAlphaTest {
+
+    /** El **byte del alfa** es la medida que el teléfono y la Kove pintan, así que la prueba compara
+     *  bytes, no floats: el `Float` de Compose llega con el redondeo de 32 bits, y un byte de alfa es
+     *  el paso real del slider (255 = opaco, 112 = el `#70` de CartoDroid). */
+    private fun alphaByte(c: androidx.compose.ui.graphics.Color) =
+        Math.round(c.alpha * 255f)
 
     @Test
     fun `the stop square is red, and its ink is white, in the two modes`() {
@@ -59,19 +68,33 @@ class PanelAlphaTest {
     }
 
     @Test
-    fun `the slider multiplies the alpha of the card, on the two base fills`() {
-        // 0 % is the card the table has, and the multiplication keeps the base translucency of the
-        // day card (CartoDroid's `#7000` is already 47 %): a fixed `255 - t` would make the day
-        // card more transparent than the rider asked.
-        assertEquals(CardNight, panelFill(CardNight, KovePanelAlpha.DEFAULT))
-        assertEquals(CardLight, panelFill(CardLight, KovePanelAlpha.DEFAULT))
-        assertEquals((CardNight.alpha * 0.5f).toDouble(), panelFill(CardNight, 50).alpha.toDouble(), 1e-3)
-        assertEquals((CardNight.alpha * 0.2f).toDouble(), panelFill(CardNight, KovePanelAlpha.MAX).alpha.toDouble(), 1e-3)
-        // Above the ceiling the slider cannot go, and the clamp keeps the card a card.
-        assertEquals((CardLight.alpha * 0.2f).toDouble(), panelFill(CardLight, 100).alpha.toDouble(), 1e-3)
+    fun `the slider is the body taken away, and 0 percent is the opaque card`() {
+        // 0 % = opaco: el rider lo midió en el teléfono, y la mesa lo fija. El pigmento de la carta de
+        // cada modo no se mueve, solo el alfa.
+        assertEquals(255, alphaByte(panelFill(CardLight, 0)))
+        assertEquals(255, alphaByte(panelFill(CardNight, 0)))
+        assertEquals(CardNight.red, panelFill(CardNight, 0).red)
+        assertEquals(CardNight.green, panelFill(CardNight, 0).green)
+        assertEquals(CardNight.blue, panelFill(CardNight, 0).blue)
+        // El paso y el techo: 10 % quita 25 bytes de cuerpo, y al techo (80) queda carta.
+        assertEquals(230, alphaByte(panelFill(CardNight, 10)))
+        assertEquals(51, alphaByte(panelFill(CardNight, KovePanelAlpha.MAX)))
+        // Por encima del techo el slider no llega, y el clamp mantiene la carta como carta.
+        assertEquals(51, alphaByte(panelFill(CardLight, 100)))
         assertEquals(80, KovePanelAlpha.MAX)
         assertEquals(10, KovePanelAlpha.STEP)
         assertEquals(0, KovePanelAlpha.DEFAULT)
+    }
+
+    @Test
+    fun `the two CartoDroid cards are positions of the slider, not the state 0`() {
+        // La carta de día `#7000` es el byte 112 (44 % de cuerpo), así que vive en 56 % de transparencia;
+        // la de noche `#222222` al 80 % es el byte 204, y vive en 20. Que el slider llegue a las dos
+        // posiciones exactas es lo que deja leer la carta de CartoDroid sin perder la regla del 0 % opaco.
+        assertEquals(0x70, alphaByte(panelFill(CardLight, KovePanelAlpha.CRTDRD_DAY)))
+        assertEquals(0xCC, alphaByte(panelFill(CardNight, KovePanelAlpha.CRTDRD_NIGHT)))
+        assertEquals(56, KovePanelAlpha.CRTDRD_DAY)
+        assertEquals(20, KovePanelAlpha.CRTDRD_NIGHT)
     }
 
     @Test
@@ -81,7 +104,7 @@ class PanelAlphaTest {
         try {
             val pal = kovePal(true)
             // The card is the only surface the slider moves.
-            assertEquals((CardNight.alpha * 0.2f).toDouble(), pal.fill.alpha.toDouble(), 1e-3)
+            assertEquals(51, alphaByte(pal.fill))
             // The letters, the separator, the ring of the handlebar and the three accents keep
             // their own body: the ring, the hairline and the row the thumb presses need it.
             assertEquals(InkNight, pal.ink)
@@ -91,9 +114,13 @@ class PanelAlphaTest {
             val panel = kovePalInt(true)
             // El byte del alfa del int es el alfa de la mesa empaquetado; se compara con tolerancia
             // de un byte, que es el redondeo del `Color.copy`.
-            val want = (CardNight.alpha * 0.2f) * 255f
             val got = (panel.fill shr 24) and 0xFF
-            assert(Math.abs(want - got) <= 1f)
+            assert(Math.abs(51 - got) <= 1)
+            // Con la puerta en 0, el pintado de la Kove recibe la carta opaca: dos superficies, una mesa.
+            KoveState.panelTransparency.value = 0
+            val opaque = kovePalInt(true).fill
+            assertEquals(255, (opaque shr 24) and 0xFF)
+            assertEquals(CardNight.copy(alpha = 1f).toArgb(), opaque)
         } finally {
             KoveState.panelTransparency.value = keep
         }

@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (28 classes, 209 tests). The report lands in
+- Full check: `.\gradlew.bat test` (28 classes, 210 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -100,6 +100,15 @@ Package: `es.penlopjo.kovenav`
   `handle_background`), the section head is 18 sp caps (`UserFormPagerTitleStrip`, via
   `KoveType.head`), and the status bar is `#222222` with white letters (`themes.xml` + the
   `SideEffect` of `KoveNavTheme`). A new colour comes from `ui/theme/Color.kt`, never a literal.
+- **The transparency slider is the body taken away, and the row lives in Ajustes.** `KovePanelAlpha` is
+  the table (`MAX 80`, `STEP 10`, `DEFAULT 0`, `CRTDRD_DAY 56`, `CRTDRD_NIGHT 20`), `panelFill` writes the
+  alpha of the card fill: **0 % is the opaque card**, and CartoDroid's two cards (`#7000` day = alpha byte
+  112, `#CC222222` night = byte 204) are **slider positions**, not the 0 state; the old
+  `base.alpha * (1 - t/100)` left a translucent card at 0 %, which the rider measured on the phone. The row
+  `Transparencia de las cartas` lives in **Ajustes** (`ajustes/panel-alpha`, phone-only, **moved** from
+  *Conexión con la moto*, never duplicated), and the phone card and the painted Kove card read the same
+  Flow. Only the card **fill** fades: ink, hairline, ring and accents keep their body. `PanelAlphaTest`
+  asserts **alpha bytes** (255, 230, 51, 112, 204), the unit the canvas and Compose paint with.
 - The focus ring is **CartoDroid's flash yellow** (`CartYellow`, `FLASH_COLOR` `#88FFFF00`,
   `RingDay`/`RingNight`): the card is dark in both modes, so yellow is 19.6:1 on it. `KovePal.ring` /
   `KovePalInt.ring` is the table, `RemoteUiCompose.remoteUiRing` and `TftPanelRing.paintRing` read it

@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 28 clases y 209 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 28 clases y 210 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -136,6 +136,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `TftBitFactorTest` — los bits/píxel del encoder según la capa: foto 3, carretera 2, la capa que paga lo
   mismo no reinicia, y el bitrate de la foto es 1,5× el de la carretera. La puerta del reinicio la lee el
   `paintLoop` en su propio hilo. 4 pruebas.
+- `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
+  modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
+  y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %
+  de noche). La carta pintada de la Kove recibe la misma mesa, y las letras, la hairline, el anillo y los
+  acentos no desvaneen. 6 pruebas.
 
 ## Comprobaciones estáticas (antes de marcar `[x]`)
 
@@ -322,6 +327,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tmp/field/`.
 - `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
   son sondas de hardware: su salida es una sesión de `tmp/field/`.
+- **La transparencia al 0 % es opaca (comprobación sólo del móvil, sin bici)**: Ajustes →
+  **Transparencia de las cartas** al 0 %, `capture.ps1 -Slug panel-alpha -Screen`, y
+  `tools/palette-audit.ps1` mide la zona de la carta: la píldora, la carta de ruta y los chips **no**
+  dejan ver el mapa a través. Al 56 % de día la carta es la `#70` de CartoDroid, y al 80 % la carretera
+  se ve casi entera. La fila está en **Ajustes** (`ajustes/panel-alpha`), el mando llega con `●` (un paso
+  de 10, y al techo vuelve a 0), y la carta pintada de la Kove repinta con el mismo valor (eso es
+  [hardware]). La regla la fija `PanelAlphaTest` en la JVM, en bytes de alfa.
 - **El preview del pintado en el teléfono (comprobación sólo del móvil, con la Kove en marcha)**: Ajustes →
   **Ver en el teléfono el frame del pintado**, `Iniciar mirroring`, y apagar la pantalla del móvil: la caja
   tiene que pintar teselas y paneles, **no un cuadrado negro**, y la línea de abajo es la cadena del log

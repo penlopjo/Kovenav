@@ -158,6 +158,11 @@ object KovePanelAlpha {
     const val MAX = 80
     const val STEP = 10
     const val DEFAULT = 0
+    /** Las dos posiciones de CartoDroid: el HUD de día `#7000` (47 % de cuerpo) está en **56** de
+     *  transparencia, y el panel `#222222` de noche al 80 % está en **20**. Son posiciones del slider,
+     *  no el default: `DEFAULT = 0` es la carta opaca que el rider pidió. */
+    const val CRTDRD_DAY = 56
+    const val CRTDRD_NIGHT = 20
 }
 
 /** The height a scroll section reserves: a section with a scroll is drawn at a fixed height, and
@@ -292,10 +297,11 @@ object KoveType {
  * no red slot, so this is the app's own: a red that keeps white ink on it in both modes (white on
  * the tile is 5,6:1, and a dark ink on a red tile is not readable at 60 km/h).
  *
- * The card fill is **the transparency the rider sets in Ajustes**: `KoveState.panelTransparency`
- * moves the alpha of `fill` from its own base (CartoDroid's `#7000` by day, `#222222` at 80 % by
- * night) down, so the road stays under the panel the rider is reading. The ink, the hairline and
- * the accents do not move with it: a panel that fades its letters is a panel the rider cannot read.
+ * The card fill is **the transparency the rider sets in Ajustes**: `KoveState.panelTransparency` es el
+ * **cuerpo que se quita** (`panelFill`): 0 % es la carta opaca, y las dos cartas de CartoDroid
+ * (`#7000` de día, `#222222` al 80 % de noche) son posiciones del slider (56 % y 20 %), no el estado 0.
+ * The ink, the hairline and the accents do not move with it: a panel that fades its letters is a panel
+ * the rider cannot read.
  */
 data class KovePal(
     /** The card / pill / tile surface. */
@@ -354,14 +360,17 @@ fun kovePal(night: Boolean) = KovePal(
 )
 
 /**
- * The alpha the card fill gets in **Ajustes** (`Transparencia de paneles`, 0 = the panel as the
- * table has it, 80 = the road almost whole). The multiplication, not a subtraction: a panel asked
- * for 80 % of transparency keeps its base translucency (CartoDroid's `#7000` by day is already 47 %),
- * and a fixed `255 - t` would make the day card more transparent than the rider asked for it to be.
+ * The alpha the card fill gets in **Ajustes** (`Transparencia de las cartas`), measured on the phone.
+ * The percent is the **body that is taken away**: 0 % is the **opaque** card, and CartoDroid's two
+ * cards are positions of the slider, not the state 0 — the day HUD `#7000` (47 %) is **56 %**, the
+ * night panel `#222222` al 80 % es **20 %**. El antiguo `base.alpha * (1 - t/100)` dejaba carta
+ * translúcida con el slider a 0, que es lo que el rider leyó como «siempre hay transparencia».
+ * El pigmento (el RGB de la carta de cada modo) no se mueve; solo el alfa, y el techo 80 deja
+ * carta (el anillo, la hairline y la fila que el pulgar pulsa necesitan un cuerpo).
  */
 fun panelFill(base: Color, transparency: Int = KoveState.panelTransparency.value): Color {
     val t = transparency.coerceIn(0, KovePanelAlpha.MAX)
-    return base.copy(alpha = base.alpha * (1f - t / 100f))
+    return base.copy(alpha = 1f - t / 100f)
 }
 /** The same palette for the Kove panel view tree (the ints the `Paint`/`GradientDrawable` take). */
 data class KovePalInt(
