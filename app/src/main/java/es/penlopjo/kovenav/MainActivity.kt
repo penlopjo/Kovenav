@@ -32,6 +32,7 @@ import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.GpxKml
 import es.penlopjo.kovenav.mirror.MirrorService
@@ -303,10 +304,7 @@ class MainActivity : ComponentActivity() {
                     KoveRuntime.route.value = next
                     RouteStore.save(this, next)
                 },
-                onClearRoute = {
-                    KoveRuntime.route.value = emptyList()
-                    RouteStore.save(this, emptyList())
-                },
+                onClearRoute = { RouteOps.clearRoute(this) },
                 onMoveUp = { p ->
                     // The same swap the map card does: the order logic lives in
                     // [RouteStore.move], so the phone panel and the map card cannot drift.

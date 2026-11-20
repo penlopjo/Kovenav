@@ -43,6 +43,7 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
@@ -258,11 +259,7 @@ class MapPreviewActivity : ComponentActivity() {
                     // destination) without emptying the card. The corridor search follows
                     // the new order by itself, because it is driven by the route Flow.
                     onMove = { p, delta -> moveWaypoint(p, delta) },
-                    onClearRoute = {
-                        KoveRuntime.route.value = emptyList()
-                        RouteStore.save(this, emptyList())
-                        KoveRuntime.nav?.invalidateVariants()
-                    },
+                    onClearRoute = { RouteOps.clearRoute(this) },
                     onStartNav = { startGuidance() },
                     onOverview = { overview() },
                     onMapType = { t ->

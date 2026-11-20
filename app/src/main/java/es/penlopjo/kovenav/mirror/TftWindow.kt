@@ -27,6 +27,8 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RouteDraw
+import es.penlopjo.kovenav.core.RouteDrawAction
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
@@ -283,13 +285,13 @@ class TftWindow(
     /** Waypoints with known coordinates, in order, as line + markers. */
     private fun drawRoute(route: List<Prediction> = KoveRuntime.route.value) {
         val o = overlay ?: return
-        val labelled = route.filter { RouteStore.coords.value[it.placeId] != null }
-        val pts = labelled.map { RouteStore.coords.value[it.placeId]!! }
-        if (pts.isEmpty()) {
-            KoveLog.add("route", "la ruta de la TFT aún no tiene coordenadas (${route.size} waypoint(s))")
+        val plan = RouteDraw.plan(route, RouteStore.coords.value)
+        if (plan.action == RouteDrawAction.CLEAR) {
+            o.clear()
+            KoveLog.add("route", "la ruta de la TFT no tiene coordenadas (${route.size} waypoint(s)): el gráfico se limpia")
             return
         }
-        o.draw(pts, labelled.map { it.primary })
+        o.draw(plan.points, plan.names)
     }
 
     /**

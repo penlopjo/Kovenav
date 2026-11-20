@@ -348,6 +348,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
 
 - [~] **La carta de ruta es la única interfaz de rutas** — **en código** (`ui/PhoneRouteCard.kt`,
   `ui/PhoneMapScreen.kt`, `ui/PhoneRoutesPanel.kt` **borrado**, `core/RemoteUiKeys.kt`,
+  `core/RouteOps.kt`, `core/RouteDraw.kt`, `MapPreviewRoute.kt`, `mirror/TftWindow.kt`,
   `core/KoveState.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`,
   `tools/ring-keys.ps1`). Había **dos** superficies de rutas: la carta de ruta (planning, prefijo
   `card`) y el panel `🛣` (planning **y** guiando, prefijo `routes`), y el mismo `VariantsSection` se
@@ -356,17 +357,21 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   mirando. La regla nueva: **una superficie** (la carta, anclada **abajo-izquierda**, pintada planeando
   **y** guiando), **una puerta** (`🛣` abre/cierra el bloque `Calcular` + las 4 filas **dentro** de la
   carta), **un prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`,
-  `card-clear`, `card/avisos`. `PREFIX_ROUTES` y `SECTION_ROUTES` salen de la tabla, y
+  `card-clear`, `card/avisos`. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
+  porque un `Calcular` de planning deja la línea del SDK en el mapa, y `RouteDraw.plan` responde `CLEAR`
+  cuando la carta no tiene puntos, que limpia el overlay. `PREFIX_ROUTES` y `SECTION_ROUTES` salen de la tabla, y
   `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil 54
   claves, TFT 49, subconjunto, sin `routes`. El slot de arriba conserva dos puertas (`🗺` capas, `📍`
   paradas) y la exclusión mutua sigue en `KoveState` (`toggleRoutes` sigue tomando el hueco: abrir `🛣`
   cierra `🗺`, `📍` y la búsqueda escrita, porque las filas de la carta y el panel de capas no pueden
   tapar el mapa a la vez). 7 pruebas JVM (`MapBottomBandTest` añade el bloque `🛣` dentro de la carta:
-  pagar 1044 px y dejar el encuadre entre las dos paredes), `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 211 en total.
+  pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
+  `PanelSlotTest` y `RemoteUiRingTest` afirman
+  que no queda ninguna clave `routes`. 214 en total.
   **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre la carta abajo-izquierda
   con `Calcular` y las filas de los 4 tipos; la línea amarilla y el pie del SDK (168 dp) quedan fuera de
-  la carta, y `tools/ring-keys.ps1` sale verde con la carta pintada.
+  la carta, `Vaciar` quita la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del
+  SDK, y `tools/ring-keys.ps1` sale verde con la carta pintada.
   **Prueba en la Kove real (obligatoria):** guiando, `🛣` pinta la carta de ruta en la esquina
   abajo-izquierda de la pantalla de la moto, `▲▼` recorre las 4 filas de tipos y `●` pone la ruta,
   `Calcular` barre las 4 variantes en la misma carta, `Seguir ruta` arranca y `Vaciar` vacía la ruta.

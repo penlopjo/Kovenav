@@ -38,6 +38,8 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RouteDraw
+import es.penlopjo.kovenav.core.RouteDrawAction
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
@@ -297,11 +299,11 @@ import kotlinx.coroutines.launch
     /** Waypoints with known coordinates, in order, as line + numbered pins. */
     internal fun MapPreviewActivity.drawRoute(route: List<Prediction> = KoveRuntime.route.value) {
         val o = overlay ?: return
-        val labelled = route.filter { RouteStore.coords.value[it.placeId] != null }
-        val pts = labelled.map { RouteStore.coords.value[it.placeId]!! }
-        if (pts.isEmpty()) {
-            KoveLog.add("map", "la ruta del preview aún no tiene coordenadas (${route.size} waypoint(s))")
+        val plan = RouteDraw.plan(route, RouteStore.coords.value)
+        if (plan.action == RouteDrawAction.CLEAR) {
+            o.clear()
+            KoveLog.add("map", "la ruta del preview no tiene coordenadas (${route.size} waypoint(s)): el gráfico se limpia")
             return
         }
-        o.draw(pts, labelled.map { it.primary })
+        o.draw(plan.points, plan.names)
     }

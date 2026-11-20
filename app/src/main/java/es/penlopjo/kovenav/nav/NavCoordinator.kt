@@ -536,6 +536,33 @@ class NavCoordinator(private val app: Application) {
         KoveState.routeEnvelope.value = emptyList()
     }
 
+    /**
+     * `Vaciar` (o un cambio de ruta que vacía la carta): el gráfico del SDK desaparece del mapa.
+     *
+     * Un `Calcular` de planificación deja la **línea del SDK** pintada en el mapa (una sonda es
+     * un `setDestinations` pedido con `SHOW_ALL`, y el SDK dibuja la ruta que calculó, no solo el
+     * overlay amarillo de la app). Vaciar la carta quita los stops, el overlay y la lista de
+     * variantes; sin esta puerta la ruta que el rider acaba de borrar sigue dibujada por el SDK.
+     *
+     * No es `stopNavigation()`: la guía no está corriendo, el navigator no se libera, el servicio
+     * del SDK no se para, y la carta está vacía, así que no se pide ninguna ruta. Con la guía en
+     * marcha `■` es la única puerta de [stopNavigation].
+     *
+     * La llamada está protegida: sin ruta, `clearDestinations` responde desde la máquina de
+     * estados del SDK, que es la respuesta legal tras una sonda rechazada; un rechazo no mata el
+     * `Vaciar` del rider, y el overlay de la app lo quita el llamante.
+     */
+    fun clearPreviewRoute(tag: String = "carta") {
+        val nav = navigator
+        if (nav == null) {
+            KoveLog.add("ruta", "no hay navigator: el gráfico se quita con el overlay")
+            return
+        }
+        runCatching { nav.clearDestinations() }
+            .onFailure { e -> KoveLog.add("ruta", "clearDestinations rechazado por el SDK ($tag): ${e.message}") }
+            .onSuccess { KoveLog.add("ruta", "el gráfico de rutas del SDK se quita del mapa ($tag)") }
+    }
+
     /** One `setDestinations` (or simulator) attempt, with the avoids of the route type. */
     private fun computeRoute(
         nav: Navigator,

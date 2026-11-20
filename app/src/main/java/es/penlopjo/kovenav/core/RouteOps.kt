@@ -90,11 +90,15 @@ object RouteOps {
         KoveLog.add("ruta", "'${p.primary}' → posición ${next.indexOf(p) + 1}")
     }
 
-    /** `Vaciar`: the card is emptied (the guide stops being recomputed on the empty card). */
-    fun clearRoute(ctx: Context) {
+    /** `Vaciar`: la carta se vacía, el gráfico del SDK se quita, y la guía deja de recomputarse
+     *  sobre la carta vacía. */
+    fun clearRoute(ctx: Context, tag: String = "la carta") {
         KoveRuntime.route.value = emptyList()
         RouteStore.save(ctx, emptyList())
         KoveRuntime.nav?.invalidateVariants()
+        // `Calcular` deja la línea del SDK en el mapa, y `Vaciar` sin esta puerta la deja pintada
+        // para un viaje que ya no está en la carta.
+        KoveRuntime.nav?.clearPreviewRoute(tag)
         KoveLog.add("ruta", "la ruta se vacía")
     }
 

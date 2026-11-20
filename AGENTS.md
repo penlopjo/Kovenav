@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (28 classes, 211 tests). The report lands in
+- Full check: `.\gradlew.bat test` (29 classes, 214 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -189,6 +189,14 @@ Package: `es.penlopjo.kovenav`
   `btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp` are computed from the tiles the
   column really has in the mode); `🛣` is drawn in both modes, because swapping a route mid-ride is the
   point of the door.
+- **`Vaciar` has to empty the map graphic too, not only the card.** `RouteOps.clearRoute()` writes
+  `emptyList()` + `RouteStore.save`, calls `invalidateVariants()` (old km/minutes and old envelope go),
+  calls `NavCoordinator.clearPreviewRoute("la carta")` guarded because a planning `Calcular` is a
+  `setDestinations` probe asked with `SHOW_ALL` and the **SDK** route line stays on the map if
+  `clearDestinations` is not called, and then logs. The overlay follows the route Flow through
+  `RouteDraw.plan`: `DRAW` draws known stops, `CLEAR` clears line/pins when the card is empty (or every
+  stop has no coordinate). A `drawRoute` that returns on empty points is the old bug: `Vaciar` left the
+  old yellow line on the map. `RouteDrawTest` asserts `CLEAR`, not a silent empty draw.
 - After touching the tile, the block or the rows: `powershell -File tools/ring-keys.ps1` (the card
   registers `TILE_ROUTES`, `card/calc`, `card/variants` and the rows; the script no longer scans a
   routes-panel file). **Physical test required**: the card hangs bottom-left on the Kove screen

@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 28 clases y 211 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 29 clases y 214 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 28 clases
+powershell -File tools/test-jvm.ps1                                    # las 29 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -127,6 +127,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
 - `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.
+- `RouteDrawTest` — el plan del overlay de rutas cuando cambia el Flow: puntos con coordenadas en orden,
+  un stop sin coordenada no se pinta, y la carta **vacía** o una ruta sin coordenadas pide `CLEAR` (no
+  un `draw` vacío), que es lo que quita el gráfico anterior del mapa.
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
 - `RouteProgressTest` — el progreso de la ruta guiada (km, minutos, paso actual).
@@ -350,7 +353,9 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba** de la carta, que
   es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
   que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
-  del SDK (168 dp) quedan fuera de la carta. Si la línea sale detrás de la carta, la pared **izquierda**
+  del SDK (168 dp) quedan fuera de la carta. `Vaciar` debe vaciar la carta, el overlay amarillo, la
+  envelope y el gráfico del SDK; el log dice `clearPreviewRoute`/`la ruta se vacía` y `la ruta del preview
+  no tiene coordenadas ... el gráfico se limpia`. Si la línea sale detrás de la carta, la pared **izquierda**
   entra en el padding (la carta está a la izquierda, y su Box ya sabe su ancho: 78 % de pantalla). La
   aritmética la fija la JVM (`MapBottomBandTest`, 7 pruebas, en el móvil del campo 1080x2400 density 3,0:
   banda vacía = pie 564 px, carta con borde a 1500 px paga 924 px, carta que llega a 1000 px queda topada
