@@ -20,6 +20,8 @@ import android.view.Surface
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.TftBitFactor
 
 /**
  * Mirrors the phone's rendering to the Kove TFT: a [VirtualDisplay] fed by a
@@ -42,9 +44,11 @@ class PresentationEncoder(
      *  with P-frames). A satellite/hybrid screen is a **photograph**, and the same bitrate makes a photo
      *  encode far coarser than the flat colours of a roads map: the rider reads the blocky smear on the
      *  bike screen, so satellite pays 3·w·h. Chosen by the layer, in [MirrorService.startMirror]. */
-    private val bitFactor: Int = 2,
+    private var bitFactor: Int = 2,
     private val sink: (ByteArray) -> Boolean,
 ) {
+    /** The factor the encoder is configured with, read by the paint loop to decide the restart. */
+    val currentBitFactor: Int get() = bitFactor
     private var codec: MediaCodec? = null
     private var inputSurface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -232,7 +236,10 @@ class PresentationEncoder(
         KoveLog.add(
             "Mirror",
             "espejo de la pantalla del móvil (AUTO_MIRROR, sin ventana de la app) · display $displayId " +
-                "${width}x$height@$dpi · la superficie del encoder la escribe el sistema · $shape",
+                "${width}x$height@$dpi · la superficie del encoder la escribe el sistema · $shape · " +
+                "bits/píxel $bitFactor (capa ${MapLayers.tileLyrs(KoveState.mapType.value)}), **fijo**: con el móvil " +
+                "encendido la superficie es la de la display, así que cambiar de capa no reinicia el encoder; el " +
+                "factor se toma al volver a `Iniciar mirroring`, y el pintado (móvil apagado) sí se reinicia.",
         )
         return "espejo de la pantalla del móvil · display $displayId"
     }
@@ -273,6 +280,56 @@ class PresentationEncoder(
                 "tejas y el anillo, y el teléfono puede dormir (el log de la display ya no manda el cuadro) " +
                 "· bitrate ${width * height * bitFactor} (${bitFactor} bits/píxel)",
         )
+    }
+
+    /**
+     * Reconfigure the encoder with the bits per pixel of the layer the rider just picked, **in the paint
+     * path only**. The factor is read when the codec is configured, so a layer change alone gives the
+     * rider the tiles of the new layer and the bitrate of the old one: a photograph at 2 bits/px encodes
+     * blocky on the bike screen, and a roads map at 3 bits/px spends 1.5× the wire of the hotspot.
+     *
+     * Awake, the encoder surface is the virtual display's, so the factor cannot be changed without
+     * recreating the display: the mirror keeps the factor it started with, and the paint path is the one
+     * the app owns ([startAppPaint]), where the restart is a codec stop + configure + a new GL writer on
+     * the new surface. The pump loop is untouched (the sink is the same socket), and the head unit
+     * re-locks on the new stream with the next sync frame.
+     *
+     * Called from the paint loop, on the thread that paints, so no frame is being painted while the codec
+     * is reconfigured. A failed configure stops the paint path (the Kove keeps the last picture) and the
+     * log says the reason, not a crash.
+     */
+    fun restartForBitFactor(newFactor: Int) {
+        if (!TftBitFactor.needsRestart(bitFactor, newFactor)) return
+        if (!streaming || glWriter == null) {
+            // No stream: the next start configures with the new factor, so no codec to restart.
+            bitFactor = newFactor
+            return
+        }
+        bitFactor = newFactor
+        runCatching {
+            codec?.stop()
+            codec?.release()
+            glWriter?.release()
+            val (enc, surf) = configureEncoder()
+            codec = enc
+            inputSurface = surf
+            val w = GlFrameWriter(surf, width, height)
+            w.init()
+            glWriter = w
+            enc.start()
+            KoveLog.add(
+                "TFT",
+                "el encoder se reinicia con $newFactor bits/píxel (capa ${MapLayers.tileLyrs(KoveState.mapType.value)}) " +
+                    "· bitrate ${width * height * newFactor} · ${w.statusLine()} · la Kove se recoloca con el próximo cuadro sync",
+            )
+        }.onFailure { e ->
+            streaming = false
+            KoveLog.add(
+                "TFT",
+                "el encoder no se reinició con $newFactor bits/píxel: ${e.javaClass.simpleName}: ${e.message} " +
+                    "· el pintado se detiene, la Kove guarda el último cuadro",
+            )
+        }
     }
 
     /** One frame the app composed, straight to the encoder. */

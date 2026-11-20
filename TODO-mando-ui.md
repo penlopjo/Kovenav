@@ -346,6 +346,21 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   y la línea tiene que decir `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N`. Con la
   preview cerrada, el latido no compone copia.
 
+- [~] **El factor de bits del encoder sigue a la capa de mapa, y el pintado reinicia el codec.**
+  `core/TftBitFactor.kt` es la tabla: `Foto` e `Híbrida` pagan 3 bits/píxel (una fotografía necesita más bits
+  que los colores planos), `Carretera` y `Relieve` 2. El `paintLoop` lo comprueba **en su propio hilo, antes de
+  pintar**: el pintado es la pantalla del bolsillo, y el rider cambia la capa a cualquier hora, despierto o dormido.
+  `PresentationEncoder.restartForBitFactor` reconfigura codec, superficie y writer **sin joins del hilo de
+  codificación** (el binder no espera el `EOS drain`), y si el reinicio falla el pintado se detiene y se loguea, no
+  revienta la app. Con el móvil **encendido** el factor es **fijo**: la superficie es la de la display, la escribe el
+  sistema, y el factor se toma al volver a `Iniciar mirroring` (el log de arranque lo dice y lo mantiene en la
+  pantalla). `TftBitFactorTest` lo fija en la JVM (4 pruebas: foto 3 / carretera 2, la capa que paga lo mismo no
+  reinita, el bitrate de la foto es 1,5× el de la carretera). Pendiente:
+  - [hardware] `Foto` con el móvil **apagado**: el log debe decir `el encoder se reinicia con 3 bits/píxel
+    (capa s) · bitrate N`, la fotografía debe dejar de verse en bloques, y `tools/fps.ps1` no debe bajar de
+    `KB/s p50 ≥ 60` (la foto paga 1,5× el alambre de la carretera, que es el hotspot de la moto). Al volver a
+    `Carretera`, la misma línea con 2 bits, y el pintado debe seguir pintando (el writer nuevo toma la fuente).
+
 ## Pruebas
 
 - [ ] `.\gradlew.bat test` en verde en cada commit.

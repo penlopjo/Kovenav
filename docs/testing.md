@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 27 clases y 205 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 28 clases y 209 tests (2026-11-20, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 27 clases
+powershell -File tools/test-jvm.ps1                                    # las 28 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -133,6 +133,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
   no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
   y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
+- `TftBitFactorTest` — los bits/píxel del encoder según la capa: foto 3, carretera 2, la capa que paga lo
+  mismo no reinicia, y el bitrate de la foto es 1,5× el de la carretera. La puerta del reinicio la lee el
+  `paintLoop` en su propio hilo. 4 pruebas.
 
 ## Comprobaciones estáticas (antes de marcar `[x]`)
 
@@ -287,6 +290,11 @@ La meta, medida en la salida con la moto encendida y `Iniciar mirroring`:
 - `teselas pintadas p50 ≥ 6`, `frame ms p90 < 13`, `KB/s entregados p50 ≥ 60`, `vídeo=true`;
 - en el log: `conexiones 3 de 3 · cola N · pantalla N` (apagado) y `cola 0` al repetir una carretera
   (todo en cache).
+- **cambiar de capa en el pintado reinicia el encoder con el factor de la capa nueva**: `Foto` e `Híbrida`
+  pagan 3 bits/píxel, `Carretera` y `Relieve` 2; el log dice `el encoder se reinicia con N bits/píxel
+  (capa s) · bitrate N · frames GL N`, y `tools/fps.ps1` mide que la foto no baje de `KB/s p50 ≥ 60` (la foto
+  paga 1,5× el alambre de la carretera, y el alambre es el hotspot de la moto). Con el móvil **encendido** el
+  factor es fijo: la superficie la escribe el sistema, y el factor se toma al volver a iniciar el mirroring.
 
 Comandos: `tools/bench.ps1 -Slug kove-tile-A -Clear -Grow -Seconds 30` mientras se panea, `tools/capture.ps1
 -Slug kove-tile-A -All` al parar, `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log`. Si la cola no

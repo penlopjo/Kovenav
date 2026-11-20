@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (27 classes, 205 tests). The report lands in
+- Full check: `.\gradlew.bat test` (28 classes, 209 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -298,6 +298,16 @@ Package: `es.penlopjo.kovenav`
 - **The phone UI says the mode**: `Pantalla TFT: display N · espejo de la pantalla del móvil` awake, and
   awake without the capture consent the warning reads `La TFT está pintando teselas, no espejando el móvil`
   (the old overlay-permission wording is gone: awake, the mirror is the projection, no overlay window).
+- **The encoder bits/pixel follow the map layer, and the restart lives in the paint path.**
+  `core/TftBitFactor.kt` is the table (the photo layers `Foto`/`Híbrida` pay 3 bits/px, `Carretera`/`Relieve`
+  2 — a photograph needs more bits than flat colours), `PresentationEncoder.restartForBitFactor` asks
+  `TftBitFactor.needsRestart`, and `paintLoop` checks it **on its own thread, before painting** (never on the
+  binder: the rider changes the layer on the phone, awake or asleep, at any second). Awake the factor is
+  **fixed** at `Iniciar mirroring` because the surface is the display's, written by the system.
+  `restartForBitFactor` never joins `encodeThread` (`start()` would block the binder for the EOS-drain
+  timeout); the paint loop reads `streaming`, and the log prints `el encoder se reinicia con N bits/píxel
+  (capa s)`. 4 JVM tests (`TftBitFactorTest`). **Physical test required**: `Foto` with the phone asleep, the
+  `KB/s entregados` of `tools/fps.ps1` must not drop, and the change must print the restart line.
 - **The phone can show the frame of the paint path, and only the frame of the paint path.** Awake, the Kove
   mirrors the phone screen, so the phone screen **is** the preview of the awake path; what the pocket cannot
   see is the asleep frame that enters the encoder. `core/TftPreview.kt` publishes the composed `Bitmap` of

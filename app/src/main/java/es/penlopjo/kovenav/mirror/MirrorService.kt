@@ -28,6 +28,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
@@ -486,6 +487,14 @@ class MirrorService : Service() {
             val enc = encoder
             val src = frameSource
             if (enc == null || src == null) return
+            // La capa que el rider cambió (chip `Foto` / `Híbrida` / `Carretera` en el panel de la moto, o
+            // la carta del teléfono) manda los bits por píxel: la foto paga 3, la carretera paga 2, y el
+            // factor se lee al configurar el codec. Aquí se decide el reinicio en el **mismo hilo del
+            // pintado**, antes de pintar, así ningún frame se pinta mientras el codec se reconfigura.
+            val wantBits = TftBitFactor.of(KoveState.mapType.value)
+            if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits)) {
+                enc.restartForBitFactor(wantBits)
+            }
             // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
             // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
             // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
