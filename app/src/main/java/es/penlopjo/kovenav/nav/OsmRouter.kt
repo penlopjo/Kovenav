@@ -82,6 +82,10 @@ object OsmRouter {
             c.connectTimeout = 8000
             c.readTimeout = 15000
             c.requestMethod = "GET"
+            // The public OSRM instance answers **403** to a request with the default Java
+            // `User-Agent` (the demo server is free and asks the client to name itself). Without
+            // this header the rider's `Calcular` never gets a road, and the log says `403`.
+            c.setRequestProperty("User-Agent", "KoveNav/1.0 (rider app; contact: penlopjo.es)")
             val code = c.responseCode
             if (code != 200) {
                 KoveLog.add("router", "el router respondió $code")
