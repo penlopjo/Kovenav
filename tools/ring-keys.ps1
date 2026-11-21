@@ -130,16 +130,17 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 $phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST', 'GUIDANCE_STOP')
 
 # The ids of the scrollable sections (`SECTION_*`) are part of the contract of the scroll door
-# too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The two
-# gaps, both listed in `TODO-mando-ui.md`:
+# too: the section the phone scrolls has to be paginated on the panel, or be a known gap. The gap,
+# listed in `TODO-mando-ui.md`:
 #
 # - `SECTION_LAYERS`: the layers card of the bike screen fits in one page, so its door is not
 #   needed (the phone's layers panel scrolls in pixels, see `remoteUiScrollable`);
-# - `SECTION_RADARS`: the radar rows draw **no key**, so the ring is never inside that section and
-#   a page window there cannot be moved with ▲▼. The rider reads the radar list on the phone.
 # The routes section is **shared** (`card/variants`): the bike card paginates it with the same page
-# window the phone list scrolls, so there is no routes gap to allowlist.
-$sectionPhoneOnly = @('SECTION_LAYERS', 'SECTION_RADARS')
+# window the phone list scrolls, so there is no routes gap to allowlist. The radar section is gone
+# (`SECTION_RADARS` removed with the radar list of the card): the ring never had rows there, and
+# the radar surface is now the layers `📷`, the radar card, the `Radar` category of `📍` and the
+# strip marks.
+$sectionPhoneOnly = @('SECTION_LAYERS')
 
 # A builder that maps a **label** to a key is not a key: the panel calling `catKey` is the panel
 # using the phone's key for the `Radar` category (the panel shows the short word, the phone the

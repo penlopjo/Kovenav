@@ -183,8 +183,6 @@ object KoveScroll {
     const val STOP_NAMES = 150f
     /** The block of the route rows / the stop rows. */
     const val ROUTES = 120f
-    /** The block of the remark card. */
-    const val REMARK = 110f
 }
 
 // ------------------------------------------------------------------ the type scale (sp)

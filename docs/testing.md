@@ -375,8 +375,8 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`; con la carta vacía, no, y
   `RouteOps` registra la razón. El log de la carta vacía dice `la carta está vacía: no hay destino para calcular rutas`.
   `Seguir ruta` debe estar activo solo con una ruta seleccionada, y al pulsarlo debe arrancar la guía. `🛣` solo abre
-  y cierra el bloque de filas de rutas, no abre capas, paradas, chips POI, textos de ayuda, radar o Avisos dentro de
-  la carta. El log de la banda dice `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba**
+  y cierra el bloque de filas de rutas, no abre capas, paradas, chips POI, textos de ayuda, filas de radares, censo
+  de radares ni la vigilancia dentro de la carta. El log de la banda dice `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba**
   de la carta, que es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
   que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
   del SDK (168 dp) quedan fuera de la carta. `Vaciar` debe vaciar la carta, el overlay amarillo, la
@@ -388,14 +388,19 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, el bloque `🛣` abierto dentro de
   la carta paga 1044 px, y con el panel `🗺` abierto (1308 px arriba) y la carta (924 px abajo) el centro
   cae entre las dos paredes).
-- **La vigilancia de radares tiene una sola puerta (comprobación sólo del móvil, y en la Kove)**: la carta
-  de ruta **no** lleva teja `Avisos` ni la línea `avisos 1 km / 500 m / 200 m · ON/OFF`; la puerta es la
-  teja `📷` (`Radares avisos`) del panel `🗺`, que es la misma teja del mando en la carta pintada. La lista
-  `Radares del camino (N)` de la carta es el censo OSM y es de lectura: al flipar `📷` no entra ni sale
-  ninguna fila, solo la voz y la vibración. `tools/ring-keys.ps1` sale verde con móvil **47** claves y TFT
-  **41** (la clave `card/avisos` no existe en ninguna de las dos pantallas, y el conjunto de la TFT es
-  subconjunto). En la Kove pintada, la carta de ruta tiene la cabecera de radares y sus filas, y **ninguna
-  segunda teja de radar**; la del panel `🗺` de la moto sigue siendo la única.
+- **El radar no vive en la carta de ruta (comprobación sólo del móvil, y en la Kove)**: la carta de ruta
+  **no** pinta la lista `Radares del camino (N)`, ni la línea del censo, ni filas de radares, ni la teja
+  `Avisos`, ni la línea `avisos 1 km / 500 m / 200 m · ON/OFF`. Las puertas del radar son sus superficies:
+  la teja `📷` (`Radares avisos`) del panel `🗺`, que es la **única** puerta de la vigilancia de 1 Hz (la
+  misma teja del mando en la carta pintada), la categoría `Radar` de `📍` (la lista del censo, de lectura),
+  la tarjeta de radar arriba a la izquierda guiando, las marcas `📷` de la barra de guía, los pines de radar
+  del overlay y la fila de refresco del censo en la forma Ajustes.
+  `tools/ring-keys.ps1` sale verde con móvil **46** claves y TFT
+  **41** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
+  las dos pantallas, y el conjunto de la TFT es subconjunto). En la Kove pintada, la carta de ruta tiene
+  cabecera, waypoints, `Calcular`, `Seguir ruta`, `Vaciar` y las filas de tipos con `🛣`, y **ninguna fila,
+  teja ni línea de radar**; la teja `📷` del panel `🗺` de la moto sigue siendo la única puerta, y `▲▼◀▶`
+  al recorrer la carta no encuentra ninguna clave de radar.
 
 ## Protocolo de la salida (la prueba física)
 

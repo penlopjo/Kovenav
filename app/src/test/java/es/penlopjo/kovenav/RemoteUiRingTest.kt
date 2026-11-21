@@ -7,7 +7,6 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
-import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -826,7 +825,9 @@ class RemoteUiRingTest {
         assertEquals("way-up::P1", RemoteUiKeys.wayUp("P1"))
         assertEquals("way-down::P1", RemoteUiKeys.wayDown("P1"))
         assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
-        assertEquals("poi::P1", RemoteUiKeys.poiRow("P1"))
+        // `poi::<id>` se va con la lista de paradas que la carta pintaba: las filas de la búsqueda
+        // del `📍` llevan `res::`, `res+::`, `res-flag::`, `res-card::`, y el censo de radares ya no
+        // es una lista de la carta.
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertEquals("ajustes/route-type::no_toll", RemoteUiKeys.settingsRouteType(RouteType.NoTollMotorways))
         assertEquals("ajustes/alt-routes", RemoteUiKeys.SETTINGS_ALT_ROUTES)
@@ -888,8 +889,7 @@ class RemoteUiRingTest {
             listOf(listOf("way-down::A", "way-del::A"), listOf("way-up::B", "way-del::B")),
             RemoteUiKeys.rowsOfWaypoints(w),
         )
-        // The panel labels the census category `Radar` and the phone `Radar (lista)`; the key is
-        // one, so the row that arrives under the ring is the same row on the two screens.
+        // El anillo recorre las categorías de `📍` con la clave de `Radar`, que es una sola.
         assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar")))
         assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar (lista)")))
         assertEquals(listOf(listOf("Gasolinera")), RemoteUiKeys.rowsOfCats(listOf("Gasolinera")))
@@ -930,7 +930,6 @@ class RemoteUiRingTest {
             RemoteUiKeys.rowsOfBle(listOf(BleBonds.BondedDevice("Kove", "AA:BB", true))),
         )
         assertEquals("perm::acc", RemoteUiKeys.perm("acc"))
-        assertEquals(listOf(listOf("poi::P1")), RemoteUiKeys.rowsOfPois(listOf(RoadPoi("P1", "Gas", 0.0, 0.0, "gas", "⛽", 1.0, -1))))
         // Las cuatro opciones exclusivas de la forma Ajustes: la clave es el `key` del tipo, no su
         // label (el label es la frase que el rider lee, y una clave de frase se pierde cuando se
         // escribe la frase). Una fila por tipo, como el anillo las recorre.

@@ -58,18 +58,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
-import es.penlopjo.kovenav.core.RadarAhead
-import es.penlopjo.kovenav.core.RadarOnRoute
-import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.ProgressMark
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.core.RoadPoi
-import es.penlopjo.kovenav.core.RoutingFlags
-import es.penlopjo.kovenav.core.RoadPois
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -81,15 +73,17 @@ import es.penlopjo.kovenav.ui.kovePalNow
 
 /** The route card: **the one and only route surface**, anchored bottom-left on the phone and
  *  painted in planning **and** guiding (see the layout note in [PhoneMapScreen]). It carries the
- *  waypoints in order (last = destination), the radars of the corridor (the OSM census, read-only:
- *  a camera is an alert, not a stop), `Calcular` in the card head, and — with `🛣` open — the rows
+ *  waypoints in order (last = destination), `Calcular` in the card head, and — with `🛣` open — the rows
  *  of the 4 route types (see [VariantsSection]).
  *
- *  The `Avisos` switch and its caption are **not** in this card: the 1 Hz radar watch has **one** door,
- *  the `📷` tile of the layers panel (`RemoteUiKeys.LAYERS_RADAR_WATCH`). A card that repeated the switch
- *  gave it a second key (`card/avisos`), a second ring and a second painted chip on the Kove for one
- *  switch, and flipping the watch adds and removes no row here, so the card has nothing to say about it.
- *  The radar rows that stay are the read-only census.
+ *  **Radar is not in this card.** The `Avisos` switch, the `avisos 1 km / 500 m / 200 m` caption, the head
+ *  `Radares del camino (N)`, the census line and the radar rows are gone (phone **and** painted Kove card):
+ *  the card is the route surface, and a speed camera is not a route action, so a card that carried the radar
+ *  list had a section with **no key to press** (`SECTION_RADARS` was the phone-only gap of the ring) and a
+ *  switch it had to repeat. The radar is read where the rider reads it: the `📷` switch of the layers panel
+ *  (`LAYERS_RADAR_WATCH`), the radar card at top-left while guiding, the `📷` marks of the progress strip, the
+ *  `📍` results of the `Radar` category, and the pins the overlay paints. The census state is read in the
+ *  Ajustes form, whose `Actualizar censo` is the only refresh door.
  *
  *  The `🛣` routes **panel** is gone: a card and a panel that showed the same list gave the ring
  *  two `Calcular` keys, two sets of row keys and the Kove screen two painted surfaces answering
@@ -103,7 +97,6 @@ import es.penlopjo.kovenav.ui.kovePalNow
 internal fun RouteCard(
     route: List<Prediction>,
     night: Boolean,
-    radars: List<RadarOnRoute>,
     /** `🛣` opens the routes block **inside this card** (the rows of the 4 route types), in
      *  planning **and** guiding: swapping a route mid-ride is one press of the same tile, and the
      *  block is the only tenant of the routes door. `Calcular` is in the card head, so the tile
@@ -114,12 +107,6 @@ internal fun RouteCard(
     onRemove: (Prediction) -> Unit,
     onMove: (Prediction, Int) -> Unit,
     onOverview: () -> Unit,
-    /** The state of the dataset the corridor was searched on (count, age, where it came
-     *  from): the line under the radars of the card. The refresh is **not** here: the
-     *  Ajustes form of the menu owns that door now (see [PhoneUi]), and a second button
-     *  for one dataset would be two doors answering the same rider in two screens with
-     *  different words. */
-    census: String,
     /** The routes of this trip, the state of the sweep, and the key of the route the Ajustes
      *  block is on (see [VariantsSection]). */
     variants: List<RouteVariant>,
@@ -291,73 +278,14 @@ internal fun RouteCard(
                 )
                 Spacer(Modifier.height(2.dp))
             }
-            // The card is the route surface, not the `📍` list. `Calcular`, `Seguir ruta`,
-            // `Vaciar`, the waypoints and the routes block live here; the radar **watch** switch is
-            // not here (it is the `📷` tile of the layers panel), and the radar rows are the read-only
-            // census of the corridor. `📍` opens its chips/search UI outside the card, so no paradas
-            // group, POI row or help text is injected into this card.
-            Spacer(Modifier.height(2.dp))
-            // The radars of the corridor: the OSM census that ships in the APK
-            // (`highway=speed_camera`, ~3.100 in Spain), searched on the same corridor
-            // polyline the POIs are searched on, and ordered by the km they fall at.
-            // They are **read-only**: a speed camera is an alert, not a stop, so there is
-            // no `＋` here (`＋` on a POI inserts it between the waypoints that bracket its
-            // km; inserting a radar as a waypoint would send the rider to stop at a camera).
-            //
-            // The head is **one text line**, not a row with a switch: the `Avisos` chip and the
-            // `avisos 1 km / 500 m / 200 m` caption are gone. The watch has one door, the `📷`
-            // tile of the layers panel, and a second chip in the card was a second key
-            // (`card/avisos`), a second ring and a second painted chip on the Kove answering the
-            // same switch. The census row below is the only radar line the card carries.
-            Text(
-                "Radares del camino (${radars.size})",
-                fontSize = KoveSp.META.sp,
-                color = pal.soft,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            // One line, and short on purpose: the card is 78 % of the screen (≈257 dp of
-            // content), and a caption that wraps eats the vertical space of the radar rows
-            // below (`weight(1f, fill = false)` gives the card what is left, and the last
-            // rows are clipped when it runs out).
-            Text(census, fontSize = KoveSp.META.sp, color = pal.soft)
-            if (radars.isNotEmpty()) {
-                val radarState = rememberLazyListState()
-                RemoteUiLazyColumn(
-                    RemoteUiKeys.SECTION_RADARS,
-                    "radares del camino",
-                    radarState,
-                    // The radar rows draw **no** key (read-only), so `rowsOf` stays empty and
-                    // `keyAt` answers null: the ring cannot be inside this section, and the
-                    // door that reaches the rest of the list is P4 (voz/teclas).
-                    modifier = Modifier.heightIn(max = KoveScroll.REMARK.dp),
-                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-                ) {
-                    items(radars) { r ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km",
-                                fontSize = KoveSp.BODY.sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                            // `direction` in OSM is the bearing the camera looks at: a radar
-                            // that looks away from this ride is not announced (the watch
-                            // skips it), so the row must say why.
-                            Text(
-                                if (r.facing) "mira ✔" else "sentido contrario",
-                                fontSize = KoveSp.META.sp,
-                                color = if (r.facing) pal.ok else pal.warn,
-                            )
-                        }
-                        if (r.radar.label.isNotBlank()) {
-                            Text(r.radar.label, fontSize = KoveSp.META.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = pal.soft)
-                        }
-                    }
-                }
-                RemoteUiScrollHint(radarState, night, "radares")
-            }
+            // The card is the route surface and nothing else: `Calcular`, `Seguir ruta`, `Vaciar`,
+            // the waypoints and, with `🛣` open, the rows of the 4 route types. No radar section:
+            // the head `Radares del camino (N)`, the census line, the radar rows, the `Avisos` chip and the
+            // section id `SECTION_RADARS` are gone from this card (phone and painted Kove card): a section
+            // whose rows draw no key is a page the ring cannot enter, and the radar is read where the rider
+            // reads it — the `📷` switch of the layers panel, the radar card at top-left while
+            // guiding, the `📷` marks of the strip, the `📍` results of the `Radar` category and
+            // the pins the overlay paints. No `📍` group, POI row or help text is injected here.
         }
     }
 }

@@ -214,12 +214,13 @@ internal fun LayersPanel(
                 item { MapBtn(RemoteUiKeys.LAYERS_VOICE, night, voiceGuidance, { onVoiceGuidance(!voiceGuidance) }, desc = "Voz") }
                 item { MapBtn(RemoteUiKeys.LAYERS_NIGHT, night, night, { onNight(!night) }, desc = "Noche") }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
-                // of the corridor. Off = the list stays in the card, no voice, no buzz.
-                // `📷` is the camera glyph the progress bar and the radar rows already use
-                // for a speed camera, so the tile means the same thing here as everywhere
-                // else in the app. This tile is the **only** door of the watch: the route card
-                // no longer carries a second copy of the switch (the `Avisos` chip and its
-                // caption are gone, and with them the second key `card/avisos`). The POI
+                // of the corridor. Off = no radar card, no voice, no buzz.
+                // `📷` is the camera glyph the progress bar and the radar pins of the overlay
+                // already use for a speed camera, so the tile means the same thing here as
+                // everywhere else in the app. This tile is the **only** door of the watch: the
+                // route card carries **no** radar at all (the `Avisos` chip, its caption, the
+                // census head and the radar rows are gone, and with them the second key
+                // `card/avisos`). The POI
                 // category tick `Radar (lista)` is a **different** switch (the census list),
                 // and the two are read in the same session: the words keep them apart, and
                 // only this tile is a glyph.

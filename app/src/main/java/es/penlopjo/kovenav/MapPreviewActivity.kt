@@ -351,9 +351,10 @@ class MapPreviewActivity : ComponentActivity() {
                     },
                     // The radar watch is the same kind of switch as the traffic layer and
                     // the voice: the 1 Hz loop alerts on approach (1000/500/200 m), so the
-                    // chip only flips the switch; the radars of the corridor come from the
-                    // census in the APK, searched on the route polyline. The card, the list
-                    // and the census line are collected by the screen itself (Flows).
+                    // tile only flips the switch; the radars of the corridor come from the
+                    // census in the APK, searched on the route polyline. The radar card, the
+                    // strip marks and the overlay pins are collected by the screen itself
+                    // (Flows), and the route card paints **no** radar.
                     onRadarWatch = { on ->
                         KoveState.radarWatchOn.value = on
                         prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()
@@ -361,7 +362,8 @@ class MapPreviewActivity : ComponentActivity() {
                     },
                     // The radar census has no button on this screen now: the Ajustes form of
                     // the menu (MainActivity) is the one that refreshes the dataset. The map
-                    // only reads the line, in its radar card and in the card of the route.
+                    // reads the census for the radar card, the strip marks and the pins, not
+                    // in the card of the route.
 
                     // `Calcular` in the card's routes block (`🛣`): the SDK is asked for the routes of
                     // the stops **on the card right now**, with the 4 route types, one computation

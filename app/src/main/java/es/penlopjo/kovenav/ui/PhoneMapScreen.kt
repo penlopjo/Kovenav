@@ -63,8 +63,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
-import es.penlopjo.kovenav.core.RadarAhead
-import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.MapBottomBand
@@ -109,15 +107,14 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   column child the tiles slid down and off the bottom of the screen when the panel
  *   opened (see the layout note in the code);
  * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
- *   `Vaciar`, and the **POIs of the way** — the categories ticked in the card
- *   (`Gasolinera`, `Taller`, `Comida`, `Café`, `Super`, `Parking`, `Radar (lista)`) and the
- *   results in route order, each with the distance to the rider and the km of the corridor
- *   where it sits. The corridor is sampled in **circles of 3 km along the polyline,
- *   starting on the rider** (see [RoadPois]): `SearchNearby` ranks by distance only for a
- *   circular bias, so the box of the route was answering with the most prominent places of
- *   a 300 km region and never the station 2,7 km away. The radar rows
- *   are not POI results: they come from the OSM census in the APK ([RadarStore]), and
- *   they are **read-only** (a speed camera is not a stop the rider can add);
+ *   `Vaciar`, `Calcular` and — with `🛣` open — the rows of the 4 route types. Radar is **not**
+ *   in the card: the card is the route surface, and a speed camera is not a route action. The
+ *   radar lives in its own surfaces: the **`📷` switch** of the layers panel (`Radares avisos`),
+ *   the **radar card** at top-left, the `Radar` **category** of `📍` (the census rows, read-only:
+ *   a speed camera is not a stop the rider can add), the `📷` ticks of the progress strip and the
+ *   radar pins of the map overlay. The census comes from the OSM dataset in the APK
+ *   ([RadarStore]); the corridor of the POI rows is sampled in **circles of 3 km along the
+ *   polyline, starting on the rider** (see [RoadPois]).
  * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
  *   and the metres left, in CartoDroid yellow. It is the **1000 m band** of the 1 Hz radar watch
  *   ([RadarWatch]), whose **one** door is the `📷` switch of the layers panel (`Radares avisos`):
@@ -218,12 +215,12 @@ fun PhoneMapScreen(
     val tftUi by KoveState.tftUiMirror.collectAsState()
     val roadPois by KoveRuntime.roadPois.collectAsState()
     val poiCats by KoveRuntime.roadPoiCats.collectAsState()
-    // The radars of the corridor (OSM census), the radar watch switch, the radar ahead,
-    // and the state of the census dataset: all Flows, no polling.
+    // The radar watch switch, the radar ahead, and the radars of the corridor (the marks of
+    // the strip and the pins of the overlay): all Flows, no polling. The census dataset state
+    // is read in the Ajustes form (the refresh door), not on this screen.
     val radars by KoveRuntime.radars.collectAsState()
     val radarWatch by KoveState.radarWatchOn.collectAsState()
     val radarAhead by KoveState.radarAhead.collectAsState()
-    val census by RadarStore.census.collectAsState()
     // The bar needs the two things the radar watch already uses: the road-snapped position
     // (`KoveState.position`, written once by the SDK's road-snapped listener) and the
     // waypoint coordinates Places resolved ([RouteStore.coords]).
@@ -685,8 +682,10 @@ fun PhoneMapScreen(
             // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
             // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
             // the stops, `Seguir ruta`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
-            // types. The radar watch switch is **not** in the card (the `📷` tile of the layers panel is
-            // its only door), and the radar rows of the card are the read-only OSM census. The `🛣` routes **panel** is gone (one card, one prefix
+            // types. Radar is **not** in the card: the `📷` tile of the layers panel is the watch door, the
+            // radar card at top-left is the radar the rider reads guiding, the `Radar` category of `📍` is
+            // the census list, and the strip marks and the map pins carry the cameras. The `🛣` routes
+            // **panel** is gone (one card, one prefix
             // `card`: one `Calcular` key, one set of row keys, one painted card on the Kove), because
             // a card and a panel showing the same list were two rings, two `Calcular` and two painted
             // surfaces answering the same rider in two words.
@@ -715,11 +714,12 @@ fun PhoneMapScreen(
                     RouteCard(
                         route,
                         night,
-                        radars,
                         // `🛣` is the door of the routes block **inside** the card: the rows of the
                         // 4 types. `Calcular` is in the card head, so the tile opens the list without
-                        // moving the action row, and `📍` POI UI stays outside the card. The radar
-                        // **watch** switch is not in the card: `📷` in this layers panel is its door.
+                        // moving the action row, and `📍` POI UI stays outside the card. The radar is
+                        // **not** in the card: the `📷` tile of this layers panel is its door, the radar
+                        // card at top-left is the list the rider reads guiding, and the `Radar` category
+                        // of `📍` answers the census rows.
                         routesOpen,
 
                         onStartNav,
@@ -727,7 +727,6 @@ fun PhoneMapScreen(
                         onRemove,
                         onMove,
                         onOverview,
-                        census,
                         routeVariants,
                         variantsBusy,
                         activeKey,

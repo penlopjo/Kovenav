@@ -21,7 +21,6 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
-import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -375,32 +374,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // rider reads them there. The sentence under the list was a row the card paid in height, and
         // the bike card has no scroll, so the last row of the list was clipped by the Kove HUD strip.
 
-        // The radar section is the **read-only census**, not the radar watch and not the `📍` POI list.
-        // The `Avisos` chip (the phone key `card/avisos`) and the `avisos 1 km / 500 m / 200 m` caption
-        // are gone from the painted card: the 1 Hz watch has **one** door, the `Radares avisos` switch of
-        // the layers card (`LAYERS_RADAR_WATCH`), and a second painted chip in the card was a second ring
-        // answering the same switch. No paradas group, POI row, help text or `📍` control is injected here.
-        val radars = KoveRuntime.radars.value
-        routeCard.addView(
-            skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
-        routeCard.addView(skin.tv(RadarStore.census.value, KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) })
-        // The radar rows are **read-only**: they draw no key, so the ring is never inside
-        // this section, and a page window here cannot be moved with ▲▼ (the door that
-        // reaches the rest of the list is P4 of the TODO list). The truncation stays, and
-        // the head names the total, so the rider knows the list is longer than the rows drawn.
-        radars.take(3).forEach { r ->
-            val row = skin.addRow(routeCard)
-            row.addView(
-                skin.tv("📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km", KoveSp.BODY, p.ink),
-                skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            row.addView(
-                skin.tv(if (r.facing) "mira ✔" else "sentido contrario", KoveSp.META, if (r.facing) p.ok else p.warn),
-                skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-            )
-        }
+        // **Radar is not painted in this card.** The bike card painted the census head `Radares del camino (N)`,
+        // the census line, the three read-only radar rows, and the `Avisos` chip (phone key `card/avisos`),
+        // all of it out of the route surface: flipping the watch adds and removes no route row, and the
+        // chip was a **second** ring answering the same `KoveState.radarWatchOn` as the `Radares avisos`
+        // switch of the layers card. The painted card is waypoints, `Calcular`, `Seguir ruta`, `Vaciar` and
+        // the route-type rows. Radar keeps its own painted surfaces: the `📷` switch of the layers card
+        // (`LAYERS_RADAR_WATCH`), the radar card at top-left (`renderRadar`), the `📷` marks of the progress
+        // strip and the `Radar` category rows of `📍`. No paradas group, POI row, radar row, help text or
+        // `📍` control is injected here.
 
         routeCard.addView(
             skin.tv("● acciona el anillo · Ver ruta encuadra la ruta en la TFT", KoveSp.META, p.soft),

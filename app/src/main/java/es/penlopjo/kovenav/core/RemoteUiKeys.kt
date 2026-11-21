@@ -240,9 +240,6 @@ object RemoteUiKeys {
     fun wayDown(placeId: String) = "way-down::$placeId"
     fun wayDel(placeId: String) = "way-del::$placeId"
 
-    /** `＋` on a POI row of the corridor: the stop drops at the km it projects to. */
-    fun poiRow(placeId: String) = "poi::$placeId"
-
     // --------------------------------------------------------- the scrollable sections
     // The ids of the scrollable sections (see `RemoteUiFocus.Viewport`). They are **not** ring
     // keys: the ring lands on a row inside a section, never on the section itself, so a section
@@ -252,8 +249,6 @@ object RemoteUiKeys {
     const val SECTION_CHIPS = "chips"
     const val SECTION_RESULTS = "results"
     const val SECTION_WAYPOINTS = "waypoints"
-    const val SECTION_POIS = "pois"
-    const val SECTION_RADARS = "radars"
     const val SECTION_LAYERS = "layers"
     /** The alternatives section of the **route card** (`🛣` opens it): one section, one prefix, so
      *  the section id is the prefix the rows carry. */
@@ -350,9 +345,6 @@ object RemoteUiKeys {
 
     /** Las filas de la lista de enlaces Bluetooth: el `Usar` de cada dispositivo. */
     fun rowsOfBle(devices: List<BleBonds.BondedDevice>) = devices.map { listOf(bleUse(it.mac)) }
-
-    /** A POI row of the corridor: the `＋` that drops it at its km. */
-    fun rowsOfPois(pois: List<RoadPoi>) = pois.map { listOf(poiRow(it.placeId)) }
 
     /** Las filas del bloque **Tipo de ruta** de la forma Ajustes, en el orden de [es.penlopjo.kovenav.core.RouteType]. */
     fun rowsOfRouteTypes() = es.penlopjo.kovenav.core.RouteType.values().map { listOf(settingsRouteType(it)) }
