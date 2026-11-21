@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarStore
@@ -237,9 +238,14 @@ fun PhoneMapScreen(
     val pos by KoveState.position.collectAsState()
     val coords by RouteStore.coords.collectAsState()
     val barPts = route.mapNotNull { p -> coords[p.placeId] }
+    val tbt by KoveState.tbt.collectAsState()
+    // la barra y la línea leen el **mismo par** `(kmNow, totalKm)`: el road km del SDK cuando hay guía
+    // puesta (la barra y la línea pintan la misma fracción, y una carta con **una sola parada** pinta),
+    // y la poligonal recta de las paradas en planificación, cuando el SDK no ha contestado
+    val barPair = RouteLine.progress(barPts, tbt.totalMeters, tbt.remainingMeters, pos?.latitude, pos?.longitude)
+    val barTotal = barPair.second
+    val barKm = barPair.first
     val barMarks = RouteProgress.marks(route, coords, roadPois, radars)
-    val barTotal = RouteProgress.totalKm(coords, route)
-    val barKm = pos?.let { RouteProgress.kmAt(barPts, it.latitude, it.longitude) }
 
     // The pill state is shared state, not local `remember`: the TFT mirror window draws
     // the same pill, the same results and the same cards from the same source (see
@@ -547,6 +553,20 @@ fun PhoneMapScreen(
         // The rail takes the **smaller** of the room and the row cap, so it is never taller than the
         // marks it has to paint and never wider than the walls allow.
         val railHdp = minOf(railRoomHdp, (KoveSize.BAR_ROW * RouteLine.MAX_MARKS).dp)
+        // Diagnosis of the paint door, once per change: the rider cannot tell "no line" from "no room",
+        // and the log is what says it. The two walls, the room, the rail the line takes and the marks it
+        // has are the four numbers the door reads.
+        var lineLog by remember { mutableStateOf("") }
+        val lineSig = "${lineMarks.size}:${topBandPx}:${bottomTopPx}:${railHdp.value.toInt()}"
+        if (lineSig != lineLog) {
+            lineLog = lineSig
+            LaunchedEffect(lineSig) {
+                KoveLog.add("map", "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
+                    "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
+                    "raíl ${railHdp.value.toInt()}dp -> " +
+                    if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada")
+            }
+        }
         if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.LINE.dp) {
             Box(
                 modifier = Modifier

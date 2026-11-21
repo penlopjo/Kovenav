@@ -56,9 +56,19 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
-La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (23 pruebas, 273 verdes), pero la
+La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (27 pruebas, 277 verdes), pero la
 carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda la cámara del SDK:
 hay que medirlo en la Kove con la moto encendida.
+
+El diagnóstico del teléfono (2026-11-21, sesión `tmp/field/2026-11-21-line-diag`, móvil Xiaomi, 1080x2400,
+density 3, **sin bici**, con el teléfono encendido y la carta con una sola parada): la línea no se pintaba, y el
+log lo dijo — `línea de ruta: 0 marca(s), banda arriba 290px, carta arriba 1832px, sala 532dp, raíl 182dp ->
+no pintada`. La sala y el raíl estaban bien; lo que faltaba era la **carretera**: la poligonal de paradas necesita
+2 paradas, y el `totalKm` de la recta era 0. La regla ahora es la pareja `RouteLine.progress`: el road km del SDK
+(`totalMeters` / `remainingMeters`) manda en la guía, y la **carta de una sola parada** pinta la `🏁` al final del
+raíl con el relleno del SDK (el POI y el radar no se pintan: no hay poligonal donde proyectarlos). Las marcas del
+corredor se **escalan** a la fracción (`scale = totalKm / poligonal`), así que la gasolinera de la mitad de la recta
+cae a la mitad del raíl cuando la carretera del SDK es más larga.
 
 El hueco de la línea es **medido**: el fondo de la columna de guía (`MapTopBand`) y el borde de arriba de la
 carta de ruta (`MapBottomBand`) menos el hueco, y el raíl se **capa** al techo de filas que la línea pinta
@@ -67,7 +77,9 @@ carta de ruta (`MapBottomBand`) menos el hueco, y el raíl se **capa** al techo 
 teléfono (fondo de la columna 1224 px, carta 1500 px, density 3 → 76 dp) el suelo de las páginas no pintaba
 la línea **nunca**, y ese era el síntoma que el rider reportó. La primera comprobación es del teléfono, sin
 bici: con la guía en marcha, la carta de la guía y la carta de ruta en su sitio, la línea **tiene que aparecer**
-en la izquierda y el log tiene que escribir `la línea de ruta ocupa Npx de la izquierda`.
+en la izquierda y el log tiene que escribir `la línea de ruta ocupa Npx de la izquierda`. Con **una sola parada**
+en la guía, la línea pinta la `🏁` al final y el relleno del SDK; con **dos paradas** pinta las filas, y con una
+parada en planificación no pinta nada (`0 marca(s) -> no pintada`, la banda no se publica).
 
 La prueba: `Calcular` con dos paradas, `🛣` abierto, `Ver ruta` — la línea amarilla **no** pasa por detrás de
 la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a

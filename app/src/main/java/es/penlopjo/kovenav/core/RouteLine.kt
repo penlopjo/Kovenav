@@ -69,6 +69,34 @@ object RouteLine {
             ?: when (kind) { DEST -> "🏁"; WP -> "●"; else -> "•" }
 
     /**
+     * The progress pair `(kmNow, totalKm)` of the line, the **same numbers for the phone and the
+     * painted panel**.
+     *
+     * The SDK road (`totalMeters` / `remainingMeters`, set by `publishTbt` while guiding) is the
+     * progress the rider rides, so it wins when guiding. Planning, with no guide, the road is the
+     * polyline of the stops, and the progress is the projection of the position on it.
+     *
+     * The pair is always from one source: mixing an SDK `totalKm` with a straight-line `kmNow` is a
+     * fill fraction that does not move with the ride.
+     */
+    fun progress(
+        pts: List<Pair<Double, Double>>,
+        tbtTotalMeters: Int,
+        tbtRemainingMeters: Int,
+        lat: Double?,
+        lng: Double?,
+    ): Pair<Double?, Double> {
+        val sdkTotal = if (tbtTotalMeters > 0) tbtTotalMeters / 1000.0 else 0.0
+        val sdkNow = if (sdkTotal > 0.0 && tbtRemainingMeters >= 0)
+            sdkTotal - tbtRemainingMeters / 1000.0 else null
+        val stopTotal = if (pts.size >= 2) RoadPois.cumulative(pts).last() else 0.0
+        val total = if (sdkTotal > 0.0) sdkTotal else stopTotal
+        val kmNow = if (sdkNow != null) sdkNow
+            else if (lat != null && pts.size >= 2) RouteProgress.kmAt(pts, lat, lng!!) else null
+        return kmNow to total
+    }
+
+    /**
      * The marks ahead, in route order:
      *
      * - the **waypoints** and the destination, always (they are the route, not a POI kind);
@@ -80,6 +108,14 @@ object RouteLine {
      * - **ahead of the rider** (`kmAlong > kmNow`; with no fix, the whole road is ahead);
      * - **beside the road** (`offKm <= MAX_OFF_KM`);
      * - capped to the nearest [MAX_MARKS], so a 400 km ride does not paint a rail of dots.
+     *
+     * A **one-stop** card has no stop-polyline, so the road is the SDK road: the destination lands at
+     * the rail end with the SDK `totalKm`, and the corridor/radar POIs are not painted (their
+     * `kmAlong` is a projection on a road the app does not have).
+     *
+     * `scale` puts the stop-polyline km on the same fraction as `totalKm` (the SDK road is longer
+     * than the straight-line road of the stops, and a mark at 10 km of a 36 km straight line is at
+     * the fraction of a 40 km road, not at 10 km of it).
      */
     fun marks(
         route: List<Prediction>,
@@ -91,14 +127,17 @@ object RouteLine {
         totalKm: Double,
     ): List<LineMark> {
         val pts = route.mapNotNull { p -> coords[p.placeId] }
-        if (pts.size < 2 || totalKm <= 0.0) return emptyList()
+        if (pts.isEmpty() || totalKm <= 0.0) return emptyList()
         val cum = RoadPois.cumulative(pts)
+        val cumTotal = cum.last()
+        val scale = if (cumTotal > 0.0) totalKm / cumTotal else 1.0
+        val hasRoad = pts.size >= 2
         val out = mutableListOf<LineMark>()
         var i = 0
         for (p in route) {
             if (!coords.containsKey(p.placeId)) continue
             if (i >= cum.size) break
-            val km = cum[i]
+            val km = if (p === route.last()) totalKm else cum[i] * scale
             if (kmNow == null || km > kmNow) {
                 val last = p === route.last()
                 out.add(LineMark(if (last) DEST else WP, iconOf(if (last) DEST else WP),
@@ -106,17 +145,21 @@ object RouteLine {
             }
             i++
         }
-        pois.filter { kinds.contains(it.kind) }.forEach { p ->
-            val (kmA, off) = RoadPois.project(pts, p.lat, p.lng)
-            if (off <= MAX_OFF_KM && (kmNow == null || kmA > kmNow)) {
-                out.add(LineMark(p.kind, iconOf(p.kind), p.name, kmA, totalKm - kmA, off))
+        if (hasRoad) {
+            pois.filter { kinds.contains(it.kind) }.forEach { p ->
+                val (kmA, off) = RoadPois.project(pts, p.lat, p.lng)
+                val km = kmA * scale
+                if (off <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
+                    out.add(LineMark(p.kind, iconOf(p.kind), p.name, km, totalKm - km, off))
+                }
             }
-        }
-        if (kinds.contains("radar")) {
-            radars.filter { it.facing }.forEach { r ->
-                if (r.offKm <= MAX_OFF_KM && (kmNow == null || r.kmAlong > kmNow)) {
-                    out.add(LineMark("radar", iconOf("radar"),
-                        r.radar.limitKmh?.toString() ?: "📷", r.kmAlong, totalKm - r.kmAlong, r.offKm))
+            if (kinds.contains("radar")) {
+                radars.filter { it.facing }.forEach { r ->
+                    val km = r.kmAlong * scale
+                    if (r.offKm <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
+                        out.add(LineMark("radar", iconOf("radar"),
+                            r.radar.limitKmh?.toString() ?: "📷", km, totalKm - km, r.offKm))
+                    }
                 }
             }
         }

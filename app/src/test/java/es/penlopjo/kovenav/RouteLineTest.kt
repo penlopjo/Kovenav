@@ -196,4 +196,58 @@ class RouteLineTest {
         assertEquals(emptyList<LineMark>(), RouteLine.marks(emptyList(), coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
         assertEquals(emptyList<LineMark>(), RouteLine.marks(route2, coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
     }
+
+    @Test
+    fun `the_sdk_wins_the_progress_when_guiding`() {
+        val pts = listOf(0.0 to 0.0, 1.0 to 0.0)
+        val pair = RouteLine.progress(pts, 36000, 12000, 0.0, 0.0)
+        assertEquals(36.0, pair.second, 0.001)
+        assertEquals(24.0, pair.first!!, 0.001)
+        assertEquals(0.6666f, RouteLine.fillFrac(pair.first, pair.second), 0.01f)
+    }
+
+    @Test
+    fun `planning_progress_is_the_straight_line_of_the_stops`() {
+        val pts = listOf(0.0 to 0.0, 1.0 to 0.0)
+        val d = RoadPois.cumulative(pts).last()
+        val pair = RouteLine.progress(pts, -1, -1, 0.0, 0.0)
+        assertEquals(d, pair.second, 0.001)
+        assertEquals(0.0, pair.first!!, 0.001)
+        val none = RouteLine.progress(pts, -1, -1, null, null)
+        assertEquals(d, none.second, 0.001)
+        assertEquals(null, none.first)
+    }
+
+    @Test
+    fun `one_stop_card_paints_the_flag_at_the_end_of_the_rail`() {
+        val r2 = Prediction("b", "Meta", "b")
+        val pair = RouteLine.progress(listOf(40.4 to 0.0), 12000, 5000, 40.0, 0.0)
+        assertEquals(12.0, pair.second, 0.001)
+        assertEquals(7.0, pair.first!!, 0.001)
+        val marks = RouteLine.marks(listOf(r2), mapOf("b" to (40.4 to 0.0)),
+            listOf(RoadPoi("p", "Gas station near me", 40.2, 0.0, "gas", "⛽", 0.0, 100)),
+            emptyList(), setOf("gas"), pair.first, pair.second)
+        // la carta de una parada no tiene poligonal de paradas: el POI no se pinta, sólo la meta
+        assertEquals(listOf(RouteLine.DEST), marks.map { it.kind })
+        assertEquals(12.0, marks.first().kmAlong, 0.001)
+        val placed = RouteLine.lay(marks, pair.second, 130, 26)
+        assertEquals(104, placed.first().y) // rail 130 - una fila: la meta cierra el raíl
+    }
+
+    @Test
+    fun `the_marks_land_at_the_same_fraction_when_the_total_is_the_sdk_road`() {
+        val r1 = Prediction("a", "Salida", "a")
+        val r2 = Prediction("b", "Meta", "b")
+        val pts = listOf(0.0 to 0.0, 1.0 to 0.0)
+        val straight = RoadPois.cumulative(pts).last()
+        val sdkTotal = straight * 2.0
+        val c = mapOf("a" to (0.0 to 0.0), "b" to (1.0 to 0.0))
+        val poi = RoadPoi("p", "Gas station near me", 0.5, 0.0, "gas", "⛽", 0.0, 500)
+        val marks = RouteLine.marks(listOf(r1, r2), c, listOf(poi), emptyList(),
+            setOf("gas"), null, sdkTotal)
+        val placed = RouteLine.lay(marks, sdkTotal, 130, 26)
+        val gas = placed.first { it.mark.kind == "gas" }
+        assertEquals(65, gas.y) // la mitad de la carretera del SDK, no la mitad de la recta
+        assertEquals(sdkTotal / 2.0, gas.mark.kmAlong, 0.01)
+    }
 }

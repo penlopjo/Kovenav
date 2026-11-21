@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 38 clases y 273 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 38 clases y 277 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -162,11 +162,17 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
 - `RouteProgressTest` — el progreso de la ruta guiada (km, minutos, paso actual).
-- `RouteLineTest` — la línea de la izquierda (12): paradas y destino, tipos tickados, la etiqueta es lo que
+- `RouteLineTest` — la línea de la izquierda (16): paradas y destino, tipos tickados, la etiqueta es lo que
   **falta** (redondeada a un decimal), el corte de 1,0 km de la carretera, lo de detrás no se pinta, el raíl acaba
   en la última parada, el radar solo si la fila está on y la cámara mira, el tope de 7 del móvil, el raíl estrecho
   (5 de 9 filas caben, y la última no sale del raíl), las filas que no caben no se pintan, la cuenta del pie, los
   glifos de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
+- `RouteLineTest` — la carretera del SDK (4): `RouteLine.progress` **con guía** es `totalMeters` /
+  `remainingMeters` (36 km de ruta, 24 km andados, relleno 2/3); **en planificación** es la poligonal recta de
+  las paradas, y sin posición el `kmNow` es `null`; una **carta de una sola parada** pinta la `🏁` al final del
+  raíl con el `totalKm` del SDK (el POI no se pinta: no hay poligonal), y las marcas del corredor se **escalan**
+  a la fracción (`scale = totalKm / poligonal`: la gasolinera de la mitad de la recta cae a la mitad del raíl
+  cuando la carretera del SDK es el doble de larga).
 - `LinePoiAjustesTest` — las filas de Ajustes de la línea (5): la clave `ajustes/line-poi::gas` es teléfono-único
   (Ajustes no se espeja, `ui/PhoneUi.kt` no se escanea), la sección `line-poi` no es la sección `poi-cats` de `📍`,
   la fila es la mesa `RoadPois.CATS` (7 categorías, una clave por fila, el radar con `type = null`), el tick escribe
@@ -445,6 +451,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   y lo que queda detrás no se pinta. Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
   **no registra ninguna clave de anillo**: `tools/ring-keys.ps1` sigue verde, porque la puerta de avisos es `📷` de
   las capas y la del censo es la categoría `Radar` de `📍`. La aritmética la fija la JVM (`MapLeftBandTest`).
+  La barra y la línea leen **el mismo par** `(kmNow, totalKm)` de `RouteLine.progress`: el road km del SDK
+  (`totalMeters` / `remainingMeters`) manda en la guía, y la poligonal recta de las paradas manda en
+  planificación. La **carta de una sola parada** en la guía pinta la `🏁` al final del raíl y el relleno del SDK
+  (no hay poligonal: ni POI, ni radar); la carta de una sola parada en planificación no pinta nada, y el log
+  lo dice: `línea de ruta: 0 marca(s), … raíl Ndp -> no pintada` (la ranura de la banda no se publica, y la
+  cámara no paga la izquierda). El diagnóstico de la puerta es una línea por cambio de estado: las marcas, las
+  dos paredes, la sala y el raíl.
 - **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
   `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar y de la barra de progreso, con el raíl
   en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el

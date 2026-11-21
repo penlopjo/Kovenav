@@ -409,7 +409,16 @@ Package: `es.penlopjo.kovenav`
   `MapLeftBand.edgePx` and re-frames **only in planning** (the first emission, band 0, is not a band change,
   and guiding leaves the frame to the follow camera, as the top and bottom bands do). The slot is cleared by
   `DisposableEffect`, and the field log prints `la línea de ruta ocupa Npx de la izquierda`.
-- 23 JVM tests: `RouteLineTest` (12), `MapLeftBandTest` (6), `LinePoiAjustesTest` (5); the rules are
+- **The progress pair `(kmNow, totalKm)` is `RouteLine.progress`, read by the bar and the line on the phone
+  and the panel**: the SDK road (`totalMeters` / `remainingMeters`) wins while guiding, the straight-line
+  polyline of the stops wins in planning. The pair always comes from one source: an SDK `totalKm` with a
+  straight-line `kmNow` is a fill that does not move with the ride. **A one-stop card paints the `🏁` and
+  the fill** (no stop-polyline, so no corridor, no radar marks, the flag lands at the rail end with the SDK
+  `totalKm`); a one-stop card in planning paints nothing (the SDK has not answered the road).
+- **The marks are fractions, not km**: `scale = totalKm / stop-polyline`; a POI's projected km and a radar's
+  `kmAlong` (stop-polyline km) are multiplied by `scale`, so the gas station at half the straight line lands
+  at half the rail when the SDK road is longer than the straight line.
+- 27 JVM tests: `RouteLineTest` (16), `MapLeftBandTest` (6), `LinePoiAjustesTest` (5); the rules are
   `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
   `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
 - **Physical test required**: the card hangs on the Kove screen (600x1024 at 320 dpi), so `Calcular` +

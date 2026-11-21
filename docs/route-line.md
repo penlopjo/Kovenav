@@ -134,11 +134,14 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
 1. `Calcular` con dos paradas, `🛣` abierto, `Ver ruta`: la línea amarilla **no** pasa por detrás de
    la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda` y
    `la carta de ruta ocupa Npx de abajo`.
-2. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
+2. Guía con el teléfono (sin moto): con la carta de guía y la carta de ruta en su sitio, la línea
+   de la izquierda **aparece**, y el log escribe `la línea de ruta ocupa Npx de la izquierda`.
+   Con **una sola parada** en la guía, la línea pinta la `🏁` al final y el relleno del SDK.
+3. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
    `📷 950 m 50`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
-3. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar, la barra y la línea en el
+4. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar, la barra y la línea en el
    top-left, la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no
    suben respecto a la sesión anterior.
-4. `tools/fps.ps1`: los `bytes=` (KB/s entregados) no caen con la carta pintada.
-5. Tickar `Café` en Ajustes con el teléfono dormido: la fila de la TFT aparece sin anillo nuevo
+5. `tools/fps.ps1`: los `bytes=` (KB/s entregados) no caen con la carta pintada.
+6. Tickar `Café` en Ajustes con el teléfono dormido: la fila de la TFT aparece sin anillo nuevo
    (`tools/ring-keys.ps1` sigue verde), y el log escribe la línea de la fila.
