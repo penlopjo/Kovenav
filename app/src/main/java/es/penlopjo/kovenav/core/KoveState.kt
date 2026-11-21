@@ -143,15 +143,16 @@ object KoveState {
      *  the two never paint over each other. */
     val layersOpen = MutableStateFlow(false)
     val poisOpen = MutableStateFlow(false)
-    /** `🛣`: the routes **block inside the route card** — `Calcular` and the 4 rows of the route types.
-     *  One surface, one prefix (`card`): the routes panel that repeated the same rows with a second
-     *  prefix is gone, and the card is painted in planning **and** guiding. */
+    /** `🛣`: the routes **block inside the route card** — the 4 rows of the route types. `Calcular`
+     *  lives in the card head, so `🛣` opens/closes the list without changing `Calcular`, `Seguir ruta`
+     *  or `Vaciar`. One surface, one prefix (`card`): the routes panel that repeated the same rows
+     *  with a second prefix is gone, and the card is painted in planning **and** guiding. */
     val routesOpen = MutableStateFlow(false)
 
     /** The visibility of the route card itself. It starts open so the rider sees the card with the
      *  first stop. `Seguir ruta` closes it once guidance starts: the route is the map, not a card
-     *  sitting on the map, and `🛣` opens the card/routes block again when the rider wants to swap
-     *  the route mid-ride. */
+     *  sitting on the map. `🛣` opens the routes block; the card is drawn when `routeCardOpen` is true
+     *  or `routesOpen` is true (see [RouteCardRules]). */
     val routeCardOpen = MutableStateFlow(true)
 
     /**
@@ -229,10 +230,10 @@ object KoveState {
     /**
      * `🛣`: the door of the routes block **inside the route card**, and the door that brings the card
      * back when the card has been closed (`Seguir ruta` closes the card after guidance starts).
-     * Opening takes the block, so the layers panel and the **whole** search UI go with it (typed text included, same rule as
-     * [toggleLayers]: the pill would keep writing a debounced search whose results the card paints
-     * over). Closing is a plain close. The block is the only tenant of the route list, so `Calcular`
-     * and the rows of the 4 route types live there and nowhere else.
+     * Opening takes the block, so the layers panel and the **whole** search UI go with it (typed text
+     * included, same rule as [toggleLayers]: the pill would keep writing a debounced search whose
+     * results the card paints over). Closing is a plain close. The tile is a visibility door for the
+     * routes rows; it does not modify `Calcular`, `Seguir ruta` or `Vaciar`.
      */
     fun toggleRoutes(from: String) {
         if (routesOpen.value) {
@@ -249,8 +250,7 @@ object KoveState {
             clearSearchUi()
         }
         routesOpen.value = true
-        routeCardOpen.value = true
-        KoveLog.add("map", "bloque de rutas abierta (desde $from)")
+        KoveLog.add("map", "bloque de rutas abierta (desde $from), la carta no cambia de comportamiento")
     }
 
     /** `📍` is the door of the POI UI in the two screens, and opening it takes the slot: the

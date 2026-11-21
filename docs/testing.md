@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 31 clases y 227 tests (2026-11-20, todos verdes). El informe vive en
+`.\gradlew.bat test` son 32 clases y 231 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 30 clases
+powershell -File tools/test-jvm.ps1                                    # las 32 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -127,12 +127,16 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `📍` paradas) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
-  y una sola clave `card` para `Calcular` y las filas (el `routes` de la segunda copia no vuelve).
+  `🛣` solo abre/cierra filas, `📍` cierra el bloque de rutas, y una sola clave `card` para `Calcular` y
+  las filas (el `routes` de la segunda copia no vuelve).
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
 - `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
   coordenadas. La carta vacía no arranca guía; `Seguir ruta` cierra la carta al arrancar, `＋` en una
-  guía en curso no la cierra, y `🛣` abre carta+bloque mientras cerrar el bloque no cierra la carta.
+  guía en curso no la cierra, y `🛣` abre solo el bloque de filas sin cambiar la carta.
+- `RouteCardRulesTest` — la regla compartida de la carta: la carta se pinta solo cuando hay ruta,
+  `🛣` abre el bloque de filas, `Calcular` y `Seguir ruta` están activos con una parada, y la carta
+  vacía desactiva las dos puertas.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
 - `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.
@@ -368,9 +372,12 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   carta la fija `GuidanceCardTest`, y la columna de banda la fija `MapTopBandTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
   con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
-  carta, `Calcular` debe estar activo (tappable); con la carta vacía, no, y `RouteOps` registra la razón. El log debe decir
-  `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba** de la carta, que
-  es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
+  carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`; con la carta vacía, no, y
+  `RouteOps` registra la razón. El log de la carta vacía dice `la carta está vacía: no hay destino para calcular rutas`.
+  `Seguir ruta` debe estar activo solo con una ruta seleccionada, y al pulsarlo debe arrancar la guía. `🛣` solo abre
+  y cierra el bloque de filas de rutas, no abre capas, paradas, chips POI, textos de ayuda, radar o Avisos dentro de
+  la carta. El log de la banda dice `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba**
+  de la carta, que es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
   que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
   del SDK (168 dp) quedan fuera de la carta. `Vaciar` debe vaciar la carta, el overlay amarillo, la
   envelope y el gráfico del SDK; el log dice `clearPreviewRoute`/`la ruta se vacía` y `la ruta del preview

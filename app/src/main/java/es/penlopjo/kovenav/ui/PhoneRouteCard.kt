@@ -81,9 +81,9 @@ import es.penlopjo.kovenav.ui.kovePalNow
 
 /** The route card: **the one and only route surface**, anchored bottom-left on the phone and
  *  painted in planning **and** guiding (see the layout note in [PhoneMapScreen]). It carries the
- *  waypoints in order (last = destination), the POIs found in the corridor of the route, the
- *  radars of the corridor (the OSM census, read-only: a camera is an alert, not a stop), and —
- *  with `🛣` open — `Calcular` and the rows of the 4 route types (see [VariantsSection]).
+ *  waypoints in order (last = destination), the radars of the corridor (the OSM census, read-only:
+ *  a camera is an alert, not a stop), `Calcular` in the card head, and — with `🛣` open — the rows
+ *  of the 4 route types (see [VariantsSection]).
  *
  *  The `🛣` routes **panel** is gone: a card and a panel that showed the same list gave the ring
  *  two `Calcular` keys, two sets of row keys and the Kove screen two painted surfaces answering
@@ -91,30 +91,24 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *
  *  The routing knobs are **not** in this card: the route type is the one-choice block of the
  *  Ajustes form (see [RouteType]), and the old chips `Moto`, `Sin autovías`, `Sin peajes` and
- *  `Alternativas` are retired with it. */
+ *  `Alternativas` are retired with it. `📍` is not in this card either: the POI chips/search rows
+ *  belong to the `📍` UI, not to the route surface. */
 @Composable
 internal fun RouteCard(
     route: List<Prediction>,
     night: Boolean,
-    poiCats: Set<String>,
-    roadPois: List<RoadPoi>,
     radars: List<RadarOnRoute>,
     radarWatch: Boolean,
-    /** `📍` opens/closes **both** POI lists of the card: the groups (the category chips)
-     *  and the individual POIs (with the radar rows, searched on the same corridor). */
-    poisOpen: Boolean,
-    /** `🛣` opens the routes block **inside this card** (`Calcular` and the rows of the 4 route
-     *  types), in planning **and** guiding: swapping a route mid-ride is one press of the same tile,
-     *  and the block is the only tenant of the routes door (the routes panel is gone; the SDK's
-     *  `Alternativas` switch lives in the Ajustes block, next to the route types). */
+    /** `🛣` opens the routes block **inside this card** (the rows of the 4 route types), in
+     *  planning **and** guiding: swapping a route mid-ride is one press of the same tile, and the
+     *  block is the only tenant of the routes door. `Calcular` is in the card head, so the tile
+     *  opens the list without moving the head action. */
     routesOpen: Boolean,
     onStart: () -> Unit,
     onClear: () -> Unit,
     onRemove: (Prediction) -> Unit,
     onMove: (Prediction, Int) -> Unit,
     onOverview: () -> Unit,
-    onPoiCat: (String) -> Unit,
-    onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: () -> Unit,
     /** The state of the dataset the corridor was searched on (count, age, where it came
      *  from): the line under the radars of the card. The refresh is **not** here: the
@@ -189,6 +183,16 @@ internal fun RouteCard(
                         .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.ACTION.dp)
                         .clickable(onClick = onClear)
                         .padding(horizontal = KoveSpace.SM.dp, vertical = KoveSpace.SM.dp),
+                )
+                // `Calcular` is a head action of the route card, not a row of the routes block. The
+                // card is drawn only with a route, so the chip is active as soon as the card has
+                // one stop; `🛣` can open/close the list of rows without changing this door.
+                MapChip(
+                    "Calcular",
+                    false,
+                    night,
+                    id = RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD),
+                    onClick = onCalcVariants,
                 )
             }
             // `heightIn`, not `height`: as a weighted child of the planning column the
@@ -279,95 +283,14 @@ internal fun RouteCard(
                     variants,
                     variantsBusy,
                     activeKey,
-                    onCalcVariants,
                     onPickVariant,
                 )
                 Spacer(Modifier.height(2.dp))
             }
-            // The POIs of the way: the categories are ticked here (one billable
-            // `SearchNearby` per tick, in the corridor of the route), and the results
-            // come in route order with the km of the corridor where they sit. `＋` drops
-            // the POI into the route at its km, between the waypoints that bracket it.
-            // The whole section (groups + individual POIs + radar rows) is the `📍` list:
-            // one button opens it and the same button closes it, so the card can be
-            // cleared with one tap when the rider wants only the map.
-            if (poisOpen) {
-            Text(
-                "POIs del camino",
-                fontSize = KoveSp.META.sp,
-                color = pal.soft,
-            )
-            val catsState = rememberLazyListState()
-            RemoteUiLazyRow(
-                RemoteUiKeys.SECTION_POI_CATS,
-                "categorias de paradas",
-                catsState,
-                rowsOf = {
-                    RemoteUiKeys.rowsOfCats(
-                        RoadPois.CATS.map {
-                            if (it.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else it.label
-                        },
-                    )
-                },
-                horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-            ) {
-                items(RoadPois.CATS) { cat ->
-                    // `Radar` is the **list** of the corridor (the OSM census), not the
-                    // watch, and both words sit in the same card. On the phone the label
-                    // says it: `Radar (lista)` ticks the census search, `Avisos` below is
-                    // the 1 Hz watch. The TFT panel keeps `RoadPois.CATS` with the short
-                    // label: `TftPanelOverlay.chipFlow` **drops** the chips that do not fit
-                    // in its 2 rows, so a longer word can make `Parking`/`Radar` vanish.
-                    MapChip(if (cat.key == "radar") RemoteUiKeys.CHIP_RADAR_LIST else cat.label, poiCats.contains(cat.key), night) { onPoiCat(cat.key) }
-                }
-            }
-            RemoteUiScrollHint(catsState, night, "categorias")
-            if (roadPois.isNotEmpty()) {
-                val poiState = rememberLazyListState()
-                RemoteUiLazyColumn(
-                    RemoteUiKeys.SECTION_POIS,
-                    "POIs del camino",
-                    poiState,
-                    rowsOf = { RemoteUiKeys.rowsOfPois(roadPois) },
-                    modifier = Modifier.heightIn(max = KoveScroll.MIN.dp),
-                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-                ) {
-                    items(roadPois) { poi ->
-                        Row(
-                            modifier = Modifier
-                                .remoteUiTarget(
-                                    RemoteUiKeys.poiRow(poi.placeId),
-                                    "${poi.icon} ${poi.name} · km ${"%.1f".format(poi.kmAlong)}",
-                                    { onAddPoi(poi) },
-                                )
-                                .fillMaxWidth()
-                                .remoteUiRing(RemoteUiKeys.poiRow(poi.placeId), KoveShape.ACTION.dp)
-                                .clickable { onAddPoi(poi) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            // Two numbers, and they say different things: the distance to the
-                            // rider is what Google Maps puts next to a POI (and the reason a
-                            // 2,7 km station reads as "near me"), the km of the route is where
-                            // `＋` will drop it, between the waypoints that bracket that km.
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí",
-                                    fontSize = KoveSp.BODY.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    "en el km ${"%.1f".format(poi.kmAlong)} de la ruta",
-                                    fontSize = KoveSp.META.sp,
-                                    color = pal.soft,
-                                )
-                            }
-                            Text("＋", fontSize = KoveSp.CARD.sp, color = pal.accent, modifier = Modifier.padding(horizontal = KoveSpace.SM.dp))
-                        }
-                    }
-                }
-                RemoteUiScrollHint(poiState, night, "POIs")
-            }
+            // The card is the route surface, not the `📍` list. `Calcular`, `Seguir ruta`,
+            // `Vaciar`, the waypoints, the routes block and the radar watch live here; `📍` opens
+            // its chips/search UI outside the card, so no paradas group, POI row or help text is
+            // injected into this card.
             Spacer(Modifier.height(2.dp))
             // The radars of the corridor: the OSM census that ships in the APK
             // (`highway=speed_camera`, ~3.100 in Spain), searched on the same corridor
@@ -442,7 +365,6 @@ internal fun RouteCard(
                 }
                 RemoteUiScrollHint(radarState, night, "radares")
             }
-            }
         }
     }
 }
@@ -453,10 +375,12 @@ internal fun RouteCard(
  * Ajustes block is on.
  *
  * `Calcular` asks the SDK for 4 route computations on the same waypoints, chained (the SDK
- * answers one `setDestinations` at a time). The Navigation SDK publishes no list of the routes it
- * found, so a route type is a route computed with the two avoids of that type (see [RouteType]).
- * The `Alternativas` switch of the SDK (the gray lines on the map) is **not** in this section: it
- * lives in the Ajustes block, next to the route types.
+ * answers one `setDestinations` at a time). It lives in the route-card head, not in this section,
+ * so the rider can calculate with a stop in the card before opening the list of rows. The
+ * Navigation SDK publishes no list of the routes it found, so a route type is a route computed
+ * with the two avoids of that type (see [RouteType]). The `Alternativas` switch of the SDK (the
+ * gray lines on the map) is **not** in this section: it lives in the Ajustes block, next to the
+ * route types.
  *
  * Pressing a row moves the Ajustes block to that type and draws that route on the map; it does not
  * start guidance (`Seguir ruta` is the door that starts it). The section lives **only** in the
@@ -469,33 +393,15 @@ internal fun VariantsSection(
     variants: List<RouteVariant>,
     busy: Boolean,
     activeKey: String,
-    onCalc: () -> Unit,
     onPick: (RouteVariant) -> Unit,
 ) {
     val pal = kovePalNow()
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "Rutas por tipo (${variants.size})",
-            style = KoveType.caption,
-            color = pal.soft,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "Calcular",
-            style = KoveType.bodyBold,
-            color = pal.accent,
-            maxLines = 1,
-            modifier = Modifier
-                .remoteUiTarget(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", onCalc)
-                .background(pal.accentSoft, RoundedCornerShape(KoveShape.CHIP.dp))
-                .remoteUiRing(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), KoveShape.CHIP.dp)
-                .clickable(enabled = !busy, onClick = onCalc)
-                .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
-        )
-    }
+    Text(
+        "Rutas por tipo (${variants.size})",
+        style = KoveType.caption,
+        color = pal.soft,
+        modifier = Modifier.fillMaxWidth(),
+    )
     if (busy) {
         Text(
             "pidiendo rutas al SDK…",

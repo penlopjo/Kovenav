@@ -70,6 +70,7 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.ProgressMark
+import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
@@ -682,15 +683,16 @@ fun PhoneMapScreen(
 
             // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
             // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
-            // the stops, `Seguir ruta`, `Vaciar`, the `📍` sections, and — with `🛣` open — `Calcular`
-            // and the rows of the 4 types. The `🛣` routes **panel** is gone (one card, one prefix
+            // the stops, `Seguir ruta`, `Vaciar`, `Calcular`, the radar watch, and — with `🛣` open —
+            // the rows of the 4 types. The `🛣` routes **panel** is gone (one card, one prefix
             // `card`: one `Calcular` key, one set of row keys, one painted card on the Kove), because
             // a card and a panel showing the same list were two rings, two `Calcular` and two painted
             // surfaces answering the same rider in two words.
             //
             // `routeCardOpen`: the card is the only route surface, and `Seguir ruta` closes it when
-            // guidance starts (the route lives on the map, not under a card). `🛣` is the door that
-            // brings the card back, with its routes block inside.
+            // guidance starts (the route lives on the map, not under a card). `🛣` toggles the routes
+            // block visibility; the card rule is [RouteCardRules], so the tile does not change the
+            // behavior of `Calcular`, `Seguir ruta` or `Vaciar`.
             // `heightIn(max = cardH)`: the card does not scroll, so its height is bounded by the
             // screen share, and the framed route lands **below** it: the card publishes its own
             // **top** through `bottomBandSlot`, the band is the room under it, and the camera padding
@@ -698,7 +700,7 @@ fun PhoneMapScreen(
             //
             // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 📍 ■` paint over it, as the
             // panel does, and the card never hides a tile.
-            if (route.isNotEmpty() && routeCardOpen) {
+            if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -711,14 +713,11 @@ fun PhoneMapScreen(
                     RouteCard(
                         route,
                         night,
-                        poiCats,
-                        roadPois,
                         radars,
                         radarWatch,
-                        poisOpen,
-                        // `🛣` is the door of the routes block **inside** the card: `Calcular`, the
-                        // rows of the 4 types and `Alternativas` are drawn when it is open, in both
-                        // modes, so swapping a route mid-ride is one press of the same tile.
+                        // `🛣` is the door of the routes block **inside** the card: the rows of the
+                        // 4 types. `Calcular` is in the card head, so the tile opens the list without
+                        // moving the action row, and `📍` POI UI stays outside the card.
                         routesOpen,
 
                         onStartNav,
@@ -726,20 +725,6 @@ fun PhoneMapScreen(
                         onRemove,
                         onMove,
                         onOverview,
-                        // The group chips are **switches of the POI list**: ticking a group
-                        // opens the list (the rider has asked for that category), and tapping
-                        // a group that is **already active** unticks it and hides the list, so
-                        // one press on the chip is the whole switch. `poiCats` is the Flow
-                        // value read at the press, so the state is computed here, not read back
-                        // after `onPoiCat` (the Flow updates asynchronously).
-                        { key ->
-                            val wasOn = poiCats.contains(key)
-                            onPoiCat(key)
-                            // Unticking a group closes the POI UI as a whole, the same
-                            // door as `📍` and the `✕` of the chips row.
-                            if (wasOn) closePois() else KoveState.poisOpen.value = true
-                        },
-                        onAddPoi,
                         { onRadarWatch(!radarWatch) },
                         census,
                         routeVariants,

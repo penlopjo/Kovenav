@@ -251,8 +251,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private fun vBox() = LinearLayout(context).apply { orientation = skin.VERTICAL }
     internal val wayBox = vBox()
     internal val varBox = vBox()
-    internal val poiCatsBox = vBox()
-    internal val poiBox = vBox()
+
     internal val radarBox = vBox()
 
     // The pill: `🔍` + the text the rider is typing + `✕` (when there is text) + `🎤`.

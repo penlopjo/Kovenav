@@ -355,25 +355,33 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   dibujaba dos veces, así que `Calcular` tenía dos claves (`card/calc` y `routes/calc`), las 4 filas de
   tipos dos juegos de claves, y la TFT pintaba dos tarjetas. `●` pulsaba la copia que el rider no está
   mirando. La regla nueva: **una superficie** (la carta, anclada **abajo-izquierda**, pintada planeando
-  **y** guiando), **una puerta** (`🛣` abre/cierra el bloque `Calcular` + las 4 filas **dentro** de la
-  carta), **un prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`,
-  `card-clear`, `card/avisos`. **`Calcular` está activo si la carta tiene al menos un stop**: `RouteOps.calcVariants("la carta")` es la puerta, `TftUiOps` usa la misma puerta, y la fila `Calcular` de la carta
-  queda deshabilitada solo con la tanda en curso. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
+  **y** guiando), **una puerta** (`🛣` abre/cierra el bloque de las 4 filas **dentro** de la carta), **un
+  prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`, `card-clear`,
+  `card/avisos`. **`Calcular` está en la cabecera de la carta, visible y activo si hay al menos un stop**:
+  `RouteCardRules.visible`, `RouteCardRules.calcEnabled` y `RouteOps.calcVariants("la carta")` son la puerta,
+  `TftUiOps` usa la misma puerta, y la fila `Calcular` de la carta queda deshabilitada solo con la tanda en
+  curso. **`Seguir ruta` solo está activo si hay una ruta seleccionada**, y `RouteOps.guide` arranca la guía.
+  **`🛣` solo abre y cierra el bloque de filas** (`RouteCardRules.toggleRoutesOpen`), no abre capas, paradas,
+  chips POI, filas POI, textos de ayuda, radar, `Avisos` ni la lista `📍` dentro de la carta. `📍` abre la
+  interfaz de paradas y cierra el bloque de rutas. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
   porque un `Calcular` de planning deja la línea del SDK en el mapa, y `RouteDraw.plan` responde `CLEAR`
   cuando la carta no tiene puntos, que limpia el overlay. `PREFIX_ROUTES` y `SECTION_ROUTES` salen de la tabla, y
-  `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil 54
-  claves, TFT 49, subconjunto, sin `routes`. El slot de arriba conserva dos puertas (`🗺` capas, `📍`
+  `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil 49
+  claves, TFT 43, subconjunto, sin `routes`. El slot de arriba conserva dos puertas (`🗺` capas, `📍`
   paradas) y la exclusión mutua sigue en `KoveState` (`toggleRoutes` sigue tomando el hueco: abrir `🛣`
   cierra `🗺`, `📍` y la búsqueda escrita, porque las filas de la carta y el panel de capas no pueden
   tapar el mapa a la vez). 7 pruebas JVM (`MapBottomBandTest` añade el bloque `🛣` dentro de la carta:
   pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
   `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino),
-  `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 227 en total.
-  **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre la carta abajo-izquierda
-  con `Calcular` y las filas de los 4 tipos; la línea amarilla y el pie del SDK (168 dp) quedan fuera de
-  la carta, `Vaciar` quita la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del
-  SDK, y `tools/ring-keys.ps1` sale verde con la carta pintada.
+  `RouteCardRulesTest` (carta visible solo con ruta, `🛣` abre filas, `Calcular` y `Seguir ruta` activos con
+  una parada, carta vacía desactiva las dos puertas), `PanelSlotTest` y `RemoteUiRingTest` afirman
+  que no queda ninguna clave `routes`. 231 en total.
+  **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre las filas de los 4 tipos dentro
+  de la carta abajo-izquierda; `Calcular` está visible en la cabecera de la carta con una sola parada, sin abrir
+  `🛣`; `Seguir ruta` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas, textos, radar ni
+  Avisos dentro de la carta; la línea amarilla y el pie del SDK (168 dp) quedan fuera de la carta, `Vaciar` quita
+  la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del SDK, y `tools/ring-keys.ps1` sale
+  verde con la carta pintada.
   **Prueba en la Kove real (obligatoria):** guiando, `🛣` pinta la carta de ruta en la esquina
   abajo-izquierda de la pantalla de la moto, `▲▼` recorre las 4 filas de tipos y `●` pone la ruta,
   `Calcular` barre las 4 variantes en la misma carta, `Seguir ruta` arranca y `Vaciar` vacía la ruta.
@@ -381,24 +389,28 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
 
 - [~] **La carta se cierra al seguir ruta, y `■` es rojo** — **en código** (`core/KoveState.kt`,
-  `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `MapPreviewRoute.kt`,
-  `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`). Tres defectos: `Seguir ruta` dejaba la carta
-  tapando el mapa guiando; `■` era azul/cian de acción, no rojo de parada; `Seguir ruta` se podía pulsar
-  sin ruta elegida. La nueva regla: `Seguir ruta` es la puerta de una guía nueva, así que `RouteOps.guide(...,
+  `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `core/RouteCardRules.kt`,
+  `MapPreviewRoute.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`). Tres defectos: `Seguir ruta`
+  dejaba la carta tapando el mapa guiando; `■` era azul/cian de acción, no rojo de parada; `Seguir ruta` se podía
+  pulsar sin ruta elegida. La nueva regla: `Seguir ruta` es la puerta de una guía nueva, así que `RouteOps.guide(...,
   closeCard = true)` cierra `routeCardOpen` y `routesOpen`; la recomputación de `＋` en una guía en curso
   usa `closeCard = false` para no cerrar la carta que el rider está editando. `routeCardOpen` es Flow
-  compartida: `KoveState.toggleRoutes` la abre cuando `🛣` trae el bloque de rutas, y la escalera de escape
+  compartida: `RouteCardRules.visible` abre la carta si hay ruta y `routeCardOpen` o `routesOpen` están abiertos;
+  `🛣` solo abre/cierra el bloque de filas, no el comportamiento de la carta, y la escalera de escape
   (`● doble`) cierra bloque → carta → capas → paradas. `■` pinta `pal.danger` en el teléfono y la TFT
   (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir ruta`
   está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
   carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
-  carta+bloque / cierra solo bloque. 227 en total.
+  231 en total.
   **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir ruta` arranca y la carta desaparece
-  del mapa; `🛣` la trae de nuevo; `■` es rojo, no cian; con la carta vacía `Seguir ruta` no está
+  del mapa; `🛣` trae el bloque de filas de nuevo, y `Calcular` está visible en la cabecera de la carta con una
+  sola parada, sin abrir `🛣`; `Seguir ruta` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas,
+  textos, radar ni Avisos dentro de la carta; `■` es rojo, no cian; con la carta vacía `Seguir ruta` no está
   seleccionable y el log dice `no hay ruta`.
   **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir ruta` pinta y luego la carta deja de
-  pintarse, `🛣` la trae, `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre
-  `Seguir ruta` no arranca si no hay ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
+  pintarse, `🛣` trae el bloque de filas, `Calcular` se pinta en la cabecera de la carta cuando hay una parada,
+  `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre `Seguir ruta` no arranca si no hay
+  ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
 
 - [~] **La carta de guiado y `■` pintan al arrancar la guía** — **en código** (`core/GuidanceCard.kt`,
   `core/GuidanceArrow.kt`, `core/MapTopBand.kt`, `ui/PhoneGuidanceCards.kt`, `ui/PhoneMapScreen.kt`,

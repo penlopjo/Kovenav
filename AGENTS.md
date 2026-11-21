@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (31 classes, 227 tests). The report lands in
+- Full check: `.\gradlew.bat test` (32 classes, 231 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -169,8 +169,9 @@ Package: `es.penlopjo.kovenav`
 ## One route surface (`🛣` opens the routes block **inside** the route card)
 
 - **There is only one route surface**: the route card, anchored **bottom-left**, painted in planning
-  **and** guiding. `🛣` opens/closes the routes block **inside** the card (`Calcular` + the 4 rows of
-  the route types); it is not a panel of the top-right slot. `ui/PhoneRoutesPanel.kt` is deleted, and
+  **and** guiding. `🛣` only opens/closes the routes block **inside** the card (`Calcular` + the 4 rows of
+  the route types); it is not a panel of the top-right slot, and it does not change route-card behavior.
+  `ui/PhoneRoutesPanel.kt` is deleted, and
   `RemoteUiKeys.PREFIX_ROUTES` / `SECTION_ROUTES` are gone: with two surfaces the same `Calcular` and
   the same 4 rows had two keys each (`card/calc` vs `routes/calc`), two rings and two painted cards,
   and `●` pressed the copy the rider was not looking at.
@@ -178,30 +179,37 @@ Package: `es.penlopjo.kovenav`
   `card-start`, `card-clear`, `card/avisos`. The phone registers them, the Kove card paints the same
   keys, and `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap
   is closed).
-- **`Calcular` is active whenever the route card has one stop.** `RouteOps.calcVariants("la carta")` is
-  the door for the phone and `TftUiOps.calcVariants("la TFT")` is the same door on the Kove ring. The
-  card is drawn when `route.isNotEmpty()`, so a single stop makes `Calcular` clickable; only `busy`
-  disables the phone row while the SDK sweep is running, and the empty card logs `la carta está vacía`.
-  `CalcVariantsActiveTest` asserts the one-stop/empty-card rule, not a Compose layout.
+- **`Calcular` is a head action of the card, visible and active with one stop.** `RouteCardRules` is the
+  shared rule: `visible = route.size > 0 && (routeCardOpen || routesOpen)`, `calcEnabled(route.size)`,
+  `startEnabled(route.size)`, and `toggleRoutesOpen(routesOpen) = !routesOpen`. `RouteOps.calcVariants("la carta")`
+  is the door for the phone, and `TftUiOps.calcVariants("la TFT")` is the same door on the Kove ring. The
+  card is drawn when `RouteCardRules.visible(...)` is true, so `Calcular` appears in the card head without
+  `🛣` whenever there is one stop; only `busy` disables a `Calcular` row while the SDK sweep is running, and
+  the empty card logs `la carta está vacía`. `RouteCardRulesTest` and `CalcVariantsActiveTest` assert the
+  one-stop/empty-card rule, not a Compose layout.
 - `Seguir ruta` starts guidance from the card, so it closes the card: `RouteOps.guide(..., closeCard = true)`
   sets `KoveState.routeCardOpen` and `routesOpen` false. The `＋` stop insert recomputes guidance with
-  `closeCard = false`, so a stop inserted mid-ride does not close the card the rider is editing.
-  `routeCardOpen` is shared (`PhoneMapScreen`, `TftPanelRender`), `🛣` opens it with the routes block, and the
-  escape ladder is routes block → route card → `🗺` → POI UI. `Seguir ruta` is disabled when the card is
-  empty, and `RouteOps.guide` logs `no hay ruta` when the door is pressed with no stops.
+  `closeCard = false`, so a stop inserted mid-ride does not close the card the rider is editing. `Seguir ruta`
+  is active only when a route is selected (`route.isNotEmpty()`), and `RouteOps.guide` logs `no hay ruta` when
+  the door is pressed with no stops. `routeCardOpen` is shared (`PhoneMapScreen`, `TftPanelRender`); `🛣` opens
+  the routes rows block, not the card behavior, and the escape ladder is routes block → route card → `🗺` → POI UI.
 - The right column colour rule is **semantic**, not decorative: `▲` / `＋` are cyan action, `N` / `◎` yellow
   attention, and `■` is `pal.danger` (CartoDroid red) on the phone and `KovePalInt.danger` on the painted
   Kove panel. A stop button is not a cyan action. `●` long cycles `UI` → `MAP_ZOOM` → `MAP_PAN` → `UI`, and
   `MAP_PAN` leaves `▲▼◀▶` panning while `●` does nothing; long `◀` / `▶` start and stop guidance, so `■`
   stays in the tile column as the visible stop door, not the SDK footer.
+- `📍` is not a route-card action: opening `📍` closes the route block, and `🛣` does not open layers, POI rows,
+  POI category chips, `Avisos` rows, radar chips, `SECTION_POIS` chips, help texts, radar/Avisos, or any other
+  POI UI. The route card has route actions only: `Calcular`, `Seguir ruta`, `Vaciar`, waypoint rows, routes rows
+  when the block is open, and the radar-watch switch. The POI surface is the search/paradas UI, not the card.
 - The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
   `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never in one
   layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose would let the
   bike screen put two panels in one slot (`PanelSlotTest.kt`). `toggleRoutes` keeps taking the slot in
   the same state: opening `🛣` closes `🗺`, `📍` and the typed search, because the card's rows and the
   layers panel cannot both cover the map; closing `🛣` is a plain close and keeps the typed text.
-- The escape ladder (`● doble`) starts at the routes block of the card, then `🗺`, then the whole POI
-  UI. The column keeps **7 tiles planning / 8 guiding** (`tiles` and the panel budget
+- The escape ladder (`● doble`) starts at the routes block of the card, then the route card, then `🗺`,
+  then the whole POI UI. The column keeps **7 tiles planning / 8 guiding** (`tiles` and the panel budget
   `btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp` are computed from the tiles the
   column really has in the mode); `🛣` is drawn in both modes, because swapping a route mid-ride is the
   point of the door.
@@ -273,10 +281,9 @@ Package: `es.penlopjo.kovenav`
   the area the rider sees, not under `N ◎ + − 🗺 🛣 📍`. Framing mid-guidance stays the rider's
   explicit `Ver ruta`: the follow camera owns the frame at 60 km/h.
 - **The route is framed in the lower part of the map, because the layers panel is at the top.**
-  `MapTopBand` (core) is the
-  measured bottom, in px, of the tallest thing the phone hangs from the top: each top container of `PhoneMapScreen` (the
-  `🗺` panel, the planning pill column, the guiding search block, the top-left guidance column, the radar card, the progress
-  strip) publishes its
+  `MapTopBand` (core) is the measured bottom, in px, of the tallest thing the phone hangs from the top: each top container
+  of `PhoneMapScreen` (the `🗺` panel, the planning pill column, the guiding search block, the top-left guidance column,
+  the radar card, the progress strip) publishes its
   `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `guidance` /
   `radar` / `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
   of the slots. The band is measured, never budgeted: `heightIn` lays the panel out (it measures less than its budget when
@@ -298,7 +305,7 @@ Package: `es.penlopjo.kovenav`
   guiding the follow camera owns the frame, as always.
 - **The bottom band is measured too, and the route card is in it.** `core/MapBottomBand.kt` is
   `MapTopBand` on the other side: the route card (bottom-left, planning **and** guiding, `heightIn(max`
-  `= cardH)`, and taller when `🛣` opens the routes block or the corridor stop list opens inside it)
+  `= cardH)`, taller when `🛣` opens the routes block inside it)
   publishes its **top** edge through `onGloballyPositioned` (the card hangs at
   the bottom, so its bottom edge measures the 12 dp gap under it, which is not the room the route must
   leave free), the slot is cleared by `DisposableEffect`, and the band is the **min** of the slots.

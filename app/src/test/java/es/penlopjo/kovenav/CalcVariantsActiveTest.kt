@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
@@ -69,15 +70,17 @@ class CalcVariantsActiveTest {
     /** `🛣` is the door that returns the card and the routes block: opening routes sets both, and
      *  closing the routes block leaves the card where the rider left it. */
     @Test
-    fun `the routes door returns the card and the routes block`() {
+    fun `the routes door opens the routes block without changing the card`() {
         resetPanelSlotState()
         KoveState.routeCardOpen.value = false
         KoveState.toggleRoutes("la carta")
-        assertEquals(true, KoveState.routeCardOpen.value)
         assertEquals(true, KoveState.routesOpen.value)
+        assertEquals(false, KoveState.routeCardOpen.value)
+        assertEquals(true, RouteCardRules.visible(2, KoveState.routeCardOpen.value, KoveState.routesOpen.value))
         KoveState.toggleRoutes("la carta")
         assertEquals(false, KoveState.routesOpen.value)
-        assertEquals(true, KoveState.routeCardOpen.value)
+        assertEquals(false, KoveState.routeCardOpen.value)
+        assertEquals(false, RouteCardRules.visible(2, KoveState.routeCardOpen.value, KoveState.routesOpen.value))
     }
 
     @Test

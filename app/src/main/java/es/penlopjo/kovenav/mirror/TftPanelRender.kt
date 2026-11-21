@@ -25,6 +25,7 @@ import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
@@ -208,13 +209,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     /** **The one route surface of the bike screen**, drawn in planning **and** guiding, anchored
      *  bottom-left of the band (see `TftPanelOverlay` layout), with the same keys the phone card
      *  registers (`card/calc`, `card/var::<tipo>`, `card-start`, `card-clear`). The `routes` panel
-     *  of the panel is gone: `🛣` opens the routes block inside this card, in both modes.
+     *  of the panel is gone: `🛣` opens the routes rows inside this card, in both modes. `Calcular`
+     *  is in the head row, so the tile does not change the route actions; `📍` POI UI lives outside.
      */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         val route = KoveRuntime.route.value
-        // Visible in **both** modes when the card is open. `Seguir ruta` closes the card (the route
-        // is the map), `🛣` opens the card and the routes block inside it.
-        routeCard.visibility = if (route.isNotEmpty() && KoveState.routeCardOpen.value) View.VISIBLE else View.GONE
+        // Visible in **both** modes when the route card rule says so. `Seguir ruta` closes the card
+        // (the route is the map); `🛣` opens the routes block, and the card is painted when the rider
+        // left it open or the routes block is open. The rule is [RouteCardRules].
+        routeCard.visibility = if (RouteCardRules.visible(route.size, KoveState.routeCardOpen.value, KoveState.routesOpen.value)) View.VISIBLE else View.GONE
         if (routeCard.visibility != View.VISIBLE) return
         routeCard.removeAllViews()
         routeCard.paint(p)
@@ -251,6 +254,16 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val emptyLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         emptyLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
         actions.addView(empty, emptyLp)
+        // `Calcular` is painted in the head, not behind `🛣`. The card is visible only with a route,
+        // so `●` can press it as soon as one stop is on the card. `🛣` opens/closes the rows list; it
+        // does not move this key, and `📍` does not write POI controls here.
+        val calc = skin.tv("Calcular", KoveSp.BODY, p.accent).apply {
+            setPadding(skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()))
+        }
+        ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
+        val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
+        actions.addView(calc, calcLp)
 
         // The waypoints in ride order, the last one as the destination (CartoDroid yellow,
         // bold, `🏁`), with the reorder/cancel glyphs the phone row draws. The three glyphs are rung
@@ -291,25 +304,19 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
         )
 
-        // The alternatives of the route: `Calcular` and pressing a row are ring presses here
-        // too, with the phone's keys (`card/calc`, `card/var::<tipo>`), so the ring the rider
-        // has on the phone card is the ring the rider has on the bike card. The `✓` is the
-        // route type the app is routing with.
+        // The alternatives of the route: pressing a row is a ring press here with the phone's key
+        // (`card/var::<tipo>`), so the ring the rider has on the phone card is the ring the rider has
+        // on the bike card. The `✓` is the route type the app is routing with. `Calcular` is already
+        // painted in the head row, so `🛣` opens/closes the rows without moving the head action.
         // `🛣` is the door of this block in **both** modes (the phone card draws the same keys, and the
         // routes panel that repeated them with a second prefix is gone: one card, one prefix `card`).
         if (KoveState.routesOpen.value) {
             val variants = KoveState.routeVariants.value
             val activeKey = KoveState.routeType.value.key
-            val varHead = skin.addRow(routeCard)
-            varHead.addView(
+            routeCard.addView(
                 skin.tv("Rutas por tipo (${variants.size})", KoveSp.META, p.soft),
-                skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
             )
-            val calc = skin.tv("Calcular", KoveSp.BODY, p.accent)
-            ring.ringSpec(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", calc, { ops.calcVariants() })
-            val calcLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            calcLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
-            varHead.addView(calc, calcLp)
             if (KoveState.variantsBusy.value) {
                 routeCard.addView(
                     skin.tv("pidiendo rutas al SDK…", KoveSp.META, p.soft),
@@ -368,105 +375,43 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // rider reads them there. The sentence under the list was a row the card paid in height, and
         // the bike card has no scroll, so the last row of the list was clipped by the Kove HUD strip.
 
-        // The POI section is the `📍` list of the card: one button opens it on the phone,
-        // and the panel draws it when the phone has it open.
-        if (KoveState.poisOpen.value) {
-            routeCard.addView(skin.tv("POIs del camino", KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
-            val ticked = KoveRuntime.roadPoiCats.value
-            val catsAll = RoadPois.CATS
-            val catStart = ring.pageStart(RemoteUiKeys.SECTION_POI_CATS, catsAll.size, TftPanelOverlay.CATS_PAGE)
-            skin.addBox(routeCard, poiCatsBox)
-            skin.chipFlow(
-                poiCatsBox,
-                catsAll.slice(catStart until min(catsAll.size, catStart + TftPanelOverlay.CATS_PAGE)).map {
-                    // The key is the phone chip's key: the phone card writes `Radar (lista)`
-                    // for the census category, and the panel keeps the short label (the panel
-                    // rows drop the chips that do not fit, so a longer word can make
-                    // `Parking`/`Radar` vanish).
-                    chip(
-                        it.label,
-                        ticked.contains(it.key),
-                        p,
-                        night,
-                        key = RemoteUiKeys.catKey(it.label),
-                        action = { ops.poiCat(it.key) },
-                    )
-                },
-                availW - skin.dpf(KoveSize.PANEL_INSET).toInt(),
-                maxRows = 2,
-            )
-            ring.sectionViewport(
-                RemoteUiKeys.SECTION_POI_CATS,
-                "categorias de paradas",
-                poiCatsBox,
-                catsAll.size,
-                TftPanelOverlay.CATS_PAGE,
-                vertical = false,
-                rowsOf = { RemoteUiKeys.rowsOfCats(catsAll.map { it.label }) },
-            )
-            val poisAll = KoveRuntime.roadPois.value
-            val poiStart = ring.pageStart(RemoteUiKeys.SECTION_POIS, poisAll.size, TftPanelOverlay.POIS_PAGE)
-            skin.addBox(routeCard, poiBox)
-            poisAll.slice(poiStart until min(poisAll.size, poiStart + TftPanelOverlay.POIS_PAGE)).forEach { poi ->
-                val row = skin.addRow(poiBox)
-                row.addView(
-                    skin.tv(
-                        "${poi.icon} ${poi.name} · ${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)}",
-                        12f,
-                        p.ink,
-                    ),
-                    skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
-                val plus = ring.glyph(skin.tv("＋", KoveSp.CARD, p.accent), RemoteUiKeys.poiRow(poi.placeId), "＋ ${poi.name}", { ops.addPoi(poi) })
-                row.addView(plus, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = skin.dp(KoveSpace.SM.toInt()) })
-            }
-            ring.sectionViewport(
-                RemoteUiKeys.SECTION_POIS,
-                "POIs del camino",
-                poiBox,
-                poisAll.size,
-                TftPanelOverlay.POIS_PAGE,
-                vertical = true,
-                rowsOf = { RemoteUiKeys.rowsOfPois(poisAll) },
-            )
-
-            // The radars of the corridor: the OSM census, read-only, with the `mira ✔` /
-            // `sentido contrario` note that says why each one is (or is not) announced.
-            val radars = KoveRuntime.radars.value
-            val radarHead = skin.addRow(routeCard)
-            radarHead.addView(
-                skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
+        // The radar section is the radar watch, not the `📍` POI list. The Kove card paints the
+        // `Avisos` switch and the OSM census rows, with the same phone key `card/avisos`; no paradas
+        // group, POI row, help text or `📍` control is injected here.
+        val radars = KoveRuntime.radars.value
+        val radarHead = skin.addRow(routeCard)
+        radarHead.addView(
+            skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
+            skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        radarHead.addView(
+            // The key is the phone card's key (`card/avisos`), so the ring the rider has on
+            // the phone card is the ring the rider has on the bike card.
+            chip(RemoteUiKeys.CHIP_AVISOS, KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.CARD_AVISOS, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+            skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        // The caption that tells the two radar words apart on the phone, drawn on the
+        // panel too: `Radar (lista)` in the `📍` chips is the census list, `Avisos` is the 1 Hz watch
+        // (tarjeta a 1 km, voz a 500 m, vibración a 200 m). The POI chip row lives in the `📍` UI.
+        routeCard.addView(
+            skin.tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", KoveSp.META, p.soft),
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
+        )
+        routeCard.addView(skin.tv(RadarStore.census.value, KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) })
+        // The radar rows are **read-only**: they draw no key, so the ring is never inside
+        // this section, and a page window here cannot be moved with ▲▼ (the door that
+        // reaches the rest of the list is P4 of the TODO list). The truncation stays, and
+        // the head names the total, so the rider knows the list is longer than the rows drawn.
+        radars.take(3).forEach { r ->
+            val row = skin.addRow(routeCard)
+            row.addView(
+                skin.tv("📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km", KoveSp.BODY, p.ink),
                 skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            radarHead.addView(
-                // The key is the phone card's key (`card/avisos`), so the ring the rider has on
-                // the phone card is the ring the rider has on the bike card.
-                chip(RemoteUiKeys.CHIP_AVISOS, KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.CARD_AVISOS, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+            row.addView(
+                skin.tv(if (r.facing) "mira ✔" else "sentido contrario", KoveSp.META, if (r.facing) p.ok else p.warn),
                 skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
-            // The caption that tells the two radar words apart on the phone, drawn on the
-            // panel too: `Radar (lista)` in the category chips is the census list, `Avisos`
-            // is the 1 Hz watch (tarjeta a 1 km, voz a 500 m, vibración a 200 m).
-            routeCard.addView(
-                skin.tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", KoveSp.META, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
-            )
-            routeCard.addView(skin.tv(RadarStore.census.value, KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) })
-            // The radar rows are **read-only**: they draw no key, so the ring is never inside
-            // this section, and a page window here cannot be moved with ▲▼ (the door that
-            // reaches the rest of the list is P4 of the TODO list). The truncation stays, and
-            // the head names the total, so the rider knows the list is longer than the rows drawn.
-            radars.take(3).forEach { r ->
-                val row = skin.addRow(routeCard)
-                row.addView(
-                    skin.tv("📷 ${r.radar.limitKmh?.toString() ?: "—"} · ${"%.1f".format(r.kmAlong)} km", KoveSp.BODY, p.ink),
-                    skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
-                row.addView(
-                    skin.tv(if (r.facing) "mira ✔" else "sentido contrario", KoveSp.META, if (r.facing) p.ok else p.warn),
-                    skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-                )
-            }
         }
 
         routeCard.addView(
