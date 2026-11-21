@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Radar
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.ui.Prediction
@@ -43,7 +44,7 @@ class RouteLineTest {
 
     @Test
     fun `stops_and_the_flag_are_painted_with_no_kind_ticked`() {
-        val m = RouteLine.marks(route3, coords, emptyList(), emptyList(), emptySet(), null, total3)
+        val m = RouteLine.marks(route3, coords, emptyList(), emptyList(), emptySet(), null, total3, route3.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "wp", "dest"), m.map { it.kind })
         assertEquals("●", m[0].icon)
         assertEquals("🏁", m[2].icon)
@@ -57,9 +58,9 @@ class RouteLineTest {
     @Test
     fun `a_poi_is_painted_only_if_its_kind_is_ticked`() {
         val pois = listOf(gas("Reppsa", 40.1, 0.002), RoadPoi("x", "Café", 40.1, 0.002, "cafe", "☕", 0.0, 100))
-        val off = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2)
+        val off = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "gas", "dest"), off.map { it.kind })
-        val on = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2)
+        val on = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "gas", "cafe", "dest"), on.map { it.kind })
     }
 
@@ -68,7 +69,7 @@ class RouteLineTest {
      *  and that is what the rail prints. */
     @Test
     fun `the_label_is_what_remains_to_the_mark`() {
-        val m = RouteLine.marks(route2, coords, listOf(gas("Reppsa", 40.1, 0.0)), emptyList(), setOf("gas"), null, total2)
+        val m = RouteLine.marks(route2, coords, listOf(gas("Reppsa", 40.1, 0.0)), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val g = m.first { it.kind == "gas" }
         assertEquals(11.1, g.kmAlong, 0.25)
         assertEquals(total2 - g.kmAlong, g.kmLeft, 1e-6)
@@ -83,7 +84,7 @@ class RouteLineTest {
         val near = gas("Junto", 40.1, 0.0)
         val far = gas("De camino de hierba", 40.1, 0.017)
         // la de la carretera se pinta, la del camino de hierba no
-        val m = RouteLine.marks(route2, coords, listOf(near, far), emptyList(), setOf("gas"), null, total2)
+        val m = RouteLine.marks(route2, coords, listOf(near, far), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "gas", "dest"), m.map { it.kind })
         assertEquals("Junto", m[1].label)
         val offFar = RoadPois.project(listOf(40.0 to 0.0, 40.4 to 0.0), far.lat, far.lng).second
@@ -97,7 +98,7 @@ class RouteLineTest {
     @Test
     fun `what_is_behind_the_rider_is_not_painted`() {
         val pois = listOf(gas("Atrás", 40.05, 0.0), gas("Por delante", 40.3, 0.0))
-        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), 20.0, total2)
+        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), 20.0, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("gas", "dest"), m.map { it.kind })
         assertEquals("Por delante", m[0].label)
         assertEquals(0.45f, RouteLine.fillFrac(20.0, total2), 0.01f)
@@ -113,11 +114,11 @@ class RouteLineTest {
         val facing = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 0, ""), 33.3, 0.05, true)
         val away = RadarOnRoute(Radar(2, 40.31, 0.0, 80, 180, ""), 34.0, 0.05, false)
         val radars = listOf(facing, away)
-        val m = RouteLine.marks(route2, coords, emptyList(), radars, setOf("radar"), null, total2)
+        val m = RouteLine.marks(route2, coords, emptyList(), radars, setOf("radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "radar", "dest"), m.map { it.kind })
         assertEquals("50", m[1].label)
         assertEquals("📷", m[1].icon)
-        val noKind = RouteLine.marks(route2, coords, emptyList(), radars, setOf("gas"), null, total2)
+        val noKind = RouteLine.marks(route2, coords, emptyList(), radars, setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "dest"), noKind.map { it.kind })
     }
 
@@ -126,7 +127,7 @@ class RouteLineTest {
     @Test
     fun `the_phone_caps_the_nearest_marks`() {
         val pois = (1..12).map { gas("g$it", 40.01 + it * 0.03, 0.0) }
-        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2)
+        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(RouteLine.MAX_MARKS, m.size)
         assertEquals(m.sortedBy { it.kmAlong }.take(RouteLine.MAX_MARKS), m)
         assertEquals(RouteLine.MAX_PANEL_MARKS, RouteLine.MAX_PANEL_MARKS)
@@ -138,7 +139,7 @@ class RouteLineTest {
      *  second is pushed one row down; the labels never overlap, and the row order is the route order. */
     @Test
     fun `the_lay_pushes_the_labels_that_want_the_same_y`() {
-        val m = RouteLine.marks(route2, coords, listOf(gas("A", 40.20, 0.0), gas("B", 40.21, 0.0)), emptyList(), setOf("gas"), null, total2)
+        val m = RouteLine.marks(route2, coords, listOf(gas("A", 40.20, 0.0), gas("B", 40.21, 0.0)), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val pois = m.filter { it.kind == "gas" }
         assertEquals(2, pois.size)
         val placed = RouteLine.lay(pois, total2, 300, 26)
@@ -152,7 +153,7 @@ class RouteLineTest {
      *  the corridor does not reach the screen, so it is not painted: the rider reads the near marks. */
     @Test
     fun `the_labels_that_do_not_fit_the_rail_are_dropped`() {
-        val m = RouteLine.marks(route2, coords, (1..9).map { gas("g$it", 40.02 + it * 0.04, 0.0) }, emptyList(), setOf("gas"), null, total2)
+        val m = RouteLine.marks(route2, coords, (1..9).map { gas("g$it", 40.02 + it * 0.04, 0.0) }, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val tight = RouteLine.lay(m, total2, 120, 26)
         assertEquals(4, tight.size)
         assertTrue("ninguna fila sale del rail", tight.last().y + 26 <= 120)
@@ -167,7 +168,7 @@ class RouteLineTest {
     fun `the_caption_and_the_kinds_are_the_words_the_rider_reads`() {
         val pois = listOf(gas("Reppsa", 40.1, 0.0), gas("Otra", 40.3, 0.0))
         val radars = listOf(RadarOnRoute(Radar(1, 40.2, 0.0, 50, 0, ""), 22.2, 0.1, true))
-        val m = RouteLine.marks(route2, coords, pois, radars, setOf("gas", "radar"), null, total2)
+        val m = RouteLine.marks(route2, coords, pois, radars, setOf("gas", "radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val c = RouteLine.counts(m)
         assertTrue("la cuenta dice 2 ⛽: $c", c.contains("2 ⛽"))
         assertTrue("la cuenta dice 1 📷: $c", c.contains("1 📷"))
@@ -193,14 +194,14 @@ class RouteLineTest {
 
     @Test
     fun `no_route_no_line`() {
-        assertEquals(emptyList<LineMark>(), RouteLine.marks(emptyList(), coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
-        assertEquals(emptyList<LineMark>(), RouteLine.marks(route2, coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
+        assertEquals(emptyList<LineMark>(), RouteLine.marks(emptyList(), coords, emptyList(), emptyList(), setOf("gas"), null, 0.0, route2.mapNotNull { coords[it.placeId] }))
+        assertEquals(emptyList<LineMark>(), RouteLine.marks(route2, coords, emptyList(), emptyList(), setOf("gas"), null, 0.0, route2.mapNotNull { coords[it.placeId] }))
     }
 
     @Test
     fun `the_sdk_wins_the_progress_when_guiding`() {
         val pts = listOf(0.0 to 0.0, 1.0 to 0.0)
-        val pair = RouteLine.progress(pts, 36000, 12000, 0.0, 0.0)
+        val pair = RouteLine.progress(pts, true, 36000, 12000, 0.0, 0.0)
         assertEquals(36.0, pair.second, 0.001)
         assertEquals(24.0, pair.first!!, 0.001)
         assertEquals(0.6666f, RouteLine.fillFrac(pair.first, pair.second), 0.01f)
@@ -210,10 +211,10 @@ class RouteLineTest {
     fun `planning_progress_is_the_straight_line_of_the_stops`() {
         val pts = listOf(0.0 to 0.0, 1.0 to 0.0)
         val d = RoadPois.cumulative(pts).last()
-        val pair = RouteLine.progress(pts, -1, -1, 0.0, 0.0)
+        val pair = RouteLine.progress(pts, false, -1, -1, 0.0, 0.0)
         assertEquals(d, pair.second, 0.001)
         assertEquals(0.0, pair.first!!, 0.001)
-        val none = RouteLine.progress(pts, -1, -1, null, null)
+        val none = RouteLine.progress(pts, false, -1, -1, null, null)
         assertEquals(d, none.second, 0.001)
         assertEquals(null, none.first)
     }
@@ -221,12 +222,12 @@ class RouteLineTest {
     @Test
     fun `one_stop_card_paints_the_flag_at_the_end_of_the_rail`() {
         val r2 = Prediction("b", "Meta", "b")
-        val pair = RouteLine.progress(listOf(40.4 to 0.0), 12000, 5000, 40.0, 0.0)
+        val pair = RouteLine.progress(listOf(40.4 to 0.0), true, 12000, 5000, 40.0, 0.0)
         assertEquals(12.0, pair.second, 0.001)
         assertEquals(7.0, pair.first!!, 0.001)
         val marks = RouteLine.marks(listOf(r2), mapOf("b" to (40.4 to 0.0)),
             listOf(RoadPoi("p", "Gas station near me", 40.2, 0.0, "gas", "⛽", 0.0, 100)),
-            emptyList(), setOf("gas"), pair.first, pair.second)
+            emptyList(), setOf("gas"), pair.first, pair.second, listOf(40.4 to 0.0))
         // la carta de una parada no tiene poligonal de paradas: el POI no se pinta, sólo la meta
         assertEquals(listOf(RouteLine.DEST), marks.map { it.kind })
         assertEquals(12.0, marks.first().kmAlong, 0.001)
@@ -244,10 +245,54 @@ class RouteLineTest {
         val c = mapOf("a" to (0.0 to 0.0), "b" to (1.0 to 0.0))
         val poi = RoadPoi("p", "Gas station near me", 0.5, 0.0, "gas", "⛽", 0.0, 500)
         val marks = RouteLine.marks(listOf(r1, r2), c, listOf(poi), emptyList(),
-            setOf("gas"), null, sdkTotal)
+            setOf("gas"), null, sdkTotal, pts)
         val placed = RouteLine.lay(marks, sdkTotal, 130, 26)
         val gas = placed.first { it.mark.kind == "gas" }
         assertEquals(65, gas.y) // la mitad de la carretera del SDK, no la mitad de la recta
         assertEquals(sdkTotal / 2.0, gas.mark.kmAlong, 0.01)
+    }
+
+    /** el Tbt del SDK es viejo cuando la guía está parada: poner `Seguir` no puede poner el disco del
+     *  rider en la meta. Con `guiding = false`, el Tbt no manda, y el par sale de la carretera. */
+    @Test
+    fun `the_stale_tbt_does_not_move_the_rider_when_the_guide_is_stopped`() {
+        val stops = listOf(40.0 to 0.0, 40.45 to 0.0)
+        val pair = RouteLine.progress(stops, guiding = false, 35600, 0, 40.0, 0.0)
+        assertEquals(50.0, pair.second, 0.1)
+        assertEquals(0.0, pair.first ?: -1.0, 0.1)
+        // con la guía puesta, el road km del SDK es el par: 35,6 km de ruta, 24,0 km hechos
+        val guiding = RouteLine.progress(stops, guiding = true, 35600, 11600, 40.0, 0.0)
+        assertEquals(35.6, guiding.second, 0.1)
+        assertEquals(24.0, guiding.first ?: -1.0, 0.1)
+    }
+
+    /** la carretera del SDK (`routeEnvelope`) es la que da el corredor con **una sola parada**: el
+     *  gas del camino y la meta caen en la poligonal que el SDK dibujó, y la línea pinta. */
+    @Test
+    fun `the_envelope_road_of_the_sdk_paints_the_marks_of_a_one_stop_card`() {
+        val env = listOf(40.0 to 0.0, 40.225 to 0.0, 40.45 to 0.0)
+        val dest = Prediction("d", "Traspinedo", "d")
+        val coords = mapOf("d" to (40.45 to 0.0))
+        val gas = RoadPoi("g", "Gas", 40.225, 0.0, "gas", "⛽", 22.5, 300)
+        val marks = RouteLine.marks(listOf(dest), coords, listOf(gas), emptyList(),
+            setOf("gas"), 0.0, 35.6, env)
+        assertEquals(listOf("gas", "dest"), marks.map { it.kind })
+        assertEquals(17.8, marks.first().kmLeft, 0.1)
+        val placed = RouteLine.lay(marks, 35.6, 182, 26)
+        assertEquals(156, placed.last().y) // el raíl cierra con la última fila: 182 - 26
+        assertTrue("el gas cae en la mitad del raíl", placed.first().y in 40..100)
+    }
+
+    /** la carretera es la del SDK cuando la poligonal existe, y la recta de las paradas cuando no:
+     *  un punto no es carretera. */
+    @Test
+    fun `the_road_of_the_sdk_wins_the_projection_and_a_point_is_not_a_road`() {
+        val env = listOf(com.google.android.gms.maps.model.LatLng(40.0, 0.0),
+            com.google.android.gms.maps.model.LatLng(40.3, 0.0))
+        val road = RouteRoad.of(listOf(40.0 to 0.0, 40.45 to 0.0), env)
+        assertEquals(33.3, RouteRoad.lengthKm(road), 0.1)
+        val one = RouteRoad.of(listOf(40.0 to 0.0, 40.45 to 0.0), emptyList())
+        assertEquals(50.0, RouteRoad.lengthKm(one), 0.1)
+        assertEquals(0.0, RouteRoad.lengthKm(listOf(40.0 to 0.0)), 0.1)
     }
 }

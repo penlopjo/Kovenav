@@ -28,6 +28,7 @@ import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
@@ -439,12 +440,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val pts = route.mapNotNull { pt -> coords[pt.placeId] }
         val marks = RouteProgress.marks(route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value)
         val pos = KoveState.position.value
-        // la barra y la línea leen el mismo par: el road km del SDK cuando la guía está puesta
-        val barPair = RouteLine.progress(pts, KoveState.tbt.value.totalMeters,
+        // la carretera es la del SDK, y el par `(kmNow, totalKm)` es el mismo que la línea: el road km del
+        // SDK sólo con la guía puesta (el Tbt viejo no manda)
+        val road = RouteRoad.of(pts, KoveState.routeEnvelope.value)
+        val guiding = KoveState.navRunning.value
+        val barPair = RouteLine.progress(road, guiding, KoveState.tbt.value.totalMeters,
             KoveState.tbt.value.remainingMeters, pos?.latitude, pos?.longitude)
         val total = barPair.second
         val km = barPair.first
-        val show = uiMirrored && KoveState.navRunning.value && total > 0.0 && marks.isNotEmpty()
+        val show = uiMirrored && guiding && total > 0.0 && marks.isNotEmpty()
         barCard.visibility = if (show) View.VISIBLE else View.GONE
         radarStack.visibility =
             if (uiMirrored && (radarCard.visibility == View.VISIBLE || barCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
@@ -486,14 +490,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val coords = RouteStore.coords.value
         val pts = route.mapNotNull { pt -> coords[pt.placeId] }
         val pos = KoveState.position.value
-        // el mismo par `(kmNow, totalKm)` que la barra: la línea y la barra pintan la misma fracción
-        val linePair = RouteLine.progress(pts, KoveState.tbt.value.totalMeters,
+        // el mismo par `(kmNow, totalKm)` que la barra, sobre la misma carretera
+        val road = RouteRoad.of(pts, KoveState.routeEnvelope.value)
+        val linePair = RouteLine.progress(road, KoveState.navRunning.value, KoveState.tbt.value.totalMeters,
             KoveState.tbt.value.remainingMeters, pos?.latitude, pos?.longitude)
         val total = linePair.second
         val km = linePair.first
         val kinds = KoveRuntime.roadPoiCats.value
         val marks = RouteLine.marks(
-            route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value, kinds, km, total,
+            route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value, kinds, km, total, road,
         ).take(RouteLine.MAX_PANEL_MARKS)
         lineCard.visibility = if (uiMirrored && total > 0.0 && marks.isNotEmpty()) View.VISIBLE else View.GONE
         // el stack del top-left: la carta de radar, la barra de progreso y la línea, la misma regla de
@@ -525,7 +530,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 else -> p.accent
             }
             val tv = skin.tv(
-                "${pl.mark.icon} ${RouteLine.leftLabel(pl.mark.kmLeft)} ${pl.mark.label}",
+                RouteLine.tag(pl.mark),
                 KoveSp.META,
                 ink,
             )

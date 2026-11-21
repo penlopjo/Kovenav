@@ -296,7 +296,10 @@ object RouteOps {
      */
     fun refreshCorridor(ctx: Context) {
         val cats = KoveRuntime.roadPoiCats.value
-        val pts = routePoints()
+        // la carretera de la que se pagan los círculos es la del SDK, no la poligonal recta de las
+        // paradas: con una sola parada en la carta no hay poligonal, y los círculos se pagan alrededor
+        // de una línea recta que no es la carretera que el rider ve en el mapa (la amarilla del SDK)
+        val pts = RouteRoad.of(routePoints(), KoveState.routeEnvelope.value)
         if (cats.contains("radar")) {
             RadarStore.refresh(ctx, pts) { list ->
                 KoveRuntime.radars.value = list

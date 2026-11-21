@@ -119,7 +119,14 @@ object RadarWatch {
     private fun ensureCorridor() {
         if (routePts.size >= 2) return
         val ctx = appContext ?: return
-        val pts = RouteStore.pointsOf(RouteStore.load(ctx))
+        // la carretera del SDK (la poligonal que publican las sondas de `Calcular` y la ruta guiada) es
+        // la que paga los círculos cuando la carta tiene **una sola parada**: la recta de paradas es un
+        // punto, y los círculos alrededor de ese punto no tocan la carretera, así que el censo no
+        // encuentra ningún radar y la línea pintaba 0 marcas
+        val pts = RouteRoad.of(
+            RouteStore.pointsOf(RouteStore.load(ctx)),
+            KoveState.routeEnvelope.value,
+        )
         if (pts.size < 2) {
             KoveState.radarAhead.value = null
             return

@@ -33,6 +33,14 @@ object MapTopBand {
     const val SLOT_SEARCH_GUIDING = "search-guiding"
     const val SLOT_RADAR = "radar"
     const val SLOT_BAR = "bar"
+
+    /**
+     * la carta de giros del **SDK**: la app pinta su propia carta de giros y la línea de progreso, y
+     * ninguna de las dos puede tocar la del SDK. La altura la da el SDK (`navigation_guidance_card`),
+     * el `setPadding` de `applyMapPadding` no la toca, así que el margen de la app sí la respeta, y la
+     * banda la mide la app en px, en la misma unidad de `MapCentre.topPaddingPx`.
+     */
+    const val SLOT_SDK = "sdk"
     /** The top-left guidance stack: turn card, radar card, progress strip. One column, one slot. */
     const val SLOT_GUIDANCE = "guidance"
 
@@ -41,6 +49,9 @@ object MapTopBand {
 
     /** The bottom edge of the tallest top container, in px. 0 = nothing is hanging at the top. */
     val bandPx: StateFlow<Int> = _bandPx
+
+    /** La medida de un slot (`sdk`, `panel`, `guidance`), 0 cuando no está pintado. */
+    fun slotPx(slot: String): Int = slots.value[slot] ?: 0
 
     fun setSlot(slot: String, px: Int) {
         val next = slots.value + (slot to px.coerceAtLeast(0))

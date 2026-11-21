@@ -132,9 +132,10 @@ object KoveSize {
      *  the name of a place is not the thing the rail prints, and the long words are ellipsed.
      *
      *  The number is the rail column (`MARK_R * 3` = 27 dp), the card padding (`PAD` twice = 24 dp) and
-     *  the **words floor of a label** (glyph + distance + the first word of the name): below this the
-     *  label folds into a strip of letters, which is the phone-measured failure of the results column. */
-    const val LINE_W = 120f
+     *  the **words floor of the label** (glyph + what is left, `📷 950 m` is the widest the rail prints, at
+     *  `KoveSp.META`): 27 + 24 + 53 = **104 dp**. The name and the radar limit are not painted (the rail
+     *  is a scale, not a list), so the card never gets wider, and the map keeps the room it needs. */
+    const val LINE_W = 104f
     /** The speed circle inside the radar card, in dp. */
     const val LIMIT_CIRCLE = 42f
     /** The top room the SDK turn card occupies; the phone guidance card starts below it. */

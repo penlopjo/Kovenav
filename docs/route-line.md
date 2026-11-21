@@ -14,8 +14,8 @@ distancia. Las dos siguen vivas.
   mesa de tipos. La pintan el móvil y la TFT, cada una con su unidad (dp en el móvil, px en la
   pantalla de la Kove).
 - `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + disco del rider + filas con
-  glifo, distancia y nombre corto. Publica su borde derecho por `onGloballyPositioned` en la
-  ranura `line` de `MapLeftBand`.
+  glifo y lo que falta (`RouteLine.tag`). Publica su borde derecho por `onGloballyPositioned` en
+  la ranura `line` de `MapLeftBand`.
 - `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
   altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
   carta de ruta).
@@ -32,7 +32,14 @@ distancia. Las dos siguen vivas.
 
 - **El relleno** es `kmNow / total`: 0,0 cuando el rider no tiene posición, 1,0 al llegar.
 - **La etiqueta es lo que falta**, no el km de la ruta: `total - kmAlong`. Se lee `2,4 km`, y en
-  el radar `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba).
+  el radar `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba). La
+  etiqueta la da `RouteLine.tag` = **glifo + lo que falta**, y nada más: el **nombre** del POI y el
+  **límite** del radar no se pintan en el raíl. El raíl es una escala, no una lista; el nombre vive
+  en el pin del mapa y en la fila `📍`, y el límite en la carta de radar de la izquierda
+  (`LIMIT_CIRCLE`). Pintarlos compraba letras y quitaba mapa, y el mapa es por lo que el rider
+  rueda: la carta midió 120 dp con el nombre, y la mesa no puede crecer más (la cámara paga su
+  borde, y la columna de la derecha es fija), así que `KoveSize.LINE_W` baja a **104 dp** (27 de
+  raíl + 24 de padding + 53 de la letra más larga que el raíl pinta, `📷 950 m` a `KoveSp.META`).
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es el camino
   que falta. La última parada del camino **sí** se pinta: el raíl acaba en la última parada, con
   `●` en su sitio y el disco del rider en el ratio.
@@ -47,6 +54,34 @@ distancia. Las dos siguen vivas.
   las filas que no caben caen (`lay` devuelve las que caben, con `y` en la unidad que cada superficie
   usa: dp el móvil, px el panel).
 - El orden es el del raíl: paradas `●` (siempre), después las marcas del tipo tickado, y `🏁` al final.
+
+## La carretera es la del SDK (`core/RouteRoad.kt`)
+
+El corredor, la proyección del radar y las marcas de la línea se proyectan en la **carretera que el
+SDK dibujó** (`KoveState.routeEnvelope`, la poligonal de `Navigator.routeSegments` que publican las
+sondas de `Calcular` y la ruta guiada); la recta de las paradas es el fallback (planificación sin
+sonda, y el pintado sin ruta):
+
+- Con **una sola parada** en la carta la recta es **un punto**: no hay corredor, no hay proyección, y
+  la línea pintaba `0 marca(s)` en la ruta a Traspinedo. `RouteRoad.of(paradas, envelope)` da la
+  poligonal del SDK, y sobre ella caen el `⛽`, el `📷` y la `🏁`.
+- La puerta del corredor (`MapPreviewRoute.refreshRoadPois`, `RouteOps.refreshCorridor`,
+  `RadarWatch.ensureCorridor`) usa la misma carretera, y `MapPreviewActivity` escucha
+  `KoveState.routeEnvelope`: cuando una sonda publica la poligonal, los círculos de los
+  `POI en la línea de ruta` se pagan sobre la carretera real, y el log escribe
+  `carretera del SDK: N punto(s): el corredor se paga sobre ella`.
+
+## El par (kmNow, totalKm) es de una sola boca
+
+La barra de arriba y la línea de la izquierda leen el **mismo par** (`RouteLine.progress`), y el
+road km del SDK **sólo manda con la guía puesta** (`guiding = KoveState.navRunning`):
+
+- El `Tbt` es viejo cuando la guía está parada. El síntoma del campo (ruta a Traspinedo, 30 km por
+  delante, el disco del rider pintado en la meta): `totalMeters = 35600` y `remainingMeters = 0` de
+  la guía anterior daban `kmNow = 35,6` → relleno 1,0 en el kilómetro 0. Con `guiding = false` el Tbt
+  no entra, y el par sale de la carretera; con la guía puesta mandan `totalMeters` /
+  `remainingMeters`. Mezclar el total del SDK con el km recto de las paradas da un relleno que no se
+  mueve.
 
 ## Un solo Flow, una sola clave
 
@@ -92,6 +127,14 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   cámara de seguimiento manda el encuadre, como con la banda de arriba y la de abajo.
 - La banda se borra con `DisposableEffect` al salir la carta de la composición, y el log escribe
   `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a su derecha`.
+- **La carta de giros del SDK es una ranura de la banda de arriba** (`MapTopBand.SLOT_SDK`). La
+  carta la repinta el SDK en su layout, y la app no la dibuja ni la puede mover (`StylingOptions` no
+  tiene campo para la carta). La app mide su borde inferior con la vista del SDK
+  (`NavR.id.step_cue_header_primary_card`), lo mete en la banda, y la carta de giros de la app, la
+  carta de radar y la línea de la izquierda se pintan **debajo**. Guiando, `applyMapPadding` vuelve a
+  medir tras el padding (la carta cambia de altura con la maniobra), y con la guía parada la ranura se
+  vacía: la banda vuelve a ser la app sola. El log escribe
+  `la carta de giros del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan debajo`.
 
 ## El pintado de la Kove (600x1024, 320 dpi)
 
@@ -110,12 +153,22 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 12: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+- `RouteLineTest` — 19: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
   detrás no se pinta, el radar solo si mira, el tope del móvil, solapamiento y filas que caen, la
-  cuenta del pie, los glifos compartidos, y la línea sin carretera.
-- `MapLeftBandTest` — 5: el borde medido de la carta, el padding que la cámara paga, el centro que
-  se mueve a la derecha, el raíl entre las dos paredes (la hoja de `🛣` lo sube), y las tres bandas
-  dejando un rectángulo visible.
+  cuenta del pie, los glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
+  `progress` con guía es `totalMeters` / `remainingMeters`, planificación es la recta de paradas, la
+  carta de una parada pinta la `🏁` al final del raíl, y las marcas caen en la fracción de la
+  carretera del SDK. **El Tbt viejo (1)**: con la guía parada el Tbt no pone el disco del rider en la
+  meta. **El corredor de una parada (1)**: la poligonal del SDK pinta `⛽` y `🏁` en la misma escala.
+  **La carretera (1)**: `RouteRoad.of` gana el envelope, un punto no es carretera, y la longitud es la
+  de la carretera elegida.
+- `MapTopBandTest` — 5: la banda es la ranura más alta, cerrar una ranura devuelve la pantalla, y
+  **la carta del SDK es una ranura** que la app pinta debajo: la banda es la más alta de las dos, no
+  la suma, y retirar la carta del SDK deja la banda de la app.
+- `MapLeftBandTest` — 6: el borde medido de la carta (104 dp + 12 dp de margen = **348 px**), el
+  padding que la cámara paga (372 px), el centro que se mueve a la derecha (648 px de 1080), el raíl
+  entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea y no el suelo de
+  páginas), y las tres bandas dejando un rectángulo visible.
 - `LinePoiAjustesTest` — 5: la clave `ajustes/line-poi::gas` es teléfono-único, la sección no es la
   de `📍`, la fila de Ajustes es la mesa `RoadPois.CATS` con el radar sin tipo de Places, el tick
   escribe la Flow y el raíl contesta, el pref redondo, y la línea read-only (ninguna clave de anillo,
@@ -136,6 +189,15 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    `la carta de ruta ocupa Npx de abajo`.
 2. Guía con el teléfono (sin moto): con la carta de guía y la carta de ruta en su sitio, la línea
    de la izquierda **aparece**, y el log escribe `la línea de ruta ocupa Npx de la izquierda`.
+   La carta de giros **del SDK** y la carta de giros **de la app** no se solapan, y el log escribe
+   `la carta de giros del SDK ocupa Npx de arriba`; la línea y las cartas de la app empiezan debajo.
+2b. Arrancar la guía en el **kilómetro 0**: el disco del rider está en el principio del raíl, no en
+   la meta, y el título de la carta dice `0,0 km de 35,6` (el Tbt de la guía anterior no manda).
+2c. Ruta a Traspinedo con `⛽` y `📷` tickados en Ajustes, **una parada** en la carta: `Calcular`
+   publica la poligonal, el log escribe `carretera del SDK: N punto(s)`, y la línea pinta las filas
+   `⛽` y `📷` con lo que falta (`950 m` el radar). Con `Café` tickado, la fila entra sin clave nueva.
+2d. La carta de la izquierda no come el mapa: `Ver ruta` encuadra la ruta **a la derecha** de la
+   línea, y entre la línea y la columna de tejas quedan más de 150 dp de carretera visible.
    Con **una sola parada** en la guía, la línea pinta la `🏁` al final y el relleno del SDK.
 3. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
    `📷 950 m 50`, el disco del rider va en el ratio, y las filas no se pisan con los discos.

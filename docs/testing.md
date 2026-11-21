@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 38 clases y 277 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 38 clases y 281 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -126,7 +126,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `MapProjectTest` — la proyección única lat/lng → px, y el mapa que gira con el rumbo.
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding, incluida la columna de guiado (`SLOT_GUIDANCE`) con la
-  carta de giro, el radar y la barra; cerrar la columna devuelve la banda al panel o a la pill.
+  carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta, medida en
+  la vista `step_cue_header_primary_card` del SDK); retirar la carta del SDK (guía parada) devuelve la banda a la app.
 - `GuidanceCardTest` — la puerta de la carta de guiado en el teléfono: `navRunning` + instrucción del
   router abre la carta, el `maneuver` del SDK abre la carta sin texto, un payload vacío no pinta carta,
   y `GuidanceArrow` lee el glifo de la instrucción OSRM (izquierda, derecha, rotonda, cambio de sentido,
@@ -162,11 +163,16 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
 - `RouteProgressTest` — el progreso de la ruta guiada (km, minutos, paso actual).
-- `RouteLineTest` — la línea de la izquierda (16): paradas y destino, tipos tickados, la etiqueta es lo que
+- `RouteLineTest` — la línea de la izquierda (19): paradas y destino, tipos tickados, la etiqueta es lo que
   **falta** (redondeada a un decimal), el corte de 1,0 km de la carretera, lo de detrás no se pinta, el raíl acaba
   en la última parada, el radar solo si la fila está on y la cámara mira, el tope de 7 del móvil, el raíl estrecho
   (5 de 9 filas caben, y la última no sale del raíl), las filas que no caben no se pintan, la cuenta del pie, los
   glifos de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
+- `RouteLineTest` — el Tbt viejo y la carretera del SDK (3): con la guía **parada** (`guiding = false`),
+  `remainingMeters = 0` de la guía anterior **no** pone el disco en la meta (el par sale de la carretera, `kmNow = 0`
+  en el km 0); la poligonal del SDK (`RouteRoad.of(paradas, envelope)`) proyecta `⛽` y `🏁` en la carretera real de
+  una carta de **una sola parada**; `RouteRoad.of` gana el envelope con 2+ puntos, un punto no es carretera, y la
+  longitud es la de la carretera elegida (33,3 km de envelope frente a 50,0 km de la recta).
 - `RouteLineTest` — la carretera del SDK (4): `RouteLine.progress` **con guía** es `totalMeters` /
   `remainingMeters` (36 km de ruta, 24 km andados, relleno 2/3); **en planificación** es la poligonal recta de
   las paradas, y sin posición el `kmNow` es `null`; una **carta de una sola parada** pinta la `🏁` al final del
@@ -447,17 +453,23 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `KoveScroll.MIN` (120 dp) la línea **no se pintaba nunca** — el síntoma que el rider reportó. Si la sala no llega
   a 2 filas, la línea no se pinta, porque no hay columna que pagar. La comprobación del campo: con la guía en marcha
   y la carta de ruta en su sitio, la línea **tiene que aparecer** y el log `la línea de ruta ocupa Npx de la izquierda`
-  tiene que salir. Las etiquetas dicen lo que falta (`⛽ 2,4 km`, `📷 950 m 50`),
-  y lo que queda detrás no se pinta. Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
+  tiene que salir. Las etiquetas dicen lo que falta (`⛽ 2,4 km`, `📷 950 m`), y lo que queda detrás no se pinta: el nombre del POI y el límite del radar
+  **no** se pintan en el raíl (el nombre vive en el pin y en `📍`, el límite en la carta de radar), y la carta
+  mide **104 dp** (la letra más larga que el raíl pinta, `📷 950 m` a 12 sp). Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
   **no registra ninguna clave de anillo**: `tools/ring-keys.ps1` sigue verde, porque la puerta de avisos es `📷` de
   las capas y la del censo es la categoría `Radar` de `📍`. La aritmética la fija la JVM (`MapLeftBandTest`).
-  La barra y la línea leen **el mismo par** `(kmNow, totalKm)` de `RouteLine.progress`: el road km del SDK
-  (`totalMeters` / `remainingMeters`) manda en la guía, y la poligonal recta de las paradas manda en
-  planificación. La **carta de una sola parada** en la guía pinta la `🏁` al final del raíl y el relleno del SDK
-  (no hay poligonal: ni POI, ni radar); la carta de una sola parada en planificación no pinta nada, y el log
-  lo dice: `línea de ruta: 0 marca(s), … raíl Ndp -> no pintada` (la ranura de la banda no se publica, y la
-  cámara no paga la izquierda). El diagnóstico de la puerta es una línea por cambio de estado: las marcas, las
-  dos paredes, la sala y el raíl.
+  La barra y la línea leen **el mismo par** `(kmNow, totalKm)` de `RouteLine.progress`: el Tbt del SDK
+  (`totalMeters` / `remainingMeters`) manda **sólo con la guía puesta** (`guiding = KoveState.navRunning`): el Tbt
+  es **viejo** con la guía parada, y `remainingMeters = 0` de la guía anterior ponía el disco del rider en la meta
+  en el km 0 (ruta a Traspinedo, 30 km por delante). Al arrancar la guía el disco tiene que estar al **principio**
+  del raíl y el título `0,0 km de 35,6`. La **carretera es la del SDK** (`RouteRoad.of(paradas,
+  KoveState.routeEnvelope)`): el corredor de `RoadPois`, el censo de `RadarStore` y las marcas se proyectan sobre la
+  poligonal de las sondas de `Calcular` y de la ruta guiada; `MapPreviewActivity` escucha la Flow y escribe
+  `carretera del SDK: N punto(s): el corredor se paga sobre ella`; con **una sola parada** la recta de paradas es un
+  punto (antes `0 marca(s)`, y ninguna gasolinera ni radar en la ruta a Traspinedo). La **carta de giros del SDK** es
+  una ranura de la banda de arriba (`MapTopBand.SLOT_SDK`): la app mide el borde inferior de la carta del SDK y
+  pinta la suya, la de radar y la línea **debajo**; el log escribe `la carta de giros del SDK ocupa Npx de arriba`.
+  El diagnóstico de la puerta es una línea por cambio de estado: las marcas, las paredes, la sala y el raíl.
 - **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
   `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar y de la barra de progreso, con el raíl
   en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el

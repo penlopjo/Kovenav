@@ -397,6 +397,20 @@ class MapPreviewActivity : ComponentActivity() {
             combine(KoveRuntime.route, KoveRuntime.roadPoiCats) { r, c -> r to c }
                 .collect { refreshRoadPois() }
         }
+        // la carretera del SDK entra en el corredor: la sonda de `Calcular` publica la poligonal del
+        // SDK (`publishEnvelope`) antes de guiar, y la ruta guiada la mantiene. Cuando la carta tiene
+        // **una sola parada**, los `POI en la línea de ruta` se pagan alrededor de la carretera que el
+        // SDK dibujó, y la línea de la izquierda puede pintar `⛽` y `📷` en el camino
+        var lastRoad = 0
+        lifecycleScope.launch {
+            KoveState.routeEnvelope.collect { env ->
+                if (env.size >= 2 && env.size != lastRoad) {
+                    lastRoad = env.size
+                    KoveLog.add("pois", "carretera del SDK: ${env.size} punto(s): el corredor se paga sobre ella")
+                    refreshRoadPois()
+                }
+            }
+        }
         // La guía del router (P6): la cámara va **heading-up** con el rumbo del paso, que es el
         // de la carretera proyectada (`OsmGuide.bearing`), no el del teléfono. Con la guía del
         // router el SDK no tiene ruta, así que este es el único lazo de cámara que se mueve con

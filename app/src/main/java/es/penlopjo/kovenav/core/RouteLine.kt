@@ -79,20 +79,33 @@ object RouteLine {
      * The pair is always from one source: mixing an SDK `totalKm` with a straight-line `kmNow` is a
      * fill fraction that does not move with the ride.
      */
+    /**
+     * The progress pair `(kmNow, totalKm)` of the line, the **same numbers for the phone and the
+     * painted panel**.
+     *
+     * `guiding` is the door: the SDK road (`totalMeters` / `remainingMeters`) is the progress the rider
+     * rides **while guiding**, and the Tbt of the last guided route is **stale** the rest of the time —
+     * a stale `remainingMeters = 0` with a `totalMeters` of 35 km puts the rider disc at the destination
+     * at kilometre 0 of a new ride, which is the field symptom the rider reported.
+     *
+     * With no guide, the road is [road] (the SDK polyline the probe answered, else the stops), the total
+     * is its length, and the progress is the projection of the position on it.
+     */
     fun progress(
-        pts: List<Pair<Double, Double>>,
+        road: List<Pair<Double, Double>>,
+        guiding: Boolean,
         tbtTotalMeters: Int,
         tbtRemainingMeters: Int,
         lat: Double?,
         lng: Double?,
     ): Pair<Double?, Double> {
-        val sdkTotal = if (tbtTotalMeters > 0) tbtTotalMeters / 1000.0 else 0.0
+        val sdkTotal = if (guiding && tbtTotalMeters > 0) tbtTotalMeters / 1000.0 else 0.0
         val sdkNow = if (sdkTotal > 0.0 && tbtRemainingMeters >= 0)
             sdkTotal - tbtRemainingMeters / 1000.0 else null
-        val stopTotal = if (pts.size >= 2) RoadPois.cumulative(pts).last() else 0.0
-        val total = if (sdkTotal > 0.0) sdkTotal else stopTotal
+        val roadTotal = RouteRoad.lengthKm(road)
+        val total = if (sdkTotal > 0.0) sdkTotal else roadTotal
         val kmNow = if (sdkNow != null) sdkNow
-            else if (lat != null && pts.size >= 2) RouteProgress.kmAt(pts, lat, lng!!) else null
+            else if (lat != null && road.size >= 2) RoadPois.projectFull(road, lat, lng!!).first else null
         return kmNow to total
     }
 
@@ -109,13 +122,12 @@ object RouteLine {
      * - **beside the road** (`offKm <= MAX_OFF_KM`);
      * - capped to the nearest [MAX_MARKS], so a 400 km ride does not paint a rail of dots.
      *
-     * A **one-stop** card has no stop-polyline, so the road is the SDK road: the destination lands at
-     * the rail end with the SDK `totalKm`, and the corridor/radar POIs are not painted (their
-     * `kmAlong` is a projection on a road the app does not have).
+     * A **one-stop** card has no stop-polyline, so the road is the SDK road [road]: the destination,
+     * the corridor POIs and the radars all land on the polyline the SDK drew, and the line paints with
+     * one stop. With no road (no probe answered), there is no corridor and no rail marks.
      *
-     * `scale` puts the stop-polyline km on the same fraction as `totalKm` (the SDK road is longer
-     * than the straight-line road of the stops, and a mark at 10 km of a 36 km straight line is at
-     * the fraction of a 40 km road, not at 10 km of it).
+     * `scale` puts the road km on the same fraction as `totalKm` (`totalKm / road length`), so a gas
+     * station at half the polyline lands at half the rail when the total is the road the SDK published.
      */
     fun marks(
         route: List<Prediction>,
@@ -125,19 +137,26 @@ object RouteLine {
         kinds: Set<String>,
         kmNow: Double?,
         totalKm: Double,
+        road: List<Pair<Double, Double>>,
     ): List<LineMark> {
         val pts = route.mapNotNull { p -> coords[p.placeId] }
         if (pts.isEmpty() || totalKm <= 0.0) return emptyList()
         val cum = RoadPois.cumulative(pts)
-        val cumTotal = cum.last()
-        val scale = if (cumTotal > 0.0) totalKm / cumTotal else 1.0
-        val hasRoad = pts.size >= 2
+        val roadTotal = RouteRoad.lengthKm(road)
+        val hasRoad = roadTotal > 0.0
+        val scale = if (hasRoad) totalKm / roadTotal
+            else if (cum.last() > 0.0) totalKm / cum.last() else 1.0
         val out = mutableListOf<LineMark>()
         var i = 0
         for (p in route) {
             if (!coords.containsKey(p.placeId)) continue
             if (i >= cum.size) break
-            val km = if (p === route.last()) totalKm else cum[i] * scale
+            val pt = coords[p.placeId]!!
+            val km = when {
+                p === route.last() -> totalKm
+                hasRoad -> RoadPois.project(road, pt.first, pt.second).first * scale
+                else -> cum[i] * scale
+            }
             if (kmNow == null || km > kmNow) {
                 val last = p === route.last()
                 out.add(LineMark(if (last) DEST else WP, iconOf(if (last) DEST else WP),
@@ -147,7 +166,7 @@ object RouteLine {
         }
         if (hasRoad) {
             pois.filter { kinds.contains(it.kind) }.forEach { p ->
-                val (kmA, off) = RoadPois.project(pts, p.lat, p.lng)
+                val (kmA, off) = RoadPois.project(road, p.lat, p.lng)
                 val km = kmA * scale
                 if (off <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
                     out.add(LineMark(p.kind, iconOf(p.kind), p.name, km, totalKm - km, off))
@@ -165,6 +184,15 @@ object RouteLine {
         }
         return out.sortedBy { it.kmAlong }.take(MAX_MARKS)
     }
+
+    /**
+     * The label the rail prints: the glyph and **what is left** (`🏁 35,6 km`, `⛽ 2,4 km`, `📷 950 m`).
+     * The POI **name** and the radar **limit** are not printed on the rail: the rail is a scale, not a
+     * list, the name lives in the map pin and the `📍` row, and the limit lives in the radar card of the
+     * top-left (`LIMIT_CIRCLE`). A wider label buys letters and takes map, and the map is what the rider
+     * rides by.
+     */
+    fun tag(mark: LineMark): String = "${mark.icon} ${leftLabel(mark.kmLeft)}"
 
     /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. */
     fun fillFrac(kmNow: Double?, totalKm: Double): Float =

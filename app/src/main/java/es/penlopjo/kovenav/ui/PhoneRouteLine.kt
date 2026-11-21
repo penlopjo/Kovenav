@@ -133,7 +133,7 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
                             horizontalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                         ) {
                             Text(
-                                "${p.mark.icon} ${RouteLine.leftLabel(p.mark.kmLeft)} ${p.mark.label}",
+                                RouteLine.tag(p.mark),
                                 style = KoveType.meta,
                                 color = colorOf(p.mark, pal),
                                 maxLines = 1,

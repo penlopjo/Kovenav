@@ -90,4 +90,29 @@ class MapTopBandTest {
         assertEquals(300, MapTopBand.bandPx.value)
         MapTopBand.reset()
     }
+
+    /**
+     * la carta de giros del **SDK** es un slot de la banda: la app pinta su carta de giros y la línea
+     * de progreso, y ninguna de las dos puede tocar la del SDK, que es del SDK y repinta él. La medida
+     * la da la vista del SDK (`step_cue_header_primary_card`), y la app deja de pintar su carta y su
+     * línea cuando la medida entra en la banda.
+     */
+    @Test
+    fun `the_sdk_card_is_a_slot_the_app_paints_below`() {
+        MapTopBand.reset()
+        // la carta del SDK medida en la app de giros (px de arriba, sin la barra del sistema)
+        MapTopBand.setSlot(MapTopBand.SLOT_SDK, 264)
+        assertEquals(264, MapTopBand.bandPx.value)
+        assertEquals(264, MapTopBand.slotPx(MapTopBand.SLOT_SDK))
+        // la carta de la app empuja más abajo: la banda es la más alta de las dos, no la suma
+        MapTopBand.setSlot(MapTopBand.SLOT_GUIDANCE, 480)
+        assertEquals(480, MapTopBand.bandPx.value)
+        // la guía parada: el SDK retira su carta, y la banda vuelve a ser la app sola
+        MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+        assertEquals(480, MapTopBand.bandPx.value)
+        assertEquals(0, MapTopBand.slotPx(MapTopBand.SLOT_SDK))
+        MapTopBand.clearSlot(MapTopBand.SLOT_GUIDANCE)
+        assertEquals(0, MapTopBand.bandPx.value)
+        MapTopBand.reset()
+    }
 }

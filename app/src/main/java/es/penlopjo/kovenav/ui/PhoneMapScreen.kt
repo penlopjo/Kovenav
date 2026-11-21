@@ -71,6 +71,7 @@ import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteProgress
@@ -239,10 +240,16 @@ fun PhoneMapScreen(
     val coords by RouteStore.coords.collectAsState()
     val barPts = route.mapNotNull { p -> coords[p.placeId] }
     val tbt by KoveState.tbt.collectAsState()
-    // la barra y la línea leen el **mismo par** `(kmNow, totalKm)`: el road km del SDK cuando hay guía
-    // puesta (la barra y la línea pintan la misma fracción, y una carta con **una sola parada** pinta),
-    // y la poligonal recta de las paradas en planificación, cuando el SDK no ha contestado
-    val barPair = RouteLine.progress(barPts, tbt.totalMeters, tbt.remainingMeters, pos?.latitude, pos?.longitude)
+    // la carretera es la del SDK (`routeEnvelope`, la poligonal que publican las sondas de `Calcular` y la
+    // ruta guiada): con **una sola parada** no hay poligonal de paradas, y el corredor, el radar y las
+    // marcas se proyectan en la carretera que el SDK dibujó
+    val env by KoveState.routeEnvelope.collectAsState()
+    val roadPts = RouteRoad.of(barPts, env)
+    // la barra y la línea leen el **mismo par** `(kmNow, totalKm)`: el road km del SDK **sólo con la guía
+    // puesta** (el Tbt de la última guía es viejo: un `remainingMeters` 0 con un `totalMeters` de 35 km
+    // pone el disco del rider en la meta en el km 0 de la ruta nueva), y en planificación la carretera
+    val barPair = RouteLine.progress(roadPts, navRunning, tbt.totalMeters, tbt.remainingMeters,
+        pos?.latitude, pos?.longitude)
     val barTotal = barPair.second
     val barKm = barPair.first
     val barMarks = RouteProgress.marks(route, coords, roadPois, radars)
@@ -548,7 +555,7 @@ fun PhoneMapScreen(
         val density = LocalDensity.current
         val topBandPx = MapTopBand.bandPx.collectAsState().value
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
-        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, barKm, barTotal)
+        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, barKm, barTotal, roadPts)
         val railRoomHdp = with(density) { MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp() }
         // The rail takes the **smaller** of the room and the row cap, so it is never taller than the
         // marks it has to paint and never wider than the walls allow.

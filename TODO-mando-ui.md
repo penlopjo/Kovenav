@@ -56,9 +56,9 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
-La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (27 pruebas, 277 verdes), pero la
-carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda la cámara del SDK:
-hay que medirlo en la Kove con la moto encendida.
+La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (31 pruebas, 281 verdes,
+38 clases), pero la carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda
+la cámara del SDK: hay que medirlo en la Kove con la moto encendida.
 
 El diagnóstico del teléfono (2026-11-21, sesión `tmp/field/2026-11-21-line-diag`, móvil Xiaomi, 1080x2400,
 density 3, **sin bici**, con el teléfono encendido y la carta con una sola parada): la línea no se pintaba, y el
@@ -66,9 +66,29 @@ log lo dijo — `línea de ruta: 0 marca(s), banda arriba 290px, carta arriba 18
 no pintada`. La sala y el raíl estaban bien; lo que faltaba era la **carretera**: la poligonal de paradas necesita
 2 paradas, y el `totalKm` de la recta era 0. La regla ahora es la pareja `RouteLine.progress`: el road km del SDK
 (`totalMeters` / `remainingMeters`) manda en la guía, y la **carta de una sola parada** pinta la `🏁` al final del
-raíl con el relleno del SDK (el POI y el radar no se pintan: no hay poligonal donde proyectarlos). Las marcas del
-corredor se **escalan** a la fracción (`scale = totalKm / poligonal`), así que la gasolinera de la mitad de la recta
-cae a la mitad del raíl cuando la carretera del SDK es más larga.
+raíl con el relleno del SDK. Cuatro síntomas del rider (2026-11-21, sesión `tmp/field/2026-11-21-line-check`,
+teléfono, sin bici, ruta a Traspinedo) cerraron con la regla, y **todos se miden en la Kove**:
+
+- **Solaparse con la carta de instrucciones**: la carta de giros la repinta el SDK (`step_cue_header_primary_card`
+  en su layout, `StylingOptions` no tiene campo para la carta), así que la app la **mide** y la mete en la banda de
+  arriba (`MapTopBand.SLOT_SDK`); su propia carta de giros, la carta de radar y la línea se pintan debajo del borde
+  medido, y con la guía parada la ranura se vacía. Comprobar: la carta de la app y la del SDK no se tocan, y el log
+  escribe `la carta de giros del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan debajo`.
+- **Anchura**: la carta medía 120 dp con el nombre de los POI, y la cámara paga su borde, así que el mapa quedaba
+  estrecho; la letra no entraba en 96 dp. La etiqueta pasa a `RouteLine.tag` = **glifo + lo que falta**, sin nombre
+  y sin límite (el nombre vive en el pin y en `📍`, el límite en la carta de radar), y el token `KoveSize.LINE_W`
+  baja a **104 dp** (27 de raíl + 24 de padding + 53 de `📷 950 m` a 12 sp). Comprobar: `Ver ruta` centra la ruta a
+  la derecha de la línea (centro 648 px de 1080), y entre la línea y la columna de tejas quedan >150 dp de carretera.
+- **Nada de gas y radares en la ruta a Traspinedo**: la carretera es la del SDK (`RouteRoad.of`), el corredor de
+  `RoadPois` y el censo de `RadarStore` pagan sus círculos sobre la poligonal que publican las sondas de `Calcular`
+  y la ruta guiada, y `MapPreviewActivity` escucha `KoveState.routeEnvelope` y refresca. Con **una sola parada** la
+  recta de paradas es un punto: antes no caía ningún círculo y la línea pintaba `0 marca(s)`. Comprobar: `Calcular`
+  → `carretera del SDK: N punto(s)`, y la línea pinta `⛽` y `📷` con lo que falta (`950 m` el radar), con `⛽` y `📷`
+  tickados en Ajustes; tickar `Café` con el teléfono dormido añade la fila sin clave nueva.
+- **El disco del rider en la meta en el km 0**: el `Tbt` es viejo cuando la guía está parada (`totalMeters 35600`,
+  `remainingMeters 0` de la guía anterior → `kmNow = 35,6`, raíl lleno). El road km del SDK **sólo manda con la guía
+  puesta** (`guiding = KoveState.navRunning`), y en planificación manda la carretera. Comprobar: arrancar la guía en
+  el km 0 pinta el disco al principio del raíl, y el título de la carta dice `0,0 km de 35,6`.
 
 El hueco de la línea es **medido**: el fondo de la columna de guía (`MapTopBand`) y el borde de arriba de la
 carta de ruta (`MapBottomBand`) menos el hueco, y el raíl se **capa** al techo de filas que la línea pinta

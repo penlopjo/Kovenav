@@ -28,6 +28,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
+import com.google.android.libraries.navigation.R as NavR
 import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -218,6 +219,18 @@ import kotlinx.coroutines.launch
         drawRoute()
         wireCameraMirror(map)
 
+        // la carta de giros del SDK entra en la banda de arriba: la línea de progreso de la izquierda y
+        // la carta de giros de la app se pintan debajo de su borde medido, y con la guía parada el slot
+        // se vacía (la banda vuelve a ser la app sola, y la línea sube a lo que la app deja libre)
+        lifecycleScope.launch {
+            KoveState.navRunning.collectLatest { running ->
+                if (running) navView?.post { measureSdkBand() }
+                else if (MapTopBand.slotPx(MapTopBand.SLOT_SDK) > 0) {
+                    MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+                }
+            }
+        }
+
         // Waypoints added/removed (phone panel or map taps) redraw the line, and the
         // phone/night/traffic switches move the map: all Flows, no polling.
         lifecycleScope.launch {
@@ -367,6 +380,38 @@ import kotlinx.coroutines.launch
                 ),
             )
         }.onFailure { e -> KoveLog.add("map", "padding del mapa rechazado: ${e.message}") }
+        // la carta del SDK cambia de altura con la maniobra (el SDK la repinta), y la banda de arriba
+        // es la que mide la app: tras el padding, la carta se mide en el siguiente layout, y la banda
+        // mueve el padding otra vez si la medida cambia
+        if (KoveState.navRunning.value) navView?.post { measureSdkBand() }
+    }
+
+    /**
+     * la carta de giros del SDK medida (px de arriba, sin la barra del sistema). La app no la dibuja:
+     * el SDK la pone en su propio layout, y la línea de progreso y la carta de giros de la app tienen
+     * que pintarse **debajo** de su borde inferior, no encima. La medida es la vista del SDK, no un
+     * presupuesto, y el slot se limpia cuando la carta desaparece (guía parada, `NavCamera`), para que
+     * la banda vuelva a ser la app sola.
+     */
+    internal fun MapPreviewActivity.measureSdkBand() {
+        val nv = navView ?: return
+        // el contenedor de la carta de giros que el SDK repinta en su layout es la *step cue
+        // header card* (el id del AAR, medido en la R del SDK con `javap`/R.txt)
+        val card = runCatching { nv.findViewById<View>(NavR.id.step_cue_header_primary_card) }.getOrNull()
+        val prev = MapTopBand.slotPx(MapTopBand.SLOT_SDK)
+        if (card == null || card.visibility != View.VISIBLE || card.height == 0) {
+            if (prev > 0) MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+            return
+        }
+        val loc = IntArray(2)
+        card.getLocationInWindow(loc)
+        val bottom = loc[1] + card.height - sysBar.top
+        if (bottom == prev) return
+        MapTopBand.setSlot(MapTopBand.SLOT_SDK, bottom)
+        KoveLog.add(
+            "map",
+            "la carta de giros del SDK ocupa ${bottom}px de arriba: la línea y la carta de la app se pintan debajo",
+        )
     }
 
     /** Blue dot + the follow camera, both guarded (permission + navigator). */

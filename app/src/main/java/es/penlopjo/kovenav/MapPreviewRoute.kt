@@ -36,6 +36,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -66,7 +67,11 @@ import kotlinx.coroutines.launch
     internal fun MapPreviewActivity.refreshRoadPois() {
         val cats = KoveRuntime.roadPoiCats.value
         val search = KoveRuntime.search
-        val pts = routePoints()
+        // la carretera es la del SDK cuando la hay (la sonda de `Calcular` publica la poligonal antes
+        // de guiar, y la ruta guiada la mantiene), y la poligonal recta de las paradas cuando no: con
+        // **una sola parada** la recta es un punto, y los círculos se pagan alrededor de ese punto, no
+        // de la carretera, así que ningún gas ni radar cae dentro y la carta pintaba 0 marcas
+        val pts = RouteRoad.of(routePoints(), KoveState.routeEnvelope.value)
         // The radar tick is answered by the census, not by Places: the corridor is the
         // same polyline, so the radar list follows the route in the same beat.
         if (cats.contains("radar")) {
