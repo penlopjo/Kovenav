@@ -385,8 +385,8 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   el bloque, la tanda abre el bloque de filas con `🗺` y paradas cediendo, y la segunda tanda no lo cierra),
   `RouteCardRulesTest` (carta visible solo con ruta, `🛣` abre filas, `Calcular` y `Seguir` activos con
   una parada, carta vacía desactiva las dos puertas), `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 232 en total.
-  **Prueba en el móvil (obligatoria):** con `Seguir` en marcha, `🛣` abre las filas de los 4 tipos dentro
+  que no queda ninguna clave `routes`. 247 en total.
+  **Prueba en el móvil (obligatoria):** con `Seguir` en marcha, `🛣` abre las filas de rutas (`card/alt::<n>`, los 4 tipos del barrido) dentro
   de la carta abajo-izquierda; `Calcular` está visible en la cabecera de la carta con una sola parada, sin abrir
   `🛣`, y **la tanda de `Calcular` deja la lista de rutas visible en la carta sin tocar `🛣`** (el bloque se abre
   con la tanda, y `🛣` lo cierra); `Seguir` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas, textos, filas de
@@ -394,10 +394,62 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del SDK, y `tools/ring-keys.ps1` sale
   verde con la carta pintada.
   **Prueba en la Kove real (obligatoria):** guiando, `🛣` pinta la carta de ruta en la esquina
-  abajo-izquierda de la pantalla de la moto, `▲▼` recorre las 4 filas de tipos y `●` pone la ruta,
-  `Calcular` barre las 4 variantes en la misma carta, `Seguir` arranca y `Vaciar` vacía la ruta.
+  abajo-izquierda de la pantalla de la moto, `▲▼` recorre las filas de rutas (`card/alt::<n>`) y `●` pone la fila,
+  `Calcular` barre las variantes en la misma carta, `Seguir` arranca y `Vaciar` vacía la ruta.
   La carta cuelga del ancla de la carta de ruta (600x1024 a 320 dpi), y las filas se ajustan dentro de
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
+
+- [~] **Familia de rutas: `ONROAD` es el SDK, `OFFROAD` es el router, y la fila de Ajustes es la puerta** —
+  **en código** (`core/RouteFamily.kt`, `core/OsmValhalla.kt`, `core/OsmRoute.kt`, `core/OsmRouter.kt`,
+  `core/KoveState.kt`, `core/RouteOps.kt`, `core/RemoteUiKeys.kt`, `MainActivity.kt`,
+  `KoveNavApplication.kt`, `MapPreviewRoute.kt`, `ui/PhoneUi.kt`, `ui/PhoneRouteCard.kt`,
+  `ui/PhoneMapScreen.kt`, `mirror/TftPanelRender.kt`, `mirror/TftUiOps.kt`). La fila **Rutas solo por
+  caminos legales** (`ajustes/legal-paths`, `KEY_LEGAL_PATHS`, default off) es la puerta del **motor**:
+  off = `ONROAD` (Navigation SDK, el set de siempre), on = `OFFROAD` (Valhalla `costing=motorcycle`, el
+  único motor que mete un `track` y un camino legal). **`Bici` va fuera (lo aplazó el rider)**: la fila
+  `Moto`/`Bici`, los umbrales de bici y `costing=bicycle` no están; hoy las dos familias ruedan como moto.
+  Medido en `tmp/probes/2026-11-21-osm-offroad`: el OSRM público responde `400 InvalidQuery` a todas las
+  esclusas, el Valhalla público **ignora** `excludes`/`melexclude`/`exclude_unclassified` (Valladolid→Zamora
+  104.2 km / 4157 s con todas), y `max_alternates=3` / `alternatives=3` responden **una** ruta, así que la
+  única palanca que mueve la ruta es `costing` (Potes→Espama: auto 85.8, moto 88.3, bici 23.5, a pie 29.7),
+  y la tabla de vías (`ROAD_SET` / `PATH_SET`) es **leyenda y línea de log**, no esclusa: lo NO legal para
+  moto (`cycleway`, `path` sin acceso, `pedestrian`, `footway`, `steps`, `bridleway`, `access=private/no`) se
+  escribe en Ajustes con la familia, y `onRouteType` **no** guarda una preferencia de una fila desactivada
+  (`RouteFamily.typesEnabled` / `reasonDisabled`: `el servidor público de rutas ignora las exclusas, sólo
+  cambia el perfil de coste`). El **interruptor viejo `Guía OSM (router)` (`KEY_OSM_GUIDE`,
+  `KoveState.osmGuiding`) sale**: una preferencia vieja no hace que una ruta del SDK pregunte al router.
+  Las filas de rutas son **posiciones** (`RemoteUiKeys.altRow` → `card/alt::<n>`, `rowsOfAlts`), no tipos:
+  dos alternativas del mismo tipo comparten etiqueta, y el modelo de filas es uno (`RouteFamily.rowsOf` →
+  `RouteRow(index, km, min, label, active)`) para el móvil y la carta pintada; `ONROAD` = tipo del SDK, km y
+  minutos, `OFFROAD` = `camino del router (N km de camino)` (`N` = `plan.roughKm`). Hoy `OFFROAD` pinta **una**
+  fila, y la clave, el anillo y la carta están preparados para N.
+  `OsmValhalla` es el decoder de la respuesta (OSRM-shaped `OsmSteps` no la lee): `shape` es **por leg**,
+  `begin_shape_index`/`end_shape_index` miran dentro de ese leg (inclusive), `length` es **km**, `time` es
+  **segundos**, `type` es **int** (`TYPES` mapea los int medidos a los nombres OSRM para que `OsmSteps.instr`
+  y `OsmSteps.icon` lean un paso Valhalla igual), `street_names` es **array** (`namesOf` lo une con ` · `; leer
+  `m.s("street_names")` en un array da `""` y fabrica un giro sin carretera), `language` va **arriba** para la
+  instrucción en español, `rough` da `roughKm`, y la carretera es los shapes de los legs **unidos** (el leg de
+  después de un waypoint empieza en el punto donde acaba el anterior, y ese punto repetido se quita: un punto
+  repetido es un paso de 0 m que la barra de progreso lee como un alto). `OsmRoute.encode` es el encoder del
+  mismo formato, y el bit de continuación `0x20` tiene que ir puesto en todo char que no es el último (escribir
+  sólo los 5 bits hace que el decoder pare en el primer char y lea cada delta como 0, que pinta la ruta en
+  (0,0)); `OsmValhallaTest` construye su `shape` con `encode` para que ningún fixture escrito a mano se pudra.
+  16 pruebas JVM (`RouteFamilyTest` 9 + `OsmValhallaTest` 7): motor y etiquetas, los 4 tipos como palancas del
+  SDK y su razón desactivada, las filas `ONROAD` en el orden que lee el rider (los minutos son enteros
+  `seconds / 60`: 2890 s = 48 min), la fila `OFFROAD` y su km de `rough`, la pulsación de fila (tocar + motor),
+  la carta vacía, la línea de familia del log (una por cambio), el slice del leg (2 + 3 − 1 = 4 puntos, sin
+  hueco), el español que escribió el servidor, el `bodyOf` (`motorcycle` / `es` / `km` / `max_alternates`) y la
+  forma de 6 dígitos que ida y vuelta. El anillo: móvil **46** claves, TFT **41**, subconjunto, `card/alt::<n>`
+  escaneado, `ajustes/legal-paths` es teléfono-only. **247 en total.**
+  **Prueba en el móvil (obligatoria):** con la fila **off**, `Calcular` barre las variantes del SDK y `Seguir`
+  guía con el SDK; con la fila **on**, `Calcular` pregunta a Valhalla, la carta pinta la fila
+  `camino del router (N km de camino)` y `Seguir` arranca la guía del router. La línea de familia
+  (`ruta: Ajustes pone Rutas solo por caminos legales = … · ONROAD/OFFROAD`) sale **una** vez por cambio, y las
+  4 filas de `Tipo de ruta` están **desactivadas y pintadas suaves** en `OFFROAD`, con la razón en el log, y tocar
+  una desactivada **no** escribe preferencia. `capture.ps1 -Slug familia-rutas -Dump -Screen`.
+  **Prueba en la Kove real (obligatoria):** `[hardware]` con la fila on y el teléfono **asleep**, la carta pintada
+  muestra `card/alt::0` con `Seguir`, `▲▼` recorre la fila y `●` la pone, la línea pintada es la carretera del
+  router (los `track` y los caminos legales están en la línea), y `KB/s entregados` se mide con `tools/fps.ps1`.
 
 - [~] **El radar sale de la carta de ruta (móvil y Kove pintada), y la vigilancia tiene una sola puerta** —
   **en código** (`ui/PhoneRouteCard.kt`, `ui/PhoneMapScreen.kt`, `ui/PhoneLayersPanel.kt`,
@@ -408,7 +460,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   pintadas para un solo estado (`KoveState.radarWatchOn`), y la lista de filas no lo era: flipar la
   vigilancia no añadía ni quitaba ninguna fila, así que la carta no tenía nada que decir del interruptor.
   La carta de ruta es la **superficie de la ruta**: waypoints, `Calcular`, `Seguir`, `Vaciar` y las
-  filas de los 4 tipos. **Nada de radar dentro**, en el móvil y en la carta pintada.
+  filas de rutas (`card/alt::<n>`). **Nada de radar dentro**, en el móvil y en la carta pintada.
   Las puertas del radar quedan en sus superficies, **una cada una**: la teja `📷` (`Radares avisos`) del
   panel `🗺` (la única de la vigilancia, pintada por las dos pantallas), la categoría `Radar` de `📍` (la
   lista del censo, de lectura, clave `Radar (lista)`), la tarjeta de radar arriba a la izquierda guiando,
@@ -416,7 +468,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   forma Ajustes. Salen de la tabla `CHIP_AVISOS`, `CARD_AVISOS`, `SECTION_POIS`, `SECTION_RADARS`,
   `poiRow` (`poi::<id>`) y `rowsOfPois` (la lista `＋` de la carta, sin dueño), y `tools/ring-keys.ps1` ya no
   exime `SECTION_RADARS` (el hueco del anillo desaparece con la sección). El anillo queda en móvil **46**
-  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 232 pruebas JVM en total
+  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 247 pruebas JVM en total
   (`RemoteUiRingTest` pierde las aserciones `poi::` y `rowsOfPois`, `test-jvm.ps1` en verde).
   **Prueba en el móvil (obligatoria):** con una ruta en la carta, la carta **no** tiene lista de radares,
   línea del censo, filas de radares, teja `Avisos` ni línea de 1 km / 500 m / 200 m; `Calcular`, `Seguir
@@ -440,7 +492,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir`
   está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
   carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
-  232 en total.
+  247 en total.
   **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir` arranca y la carta desaparece
   del mapa; `🛣` trae el bloque de filas de nuevo, y `Calcular` está visible en la cabecera de la carta con una
   sola parada, sin abrir `🛣`; `Seguir` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas,

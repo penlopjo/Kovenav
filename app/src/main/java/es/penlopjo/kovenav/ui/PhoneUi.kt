@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -155,11 +156,12 @@ fun PhoneUi(
      *  ruta y vive en el mismo bloque: pinta las líneas grises del mapa, así que no es una de las
      *  cuatro opciones excluyentes. */
     onShowAlt: (Boolean) -> Unit,
-    /** El interruptor **Guía OSM (router)** de Ajustes (P6): los pasos del router mandan la carta
-     *  Kove, la voz y la cámara heading-up, y `Calcular` pide el camino con las paradas actuales.
-     *  Con la guía off el router no se pide: una petición a un servidor externo en cada `Calcular`
-     *  no es lo que el rider pidió. */
-    onOsmGuide: (Boolean) -> Unit,
+    /** El interruptor **Rutas solo por caminos legales** de Ajustes: es la familia de rutas
+     *  ([RouteFamily]), no una guía aparte. Off = el SDK de Google (la red asfaltada), on = el router
+     *  OSM, el único motor que mete un `track` y un camino legal en la carretera. Con la fila on, las
+     *  4 opciones de `Tipo de ruta` están desactivadas: son mandos del SDK, y el servidor público
+     *  ignora las esclusas, así que `onRouteType` lo dice en el log y no escribe la preferencia. */
+    onLegalPaths: (Boolean) -> Unit,
     onTftPreview: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
@@ -1178,6 +1180,13 @@ fun PhoneUi(
                     // el rider lee, y una clave de frase se pierde cuando se escribe la frase.
                     val routeType by KoveState.routeType.collectAsState()
                     val showAltRoutes by KoveState.showAltRoutes.collectAsState()
+                    val legalPaths by KoveState.legalPathsOnly.collectAsState()
+                    // Las 4 opciones son mandos del SDK (`avoidHighways` / `avoidTolls`): con la familia
+                    // OFFROAD el servidor público las ignora, así que la fila se pinta en tinta suave y
+                    // `onRouteType` escribe la razón en el log. Una fila que se pinta activa y no pide
+                    // nada es una mentira, y la tinta suave es la regla del repo: la letra se apaga, la
+                    // clave sigue registrada.
+                    val typesEnabled = RouteFamily.typesEnabled(legalPaths)
                     val typeState = rememberLazyListState()
                     RemoteUiLazyColumn(
                         RemoteUiKeys.SECTION_ROUTE_TYPE,
@@ -1201,6 +1210,7 @@ fun PhoneUi(
                                     t.label,
                                     fontSize = KoveSp.BODY.sp,
                                     fontWeight = if (t == routeType) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (typesEnabled) Color.Unspecified else kovePalNow().soft,
                                     maxLines = 1,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -1232,37 +1242,61 @@ fun PhoneUi(
                         Text(if (showAltRoutes) "✓" else "", fontSize = KoveSp.BODY.sp)
                     }
                     Text(
-                        "tocar una opción la pone, y la ruta se calcula con ella",
+                        if (typesEnabled) "tocar una opción la pone, y la ruta se calcula con ella"
+                        else "opciones desactivadas: ${RouteFamily.reasonDisabled(legalPaths)}",
                         fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )
                 }
-                Section("Guía OSM (router)") {
-                    // La guía de una carretera que Google no ha calculado: el SDK responde
-                    // `NO_ROUTE_FOUND` en una ruta importada, así que la guía son los pasos del
-                    // router (`OsmSteps` / `OsmGuide` / `OsmVoice`, que son JVM puro), y la línea se
-                    // publica como la envolvente de la ruta, de modo que el pintor, la carta Kove y
-                    // el encuadre leen la misma carretera. La forma Ajustes no se espeja, así que la
-                    // clave es de teléfono (`ring-keys.ps1` la lista como hueco de teléfono).
-                    val osmGuiding by KoveState.osmGuiding.collectAsState()
+                Section("Rutas solo por caminos legales") {
+                    // La familia de rutas es la regla del rider: la carretera de carriles va a Google
+                    // Maps, la carretera con caminos va al router. El interruptor es una sola fila, y
+                    // la leyenda de la tabla de vías (`RouteFamily`) se escribe aquí, con la legalidad
+                    // de cada vía para una moto, porque el tipo de vía es la puerta y el rider lleva la
+                    // ley. La forma Ajustes no se espeja, así que la clave es de teléfono
+                    // (`ring-keys.ps1` la lista como hueco de teléfono): el rider de la bici guía con la
+                    // fila que el teléfono dejó, y la carta pintada lee la misma fila.
+                    val legalPaths by KoveState.legalPathsOnly.collectAsState()
                     val osmHost by KoveState.osmRouterHost.collectAsState()
-                    val osmKey = RemoteUiKeys.SETTINGS_OSM_GUIDE
+                    val legalKey = RemoteUiKeys.SETTINGS_LEGAL_PATHS
                     Row(
                         modifier = Modifier
-                            .remoteUiTarget(osmKey, "Guía OSM (router)", { onOsmGuide(!osmGuiding) })
+                            .remoteUiTarget(legalKey, "Rutas solo por caminos legales", { onLegalPaths(!legalPaths) })
                             .fillMaxWidth()
-                            .remoteUiRing(osmKey, KoveShape.ACTION.dp)
-                            .clickable { onOsmGuide(!osmGuiding) },
+                            .remoteUiRing(legalKey, KoveShape.ACTION.dp)
+                            .clickable { onLegalPaths(!legalPaths) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Guía de la ruta del router (OSRM / Valhalla)",
+                            "Rutas solo por caminos legales",
                             fontSize = KoveSp.BODY.sp,
                             maxLines = 1,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(if (osmGuiding) "✓" else "", fontSize = KoveSp.BODY.sp)
+                        Text(if (legalPaths) "✓" else "", fontSize = KoveSp.BODY.sp)
                     }
+                    Text(
+                        RouteFamily.labelOf(legalPaths),
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "set de siempre: autopista, autovía, nacional, comarcal, local, calle, " +
+                            "servidumbre, camino público, track legal, ciclocalle, calzada compartida",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "set de caminos (solo con la fila on): sendero, zona peatonal, senda, escaleras, " +
+                            "camino de caballería, camino privado",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "NO legales para moto: senda, escaleras, zona peatonal, camino de caballería, camino privado",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
                     Text(
                         "router: $osmHost",
                         fontSize = KoveSp.META.sp,

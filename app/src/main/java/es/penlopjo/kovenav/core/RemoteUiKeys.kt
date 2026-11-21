@@ -19,7 +19,7 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
  * So every key is written **here**, and the two screens call it:
  *
  * - `const val` for a control that always exists (`card-start`, `pill`, `🗺`);
- * - a `fun` for a control whose key carries an id (`res+::<placeId>`, `card/var::<flags>`),
+ * - a `fun` for a control whose key carries an id (`res+::<placeId>`, `card/alt::<n>`),
  *   so the prefix cannot drift either — the builder is the same code on both screens;
  * - a `prefix` for a section drawn twice on the **same** screen (the route card and the layers
  *   panel both draw `Calcular` and the route rows, and `●` must press the one the rider is
@@ -137,10 +137,14 @@ object RemoteUiKeys {
     /** `Calcular` in the card's routes section (the probe sweep of the route with the other types). */
     fun calc(prefix: String) = "$prefix/calc"
 
-    /** A row of the routes list, keyed on the [es.penlopjo.kovenav.core.RouteType] the route was
-     *  computed with (the 4 types are 4 keys, and the row that picks a route moves the Ajustes
-     *  block to that type). */
-    fun variant(prefix: String, typeKey: String) = "$prefix/var::$typeKey"
+    /** One **route row** of the card: the route the engine answered, `n` = the row number of
+     *  [RouteFamily.RouteRow]. The number is the key, so the phone draws row `n` and the painted
+     *  Kove card presses row `n`.
+     *  It is **not** `card/var::<type>`: the rows are the routes, not the 4 route types the rider
+     *  can choose, and the 4 types live in Ajustes ([settingsRouteType]). The old rows by type
+     *  painted one route per type, so the rider could not read several routes of the type he had
+     *  selected, which is what the rider asked (the 2026-11-21 session). */
+    fun altRow(prefix: String, n: Int) = "$prefix/alt::$n"
 
     // ------------------------------------------------------ el menú del móvil (owner `main`)
     // `main` es el menú, y el panel nunca lo dibuja, así que estas claves no tienen paridad
@@ -262,9 +266,10 @@ object RemoteUiKeys {
      *  lista de rutas, que son las dos listas de la forma que el anillo puede recorrer. El menú
      *  nunca se espeja, así que son puertas sólo del móvil. */
     const val SECTION_ROUTE_TYPE = "route-type"
-    /** El interruptor **Guía OSM (router)** de la forma Ajustes (P6): la TFT nunca dibuja el menú,
-     *  así que es una puerta sólo del móvil, como el bloque de tipo de ruta. */
-    const val SETTINGS_OSM_GUIDE = "ajustes/osm-guide"
+    /** El interruptor **Rutas solo por caminos legales** de la forma Ajustes: la TFT nunca dibuja el
+     *  menú, así que es una puerta sólo del móvil, como el bloque de tipo de ruta. El rider de la bici
+     *  guía con la fila que el teléfono dejó. */
+    const val SETTINGS_LEGAL_PATHS = "ajustes/legal-paths"
     /** El interruptor **Preview de la TFT** de la forma Ajustes: la caja pinta el frame del pintado (la
      *  fuente del encoder), y el menú nunca se espeja, así que es una puerta sólo del móvil. */
     const val SETTINGS_TFT_PREVIEW = "ajustes/tft-preview"
@@ -349,7 +354,9 @@ object RemoteUiKeys {
     /** Las filas del bloque **Tipo de ruta** de la forma Ajustes, en el orden de [es.penlopjo.kovenav.core.RouteType]. */
     fun rowsOfRouteTypes() = es.penlopjo.kovenav.core.RouteType.values().map { listOf(settingsRouteType(it)) }
 
-    /** A row of the alternatives list: the route the row selects. */
-    fun rowsOfVariants(prefix: String, variants: List<RouteVariant>) =
-        variants.map { listOf(variant(prefix, it.key)) }
+    /** The rows of the card as key + label + selected, from the ONE row model
+     *  ([RouteFamily.rowsOf]): the phone lazy column and the painted Kove card draw this same list,
+     *  so the rows cannot be two different lists on the two surfaces. */
+    fun rowsOfAlts(prefix: String, rows: List<es.penlopjo.kovenav.core.RouteFamily.RouteRow>) =
+        rows.map { listOf(altRow(prefix, it.index)) }
 }

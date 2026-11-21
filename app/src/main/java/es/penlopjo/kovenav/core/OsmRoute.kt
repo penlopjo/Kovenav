@@ -47,6 +47,33 @@ object OsmRoute {
         return out
     }
 
+    /** The **encoder** of the same format: `encode` writes the deltas that `polyline` reads, so
+     *  a route the app plans (an OSM road, a shared GPX) can be sent as a polyline string, and a
+     *  test can build a shape without hard-coding one (a fixture that is typed is a fixture that
+     *  goes stale). */
+    fun encode(pts: List<Pair<Double, Double>>, precision: Int = 6): String {
+        val f = Math.pow(10.0, precision.toDouble())
+        val sb = StringBuilder()
+        var prevLat = 0L
+        var prevLng = 0L
+        for ((lat, lng) in pts) {
+            val dLat = Math.round(lat * f) - prevLat
+            val dLng = Math.round(lng * f) - prevLng
+            prevLat = Math.round(lat * f)
+            prevLng = Math.round(lng * f)
+            listOf(dLat, dLng).forEach { d ->
+                val v = (if (d < 0) -(d + 1) * 2 + 1 else d * 2).toInt()    // zigzag: sign in the low bit
+                var n = v
+                // The continuation bit is bit 5 (0x20): a char with it set means "the delta
+                // continues in the next char". Writing the 5 bits alone makes the decoder stop at
+                // the first char and read every delta as 0, which paints a route at (0,0).
+                while (n >= 0x20) { sb.append((63 + 0x20 + (n and 0x1F)).toChar()); n = n shr 5 }
+                sb.append((63 + n).toChar())
+            }
+        }
+        return sb.toString()
+    }
+
     fun polyline(s: String, precision: Int = 5): List<LatLng> {
         val d = deltasOf(s)
         val f = Math.pow(10.0, precision.toDouble())

@@ -81,7 +81,13 @@ object KoveLog {
 
     fun add(message: String) {
         val line = "${timeFmt.format(Date())}  $message"
-        _lines.update { (it + line).take(MAX_LINES) }
+        // A ring that keeps the NEWEST lines: `take(MAX_LINES)` on `it + line` keeps the first
+        // 500 and drops everything after, so a long session leaves the last lines unread in the
+        // phone UI and in the tests that read `dump()`.
+        _lines.update { l ->
+            val merged = l + line
+            if (merged.size > MAX_LINES) merged.drop(merged.size - MAX_LINES) else merged
+        }
         try {
             Log.d(TAG, line)
         } catch (_: Exception) {}

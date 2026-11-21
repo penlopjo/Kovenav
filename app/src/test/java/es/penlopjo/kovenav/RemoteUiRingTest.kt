@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.core.RouteType
@@ -578,13 +579,13 @@ class RemoteUiRingTest {
 
     @Test
     fun theRoutesRowsAreASectionAndTheRowThatArrivesLandsUnderTheRing() {
-        // La carta de ruta (`🛣` abre el bloque) tiene 4 tipos de ruta y la ventana de la sección de la TFT pinta 2 filas:
-        // las filas de debajo la lista las compone y la ventana no las dibuja, así que su clave no
-        // puede entrar en el anillo (el mismo agujero P2 que cerró la tarjeta de capas, en la sección
-        // de las rutas). El `LazyRow` de chips de la vieja tarjeta ya no existe: `Moto` (modo
-        // `TWO_WHEELER`, que responde `NO_ROUTE_FOUND` fuera de EE. UU.), `Sin autovías`, `Sin
-        // peajes` y `Alternativas` son una elección de la forma Ajustes del móvil, y la TFT pinta la
-        // lista de tipos, que es la misma sección que el móvil registra.
+        // La carta de ruta (`Calcular` abre el bloque) pinta las **alternativas** de la familia, y la
+        // ventana de la sección de la TFT pinta 2 filas: las filas de debajo la lista las compone y la
+        // ventana no las dibuja, así que su clave no puede entrar en el anillo (el mismo agujero P2 que
+        // cerró la tarjeta de capas, en la sección de las rutas). Las filas salen de
+        // `RouteFamily.rowsOf`, el mismo modelo que leen el móvil y la carta pintada, y la clave es la
+        // posición de la fila (`card/alt::<n>`), porque dos alternativas del mismo tipo tienen el mismo
+        // nombre y una clave por tipo no las separa.
         val page = RemoteUiFocus.UiRect(0f, 0f, 180f, 80f)
         val variants = listOf(
             RouteVariant(RouteType.Fastest, 34200, 2460, "OK"),
@@ -592,31 +593,32 @@ class RemoteUiRingTest {
             RouteVariant(RouteType.NoMotorways, 39800, 2890, "OK"),
             RouteVariant(RouteType.SecondaryRoads, 41200, 3100, "OK"),
         )
+        val rows = RouteFamily.rowsOf(false, variants, null, -1)
         section(
-            "map", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD), "rutas por tipo",
+            "map", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD), "filas de ruta",
             0f, 0f, 180f, 80f,
             pages = 2,
-            rows = RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants),
+            rows = RemoteUiKeys.rowsOfAlts(RemoteUiKeys.PREFIX_CARD, rows),
         )
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key), 0f, 0f, 170f, 38f, page)
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoTollMotorways.key), 0f, 40f, 170f, 78f, page)
-        // `Sin Autopistas/Autovías` empieza más allá del borde de la ventana: la lista lo compone, la
-        // ventana no lo dibuja, y su clave no entra en el anillo.
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), 0f, 82f, 170f, 120f, page)
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key), focused())
+        chipIn("map", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 0), 0f, 0f, 170f, 38f, page)
+        chipIn("map", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 1), 0f, 40f, 170f, 78f, page)
+        // La tercera fila empieza más allá del borde de la ventana: la lista la compone, la ventana
+        // no la dibuja, y su clave no entra en el anillo.
+        chipIn("map", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 2), 0f, 82f, 170f, 120f, page)
+        assertEquals(RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 0), focused())
         RemoteUiFocus.moveDown()
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoTollMotorways.key), focused())
+        assertEquals(RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 1), focused())
         // ▼ en la última fila que cabe en la ventana: no hay fila compuesta abajo, así que la sección
         // se desplaza y el anillo cae sobre la fila que llega a su posición.
         RemoteUiFocus.moveDown()
         assertEquals(listOf("card/variants pág1"), scrolls)
-        assertEquals(RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), focused())
-        assertTrue(KoveLog.dump().contains("modo UI: rutas por tipo se desplaza abajo (pág 2/2)"))
+        assertEquals(RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 2), focused())
+        assertTrue(KoveLog.dump().contains("modo UI: filas de ruta se desplaza abajo (pág 2/2)"))
         // La ventana se ha desplazado: la fila que llega se compone dentro de la ventana, y `●` la
         // pulsa (la regla de `theRingCannotStayOnAKeyThatIsNoLongerDrawn`, en el bloque de rutas de la carta).
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key), 0f, 0f, 170f, 38f, page)
+        chipIn("map", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 2), 0f, 0f, 170f, 38f, page)
         RemoteUiFocus.activate()
-        assertEquals(listOf("map::card/var::no_motorways"), presses)
+        assertEquals(listOf("map::card/alt::2"), presses)
     }
 
     // -------------------------------------------------------------- the visible rect
@@ -780,7 +782,7 @@ class RemoteUiRingTest {
         // an empty rect, and every row of its lazy buffer is cut out of the ring.
         val card = RemoteUiFocus.UiRect(0f, 0f, 300f, 200f)
         assertNull(RemoteUiFocus.visibleRect(RemoteUiFocus.UiRect(0f, 300f, 300f, 420f), card))
-        chipIn("map", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, "mtt"), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
+        chipIn("map", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 1), 0f, 310f, 300f, 380f, RemoteUiFocus.UiRect(0f, 0f, 0f, 0f))
         assertNull(focused())
         RemoteUiFocus.activate()
         assertTrue(presses.isEmpty())
@@ -831,7 +833,7 @@ class RemoteUiRingTest {
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertEquals("ajustes/route-type::no_toll", RemoteUiKeys.settingsRouteType(RouteType.NoTollMotorways))
         assertEquals("ajustes/alt-routes", RemoteUiKeys.SETTINGS_ALT_ROUTES)
-        assertEquals("card/var::fastest", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.Fastest.key))
+        assertEquals("card/alt::0", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 0))
     }
 
     @Test
@@ -841,7 +843,7 @@ class RemoteUiRingTest {
         // and the ring all read the **same** keys. One `Calcular`, one section, one row per type.
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertEquals("card/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD))
-        assertEquals("card/var::no_motorways", RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, RouteType.NoMotorways.key))
+        assertEquals("card/alt::2", RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 2))
         val words = RemoteUiKeys::class.java.fields
             .filter { it.type == String::class.java && !it.isSynthetic }
             .map { it.get(RemoteUiKeys) as String }
@@ -943,10 +945,10 @@ class RemoteUiRingTest {
             RemoteUiKeys.rowsOfRouteTypes(),
         )
         assertEquals(
-            listOf(listOf("card/var::fastest")),
-            RemoteUiKeys.rowsOfVariants(
+            listOf(listOf("card/alt::0")),
+            RemoteUiKeys.rowsOfAlts(
                 RemoteUiKeys.PREFIX_CARD,
-                listOf(RouteVariant(RouteType.Fastest, 1000, 60, "OK")),
+                RouteFamily.rowsOf(false, listOf(RouteVariant(RouteType.Fastest, 1000, 60, "OK")), null, -1),
             ),
         )
     }

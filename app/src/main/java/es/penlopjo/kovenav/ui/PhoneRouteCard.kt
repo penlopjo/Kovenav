@@ -58,10 +58,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
-import es.penlopjo.kovenav.core.RouteVariants
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -73,8 +74,9 @@ import es.penlopjo.kovenav.ui.kovePalNow
 
 /** The route card: **the one and only route surface**, anchored bottom-left on the phone and
  *  painted in planning **and** guiding (see the layout note in [PhoneMapScreen]). It carries the
- *  waypoints in order (last = destination), `Calcular` in the card head, and — with `🛣` open — the rows
- *  of the 4 route types (see [VariantsSection]).
+ *  waypoints in order (last = destination), `Calcular` in the card head, and — with `🛣` open — the
+ *  rows of the routes the engine answered (see [VariantsSection]): the routes of the selected type
+ *  in ONROAD, the road of the router in OFFROAD, marked `●` on the row the rider touched.
  *
  *  **Radar is not in this card.** The `Avisos` switch, the `avisos 1 km / 500 m / 200 m` caption, the head
  *  `Radares del camino (N)`, the census line and the radar rows are gone (phone **and** painted Kove card):
@@ -111,9 +113,17 @@ internal fun RouteCard(
      *  block is on (see [VariantsSection]). */
     variants: List<RouteVariant>,
     variantsBusy: Boolean,
-    activeKey: String,
     onCalcVariants: () -> Unit,
-    onPickVariant: (RouteVariant) -> Unit,
+    /** The road family of the ride: `Rutas solo por caminos legales` decides which engine answered
+     *  the rows the card paints (see [RouteFamily]), and it is the line the head prints. */
+    legalPathsOnly: Boolean,
+    /** The road the router answered in the OFFROAD family (`null` while the wire is open). */
+    osmPlan: OsmPlan?,
+    /** The row the rider has touched (`card/alt::<n>`), `-1` none. */
+    selectedRow: Int,
+    /** Press of one route row: the phone and the painted Kove card run the same door
+     *  (`RouteOps.pickRow`), so a row is one action in the two screens. */
+    onPickRow: (Int) -> Unit,
 ) {
     val pal = kovePalNow(night)
     if (route.isEmpty()) return
@@ -270,11 +280,13 @@ internal fun RouteCard(
             // and the `✓` of the active type. The ring keys are the `card` keys the bike panel
             // paints, so the rider of the phone and the rider of the Kove press the same ids.
             if (routesOpen) {
+                // The rows are the routes the engine answered, in ONE row model ([RouteFamily.rowsOf]),
+                // so the phone and the painted Kove card paint the same list with the same keys.
                 VariantsSection(
-                    variants,
+                    RouteFamily.rowsOf(legalPathsOnly, variants, osmPlan, selectedRow),
                     variantsBusy,
-                    activeKey,
-                    onPickVariant,
+                    RouteFamily.labelOf(legalPathsOnly),
+                    onPickRow,
                 )
                 Spacer(Modifier.height(2.dp))
             }
@@ -291,107 +303,87 @@ internal fun RouteCard(
 }
 
 /**
- * The routes of a destination: the 4 route types of the Ajustes block, each computed on the
- * **same** stops, with the km and the minutes the SDK reported for it, and `✓` on the type the
- * Ajustes block is on.
+ * The routes of the ride: the rows the engine answered, with the km and the minutes, `●` on the row
+ * the rider has touched, and the family line printed above them (`Rutas solo por caminos legales`
+ * decides the engine, see [RouteFamily]).
  *
- * `Calcular` asks the SDK for 4 route computations on the same waypoints, chained (the SDK
- * answers one `setDestinations` at a time). It lives in the route-card head, not in this section,
- * so the rider can calculate with a stop in the card before opening the list of rows. The
- * Navigation SDK publishes no list of the routes it found, so a route type is a route computed
- * with the two avoids of that type (see [RouteType]). The `Alternativas` switch of the SDK (the
- * gray lines on the map) is **not** in this section: it lives in the Ajustes block, next to the
- * route types.
+ * **ONROAD**: the SDK answers the route with the selected type, and `Calcular` sweeps it, so the rows
+ * are the routes of that type. **OFFROAD**: the public router answers **one** road (measured:
+ * `max_alternates=3` gives 1 route), so there is one row today, in the phone **and** in the Kove,
+ * and the row model is ready for more.
  *
- * Pressing a row moves the Ajustes block to that type and draws that route on the map; it does not
- * start guidance (`Seguir` is the door that starts it). The section lives **only** in the
- * route card, behind `🛣`, in planning **and** guiding: the routes panel that repeated it with a
- * second prefix is gone (one card = one `Calcular` key, one set of row keys, one painted card on
- * the Kove screen).
+ * `Calcular` lives in the card head, not in this section, so the rider can calculate with one stop
+ * before opening the list. Pressing a row selects the route (`RouteOps.pickRow`): it does **not**
+ * start guidance (`Seguir` is the door that starts it). The section lives **only** in the route card,
+ * behind `🛣`, in planning **and** guiding: the routes panel that repeated it with a second prefix is
+ * gone (one card = one `Calcular` key, one set of row keys, one painted card on the Kove screen).
  */
 @Composable
 internal fun VariantsSection(
-    variants: List<RouteVariant>,
+    rows: List<RouteFamily.RouteRow>,
     busy: Boolean,
-    activeKey: String,
-    onPick: (RouteVariant) -> Unit,
+    familyLine: String,
+    onPick: (Int) -> Unit,
 ) {
     val pal = kovePalNow()
     Text(
-        "Rutas por tipo (${variants.size})",
+        familyLine,
         style = KoveType.caption,
         color = pal.soft,
         modifier = Modifier.fillMaxWidth(),
     )
     if (busy) {
         Text(
-            "pidiendo rutas al SDK…",
+            "pidiendo rutas…",
             style = KoveType.caption,
             color = pal.soft,
         )
     }
-    if (variants.isNotEmpty()) {
+    if (rows.isNotEmpty()) {
         val varState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
-            "rutas alternativas",
+            "filas de ruta",
             varState,
-            rowsOf = { RemoteUiKeys.rowsOfVariants(RemoteUiKeys.PREFIX_CARD, variants) },
+            rowsOf = { RemoteUiKeys.rowsOfAlts(RemoteUiKeys.PREFIX_CARD, rows) },
             modifier = Modifier.heightIn(max = KoveScroll.MIN.dp),
             verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
         ) {
-            items(variants) { v ->
-                val active = v.key == activeKey
-                val varId = RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key)
+            itemsIndexed(rows) { i, r ->
+                val altId = RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, r.index)
                 Row(
                     modifier = Modifier
-                        .remoteUiTarget(
-                            varId,
-                            if (v.ok) "${RouteVariants.kmOf(v.meters)} ${RouteVariants.label(v.type)}"
-                            else v.status,
-                            { onPick(v) },
-                        )
+                        .remoteUiTarget(altId, "${r.km} km · ${r.min} min · ${r.label}", { onPick(i) })
                         .fillMaxWidth()
-                        .remoteUiRing(varId, KoveShape.ACTION.dp)
-                        .clickable { onPick(v) },
+                        .remoteUiRing(altId, KoveShape.ACTION.dp)
+                        .clickable { onPick(i) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        // The two numbers the SDK reports for this route. A route the SDK refused
-                        // is named by its status, so `NO_ROUTE_FOUND` reads as the answer it is,
-                        // not as a route of 0 km.
+                        // The two numbers the engine reports for this route, in one line: the road
+                        // is read on the map, so the row is the name of the route, not a paragraph.
                         Text(
-                            if (v.ok) "${RouteVariants.kmOf(v.meters)} · ${RouteVariants.minOf(v.seconds)}"
-                            else v.status,
+                            "${r.km} km · ${r.min} min",
                             style = KoveType.bodyBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            RouteVariants.label(v.type),
+                            r.label,
                             style = KoveType.meta,
                             color = pal.soft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    // `✓` is the type the Ajustes block is on; pressing a row moves that block to
-                    // the type of the row, so the check answers "which of these am I riding".
-                    Text(
-                        if (active) "✓" else if (v.ok) "usar" else "—",
-                        style = KoveType.caption,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) pal.ok else pal.accent,
-                    )
+                    // `●` is the row the rider has touched; `✓` of the Ajustes type is not painted
+                    // here, because the rows are routes, not the 4 types, and the types are read in
+                    // Ajustes.
+                    if (r.active) {
+                        Text("●", style = KoveType.bodyBold, color = pal.accent)
+                    }
                 }
             }
         }
-        // No help line and no page sentence under the rows. The rider reads the routes **on the
-        // map** (the sweep paints them in full), and the page of the section is not a sentence: ▲▼
-        // at the edge of the list bring the rows in, the rows that arrive are the page the rider
-        // sees, and the log line (`KoveScrollLog`) is the diagnosis, not a caption.
-    } else if (!busy) {
-        // The sweep takes the **route card as it is now**, so `Calcular` works before guidance: the
-        // routes of the stops on screen are compared, and painted, without a trip started.
     }
 }

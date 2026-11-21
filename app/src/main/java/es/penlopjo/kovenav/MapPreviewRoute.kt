@@ -34,6 +34,7 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -224,7 +225,7 @@ import kotlinx.coroutines.launch
     internal fun MapPreviewActivity.startGuidance(closeCard: Boolean = true) {
         val route = KoveRuntime.route.value
         if (route.isEmpty()) return
-        if (KoveState.osmGuiding.value) {
+        if (RouteFamily.engineOf(KoveState.legalPathsOnly.value) == RouteFamily.Engine.OSM) {
             val plan = KoveState.osmPlan.value
             if (plan == null) {
                 KoveLog.add("guia-osm", "el router no ha contestado: se pide el camino, y `Seguir` se toca otra vez")

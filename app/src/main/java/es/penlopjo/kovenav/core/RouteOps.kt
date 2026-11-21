@@ -74,18 +74,56 @@ object RouteOps {
             KoveLog.add("ruta", "la carta está vacía: no hay destino para calcular rutas")
             return false
         }
-        KoveRuntime.nav?.sweepVariants(destinationsOf(route))
-        // La tanda abre el bloque: la carta pinta las filas que van llegando (km, minutos, `✓`), y
-        // el panel `🗺` / la UI de paradas ceden el hueco, que es la misma exclusividad de `🛣`.
-        KoveState.openRoutesBlock(tag)
-        // La guía del router (P6): `Calcular` pide también el camino al router con las mismas
-        // paradas, y la respuesta publica la línea (`OsmSteps.publish`), que es la carretera que
-        // el pintor, la tarjeta y la cámara leen. Con la guía off el router no se pide: una
-        // petición a un servidor externo en cada `Calcular` no es lo que el rider pidió.
-        if (KoveState.osmGuiding.value) {
+        val engine = RouteFamily.engineOf(KoveState.legalPathsOnly.value)
+        if (engine == RouteFamily.Engine.SDK) {
+            KoveRuntime.nav?.sweepVariants(destinationsOf(route))
+        } else {
+            // OFFROAD: el SDK no se pide, el router es la puerta. El SDK no tiene mando de tipo de
+            // vía, y el servidor público ignora las esclusas, así que una tanda del SDK en OFFROAD
+            // pintaría una carretera asfaltada que el rider no pidió.
             OsmRouter.request(osmPoints(route), KoveState.osmRouterHost.value)
         }
-        KoveLog.add("ruta", "Calcular desde $tag: ${route.size} stop(s)")
+        // La tanda abre el bloque: la carta pinta las filas que van llegando (km, minutos, `●`), y
+        // el panel `🗺` / la UI de paradas ceden el hueco, que es la misma exclusividad de `🛣`.
+        KoveState.openRoutesBlock(tag)
+        KoveLog.add("ruta", "Calcular desde $tag: ${route.size} stop(s) · ${RouteFamily.labelOf(KoveState.legalPathsOnly.value)}")
+        return true
+    }
+
+    /**
+     * Press of one route row (`card/alt::<n>`), in the phone and on the painted Kove card.
+     *
+     * **ONROAD**: the row is a route the SDK answered, so the row moves the Ajustes block to the
+     * type of that route and draws it (`previewVariant` writes the persisted type). It does **not**
+     * start guidance: `Seguir` is the only door that starts it.
+     *
+     * **OFFROAD**: the road is the one the router answered (the public server answers one route, so
+     * the row is row 0), and the press marks it: the road is already on the map and on the paint.
+     *
+     * A row pressed that does not exist is logged, not guessed: the card paints rows from
+     * [RouteFamily.rowsOf], so a row number the app does not have is a card that has changed under
+     * the press.
+     */
+    fun pickRow(n: Int, tag: String = "la carta"): Boolean {
+        val engine = RouteFamily.engineOf(KoveState.legalPathsOnly.value)
+        val rows = RouteFamily.rowsOf(
+            KoveState.legalPathsOnly.value,
+            KoveState.routeVariants.value,
+            KoveState.osmPlan.value,
+            KoveState.selectedRow.value,
+        )
+        if (n < 0 || n >= rows.size) {
+            KoveLog.add("ruta", "$tag toca la fila $n y la carta tiene ${rows.size} fila(s): no hay nada que elegir")
+            return false
+        }
+        KoveState.setSelectedRow(n, tag)
+        if (engine == RouteFamily.Engine.SDK) {
+            val v = KoveState.routeVariants.value.getOrNull(n) ?: return false
+            KoveRuntime.nav?.previewVariant(v)
+            KoveLog.add("ruta", "$tag pone la ruta $n (${v.type.label}) desde la carta")
+        } else {
+            KoveLog.add("ruta", "$tag marca el camino del router (fila $n): Seguir es la puerta que arranca")
+        }
         return true
     }
 

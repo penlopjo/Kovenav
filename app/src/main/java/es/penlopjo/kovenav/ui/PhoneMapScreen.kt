@@ -71,7 +71,7 @@ import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
@@ -183,9 +183,10 @@ fun PhoneMapScreen(
     /** `Calcular` in the card's routes block (the only door, behind `🛣`): the SDK is asked for the
      *  routes of the same destination with the other route types (see NavCoordinator.sweepVariants). */
     onCalcVariants: () -> Unit,
-    /** A row of the list is pressed: that route becomes the guided route, and the Ajustes block
-     *  moves to its type. */
-    onPickVariant: (RouteVariant) -> Unit,
+    /** Press of one route row (`card/alt::<n>`): la fila seleccionada del motor. En ONROAD la fila
+     *  pone la ruta de ese tipo y dibuja; en OFFROAD la fila es el camino del router y la presión lo
+     *  marca. Ninguna fila arranca la guía: `Seguir` es la puerta. */
+    onPickRow: (Int) -> Unit,
     /** `＋` on a result row: the stop goes **into** the route at the km it projects to
      *  (the same rule as `＋` on a corridor POI), and the guided route is recomputed. */
     onAddStop: (Prediction) -> Unit,
@@ -203,10 +204,15 @@ fun PhoneMapScreen(
     // `✓` of the list is the route type the Ajustes block is on, so the key is the key of that
     // type (see [RouteType]): the routing knobs are no longer chips, so the key is not built from
     // chips.
-    val routeType by KoveState.routeType.collectAsState()
     val routeVariants by KoveState.routeVariants.collectAsState()
     val variantsBusy by KoveState.variantsBusy.collectAsState()
-    val activeKey = routeType.key
+    // La familia de rutas (`Rutas solo por caminos legales`) decide qué motor ha contestado, el
+    // camino del router y la fila que el rider ha tocado: la carta pinta las filas de ese motor, y
+    // el modelo de filas es uno (`RouteFamily.rowsOf`), así que la carta pintada de la Kove pinta las
+    // mismas filas con las mismas claves.
+    val legalPathsOnly by KoveState.legalPathsOnly.collectAsState()
+    val osmPlan by KoveState.osmPlan.collectAsState()
+    val selectedRow by KoveState.selectedRow.collectAsState()
     // The camera mirror switch (see [CameraMirror]): the two mirror chips of the panel are the
     // switches, and which screen owns the camera is diagnosis, so it lives in the log, not in a
     // line of the panel.
@@ -729,9 +735,11 @@ fun PhoneMapScreen(
                         onOverview,
                         routeVariants,
                         variantsBusy,
-                        activeKey,
                         onCalcVariants,
-                        onPickVariant,
+                        legalPathsOnly,
+                        osmPlan,
+                        selectedRow,
+                        onPickRow,
                     )
                 }
             }

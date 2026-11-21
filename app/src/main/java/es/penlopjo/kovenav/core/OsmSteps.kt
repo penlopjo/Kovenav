@@ -35,6 +35,10 @@ data class OsmStep(
     val kmEnd: Double,
     /** The step's own geometry, `(lat, lng)`, the road the rider drives on this step. */
     val pts: List<Pair<Double, Double>>,
+    /** Valhalla writes the instruction in the rider's language (`language` at top level of the
+     *  request), so the step carries it. OSRM's `instruction` is English, so the OSRM decoder
+     *  leaves this empty and [OsmSteps.instr] builds the Spanish from type + modifier + name. */
+    val text: String = "",
 )
 
 /** The whole route the router answered: the steps in order, the full polyline, the totals. */
@@ -48,6 +52,12 @@ data class OsmPlan(
     val totalSeconds: Int,
     /** Cumulative km of [pts] (`RoadPois.cumulative`), computed once at decode. */
     val cum: List<Double>,
+    /** Kilometres of the route on an **unpaved** road (`rough` in a Valhalla maneuver). It is the
+     *  road fact the public server publishes: `road_class` is not in its maneuvers, and
+     *  `leg.summary` gives `has_highway` / `has_toll` / `has_ferry`, so `rough` is what a legal
+     *  path sweep can be measured against (`tmp/probes/2026-11-21-osm-offroad`: Potes→Espama
+     *  bicycle 14.4 km of rough of 23.5 total, pedestrian 27.8 of 29.7, auto 12.9 of 85.8). */
+    val roughKm: Float = 0f,
 )
 
 /**
@@ -203,8 +213,11 @@ object OsmSteps {
     }
 
     /** The Spanish instruction of a step: the card line and the voice text, one builder for
-     *  both, so the rider never hears a text the card does not show. */
-    fun instr(s: OsmStep): String = when (s.type) {
+     *  both, so the rider never hears a text the card does not show. Valhalla answers a
+     *  localized instruction (`language = es` in the request), so the Spanish the server wrote
+     *  is read as-is: [OsmValhalla] fills `text`, and the table below is the OSRM path, the
+     *  router that answers no text. */
+    fun instr(s: OsmStep): String = s.text.ifEmpty { when (s.type) {
         "depart" -> if (s.name.isEmpty()) "Empieza la ruta" else "Sigue por ${s.name}"
         "arrive" -> "Llega a tu destino"
         "turn" -> cap(turnVerb(s.modifier)) + onto(s)
@@ -226,7 +239,7 @@ object OsmSteps {
         "new name" -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
         "notification" -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
         else -> if (s.name.isEmpty()) "Continúa" else "Continúa por ${s.name}"
-    }
+    } }
 
     /** The Kove HUD icon id of a step (the `icon` of the NAVI JSON, port 17818). */
     fun icon(s: OsmStep): Int = when (s.type) {

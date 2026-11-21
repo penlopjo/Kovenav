@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 32 clases y 232 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 34 clases y 247 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 32 clases
+powershell -File tools/test-jvm.ps1                                    # las 34 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 

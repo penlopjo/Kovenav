@@ -372,15 +372,20 @@ class MapPreviewActivity : ComponentActivity() {
                     // a Flow, and the map ends on the chosen type. `RouteOps.calcVariants` is active
                     // whenever the card has a stop, phone and Kove.
                     onCalcVariants = { RouteOps.calcVariants("la carta") },
-                    // A row pressed: the Ajustes block moves to the type that route was computed
-                    // with (persisted, as the block is) and its route is drawn on the map. The row
-                    // does **not** start guidance: `Seguir` (`onStartNav`) is the door that
-                    // starts it, and it runs the route the row left selected.
-                    onPickVariant = { v ->
-                        prefs().edit()
-                            .putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
-                            .apply()
-                        KoveRuntime.nav?.previewVariant(v)
+                    // A row pressed (`card/alt::<n>`): la fila es una ruta del motor elegido, así que
+                    // el bloque de Ajustes pasa al tipo con el que se calculó (persistido, como el
+                    // bloque) y su ruta se dibuja en el mapa. La fila **no** arranca la guía:
+                    // `Seguir` (`onStartNav`) es la puerta, y corrida la guía arranca la ruta que la
+                    // fila dejó seleccionada. OFFROAD: la fila es el camino del router, y la presión
+                    // lo marca (`RouteOps.pickRow`), porque el camino ya está en el mapa y en el pintado.
+                    onPickRow = { n ->
+                        RouteOps.pickRow(n, "la carta")
+                        val v = KoveState.routeVariants.value.getOrNull(n)
+                        if (v != null) {
+                            prefs().edit()
+                                .putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
+                                .apply()
+                        }
                     },
                 )
                 }

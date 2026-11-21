@@ -9,6 +9,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.nav.OsmNav
@@ -93,7 +94,6 @@ class KoveNavApplication : Application() {
         val osmPrefs = PreferenceManager.getDefaultSharedPreferences(this)
         KoveState.osmRouterHost.value = osmPrefs.getString(MainActivity.KEY_OSM_HOST, OsmRouter.DEFAULT_HOST)
             ?: OsmRouter.DEFAULT_HOST
-        KoveState.osmGuiding.value = osmPrefs.getBoolean(MainActivity.KEY_OSM_GUIDE, false)
-        KoveLog.add("guia-osm", "router ${KoveState.osmRouterHost.value} · guía ${if (KoveState.osmGuiding.value) "on" else "off"}")
+        KoveLog.add("ruta", "router ${KoveState.osmRouterHost.value} · familia ${RouteFamily.labelOf(KoveState.legalPathsOnly.value)}")
     }
 }

@@ -8,7 +8,6 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteOps
-import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.ui.Prediction
 
 /**
@@ -123,10 +122,11 @@ class TftUiOps(private val ctx: Context) {
         RouteOps.calcVariants("la TFT")
     }
 
-    /** A variant row pressed: the route **type** moves to that variant and its route is drawn in
-     *  full on the map ([NavCoordinator.previewVariant] writes the persisted type itself). The row
-     *  never starts guidance: `Seguir` is the door that starts it. */
-    fun pickVariant(v: RouteVariant) = KoveRuntime.nav?.previewVariant(v)
+    /** Press of one route row (`card/alt::<n>`): la **misma** puerta que el toque del teléfono
+     *  (`RouteOps.pickRow`), así que el anillo de la Kove y el dedo del móvil hacen una sola regla.
+     *  ONROAD pone la ruta de ese tipo y la dibuja; OFFROAD marca el camino del router. La fila
+     *  **nunca** arranca la guía: `Seguir` es la puerta que arranca. */
+    fun pickRow(n: Int) = RouteOps.pickRow(n, "la TFT")
 
     /** Ticking a POI category: one billable `SearchNearby` per circle of the corridor. */
     fun poiCat(key: String) {

@@ -413,19 +413,49 @@ object KoveState {
     /** Lo que el GPS de 1 Hz proyecta sobre esa ruta. Es la tarjeta Kove y la voz. */
     val osmGuidance = MutableStateFlow<OsmGuidance?>(null)
 
-    /** The rider has chosen the router guidance for this ride. It is the Ajustes switch, and
-     * stopping a ride does **not** flip it: the choice survives the stop. */
-    val osmGuiding = MutableStateFlow(false)
+    /**
+     * `Rutas solo por caminos legales`, el interruptor del rider en Ajustes, **apagado** por defecto.
+     * Es la regla entera de la familia de rutas ([RouteFamily]): off = `ONROAD` = el SDK de Google
+     * Maps (la red asfaltada y señalizada), on = `OFFROAD` = el router OSM, el único motor que mete
+     * un `track` y un camino legal en la carretera. Un interruptor, una familia: la regla del rider
+     * es el tipo de vía, no un sabor del mismo motor, y no es un mando de vehículo.
+     *
+     * **Las 4 opciones de `Tipo de ruta` se pintan apagadas cuando está on**, con la razón escrita:
+     * `avoidHighways`/`avoidTolls` son mandos del SDK, y el servidor público de Valhalla medido
+     * ignora las esclusas (`excludes`, `melexclude`, `exclude_unclassified` dejan Valladolid→Zamora
+     * en los mismos 104.2 km / 4157 s, `tmp/probes/2026-11-21-osm-offroad`). Una fila que se pinta
+     * activa y no pide nada es una mentira, así que se pinta apagada.
+     */
+    val legalPathsOnly = MutableStateFlow(false)
+
+    /** Pone el interruptor desde la fila de Ajustes, con la línea de la familia en el log. */
+    fun setLegalPathsOnly(on: Boolean, from: String = "Ajustes") {
+        if (legalPathsOnly.value == on) return
+        legalPathsOnly.value = on
+        KoveLog.add("ruta", "$from pone Rutas solo por caminos legales = $on · ${RouteFamily.labelOf(on)}")
+    }
+
+    /** La fila de rutas de la carta que el rider ha tocado (`card/alt::<n>`), `-1` ninguna. El
+     *  móvil y la carta pintada marcan la misma fila, porque el modelo de filas es uno. */
+    val selectedRow = MutableStateFlow(-1)
+
+    fun setSelectedRow(n: Int, from: String) {
+        if (selectedRow.value == n) return
+        selectedRow.value = n
+        KoveLog.add("ruta", "$from toca la fila de ruta $n")
+    }
 
     /** The router guide is riding now. `OsmNav.start` raises it, `stop` lowers it; `tick` runs
-     * only riding, `Calcular` requests the road when the choice (`osmGuiding`) is on. */
+     * only riding, `Calcular` requests the road when the choice (`legalPathsOnly`) is on. */
     val osmRiding = MutableStateFlow(false)
 
     /**
-     * The router server. The default is the public OSRM bike profile; a self-hosted router
-     * (OSRM or Valhalla) is the same door, and the reply is read by the same decoder.
+     * The router server. The default is the **public Valhalla** instance: the public OSRM answers
+     * `400 InvalidQuery` to every exclude knob, and the public Valhalla ignores them too, so the
+     * lever the app has is `costing` (`motorcycle` in the OFFROAD family). A self-hosted Valhalla is
+     * the same door and the only server that obeys the excludes and answers several alternatives.
      */
-    val osmRouterHost = MutableStateFlow("https://routing.openstreetmap.de/routed-bike")
+    val osmRouterHost = MutableStateFlow("https://valhalla1.openstreetmap.de")
 
     /**
      * The geometry of the route the SDK has **just computed**, as points: `Navigator.routeSegments`

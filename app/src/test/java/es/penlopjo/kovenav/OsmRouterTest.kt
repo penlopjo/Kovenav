@@ -1,61 +1,49 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.OsmValhalla
 import es.penlopjo.kovenav.nav.OsmRouter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The router ask is asserted on the **URL text**, not on a socket: the order of the
- * coordinates is the classic OSRM bug (sending `lat,lon` answers a road that starts in the
- * water), and the two knobs of the reply (`steps` and `overview=full` + `polyline`) are what
- * make the answer decodable by `OsmSteps`. A URL the decoder cannot read is a route that
- * never appears on the map, and the log says nothing.
+ * The OFFROAD ask is asserted on the **request text**, not on a socket: the public Valhalla
+ * instance is the server the app asks (`OsmRouter.DEFAULT_HOST`), the body is the JSON that
+ * server measures (`tmp/probes/2026-11-21-osm-offroad`), and `costing` is the only knob the
+ * public instance answers. A body that sends `lat,lon` in an array is the OSRM classic and
+ * answers a road that starts in the water; a body that sends the excludes the server ignores
+ * is a knob that lies to the rider.
  */
 class OsmRouterTest {
 
     @Test
-    fun `coordinates are lon,lat (the OSRM order)`() {
-        val url = OsmRouter.urlOf(listOf(40.0 to -3.0, 40.009 to -2.995))
-        assertTrue("lon first: $url", url.contains("-3.0,40.0;"))
-        assertTrue("the second stop is lon,lat too", url.contains("-2.995,40.009"))
+    fun `the default server is the public Valhalla instance`() {
+        assertTrue("valhalla: ${'$'}{OsmRouter.DEFAULT_HOST}", OsmRouter.DEFAULT_HOST.startsWith("https://valhalla1.openstreetmap.de"))
     }
 
     @Test
-    fun `the knobs of a decodable reply are asked`() {
-        val url = OsmRouter.urlOf(listOf(40.0 to -3.0, 40.009 to -2.995))
-        assertTrue("steps asked: $url", url.contains("steps=true"))
-        assertTrue("the whole road, not only the road of each step", url.contains("overview=full"))
-        assertTrue("5-digit polyline", url.contains("geometries=polyline"))
+    fun `the locations are named lat and lon, in route order`() {
+        val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.009 to -2.995, 40.012 to -2.995))
+        val asked = body.substringAfter("""\"locations\":["""").substringBefore("]")
+        val parts = asked.split("},")
+        assertEquals(3, parts.size)
+        assertTrue("first stop: ${'$'}{parts[0]}", parts[0].contains("\"lat\":40.0") && parts[0].contains("\"lon\":-3.0"))
+        assertTrue("last stop", parts[2].contains("\"lat\":40.012") && parts[2].contains("\"lon\":-2.995"))
     }
 
     @Test
-    fun `the path is the driving endpoint of the chosen server`() {
-        val url = OsmRouter.urlOf(listOf(40.0 to -3.0), "https://router.mio/es")
-        assertTrue(url.startsWith("https://router.mio/es/route/v1/driving/"))
+    fun `the profile is motorcycle, the language Spanish, the units km`() {
+        val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995))
+        assertTrue("motorcycle: ${'$'}{body}", body.contains("\"costing\":\"motorcycle\""))
+        assertTrue("Spanish", body.contains("\"language\":\"es\""))
+        assertTrue("km", body.contains("\"units\":\"km\""))
     }
 
     @Test
-    fun `the default server is the public bike profile`() {
-        val url = OsmRouter.urlOf(listOf(40.0 to -3.0, 40.009 to -2.995))
-        assertTrue("OSRM bike: $url", url.startsWith("https://routing.openstreetmap.de/routed-bike"))
-    }
-
-    @Test
-    fun `the fixture road is the road the decoder reads`() {
-        // The same 4 points of the fixture ride: the URL asked, and the reply of that ask is
-        // the fixture text `OsmStepsTest` decodes. The assertion is that the ask is a legal
-        // OSRM URL of the points the decoder is tested on.
-        val pts = listOf(
-            40.0000 to -3.0000,
-            40.0090 to -3.0000,
-            40.0090 to -2.9950,
-            40.0120 to -2.9950,
-        )
-        val url = OsmRouter.urlOf(pts)
-        val asked = url.substringAfter("driving/").substringBefore("?").split(";")
-        assertEquals(4, asked.size)
-        assertEquals("-3.0,40.0", asked[0])
-        assertEquals("-2.995,40.012", asked[3])
+    fun `the alternatives are asked, one row is allowed to become N`() {
+        // The public instance answers one route today (measured), and the structure of the card
+        // row (`card/alt::<n>`) is the door the N of the SDK sweep will ride through.
+        val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995))
+        assertTrue("3 asked: ${'$'}{body}", body.contains("\"max_alternates\":3"))
     }
 }

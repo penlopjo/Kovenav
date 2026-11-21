@@ -85,7 +85,8 @@ object OsmNav {
     }
 
     fun stop() {
-        // The choice (`osmGuiding`) is the rider's Ajustes switch; stopping the ride lowers the
+        // The choice is the rider's Ajustes switch `Rutas solo por caminos legales` (the family,
+        // `legalPathsOnly`); stopping the ride lowers the
         // riding flag only. A stop that flipped the switch made the next `Calcular` skip the
         // router request (the phone measured it on 2026-11-20: after `■`, `Calcular` answered
         // with the SDK probes and asked no road).

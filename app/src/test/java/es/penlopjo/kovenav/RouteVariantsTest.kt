@@ -140,10 +140,13 @@ class RouteVariantsTest {
         val v = RouteVariant(RouteType.NoMotorways, 1000, 60, "OK")
         assertEquals(RouteType.NoMotorways.key, v.key)
         // One prefix: the card is the only surface that draws the rows, planning and guiding, phone
-        // and Kove, so the key the phone row writes is the key the Kove row rings.
+        // and Kove, so the key the phone row writes is the key the Kove row rings. The key carries
+        // the **position of the row**, not the type: two alternatives of the same type share the
+        // label, so `card/alt::2` is the third row the rider touches on the phone and on the
+        // painted card, and a key by type cannot separate two alternatives.
         assertEquals(
-            "card/var::no_motorways",
-            RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
+            "card/alt::2",
+            RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, 2),
         )
         // The same key the phone row writes is the key the active route is matched with: pressing
         // a row sets the type, and the `✓` is the type the state carries.

@@ -113,7 +113,7 @@ class CalcVariantsActiveTest {
     @Test
     fun `the router ask uses the pin coordinate and skips a place still without coordinates`() {
         KoveRuntime.nav = null
-        KoveState.osmGuiding.value = false
+        KoveState.legalPathsOnly.value = false
         val route = listOf(
             Prediction("coord:40.0,-3.0", "Pin", "pin"),
             Prediction("p2", "Gas", "sin coords"),

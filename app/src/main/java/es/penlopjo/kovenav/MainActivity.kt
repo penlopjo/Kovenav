@@ -22,11 +22,13 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
+import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
@@ -159,17 +161,16 @@ class MainActivity : ComponentActivity() {
         // the map (the route is read cleaner without them) gets the map clean after a
         // restart, not a map that came back with four gray lines.
         KoveState.showAltRoutes.value = prefs.getBoolean(KEY_SHOW_ALT, true)
-        // La guía del router sobrevive al kill del proceso: el rider que eligió guiar la carretera
-        // del router (P6) la vuelve a tener tras el arranque, y el servidor se lee de prefs, así que
-        // un router propio es la misma puerta que el público.
-        KoveState.osmGuiding.value = prefs.getBoolean(KEY_OSM_GUIDE, false)
+        // La familia de rutas sobrevive al kill del proceso: el rider que abrió `Rutas solo por caminos
+        // legales` (la familia OFFROAD) la vuelve a tener tras el arranque, y el servidor se lee de prefs,
+        // así que un router propio es la misma puerta que el público.
+        KoveState.legalPathsOnly.value = prefs.getBoolean(KEY_LEGAL_PATHS, false)
         // El preview de la TFT en el teléfono es un ajuste de banco: el rider que lo abrió para ver el
         // frame del pintado lo vuelve a tener tras el arranque, y la bandera manda la publicación en el
         // latido de pintado (`TftPreview.publish`), así que cerrada el bolsillo no paga copia.
         KoveState.tftPreviewOn.value = prefs.getBoolean(KEY_TFT_PREVIEW, false)
         KoveState.osmRouterHost.value =
-            prefs.getString(KEY_OSM_HOST, "https://routing.openstreetmap.de/routed-bike")
-                ?: "https://routing.openstreetmap.de/routed-bike"
+            prefs.getString(KEY_OSM_HOST, OsmRouter.DEFAULT_HOST) ?: OsmRouter.DEFAULT_HOST
         // La transparencia de las cartas sobrevive al kill del proceso MIUI: el rider que puso el
         // panel al 40 % para ver la carretera bajo las cartas (la carta de ruta en la TFT a mediodía)
         // recibe el mismo panel tras el arranque, no una carta opaca que volvió sola.
@@ -234,21 +235,26 @@ class MainActivity : ComponentActivity() {
                 // recompute la ruta guiada (ver MapPreviewActivity). El bloque es de una sola
                 // opción, así que se guarda la clave del tipo, no dos boleanos.
                 onRouteType = { t ->
-                    KoveState.setRouteType(t)
-                    prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()
+                    if (RouteFamily.typesEnabled(KoveState.legalPathsOnly.value)) {
+                        KoveState.setRouteType(t)
+                        prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()
+                    } else {
+                        // OFFROAD: las dos esclusas son mandos del SDK, y el servidor público medido las
+                        // ignora, así que la fila no escribe la preferencia: la razón se escribe en el log.
+                        KoveLog.add("ruta", "tipo ${t.label} desactivado: ${RouteFamily.reasonDisabled(true)}")
+                    }
                 },
                 onShowAlt = { on ->
                     KoveState.showAltRoutes.value = on
                     prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()
                     KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
                 },
-                // El interruptor **Guía OSM (router)**: la elección se persiste, y `Calcular` pide el
-                // camino al router con las paradas actuales cuando está encendido (ver
-                // `MapPreviewActivity` / `OsmRouter`).
-                onOsmGuide = { on ->
-                    KoveState.osmGuiding.value = on
-                    prefs.edit().putBoolean(KEY_OSM_GUIDE, on).apply()
-                    KoveLog.add("guia-osm", "guía del router ${if (on) "on" else "off"}")
+                // El interruptor **Rutas solo por caminos legales**: la elección se persiste, y es la
+                // familia entera (`RouteFamily.engineOf`): off = el SDK de Google, on = el router OSM, la
+                // única puerta que mete un `track` y un camino legal en la carretera.
+                onLegalPaths = { on ->
+                    KoveState.setLegalPathsOnly(on, "Ajustes")
+                    prefs.edit().putBoolean(KEY_LEGAL_PATHS, on).apply()
                 },
                 // El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
                 // el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está
@@ -588,10 +594,11 @@ class MainActivity : ComponentActivity() {
         /** El bloque **Tipo de ruta** de la forma Ajustes: la clave del [RouteType] elegido (las 4
          *  opciones excluyentes), no los dos boleanos de avoids, que se derivan del tipo. */
         const val KEY_ROUTE_TYPE = "route_type"
-        /** El interruptor **Guía OSM (router)** de la forma Ajustes (P6). */
-        const val KEY_OSM_GUIDE = "osm_guide"
+        /** El interruptor **Rutas solo por caminos legales** de la forma Ajustes: la familia de rutas
+         *  (`RouteFamily`), apagado por defecto = Google Maps (ONROAD). */
+        const val KEY_LEGAL_PATHS = RouteFamily.KEY_LEGAL_PATHS
         const val KEY_TFT_PREVIEW = "tft_preview"
-        /** El servidor del router (OSRM / Valhalla). La default es el perfil público de bici. */
+        /** El servidor del router (Valhalla / OSRM). La default es la instancia pública de Valhalla. */
         const val KEY_OSM_HOST = "osm_host"
     }
 }

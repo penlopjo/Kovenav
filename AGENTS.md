@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (32 classes, 232 tests). The report lands in
+- Full check: `.\gradlew.bat test` (34 classes, 247 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -175,10 +175,12 @@ Package: `es.penlopjo.kovenav`
   `RemoteUiKeys.PREFIX_ROUTES` / `SECTION_ROUTES` are gone: with two surfaces the same `Calcular` and
   the same 4 rows had two keys each (`card/calc` vs `routes/calc`), two rings and two painted cards,
   and `●` pressed the copy the rider was not looking at.
-- **One prefix, `card`**: `card/calc`, `card/variants` (the section), `card/var::<tipo>` (the rows),
-  `card-start`, `card-clear`. The phone registers them, the Kove card paints the same keys, and
-  `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap is
-  closed). `card/avisos` is gone with the `Avisos` chip of the card (see the radar-watch rule below).
+- **One prefix, `card`**: `card/calc`, `card/variants` (the section), `card/alt::<n>` (the rows, by
+  **position**: two alternatives of one type share the label, so the key is the row the rider touched,
+  not the type), `card-start`, `card-clear`. The phone registers them, the Kove card paints the same keys,
+  and `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap is
+  closed). `card/avisos` is gone with the `Avisos` chip of the card (see the radar-watch rule below), and
+  `card/var::<tipo>` is gone with the per-type rows.
 - **`Calcular` is a head action of the card, visible and active with one stop, and the sweep opens the
   routes rows block.** `RouteCardRules` is the
   shared rule: `visible = route.size > 0 && (routeCardOpen || routesOpen)`, `calcEnabled(route.size)`,
@@ -259,10 +261,10 @@ Package: `es.penlopjo.kovenav`
   `settingsRouteType(t)`, `SETTINGS_ALT_ROUTES`), persisted as `MainActivity.KEY_ROUTE_TYPE` (the
   key of the type, not two booleans). `Alternativas` (the SDK `SHOW_ALL` gray lines) stays a
   switch in the same block, not a route type.
-- The phone **and** the bike route rows press by type key (`card/var::<type>`,
-  `routes/var::<type>`): on the bike screen the row **is** the route-type control (the bike panel
-  draws no Ajustes form), and no bike ring exists for the retired chips (`TftUiOps` has no
-  `moto`/`noHighways`/`noTolls`/`showAlt`; the `chipFlow` of the card head is gone).
+- The phone **and** the bike route rows press by **row position** (`card/alt::<n>`, built by
+  `RemoteUiKeys.altRow`, painted by `RemoteUiKeys.rowsOfAlts`): on the bike screen the row **is** the route
+  control (the bike panel draws no Ajustes form), and no bike ring exists for the retired chips
+  (`TftUiOps` has no `moto`/`noHighways`/`noTolls`/`showAlt`; the `chipFlow` of the card head is gone).
 - `MapPreviewActivity` collects `KoveState.routeType` and `KoveState.showAltRoutes` and recomputes
   the guided route **only while guiding**, so a choice taken in Ajustes applies to the ride in the
   first second, and a choice taken while planning stays a preview on the map.
@@ -343,8 +345,8 @@ Package: `es.penlopjo.kovenav`
   ring** (it is drawn only when the ring is inside the section, and this screen has no scroll).
 
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
-  `route-type` keys are phone-only by rule; the shared key of the routes block (`card/variants`, and
-  its `card/var::<tipo>` rows) **is** scanned. `PhoneGuidanceCards.kt` is scanned: its `guidance-stop` square is a phone-only
+  `route-type` keys and `ajustes/legal-paths` are phone-only by rule; the shared key of the routes block
+  (`card/variants`, and its `card/alt::<n>` rows) **is** scanned. `PhoneGuidanceCards.kt` is scanned: its `guidance-stop` square is a phone-only
   gap, documented in `tools/ring-keys.ps1`, because the bike panel stops guidance from the shared `TILE_STOP` tile, not from
   the phone card.
 
@@ -484,9 +486,70 @@ Package: `es.penlopjo.kovenav`
   short ring (the plan mixes layers — asserted, not assumed), cached keys are never queued twice,
   the router corridor is on the plan, the budget caps and `z <= 2` answers nothing.
 
+## Route family (`core/RouteFamily.kt`): ONROAD is the SDK, OFFROAD is the router
+
+- **The Ajustes row `Rutas solo por caminos legales` is the engine door, not a road filter.** Off =
+  `ONROAD` (the Navigation SDK routes and guides the asphalt set the app has always used). On =
+  `OFFROAD` (`costing=motorcycle` on Valhalla, the only engine that puts a `track` and a legal camino
+  on the road). It replaces the old **Guía OSM (router)** switch (`KEY_OSM_GUIDE` / `KoveState.osmGuiding`:
+  deleted; an old pref does not make an SDK route ask the router), it persists as `KEY_LEGAL_PATHS`, and
+  `KoveState.setLegalPathsOnly(on, from)` writes **one** line per change, so the log says the family in
+  the words the rider reads, not a flag.
+- **The public server's knobs were measured, and the knobs are not there**
+  (`tmp/probes/2026-11-21-osm-offroad`): public OSRM answers `400 InvalidQuery` to every exclude knob
+  (`exclude_av`, `exclude_features`, `exclude_preset`, `access`, `surface_type`), public Valhalla
+  **ignores** `excludes`, `melexclude` and `exclude_unclassified` (Valladolid→Zamora answers the same
+  104.2 km / 4157 s with all of them), and `max_alternates=3` / `alternatives=3` answer **one** route.
+  The only knob the server answers is `costing` (Potes→Espama: auto 85.8 km, motorcycle 88.3, bicycle
+  23.5, pedestrian 29.7), so `OFFROAD` is a **profile** switch and the road table is the legend.
+- **The 4 route types are SDK knobs, so in OFFROAD they are painted disabled with the reason written**:
+  `RouteFamily.typesEnabled(legalPathsOnly)` is true only for the SDK, `reasonDisabled(true)` is
+  `el servidor público de rutas ignora las exclusas, sólo cambia el perfil de coste`, and `onRouteType` in
+  `MainActivity` does **not** persist a pref for a row that cannot be honoured (a knob that only fails is
+  not a rider control, and a disabled row that writes a pref is a lie in the ride).
+- **The road table is the rider's legality legend, printed with the family.** `RouteFamily.ROAD_SET` is
+  the set the road uses; `PATH_SET` marks what is **not legal for a motorcycle in Spain**
+  (`cycleway`, `path` without access, `pedestrian`, `footway`, `steps`, `bridleway`, `access=private/no`).
+  The Ajustes row prints the two sets and `RouteFamily.labelOf(on)`; the table is not an exclude request,
+  because the server does not obey it.
+- **The row model is one for the phone and the painted Kove card**: `RouteFamily.rowsOf(...)` answers
+  `RouteRow(index, km, min, label, active)`; an ONROAD row is a route type the SDK answered (km and
+  minutes), an OFFROAD row is `camino del router (N km de camino)` (`N` = `plan.roughKm`, the km of
+  `rough` roads the router published), `●` marks the row the rider touched
+  (`KoveState.selectedRow` / `setSelectedRow`, logged by the core), and `RouteFamily.rowLabel` is the
+  label the phone and the Kove print. Today OFFROAD paints **one** row; the keys, the ring and the card
+  are ready for N rows (`card/alt::<n>`).
+- **`core/OsmValhalla.kt` is the Valhalla decoder** (`OsmSteps.decode` is OSRM-shaped and cannot read
+  this reply): `shape` is **per leg**, `begin_shape_index` / `end_shape_index` point into that leg
+  (inclusive), `length` is **km**, `time` is **seconds**, `type` is an **int** (`TYPES` maps the ints
+  measured to the OSRM names so `OsmSteps.instr` / `OsmSteps.icon` read a Valhalla step the same way),
+  `street_names` is an **array** (`namesOf` joins it with ` · `: `m.s("street_names")` on an array is `""`,
+  which fabricates a road-less turn), `language` must be at **top level** for the Spanish instruction,
+  and `rough` is the unpaved flag that adds `roughKm`. The road of the route is the leg shapes **joined**
+  (the leg after a waypoint starts at the point the leg before ends at, and that duplicate is dropped:
+  a repeated point is a 0 m step the progress bar reads as a stall). `OsmRoute.encode` is the encoder of
+  the same format (the continuation bit `0x20` must be set in every non-last char: writing the 5 bits
+  alone makes the decoder stop at the first char and read every delta as 0, which paints a route at
+  (0,0)), and `OsmValhallaTest` builds its shape with `encode`, so no typed fixture goes stale.
+- **`Bici` is deferred by the rider, not implemented.** The vehicle row (`Moto` / `Bici`), the bike
+  thresholds (radar 500/250/100 m, off-route 300 m, `speedKmh = 20`, voice only) and `costing=bicycle` are
+  **not** in the app: today both families ride as `Moto`. The SDK cannot guide a bike (`TWO_WHEELER`
+  answers `NO_ROUTE_FOUND` outside the US, measured in Spain/Andorra), so a bike needs the app's own
+  guidance, card, voice and camera, and `Rutas solo por caminos legales` would be forced off in `Bici`
+  (a bike is not legal on a camino legal for a moto).
+- 9 JVM tests (`RouteFamilyTest`) + 7 (`OsmValhallaTest`): the engine and the labels, the 4 types as SDK
+  knobs and their disabled reason, the ONROAD rows in the order the rider reads them (minutes are integer
+  `seconds / 60`: 2890 s = 48 min), the OFFROAD row and its `rough` km, the row press (touch + engine),
+  the empty card, the family log line (one per change), the leg slice (2 + 3 − 1 = 4 points, no gap), the
+  Spanish the server wrote, the `bodyOf` ask (`motorcycle` / `es` / `km` / `max_alternates`), and the
+  6-digit shape that round trips.
+- **Physical test required**: OFF off → the SDK routes and guides; ON on → `Calcular` asks Valhalla, the
+  card paints `camino del router`, `Seguir` starts the router guide with the phone asleep, the Kove paints
+  `card/alt::0`, and `KB/s entregados` is measured with `tools/fps.ps1`.
+
 ## Guía OSM (router propio, sin SDK): el interruptor, la guía en marcha y el recálculo
 
-- **`osmGuiding` is the Ajustes switch, `osmRiding` is the guide running.** One flag was not the same
+- **`legalPathsOnly` is the Ajustes switch, `osmRiding` is the guide running.** One flag was not the same
   thing: with the switch on, the rider presses `■` and `Calcular`. The switch stays on (it is a setting,
   `Calcular` keeps asking the router), but the 1 Hz tick, the `osmCam` collector of `MapPreviewActivity`
   and the handlebar icon read `osmRiding`, which `OsmNav.start` raises and `OsmNav.stop` lowers. With the
