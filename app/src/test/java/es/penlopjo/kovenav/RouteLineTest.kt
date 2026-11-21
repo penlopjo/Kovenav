@@ -1,0 +1,199 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.LineMark
+import es.penlopjo.kovenav.core.LinePlaced
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.Radar
+import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.ui.Prediction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The **route line** of the left rail ([RouteLine]): the marks ahead, the fill, the lay, the labels.
+ * The line is the surface the rider asked for: a rail that **fills** with the ride, with each POI
+ * labelled by the km that **remain** to it. Everything asserted here is the pure rule the phone
+ * canvas and the painted Kove panel draw, in the unit each of them measures: dp on the phone, px on
+ * the panel.
+ *
+ * The road is a straight line of 2 stops: `A` at (40,0), `B` at (40.4,0), ~44,4 km. The marks sit
+ * beside it, at the km the projection gives them.
+ */
+class RouteLineTest {
+
+    private val a = Prediction("a", "Salida", "a")
+    private val b = Prediction("b", "Meta", "b")
+    private val c = Prediction("c", "Parada", "c")
+    private val coords = mapOf(
+        "a" to (40.0 to 0.0),
+        "b" to (40.4 to 0.0),
+        "c" to (40.2 to 0.0),
+    )
+    private val route2 = listOf(a, b)
+    private val route3 = listOf(a, c, b)
+    private val total2 = RouteProgress.totalKm(coords, route2)
+    private val total3 = RouteProgress.totalKm(coords, route3)
+
+    private fun gas(name: String, lat: Double, lng: Double) =
+        RoadPoi(name, name, lat, lng, "gas", "⛽", 0.0, 100)
+
+    @Test
+    fun `stops_and_the_flag_are_painted_with_no_kind_ticked`() {
+        val m = RouteLine.marks(route3, coords, emptyList(), emptyList(), emptySet(), null, total3)
+        assertEquals(listOf("wp", "wp", "dest"), m.map { it.kind })
+        assertEquals("●", m[0].icon)
+        assertEquals("🏁", m[2].icon)
+        // the destination is the tail of the line: nothing is left to it
+        assertEquals(0.0, m[2].kmLeft, 1e-6)
+        assertEquals("🏁 0 m Meta", "${m[2].icon} ${RouteLine.leftLabel(m[2].kmLeft)} ${m[2].label}")
+    }
+
+    /** The kinds the rider ticks in Ajustes are the only POIs the rail paints: a `☕` row of the
+     *  corridor is not painted while `cafe` is off, and it is painted the second the row is ticked. */
+    @Test
+    fun `a_poi_is_painted_only_if_its_kind_is_ticked`() {
+        val pois = listOf(gas("Reppsa", 40.1, 0.002), RoadPoi("x", "Café", 40.1, 0.002, "cafe", "☕", 0.0, 100))
+        val off = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2)
+        assertEquals(listOf("wp", "gas", "dest"), off.map { it.kind })
+        val on = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2)
+        assertEquals(listOf("wp", "gas", "cafe", "dest"), on.map { it.kind })
+    }
+
+    /** The label the rider reads is **what is left**, not the km of the route: at km 11,1 of a 44,4
+     *  km road the gas is ~33,4 km away (the label is rounded to one decimal, the unit the rider reads),
+     *  and that is what the rail prints. */
+    @Test
+    fun `the_label_is_what_remains_to_the_mark`() {
+        val m = RouteLine.marks(route2, coords, listOf(gas("Reppsa", 40.1, 0.0)), emptyList(), setOf("gas"), null, total2)
+        val g = m.first { it.kind == "gas" }
+        assertEquals(11.1, g.kmAlong, 0.25)
+        assertEquals(total2 - g.kmAlong, g.kmLeft, 1e-6)
+        assertEquals("33,4 km", RouteLine.leftLabel(g.kmLeft))
+    }
+
+    /** The corridor is searched at 3 km, so a POI in the list can be off a side road. A mark 1,6 km
+     *  off the asphalt is not a thing the rider sees from the handlebar, so it is not painted: the
+     *  cut is the **fresh** projection, never the `distRiderM` of the search. */
+    @Test
+    fun `a_poi_off_the_asphalt_is_not_painted`() {
+        val near = gas("Junto", 40.1, 0.0)
+        val far = gas("De camino de hierba", 40.1, 0.017)
+        // la de la carretera se pinta, la del camino de hierba no
+        val m = RouteLine.marks(route2, coords, listOf(near, far), emptyList(), setOf("gas"), null, total2)
+        assertEquals(listOf("wp", "gas", "dest"), m.map { it.kind })
+        assertEquals("Junto", m[1].label)
+        val offFar = RoadPois.project(listOf(40.0 to 0.0, 40.4 to 0.0), far.lat, far.lng).second
+        val offNear = RoadPois.project(listOf(40.0 to 0.0, 40.4 to 0.0), near.lat, near.lng).second
+        assertTrue("la del camino está a $offFar km: no se pinta", offFar > RouteLine.MAX_OFF_KM)
+        assertTrue("la de la carretera está a $offNear km", offNear <= RouteLine.MAX_OFF_KM)
+    }
+
+    /** The rider only reads what is **ahead**: at km 20, the stop at km 11 and the gas at km 4 are
+     *  behind, and the rail fills at the ratio the ride is at. */
+    @Test
+    fun `what_is_behind_the_rider_is_not_painted`() {
+        val pois = listOf(gas("Atrás", 40.05, 0.0), gas("Por delante", 40.3, 0.0))
+        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), 20.0, total2)
+        assertEquals(listOf("gas", "dest"), m.map { it.kind })
+        assertEquals("Por delante", m[0].label)
+        assertEquals(0.45f, RouteLine.fillFrac(20.0, total2), 0.01f)
+        assertEquals(0f, RouteLine.fillFrac(null, total2), 0.0f)
+        assertEquals(1f, RouteLine.fillFrac(total2, total2), 0.0f)
+    }
+
+    /** A camera looking the other way is not a risk on this ride, and marking it trains the rider to
+     *  ignore the marks. The radar mark is painted only with the `radar` row ticked, and its label is
+     *  the speed limit the census has for it. */
+    @Test
+    fun `only_the_cameras_that_face_the_rider_are_painted`() {
+        val facing = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 0, ""), 33.3, 0.05, true)
+        val away = RadarOnRoute(Radar(2, 40.31, 0.0, 80, 180, ""), 34.0, 0.05, false)
+        val radars = listOf(facing, away)
+        val m = RouteLine.marks(route2, coords, emptyList(), radars, setOf("radar"), null, total2)
+        assertEquals(listOf("wp", "radar", "dest"), m.map { it.kind })
+        assertEquals("50", m[1].label)
+        assertEquals("📷", m[1].icon)
+        val noKind = RouteLine.marks(route2, coords, emptyList(), radars, setOf("gas"), null, total2)
+        assertEquals(listOf("wp", "dest"), noKind.map { it.kind })
+    }
+
+    /** A 400 km ride does not paint a rail of dots: the rail takes the **nearest** marks ahead, so
+     *  the dots the rider is going to pass are the dots painted. */
+    @Test
+    fun `the_phone_caps_the_nearest_marks`() {
+        val pois = (1..12).map { gas("g$it", 40.01 + it * 0.03, 0.0) }
+        val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2)
+        assertEquals(RouteLine.MAX_MARKS, m.size)
+        assertEquals(m.sortedBy { it.kmAlong }.take(RouteLine.MAX_MARKS), m)
+        assertEquals(RouteLine.MAX_PANEL_MARKS, RouteLine.MAX_PANEL_MARKS)
+        assertTrue("el panel pinta menos filas que el móvil: el panel no tiene scroll",
+            RouteLine.MAX_PANEL_MARKS < RouteLine.MAX_MARKS)
+    }
+
+    /** The lay: a mark wants `y = km/total * rail`, and two marks 200 m apart want the same y. The
+     *  second is pushed one row down; the labels never overlap, and the row order is the route order. */
+    @Test
+    fun `the_lay_pushes_the_labels_that_want_the_same_y`() {
+        val m = RouteLine.marks(route2, coords, listOf(gas("A", 40.20, 0.0), gas("B", 40.21, 0.0)), emptyList(), setOf("gas"), null, total2)
+        val pois = m.filter { it.kind == "gas" }
+        assertEquals(2, pois.size)
+        val placed = RouteLine.lay(pois, total2, 300, 26)
+        assertEquals(2, placed.size)
+        assertTrue("el orden de las filas es el orden de la ruta", placed[0].y < placed[1].y)
+        assertEquals(26, placed[1].y - placed[0].y)
+    }
+
+    /** The rail is not a scroll: a label whose slot does not fit under the rail is **dropped**, in
+     *  the unit each screen measures. On the Kove panel (5 marks, the rail is shorter) the tail of
+     *  the corridor does not reach the screen, so it is not painted: the rider reads the near marks. */
+    @Test
+    fun `the_labels_that_do_not_fit_the_rail_are_dropped`() {
+        val m = RouteLine.marks(route2, coords, (1..9).map { gas("g$it", 40.02 + it * 0.04, 0.0) }, emptyList(), setOf("gas"), null, total2)
+        val tight = RouteLine.lay(m, total2, 120, 26)
+        assertEquals(4, tight.size)
+        assertTrue("ninguna fila sale del rail", tight.last().y + 26 <= 120)
+        // the two surfaces run the same function: the phone row is dp, the panel row is px
+        val phone = RouteLine.lay(m, total2, 400, 26)
+        assertTrue("el móvil pinta mas filas que el rail estrecho", phone.size > tight.size)
+        assertEquals(emptyList<LinePlaced>(), RouteLine.lay(m, total2, 0, 26))
+    }
+
+    /** The caption and the Ajustes words: the counts of what the rail paints, and the kinds ticked. */
+    @Test
+    fun `the_caption_and_the_kinds_are_the_words_the_rider_reads`() {
+        val pois = listOf(gas("Reppsa", 40.1, 0.0), gas("Otra", 40.3, 0.0))
+        val radars = listOf(RadarOnRoute(Radar(1, 40.2, 0.0, 50, 0, ""), 22.2, 0.1, true))
+        val m = RouteLine.marks(route2, coords, pois, radars, setOf("gas", "radar"), null, total2)
+        val c = RouteLine.counts(m)
+        assertTrue("la cuenta dice 2 ⛽: $c", c.contains("2 ⛽"))
+        assertTrue("la cuenta dice 1 📷: $c", c.contains("1 📷"))
+        assertEquals("⛽ Gasolinera 📷 Radar", RouteLine.kindsLabel(setOf("gas", "radar")))
+        assertTrue(RouteLine.kindsLabel(emptySet()).contains("ningún tipo"))
+        assertEquals(RouteLine.DEFAULT_KINDS, setOf("radar", "gas"))
+    }
+
+    /** The line is **read-only**: the marks are the picture, not a key. The mark model carries no key
+     *  and the glyph of a kind comes from the shared category table, the same `RoadPois.CATS` the
+     *  phone chips and the painted Kove chips use. */
+    @Test
+    fun `the_glyph_of_a_kind_is_the_shared_category_table`() {
+        assertEquals("⛽", RouteLine.iconOf("gas"))
+        assertEquals("📷", RouteLine.iconOf("radar"))
+        assertEquals("🔧", RouteLine.iconOf("taller"))
+        assertEquals("🏁", RouteLine.iconOf(RouteLine.DEST))
+        assertEquals("●", RouteLine.iconOf(RouteLine.WP))
+        // el radar no tiene tipo de Places: el censo de RadarStore contesta la carretera, no la
+        // búsqueda, y la fila de Ajustes se ticka con `type = null`
+        assertEquals(null, RoadPois.CATS.first { it.key == "radar" }.type)
+    }
+
+    @Test
+    fun `no_route_no_line`() {
+        assertEquals(emptyList<LineMark>(), RouteLine.marks(emptyList(), coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
+        assertEquals(emptyList<LineMark>(), RouteLine.marks(route2, coords, emptyList(), emptyList(), setOf("gas"), null, 0.0))
+    }
+}

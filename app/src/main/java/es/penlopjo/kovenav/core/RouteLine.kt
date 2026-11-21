@@ -1,0 +1,166 @@
+package es.penlopjo.kovenav.core
+
+import es.penlopjo.kovenav.ui.Prediction
+
+/**
+ * One mark beside the road: what kind it is, the glyph the line draws, the words under it,
+ * where it falls along the route, **how many km are left to it**, and how far it is from the
+ * asphalt.
+ */
+data class LineMark(
+    val kind: String,
+    val icon: String,
+    val label: String,
+    /** Route km of the point of the line this mark is closest to. */
+    val kmAlong: Double,
+    /** Kilometres the rider still has to ride to reach it (`total - kmAlong`). The rider asked
+     *  for the distance that **remains**, not the distance travelled: at 60 km/h a rider reads
+     *  `2,4 km` as time, and `km 47 of the route` as nothing. */
+    val kmLeft: Double,
+    /** Straight-line km from the road (the projection on the polyline). */
+    val offKm: Double,
+)
+
+/** One mark with the y (in the rail's own unit) its label got, after the lay. */
+data class LinePlaced(val mark: LineMark, val y: Int)
+
+/**
+ * The **route line**: the vertical rail the app hangs on the **left** of the map, which fills as
+ * the rider advances, and paints the POIs that lie beside the road with the km that **remain** to
+ * each of them.
+ *
+ * Why a line on the left, and not the top strip: the strip is a horizontal bar in the top band,
+ * and the rider asked for a line that **fills** with the ride, with each POI labelled by what is
+ * left to it. The strip stays (it is the guidance bar the SDK cannot be asked for), and the line
+ * is a second surface with its own measured band (`MapLeftBand`). The two share the same pure
+ * math: `RouteProgress` km, the `RoadPois` corridor, the `RadarStore` census.
+ *
+ * What is painted is **the ticked POI kinds** (`KoveRuntime.roadPoiCats`, the same ticks `📍` uses
+ * and the Ajustes rows write) plus the waypoints and the destination, which are the route itself.
+ *
+ * Everything here is pure (points, km, marks, slots), so it runs on the JVM in `RouteLineTest`:
+ * the line the rider reads is the same code checked there, including the lay (the labels that
+ * want the same y, the labels that do not fit the rail).
+ */
+object RouteLine {
+
+    /** The kinds the line paints, with the `RoadPois.CATS` keys, plus the route's own two. */
+    const val WP = "wp"
+    const val DEST = "dest"
+
+    /** A POI of the corridor is painted only if it lies within this many km of the asphalt. The
+     *  Places corridor is searched at 3 km, so a POI in the list can be 3 km off a side road, and
+     *  a mark 3 km off the road is not a thing the rider will see from the handlebar. */
+    const val MAX_OFF_KM = 1.0
+
+    /** The marks the phone paints, nearest ahead. */
+    const val MAX_MARKS = 7
+
+    /** The marks the Kove panel paints: the panel has no scroll, and the rail is 600 px wide, so
+     *  the labels the rider reads at a distance are capped shorter than on the phone. */
+    const val MAX_PANEL_MARKS = 5
+
+    /** The default kinds, the two the rider named: radars and gas stations. */
+    val DEFAULT_KINDS = setOf("radar", "gas")
+
+    /** The glyph of a kind: the `RoadPois.CATS` icon for a POI, and the two route glyphs. */
+    fun iconOf(kind: String): String =
+        RoadPois.CATS.firstOrNull { it.key == kind }?.icon
+            ?: when (kind) { DEST -> "🏁"; WP -> "●"; else -> "•" }
+
+    /**
+     * The marks ahead, in route order:
+     *
+     * - the **waypoints** and the destination, always (they are the route, not a POI kind);
+     * - the corridor POIs whose `kind` is ticked, with a **fresh** projection: `kmAlong` is stale
+     *   when the route is recomputed, and `distRiderM` is the distance to the rider at search time,
+     *   never the distance to the road, so the side-road cut is only the fresh `offKm`;
+     * - the radars that **face** the rider (`facing`): a camera looking the other way is not a risk
+     *   on this ride, and marking it trains the rider to ignore the marks;
+     * - **ahead of the rider** (`kmAlong > kmNow`; with no fix, the whole road is ahead);
+     * - **beside the road** (`offKm <= MAX_OFF_KM`);
+     * - capped to the nearest [MAX_MARKS], so a 400 km ride does not paint a rail of dots.
+     */
+    fun marks(
+        route: List<Prediction>,
+        coords: Map<String, Pair<Double, Double>>,
+        pois: List<RoadPoi>,
+        radars: List<RadarOnRoute>,
+        kinds: Set<String>,
+        kmNow: Double?,
+        totalKm: Double,
+    ): List<LineMark> {
+        val pts = route.mapNotNull { p -> coords[p.placeId] }
+        if (pts.size < 2 || totalKm <= 0.0) return emptyList()
+        val cum = RoadPois.cumulative(pts)
+        val out = mutableListOf<LineMark>()
+        var i = 0
+        for (p in route) {
+            if (!coords.containsKey(p.placeId)) continue
+            if (i >= cum.size) break
+            val km = cum[i]
+            if (kmNow == null || km > kmNow) {
+                val last = p === route.last()
+                out.add(LineMark(if (last) DEST else WP, iconOf(if (last) DEST else WP),
+                    p.primary, km, totalKm - km, 0.0))
+            }
+            i++
+        }
+        pois.filter { kinds.contains(it.kind) }.forEach { p ->
+            val (kmA, off) = RoadPois.project(pts, p.lat, p.lng)
+            if (off <= MAX_OFF_KM && (kmNow == null || kmA > kmNow)) {
+                out.add(LineMark(p.kind, iconOf(p.kind), p.name, kmA, totalKm - kmA, off))
+            }
+        }
+        if (kinds.contains("radar")) {
+            radars.filter { it.facing }.forEach { r ->
+                if (r.offKm <= MAX_OFF_KM && (kmNow == null || r.kmAlong > kmNow)) {
+                    out.add(LineMark("radar", iconOf("radar"),
+                        r.radar.limitKmh?.toString() ?: "📷", r.kmAlong, totalKm - r.kmAlong, r.offKm))
+                }
+            }
+        }
+        return out.sortedBy { it.kmAlong }.take(MAX_MARKS)
+    }
+
+    /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. */
+    fun fillFrac(kmNow: Double?, totalKm: Double): Float =
+        if (kmNow == null || totalKm <= 0.0) 0f else (kmNow / totalKm).toFloat().coerceIn(0f, 1f)
+
+    /**
+     * The labels, laid out **without overlapping**: each mark wants `y = kmAlong / total * railH`,
+     * and a label that would sit over the one above it is pushed down one [rowH]. A mark whose slot
+     * does not fit under the rail is dropped (the rail is not a scroll).
+     *
+     * The unit is the rail's own (dp on the phone, px on the panel): the function is the same on
+     * both screens, so the same two marks 200 m apart push on the phone and push on the bike.
+     */
+    fun lay(marks: List<LineMark>, totalKm: Double, railH: Int, rowH: Int): List<LinePlaced> {
+        if (totalKm <= 0.0 || railH <= 0 || rowH <= 0) return emptyList()
+        val out = mutableListOf<LinePlaced>()
+        var next = 0
+        for (m in marks) {
+            val want = ((m.kmAlong / totalKm) * railH).toInt().coerceAtMost(railH - rowH)
+            val y = if (want < next) next else want
+            if (y > railH - rowH) break
+            out.add(LinePlaced(m, y))
+            next = y + rowH
+        }
+        return out
+    }
+
+    /** The words under a mark: what is left to it (`850 m`, `2,4 km`). */
+    fun leftLabel(kmLeft: Double): String = RoadPois.distLabel((kmLeft * 1000).toInt())
+
+    /** The caption: the counts per kind the rail paints (`2 📷 · 1 ⛽`). */
+    fun counts(marks: List<LineMark>): String =
+        marks.groupingBy { it.kind }.eachCount().entries
+            .sortedBy { it.value }
+            .joinToString(" · ") { "${it.value} ${iconOf(it.key)}" }
+
+    /** The words Ajustes prints under the ticks: which kinds are on, and the cut the rail applies. */
+    fun kindsLabel(kinds: Set<String>): String {
+        if (kinds.isEmpty()) return "ningún tipo: la línea sólo pinta la ruta"
+        return RoadPois.CATS.filter { kinds.contains(it.key) }.joinToString(" ") { "${it.icon} ${it.label}" }
+    }
+}

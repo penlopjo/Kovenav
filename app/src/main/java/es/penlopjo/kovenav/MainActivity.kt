@@ -23,6 +23,8 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
@@ -255,6 +257,22 @@ class MainActivity : ComponentActivity() {
                 onLegalPaths = { on ->
                     KoveState.setLegalPathsOnly(on, "Ajustes")
                     prefs.edit().putBoolean(KEY_LEGAL_PATHS, on).apply()
+                },
+                // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las
+                // categorías (`roadPoiCats`), que manda la búsqueda del corredor (`MapPreviewActivity` lo
+                // recolecta con `combine(route, roadPoiCats)`, así que no hay que refrescar aquí) y lo que
+                // la línea de la izquierda pinta. Una línea de log por cambio, en las palabras que el
+                // rider lee, y la misma clave de prefs que el tick del panel (`TftUiOps.poiCat`).
+                onLinePoi = { key, on ->
+                    val next = if (on) KoveRuntime.roadPoiCats.value + key else KoveRuntime.roadPoiCats.value - key
+                    KoveRuntime.roadPoiCats.value = next
+                    prefs.edit().putString(KEY_POI_CATS, next.joinToString(",")).apply()
+                    val cat = RoadPois.CATS.firstOrNull { it.key == key }
+                    KoveLog.add(
+                        "pois",
+                        "línea de ruta ${if (on) "activada" else "apagada"}: ${cat?.label ?: key} · " +
+                            RouteLine.kindsLabel(next),
+                    )
                 },
                 // El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
                 // el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está

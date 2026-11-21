@@ -27,6 +27,7 @@ import kotlin.math.min
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
@@ -285,6 +286,26 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val barView = skin.BarView()
     internal val barCounts = skin.tv("", KoveSp.META, 0)
 
+    /** La **línea de la izquierda** de la TFT: la misma carta, la misma [RouteLine] y las mismas claves
+     *  de color que `ui/PhoneRouteLine.kt` (ver [renderLine]). Cuelga del `radarStack` (top-left), debajo
+     *  de la carta de radar y de la barra de progreso, y es **read-only**: no registra clave, la puerta del
+     *  aviso de radar sigue siendo `📷` de las capas.
+     *
+     *  El rail (`railHdp`) es la altura de la carta en dp, y el `lay` se hace en los **px** de la pantalla
+     *  de la Kove (`skin.dp`), con la fila `KoveSize.BAR_ROW`. El rail y el tope de filas son la **misma
+     *  regla**: `BAR_ROW` por fila × `MAX_PANEL_MARKS` filas (26 dp × 5 = 130 dp → 182 px en la pantalla),
+     *  así que ninguna fila que el jinete pidió sale del rail y el `lay` del pintado no recorta. El hueco
+     *  que el stack deja (la carta de radar + la barra + la hoja) es **la lectura del campo**, no un
+     *  presupuesto: si la fila de la TFT sale del strip, `tools/tft-bank.ps1` lo mide. */
+    internal val lineCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.PAD.toInt())
+    internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
+    internal val lineView = skin.LineView()
+    internal val lineLabels = FrameLayout(context)
+    internal val lineCounts = skin.tv("", KoveSp.META, 0)
+    /** El rail es el tope de filas: la misma regla en dp que en la cuenta de marcas. */
+    internal val railHdp = KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS
+    internal var lastLineRows = -1
+
     // ----------------------------------------------------- the layers panel (bottom)
     internal val layersCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())
 
@@ -407,6 +428,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         barCard.addView(barView, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.BAR_ROW).toInt()).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
         barCard.addView(barCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
         radarStack.addView(barCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
+        // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
+        // y las letras a la derecha, colgadas a la y del `lay` de la TFT
+        lineCard.addView(lineTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val lineRow = skin.addRow(lineCard)
+        val railHpx = skin.dp(railHdp.toInt())
+        lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), railHpx))
+        lineRow.addView(lineLabels, skin.lin(0, railHpx, 1f))
+        lineCard.addView(lineCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
+        radarStack.addView(lineCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
 
         planColumn.addView(
             pill,
@@ -605,6 +635,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             }
         }
         renderBar(p, uiMirrored)
+        renderLine(p, uiMirrored)
     }
     /** What the lists are drawn from: only a change here re-builds the card views. */
     private var lastLists = ""

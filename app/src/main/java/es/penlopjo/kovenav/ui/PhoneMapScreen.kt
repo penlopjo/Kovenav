@@ -66,7 +66,10 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.MapBottomBand
+import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteProgress
@@ -79,6 +82,7 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.GuidanceCard
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
+import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.kovePalNow
@@ -512,6 +516,41 @@ fun PhoneMapScreen(
                 if (navRunning && barTotal > 0 && barMarks.isNotEmpty()) {
                     GuidanceProgressStrip(barMarks, barTotal, barKm, night)
                 }
+            }
+        }
+
+        // ------------------------------------------------ the route line (the left rail)
+        // The rail is the line the rider asked for: it **fills** with the ride, and every mark that
+        // lies beside the road ahead is labelled with the km that **remain** to it. It is a **left**
+        // band slot ([MapLeftBand]): its measured right edge is what the camera padding pays, so a
+        // framed route lands to the **right** of the labels, never behind them.
+        //
+        // Its height is the room the two **measured walls** leave between them: the bottom of the top
+        // band (the guidance stack / the search column, `MapTopBand`) and the top edge of the route
+        // card (`MapBottomBand`). Below the floor of `KoveScroll.MIN` the rail is not painted: a line
+        // of labels the rider cannot read at 60 km/h is noise over the map.
+        //
+        // **Read-only**: it registers no ring key and no door. What is painted is the ticked POI kinds
+        // (`roadPoiCats`, the rows of Ajustes) plus the waypoints and the destination; the radar door
+        // stays the `📷` tile of the layers panel. It is drawn **after** the guidance column, so the
+        // guiding search block (drawn later) covers it, as it covers the column.
+        val density = LocalDensity.current
+        val topBandPx = MapTopBand.bandPx.collectAsState().value
+        val bottomTopPx = MapBottomBand.topPx.collectAsState().value
+        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, barKm, barTotal)
+        val railHdp = with(density) {
+            MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp()
+        }
+        if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.MIN.dp) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(
+                        start = KoveSpace.MD.dp,
+                        top = with(density) { topBandPx.toDp() } + KoveSpace.SM.dp,
+                    ),
+            ) {
+                PhoneRouteLine(lineMarks, barTotal, barKm, railHdp.value.toInt(), night)
             }
         }
 

@@ -54,6 +54,24 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pendientes y bugs que el código ya puede cerrar
 
+2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
+
+La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (22 pruebas), pero la
+carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda la cámara del SDK:
+hay que medirlo en la Kove con la moto encendida.
+
+La prueba: `Calcular` con dos paradas, `🛣` abierto, `Ver ruta` — la línea amarilla **no** pasa por detrás de
+la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a
+su derecha` (la ranura `line` de `MapLeftBand` es el borde derecho publicado por la carta). Guiando con el
+teléfono dormido: el raíl se rellena, el disco del rider va en el ratio, y las filas `⛽ 2,4 km` / `📷 950 m 50`
+se leen a la distancia, sin pisar los discos. Tickar `Café` en Ajustes con el teléfono dormido mete la fila en
+la carta de la TFT en el segundo, y `tools/ring-keys.ps1` sigue verde.
+
+Los números que se comparan con la sesión anterior: `pantalla 80 %`, `p50`/`p90` de `calentado`, `ultima red`
+y `frame` (`tools/tft-bank.ps1`), y `bytes=` KB/s entregados (`tools/fps.ps1`, meta p50 ≥ 60). La línea de
+diagnóstico del pintado es `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar`.
+
+
 2026-11-19 · [hardware] Ver la pantalla TFT en el teléfono, sin moto
 
 La app no entra en un modo de pantalla TFT en el teléfono. No hay `TftActivity` en el manifiesto, el panel

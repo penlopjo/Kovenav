@@ -21,6 +21,8 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ProgressMark
+import es.penlopjo.kovenav.core.LinePlaced
+import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -312,4 +314,55 @@ internal class PanelSkin(val context: Context) {
         }
     }
 
+
+    /** A **vertical** rail: the whole route as a line, filled from the top (the start) to the rider,
+     *  with the tick of each mark at the y the **lay** computed for this panel. It is the view-tree
+     *  version of the canvas of `ui/PhoneRouteLine.kt`: same fill ratio, same discs, same glyphs, the
+     *  same `RouteLine.lay` in the px of this screen (`skin.dp`), so the two surfaces push overlapping
+     *  marks the same way.
+     *
+     *  The labels are not drawn here: they are `TextView` in a container next to the rail, hung at
+     *  `p.y` px, so the letters are the skin's letters (`skin.tv`) and the ellipsis is the panel's.
+     *  The rail is narrow on purpose: the strip the rider has is 512 px, and the cards of radar and
+     *  progress hang in the same stack. */
+    internal inner class LineView : View(context) {
+        var placed: List<LinePlaced> = emptyList()
+        var totalKm = 0.0
+        var kmNow: Double? = null
+        var pal: Pal? = null
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val p = pal ?: return
+            val h = height.toFloat()
+            val cx = width / 2f
+            val bar = dpf(KoveSize.BAR_H)
+            val track = Paint().apply { isAntiAlias = true; color = p.soft }
+            canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
+            val kmv = kmNow
+            if (kmv != null && totalKm > 0.0) {
+                val y = h * (kmv / totalKm).toFloat().coerceIn(0f, 1f)
+                val fill = Paint().apply { isAntiAlias = true; color = p.accent }
+                canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, y, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
+                canvas.drawCircle(cx, y, bar, fill)
+            }
+            if (totalKm <= 0.0) return
+            val disc = Paint().apply { isAntiAlias = true; color = p.fill }
+            val glyph = Paint().apply {
+                isAntiAlias = true
+                textAlign = Paint.Align.CENTER
+                textSize = sp(KoveSp.META)
+            }
+            val r = dpf(KoveSize.MARK_R)
+            val fm = glyph.fontMetrics
+            for (pl in placed) {
+                val y = pl.y.toFloat()
+                canvas.drawCircle(cx, y, r, disc)
+                // el mismo color semántico que el móvil: radar y destino son atención (amarillo CRTDRD),
+                // la parada es la ruta (la tinta), el POI del corredor es acción (cian CRTDRD)
+                glyph.color = if (pl.mark.kind == RouteLine.DEST || pl.mark.kind == "radar") p.warn else p.ink
+                canvas.drawText(pl.mark.icon, cx, y - (fm.ascent + fm.descent) / 2f, glyph)
+            }
+        }
+    }
 }

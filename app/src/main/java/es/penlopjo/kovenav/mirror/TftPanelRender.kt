@@ -27,6 +27,7 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
@@ -362,7 +363,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 row.addView(
                     // The two numbers the engine reports, in one line: a route the router refused is
                     // not painted as a row, so `0 km` never appears on the bike screen.
-                    skin.tv("${r.km} km · ${r.min} min", 12f, p.ink, bold = true),
+                    skin.tv("${r.km} km · ${r.min} min", KoveSp.BODY, p.ink, bold = true),
                     skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 row.addView(
@@ -459,6 +460,84 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             "${marks.count { it.kind == RouteProgress.GAS }} ⛽ · " +
             "${marks.count { it.kind == RouteProgress.RADAR }} 📷"
         barCounts.setTextColor(p.soft)
+    }
+
+    /**
+     * La **línea de la izquierda** en la TFT: la misma carta, la misma [RouteLine] y el mismo color
+     * semántico que `ui/PhoneRouteLine.kt`. La barra de progreso de arriba **sigue siendo la barra**: la
+     * línea es la carretera pintada a la izquierda, llena del origen al rider, con la marca de cada POI y
+     * las letras de lo que **queda** hasta él (`⛽ 2,4 km Reppsa`, `📷 950 m 50`).
+     *
+     * **Read-only**: la carta no registra clave, no hay `●` que la pulse. La puerta del aviso de radar
+     * (1 Hz, voz + biiiz) sigue siendo `📷` de las capas (`LAYERS_RADAR_WATCH`), y el `📷` de la línea es
+     * el signo de la categoría encendida, no una puerta.
+     *
+     * El **rail** es el hueco de la TFT: `railHdp` medido en px de la pantalla de la Kove, y el `lay` se
+     * hace **en esas px**, con `rowHpx` de `KoveSize.BAR_ROW`: `RouteLine.MAX_PANEL_MARKS` (5) filas caben,
+     * las que no caben se dejan (el panel no tiene scroll). La línea se loga con las filas que se pintan y
+     * el rail en px, porque la carta cuelga del `radarStack` y el strip visible son 512 px: la lectura del
+     * campo (`tools/tft-bank.ps1`) es con la carta de radar pintada y la barra de progreso debajo.
+     */
+    internal fun TftPanelOverlay.renderLine(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        val route = KoveRuntime.route.value
+        val coords = RouteStore.coords.value
+        val pts = route.mapNotNull { pt -> coords[pt.placeId] }
+        val total = RouteProgress.totalKm(coords, route)
+        val pos = KoveState.position.value
+        val km = pos?.let { RouteProgress.kmAt(pts, it.latitude, it.longitude) }
+        val kinds = KoveRuntime.roadPoiCats.value
+        val marks = RouteLine.marks(
+            route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value, kinds, km, total,
+        ).take(RouteLine.MAX_PANEL_MARKS)
+        lineCard.visibility = if (uiMirrored && total > 0.0 && marks.isNotEmpty()) View.VISIBLE else View.GONE
+        // el stack del top-left: la carta de radar, la barra de progreso y la línea, la misma regla de
+        // visibilidad que `renderBar` calcula, con la carta de la línea añadida
+        radarStack.visibility = if (uiMirrored && (radarCard.visibility == View.VISIBLE ||
+            barCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)
+        ) View.VISIBLE else View.GONE
+        if (lineCard.visibility != View.VISIBLE) return
+        lineCard.paint(p, p.accent)
+        lineTitle.text =
+            if (km != null) "${"%.1f".format(km)} km de ${"%.1f".format(total)}"
+            else "${"%.1f".format(total)} km de ruta"
+        lineTitle.setTextColor(p.ink)
+        val railHpx = skin.dp(railHdp.toInt())
+        val rowHpx = skin.dp(KoveSize.BAR_ROW.toInt())
+        val placed = RouteLine.lay(marks, total, railHpx, rowHpx)
+        lineView.placed = placed
+        lineView.totalKm = total
+        lineView.kmNow = km
+        lineView.pal = p
+        lineView.invalidate()
+        lineLabels.removeAllViews()
+        for (pl in placed) {
+            // el mismo color semántico que el móvil: radar y destino son atención (amarillo CRTDRD), la
+            // parada es la tinta de la ruta, el POI del corredor es acción (cian CRTDRD)
+            val ink = when (pl.mark.kind) {
+                RouteLine.DEST, "radar" -> p.warn
+                RouteLine.WP -> p.ink
+                else -> p.accent
+            }
+            val tv = skin.tv(
+                "${pl.mark.icon} ${RouteLine.leftLabel(pl.mark.kmLeft)} ${pl.mark.label}",
+                KoveSp.META,
+                ink,
+            )
+            val lp = skin.fl(ViewGroup.LayoutParams.WRAP_CONTENT, rowHpx, Gravity.TOP)
+            lp.topMargin = pl.y
+            lineLabels.addView(tv, lp)
+        }
+        lineCounts.text = RouteLine.counts(marks) +
+            " · ≤ ${"%.1f".format(RouteLine.MAX_OFF_KM)} km de la carretera"
+        lineCounts.setTextColor(p.soft)
+        val rows = placed.size
+        if (rows != lastLineRows) {
+            lastLineRows = rows
+            KoveLog.add(
+                "pintado",
+                "línea TFT: $rows fila(s) en ${railHpx}px de rail · ${RouteLine.kindsLabel(kinds)}",
+            )
+        }
     }
 
     // ---------------------------------------------------------- the layers panel

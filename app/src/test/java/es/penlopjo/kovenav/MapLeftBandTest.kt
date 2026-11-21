@@ -1,0 +1,141 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.MapBottomBand
+import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapLeftBand
+import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The **left band**: the right edge of what the phone screen hangs from the left, measured by Compose
+ * and paid by the camera padding. Today that is the **route line** ([RouteLine], `ui/PhoneRouteLine.kt`),
+ * the vertical rail that fills with the ride and labels the POIs with what is left to them.
+ *
+ * The rule is the same as the top and bottom bands: a container publishes its own measured edge, the
+ * band is the **max** of the slots, and `setPadding` is the door that moves the visible center to the
+ * **right** of the labels. With the old left padding (the safe inset only), `newLatLngBounds` centered
+ * a framed route in the middle of the screen, so the left half of the line ran behind the rail the
+ * rider was reading.
+ *
+ * The phone the field measures: 1080x2400 at 450 dpi, density 3,0. The line card is
+ * [KoveSize.LINE_W] (120 dp = 360 px) hung at [KoveSpace.MD] (12 dp = 36 px) from the edge, so its
+ * measured right edge is 396 px; the gap the padding adds is 24 px (8 dp), and the right column rail
+ * is `sysBar.right + 52 dp` = 156 px.
+ */
+class MapLeftBandTest {
+
+    private val w = 1080
+    private val sysLeft = 0
+    private val sysRight = 156
+    private val gap = (KoveSpace.SM * 3f).toInt()
+    private val edge = (KoveSize.LINE_W * 3f + KoveSpace.MD * 3f).toInt()
+
+    @Test
+    fun `the_band_is_the_widest_left_container_and_closing_it_gives_the_screen_back`() {
+        MapLeftBand.reset()
+        assertEquals(0, MapLeftBand.edgePx.value)
+        MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
+        assertEquals(396, MapLeftBand.edgePx.value)
+        // a second left container that reaches further right is the band, not the sum of the two
+        MapLeftBand.setSlot("eta-list", 400)
+        assertEquals(400, MapLeftBand.edgePx.value)
+        MapLeftBand.clearSlot("eta-list")
+        assertEquals(396, MapLeftBand.edgePx.value)
+        // the line goes out (no marks, no room, or the container leaves the composition): the map is back
+        MapLeftBand.clearSlot(MapLeftBand.SLOT_LINE)
+        assertEquals(0, MapLeftBand.edgePx.value)
+        MapLeftBand.reset()
+    }
+
+    /** The padding pays the **card + the gap**, never the card alone: the labels are painted at the
+     *  edge of the card, and a route framed with its left end exactly at the card's edge is a route
+     *  behind the letters. With nothing on the left, the safe inset is all the padding, so the band
+     *  never pushes the map right for nothing. */
+    @Test
+    fun `the_padding_pays_the_card_plus_the_gap`() {
+        MapLeftBand.reset()
+        MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
+        assertEquals(420, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap))
+        // closed: the inset only, so a closed line never shifts the frame
+        MapLeftBand.clearSlot(MapLeftBand.SLOT_LINE)
+        assertEquals(0, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap))
+        // a band measured before layout (0) pays the system inset, not a phantom card
+        MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, 0)
+        assertEquals(60, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, 60, gap))
+        MapLeftBand.reset()
+    }
+
+    /** The center the route lands at: with the line open, the frame moves **right**, and the map strip
+     *  left between the rail and the tile column is wide enough for the words floor (the road must be
+     *  seen, not the labels). */
+    @Test
+    fun `the_line_moves_the_frame_to_the_right`() {
+        MapLeftBand.reset()
+        val closed = MapCentre.leftPaddingPx(0, sysLeft, gap)
+        val xClosed = MapCentre.visibleCenterX(closed, sysRight, w)
+        MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
+        val open = MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap)
+        val xOpen = MapCentre.visibleCenterX(open, sysRight, w)
+        assertEquals(462, xClosed)
+        assertEquals(672, xOpen)
+        assertTrue("la línea mueve el centro a la derecha: $xOpen vs $xClosed", xOpen > xClosed)
+        // the center is inside the visible area, and the strip that stays is a map, not a letter box
+        assertTrue("el centro cae dentro del area visible", xOpen > open && xOpen < w - sysRight)
+        assertTrue("queda carretera entre la línea y la columna de tejas: ${(w - open - sysRight) / 3f} dp",
+            w - open - sysRight > KoveSize.WORDS_FLOOR * 1.5f)
+        MapLeftBand.reset()
+    }
+
+    /** The rail is the room **between** the two measured walls (the bottom of the top band, the top of
+     *  the route card), with a gap at each end. Open the layers panel `🗺` and the room shrinks: the
+     *  line is painted only when the room is a line a rider reads, and when it is not, the line goes
+     *  out and the band gives the room back to the map. */
+    @Test
+    fun `the_rail_is_the_room_between_the_two_walls`() {
+        // walls far apart: the top band closed (the SDK top room), the route card short
+        val room = MapCentre.railHeightPx(192, 1700, gap)
+        assertTrue("la línea entra entre las dos paredes: $room px", room > KoveScroll.MIN * 3f)
+        assertTrue("el rail entero está entre las paredes", 192 + gap + room + gap <= 1700)
+        // the layers panel open (1224 px measured in the field) leaves less than a page: no line
+        val tight = MapCentre.railHeightPx(1224, 1500, gap)
+        assertTrue("con el panel abierto el rail no es una línea: $tight px",
+            tight < KoveScroll.MIN * 3f)
+        // no route card (the band is -1): there is no bottom wall, so no rail to hang
+        assertEquals(0, MapCentre.railHeightPx(192, -1, gap))
+        // walls closed in: 0, not a negative rail
+        assertEquals(0, MapCentre.railHeightPx(1500, 1500, gap))
+    }
+
+    /** The three bands are the walls of one screen: the top band (guidance, panels), the bottom band
+     *  (the route card, and the `🛣` block inside it), the left band (the line). The framed route
+     *  lands inside the rectangle all four paddings leave, and the rail hangs in the same rectangle,
+     *  so the line never runs behind the card and the line never reaches the SDK footer. */
+    @Test
+    fun `the_three_bands_leave_one_visible_rectangle`() {
+        MapTopBand.reset()
+        MapBottomBand.reset()
+        MapLeftBand.reset()
+        MapTopBand.setSlot(MapTopBand.SLOT_GUIDANCE, 700)
+        MapBottomBand.setSlot(MapBottomBand.SLOT_ROUTE_CARD, 1700)
+        MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
+        val top = MapCentre.topPaddingPx(MapTopBand.bandPx.value, 192, 60, gap)
+        val bottom = MapCentre.bottomPaddingPx(MapBottomBand.topPx.value, 2400, 504, 60, gap)
+        val left = MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap)
+        val rail = MapCentre.railHeightPx(top, MapBottomBand.topPx.value, gap)
+        val y = MapCentre.visibleCenterY(top, bottom, 2400)
+        val x = MapCentre.visibleCenterX(left, sysRight, w)
+        // the rail starts below the top band, ends above the card, and the frame center is inside
+        assertTrue("el rail empieza por debajo de la banda de arriba: $rail", rail > 0)
+        assertTrue("la carta de ruta no se traga el rail", top + gap + rail + gap <= MapBottomBand.topPx.value)
+        assertTrue("el encuadre cae en el rectángulo que las tres bandas dejan",
+            x > left && x < w - sysRight && y > top && y < 2400 - bottom)
+        MapTopBand.reset()
+        MapBottomBand.reset()
+        MapLeftBand.reset()
+    }
+}

@@ -36,6 +36,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
@@ -275,6 +276,23 @@ import kotlinx.coroutines.launch
                 if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
             }
         }
+        // The **left** band: the route line ([RouteLine], `ui/PhoneRouteLine.kt`) hangs on the left of the
+        // map column, and `applyMapPadding` pays its measured edge + the gap, so `newLatLngBounds`
+        // centers the framed route to the **right** of the labels the rider is reading. The first
+        // emission (nothing on the left, edge 0) is not a band change, and while guiding the follow
+        // camera owns the frame, as with the top and the bottom band.
+        var leftSeen = false
+        lifecycleScope.launch {
+            MapLeftBand.edgePx.collect { edge ->
+                applyMapPadding()
+                if (!leftSeen) {
+                    leftSeen = true
+                    return@collect
+                }
+                KoveLog.add("map", "la línea de ruta ocupa ${edge}px de la izquierda: la ruta se encuadra a su derecha")
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+            }
+        }
         lifecycleScope.launch {
             KoveState.nightMode.collectLatest { on ->
                 navStep("forceNightMode") {
@@ -314,6 +332,12 @@ import kotlinx.coroutines.launch
      * footer and the room the card measures, so the route the
      * rider asked to see whole is framed **out of the card** (the line is not painted behind a card
      * of stops), and closing the card gives the map back.
+     *
+     * The left side carries the **left band** ([MapLeftBand]): the route line, the vertical rail hung
+     * on the left edge that fills with the ride and labels the POIs beside the road. With the old
+     * padding (the safe inset only) the left half of a framed route landed **behind the labels** the
+     * rider was reading, so the padding pays the measured right edge of the rail plus a gap, and the
+     * visible center moves right (`MapCentre.visibleCenterX`).
      */
     internal fun MapPreviewActivity.applyMapPadding() {
         val m = mapRef ?: return
@@ -324,9 +348,14 @@ import kotlinx.coroutines.launch
             sysBarPx = sysBar.top,
             gapPx = (8 * d).toInt(),
         )
+        val left = MapCentre.leftPaddingPx(
+            edgePx = MapLeftBand.edgePx.value,
+            sysBarPx = sysBar.left,
+            gapPx = (8 * d).toInt(),
+        )
         runCatching {
             m.setPadding(
-                sysBar.left,
+                left,
                 top,
                 sysBar.right + (52 * d).toInt(),
                 MapCentre.bottomPaddingPx(

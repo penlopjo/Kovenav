@@ -137,6 +137,32 @@ object MapCentre {
     fun visibleCenterY(topPx: Int, bottomPx: Int, heightPx: Int): Int =
         topPx + (heightPx - topPx - bottomPx) / 2
 
+    /**
+     * The left camera padding, in px: the **measured** right edge of what the phone hangs from the
+     * left edge ([MapLeftBand.edgePx], today the route line) with a gap, and the safe inset
+     * [sysBarPx]. The **max** of the two: with no rail the inset is the padding (the old behaviour,
+     * the tile column pays its own side), and with the rail open the padding is the door that keeps
+     * a framed route **out of the labels** the rider is reading — `newLatLngBounds` centers the
+     * bounds in the padded area, so the left half of a 100 km route landed behind the rail.
+     */
+    fun leftPaddingPx(edgePx: Int, sysBarPx: Int, gapPx: Int = 24): Int =
+        maxOf(sysBarPx, if (edgePx <= 0) 0 else edgePx + gapPx)
+
+    /** The x (px) the visible area centers at, with [leftPx] and [rightPx] of padding on a screen
+     *  of [widthPx]. With the rail open the center moves **right**, and a framed route lands in the
+     *  area the rider sees, not under the labels. */
+    fun visibleCenterX(leftPx: Int, rightPx: Int, widthPx: Int): Int =
+        leftPx + (widthPx - leftPx - rightPx) / 2
+
+    /**
+     * The height the left rail gets, in px: the room **between** the two measured walls — the bottom
+     * of the top band ([topBandPx]) and the top edge of the bottom band ([bottomTopPx]) — with a gap
+     * at each end. 0 when the walls close in: a rail of 40 dp is not a line a rider reads at
+     * 60 km/h, so the surface is not painted at all.
+     */
+    fun railHeightPx(topBandPx: Int, bottomTopPx: Int, gapPx: Int = 24): Int =
+        if (bottomTopPx < 0) 0 else (bottomTopPx - topBandPx - 2 * gapPx).coerceAtLeast(0)
+
 
     /**
      * The frame that puts a **whole route** inside the visible part of the map: the bounds of its

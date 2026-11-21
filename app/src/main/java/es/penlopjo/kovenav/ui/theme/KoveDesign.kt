@@ -125,6 +125,16 @@ object KoveSize {
     const val PANEL_MAX = 340f
     /** The width of the guidance cards (radar, progress), in dp. */
     const val GUIDE_CARD_W = 230f
+    /** The width of the **left route line** card: the rail (the bar of `BAR_H` and the discs of
+     *  `MARK_R`) plus the short label the rider reads at a distance (`⛽ 2,4 km`, `📷 950 m 50`). It is
+     *  narrower than [GUIDE_CARD_W] on purpose: the line hangs on the left, and on a 360 dp phone the
+     *  map must stay visible next to it (the camera pays the card + the gap through `MapLeftBand`), so
+     *  the name of a place is not the thing the rail prints, and the long words are ellipsed.
+     *
+     *  The number is the rail column (`MARK_R * 3` = 27 dp), the card padding (`PAD` twice = 24 dp) and
+     *  the **words floor of a label** (glyph + distance + the first word of the name): below this the
+     *  label folds into a strip of letters, which is the phone-measured failure of the results column. */
+    const val LINE_W = 120f
     /** The speed circle inside the radar card, in dp. */
     const val LIMIT_CIRCLE = 42f
     /** The top room the SDK turn card occupies; the phone guidance card starts below it. */

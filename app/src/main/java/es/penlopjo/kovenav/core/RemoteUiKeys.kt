@@ -229,6 +229,22 @@ object RemoteUiKeys {
      *  no escanea `ui/PhoneUi.kt`, así que esta clave es teléfono. */
     const val SETTINGS_PANEL_ALPHA = "ajustes/panel-alpha"
 
+    /**
+     * Las filas de **POI en la línea de ruta** de Ajustes: el tick de una categoría
+     * (`RoadPois.CATS`, `gas`, `radar`, `comida`, …) escribe `KoveRuntime.roadPoiCats`, que es el
+     * **único** Flow que manda dos cosas: la búsqueda del corredor (`RoadPois.refresh`, un
+     * `SearchNearby` por círculo) y lo que la línea de la izquierda pinta
+     * ([RouteLine.marks]). No hay un segundo Flow ni una segunda clave de prefs: la línea y el
+     * corredor leen la misma mesa, y el tick de `radar` no se busca en Places (lo contesta
+     * `RadarStore` en el mismo corredor).
+     *
+     * La forma Ajustes **no** se espeja, y `tools/ring-keys.ps1` no escanea `ui/PhoneUi.kt`, así que
+     * esta clave es teléfono (la misma regla documentada para `ajustes/route-type::…` y
+     * `ajustes/panel-alpha`). La línea en sí es **read-only**: no registra clave, y la puerta del
+     * aviso de radar sigue siendo `📷` ([LAYERS_RADAR_WATCH]).
+     */
+    fun settingsLinePoi(kind: String) = "ajustes/line-poi::$kind"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
      *  its km (guiding), which is the press the row gets with a thumb. */
@@ -258,6 +274,8 @@ object RemoteUiKeys {
      *  the section id is the prefix the rows carry. */
     fun sectionVariants(prefix: String) = "$prefix/variants"
     const val SECTION_POI_CATS = "poi-cats"
+    /** La sección de las filas de **POI en la línea de ruta** (Ajustes, solo móvil). */
+    const val SECTION_LINE_POI = "line-poi"
     /** Las dos listas de la pantalla de conexión (redes WiFi, enlaces Bluetooth): la TFT no
      *  las dibuja (el menú nunca se espeja), así que son puertas sólo del móvil. */
     const val SECTION_WIFI = "wifi"
@@ -353,6 +371,9 @@ object RemoteUiKeys {
 
     /** Las filas del bloque **Tipo de ruta** de la forma Ajustes, en el orden de [es.penlopjo.kovenav.core.RouteType]. */
     fun rowsOfRouteTypes() = es.penlopjo.kovenav.core.RouteType.values().map { listOf(settingsRouteType(it)) }
+    /** Las filas de la sección, en el orden de la mesa de categorías: una fila por categoría, con la
+     *  clave de Ajustes. El `label` (la palabra que el rider lee) no es la clave. */
+    fun rowsOfLinePoi() = es.penlopjo.kovenav.core.RoadPois.CATS.map { listOf(settingsLinePoi(it.key)) }
 
     /** The rows of the card as key + label + selected, from the ONE row model
      *  ([RouteFamily.rowsOf]): the phone lazy column and the painted Kove card draw this same list,

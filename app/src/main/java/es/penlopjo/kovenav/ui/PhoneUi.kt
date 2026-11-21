@@ -63,6 +63,8 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -162,6 +164,12 @@ fun PhoneUi(
      *  4 opciones de `Tipo de ruta` están desactivadas: son mandos del SDK, y el servidor público
      *  ignora las esclusas, así que `onRouteType` lo dice en el log y no escribe la preferencia. */
     onLegalPaths: (Boolean) -> Unit,
+    /** Las filas **POI en la línea de ruta** de Ajustes: el tick de una categoría
+     *  ([RoadPois.CATS]) escribe `KoveRuntime.roadPoiCats`, el único Flow que manda la búsqueda del
+     *  corredor y lo que la línea de la izquierda pinta ([RouteLine]). La clave es de teléfono
+     *  (`ajustes/line-poi::<key>`): la forma Ajustes no se espeja, y `tools/ring-keys.ps1` no escanea
+     *  `ui/PhoneUi.kt`, como `ajustes/route-type::…`. */
+    onLinePoi: (String, Boolean) -> Unit,
     onTftPreview: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
@@ -1248,6 +1256,73 @@ fun PhoneUi(
                         fontFamily = FontFamily.Monospace,
                     )
                 }
+                Section("POI en la línea de ruta") {
+                    // Las filas de la **línea de la izquierda** ([RouteLine], `ui/PhoneRouteLine.kt`): la
+                    // línea se llena con la ruta y pinta las marcas que caen al lado de la carretera, con
+                    // lo que **queda** hasta ellas. Tickar una categoría escribe `roadPoiCats`, el mismo
+                    // Flow que manda la búsqueda del corredor (`RoadPois.refresh`, un `SearchNearby` por
+                    // círculo) y lo que la línea pinta: no hay un segundo Flow ni una segunda clave de
+                    // prefs. Las paradas y el destino **siempre** se pintan: son la ruta, no un tipo de
+                    // POI. La línea es **read-only**: no registra clave, y la puerta del aviso de radar
+                    // sigue siendo `📷` de las capas (`LAYERS_RADAR_WATCH`). La forma Ajustes no se espeja,
+                    // así que la clave es de teléfono, y `tools/ring-keys.ps1` no escanea este archivo.
+                    val poiKinds = KoveRuntime.roadPoiCats.collectAsState().value
+                    val lineState = rememberLazyListState()
+                    RemoteUiLazyColumn(
+                        RemoteUiKeys.SECTION_LINE_POI,
+                        "poi de la línea",
+                        lineState,
+                        rowsOf = { RemoteUiKeys.rowsOfLinePoi() },
+                        modifier = Modifier.heightIn(max = KoveScroll.PAGE.dp),
+                        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+                    ) {
+                        items(RoadPois.CATS) { cat ->
+                            val key = RemoteUiKeys.settingsLinePoi(cat.key)
+                            val on = cat.key in poiKinds
+                            Row(
+                                modifier = Modifier
+                                    .remoteUiTarget(key, cat.label, { onLinePoi(cat.key, !on) })
+                                    .fillMaxWidth()
+                                    .remoteUiRing(key, KoveShape.ACTION.dp)
+                                    .clickable { onLinePoi(cat.key, !on) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${cat.icon} ${cat.label}",
+                                    fontSize = KoveSp.BODY.sp,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(if (on) "✓" else "", fontSize = KoveSp.BODY.sp)
+                            }
+                        }
+                    }
+                    RemoteUiScrollHint(lineState, night, "poi de la línea")
+                    Text(
+                        RouteLine.kindsLabel(poiKinds),
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "la línea pinta lo que queda por delante, a ≤ ${"%.1f".format(RouteLine.MAX_OFF_KM)} km de la " +
+                            "carretera: tope ${RouteLine.MAX_MARKS} en el móvil, ${RouteLine.MAX_PANEL_MARKS} en la TFT (no hay scroll)",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "paradas ● y destino 🏁 se pintan siempre; 📷 sólo si la fila está on, y sólo cámaras que miran",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "Radar no se busca en Places: lo contesta el censo de RadarStore en la misma carretera. " +
+                            "El aviso de 1 Hz sigue en 📷 de las capas",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+
                 Section("Rutas solo por caminos legales") {
                     // La familia de rutas es la regla del rider: la carretera de carriles va a Google
                     // Maps, la carretera con caminos va al router. El interruptor es una sola fila, y

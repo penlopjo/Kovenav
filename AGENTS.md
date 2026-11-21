@@ -366,6 +366,55 @@ Package: `es.penlopjo.kovenav`
   gap, documented in `tools/ring-keys.ps1`, because the bike panel stops guidance from the shared `TILE_STOP` tile, not from
   the phone card.
 
+## Route progress line (the left side, `core/RouteLine.kt`)
+
+- **The left column is a new surface, not the top strip.** `GuidanceProgressStrip` (phone) and
+  `renderBar` (panel) stay: the strip is the one-line bar the rider reads while moving. The left line
+  is the column of marks with the distance that is **left**: `ui/PhoneRouteLine.kt` paints the phone card
+  (`KoveSize.LINE_W` = 120 dp, the rail + the words floor), `mirror/TftPanelSkin.kt` `LineView` + the
+  `lineCard` of `TftPanelOverlay` (inside `radarStack`, below the radar card and the bar) paint the same
+  rail on the bike screen. Both read **one** rule (`core/RouteLine.kt`), each in its own unit: dp on the
+  phone, `skin.dp` px on the Kove (the same `lay` answers both).
+- **The rail fills `kmNow / total`, and every label is what is left** (`total - kmAlong`): `2,4 km`, and
+  the radar says `950 m` under 1 km (the unit of the radar card above). Only **ahead** is painted
+  (`kmAlong > kmNow`), the last stop paints at the end of the rail (`●` at its `y`, `🏁` at the end, the
+  rider disc at the fill point), and a mark **≤ 1,0 km off the asphalt** (`MAX_OFF_KM`) is the only thing
+  the rail prints: the corridor is searched at 3 km, so a gas station on the road next door is in the list
+  and is not painted. Caps: 7 phone, 5 panel (`MAX_MARKS` / `MAX_PANEL_MARKS`), rows that do not fit the
+  rail drop, and the panel rail height **is** the cap (`KoveSize.BAR_ROW * MAX_PANEL_MARKS`), so the
+  painted rail never cuts what the rider ticked.
+- **The kinds are the same table as the `📍` chips**: `KoveRuntime.roadPoiCats`, pref `KEY_POI_CATS`
+  (`"road_poi_cats"`). Ajustes gets the section `POI en la línea de ruta` (`line-poi`, lazy rows of
+  `RoadPois.CATS`, keys `ajustes/line-poi::<key>`), and the phone door `onLinePoi` writes the same Flow,
+  the same log line and the same corridor refresh as `TftUiOps.poiCat`. **No second Flow and no second
+  pref key**: two Flows answering one tick would be two rails disagreeing. Ajustes is not mirrored, so
+  these keys are phone-only, as `ajustes/route-type::…`.
+- **Radar is answered by the census, not by Places**: the `radar` row of `RoadPois.CATS` has `type = null`,
+  the corridor search is `RadarStore`, and a mark is painted only if the row is on **and** the camera faces
+  the road (`facing`). The colour is the shared table: POI `pal.accent`, stop `pal.ink`, `🏁` and radar
+  `pal.warn`.
+- **The line is read-only**: it registers no ring key and `●` does nothing on it. The radar doors stay one
+  each — `RemoteUiKeys.LAYERS_RADAR_WATCH` (`📷` of the layers panel, the 1 Hz watch) and
+  `CHIP_RADAR_LIST` (the census row of `📍`). The 📷 glyph on the rail is the sign of a kind that is ON, not
+  a second door: one door, one key, one ring.
+- **The line is a measured band, paid by the camera.** Its rail height is the room between the two walls
+  (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` sheet of the card raises the bottom wall),
+  and it is not painted when the room is under `KoveScroll.MIN`. `core/MapLeftBand.kt` (slot `line`) publishes
+  the card's **right edge**; `applyMapPadding` pays `edge + gap` on the left (`MapCentre.leftPaddingPx`), so
+  `newLatLngBounds` centers the route **to the right of the labels**, and `MapPreviewCamera` collects
+  `MapLeftBand.edgePx` and re-frames **only in planning** (the first emission, band 0, is not a band change,
+  and guiding leaves the frame to the follow camera, as the top and bottom bands do). The slot is cleared by
+  `DisposableEffect`, and the field log prints `la línea de ruta ocupa Npx de la izquierda`.
+- 22 JVM tests: `RouteLineTest` (12), `MapLeftBandTest` (5), `LinePoiAjustesTest` (5); the rules are
+  `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
+  `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
+- **Physical test required**: the card hangs on the Kove screen (600x1024 at 320 dpi), so `Calcular` +
+  `Ver ruta` with `🛣` open must show the yellow line **not** running behind the left card, the rail must
+  fill while guiding with the phone asleep, `⛽ 2,4 km` and `📷 950 m 50` must be readable, `pantalla 80 %`
+  with radar card + bar + line in the top-left, `KB/s entregados` (`tools/fps.ps1`) must not drop, and
+  `p50`/`p90` of `calentado`/`ultima red`/`frame` (`tools/tft-bank.ps1`) must not rise against the previous
+  session.
+
 ## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
 
 - **Awake → `startEspejo`**: `MediaProjection` + `createVirtualDisplay` with

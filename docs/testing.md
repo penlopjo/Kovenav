@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 35 clases y 250 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 38 clases y 272 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -98,7 +98,16 @@ variantes falla porque la variante release no tiene tests.
 
 Qué cubre cada clase (la lista corta, para elegir el filtro):
 
-- `MapCentreTest` — el centro y el encuadre del mapa (`MapCentre.frameOf`, `topPaddingPx`).
+- `MapCentreTest` — el centro y el encuadre del mapa (`MapCentre.frameOf`, `topPaddingPx`), y ahora el
+  **rail de la izquierda**: `leftPaddingPx` (la banda + el hueco, y el sysBar que manda si la banda está vacía),
+  `railHeightPx` (la distancia entre la pared de arriba y el borde de arriba de la carta), y `visibleCenterX`
+  (el centro que cae **a la derecha** de la línea).
+- `MapLeftBandTest` — la banda de la izquierda (5): el **borde derecho** de la carta de la línea, publicado en la
+  ranura `line`; el padding que la cámara paga; el centro que se va a la derecha; el raíl entre las dos paredes
+  (la hoja `🛣` de la carta sube la pared de abajo, y el raíl crece); y las tres bandas dejando un rectángulo
+  visible. En el móvil del campo (1080x2400, density 3,0): carta de 120 dp a 12 dp de la esquina = borde 396 px,
+  padding 420 px, centro 672 px (540 px sin banda, en la pantalla del campo), raíl 228 px, y rectángulo
+  visible de 504x228 px entre las tres bandas.
 - `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
   del fondo, en la esquina izquierda, y se pinta planeando **y** guiando), el hueco que la carta deja
   libre, el bloque de rutas de `🛣` abierto **dentro** de la carta (el bloque sube la banda, y el
@@ -148,6 +157,17 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
 - `RouteProgressTest` — el progreso de la ruta guiada (km, minutos, paso actual).
+- `RouteLineTest` — la línea de la izquierda (12): paradas y destino, tipos tickados, la etiqueta es lo que
+  **falta** (redondeada a un decimal), el corte de 1,0 km de la carretera, lo de detrás no se pinta, el raíl acaba
+  en la última parada, el radar solo si la fila está on y la cámara mira, el tope de 7 del móvil, el raíl estrecho
+  (5 de 9 filas caben, y la última no sale del raíl), las filas que no caben no se pintan, la cuenta del pie, los
+  glifos de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
+- `LinePoiAjustesTest` — las filas de Ajustes de la línea (5): la clave `ajustes/line-poi::gas` es teléfono-único
+  (Ajustes no se espeja, `ui/PhoneUi.kt` no se escanea), la sección `line-poi` no es la sección `poi-cats` de `📍`,
+  la fila es la mesa `RoadPois.CATS` (7 categorías, una clave por fila, el radar con `type = null`), el tick escribe
+  `KoveRuntime.roadPoiCats` (la misma Flow que `📍`, el mismo pref `road_poi_cats`, redondo join/split) y el raíl
+  contesta en el segundo, y la línea es read-only (ninguna clave de anillo: la puerta de avisos sigue siendo
+  `RemoteUiKeys.LAYERS_RADAR_WATCH` y la del censo `CHIP_RADAR_LIST`).
 - `RouteVariantsTest` — las 4 variantes (los 4 combos de `avoidHighways`/`avoidTolls`), el
   orden de la sonda y el orden que se lee.
 - `StopInsertionTest` — el slot `＋` sobre un resultado: el km en el que se inserta la parada.
@@ -403,6 +423,29 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, el bloque `🛣` abierto dentro de
   la carta paga 1044 px, y con el panel `🗺` abierto (1308 px arriba) y la carta (924 px abajo) el centro
   cae entre las dos paredes).
+- **La línea de la izquierda deja libre la ruta (comprobación sólo del móvil, sin bici)**: con una ruta de dos
+  paradas, `Calcular` y `🛣` abierto, la carta de la izquierda (`ui/PhoneRouteLine.kt`, `KoveSize.LINE_W` = 120 dp)
+  cuelga debajo de la columna de guiado, y el raíl se rellena del todo al km, con el disco del rider en el ratio.
+  `Ver ruta` debe encuadrar la ruta **a la derecha de las etiquetas**: el log dice
+  `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a su derecha`, y
+  `capture.ps1 -Slug route-line -Dump -Screen` da el **borde derecho** de la carta (la ranura `line` de `MapLeftBand`)
+  y la captura. La altura del raíl es la distancia **medida** entre la pared de arriba (`MapTopBand`, la columna de
+  guiado) y el borde de arriba de la carta de ruta (`MapBottomBand`): si el hueco no llega a `KoveScroll.MIN`, la
+  línea no se pinta, porque no hay columna que pagar. Las etiquetas dicen lo que falta (`⛽ 2,4 km`, `📷 950 m 50`),
+  y lo que queda detrás no se pinta. Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
+  **no registra ninguna clave de anillo**: `tools/ring-keys.ps1` sigue verde, porque la puerta de avisos es `📷` de
+  las capas y la del censo es la categoría `Radar` de `📍`. La aritmética la fija la JVM (`MapLeftBandTest`).
+- **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
+  `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar y de la barra de progreso, con el raíl
+  en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el
+  **mismo `y`** que el disco, así que la columna de letras y la columna de discos no se pisan. El relleno, `⛽`, `📷`,
+  `●` y `🏁` salen de la misma regla que el teléfono (`RouteLine`), y el color es la misma mesa (accent para las
+  paradas, ink para el `●`, warn para `🏁` y el radar). El log de pintado escribe
+  `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar` cuando cambia el número de filas. La carta entra en la
+  cuenta de `pantalla 80 %` de `tools/tft-bank.ps1` con la carta de radar y la barra, y `p50`/`p90` de `calentado`,
+  `ultima red` y `frame` no deben subir respecto a la sesión anterior; `tools/fps.ps1` mide los `bytes=` (KB/s
+  entregados) con la carta pintada, y la meta p50 ≥ 60 KB/s se mantiene. El tope de la TFT es el raíl (5 filas de
+  `KoveSize.BAR_ROW`), así que la fila que no cabe no se pinta.
 - **El radar no vive en la carta de ruta (comprobación sólo del móvil, y en la Kove)**: la carta de ruta
   **no** pinta la lista `Radares del camino (N)`, ni la línea del censo, ni filas de radares, ni la teja
   `Avisos`, ni la línea `avisos 1 km / 500 m / 200 m · ON/OFF`. Las puertas del radar son sus superficies:

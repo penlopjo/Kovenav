@@ -1,0 +1,138 @@
+# La línea de progreso de la ruta (la izquierda)
+
+Una carta nueva que cuelga del **lado izquierdo** del mapa: el raíl se rellena del todo a
+ningún km, y cada fila pinta lo que queda **por delante** del rider con la distancia que falta.
+Empieza con radar y gasolinera, y los tipos que se pintan se tickan en Ajustes.
+
+No sustituye el strip de arriba (`GuidanceProgressStrip` + `renderBar`): el strip es la barra de
+una línea que el rider lee en movimiento, la línea de la izquierda es la columna de marcas con
+distancia. Las dos siguen vivas.
+
+## Dónde vive
+
+- `core/RouteLine.kt` — la regla pura: marcas, relleno, colocación en el raíl, cuenta del pie, la
+  mesa de tipos. La pintan el móvil y la TFT, cada una con su unidad (dp en el móvil, px en la
+  pantalla de la Kove).
+- `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + disco del rider + filas con
+  glifo, distancia y nombre corto. Publica su borde derecho por `onGloballyPositioned` en la
+  ranura `line` de `MapLeftBand`.
+- `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
+  altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
+  carta de ruta).
+- `mirror/TftPanelSkin.kt` — `LineView`: el raíl vertical pintado en el árbol de vistas del panel.
+- `mirror/TftPanelOverlay.kt` — la `lineCard` dentro del `radarStack` (top-left), debajo de la
+  carta de radar y de la barra.
+- `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con el tope de la TFT.
+- `core/MapLeftBand.kt` — la banda de la izquierda: el borde de lo que cuelga del lado izquierdo.
+- `core/MapCentre.kt` — `leftPaddingPx`, `railHeightPx`, `visibleCenterX`.
+- `ui/PhoneUi.kt` + `MainActivity.kt` — la sección `POI en la línea de ruta` de Ajustes y la puerta
+  `onLinePoi`.
+
+## Lo que se pinta (`RouteLine.marks`)
+
+- **El relleno** es `kmNow / total`: 0,0 cuando el rider no tiene posición, 1,0 al llegar.
+- **La etiqueta es lo que falta**, no el km de la ruta: `total - kmAlong`. Se lee `2,4 km`, y en
+  el radar `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba).
+- **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es el camino
+  que falta. La última parada del camino **sí** se pinta: el raíl acaba en la última parada, con
+  `●` en su sitio y el disco del rider en el ratio.
+- **A ≤ 1,0 km de la carretera** (`MAX_OFF_KM`): el corredor de `RoadPois` se busca a 3 km, así que
+  una gasolinera de la carretera de al lado está en la lista y no se pinta. La línea pinta lo que
+  el rider ve desde el manillar.
+- **El radar solo si la fila está on y la cámara mira** (`facing`): las cámaras que dan a la
+  carretera contraria no se avisa ni se pintan. El radar no se busca en Places: lo contesta el
+  censo de `RadarStore` en la misma carretera, y la fila de Ajustes se ticka con `type = null`.
+- **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La TFT no tiene
+  scroll, así que la altura del raíl es la misma regla que el tope (`BAR_ROW × MAX_PANEL_MARKS`), y
+  las filas que no caben caen (`lay` devuelve las que caben, con `y` en la unidad que cada superficie
+  usa: dp el móvil, px el panel).
+- El orden es el del raíl: paradas `●` (siempre), después las marcas del tipo tickado, y `🏁` al final.
+
+## Un solo Flow, una sola clave
+
+Los tipos de la línea son `KoveRuntime.roadPoiCats`, **la misma mesa** que las categorías de `📍`
+del mapa: la fila de Ajustes y la fila de `📍` escriben la misma lista, y el pref
+`KEY_POI_CATS` (`"road_poi_cats"`) es el valor que el app restaura al arrancar. No hay segunda Flow
+ni segunda clave, porque dos Flows que contesten el mismo tick del rider serían dos raíles que se
+llevan mal.
+
+- La puerta del teléfono es `onLinePoi` (Ajustes), la de la TFT es `TftUiOps.poiCat`: la misma
+  escritura (`+ key` / `- key`), la misma línea de log, y la misma llamada a refrescar el corredor.
+- Las claves de la sección son `ajustes/line-poi::<clave>`, la sección es `line-poi`. Ajustes **no
+  se espeja** (`ui/PhoneUi.kt` no la escanea `tools/ring-keys.ps1`), así que son claves
+  teléfono-único, como `ajustes/route-type::…`.
+
+## La línea es read-only
+
+Las marcas son la **lectura**, no un control: la línea no registra clave y no tiene anillo. La
+puerta del aviso sigue siendo `📷` de las capas (`RemoteUiKeys.LAYERS_RADAR_WATCH`, la única puerta
+de la vigilancia de 1 Hz), y la puerta del censo sigue siendo la categoría `Radar` de `📍`
+(`RemoteUiKeys.CHIP_RADAR_LIST`). Un glifo 📷 en la línea es el signo de un tipo ON, no una segunda
+puerta: una puerta, una clave, un anillo.
+
+## El hueco que la cámara paga
+
+La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
+
+- La altura del raíl es la **pared de arriba** (`MapTopBand`) y la **pared de abajo**
+  (`MapBottomBand`, la carta de ruta) menos el hueco, medidas, no presupuestadas
+  (`MapCentre.railHeightPx`). Si el raíl no llega al mínimo (`KoveScroll.MIN`), la línea no se
+  pinta: no hay columna que pagar.
+- `MapLeftBand` publica el **borde derecho** de la carta (incluida la distancia a la esquina), y
+  `applyMapPadding` paga `borde + hueco` por la izquierda (`MapCentre.leftPaddingPx`), así que
+  `newLatLngBounds` centra el encuadre en el área que el rider ve, no debajo de las etiquetas.
+- `MapPreviewCamera` escucha `MapLeftBand.edgePx`: la primera emisión (banda 0, nada en la
+  izquierda) no es un cambio de banda, y **solo en planeando** vuelve a encuadrar. Guiando, la
+  cámara de seguimiento manda el encuadre, como con la banda de arriba y la de abajo.
+- La banda se borra con `DisposableEffect` al salir la carta de la composición, y el log escribe
+  `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a su derecha`.
+
+## El pintado de la Kove (600x1024, 320 dpi)
+
+- La carta entra en el `radarStack` (top-left), debajo de la carta de radar y de la barra de
+  progreso, y se pinta **solo si hay línea** (ruta con longitud, marcas, y el UI espejado), con la
+  misma regla de visibilidad que la carta de radar.
+- El raíl se coloca en **px de la pantalla** (`skin.dp`), el disco y el glifo leen la mesa de
+  tokens (`KoveSize.BAR_H`, `KoveSize.MARK_R`, `KoveShape.BAR`, `KoveSp.META`), y las letras de las
+  filas se cuelgan en el mismo `y` que el disco, así que la columna de letras y la columna de
+  discos no se pisan.
+- El color es la misma mesa semántica que el teléfono: `⛽` y las demás paradas `pal.accent`, `●`
+  del camino `pal.ink`, `🏁` y el radar `pal.warn`. Las dos superficies pintan la misma mesa
+  (`ui/theme/KoveDesign.kt`), y ningún literal entra en la carta.
+- La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar`, escrita
+  cuando cambia el número de filas.
+
+## Pruebas
+
+- `RouteLineTest` — 12: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+  detrás no se pinta, el radar solo si mira, el tope del móvil, solapamiento y filas que caen, la
+  cuenta del pie, los glifos compartidos, y la línea sin carretera.
+- `MapLeftBandTest` — 5: el borde medido de la carta, el padding que la cámara paga, el centro que
+  se mueve a la derecha, el raíl entre las dos paredes (la hoja de `🛣` lo sube), y las tres bandas
+  dejando un rectángulo visible.
+- `LinePoiAjustesTest` — 5: la clave `ajustes/line-poi::gas` es teléfono-único, la sección no es la
+  de `📍`, la fila de Ajustes es la mesa `RoadPois.CATS` con el radar sin tipo de Places, el tick
+  escribe la Flow y el raíl contesta, el pref redondo, y la línea read-only (ninguna clave de anillo,
+  la puerta de `📷` sigue siendo la de las capas).
+
+```
+powershell -File tools/test-jvm.ps1
+powershell -File tools/test-jvm.ps1 -Slug route-line -Filter es.penlopjo.kovenav.RouteLineTest
+powershell -File tools/sweeps.ps1            # ring-keys + los dos sweeps (comprobación)
+```
+
+## Prueba de campo (requerida, no cerrada por el JVM)
+
+La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del SDK:
+
+1. `Calcular` con dos paradas, `🛣` abierto, `Ver ruta`: la línea amarilla **no** pasa por detrás de
+   la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda` y
+   `la carta de ruta ocupa Npx de abajo`.
+2. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
+   `📷 950 m 50`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
+3. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar, la barra y la línea en el
+   top-left, la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no
+   suben respecto a la sesión anterior.
+4. `tools/fps.ps1`: los `bytes=` (KB/s entregados) no caen con la carta pintada.
+5. Tickar `Café` en Ajustes con el teléfono dormido: la fila de la TFT aparece sin anillo nuevo
+   (`tools/ring-keys.ps1` sigue verde), y el log escribe la línea de la fila.
