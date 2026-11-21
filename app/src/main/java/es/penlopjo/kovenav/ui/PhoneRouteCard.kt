@@ -60,6 +60,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
@@ -126,7 +127,11 @@ internal fun RouteCard(
     onPickRow: (Int) -> Unit,
 ) {
     val pal = kovePalNow(night)
-    if (route.isEmpty()) return
+    // **La carta se pinta con 0 paradas.** `RouteCardRules.visible` es la puerta del rider, no el
+    // recuento de stops: la carta vacía es la superficie que dice por qué `Calcular` no responde
+    // (2026-11-21, `carta-no-abre`: `🛣` abría el bloque, el log lo contaba, y la pantalla no pintaba
+    // nada porque el `return` de la carta vacía y la regla `routeSize > 0` escondían la única puerta).
+    val emptyCard = route.isEmpty()
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -150,7 +155,10 @@ internal fun RouteCard(
             // it names the destination, so the rider reads *where* the route ends without
             // counting rows.
             Text(
-                "${route.size} waypoint(s) · destino: ${route.last().primary}",
+                // El head nombra el estado: con paradas dice dónde acaba la ruta, y con la carta vacía
+                // dice la puerta que la llena, para que el rider lea el motivo en la carta.
+                if (emptyCard) "la carta está vacía: un destino en la pill"
+                else "${route.size} waypoint(s) · destino: ${route.last().primary}",
                 fontSize = KoveSp.BODY.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -165,29 +173,32 @@ internal fun RouteCard(
                     "Seguir",
                     fontSize = KoveSp.BODY.sp,
                     fontWeight = FontWeight.Bold,
-                    color = pal.accent,
+                    // `RouteCardRules.startEnabled`: la carta vacía pinta la letra suave, y el
+                    // anillo sigue siendo `card-start` (la misma puerta en las dos pantallas).
+                    color = if (RouteCardRules.startEnabled(route.size)) pal.accent else pal.soft,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir", onStart)
                         .background(pal.accentSoft, RoundedCornerShape(KoveShape.CARD.dp))
                         .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.CARD.dp)
-                        .clickable(enabled = route.isNotEmpty(), onClick = onStart)
+                        .clickable(enabled = RouteCardRules.startEnabled(route.size), onClick = onStart)
                         .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
                 )
                 Text(
                     "Vaciar",
                     fontSize = KoveSp.BODY.sp,
-                    color = pal.accent,
+                    color = if (RouteCardRules.clearEnabled(route.size)) pal.accent else pal.soft,
                     maxLines = 1,
                     modifier = Modifier
                         .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", onClear)
                         .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.ACTION.dp)
-                        .clickable(onClick = onClear)
+                        .clickable(enabled = RouteCardRules.clearEnabled(route.size), onClick = onClear)
                         .padding(horizontal = KoveSpace.SM.dp, vertical = KoveSpace.SM.dp),
                 )
-                // `Calcular` is a head action of the route card, not a row of the routes block. The
-                // card is drawn only with a route, so the chip is active as soon as the card has
-                // one stop; `🛣` can open/close the list of rows without changing this door.
+                // `Calcular` es un head de la carta: se pinta con la carta, y con la carta vacía la
+                // pulsación escribe el motivo (`RouteOps.calcVariants`: `la carta está vacía`), porque el
+                // chip **es** la puerta que el rider ve y la respuesta es una línea de log que la carta
+                // no puede pintar en dos letras.
                 MapChip(
                     "Calcular",
                     false,
@@ -196,6 +207,7 @@ internal fun RouteCard(
                     onClick = onCalcVariants,
                 )
             }
+            if (!emptyCard) {
             // `heightIn`, not `height`: as a weighted child of the planning column the
             // card gets the space the results leave, so a fixed 150 dp list would eat
             // space the card does not have and clip what is below it.
@@ -271,15 +283,12 @@ internal fun RouteCard(
             }
             RemoteUiScrollHint(wayState, night, "paradas")
             Spacer(Modifier.height(2.dp))
-            // The alternatives of the route, one press: the same destination computed with
-            // the three knobs above, each route with the km and the minutes the SDK
-            // reports. The SDK publishes no list of the routes it found, so the app asks
-            // for them as a probe sweep (see NavCoordinator.sweepVariants).
-            Spacer(Modifier.height(2.dp))
-            // `🛣` is the door of this block, in **both** modes: `Calcular`, the rows of the 4 types
-            // and the `✓` of the active type. The ring keys are the `card` keys the bike panel
-            // paints, so the rider of the phone and the rider of the Kove press the same ids.
-            if (routesOpen) {
+            }
+            // `🛣` abre las filas **dentro** de la carta, y la carta vacía no tiene filas que pintar
+            // (el motor no tiene paradas que pedir), así que la sección se registra solo con paradas:
+            // `SECTION_VARIANTS` vive en la carta de las dos pantallas, y una sección registrada sin
+            // filas es una página que el anillo no puede entrar.
+            if (routesOpen && !emptyCard) {
                 // The rows are the routes the engine answered, in ONE row model ([RouteFamily.rowsOf]),
                 // so the phone and the painted Kove card paint the same list with the same keys.
                 VariantsSection(

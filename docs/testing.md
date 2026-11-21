@@ -83,12 +83,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 34 clases y 247 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 35 clases y 250 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 34 clases
+powershell -File tools/test-jvm.ps1                                    # las 35 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -374,10 +374,17 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   carta la fija `GuidanceCardTest`, y la columna de banda la fija `MapTopBandTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
   con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
-  carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`; con la carta vacía, no, y
-  `RouteOps` registra la razón. El log de la carta vacía dice `la carta está vacía: no hay destino para calcular rutas`.
-  **Tras la tanda de `Calcular` la lista de rutas vuelve a verse en la carta**: el bloque de los 4 tipos
-  (km, minutos, `✓` del tipo elegido) queda **abierto por la propia tanda**, sin tocar `🛣`, con el panel `🗺` y la
+  carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`. **Con la carta vacía la
+  carta se pinta igualmente**: `🛣` (o `routeCardOpen`) abre la superficie, y la cabecera dice
+  `la carta está vacía: un destino en la pill`; `Calcular`, `Seguir` y `Vaciar` se ven **apagados** (la parada manda
+  las acciones, no la visibilidad de la carta), y cada puerta registra su motivo: `Calcular`
+  `la carta está vacía: no hay destino para calcular rutas`, `Vaciar` `la carta está vacía: no hay paradas que vaciar`,
+  `Invertir` `Ajustes: la carta tiene N parada(s): no hay ruta que invertir`. El bug del campo (2026-11-21) era la regla
+  `routeSize > 0 && (...)`: `🛣` escribía `bloque de rutas abierta (desde la map screen)` y el volcado no tenía carta,
+  porque 0 paradas cerraban la superficie que el rider abrió. **Todas las escrituras de rutas pasan por `RouteOps`**
+  (`appendWp`, `removeWp`, `moveWp`, `clearRoute`, `invertWp`), así que el log nombra la superficie: `Ajustes`, `la carta`, `la TFT`.
+  **Tras la tanda de `Calcular` la lista de rutas vuelve a verse en la carta**: el bloque de las filas de alternativas
+  (`card/alt::<n>`, km, minutos, `●` de la fila elegida) queda **abierto por la propia tanda**, sin tocar `🛣`, con el panel `🗺` y la
   UI de paradas fuera del hueco; `🛣` es la puerta que lo cierra, y la tanda no cierra la lista que el rider lee.
   La etiqueta de la guía es **`Seguir`** (corta), y la clave `card-start` no cambia con la etiqueta.
   `Seguir` debe estar activo solo con una ruta seleccionada, y al pulsarlo debe arrancar la guía. `🛣` solo abre
@@ -385,7 +392,9 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   de radares ni la vigilancia dentro de la carta. El log de la banda dice `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba**
   de la carta, que es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
   que la misma comprobación se hace con `Seguir` en marcha y `🛣` abierta: la línea amarilla y el pie
-  del SDK (168 dp) quedan fuera de la carta. `Vaciar` debe vaciar la carta, el overlay amarillo, la
+  del SDK (168 dp) quedan fuera de la carta, y la carta **se abre durante la guía** (`routeCardOpen` +
+  `RouteCardRules.visible` con 0 o N paradas, y la JVM lo fija: `RouteCardRulesTest`, `CalcVariantsActiveTest`).
+  `Vaciar` debe vaciar la carta, el overlay amarillo, la
   envelope y el gráfico del SDK; el log dice `clearPreviewRoute`/`la ruta se vacía` y `la ruta del preview
   no tiene coordenadas ... el gráfico se limpia`. Si la línea sale detrás de la carta, la pared **izquierda**
   entra en el padding (la carta está a la izquierda, y su Box ya sabe su ancho: 78 % de pantalla). La
@@ -404,7 +413,7 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tools/ring-keys.ps1` sale verde con móvil **46** claves y TFT
   **41** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
   las dos pantallas, y el conjunto de la TFT es subconjunto). En la Kove pintada, la carta de ruta tiene
-  cabecera, waypoints, `Calcular`, `Seguir`, `Vaciar` y las filas de tipos con `🛣`, y **ninguna fila,
+  cabecera, waypoints, `Calcular`, `Seguir`, `Vaciar` y las filas `card/alt::<n>` con `🛣`, y **ninguna fila,
   teja ni línea de radar**; la teja `📷` del panel `🗺` de la moto sigue siendo la única puerta, y `▲▼◀▶`
   al recorrer la carta no encuentra ninguna clave de radar.
 

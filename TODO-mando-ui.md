@@ -385,7 +385,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   el bloque, la tanda abre el bloque de filas con `🗺` y paradas cediendo, y la segunda tanda no lo cierra),
   `RouteCardRulesTest` (carta visible solo con ruta, `🛣` abre filas, `Calcular` y `Seguir` activos con
   una parada, carta vacía desactiva las dos puertas), `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 247 en total.
+  que no queda ninguna clave `routes`. 250 en total.
   **Prueba en el móvil (obligatoria):** con `Seguir` en marcha, `🛣` abre las filas de rutas (`card/alt::<n>`, los 4 tipos del barrido) dentro
   de la carta abajo-izquierda; `Calcular` está visible en la cabecera de la carta con una sola parada, sin abrir
   `🛣`, y **la tanda de `Calcular` deja la lista de rutas visible en la carta sin tocar `🛣`** (el bloque se abre
@@ -440,7 +440,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   la carta vacía, la línea de familia del log (una por cambio), el slice del leg (2 + 3 − 1 = 4 puntos, sin
   hueco), el español que escribió el servidor, el `bodyOf` (`motorcycle` / `es` / `km` / `max_alternates`) y la
   forma de 6 dígitos que ida y vuelta. El anillo: móvil **46** claves, TFT **41**, subconjunto, `card/alt::<n>`
-  escaneado, `ajustes/legal-paths` es teléfono-only. **247 en total.**
+  escaneado, `ajustes/legal-paths` es teléfono-only. **250 en total.**
   **Prueba en el móvil (obligatoria):** con la fila **off**, `Calcular` barre las variantes del SDK y `Seguir`
   guía con el SDK; con la fila **on**, `Calcular` pregunta a Valhalla, la carta pinta la fila
   `camino del router (N km de camino)` y `Seguir` arranca la guía del router. La línea de familia
@@ -468,11 +468,10 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   forma Ajustes. Salen de la tabla `CHIP_AVISOS`, `CARD_AVISOS`, `SECTION_POIS`, `SECTION_RADARS`,
   `poiRow` (`poi::<id>`) y `rowsOfPois` (la lista `＋` de la carta, sin dueño), y `tools/ring-keys.ps1` ya no
   exime `SECTION_RADARS` (el hueco del anillo desaparece con la sección). El anillo queda en móvil **46**
-  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 247 pruebas JVM en total
+  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 250 pruebas JVM en total
   (`RemoteUiRingTest` pierde las aserciones `poi::` y `rowsOfPois`, `test-jvm.ps1` en verde).
   **Prueba en el móvil (obligatoria):** con una ruta en la carta, la carta **no** tiene lista de radares,
-  línea del censo, filas de radares, teja `Avisos` ni línea de 1 km / 500 m / 200 m; `Calcular`, `Seguir
-  ruta`, `Vaciar`, los waypoints y las filas `🛣` siguen pintados. La teja `📷` del panel `🗺` enciende y
+  línea del censo, filas de radares, teja `Avisos` ni línea de 1 km / 500 m / 200 m; `Calcular`, `Seguir`, `Vaciar`, los waypoints y las filas `🛣` siguen pintados. La teja `📷` del panel `🗺` enciende y
   apaga la voz y la vibración, la categoría `Radar` de `📍` saca la lista del censo, y la tarjeta de radar
   de arriba a la izquierda sale al pasar el radar guiando. `capture.ps1 -Slug radar-fuera-de-la-carta -Dump -Screen`.
   **Prueba en la Kove real (obligatoria):** `[hardware]` en la carta pintada de la moto **no** hay ninguna
@@ -486,22 +485,29 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   pulsar sin ruta elegida. La nueva regla: `Seguir` es la puerta de una guía nueva, así que `RouteOps.guide(...,
   closeCard = true)` cierra `routeCardOpen` y `routesOpen`; la recomputación de `＋` en una guía en curso
   usa `closeCard = false` para no cerrar la carta que el rider está editando. `routeCardOpen` es Flow
-  compartida: `RouteCardRules.visible` abre la carta si hay ruta y `routeCardOpen` o `routesOpen` están abiertos;
+  compartida: `RouteCardRules.visible(routeCardOpen, routesOpen)` abre la carta **si el rider la abrió**, con paradas o sin ellas (el número de paradas manda las acciones de dentro, nunca la visibilidad de la superficie);
   `🛣` solo abre/cierra el bloque de filas, no el comportamiento de la carta, y la escalera de escape
   (`● doble`) cierra bloque → carta → capas → paradas. `■` pinta `pal.danger` en el teléfono y la TFT
   (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir`
   está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
   carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
-  247 en total.
+  250 en total.
   **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir` arranca y la carta desaparece
   del mapa; `🛣` trae el bloque de filas de nuevo, y `Calcular` está visible en la cabecera de la carta con una
   sola parada, sin abrir `🛣`; `Seguir` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas,
-  textos, filas de radares, censo ni teja de radar dentro de la carta; `■` es rojo, no cian; con la carta vacía `Seguir` no está
-  seleccionable y el log dice `no hay ruta`.
+  textos, filas de radares, censo ni teja de radar dentro de la carta; `■` es rojo, no cian. **Con la carta vacía
+  `🛣` pinta la carta** (la cabecera dice `la carta está vacía: un destino en la pill`), `Seguir`/`Calcular`/`Vaciar`
+  están apagados, y cada puerta escribe su motivo (`no hay ruta`, `no hay destino para calcular rutas`,
+  `no hay paradas que vaciar`). **La carta se abre guiando**, con la línea de guía pintada y con 0 paradas: el
+  volcado de la sesión 2026-11-21 no tenía carta cuando `🛣` decía `bloque de rutas abierta`, porque la regla vieja
+  (`routeSize > 0 && (...)`) cerraba la superficie que el rider abrió. **Todas las escrituras de rutas pasan por
+  `RouteOps`** (`appendWp`, `removeWp`, `moveWp`, `clearRoute`, `invertWp`), así que el log nombra la superficie
+  (`Ajustes`, `la carta`, `la TFT`), y `Invertir` con 1 parada dice `Ajustes: la carta tiene 1 parada(s): no hay ruta que invertir`.
   **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir` pinta y luego la carta deja de
   pintarse, `🛣` trae el bloque de filas, `Calcular` se pinta en la cabecera de la carta cuando hay una parada,
   `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre `Seguir` no arranca si no hay
-  ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
+  ruta; con la carta vacía, la TFT pinta la carta con la cabecera del motivo y `Vaciar` (`la TFT` en el log)
+  escribe `no hay paradas que vaciar`. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
 
 - [~] **La carta de guiado y `■` pintan al arrancar la guía** — **en código** (`core/GuidanceCard.kt`,
   `core/GuidanceArrow.kt`, `core/MapTopBand.kt`, `ui/PhoneGuidanceCards.kt`, `ui/PhoneMapScreen.kt`,

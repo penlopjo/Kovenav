@@ -82,4 +82,17 @@ class RouteOrderTest {
         val next = RouteStore.appendUnique(r, pin)
         assertTrue(next.size == 2)
     }
+
+    /** `Invertir` es la regla pura de `RouteStore`, así que la carta, el panel Ajustes y la Kove
+     *  invierten la misma ruta, y la carta vacía / de una parada devuelve la **misma** lista (no hay
+     *  ruta que invertir: `RouteOps.invertWp` escribe el motivo en el log y no escribe la ruta). */
+    @Test
+    fun invertingFlipsTheRouteAndOneStopIsNotARouteToFlip() {
+        val r = listOf(wp("a"), wp("b"), wp("c"))
+        assertTrue(RouteStore.invert(r).map { it.placeId } == listOf("c", "b", "a"))
+        val one = listOf(wp("a"))
+        assertSame(one, RouteStore.invert(one))
+        val empty: List<Prediction> = emptyList()
+        assertSame(empty, RouteStore.invert(empty))
+    }
 }

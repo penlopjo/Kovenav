@@ -228,15 +228,22 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // have would be an anillo mentira, and the rows of the routes below **do** carry the type
         // (`usar` / `✓`), so the rider of the bike changes the type by pressing a row.
 
-        // The header names the destination, so the rider reads where the route ends
-        // without counting rows.
+        // The header names the state: with stops it names the destination, and with the card empty it
+        // names the door that fills it. **La carta se pinta vacía**: `RouteCardRules.visible` es la puerta
+        // del rider, y una carta escondida deja `🛣` como una teja que abre nada (2026-11-21, `carta-no-abre`).
         routeCard.addView(
-            skin.tv("${route.size} waypoint(s) · destino: ${route.last().primary}", KoveSp.BODY, p.ink, bold = true),
+            skin.tv(
+                if (route.isEmpty()) "la carta está vacía: un destino en la pill"
+                else "${route.size} waypoint(s) · destino: ${route.last().primary}",
+                KoveSp.BODY, p.ink, bold = true,
+            ),
             skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
         )
 
         // `Seguir` + `Vaciar`: the action chip in CartoDroid cyan, the second one in
-        // plain cyan letters (the phone's `Text` with no background).
+        // plain cyan letters (the phone's `Text` with no background). Las dos letras se pintan
+        // suaves cuando la carta no tiene paradas, y **la puerta sigue siendo la misma llave**
+        // (`card-start`, `card-clear`): el anillo del rider no cambia con la carta vacía.
         val actions = skin.addRow(routeCard)
         // The key is the phone card's key, and **not** the label: the phone rings `card-start`,
         // so with the label as key the ring never appears on the chip of the bike screen, and
@@ -245,17 +252,22 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val go = chip("Seguir", false, p, night, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = skin.rounded(KoveShape.CARD, p.accentSoft, KoveStroke.NONE, 0)
-            setTextColor(p.accent)
+            isEnabled = RouteCardRules.startEnabled(route.size)
+            setTextColor(if (isEnabled) p.accent else p.soft)
         }
         actions.addView(go, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val empty = skin.tv("Vaciar", KoveSp.BODY, p.accent).apply { setPadding(skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt())) }
+        val empty = skin.tv("Vaciar", KoveSp.BODY, p.accent).apply {
+            setPadding(skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()))
+            isEnabled = RouteCardRules.clearEnabled(route.size)
+            setTextColor(if (isEnabled) p.accent else p.soft)
+        }
         ring.ringSpec(RemoteUiKeys.CARD_CLEAR, "Vaciar ruta", empty, { ops.clearRoute() })
         val emptyLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         emptyLp.marginStart = skin.dp(KoveSpace.GAP.toInt())
         actions.addView(empty, emptyLp)
-        // `Calcular` is painted in the head, not behind `🛣`. The card is visible only with a route,
-        // so `●` can press it as soon as one stop is on the card. `🛣` opens/closes the rows list; it
-        // does not move this key, and `📍` does not write POI controls here.
+        // `Calcular` es un head de la carta, no una fila tras `🛣`: la carta lo pinta con paradas o sin
+        // ellas, y `●` lo puede pulsar con la carta vacía: `RouteOps.calcVariants` escribe el motivo en el
+        // log, que es la respuesta la carta no puede dar en dos letras.
         val calc = skin.tv("Calcular", KoveSp.BODY, p.accent).apply {
             setPadding(skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.SM.toInt()))
         }
@@ -272,6 +284,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // the ring for good, and a rider guiding cannot open this card (P4 of the TODO list).
         // ▲ on the first row of the window / ▼ on the last moves the window, and the ring keeps
         // the **same glyph** of the row that arrives (`▲` stays `▲`).
+        if (route.isNotEmpty()) {
         val wayStart = ring.pageStart(RemoteUiKeys.SECTION_WAYPOINTS, route.size, TftPanelOverlay.WAY_PAGE)
         skin.addBox(routeCard, wayBox)
         route.slice(wayStart until min(route.size, wayStart + TftPanelOverlay.WAY_PAGE)).forEachIndexed { i, pt ->
@@ -302,6 +315,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             vertical = true,
             rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
         )
+        }
 
         // The rows of the route: pressing a row is a ring press here with the phone's key
         // (`card/alt::<n>`), so the ring the rider has on the phone card is the ring the rider has on
@@ -309,7 +323,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // painted card cannot paint a different route family than the phone paints. `●` is the row the
         // rider touched. `Calcular` is already painted in the head row, so `🛣` opens/closes the rows
         // without moving the head action. `🛣` is the door of this block in **both** modes.
-        if (KoveState.routesOpen.value) {
+        // **La carta vacía no tiene filas**: el motor no tiene paradas que pedir, y una sección
+        // registrada sin filas es una página que el anillo no puede entrar (la misma regla en la
+        // carta del teléfono, `PhoneRouteCard`).
+        if (KoveState.routesOpen.value && route.isNotEmpty()) {
             val rows = RouteFamily.rowsOf(
                 KoveState.legalPathsOnly.value,
                 KoveState.routeVariants.value,

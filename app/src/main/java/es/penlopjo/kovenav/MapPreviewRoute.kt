@@ -35,6 +35,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -190,18 +191,12 @@ import kotlinx.coroutines.launch
         if (KoveState.navRunning.value) startGuidance(closeCard = false)
     }
 
-    /** `▲`/`▼` from the route card: the stop swaps with its neighbour. The corridor POI
-     *  and radar search re-runs on the new polyline, because it is driven by the route Flow. */
+    /** `▲`/`▼` from the route card: la **misma** puerta de `RouteOps` (`moveWp`), así que la carta del
+     *  teléfono, la carta pintada de la Kove y el panel Ajustes escriben la ruta por una sola puerta y
+     *  dejan la misma línea en el log. El paneo de la ruta sigue la nueva fila por sí mismo, porque
+     *  va por el Flow de la ruta. */
     internal fun MapPreviewActivity.moveWaypoint(p: Prediction, delta: Int) {
-        val cur = KoveRuntime.route.value
-        val next = RouteStore.move(cur, p, delta)
-        if (next === cur) return
-        KoveRuntime.route.value = next
-        RouteStore.save(this, next)
-        // Reordering moves a stop to another km of the corridor: the variants were
-        // computed on the old order, so their numbers are no longer this route's.
-        KoveRuntime.nav?.invalidateVariants()
-        KoveLog.add("route", "'${p.primary}' → posición ${next.indexOf(p) + 1}")
+        RouteOps.moveWp(this, p, delta)
     }
 
     /** Google Maps' compass button: the camera goes back to north-up and flat, keeping

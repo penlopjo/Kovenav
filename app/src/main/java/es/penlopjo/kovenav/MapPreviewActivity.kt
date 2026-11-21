@@ -247,12 +247,10 @@ class MapPreviewActivity : ComponentActivity() {
                         KoveRuntime.search?.placeDetail(p.placeId) { s -> cb(s) }
                     },
                     onRemove = { p ->
-                        val next = KoveRuntime.route.value - p
-                        KoveRuntime.route.value = next
-                        RouteStore.save(this, next)
-                        // A stop removed changes the trip: the km/minutes in the variants list
-                        // were measured on the old waypoints, so the list goes with them.
-                        KoveRuntime.nav?.invalidateVariants()
+                        // `✕` de la fila: la misma puerta de `RouteOps`, así que la carta, la Kove y
+                        // Ajustes vacían la ruta por una sola puerta, y la salida del stop se loga
+                        // (`RouteOps.removeWp` invalida las medias de la lista de rutas).
+                        RouteOps.removeWp(this, p)
                     },
                     // `▲`/`▼` in the card: the stop swaps with its neighbour, so the
                     // rider can put a stop back in the road order (or change the

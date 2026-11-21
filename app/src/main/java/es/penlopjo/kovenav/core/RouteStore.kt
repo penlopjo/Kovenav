@@ -84,6 +84,14 @@ object RouteStore {
         return next
     }
 
+    /** `Invertir`: la ruta se da la vuelta, con la **misma** lista devuelta si no hay ruta que
+     *  invertir (0/1 parada). La regla es pura, así que el `Invertir` de Ajustes, de la carta y de la
+     *  Kove no puede drifitar, y la prueba JVM la afirma sin Context. */
+    fun invert(route: List<Prediction>): List<Prediction> {
+        if (route.size < 2) return route
+        return route.reversed()
+    }
+
     fun load(context: Context): List<Prediction> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_WAYPOINTS, "")

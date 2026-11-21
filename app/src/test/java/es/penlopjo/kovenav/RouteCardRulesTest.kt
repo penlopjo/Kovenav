@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -9,10 +10,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The route-card rules, asserted in JVM, not in a Compose layout: the card exists when there is
- * a route, `Calcular` is active when the card has a stop, `Seguir` is active when there is
- * a route, `🛣` toggles the route rows block, and `📍` is not allowed to make the card a POI
- * surface.
+ * The route-card rules, asserted in JVM, not in a Compose layout: the card is painted when **the rider
+ * opened it** (with stops or without), `Calcular`/`Seguir`/`Vaciar` are active only when the card has a
+ * route, `🛣` toggles the route rows block, and `📍` is not allowed to make the card a POI surface.
+ *
+ * **The stop count never closes the card.** Measured in the field (2026-11-21, `carta-no-abre`): the
+ * rider emptied the waypoints, `🛣` logged `bloque de rutas abierta` four times, and the screen painted
+ * nothing. The old rule `routeSize > 0` hid the surface that has the reason, so `🛣` was a tile that
+ * opened a card that did not exist. The empty card is the door that names the reason, in the phone **and**
+ * in the painted Kove card.
  */
 class RouteCardRulesTest {
 
@@ -20,9 +26,30 @@ class RouteCardRulesTest {
         Prediction(id, name, "$name calle")
 
     @Test
-    fun `the card is painted only when there is a route`() {
-        assertEquals(false, RouteCardRules.visible(0, routeCardOpen = true, routesOpen = true))
+    fun `the card is painted when the rider opened it, with stops or without`() {
+        // El rider abre la carta: se pinta, y la carta vacía pinta el motivo.
+        assertEquals(true, RouteCardRules.visible(0, routeCardOpen = true, routesOpen = false))
+        assertEquals(true, RouteCardRules.visible(0, routeCardOpen = false, routesOpen = true))
         assertEquals(true, RouteCardRules.visible(1, routeCardOpen = true, routesOpen = false))
+        assertEquals(true, RouteCardRules.visible(1, routeCardOpen = false, routesOpen = true))
+        // Cerrada y vacía: no hay superficie, y `Calcular` tampoco tiene parada que pedir.
+        assertEquals(false, RouteCardRules.visible(0, routeCardOpen = false, routesOpen = false))
+    }
+
+    @Test
+    fun `the empty card keeps the three doors of the head`() {
+        KoveRuntime.route.value = emptyList()
+        KoveRuntime.nav = null
+        KoveState.navRunning.value = false
+        // La carta vacía pinta `Calcular`, `Seguir` y `Vaciar` desactivados (`clearEnabled` es la regla
+        // de la carta, y la carta es la que no llama a la puerta), y `Calcular` responde con el motivo
+        // en el log: la carta vacía es la superficie que da la respuesta.
+        assertEquals(false, RouteCardRules.calcEnabled(0))
+        assertEquals(false, RouteCardRules.startEnabled(0))
+        assertEquals(false, RouteCardRules.clearEnabled(0))
+        assertEquals(false, RouteOps.calcVariants("la carta vacía"))
+        assertEquals(false, RouteOps.guide("la carta vacía"))
+        assertEquals(true, KoveLog.dump().contains("la carta está vacía: no hay destino para calcular rutas"))
     }
 
     @Test
@@ -35,13 +62,14 @@ class RouteCardRulesTest {
     }
 
     @Test
-    fun `empty card disables Calcular and Seguir`() {
+    fun `empty card disables Calcular, Seguir and Vaciar`() {
         KoveRuntime.route.value = emptyList()
         KoveRuntime.nav = null
         KoveState.navRunning.value = false
 
         assertEquals(false, RouteCardRules.calcEnabled(0))
         assertEquals(false, RouteCardRules.startEnabled(0))
+        assertEquals(false, RouteCardRules.clearEnabled(0))
         assertEquals(false, RouteOps.calcVariants("la carta vacía"))
         assertEquals(false, RouteOps.guide("la carta vacía"))
     }

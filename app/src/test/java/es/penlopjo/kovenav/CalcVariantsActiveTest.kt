@@ -38,6 +38,29 @@ class CalcVariantsActiveTest {
         assertEquals(false, KoveState.routesOpen.value)
     }
 
+    /** **La carta vacía se pinta, y `🛣` la abre.** Medido en campo 2026-11-21 (`carta-no-abre`): el
+     *  rider vació las paradas, `🛣` contó cuatro aperturas en el log, y la pantalla no pintaba nada:
+     *  la regla vieja (`routeSize > 0`) escondía la carta, así que la teja abría una superficie que no
+     *  existía y `Calcular` tenía el motivo en el log sin pantalla donde leerlo. La carta vacía pinta el
+     *  motivo, y `Calcular` **no** abre el bloque de filas cuando no hay parada que pedir. */
+    @Test
+    fun `an empty card is painted when the rider opens it and Calcular keeps the block closed`() {
+        resetPanelSlotState()
+        KoveRuntime.nav = null
+        KoveRuntime.route.value = emptyList()
+        KoveState.routeCardOpen.value = true
+        // La carta se pinta con la carta abierta y 0 paradas: la puerta del rider manda.
+        assertEquals(true, RouteCardRules.visible(0, routeCardOpen = true, routesOpen = false))
+        // `🛣` abre el bloque, y la carta sigue pintada (con la carta vacía, el bloque no tiene filas).
+        KoveState.routesOpen.value = true
+        assertEquals(true, RouteCardRules.visible(0, routeCardOpen = false, routesOpen = true))
+        // `Calcular` con la carta vacía no abre el bloque ni escribe en la carta.
+        KoveState.routesOpen.value = false
+        assertFalse(RouteOps.calcVariants("la carta vacía de la map screen"))
+        assertEquals(false, KoveState.routesOpen.value)
+        assertEquals(true, KoveLog.dump().contains("la carta está vacía: no hay destino para calcular rutas"))
+    }
+
     /** `Calcular` abre el bloque de filas de la carta: antes la carta calculaba y no pintaba nada,
      *  y la lista de rutas quedaba detrás de `🛣`, que es una puerta de visibilidad y no una tanda.
      *  Al abrir, el panel `🗺` y la UI de paradas ceden el hueco (la misma exclusividad de `🛣`), y

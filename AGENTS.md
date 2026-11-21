@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (34 classes, 247 tests). The report lands in
+- Full check: `.\gradlew.bat test` (35 classes, 250 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -169,8 +169,16 @@ Package: `es.penlopjo.kovenav`
 ## One route surface (`🛣` opens the routes block **inside** the route card)
 
 - **There is only one route surface**: the route card, anchored **bottom-left**, painted in planning
-  **and** guiding. `🛣` only opens/closes the routes block **inside** the card (`Calcular` + the 4 rows of
-  the route types); it is not a panel of the top-right slot, and it does not change route-card behavior.
+  **and** guiding. `🛣` only opens/closes the routes block **inside** the card (`Calcular` + the rows of
+  alternatives); it is not a panel of the top-right slot, and it does not change route-card behavior.
+  **The stop count never closes the card**: `RouteCardRules.visible(routeCardOpen, routesOpen)` is the
+  **rider-opened** door, so `🛣` (or `routeCardOpen`) paints the card even with **0 stops**. The field bug
+  was the rule `routeSize > 0 && (...)`: `🛣` logged the block as opened while no card surface existed, so
+  the rider tapping `🛣` during guiding saw nothing. An empty card paints
+  `la carta está vacía: un destino en la pill`, and `Calcular`/`Seguir`/`Vaciar`/waypoint rows/route rows
+  are gated by the stop count **inside** the painted card (`calcEnabled`, `startEnabled`, `clearEnabled`),
+  painted soft when disabled. `RouteCardRulesTest` asserts visibility with 0 stops; `CalcVariantsActiveTest`
+  asserts the empty card painted and `Calcular` leaving the block closed.
   `ui/PhoneRoutesPanel.kt` is deleted, and
   `RemoteUiKeys.PREFIX_ROUTES` / `SECTION_ROUTES` are gone: with two surfaces the same `Calcular` and
   the same 4 rows had two keys each (`card/calc` vs `routes/calc`), two rings and two painted cards,
@@ -344,6 +352,14 @@ Package: `es.penlopjo.kovenav`
   line lives in `KoveScrollLog` as diagnosis. On the bike panel the page label stays **under the
   ring** (it is drawn only when the ring is inside the section, and this screen has no scroll).
 
+- **Every route write goes through `RouteOps`**, so `KoveLog` names the surface: `RouteOps.appendWp`,
+  `RouteOps.removeWp`, `RouteOps.moveWp`, `RouteOps.clearRoute(ctx, tag)`, `RouteOps.invertWp(ctx, tag)`.
+  Ajustes, the map card, the Kove card (`TftUiOps.clearRoute()` → tag `la TFT`) and the phone card write
+  through these doors; the silent `KoveRuntime.route.value = ...` + `RouteStore.save` writers of
+  `MainActivity`/`MapPreviewActivity`/`MapPreviewRoute`/`TftUiOps` are gone. `Vaciar` on an empty card logs
+  `la carta está vacía: no hay paradas que vaciar` and does not write a route; `Invertir` with < 2 stops logs
+  `Ajustes: la carta tiene N parada(s): no hay ruta que invertir`. `RouteStore.invert` is the pure rule
+  (the same list back when there is no route to flip), asserted in `RouteOrderTest`.
 - `tools/ring-keys.ps1` does not scan `ui/PhoneUi.kt` (the menu is never mirrored), so the
   `route-type` keys and `ajustes/legal-paths` are phone-only by rule; the shared key of the routes block
   (`card/variants`, and its `card/alt::<n>` rows) **is** scanned. `PhoneGuidanceCards.kt` is scanned: its `guidance-stop` square is a phone-only

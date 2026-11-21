@@ -177,8 +177,13 @@ object RouteOps {
     }
 
     /** `Vaciar`: la carta se vacía, el gráfico del SDK se quita, y la guía deja de recomputarse
-     *  sobre la carta vacía. */
+     *  sobre la carta vacía. Con 0 paradas la puerta **no escribe**: el motivo va al log, porque una
+     *  puerta que no se ve es la puerta que el rider vuelve a pulsar (2026-11-21, `carta-no-abre`). */
     fun clearRoute(ctx: Context, tag: String = "la carta") {
+        if (KoveRuntime.route.value.isEmpty()) {
+            KoveLog.add("ruta", "$tag: la carta está vacía: no hay paradas que vaciar")
+            return
+        }
         KoveRuntime.route.value = emptyList()
         RouteStore.save(ctx, emptyList())
         KoveRuntime.nav?.invalidateVariants()
@@ -186,6 +191,23 @@ object RouteOps {
         // para un viaje que ya no está en la carta.
         KoveRuntime.nav?.clearPreviewRoute(tag)
         KoveLog.add("ruta", "la ruta se vacía")
+    }
+
+    /** `Invertir` de la carta Ajustes: la ruta se da la vuelta (el destino pasa a ser el primer stop).
+     *  Es la puerta de `RouteOps`, no una escritura del panel: los escritores silenciosos de Ajustes
+     *  (`route.value - p`, `move`, `reversed`) no dejaban rastro en el log, y el log de campo 2026-11-21
+     *  midió la carta que se vaciaba sin que ninguna línea escribiera quién la vació. */
+    fun invertWp(ctx: Context, tag: String = "Ajustes") {
+        val cur = KoveRuntime.route.value
+        val next = RouteStore.invert(cur)
+        if (next === cur) {
+            KoveLog.add("ruta", "$tag: la carta tiene ${cur.size} parada(s): no hay ruta que invertir")
+            return
+        }
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "$tag invierte la ruta: el destino pasa a ser el primer stop")
     }
 
     /**

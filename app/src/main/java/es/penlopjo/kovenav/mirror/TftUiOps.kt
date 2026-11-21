@@ -103,8 +103,9 @@ class TftUiOps(private val ctx: Context) {
     /** `✕` on a waypoint row. */
     fun removeWaypoint(p: Prediction) = RouteOps.removeWp(ctx, p)
 
-    /** `Vaciar`. */
-    fun clearRoute() = RouteOps.clearRoute(ctx)
+    /** `Vaciar`: la misma puerta de `RouteOps`, con la casa nombrada en el log (la carta de la Kove
+     *  vacía escribe `la TFT: la carta está vacía`, y el log de campo dice qué pantalla la pulsó). */
+    fun clearRoute() = RouteOps.clearRoute(ctx, "la TFT")
 
     /** `Seguir`, and the `●` long of the remote: one rule, one log. */
     fun guide() {

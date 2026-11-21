@@ -288,50 +288,23 @@ class MainActivity : ComponentActivity() {
                     KoveRuntime.search?.predictions(query, lastLocation, result)
                 },
                 onAddToRoute = { p ->
-                    // Same rule as the phone map: two identical stops next to each other
-                    // are refused, so a double tap on one result is one stop.
-                    val cur = KoveRuntime.route.value
-                    val next = RouteStore.appendUnique(cur, p)
-                    if (next === cur) {
-                        KoveLog.add("route", "waypoint repetido: '${p.primary}' ya es el último, no se añade")
-                    } else {
-                        KoveRuntime.route.value = next
-                        RouteStore.save(this, next)
-                        // Coordinates are needed for the map line, the TFT overlay and the
-                        // GPX export: the autocomplete gives place ids, so FindPlace fills
-                        // them in the background; when one lands, persist it.
-                        KoveRuntime.search?.placeCoord(p.placeId) { _, _ ->
-                            RouteStore.save(this, KoveRuntime.route.value)
-                        }
+                    // La misma puerta del `＋` de la carta (`RouteOps.appendWp`): el par repetido se niega
+                    // y la escritura se loga. `route.value = next` a secas era un escritor silencioso, y
+                    // el log de campo 2026-11-21 (`carta-no-abre`) midió la carta que se vaciaba stop a
+                    // stop sin que ninguna línea escribiera quién la vació.
+                    RouteOps.appendWp(this, p)
+                    // Coordinates are needed for the map line, the TFT overlay and the
+                    // GPX export: the autocomplete gives place ids, so FindPlace fills
+                    // them in the background; when one lands, persist it.
+                    KoveRuntime.search?.placeCoord(p.placeId) { _, _ ->
+                        RouteStore.save(this, KoveRuntime.route.value)
                     }
                 },
-                onRemoveFromRoute = { p ->
-                    val next = KoveRuntime.route.value - p
-                    KoveRuntime.route.value = next
-                    RouteStore.save(this, next)
-                },
-                onClearRoute = { RouteOps.clearRoute(this) },
-                onMoveUp = { p ->
-                    // The same swap the map card does: the order logic lives in
-                    // [RouteStore.move], so the phone panel and the map card cannot drift.
-                    val next = RouteStore.move(KoveRuntime.route.value, p, -1)
-                    if (next !== KoveRuntime.route.value) {
-                        KoveRuntime.route.value = next
-                        RouteStore.save(this, next)
-                    }
-                },
-                onMoveDown = { p ->
-                    val next = RouteStore.move(KoveRuntime.route.value, p, 1)
-                    if (next !== KoveRuntime.route.value) {
-                        KoveRuntime.route.value = next
-                        RouteStore.save(this, next)
-                    }
-                },
-                onInvertRoute = {
-                    val next = KoveRuntime.route.value.reversed()
-                    KoveRuntime.route.value = next
-                    RouteStore.save(this, next)
-                },
+                onRemoveFromRoute = { p -> RouteOps.removeWp(this, p) },
+                onClearRoute = { RouteOps.clearRoute(this, "Ajustes") },
+                onMoveUp = { p -> RouteOps.moveWp(this, p, -1) },
+                onMoveDown = { p -> RouteOps.moveWp(this, p, 1) },
+                onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
                 onExportGpx = {
                     val file = RouteStore.exportGpx(this, KoveRuntime.route.value)
                     if (file != null) KoveLog.shareFile(this, file, "application/gpx+xml", "ruta KoveNav")
