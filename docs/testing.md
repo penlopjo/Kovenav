@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 32 clases y 231 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 32 clases y 232 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -132,10 +132,12 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
 - `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
-  coordenadas. La carta vacía no arranca guía; `Seguir ruta` cierra la carta al arrancar, `＋` en una
+  coordenadas; la carta vacía **no abre** el bloque de filas. La tanda de `Calcular` **abre** el bloque de
+  rutas de la carta (el panel `🗺` y la UI de paradas ceden el hueco, y la segunda tanda no cierra la lista).
+  `Seguir` cierra la carta al arrancar, `＋` en una
   guía en curso no la cierra, y `🛣` abre solo el bloque de filas sin cambiar la carta.
 - `RouteCardRulesTest` — la regla compartida de la carta: la carta se pinta solo cuando hay ruta,
-  `🛣` abre el bloque de filas, `Calcular` y `Seguir ruta` están activos con una parada, y la carta
+  `🛣` abre el bloque de filas, `Calcular` y `Seguir` están activos con una parada, y la carta
   vacía desactiva las dos puertas.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
 - `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
@@ -362,7 +364,7 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   mide las bandas de la imagen publicada (la TFT negra se responde con números). Con la preview cerrada, el
   latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de guiado y `■` están en la pantalla al arrancar la guía (comprobación sólo del móvil, sin bici)**:
-  con una ruta en la carta, `Seguir ruta` debe cerrar la carta, poner `navRunning` en true y pintar la columna
+  con una ruta en la carta, `Seguir` debe cerrar la carta, poner `navRunning` en true y pintar la columna
   de guiado arriba-izquierda: la **carta de giro** con el glifo o el bitmap de la maniobra, los metros a la
   maniobra, los km que quedan, y el cuadrado **rojo** `■` de parar. La columna de botones de la derecha
   también lleva `■` en rojo. `capture.ps1 -Slug guia-turn-card -Dump -Screen` saca la captura; el log dice
@@ -374,11 +376,15 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
   carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`; con la carta vacía, no, y
   `RouteOps` registra la razón. El log de la carta vacía dice `la carta está vacía: no hay destino para calcular rutas`.
-  `Seguir ruta` debe estar activo solo con una ruta seleccionada, y al pulsarlo debe arrancar la guía. `🛣` solo abre
+  **Tras la tanda de `Calcular` la lista de rutas vuelve a verse en la carta**: el bloque de los 4 tipos
+  (km, minutos, `✓` del tipo elegido) queda **abierto por la propia tanda**, sin tocar `🛣`, con el panel `🗺` y la
+  UI de paradas fuera del hueco; `🛣` es la puerta que lo cierra, y la tanda no cierra la lista que el rider lee.
+  La etiqueta de la guía es **`Seguir`** (corta), y la clave `card-start` no cambia con la etiqueta.
+  `Seguir` debe estar activo solo con una ruta seleccionada, y al pulsarlo debe arrancar la guía. `🛣` solo abre
   y cierra el bloque de filas de rutas, no abre capas, paradas, chips POI, textos de ayuda, filas de radares, censo
   de radares ni la vigilancia dentro de la carta. El log de la banda dice `la carta de ruta ocupa Npx de abajo`, y el volcado de vista da el **borde de arriba**
   de la carta, que es lo que la banda publica. La carta se pinta también **guiando** (es la única superficie de rutas), así
-  que la misma comprobación se hace con `Seguir ruta` en marcha y `🛣` abierta: la línea amarilla y el pie
+  que la misma comprobación se hace con `Seguir` en marcha y `🛣` abierta: la línea amarilla y el pie
   del SDK (168 dp) quedan fuera de la carta. `Vaciar` debe vaciar la carta, el overlay amarillo, la
   envelope y el gráfico del SDK; el log dice `clearPreviewRoute`/`la ruta se vacía` y `la ruta del preview
   no tiene coordenadas ... el gráfico se limpia`. Si la línea sale detrás de la carta, la pared **izquierda**
@@ -398,7 +404,7 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tools/ring-keys.ps1` sale verde con móvil **46** claves y TFT
   **41** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
   las dos pantallas, y el conjunto de la TFT es subconjunto). En la Kove pintada, la carta de ruta tiene
-  cabecera, waypoints, `Calcular`, `Seguir ruta`, `Vaciar` y las filas de tipos con `🛣`, y **ninguna fila,
+  cabecera, waypoints, `Calcular`, `Seguir`, `Vaciar` y las filas de tipos con `🛣`, y **ninguna fila,
   teja ni línea de radar**; la teja `📷` del panel `🗺` de la moto sigue siendo la única puerta, y `▲▼◀▶`
   al recorrer la carta no encuentra ninguna clave de radar.
 

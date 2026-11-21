@@ -213,7 +213,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         val route = KoveRuntime.route.value
-        // Visible in **both** modes when the route card rule says so. `Seguir ruta` closes the card
+        // Visible in **both** modes when the route card rule says so. `Seguir` closes the card
         // (the route is the map); `🛣` opens the routes block, and the card is painted when the rider
         // left it open or the routes block is open. The rule is [RouteCardRules].
         routeCard.visibility = if (RouteCardRules.visible(route.size, KoveState.routeCardOpen.value, KoveState.routesOpen.value)) View.VISIBLE else View.GONE
@@ -235,14 +235,14 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
         )
 
-        // `Seguir ruta` + `Vaciar`: the action chip in CartoDroid cyan, the second one in
+        // `Seguir` + `Vaciar`: the action chip in CartoDroid cyan, the second one in
         // plain cyan letters (the phone's `Text` with no background).
         val actions = skin.addRow(routeCard)
         // The key is the phone card's key, and **not** the label: the phone rings `card-start`,
         // so with the label as key the ring never appears on the chip of the bike screen, and
-        // the ring the rider had on `Seguir ruta` is lost when the panel takes control (this was
+        // the ring the rider had on `Seguir` is lost when the panel takes control (this was
         // the drift `RemoteUiKeys` exists to kill).
-        val go = chip("Seguir ruta", false, p, night, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
+        val go = chip("Seguir", false, p, night, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = skin.rounded(KoveShape.CARD, p.accentSoft, KoveStroke.NONE, 0)
             setTextColor(p.accent)
@@ -334,7 +334,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 // The row is the press: `●` sets the route type to that variant and paints its route on
                 // the map, the same press the phone row has. On the bike screen this row IS the
                 // route-type control: there is no Ajustes form here, and the rider of the bike changes
-                // the type by pressing a type. The row never starts guidance: `Seguir ruta` is the door.
+                // the type by pressing a type. The row never starts guidance: `Seguir` is the door.
                 ring.ringSpec(
                     RemoteUiKeys.variant(RemoteUiKeys.PREFIX_CARD, v.key),
                     if (v.ok) "${RouteVariants.kmOf(v.meters)} ${v.type.label}" else v.status,
@@ -378,7 +378,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // the census line, the three read-only radar rows, and the `Avisos` chip (phone key `card/avisos`),
         // all of it out of the route surface: flipping the watch adds and removes no route row, and the
         // chip was a **second** ring answering the same `KoveState.radarWatchOn` as the `Radares avisos`
-        // switch of the layers card. The painted card is waypoints, `Calcular`, `Seguir ruta`, `Vaciar` and
+        // switch of the layers card. The painted card is waypoints, `Calcular`, `Seguir`, `Vaciar` and
         // the route-type rows. Radar keeps its own painted surfaces: the `📷` switch of the layers card
         // (`LAYERS_RADAR_WATCH`), the radar card at top-left (`renderRadar`), the `📷` marks of the progress
         // strip and the `Radar` category rows of `📍`. No paradas group, POI row, radar row, help text or

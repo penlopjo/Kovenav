@@ -185,7 +185,7 @@ import kotlinx.coroutines.launch
             "parada en el km ${"%.1f".format(kmAlong)} (${RoadPois.distLabel((offKm * 1000).toInt())} de la carretera) → posición ${idx + 1}: ${p.primary}",
         )
         // The guided route must see the new stop: `setDestinations` with the card as it is. The
-        // card stays open: `＋` in the middle of a ride is not `Seguir ruta`.
+        // card stays open: `＋` in the middle of a ride is not `Seguir`.
         if (KoveState.navRunning.value) startGuidance(closeCard = false)
     }
 
@@ -215,11 +215,11 @@ import kotlinx.coroutines.launch
         )
     }
 
-    /** `Seguir ruta` from the route card: the SDK paints the route over the roads.
+    /** `Seguir` from the route card: the SDK paints the route over the roads.
      *  Con la **guía del router** encendida (P6) la puerta es otra: el SDK no guía una
      *  carretera que Google no ha calculado, así que la guía son los pasos del router, y el
      *  latido de 1 Hz escribe la tarjeta, la voz y la cámara. Si el router no ha contestado,
-     *  se pide el camino y `Seguir ruta` se vuelve a tocar: una guía sin pasos no tiene
+     *  se pide el camino y `Seguir` se vuelve a tocar: una guía sin pasos no tiene
      *  maniobra que decir, y arrancar a ciegas pintaría una tarjeta vacía. */
     internal fun MapPreviewActivity.startGuidance(closeCard: Boolean = true) {
         val route = KoveRuntime.route.value
@@ -227,7 +227,7 @@ import kotlinx.coroutines.launch
         if (KoveState.osmGuiding.value) {
             val plan = KoveState.osmPlan.value
             if (plan == null) {
-                KoveLog.add("guia-osm", "el router no ha contestado: se pide el camino, y `Seguir ruta` se toca otra vez")
+                KoveLog.add("guia-osm", "el router no ha contestado: se pide el camino, y `Seguir` se toca otra vez")
                 OsmRouter.request(waypointsOfRoute(route), KoveState.osmRouterHost.value)
                 return
             }
@@ -239,7 +239,7 @@ import kotlinx.coroutines.launch
                 KoveState.routesOpen.value = false
                 KoveLog.add("ruta", "la carta de ruta se cierra al arrancar la guía")
             }
-            KoveLog.add("guia-osm", "Seguir ruta con el router: ${plan.steps.size} pasos, ${plan.totalMeters} m")
+            KoveLog.add("guia-osm", "Seguir con el router: ${plan.steps.size} pasos, ${plan.totalMeters} m")
             KoveLog.add("guía", "la guía del router arranca: `navRunning` es true, así que `■` está en la columna")
             return
         }

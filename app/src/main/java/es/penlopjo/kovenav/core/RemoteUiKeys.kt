@@ -12,7 +12,7 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
  * paints its border on its own chip of the **same** key (`mirror/TftPanelOverlay.kt`), so the
  * ring the rider sees on the phone is the ring the rider sees on the bike screen. That makes
  * the key a **contract between two files that never compile against each other**: when the
- * panel registered `Seguir ruta` with its label, the phone's `card-start` was the ringed key,
+ * panel registered `Seguir` with its label, the phone's `card-start` was the ringed key,
  * and the ring never appeared on the bike screen for the most important button on the card
  * (measured in the field, and the reason this object exists).
  *

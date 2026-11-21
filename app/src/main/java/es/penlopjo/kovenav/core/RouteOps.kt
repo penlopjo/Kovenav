@@ -13,7 +13,7 @@ import es.penlopjo.kovenav.ui.isManualPin
  * The route actions as **state**, not as UI.
  *
  * These are the presses the rider makes on a result row, a POI row, a waypoint row or the
- * `Seguir ruta` chip. They were written inside [es.penlopjo.kovenav.MapPreviewActivity],
+ * `Seguir` chip. They were written inside [es.penlopjo.kovenav.MapPreviewActivity],
  * because the phone was the only screen that could press. The Kove panel takes the ring when
  * the phone sleeps (see [RemoteUiFocus] and `mirror/TftRemoteUi.kt`), so the same presses
  * have to run with **no activity in front**: the panel window lives in the mirroring service,
@@ -42,7 +42,7 @@ object RouteOps {
     }
 
     /** Start guidance on the route as it is on the card. `false` when the card is empty: the
-     *  log says so, because the rider pressed `Seguir ruta` on a card with no stops. When this
+     *  log says so, because the rider pressed `Seguir` on a card with no stops. When this
      *  is a **new** start, the route card closes: the rider asked for guidance, not for a card
      *  covering the map. Recomputing a guided route (`＋` in the middle of the ride) keeps the card
      *  open, because `closeCard = false` is the rule of that insert. */
@@ -64,7 +64,10 @@ object RouteOps {
 
     /** `Calcular` de la carta: la tanda de 4 tipos sobre la carta **tal como está**. Es activa
      *  siempre que la carta tenga al menos un stop; con la carta vacía el `Calcular` queda sin
-     *  objeto, y el log lo dice. `Calcular` no arranca la guía: `Seguir ruta` es la puerta de la guía. */
+     *  objeto, y el log lo dice. `Calcular` **abre** el bloque de filas de la carta
+     *  ([KoveState.openRoutesBlock]), así que las rutas que van contestando se ven en la carta sin
+     *  tocar `🛣`, y el mapa queda con las líneas del SDK. `Calcular` no arranca la guía: `Seguir` es
+     *  la puerta de la guía, y `🛣` es la puerta que cierra el bloque. */
     fun calcVariants(tag: String = "la carta"): Boolean {
         val route = KoveRuntime.route.value
         if (route.isEmpty()) {
@@ -72,6 +75,9 @@ object RouteOps {
             return false
         }
         KoveRuntime.nav?.sweepVariants(destinationsOf(route))
+        // La tanda abre el bloque: la carta pinta las filas que van llegando (km, minutos, `✓`), y
+        // el panel `🗺` / la UI de paradas ceden el hueco, que es la misma exclusividad de `🛣`.
+        KoveState.openRoutesBlock(tag)
         // La guía del router (P6): `Calcular` pide también el camino al router con las mismas
         // paradas, y la respuesta publica la línea (`OsmSteps.publish`), que es la carretera que
         // el pintor, la tarjeta y la cámara leen. Con la guía off el router no se pide: una
@@ -191,7 +197,7 @@ object RouteOps {
             if (!appendWp(ctx, p)) return
             KoveLog.add("ruta", "'${p.primary}' no tiene coordenadas: se añade al final de la ruta")
             // The guided route must see the new stop. `＋` during guidance is a recomputation, not
-            // the `Seguir ruta` door, so the card stays where the rider can keep reading it.
+            // the `Seguir` door, so the card stays where the rider can keep reading it.
             if (KoveState.navRunning.value) guide("＋ sin coords", closeCard = false)
             return
         }

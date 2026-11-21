@@ -106,7 +106,7 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   the panel as an **overlay pinned to the top-right**, never inside the column: as a
  *   column child the tiles slid down and off the bottom of the screen when the panel
  *   opened (see the layout note in the code);
- * - the route card on the **left** when planning: the waypoints in order, `Seguir ruta`,
+ * - the route card on the **left** when planning: the waypoints in order, `Seguir`,
  *   `Vaciar`, `Calcular` and — with `🛣` open — the rows of the 4 route types. Radar is **not**
  *   in the card: the card is the route surface, and a speed camera is not a route action. The
  *   radar lives in its own surfaces: the **`📷` switch** of the layers panel (`Radares avisos`),
@@ -254,7 +254,7 @@ fun PhoneMapScreen(
      *  top-right slot: `🗺` and `📍` are its two doors (see the one-slot rule at
      *  [KoveState.toggleLayers]), and opening `🛣` takes the card's room, not the slot. */
     val routesOpen by KoveState.routesOpen.collectAsState()
-    /** The route card itself. `Seguir ruta` closes it after guidance starts; `🛣` opens the card
+    /** The route card itself. `Seguir` closes it after guidance starts; `🛣` opens the card
      *  and its routes block. The card is visible only while this flag is open and the route is not
      *  empty. */
     val routeCardOpen by KoveState.routeCardOpen.collectAsState()
@@ -348,7 +348,7 @@ fun PhoneMapScreen(
         // child of the planning column it ate what the list left, and while guiding the column it
         // lived in was not composed, so the rider who had started the trip had no route surface at
         // all. 35 % is the share the planning card always had, with a floor of 150 dp so the stops,
-        // `Seguir ruta`, `Vaciar` and (with `🛣` open) `Calcular` + the rows fit.
+        // `Seguir`, `Vaciar` and (with `🛣` open) `Calcular` + the rows fit.
         val cardH = (maxHeight * 0.35f).coerceAtLeast(150.dp)
         // The widths the row sizes come from are read **inside** each search Column (a
         // `ColumnWithConstraints`), where `maxWidth` is already the safe width minus the rail.
@@ -681,7 +681,7 @@ fun PhoneMapScreen(
 
             // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
             // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
-            // the stops, `Seguir ruta`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
+            // the stops, `Seguir`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
             // types. Radar is **not** in the card: the `📷` tile of the layers panel is the watch door, the
             // radar card at top-left is the radar the rider reads guiding, the `Radar` category of `📍` is
             // the census list, and the strip marks and the map pins carry the cameras. The `🛣` routes
@@ -690,10 +690,10 @@ fun PhoneMapScreen(
             // a card and a panel showing the same list were two rings, two `Calcular` and two painted
             // surfaces answering the same rider in two words.
             //
-            // `routeCardOpen`: the card is the only route surface, and `Seguir ruta` closes it when
+            // `routeCardOpen`: the card is the only route surface, and `Seguir` closes it when
             // guidance starts (the route lives on the map, not under a card). `🛣` toggles the routes
             // block visibility; the card rule is [RouteCardRules], so the tile does not change the
-            // behavior of `Calcular`, `Seguir ruta` or `Vaciar`.
+            // behavior of `Calcular`, `Seguir` or `Vaciar`.
             // `heightIn(max = cardH)`: the card does not scroll, so its height is bounded by the
             // screen share, and the framed route lands **below** it: the card publishes its own
             // **top** through `bottomBandSlot`, the band is the room under it, and the camera padding

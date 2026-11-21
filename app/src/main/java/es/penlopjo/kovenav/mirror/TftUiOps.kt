@@ -107,7 +107,7 @@ class TftUiOps(private val ctx: Context) {
     /** `Vaciar`. */
     fun clearRoute() = RouteOps.clearRoute(ctx)
 
-    /** `Seguir ruta`, and the `●` long of the remote: one rule, one log. */
+    /** `Seguir`, and the `●` long of the remote: one rule, one log. */
     fun guide() {
         RouteOps.guide("la TFT")
     }
@@ -125,7 +125,7 @@ class TftUiOps(private val ctx: Context) {
 
     /** A variant row pressed: the route **type** moves to that variant and its route is drawn in
      *  full on the map ([NavCoordinator.previewVariant] writes the persisted type itself). The row
-     *  never starts guidance: `Seguir ruta` is the door that starts it. */
+     *  never starts guidance: `Seguir` is the door that starts it. */
     fun pickVariant(v: RouteVariant) = KoveRuntime.nav?.previewVariant(v)
 
     /** Ticking a POI category: one billable `SearchNearby` per circle of the corridor. */

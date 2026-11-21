@@ -378,7 +378,7 @@ class NavCoordinator(private val app: Application) {
      * [RouteVariants.probeOrder] (the chosen type last), so the map ends on the route the rider
      * has chosen, and the list is shown with the chosen type first ([RouteVariants.displayOrder]).
      *
-     * Guidance is not the door of `Calcular`: `Seguir ruta` is the only door that starts it.
+     * Guidance is not the door of `Calcular`: `Seguir` is the only door that starts it.
      *
      * [destinations] is the **route card as it is now**, not the last trip routed: a rider who
      * has just inserted a stop mid-ride (`＋` on a gas station) gets the alternatives of the route
@@ -401,7 +401,7 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("ruta", "la tanda de rutas ya está en curso")
             return
         }
-        // The waypoints of the card become the trip the list belongs to, so `Seguir ruta` runs
+        // The waypoints of the card become the trip the list belongs to, so `Seguir` runs
         // exactly these stops.
         lastWaypoints = wps
         // The 4 route types of the Ajustes block: every one is a combination the SDK answers in
@@ -424,7 +424,7 @@ class NavCoordinator(private val app: Application) {
     ) {
         if (i >= cands.size) {
             // The list is shown with the chosen type first (the probes were asked with it last, so
-            // the map shows it), and the rider picks from that list with `Seguir ruta`.
+            // the map shows it), and the rider picks from that list with `Seguir`.
             val shown = RouteVariants.displayOrder(KoveState.routeType.value, acc)
             KoveState.routeVariants.value = shown
             KoveState.variantsBusy.value = false
@@ -435,7 +435,7 @@ class NavCoordinator(private val app: Application) {
             )
             // The last probe **is** the route of the chosen type, so the map shows it. The map
             // must keep guiding the route it was guiding, and the probes never start guidance:
-            // `Seguir ruta` (`navigate`) is the door that starts it. The guided route is asked
+            // `Seguir` (`navigate`) is the door that starts it. The guided route is asked
             // again, so the probe that was drawn does not stay as the route being followed.
             if (KoveState.navRunning.value) {
                 computeRoute(nav, wps, simulate = false, speedKmh = 60f, flags = currentFlags())
@@ -494,7 +494,7 @@ class NavCoordinator(private val app: Application) {
     /**
      * A route of the list is picked: the Ajustes block moves to the type that route was computed
      * with, and **that route is drawn in full on the map** (the probe of the type, asked with
-     * `SHOW_ALL`). Pressing a row does **not** start guidance: `Seguir ruta` is the only door that
+     * `SHOW_ALL`). Pressing a row does **not** start guidance: `Seguir` is the only door that
      * starts it, and it runs the route the row left selected (see [RouteType],
      * [KoveState.routeType]).
      *
@@ -515,7 +515,7 @@ class NavCoordinator(private val app: Application) {
             return
         }
         KoveState.setRouteType(v.type)
-        KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)} (la guía no arranca: `Seguir ruta` es la puerta)")
+        KoveLog.add("ruta", "elegida: ${RouteVariants.summary(v)} (la guía no arranca: `Seguir` es la puerta)")
         // Planning: the probe draws the chosen route in full on the map, guidance stays off, and
         // when the SDK answers the framing is asked, so the route appears **whole** in the visible
         // part of the map (see [KoveState.routesFrame]). While guiding, the collector of the
@@ -646,7 +646,7 @@ class NavCoordinator(private val app: Application) {
         // The SDK's foreground service — the guidance notification the rider sees — is the
         // **navigator's** service, not guidance's: `stopGuidance()` alone leaves it alive for
         // the whole app session. The navigator is released: the SDK stops its service, and
-        // the next `Seguir ruta` asks for a new one through `onNavigatorReady`.
+        // the next `Seguir` asks for a new one through `onNavigatorReady`.
         navigator = null
         navigatorRequested.set(false)
         // The SDK's `NavigationService` is declared in the app's merged manifest (the SDK
@@ -684,7 +684,7 @@ class NavCoordinator(private val app: Application) {
     }
 
     /**
-     * `Seguir ruta` with the router guide (P6). The SDK is not touched: the road is one Google
+     * `Seguir` with the router guide (P6). The SDK is not touched: the road is one Google
      * has not computed, so `setDestinations` has nothing to guide, and the only thing the ride
      * needs is the 1 Hz beat, which is the same loop that feeds the Kove card, the radar and
      * `OsmNav.tick`. `navRunning` is the flag that keeps the beat alive, so the rider sees

@@ -8,8 +8,8 @@ package es.penlopjo.kovenav.core
  *
  * - the card exists only when there is a route;
  * - `Calcular` is active whenever there is a stop to sweep;
- * - `Seguir ruta` is active whenever there is a route to guide;
- * - `🛣` toggles the routes block visibility, not the behavior of `Calcular`, `Seguir ruta`
+ * - `Seguir` is active whenever there is a route to guide;
+ * - `🛣` toggles the routes block visibility, not the behavior of `Calcular`, `Seguir`
  *   or `Vaciar`;
  * - `📍` is the POI/search UI door, not a tenant of the route card.
  *
@@ -26,7 +26,7 @@ object RouteCardRules {
      *  while the SDK sweep is running. */
     fun calcEnabled(routeSize: Int): Boolean = routeSize > 0
 
-    /** `Seguir ruta` is tappable when the card has a route. It is the door that starts guidance. */
+    /** `Seguir` is tappable when the card has a route. It is the door that starts guidance. */
     fun startEnabled(routeSize: Int): Boolean = routeSize > 0
 
     /** `🛣` opens/closes the routes block inside the card. It is a visibility rule, not a route

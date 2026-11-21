@@ -8,8 +8,9 @@
 # file when the screen passed 1000 lines), and the panel registers and rings in its view tree
 # (`mirror/TftPanelOverlay.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelRing.kt`). When the
 # panel rings a key the phone does not draw, the ring the rider reads on the bike screen is a
-# lie, and when the phone rings a key the panel labels differently (the `Seguir ruta` case:
-# key `card-start` on the phone, key `Seguir ruta` on the panel), the ring disappears from the
+# lie, and when the phone rings a key the panel labels differently (the historic `Seguir ruta` case:
+# key `card-start` on the phone, key `Seguir ruta` on the panel, which is fixed: the **label** is
+# `Seguir` on the two surfaces and the **key** is `card-start` on the two), the ring disappears from the
 # bike screen on the most important button of the card.
 #
 # Scanning **one** file of each side is the bug the file lists exist to kill: on a clean tree the

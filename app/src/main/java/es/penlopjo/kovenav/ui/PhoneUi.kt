@@ -653,13 +653,13 @@ fun PhoneUi(
                     }
                     RemoteUiScrollHint(wayState, night, "paradas")
                     Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = KoveSp.META.sp)
-                    // `Seguir ruta` is the same control as the card's, so it is the same key
+                    // `Seguir` is the same control as the card's, so it is the same key
                     // (`card-start`): the ring the rider reads on the phone is the ring the
                     // panel paints, and the label is the word of this screen.
                     val canStart = route.isNotEmpty() && !navRunning
                     val startAction: () -> Unit = {
                         onStartNav(false, speed)
-                        // `Seguir ruta` es el final de la búsqueda: la ruta se pinta
+                        // `Seguir` es el final de la búsqueda: la ruta se pinta
                         // sobre las carreteras en el mapa del SDK, así que la pantalla
                         // entrega al rider al mapa (el mismo que abre el tile «Mapa»)
                         // en cuanto arranca la guía, no en esta lista de resultados.
@@ -673,11 +673,11 @@ fun PhoneUi(
                             .then(
                                 if (canStart) {
                                     Modifier
-                                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", startAction)
+                                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir", startAction)
                                         .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
                                 } else Modifier,
                             ),
-                    ) { Text("Seguir ruta") }
+                    ) { Text("Seguir") }
                     val canInvert = route.size > 1
                     OutlinedButton(
                         onClick = onInvertRoute,

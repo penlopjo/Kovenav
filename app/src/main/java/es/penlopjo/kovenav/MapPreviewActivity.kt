@@ -374,7 +374,7 @@ class MapPreviewActivity : ComponentActivity() {
                     onCalcVariants = { RouteOps.calcVariants("la carta") },
                     // A row pressed: the Ajustes block moves to the type that route was computed
                     // with (persisted, as the block is) and its route is drawn on the map. The row
-                    // does **not** start guidance: `Seguir ruta` (`onStartNav`) is the door that
+                    // does **not** start guidance: `Seguir` (`onStartNav`) is the door that
                     // starts it, and it runs the route the row left selected.
                     onPickVariant = { v ->
                         prefs().edit()
@@ -410,7 +410,7 @@ class MapPreviewActivity : ComponentActivity() {
         // A press on a row of the routes list writes the **same** Flow (`previewVariant`), so the
         // mid-ride swap is this collector: the row does not start guidance and does not bill a
         // second computation of the route. With no route on screen the recomputation is a no-op
-        // (`navRunning` false), and the route stays a preview on the map until `Seguir ruta`.
+        // (`navRunning` false), and the route stays a preview on the map until `Seguir`.
         lifecycleScope.launch {
             KoveState.routeType.collect { t ->
                 KoveLog.add("ruta", "tipo de ruta elegido: ${t.label}")

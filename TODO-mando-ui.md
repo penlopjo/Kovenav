@@ -361,7 +361,13 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   **`Calcular` está en la cabecera de la carta, visible y activo si hay al menos un stop**:
   `RouteCardRules.visible`, `RouteCardRules.calcEnabled` y `RouteOps.calcVariants("la carta")` son la puerta,
   `TftUiOps` usa la misma puerta, y la fila `Calcular` de la carta queda deshabilitada solo con la tanda en
-  curso. **`Seguir ruta` solo está activo si hay una ruta seleccionada**, y `RouteOps.guide` arranca la guía.
+  curso. **`Calcular` abre el bloque de filas de la carta** (`KoveState.openRoutesBlock`): la tanda pinta las
+  4 rutas en el mapa y las filas que van llegando (km, minutos, `✓`) se ven en la carta sin tocar `🛣`; sin esta
+  puerta la carta calculaba y no mostraba nada, y la lista quedaba detrás de `🛣` (que es una puerta de
+  visibilidad, no una tanda). La apertura toma el hueco igual que `🛣` (el panel `🗺` y la UI de paradas ceden), y
+  la tanda **no** cierra la lista que el rider está leyendo. **`Seguir` (la etiqueta corta, no `Seguir ruta`) solo
+  está activo si hay una ruta seleccionada**, y `RouteOps.guide` arranca la guía; la clave `card-start` no cambia
+  con la etiqueta.
   **`🛣` solo abre y cierra el bloque de filas** (`RouteCardRules.toggleRoutesOpen`), no abre capas, paradas,
   chips POI, filas POI, textos de ayuda, filas de radares, censo, teja de radar, `Avisos` ni la lista `📍` dentro
   de la carta. `📍` abre la
@@ -375,19 +381,21 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   cierra `🗺`, `📍` y la búsqueda escrita, porque las filas de la carta y el panel de capas no pueden
   tapar el mapa a la vez). 7 pruebas JVM (`MapBottomBandTest` añade el bloque `🛣` dentro de la carta:
   pagar 1044 px y dejar el encuadre entre las dos paredes), `RouteDrawTest` (plan DRAW/CLEAR para vaciar),
-  `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino),
-  `RouteCardRulesTest` (carta visible solo con ruta, `🛣` abre filas, `Calcular` y `Seguir ruta` activos con
+  `CalcVariantsActiveTest` (una parada activa `Calcular`, la carta vacía dice que no hay destino y no abre
+  el bloque, la tanda abre el bloque de filas con `🗺` y paradas cediendo, y la segunda tanda no lo cierra),
+  `RouteCardRulesTest` (carta visible solo con ruta, `🛣` abre filas, `Calcular` y `Seguir` activos con
   una parada, carta vacía desactiva las dos puertas), `PanelSlotTest` y `RemoteUiRingTest` afirman
-  que no queda ninguna clave `routes`. 231 en total.
-  **Prueba en el móvil (obligatoria):** con `Seguir ruta` en marcha, `🛣` abre las filas de los 4 tipos dentro
+  que no queda ninguna clave `routes`. 232 en total.
+  **Prueba en el móvil (obligatoria):** con `Seguir` en marcha, `🛣` abre las filas de los 4 tipos dentro
   de la carta abajo-izquierda; `Calcular` está visible en la cabecera de la carta con una sola parada, sin abrir
-  `🛣`; `Seguir ruta` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas, textos, filas de
+  `🛣`, y **la tanda de `Calcular` deja la lista de rutas visible en la carta sin tocar `🛣`** (el bloque se abre
+  con la tanda, y `🛣` lo cierra); `Seguir` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas, textos, filas de
   radares, censo ni teja de radar dentro de la carta; la línea amarilla y el pie del SDK (168 dp) quedan fuera de la carta, `Vaciar` quita
   la carta, el overlay amarillo, las coordenadas del envelope y el gráfico del SDK, y `tools/ring-keys.ps1` sale
   verde con la carta pintada.
   **Prueba en la Kove real (obligatoria):** guiando, `🛣` pinta la carta de ruta en la esquina
   abajo-izquierda de la pantalla de la moto, `▲▼` recorre las 4 filas de tipos y `●` pone la ruta,
-  `Calcular` barre las 4 variantes en la misma carta, `Seguir ruta` arranca y `Vaciar` vacía la ruta.
+  `Calcular` barre las 4 variantes en la misma carta, `Seguir` arranca y `Vaciar` vacía la ruta.
   La carta cuelga del ancla de la carta de ruta (600x1024 a 320 dpi), y las filas se ajustan dentro de
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
 
@@ -399,7 +407,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   teja con la misma clave, así que la vigilancia de 1 Hz tenía dos puertas, dos anillos y dos tejas
   pintadas para un solo estado (`KoveState.radarWatchOn`), y la lista de filas no lo era: flipar la
   vigilancia no añadía ni quitaba ninguna fila, así que la carta no tenía nada que decir del interruptor.
-  La carta de ruta es la **superficie de la ruta**: waypoints, `Calcular`, `Seguir ruta`, `Vaciar` y las
+  La carta de ruta es la **superficie de la ruta**: waypoints, `Calcular`, `Seguir`, `Vaciar` y las
   filas de los 4 tipos. **Nada de radar dentro**, en el móvil y en la carta pintada.
   Las puertas del radar quedan en sus superficies, **una cada una**: la teja `📷` (`Radares avisos`) del
   panel `🗺` (la única de la vigilancia, pintada por las dos pantallas), la categoría `Radar` de `📍` (la
@@ -408,7 +416,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   forma Ajustes. Salen de la tabla `CHIP_AVISOS`, `CARD_AVISOS`, `SECTION_POIS`, `SECTION_RADARS`,
   `poiRow` (`poi::<id>`) y `rowsOfPois` (la lista `＋` de la carta, sin dueño), y `tools/ring-keys.ps1` ya no
   exime `SECTION_RADARS` (el hueco del anillo desaparece con la sección). El anillo queda en móvil **46**
-  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 231 pruebas JVM en total
+  claves y TFT **41**, subconjunto, y ninguna clave de radar vive en la carta. 232 pruebas JVM en total
   (`RemoteUiRingTest` pierde las aserciones `poi::` y `rowsOfPois`, `test-jvm.ps1` en verde).
   **Prueba en el móvil (obligatoria):** con una ruta en la carta, la carta **no** tiene lista de radares,
   línea del censo, filas de radares, teja `Avisos` ni línea de 1 km / 500 m / 200 m; `Calcular`, `Seguir
@@ -421,26 +429,26 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
 
 - [~] **La carta se cierra al seguir ruta, y `■` es rojo** — **en código** (`core/KoveState.kt`,
   `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `core/RouteCardRules.kt`,
-  `MapPreviewRoute.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`). Tres defectos: `Seguir ruta`
-  dejaba la carta tapando el mapa guiando; `■` era azul/cian de acción, no rojo de parada; `Seguir ruta` se podía
-  pulsar sin ruta elegida. La nueva regla: `Seguir ruta` es la puerta de una guía nueva, así que `RouteOps.guide(...,
+  `MapPreviewRoute.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelOverlay.kt`). Tres defectos: `Seguir`
+  dejaba la carta tapando el mapa guiando; `■` era azul/cian de acción, no rojo de parada; `Seguir` se podía
+  pulsar sin ruta elegida. La nueva regla: `Seguir` es la puerta de una guía nueva, así que `RouteOps.guide(...,
   closeCard = true)` cierra `routeCardOpen` y `routesOpen`; la recomputación de `＋` en una guía en curso
   usa `closeCard = false` para no cerrar la carta que el rider está editando. `routeCardOpen` es Flow
   compartida: `RouteCardRules.visible` abre la carta si hay ruta y `routeCardOpen` o `routesOpen` están abiertos;
   `🛣` solo abre/cierra el bloque de filas, no el comportamiento de la carta, y la escalera de escape
   (`● doble`) cierra bloque → carta → capas → paradas. `■` pinta `pal.danger` en el teléfono y la TFT
-  (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir ruta`
+  (`KovePalInt.danger`, `CartRed`), `▲` es `accent`/cyan y `N`/`◎` `warn`/amarillo. La fila `Seguir`
   está deshabilitada con la carta vacía, y `RouteOps.guide` lo logra. 4 pruebas JVM: carta vacía no guía,
   carta con una stop cierra la carta al arrancar, `＋` con `closeCard=false` no la cierra, y `🛣` abre
-  231 en total.
-  **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir ruta` arranca y la carta desaparece
+  232 en total.
+  **Prueba en el móvil (obligatoria):** con una ruta elegida, `Seguir` arranca y la carta desaparece
   del mapa; `🛣` trae el bloque de filas de nuevo, y `Calcular` está visible en la cabecera de la carta con una
-  sola parada, sin abrir `🛣`; `Seguir ruta` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas,
-  textos, filas de radares, censo ni teja de radar dentro de la carta; `■` es rojo, no cian; con la carta vacía `Seguir ruta` no está
+  sola parada, sin abrir `🛣`; `Seguir` solo está activo si hay ruta seleccionada; `📍` no añade chips, filas,
+  textos, filas de radares, censo ni teja de radar dentro de la carta; `■` es rojo, no cian; con la carta vacía `Seguir` no está
   seleccionable y el log dice `no hay ruta`.
-  **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir ruta` pinta y luego la carta deja de
+  **Prueba en la Kove real (obligatoria):** en la TFT pintada, `Seguir` pinta y luego la carta deja de
   pintarse, `🛣` trae el bloque de filas, `Calcular` se pinta en la cabecera de la carta cuando hay una parada,
-  `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre `Seguir ruta` no arranca si no hay
+  `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre `Seguir` no arranca si no hay
   ruta. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
 
 - [~] **La carta de guiado y `■` pintan al arrancar la guía** — **en código** (`core/GuidanceCard.kt`,
@@ -455,7 +463,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   `KoveState.navRunning = true` sin esperar al SDK. La carta sólo se pinta si `GuidanceCard.visible` es
   true, no si el payload TBT está vacío, y la top band usa un solo slot `guidance` para carta, radar y
   barra. `tools/ring-keys.ps1` acepta `guidance-stop` como hueco solo de móvil. 6 pruebas JVM de
-  `GuidanceCardTest` + 1 de `MapTopBandTest`. **Prueba en el móvil (obligatoria):** tras `Seguir ruta` se ve
+  `GuidanceCardTest` + 1 de `MapTopBandTest`. **Prueba en el móvil (obligatoria):** tras `Seguir` se ve
   la carta, `■` está rojo, `capture.ps1 -Slug guia-turn-card -Dump -Screen` y el log dice `la guía arranca:
   navRunning es true, así que ■ está en la columna`.
 
@@ -721,7 +729,7 @@ eso sólo lo da la app pintando sus propias teselas.
       (`maneuver` es -1: una carretera que Google no calculó no tiene maniobra del SDK).
       `startOsmRide` levanta el latido sin SDK (el SDK no tiene ruta que guiar), y `stopNavigation`
       para la guía del router con `■`.
-    - `MapPreviewRoute.startGuidance` — `Seguir ruta` es la puerta: con la guía del router encendida
+    - `MapPreviewRoute.startGuidance` — `Seguir` es la puerta: con la guía del router encendida
       arranca `OsmNav.start(plan)` + `startOsmRide()`, y sin plan pedido se pide el camino y la
       puerta se toca otra vez (una guía sin pasos no tiene maniobra que decir).
       `waypointsOfRoute` salta la parada sin coordenadas y lo escribe en el log.
@@ -770,7 +778,7 @@ eso sólo lo da la app pintando sus propias teselas.
   - **Pendiente `[hardware]` de la voz, la vibración y el recálculo: la puerta está bloqueada por el
     keyguard, no por el código.** El móvil quedó bloqueado con clave a mitad de la sesión de 2026-11-20
     (`isKeyguardShowing=true`), los taps siguientes cayeron en el keyguard, y la respuesta 200 del router y
-    el arranque de `Seguir ruta` siguen sin medirse. Hacen falta los dedos del rider.
+    el arranque de `Seguir` siguen sin medirse. Hacen falta los dedos del rider.
   - **Medido en el móvil, sin la bici (2026-11-20, `tmp/device/2026-11-20-osm/notes.txt`)**: la
     tarjeta de Ajustes está en pantalla y persiste (`GUÍA OSM (ROUTER)`, `router: …`), el TTS de la
     guía se crea al arrancar (`guia-osm: TTS lista (es-ES)`), y `Calcular` con la guía encendida pide
@@ -779,7 +787,7 @@ eso sólo lo da la app pintando sus propias teselas.
     `User-Agent` de la app (`5e7def5`). Hubo respuesta HTTP: la petición **llega** al servidor, y la
     puerta de red (los datos del móvil, con el hotspot de la Kove sin internet) sirve para el router.
     El móvil quedó **bloqueado con clave** a mitad de sesión (`isKeyguardShowing=true`) y los taps
-    siguientes cayeron en el keyguard: la respuesta 200 y el arranque de `Seguir ruta` siguen sin
+    siguientes cayeron en el keyguard: la respuesta 200 y el arranque de `Seguir` siguen sin
     medirse.
   - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
     con la pantalla apagada (modo pintado), TTS + vibración, el recálculo después de 8 s sostenidos

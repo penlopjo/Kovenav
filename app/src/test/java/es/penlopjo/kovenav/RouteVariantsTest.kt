@@ -126,7 +126,7 @@ class RouteVariantsTest {
     @Test
     fun pressingARowSelectsAndNeverStartsGuidance() {
         // The state rule behind the rows: pressing a row moves the route type (the Ajustes block),
-        // and `navRunning` is **not** written: `Seguir ruta` is the door that starts guidance.
+        // and `navRunning` is **not** written: `Seguir` is the door that starts guidance.
         KoveState.navRunning.value = false
         KoveState.setRouteType(RouteType.SecondaryRoads)
         assertEquals(RouteType.SecondaryRoads, KoveState.routeType.value)

@@ -144,13 +144,13 @@ object KoveState {
     val layersOpen = MutableStateFlow(false)
     val poisOpen = MutableStateFlow(false)
     /** `🛣`: the routes **block inside the route card** — the 4 rows of the route types. `Calcular`
-     *  lives in the card head, so `🛣` opens/closes the list without changing `Calcular`, `Seguir ruta`
+     *  lives in the card head, so `🛣` opens/closes the list without changing `Calcular`, `Seguir`
      *  or `Vaciar`. One surface, one prefix (`card`): the routes panel that repeated the same rows
      *  with a second prefix is gone, and the card is painted in planning **and** guiding. */
     val routesOpen = MutableStateFlow(false)
 
     /** The visibility of the route card itself. It starts open so the rider sees the card with the
-     *  first stop. `Seguir ruta` closes it once guidance starts: the route is the map, not a card
+     *  first stop. `Seguir` closes it once guidance starts: the route is the map, not a card
      *  sitting on the map. `🛣` opens the routes block; the card is drawn when `routeCardOpen` is true
      *  or `routesOpen` is true (see [RouteCardRules]). */
     val routeCardOpen = MutableStateFlow(true)
@@ -229,11 +229,11 @@ object KoveState {
 
     /**
      * `🛣`: the door of the routes block **inside the route card**, and the door that brings the card
-     * back when the card has been closed (`Seguir ruta` closes the card after guidance starts).
+     * back when the card has been closed (`Seguir` closes the card after guidance starts).
      * Opening takes the block, so the layers panel and the **whole** search UI go with it (typed text
      * included, same rule as [toggleLayers]: the pill would keep writing a debounced search whose
      * results the card paints over). Closing is a plain close. The tile is a visibility door for the
-     * routes rows; it does not modify `Calcular`, `Seguir ruta` or `Vaciar`.
+     * routes rows; it does not modify `Calcular`, `Seguir` or `Vaciar`.
      */
     fun toggleRoutes(from: String) {
         if (routesOpen.value) {
@@ -251,6 +251,27 @@ object KoveState {
         }
         routesOpen.value = true
         KoveLog.add("map", "bloque de rutas abierta (desde $from), la carta no cambia de comportamiento")
+    }
+
+    /** `Calcular` **abre** el bloque de filas de rutas de la carta: la tanda pinta las 4 rutas en el
+     *  mapa, y las filas que van llegando (km, minutos, `✓` del tipo) se leen en la carta. Sin esta
+     *  puerta la carta calculaba y no mostraba nada: el rider tocaba `Calcular` y la lista quedaba
+     *  detrás de `🛣`, que es una puerta de visibilidad, no una tanda.
+     *
+     *  La exclusividad al abrir es la misma de [toggleRoutes]: el panel `🗺` y la UI de paradas
+     *  entera van con el bloque, porque las filas de la carta no pueden taparse con los dos
+     *  paneles. `Calcular` **no** cierra el bloque: una tanda que cierra la lista que el rider está
+     *  leyendo no es una tanda, y `🛣` sigue siendo la puerta que lo cierra. */
+    fun openRoutesBlock(from: String) {
+        if (layersOpen.value) {
+            KoveLog.add("mando", "escape: el panel de capas se cierra desde $from (la tanda abre el bloque de rutas de la carta)")
+            layersOpen.value = false
+        }
+        if (poisOpen.value || searchChipQuery.value.isNotEmpty() || searchQuery.value.isNotEmpty()) {
+            KoveLog.add("mando", "escape: la UI de paradas se cierra desde $from (la tanda abre el bloque de rutas de la carta)")
+            clearSearchUi()
+        }
+        routesOpen.value = true
     }
 
     /** `📍` is the door of the POI UI in the two screens, and opening it takes the slot: the

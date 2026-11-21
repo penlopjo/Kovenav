@@ -35,6 +35,33 @@ class CalcVariantsActiveTest {
         KoveRuntime.nav = null
         KoveRuntime.route.value = emptyList()
         assertFalse(RouteOps.calcVariants("prueba"))
+        assertEquals(false, KoveState.routesOpen.value)
+    }
+
+    /** `Calcular` abre el bloque de filas de la carta: antes la carta calculaba y no pintaba nada,
+     *  y la lista de rutas quedaba detrás de `🛣`, que es una puerta de visibilidad y no una tanda.
+     *  Al abrir, el panel `🗺` y la UI de paradas ceden el hueco (la misma exclusividad de `🛣`), y
+     *  la segunda tanda **no** cierra la lista que el rider está leyendo. */
+    @Test
+    fun `Calcular opens the routes block of the card`() {
+        resetPanelSlotState()
+        KoveRuntime.nav = null
+        KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
+        KoveState.layersOpen.value = true
+        KoveState.poisOpen.value = true
+        KoveState.searchQuery.value = "gas"
+        KoveState.searchChipQuery.value = "Gasolinera"
+        KoveRuntime.searchResults.value = listOf(Prediction("r1", "Gas", ""))
+
+        assertTrue(RouteOps.calcVariants("la carta"))
+        assertEquals(true, KoveState.routesOpen.value)
+        assertEquals(false, KoveState.layersOpen.value)
+        assertEquals(false, KoveState.poisOpen.value)
+        assertEquals("", KoveState.searchQuery.value)
+        assertEquals(true, RouteCardRules.visible(1, false, KoveState.routesOpen.value))
+
+        assertTrue(RouteOps.calcVariants("la carta"))
+        assertEquals(true, KoveState.routesOpen.value)
     }
 
     @Test
@@ -49,11 +76,11 @@ class CalcVariantsActiveTest {
         assertTrue(KoveLog.dump().contains("no hay ruta"))
     }
 
-    /** `Seguir ruta` is a new guidance start, so the card goes away. The insert-stop recomputation
+    /** `Seguir` is a new guidance start, so the card goes away. The insert-stop recomputation
      *  is the opposite: it asks for the same guidance with `closeCard = false`, and the card must
      *  stay as the surface the rider is editing. */
     @Test
-    fun `Seguir ruta closes the route card, and the insert recomputation keeps it`() {
+    fun `Seguir closes the route card, and the insert recomputation keeps it`() {
         KoveRuntime.nav = null
         KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
         KoveState.routeCardOpen.value = true

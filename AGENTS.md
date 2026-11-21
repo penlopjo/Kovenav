@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (32 classes, 231 tests). The report lands in
+- Full check: `.\gradlew.bat test` (32 classes, 232 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -179,17 +179,21 @@ Package: `es.penlopjo.kovenav`
   `card-start`, `card-clear`. The phone registers them, the Kove card paints the same keys, and
   `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap is
   closed). `card/avisos` is gone with the `Avisos` chip of the card (see the radar-watch rule below).
-- **`Calcular` is a head action of the card, visible and active with one stop.** `RouteCardRules` is the
+- **`Calcular` is a head action of the card, visible and active with one stop, and the sweep opens the
+  routes rows block.** `RouteCardRules` is the
   shared rule: `visible = route.size > 0 && (routeCardOpen || routesOpen)`, `calcEnabled(route.size)`,
   `startEnabled(route.size)`, and `toggleRoutesOpen(routesOpen) = !routesOpen`. `RouteOps.calcVariants("la carta")`
   is the door for the phone, and `TftUiOps.calcVariants("la TFT")` is the same door on the Kove ring. The
   card is drawn when `RouteCardRules.visible(...)` is true, so `Calcular` appears in the card head without
   `🛣` whenever there is one stop; only `busy` disables a `Calcular` row while the SDK sweep is running, and
-  the empty card logs `la carta está vacía`. `RouteCardRulesTest` and `CalcVariantsActiveTest` assert the
-  one-stop/empty-card rule, not a Compose layout.
-- `Seguir ruta` starts guidance from the card, so it closes the card: `RouteOps.guide(..., closeCard = true)`
+  the empty card logs `la carta está vacía`. `Calcular` then calls `KoveState.openRoutesBlock`, so the 4 rows
+  (km, minutes, `✓`) are painted in the card as they answer: `🛣` is the **visibility door that closes** the
+  block, not the sweep, and the sweep never closes what it has opened. The block opening keeps `🛣`'s
+  exclusivity (`🗺` and the whole POI UI cede the slot). `RouteCardRulesTest` and `CalcVariantsActiveTest` assert the
+  one-stop/empty-card rule and the open-on-sweep rule, not a Compose layout.
+- `Seguir` (the short label, not `Seguir ruta`) starts guidance from the card, so it closes the card: `RouteOps.guide(..., closeCard = true)`
   sets `KoveState.routeCardOpen` and `routesOpen` false. The `＋` stop insert recomputes guidance with
-  `closeCard = false`, so a stop inserted mid-ride does not close the card the rider is editing. `Seguir ruta`
+  `closeCard = false`, so a stop inserted mid-ride does not close the card the rider is editing. `Seguir`
   is active only when a route is selected (`route.isNotEmpty()`), and `RouteOps.guide` logs `no hay ruta` when
   the door is pressed with no stops. `routeCardOpen` is shared (`PhoneMapScreen`, `TftPanelRender`); `🛣` opens
   the routes rows block, not the card behavior, and the escape ladder is routes block → route card → `🗺` → POI UI.
@@ -200,7 +204,7 @@ Package: `es.penlopjo.kovenav`
   stays in the tile column as the visible stop door, not the SDK footer.
 - `📍` is not a route-card action: opening `📍` closes the route block, and `🛣` does not open layers, POI rows,
   POI category chips, help texts, radar rows, the radar census, the radar watch, or any other
-  POI UI. The route card has route actions only: `Calcular`, `Seguir ruta`, `Vaciar`, waypoint rows, and
+  POI UI. The route card has route actions only: `Calcular`, `Seguir`, `Vaciar`, waypoint rows, and
   the routes rows when the block is open. The POI surface is the search/paradas UI, not the card, and the
   radar is not a route action, so the card paints no radar at all.
 - The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
@@ -267,7 +271,7 @@ Package: `es.penlopjo.kovenav`
   full plus its alternates in gray. The probes are asked with the chosen type **last**
   (`RouteVariants.probeOrder`), so the map ends on the chosen route; the list the rider reads starts
   with it (`RouteVariants.displayOrder`). Pressing a row selects the type (`previewVariant`) and
-  draws that route; `Seguir ruta` (`card-start`) is the **only** door that starts guidance, and it
+  draws that route; `Seguir` (`card-start`) is the **only** door that starts guidance, and it
   runs the selected route. The collector of `KoveState.routeType` in `MapPreviewActivity` is the
   mid-ride swap, so a row press while guiding bills one recomputation, not two.
 - **The route must be seen whole, inside the visible part of the map.** The framing is asked by a
@@ -510,7 +514,7 @@ Package: `es.penlopjo.kovenav`
   asleep, Kove screen): the camera must follow the rider, not the road.
 - **The door is blocked by the keyguard, not by the code.** The 2026-11-20 session had the phone locked
   mid-run (`isKeyguardShowing=true`) and the taps fell on the keyguard: the router's HTTP **200** and the
-  start of `Seguir ruta` are still unmeasured. The rider's fingers are required (the 403 of the Java
+  start of `Seguir` are still unmeasured. The rider's fingers are required (the 403 of the Java
   `User-Agent` was fixed in `5e7def5`, and the request carries the app's `User-Agent`).
 - 9 JVM tests (`OsmRecalcTest`, 201 in total): the beat does not ask until sustained, does not repeat in
   200 s, the rider is first, the stops behind drop, the destination is kept, the signature changes with a

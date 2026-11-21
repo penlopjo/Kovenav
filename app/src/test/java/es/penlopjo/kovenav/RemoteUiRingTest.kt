@@ -790,7 +790,7 @@ class RemoteUiRingTest {
     //
     // A key is the contract between the phone composition and the panel's view tree, and the two
     // files never compile against each other, so the contract has to be checked on the JVM. The
-    // field case: the panel labelled its `Seguir ruta` chip with its own word, the phone rings
+    // field case: the panel labelled its `Seguir` chip with its own word, the phone rings
     // `card-start`, and the ring never appeared on the bike screen for the button the rider
     // wants to press. `tools/ring-keys.ps1` reads the two source files; these are the rules the
     // key table itself has to satisfy.
@@ -859,9 +859,9 @@ class RemoteUiRingTest {
         val words = RemoteUiKeys::class.java.fields
             .filter { it.type == String::class.java && !it.isSynthetic }
             .map { it.get(RemoteUiKeys) as String }
-        // A word is a label, not a key: the labels live in the layout, and `Seguir ruta` as a key
+        // A word is a label, not a key: the labels live in the layout, and `Seguir` as a key
         // means a second control the phone does not draw.
-        assertTrue("`Seguir ruta` no es una clave", "Seguir ruta" !in words)
+        assertTrue("`Seguir` no es una clave", "Seguir" !in words)
     }
 
     @Test

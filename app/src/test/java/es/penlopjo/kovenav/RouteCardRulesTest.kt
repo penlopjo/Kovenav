@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * The route-card rules, asserted in JVM, not in a Compose layout: the card exists when there is
- * a route, `Calcular` is active when the card has a stop, `Seguir ruta` is active when there is
+ * a route, `Calcular` is active when the card has a stop, `Seguir` is active when there is
  * a route, `🛣` toggles the route rows block, and `📍` is not allowed to make the card a POI
  * surface.
  */
@@ -35,7 +35,7 @@ class RouteCardRulesTest {
     }
 
     @Test
-    fun `empty card disables Calcular and Seguir ruta`() {
+    fun `empty card disables Calcular and Seguir`() {
         KoveRuntime.route.value = emptyList()
         KoveRuntime.nav = null
         KoveState.navRunning.value = false

@@ -133,7 +133,7 @@ internal fun RouteCard(
             // SDK two-wheeler mode answers `NO_ROUTE_FOUND` outside the US (this app rides in
             // Spain), and the two avoids are the four options of the block, so the row of four
             // chips that needed ≈260 dp in a card of ≈257 dp is not a row the card has to buy.
-            // Same overflow one level down: `Seguir ruta` + `Vaciar` eat ≈170 dp of the
+            // Same overflow one level down: `Seguir` + `Vaciar` eat ≈170 dp of the
             // ≈257 dp card, so the header line had ≈87 dp left, wrapped into a narrow
             // column and was clipped out of the tree (the rider saw the card without its
             // header). The header gets **its own line**, where the full width is free, and
@@ -152,13 +152,13 @@ internal fun RouteCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Seguir ruta",
+                    "Seguir",
                     fontSize = KoveSp.BODY.sp,
                     fontWeight = FontWeight.Bold,
                     color = pal.accent,
                     maxLines = 1,
                     modifier = Modifier
-                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir ruta", onStart)
+                        .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir", onStart)
                         .background(pal.accentSoft, RoundedCornerShape(KoveShape.CARD.dp))
                         .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.CARD.dp)
                         .clickable(enabled = route.isNotEmpty(), onClick = onStart)
@@ -278,7 +278,7 @@ internal fun RouteCard(
                 )
                 Spacer(Modifier.height(2.dp))
             }
-            // The card is the route surface and nothing else: `Calcular`, `Seguir ruta`, `Vaciar`,
+            // The card is the route surface and nothing else: `Calcular`, `Seguir`, `Vaciar`,
             // the waypoints and, with `🛣` open, the rows of the 4 route types. No radar section:
             // the head `Radares del camino (N)`, the census line, the radar rows, the `Avisos` chip and the
             // section id `SECTION_RADARS` are gone from this card (phone and painted Kove card): a section
@@ -304,7 +304,7 @@ internal fun RouteCard(
  * route types.
  *
  * Pressing a row moves the Ajustes block to that type and draws that route on the map; it does not
- * start guidance (`Seguir ruta` is the door that starts it). The section lives **only** in the
+ * start guidance (`Seguir` is the door that starts it). The section lives **only** in the
  * route card, behind `🛣`, in planning **and** guiding: the routes panel that repeated it with a
  * second prefix is gone (one card = one `Calcular` key, one set of row keys, one painted card on
  * the Kove screen).

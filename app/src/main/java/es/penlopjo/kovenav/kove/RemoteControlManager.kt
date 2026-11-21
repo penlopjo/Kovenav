@@ -564,7 +564,7 @@ object RemoteControlManager {
     }
 
     /** `●` long in map mode: guide with the stops of the route card, stop when it runs.
-     *  `KEY_POWER` (a direction key held) does the same, in the three modes. `Seguir ruta` on the
+     *  `KEY_POWER` (a direction key held) does the same, in the three modes. `Seguir` on the
      *  ring (the phone card or the panel card) is the same press: one rule and one door on
      *  [RouteOps.guide]. */
     private fun toggleNavigation() {
