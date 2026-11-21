@@ -120,7 +120,8 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   they are **read-only** (a speed camera is not a stop the rider can add);
  * - the **radar card** at top-left, shown **while guiding**: the radar ahead, its limit
  *   and the metres left, in CartoDroid yellow. It is the **1000 m band** of the 1 Hz radar watch
- *   ([RadarWatch]), the switch of `Radares avisos` / `Avisos`: **500 m** adds the voice
+ *   ([RadarWatch]), whose **one** door is the `📷` switch of the layers panel (`Radares avisos`):
+ *   **500 m** adds the voice
  *   (`Radar 50, 500 metros`, only when `Voz` is on) and **200 m** the voice + the buzz.
  *   Each band is announced once per radar per ride, radars that look the other way are
  *   skipped, and the watch runs on the projected route metres, not as the crow flies. The
@@ -683,8 +684,9 @@ fun PhoneMapScreen(
 
             // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
             // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
-            // the stops, `Seguir ruta`, `Vaciar`, `Calcular`, the radar watch, and — with `🛣` open —
-            // the rows of the 4 types. The `🛣` routes **panel** is gone (one card, one prefix
+            // the stops, `Seguir ruta`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
+            // types. The radar watch switch is **not** in the card (the `📷` tile of the layers panel is
+            // its only door), and the radar rows of the card are the read-only OSM census. The `🛣` routes **panel** is gone (one card, one prefix
             // `card`: one `Calcular` key, one set of row keys, one painted card on the Kove), because
             // a card and a panel showing the same list were two rings, two `Calcular` and two painted
             // surfaces answering the same rider in two words.
@@ -714,10 +716,10 @@ fun PhoneMapScreen(
                         route,
                         night,
                         radars,
-                        radarWatch,
                         // `🛣` is the door of the routes block **inside** the card: the rows of the
                         // 4 types. `Calcular` is in the card head, so the tile opens the list without
-                        // moving the action row, and `📍` POI UI stays outside the card.
+                        // moving the action row, and `📍` POI UI stays outside the card. The radar
+                        // **watch** switch is not in the card: `📷` in this layers panel is its door.
                         routesOpen,
 
                         onStartNav,
@@ -725,7 +727,6 @@ fun PhoneMapScreen(
                         onRemove,
                         onMove,
                         onOverview,
-                        { onRadarWatch(!radarWatch) },
                         census,
                         routeVariants,
                         variantsBusy,

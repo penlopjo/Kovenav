@@ -98,6 +98,10 @@ object RemoteUiKeys {
     const val LAYERS_TRAFFIC = "🚗"
     const val LAYERS_VOICE = "🔊"
     const val LAYERS_NIGHT = "🌙"
+    /** The **only** door of the 1 Hz radar watch ([RadarWatch]): `Radares avisos` in the layers
+     *  panel (phone) and the layers card (Kove). The route card does **not** carry a second copy of
+     *  this switch: the census rows in the card are read-only, and a second chip was a second key
+     *  (`card/avisos`), a second ring and a second painted chip answering the same switch. */
     const val LAYERS_RADAR_WATCH = "📷"
 
     // --------------------------------------------------------- word chips (label = key)
@@ -116,17 +120,12 @@ object RemoteUiKeys {
     /** The census category chip. The phone shows the long word, the panel shows `Radar`: the
      *  key is one, the label is not. */
     const val CHIP_RADAR_LIST = "Radar (lista)"
-    /** The 1 Hz radar **watch** switch, a different control from the census list above. */
-    const val CHIP_AVISOS = "Avisos"
 
     // ---------------------------------------------------------------- the route card
     const val CARD_START = "card-start"
     const val CARD_CLEAR = "card-clear"
     /** The phone guidance card owns its stop square; the right column has the shared `■` tile. */
     const val GUIDANCE_STOP = "guidance-stop"
-    /** The 1 Hz radar watch switch **in the card** (the same switch as the `📷` tile of the
-     *  layers panel, drawn in a second place because the radar list is in the card). */
-    const val CARD_AVISOS = "card/avisos"
 
     // ---------------------------------------------------------------- the prefix
     // The **route card** is the only surface that draws the routes section, behind `🛣`, in planning

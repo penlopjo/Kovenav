@@ -356,8 +356,9 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   tipos dos juegos de claves, y la TFT pintaba dos tarjetas. `●` pulsaba la copia que el rider no está
   mirando. La regla nueva: **una superficie** (la carta, anclada **abajo-izquierda**, pintada planeando
   **y** guiando), **una puerta** (`🛣` abre/cierra el bloque de las 4 filas **dentro** de la carta), **un
-  prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`, `card-clear`,
-  `card/avisos`. **`Calcular` está en la cabecera de la carta, visible y activo si hay al menos un stop**:
+  prefijo** (`card`): `card/calc`, `card/variants`, `card/var::<tipo>`, `card-start`, `card-clear`
+  (la teja `Avisos` y su clave `card/avisos` **salen** de la carta, ver la tarea de abajo).
+  **`Calcular` está en la cabecera de la carta, visible y activo si hay al menos un stop**:
   `RouteCardRules.visible`, `RouteCardRules.calcEnabled` y `RouteOps.calcVariants("la carta")` son la puerta,
   `TftUiOps` usa la misma puerta, y la fila `Calcular` de la carta queda deshabilitada solo con la tanda en
   curso. **`Seguir ruta` solo está activo si hay una ruta seleccionada**, y `RouteOps.guide` arranca la guía.
@@ -366,8 +367,9 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   interfaz de paradas y cierra el bloque de rutas. **`Vaciar` quita el gráfico**: la carta vacía llama a `clearPreviewRoute`,
   porque un `Calcular` de planning deja la línea del SDK en el mapa, y `RouteDraw.plan` responde `CLEAR`
   cuando la carta no tiene puntos, que limpia el overlay. `PREFIX_ROUTES` y `SECTION_ROUTES` salen de la tabla, y
-  `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil 49
-  claves, TFT 43, subconjunto, sin `routes`. El slot de arriba conserva dos puertas (`🗺` capas, `📍`
+  `tools/ring-keys.ps1` ya no exime `SECTION_ROUTES` (el hueco del anillo queda cerrado): móvil **47**
+  claves, TFT **41**, subconjunto, sin `routes` y sin `card/avisos` (la teja `Avisos` de la carta sale, ver
+  la tarea de abajo). El slot de arriba conserva dos puertas (`🗺` capas, `📍`
   paradas) y la exclusión mutua sigue en `KoveState` (`toggleRoutes` sigue tomando el hueco: abrir `🛣`
   cierra `🗺`, `📍` y la búsqueda escrita, porque las filas de la carta y el panel de capas no pueden
   tapar el mapa a la vez). 7 pruebas JVM (`MapBottomBandTest` añade el bloque `🛣` dentro de la carta:
@@ -387,6 +389,25 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   `Calcular` barre las 4 variantes en la misma carta, `Seguir ruta` arranca y `Vaciar` vacía la ruta.
   La carta cuelga del ancla de la carta de ruta (600x1024 a 320 dpi), y las filas se ajustan dentro de
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
+
+- [~] **La vigilancia de radares tiene una sola puerta, y la carta no la pinta** — **en código**
+  (`ui/PhoneRouteCard.kt`, `ui/PhoneMapScreen.kt`, `ui/PhoneLayersPanel.kt`, `core/RemoteUiKeys.kt`,
+  `mirror/TftPanelRender.kt`). La carta de ruta llevaba la teja `Avisos` (clave `card/avisos`) y la línea
+  `avisos 1 km / 500 m / 200 m · ON/OFF`, y la TFT pintaba la **misma** teja con la misma clave, así que la
+  vigilancia de 1 Hz tenía dos puertas, dos anillos y dos tejas pintadas para un solo estado
+  (`KoveState.radarWatchOn`). La puerta única es la teja `📷` (`Radares avisos`) del panel `🗺`, que las dos
+  pantallas ya pintaban. La lista `Radares del camino (N)` y la línea del censo siguen en la carta, **de
+  lectura**: flipar la vigilancia no añade ni quita filas, así que la carta no tenía nada que decir del
+  interruptor. Salen `CHIP_AVISOS` y `CARD_AVISOS` de la tabla, y `Radar (lista)` (la categoría POI del
+  censo) sigue siendo un control distinto de la vigilancia. `tools/ring-keys.ps1` sale verde con móvil
+  **47** claves y TFT **41**, subconjunto. 231 pruebas JVM en total, `test-jvm.ps1` en verde.
+  **Prueba en el móvil (obligatoria):** con una ruta en la carta, la carta **no** tiene teja `Avisos` ni la
+  línea de 1 km / 500 m / 200 m; la cabecera `Radares del camino (N)`, el censo y las filas de radares siguen
+  pintados, y la teja `📷` del panel `🗺` enciende y apaga la voz y la vibración sin que la carta cambie.
+  `capture.ps1 -Slug radar-una-puerta -Dump -Screen`.
+  **Prueba en la Kove real (obligatoria):** `[hardware]` en la carta pintada de la moto **no** hay segunda
+  teja de radar; `Radares avisos` de la carta `🗺` pintada es la única puerta, y `▲▼◀▶` no encuentra la clave
+  `card/avisos` al recorrer la carta con `●`.
 
 - [~] **La carta se cierra al seguir ruta, y `■` es rojo** — **en código** (`core/KoveState.kt`,
   `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `core/RouteCardRules.kt`,

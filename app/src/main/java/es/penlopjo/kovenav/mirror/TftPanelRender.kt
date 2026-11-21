@@ -375,27 +375,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // rider reads them there. The sentence under the list was a row the card paid in height, and
         // the bike card has no scroll, so the last row of the list was clipped by the Kove HUD strip.
 
-        // The radar section is the radar watch, not the `📍` POI list. The Kove card paints the
-        // `Avisos` switch and the OSM census rows, with the same phone key `card/avisos`; no paradas
-        // group, POI row, help text or `📍` control is injected here.
+        // The radar section is the **read-only census**, not the radar watch and not the `📍` POI list.
+        // The `Avisos` chip (the phone key `card/avisos`) and the `avisos 1 km / 500 m / 200 m` caption
+        // are gone from the painted card: the 1 Hz watch has **one** door, the `Radares avisos` switch of
+        // the layers card (`LAYERS_RADAR_WATCH`), and a second painted chip in the card was a second ring
+        // answering the same switch. No paradas group, POI row, help text or `📍` control is injected here.
         val radars = KoveRuntime.radars.value
-        val radarHead = skin.addRow(routeCard)
-        radarHead.addView(
-            skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
-            skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        radarHead.addView(
-            // The key is the phone card's key (`card/avisos`), so the ring the rider has on
-            // the phone card is the ring the rider has on the bike card.
-            chip(RemoteUiKeys.CHIP_AVISOS, KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.CARD_AVISOS, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
-            skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
-        // The caption that tells the two radar words apart on the phone, drawn on the
-        // panel too: `Radar (lista)` in the `📍` chips is the census list, `Avisos` is the 1 Hz watch
-        // (tarjeta a 1 km, voz a 500 m, vibración a 200 m). The POI chip row lives in the `📍` UI.
         routeCard.addView(
-            skin.tv("avisos 1 km / 500 m / 200 m · ${if (KoveState.radarWatchOn.value) "ON" else "OFF"}", KoveSp.META, p.soft),
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
+            skin.tv("Radares del camino (${radars.size})", KoveSp.META, p.soft),
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         routeCard.addView(skin.tv(RadarStore.census.value, KoveSp.META, p.soft), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) })
         // The radar rows are **read-only**: they draw no key, so the ring is never inside

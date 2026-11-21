@@ -85,6 +85,12 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *  a camera is an alert, not a stop), `Calcular` in the card head, and — with `🛣` open — the rows
  *  of the 4 route types (see [VariantsSection]).
  *
+ *  The `Avisos` switch and its caption are **not** in this card: the 1 Hz radar watch has **one** door,
+ *  the `📷` tile of the layers panel (`RemoteUiKeys.LAYERS_RADAR_WATCH`). A card that repeated the switch
+ *  gave it a second key (`card/avisos`), a second ring and a second painted chip on the Kove for one
+ *  switch, and flipping the watch adds and removes no row here, so the card has nothing to say about it.
+ *  The radar rows that stay are the read-only census.
+ *
  *  The `🛣` routes **panel** is gone: a card and a panel that showed the same list gave the ring
  *  two `Calcular` keys, two sets of row keys and the Kove screen two painted surfaces answering
  *  the same rider in two words. One card, one prefix `card`, one door per control.
@@ -98,7 +104,6 @@ internal fun RouteCard(
     route: List<Prediction>,
     night: Boolean,
     radars: List<RadarOnRoute>,
-    radarWatch: Boolean,
     /** `🛣` opens the routes block **inside this card** (the rows of the 4 route types), in
      *  planning **and** guiding: swapping a route mid-ride is one press of the same tile, and the
      *  block is the only tenant of the routes door. `Calcular` is in the card head, so the tile
@@ -109,7 +114,6 @@ internal fun RouteCard(
     onRemove: (Prediction) -> Unit,
     onMove: (Prediction, Int) -> Unit,
     onOverview: () -> Unit,
-    onRadarWatch: () -> Unit,
     /** The state of the dataset the corridor was searched on (count, age, where it came
      *  from): the line under the radars of the card. The refresh is **not** here: the
      *  Ajustes form of the menu owns that door now (see [PhoneUi]), and a second button
@@ -288,9 +292,10 @@ internal fun RouteCard(
                 Spacer(Modifier.height(2.dp))
             }
             // The card is the route surface, not the `📍` list. `Calcular`, `Seguir ruta`,
-            // `Vaciar`, the waypoints, the routes block and the radar watch live here; `📍` opens
-            // its chips/search UI outside the card, so no paradas group, POI row or help text is
-            // injected into this card.
+            // `Vaciar`, the waypoints and the routes block live here; the radar **watch** switch is
+            // not here (it is the `📷` tile of the layers panel), and the radar rows are the read-only
+            // census of the corridor. `📍` opens its chips/search UI outside the card, so no paradas
+            // group, POI row or help text is injected into this card.
             Spacer(Modifier.height(2.dp))
             // The radars of the corridor: the OSM census that ships in the APK
             // (`highway=speed_camera`, ~3.100 in Spain), searched on the same corridor
@@ -298,34 +303,22 @@ internal fun RouteCard(
             // They are **read-only**: a speed camera is an alert, not a stop, so there is
             // no `＋` here (`＋` on a POI inserts it between the waypoints that bracket its
             // km; inserting a radar as a waypoint would send the rider to stop at a camera).
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-            ) {
-                Text(
-                    "Radares del camino (${radars.size})",
-                    fontSize = KoveSp.META.sp,
-                    color = pal.soft,
-                    modifier = Modifier.weight(1f),
-                )
-                // The same switch as the layers panel: it is here because the radar list is
-                // here, and the rider wants to see what the list does when it is flipped.
-                // `Avisos` names the **switch**, not the list: the list above is the ticked
-                // `Radar (lista)` category, and the caption under this row says what the
-                // switch does, so the two radar words are not read as one thing.
-                MapChip(RemoteUiKeys.CHIP_AVISOS, radarWatch, night, id = RemoteUiKeys.CARD_AVISOS, onClick = onRadarWatch)
-            }
-            // One line, and short on purpose: the card is 78 % of the screen (≈257 dp of
-            // content), the header row has to fit `Radares del camino (N)` + the chip in
-            // one line, and a caption that wraps eats the vertical space of the radar rows
-            // below (`weight(1f, fill = false)` gives the card what is left, and the last
-            // rows are clipped when it runs out).
+            //
+            // The head is **one text line**, not a row with a switch: the `Avisos` chip and the
+            // `avisos 1 km / 500 m / 200 m` caption are gone. The watch has one door, the `📷`
+            // tile of the layers panel, and a second chip in the card was a second key
+            // (`card/avisos`), a second ring and a second painted chip on the Kove answering the
+            // same switch. The census row below is the only radar line the card carries.
             Text(
-                "avisos 1 km / 500 m / 200 m · ${if (radarWatch) "ON" else "OFF"}",
+                "Radares del camino (${radars.size})",
                 fontSize = KoveSp.META.sp,
                 color = pal.soft,
+                modifier = Modifier.fillMaxWidth(),
             )
+            // One line, and short on purpose: the card is 78 % of the screen (≈257 dp of
+            // content), and a caption that wraps eats the vertical space of the radar rows
+            // below (`weight(1f, fill = false)` gives the card what is left, and the last
+            // rows are clipped when it runs out).
             Text(census, fontSize = KoveSp.META.sp, color = pal.soft)
             if (radars.isNotEmpty()) {
                 val radarState = rememberLazyListState()

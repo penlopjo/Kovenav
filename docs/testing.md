@@ -388,6 +388,14 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   a 1200 px y deja área visible, el centro sube 180 px al abrir la carta, el bloque `🛣` abierto dentro de
   la carta paga 1044 px, y con el panel `🗺` abierto (1308 px arriba) y la carta (924 px abajo) el centro
   cae entre las dos paredes).
+- **La vigilancia de radares tiene una sola puerta (comprobación sólo del móvil, y en la Kove)**: la carta
+  de ruta **no** lleva teja `Avisos` ni la línea `avisos 1 km / 500 m / 200 m · ON/OFF`; la puerta es la
+  teja `📷` (`Radares avisos`) del panel `🗺`, que es la misma teja del mando en la carta pintada. La lista
+  `Radares del camino (N)` de la carta es el censo OSM y es de lectura: al flipar `📷` no entra ni sale
+  ninguna fila, solo la voz y la vibración. `tools/ring-keys.ps1` sale verde con móvil **47** claves y TFT
+  **41** (la clave `card/avisos` no existe en ninguna de las dos pantallas, y el conjunto de la TFT es
+  subconjunto). En la Kove pintada, la carta de ruta tiene la cabecera de radares y sus filas, y **ninguna
+  segunda teja de radar**; la del panel `🗺` de la moto sigue siendo la única.
 
 ## Protocolo de la salida (la prueba física)
 

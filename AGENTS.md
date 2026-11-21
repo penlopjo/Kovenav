@@ -176,9 +176,9 @@ Package: `es.penlopjo.kovenav`
   the same 4 rows had two keys each (`card/calc` vs `routes/calc`), two rings and two painted cards,
   and `●` pressed the copy the rider was not looking at.
 - **One prefix, `card`**: `card/calc`, `card/variants` (the section), `card/var::<tipo>` (the rows),
-  `card-start`, `card-clear`, `card/avisos`. The phone registers them, the Kove card paints the same
-  keys, and `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap
-  is closed).
+  `card-start`, `card-clear`. The phone registers them, the Kove card paints the same keys, and
+  `tools/ring-keys.ps1` has no `routes` tree to exempt (the `SECTION_ROUTES` phone-only gap is
+  closed). `card/avisos` is gone with the `Avisos` chip of the card (see the radar-watch rule below).
 - **`Calcular` is a head action of the card, visible and active with one stop.** `RouteCardRules` is the
   shared rule: `visible = route.size > 0 && (routeCardOpen || routesOpen)`, `calcEnabled(route.size)`,
   `startEnabled(route.size)`, and `toggleRoutesOpen(routesOpen) = !routesOpen`. `RouteOps.calcVariants("la carta")`
@@ -201,7 +201,7 @@ Package: `es.penlopjo.kovenav`
 - `📍` is not a route-card action: opening `📍` closes the route block, and `🛣` does not open layers, POI rows,
   POI category chips, `Avisos` rows, radar chips, `SECTION_POIS` chips, help texts, radar/Avisos, or any other
   POI UI. The route card has route actions only: `Calcular`, `Seguir ruta`, `Vaciar`, waypoint rows, routes rows
-  when the block is open, and the radar-watch switch. The POI surface is the search/paradas UI, not the card.
+  when the block is open, and the **read-only** radar census rows. The POI surface is the search/paradas UI, not the card.
 - The top-right slot keeps **two** doors, `🗺` layers and `📍` paradas; their mutual exclusion lives in
   `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`), never in one
   layout: the phone and the TFT panel draw the same Flows, so a rule written in Compose would let the
@@ -221,6 +221,14 @@ Package: `es.penlopjo.kovenav`
   `RouteDraw.plan`: `DRAW` draws known stops, `CLEAR` clears line/pins when the card is empty (or every
   stop has no coordinate). A `drawRoute` that returns on empty points is the old bug: `Vaciar` left the
   old yellow line on the map. `RouteDrawTest` asserts `CLEAR`, not a silent empty draw.
+- **The radar watch has ONE door: the `📷` tile of the layers panel** (`RemoteUiKeys.LAYERS_RADAR_WATCH`,
+  the word `Radares avisos`, phone tile + Kove word chip). The `Avisos` chip, the caption
+  `avisos 1 km / 500 m / 200 m · ON/OFF` and the key `card/avisos` are gone from the route card on the
+  phone **and** from the painted Kove card: a switch painted twice was two rings, two painted chips and
+  two keys answering the same rider, and flipping the watch adds and removes no row in the card, so the
+  card had nothing to say about it. The radar rows that stay in the card are the read-only OSM census
+  (`Radares del camino (N)` + the census line), and the `Radar (lista)` POI category is a **different**
+  control (the census list, not the 1 Hz watch).
 - After touching the tile, the block or the rows: `powershell -File tools/ring-keys.ps1` (the card
   registers `TILE_ROUTES`, `card/calc`, `card/variants` and the rows; the script no longer scans a
   routes-panel file). **Physical test required**: the card hangs bottom-left on the Kove screen

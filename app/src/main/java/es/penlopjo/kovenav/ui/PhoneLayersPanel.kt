@@ -217,10 +217,12 @@ internal fun LayersPanel(
                 // of the corridor. Off = the list stays in the card, no voice, no buzz.
                 // `📷` is the camera glyph the progress bar and the radar rows already use
                 // for a speed camera, so the tile means the same thing here as everywhere
-                // else in the app. `Radar` as a POI category tick (`Radar (lista)` in the
-                // route card) is a **different** switch (the census list), and the two are
-                // read in the same session: only the tile is a glyph, the route card keeps
-                // `Avisos` as a word so the pair is not read as one thing.
+                // else in the app. This tile is the **only** door of the watch: the route card
+                // no longer carries a second copy of the switch (the `Avisos` chip and its
+                // caption are gone, and with them the second key `card/avisos`). The POI
+                // category tick `Radar (lista)` is a **different** switch (the census list),
+                // and the two are read in the same session: the words keep them apart, and
+                // only this tile is a glyph.
                 item { MapBtn(RemoteUiKeys.LAYERS_RADAR_WATCH, night, radarWatch, { onRadarWatch(!radarWatch) }, desc = "Radares avisos") }
             }
             // The camera mirror: the phone map and the TFT panel share **one** camera, so
