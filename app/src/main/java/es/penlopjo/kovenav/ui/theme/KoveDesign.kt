@@ -193,6 +193,12 @@ object KoveScroll {
     const val STOP_NAMES = 150f
     /** The block of the route rows / the stop rows. */
     const val ROUTES = 120f
+    /** The floor of the route line: **2 rows** of `KoveSize.BAR_ROW` (52 dp) — the rider dot and at
+     *  least one mark. The line is not a scroll section, so it does not pay the `MIN` page floor
+     *  (120 dp): measured on the phone (density 3, guiding, top band bottom 1224 px, route card top
+     *  1500 px), the room the two bands leave is 228 px = **76 dp**, and a 120 dp floor painted **no**
+     *  line at all (the field symptom the rider reported). Below 2 rows the rail is not painted. */
+    const val LINE = 52f
 }
 
 // ------------------------------------------------------------------ the type scale (sp)

@@ -76,8 +76,14 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 - La altura del raíl es la **pared de arriba** (`MapTopBand`) y la **pared de abajo**
   (`MapBottomBand`, la carta de ruta) menos el hueco, medidas, no presupuestadas
-  (`MapCentre.railHeightPx`). Si el raíl no llega al mínimo (`KoveScroll.MIN`), la línea no se
-  pinta: no hay columna que pagar.
+  (`MapCentre.railHeightPx`), **capada** al techo de filas que la línea puede pintar
+  (`RouteLine.MAX_MARKS` filas de `KoveSize.BAR_ROW`): un raíl más largo que sus marcas es mapa que el
+  rider paga por nada. El **suelo** es el token de la línea, `KoveScroll.LINE` (2 filas = 52 dp: el disco
+  del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN` (120 dp): en las medidas del teléfono
+  (densidad 3, guiando, fondo de la columna de guía 1224 px, borde de arriba de la carta 1500 px) la sala
+  es 228 px = **76 dp**, y con el suelo de las páginas la línea **no se pintaba nunca** — el síntoma del
+  campo («la línea de la izquierda no se pinta»). Si el raíl no llega al suelo, la línea no se pinta y no
+  publica banda.
 - `MapLeftBand` publica el **borde derecho** de la carta (incluida la distancia a la esquina), y
   `applyMapPadding` paga `borde + hueco` por la izquierda (`MapCentre.leftPaddingPx`), así que
   `newLatLngBounds` centra el encuadre en el área que el rider ve, no debajo de las etiquetas.

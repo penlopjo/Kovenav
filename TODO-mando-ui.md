@@ -56,9 +56,18 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
-La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (22 pruebas), pero la
+La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (23 pruebas, 273 verdes), pero la
 carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda la cámara del SDK:
 hay que medirlo en la Kove con la moto encendida.
+
+El hueco de la línea es **medido**: el fondo de la columna de guía (`MapTopBand`) y el borde de arriba de la
+carta de ruta (`MapBottomBand`) menos el hueco, y el raíl se **capa** al techo de filas que la línea pinta
+(`RouteLine.MAX_MARKS` × `KoveSize.BAR_ROW`). El suelo es el token propio de la línea, `KoveScroll.LINE`
+(2 filas = 52 dp), **no** el suelo de páginas `KoveScroll.MIN` (120 dp): en la sala que la guía deja en el
+teléfono (fondo de la columna 1224 px, carta 1500 px, density 3 → 76 dp) el suelo de las páginas no pintaba
+la línea **nunca**, y ese era el síntoma que el rider reportó. La primera comprobación es del teléfono, sin
+bici: con la guía en marcha, la carta de la guía y la carta de ruta en su sitio, la línea **tiene que aparecer**
+en la izquierda y el log tiene que escribir `la línea de ruta ocupa Npx de la izquierda`.
 
 La prueba: `Calcular` con dos paradas, `🛣` abierto, `Ver ruta` — la línea amarilla **no** pasa por detrás de
 la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a

@@ -525,10 +525,15 @@ fun PhoneMapScreen(
         // band slot ([MapLeftBand]): its measured right edge is what the camera padding pays, so a
         // framed route lands to the **right** of the labels, never behind them.
         //
-        // Its height is the room the two **measured walls** leave between them: the bottom of the top
-        // band (the guidance stack / the search column, `MapTopBand`) and the top edge of the route
-        // card (`MapBottomBand`). Below the floor of `KoveScroll.MIN` the rail is not painted: a line
-        // of labels the rider cannot read at 60 km/h is noise over the map.
+        // Its height is the room the two **measured walls** leave between them, capped at the rows the
+        // line can print (`RouteLine.MAX_MARKS` rows of `KoveSize.BAR_ROW`): a rail taller than its marks
+        // is map the rider pays for nothing.
+        //
+        // Its floor is the line's own token `KoveScroll.LINE` (2 rows: the rider and one mark), **not**
+        // the scroll page floor `KoveScroll.MIN`: measured on the phone (density 3, guiding, top band
+        // bottom 1224 px, route card top 1500 px), the room is 228 px = **76 dp**, so a 120 dp floor
+        // painted **no** line at all — the field symptom the rider reported. Below 2 rows the rail is not
+        // painted: a line of labels the rider cannot read at 60 km/h is noise over the map.
         //
         // **Read-only**: it registers no ring key and no door. What is painted is the ticked POI kinds
         // (`roadPoiCats`, the rows of Ajustes) plus the waypoints and the destination; the radar door
@@ -538,10 +543,11 @@ fun PhoneMapScreen(
         val topBandPx = MapTopBand.bandPx.collectAsState().value
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, barKm, barTotal)
-        val railHdp = with(density) {
-            MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp()
-        }
-        if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.MIN.dp) {
+        val railRoomHdp = with(density) { MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp() }
+        // The rail takes the **smaller** of the room and the row cap, so it is never taller than the
+        // marks it has to paint and never wider than the walls allow.
+        val railHdp = minOf(railRoomHdp, (KoveSize.BAR_ROW * RouteLine.MAX_MARKS).dp)
+        if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.LINE.dp) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)

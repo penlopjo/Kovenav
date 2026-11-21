@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 38 clases y 272 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 38 clases y 273 tests (2026-11-21, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -102,10 +102,15 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   **rail de la izquierda**: `leftPaddingPx` (la banda + el hueco, y el sysBar que manda si la banda está vacía),
   `railHeightPx` (la distancia entre la pared de arriba y el borde de arriba de la carta), y `visibleCenterX`
   (el centro que cae **a la derecha** de la línea).
-- `MapLeftBandTest` — la banda de la izquierda (5): el **borde derecho** de la carta de la línea, publicado en la
+- `MapLeftBandTest` — la banda de la izquierda (6): el **borde derecho** de la carta de la línea, publicado en la
   ranura `line`; el padding que la cámara paga; el centro que se va a la derecha; el raíl entre las dos paredes
-  (la hoja `🛣` de la carta sube la pared de abajo, y el raíl crece); y las tres bandas dejando un rectángulo
-  visible. En el móvil del campo (1080x2400, density 3,0): carta de 120 dp a 12 dp de la esquina = borde 396 px,
+  (la hoja `🛣` de la carta sube la pared de abajo, y el raíl crece); las tres bandas dejando un rectángulo
+  visible; y la **sala de la línea en guía**, con las medidas del teléfono: fondo de la columna de guía 1224 px,
+  borde de arriba de la carta 1500 px → sala 228 px = **76 dp**, que pasa el suelo de la línea (`KoveScroll.LINE`,
+  2 filas de `BAR_ROW` = 52 dp) y **no** pasa el suelo de páginas `KoveScroll.MIN` (120 dp): con el suelo viejo la
+  línea no se pintaba nunca. El raíl se **capa** al techo de filas que la línea pinta (`RouteLine.MAX_MARKS` ×
+  `BAR_ROW`), y `lay` pinta solo las filas que caben. En el móvil del campo (1080x2400, density 3,0): carta de
+  120 dp a 12 dp de la esquina = borde 396 px,
   padding 420 px, centro 672 px (540 px sin banda, en la pantalla del campo), raíl 228 px, y rectángulo
   visible de 504x228 px entre las tres bandas.
 - `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
@@ -430,8 +435,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a su derecha`, y
   `capture.ps1 -Slug route-line -Dump -Screen` da el **borde derecho** de la carta (la ranura `line` de `MapLeftBand`)
   y la captura. La altura del raíl es la distancia **medida** entre la pared de arriba (`MapTopBand`, la columna de
-  guiado) y el borde de arriba de la carta de ruta (`MapBottomBand`): si el hueco no llega a `KoveScroll.MIN`, la
-  línea no se pinta, porque no hay columna que pagar. Las etiquetas dicen lo que falta (`⛽ 2,4 km`, `📷 950 m 50`),
+  guiado) y el borde de arriba de la carta de ruta (`MapBottomBand`), **capada** al techo de filas que la línea
+  pinta (`RouteLine.MAX_MARKS` × `KoveSize.BAR_ROW`). El suelo es el token de la línea, `KoveScroll.LINE` (2 filas):
+  en la guía medida (columna de guía 1224 px, carta 1500 px, density 3) la sala es 76 dp, y con el suelo de páginas
+  `KoveScroll.MIN` (120 dp) la línea **no se pintaba nunca** — el síntoma que el rider reportó. Si la sala no llega
+  a 2 filas, la línea no se pinta, porque no hay columna que pagar. La comprobación del campo: con la guía en marcha
+  y la carta de ruta en su sitio, la línea **tiene que aparecer** y el log `la línea de ruta ocupa Npx de la izquierda`
+  tiene que salir. Las etiquetas dicen lo que falta (`⛽ 2,4 km`, `📷 950 m 50`),
   y lo que queda detrás no se pinta. Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
   **no registra ninguna clave de anillo**: `tools/ring-keys.ps1` sigue verde, porque la puerta de avisos es `📷` de
   las capas y la del censo es la categoría `Radar` de `📍`. La aritmética la fija la JVM (`MapLeftBandTest`).

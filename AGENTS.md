@@ -398,14 +398,18 @@ Package: `es.penlopjo.kovenav`
   `CHIP_RADAR_LIST` (the census row of `📍`). The 📷 glyph on the rail is the sign of a kind that is ON, not
   a second door: one door, one key, one ring.
 - **The line is a measured band, paid by the camera.** Its rail height is the room between the two walls
-  (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` sheet of the card raises the bottom wall),
-  and it is not painted when the room is under `KoveScroll.MIN`. `core/MapLeftBand.kt` (slot `line`) publishes
+  (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` block of the card raises the bottom wall),
+  **capped** at the rows the line can print (`RouteLine.MAX_MARKS` × `KoveSize.BAR_ROW`), and it is not
+  painted when the room is under the line's own floor `KoveScroll.LINE` (2 rows = 52 dp). The floor is
+  **not** the scroll page floor `KoveScroll.MIN` (120 dp): on the phone (density 3, guiding, guidance
+  column bottom 1224 px, route card top 1500 px) the room is 228 px = **76 dp**, so the page floor painted
+  **no** line at all — the field symptom the rider reported. `core/MapLeftBand.kt` (slot `line`) publishes
   the card's **right edge**; `applyMapPadding` pays `edge + gap` on the left (`MapCentre.leftPaddingPx`), so
   `newLatLngBounds` centers the route **to the right of the labels**, and `MapPreviewCamera` collects
   `MapLeftBand.edgePx` and re-frames **only in planning** (the first emission, band 0, is not a band change,
   and guiding leaves the frame to the follow camera, as the top and bottom bands do). The slot is cleared by
   `DisposableEffect`, and the field log prints `la línea de ruta ocupa Npx de la izquierda`.
-- 22 JVM tests: `RouteLineTest` (12), `MapLeftBandTest` (5), `LinePoiAjustesTest` (5); the rules are
+- 23 JVM tests: `RouteLineTest` (12), `MapLeftBandTest` (6), `LinePoiAjustesTest` (5); the rules are
   `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
   `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
 - **Physical test required**: the card hangs on the Kove screen (600x1024 at 320 dpi), so `Calcular` +

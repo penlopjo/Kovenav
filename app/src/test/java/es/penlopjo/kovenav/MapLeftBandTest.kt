@@ -4,6 +4,9 @@ import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.core.RoadPoi
+import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -137,5 +140,39 @@ class MapLeftBandTest {
         MapTopBand.reset()
         MapBottomBand.reset()
         MapLeftBand.reset()
+    }
+
+    /** Phone field guiding (1080x2400, density 3): the bottom of the guidance column (top band wall,
+     *  1224 px) and the top of the route card (bottom band wall, 1500 px) leave 228 px = **76 dp** of
+     *  rail. That is **less** than the 120 dp page floor `KoveScroll.MIN` scrolls pay, so the floor that
+     *  kept the line from painting is the old page floor — the field symptom the rider reported ("la
+     *  línea de la izquierda no se pinta"). The line's own floor `KoveScroll.LINE` (2 rows of `BAR_ROW`:
+     *  the rider dot and one mark) paints it, and the rail is capped at the rows the line can print. */
+    @Test
+    fun `the_room_guiding_leaves_is_enough_for_the_line`() {
+        val roomDp = MapCentre.railHeightPx(1224, 1500, 24) / 3f
+        assertEquals(76f, roomDp, 0.5f)
+        assertTrue("el suelo viejo de las páginas (120 dp) no pintaba la línea", roomDp < KoveScroll.MIN)
+        assertTrue("el suelo de la línea (2 filas de raíl) sí la pinta", roomDp >= KoveScroll.LINE)
+        val railDp = minOf(roomDp, KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
+        val marks = RouteLine.marks(
+            listOf(Prediction("a", "Salida", "a"), Prediction("b", "Meta", "b")),
+            mapOf("a" to (40.0 to 0.0), "b" to (40.4 to 0.0)),
+            listOf(RoadPoi("Gas", "Gas", 40.2, 0.0, "gas", "⛽", 0.0, 100)),
+            emptyList(), RouteLine.DEFAULT_KINDS, 0.0, 44.4,
+        )
+        // The rider at km 0 drops the start: ahead are ⛽ and 🏁.
+        assertEquals(2, marks.size)
+        val placed = RouteLine.lay(marks, 44.4, railDp.toInt(), KoveSize.BAR_ROW.toInt())
+        assertEquals("gas", placed.first().mark.kind)
+        assertTrue("el raíl pinta las filas que caben en la sala",
+            placed.last().y + KoveSize.BAR_ROW <= railDp)
+        // Planning (the pill column ends higher, the card keeps its top): the rail is the **cap** of the
+        // rows the line prints, and both rows fit.
+        val railPlan = minOf(MapCentre.railHeightPx(600, 1700, 24) / 3f, KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
+        assertEquals(KoveSize.BAR_ROW * RouteLine.MAX_MARKS, railPlan, 0.5f)
+        val placedPlan = RouteLine.lay(marks, 44.4, railPlan.toInt(), KoveSize.BAR_ROW.toInt())
+        assertEquals(2, placedPlan.size)
+        assertEquals(RouteLine.DEST, placedPlan.last().mark.kind)
     }
 }
