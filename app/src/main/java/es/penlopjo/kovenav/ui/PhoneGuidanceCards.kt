@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -30,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -62,8 +59,6 @@ import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.ProgressMark
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants
@@ -73,8 +68,6 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.kove.KoveProtocol
-import es.penlopjo.kovenav.ui.theme.CardNight
-import es.penlopjo.kovenav.ui.theme.CardLight
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveElev
@@ -239,91 +232,4 @@ internal fun GuidanceTurnCard(
     }
 }
 
-/**
- * The ride as a progress bar: the line is the whole route, painted cyan (CartoDroid's
- * `colorAccent`) up to the rider,
- * with one tick per mark at its kilometre — `●` waypoint, `🏁` destination, `⛽` gas
- * station, `📷` radar that faces the rider. The summary line above says how far the rider
- * is along it, the line below counts what is ahead, so a glance answers "how much is left
- * and what do I pass on the way" without opening a card.
- *
- * It lives in the same slot as the radar card (top-left), not in the SDK's footer, which
- * the app does not own: `setTripProgressBarEnabled(false)` hides the SDK bar, and
- * `StylingOptions` can only tint it, never mark it.
- */
-@Composable
-internal fun GuidanceProgressStrip(marks: List<ProgressMark>, totalKm: Double, kmNow: Double?, night: Boolean) {
-    val wp = marks.count { it.kind == RouteProgress.WP }
-    val gas = marks.count { it.kind == RouteProgress.GAS }
-    val radar = marks.count { it.kind == RouteProgress.RADAR }
-    val pal = kovePalNow()
-    Column(
-        modifier = Modifier
-            .width(230.dp)
-            .koveSurface(
-                radius = KoveShape.CARD,
-                elev = KoveElev.CARD,
-                stroke = KoveStroke.ACCENT,
-                accent = pal.accent,
-                fill = pal.fill,
-            )
-            .padding(KoveSpace.ROW_V.dp),
-        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-    ) {
-        Text(
-            if (kmNow != null) "${"%.1f".format(kmNow)} km de ${"%.1f".format(totalKm)}"
-            else "${"%.1f".format(totalKm)} km de ruta",
-            style = KoveType.cardTitle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(KoveSize.BAR_ROW.dp)) {
-            val w = maxWidth
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .align(Alignment.Center)
-                    .background(pal.outline, RoundedCornerShape(3.dp)),
-            )
-            if (kmNow != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth((kmNow / totalKm).toFloat().coerceIn(0f, 1f))
-                        .height(5.dp)
-                        .align(Alignment.Center)
-                        .background(pal.accent, RoundedCornerShape(3.dp)),
-                )
-            }
-            marks.forEach { m ->
-                val frac = (m.km / totalKm).toFloat().coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .align(Alignment.Center)
-                        .offset(x = (w * frac) - 9.dp)
-                        .background(if (night) CardNight else CardLight, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        when (m.kind) {
-                            RouteProgress.DEST -> "🏁"
-                            RouteProgress.GAS -> "⛽"
-                            RouteProgress.RADAR -> "📷"
-                            else -> "●"
-                        },
-                        style = KoveType.micro,
-                        color = if (m.kind == RouteProgress.DEST) pal.warn else Color.Unspecified,
-                    )
-                }
-            }
-        }
-        Text(
-            "$wp paradas · $gas ⛽ · $radar 📷",
-            style = KoveType.meta,
-            color = pal.soft,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+

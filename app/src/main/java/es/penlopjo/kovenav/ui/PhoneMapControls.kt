@@ -65,8 +65,6 @@ import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.ProgressMark
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants

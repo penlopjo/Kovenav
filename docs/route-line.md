@@ -1,12 +1,12 @@
 # La línea de progreso de la ruta (la izquierda)
 
 Una carta nueva que cuelga del **lado izquierdo** del mapa: el raíl se rellena del todo a
-ningún km, y cada fila pinta lo que queda **por delante** del rider con la distancia que falta.
+ningún km, y cada fila pinta la carretera **por delante del rider** (`kmAhead = kmAlong - kmNow`).
 Empieza con radar y gasolinera, y los tipos que se pintan se tickan en Ajustes.
 
-No sustituye el strip de arriba (`GuidanceProgressStrip` + `renderBar`): el strip es la barra de
-una línea que el rider lee en movimiento, la línea de la izquierda es la columna de marcas con
-distancia. Las dos siguen vivas.
+El **strip horizontal** de arriba se quita de la app y de la TFT: la línea vertical de la
+izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`, `renderBar`,
+`RouteProgress` ni ranura de banda `SLOT_BAR`.
 
 ## Dónde vive
 
@@ -18,11 +18,12 @@ distancia. Las dos siguen vivas.
   la ranura `line` de `MapLeftBand`.
 - `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
   altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
-  carta de ruta).
+  carta de ruta), y sin franja horizontal encima.
 - `mirror/TftPanelSkin.kt` — `LineView`: el raíl vertical pintado en el árbol de vistas del panel.
 - `mirror/TftPanelOverlay.kt` — la `lineCard` dentro del `radarStack` (top-left), debajo de la
-  carta de radar y de la barra.
-- `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con el tope de la TFT.
+  carta de radar; la carta pesa `weight = 1f` para que el raíl ocupe el hueco alto del strip.
+- `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con la altura medida del
+  `lineView`; no hay `renderBar` en el panel.
 - `core/MapLeftBand.kt` — la banda de la izquierda: el borde de lo que cuelga del lado izquierdo.
 - `core/MapCentre.kt` — `leftPaddingPx`, `railHeightPx`, `visibleCenterX`.
 - `ui/PhoneUi.kt` + `MainActivity.kt` — la sección `POI en la línea de ruta` de Ajustes y la puerta
@@ -31,28 +32,27 @@ distancia. Las dos siguen vivas.
 ## Lo que se pinta (`RouteLine.marks`)
 
 - **El relleno** es `kmNow / total`: 0,0 cuando el rider no tiene posición, 1,0 al llegar.
-- **La etiqueta es lo que falta**, no el km de la ruta: `total - kmAlong`. Se lee `2,4 km`, y en
-  el radar `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba). La
-  etiqueta la da `RouteLine.tag` = **glifo + lo que falta**, y nada más: el **nombre** del POI y el
+- **La etiqueta es la carretera por delante del rider**, no el km absoluto de la ruta:
+  `kmAhead = kmAlong - kmNow`. Con el rider en km 0, una gasolinera en km 11,1 se lee `⛽ 11,1 km`;
+  el destino se lee `🏁 35,6 km` cuando faltan 35,6 km, no `🏁 0 m`. Se lee `2,4 km`, y en el radar
+  `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba). La etiqueta la da
+  `RouteLine.tag` = **glifo + carretera por delante**, y nada más: el **nombre** del POI y el
   **límite** del radar no se pintan en el raíl. El raíl es una escala, no una lista; el nombre vive
   en el pin del mapa y en la fila `📍`, y el límite en la carta de radar de la izquierda
-  (`LIMIT_CIRCLE`). Pintarlos compraba letras y quitaba mapa, y el mapa es por lo que el rider
-  rueda: la carta midió 120 dp con el nombre, y la mesa no puede crecer más (la cámara paga su
-  borde, y la columna de la derecha es fija), así que `KoveSize.LINE_W` baja a **104 dp** (27 de
-  raíl + 24 de padding + 53 de la letra más larga que el raíl pinta, `📷 950 m` a `KoveSp.META`).
-- **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es el camino
-  que falta. La última parada del camino **sí** se pinta: el raíl acaba en la última parada, con
-  `●` en su sitio y el disco del rider en el ratio.
+  (`LIMIT_CIRCLE`).
+- **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
+  que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
+  parada, con `●` en su sitio y el disco del rider en el ratio.
 - **A ≤ 1,0 km de la carretera** (`MAX_OFF_KM`): el corredor de `RoadPois` se busca a 3 km, así que
   una gasolinera de la carretera de al lado está en la lista y no se pinta. La línea pinta lo que
   el rider ve desde el manillar.
 - **El radar solo si la fila está on y la cámara mira** (`facing`): las cámaras que dan a la
   carretera contraria no se avisa ni se pintan. El radar no se busca en Places: lo contesta el
   censo de `RadarStore` en la misma carretera, y la fila de Ajustes se ticka con `type = null`.
-- **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La TFT no tiene
-  scroll, así que la altura del raíl es la misma regla que el tope (`BAR_ROW × MAX_PANEL_MARKS`), y
-  las filas que no caben caen (`lay` devuelve las que caben, con `y` en la unidad que cada superficie
-  usa: dp el móvil, px el panel).
+- **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
+  raíl es el hueco medido entre las paredes; `lay` reparte las marcas por el raíl entero. En la TFT,
+  el raíl usa la altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue
+  mandando cuántas marcas se pintan; las que no caben caen.
 - El orden es el del raíl: paradas `●` (siempre), después las marcas del tipo tickado, y `🏁` al final.
 
 ## La carretera es la del SDK (`core/RouteRoad.kt`)
@@ -73,8 +73,8 @@ sonda, y el pintado sin ruta):
 
 ## El par (kmNow, totalKm) es de una sola boca
 
-La barra de arriba y la línea de la izquierda leen el **mismo par** (`RouteLine.progress`), y el
-road km del SDK **sólo manda con la guía puesta** (`guiding = KoveState.navRunning`):
+La línea de la izquierda lee el par (`RouteLine.progress`), y el road km del SDK **sólo manda con
+la guía puesta** (`guiding = KoveState.navRunning`):
 
 - El `Tbt` es viejo cuando la guía está parada. El síntoma del campo (ruta a Traspinedo, 30 km por
   delante, el disco del rider pintado en la meta): `totalMeters = 35600` y `remainingMeters = 0` de
@@ -111,14 +111,16 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 - La altura del raíl es la **pared de arriba** (`MapTopBand`) y la **pared de abajo**
   (`MapBottomBand`, la carta de ruta) menos el hueco, medidas, no presupuestadas
-  (`MapCentre.railHeightPx`), **capada** al techo de filas que la línea puede pintar
-  (`RouteLine.MAX_MARKS` filas de `KoveSize.BAR_ROW`): un raíl más largo que sus marcas es mapa que el
-  rider paga por nada. El **suelo** es el token de la línea, `KoveScroll.LINE` (2 filas = 52 dp: el disco
-  del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN` (120 dp): en las medidas del teléfono
-  (densidad 3, guiando, fondo de la columna de guía 1224 px, borde de arriba de la carta 1500 px) la sala
-  es 228 px = **76 dp**, y con el suelo de las páginas la línea **no se pintaba nunca** — el síntoma del
-  campo («la línea de la izquierda no se pinta»). Si el raíl no llega al suelo, la línea no se pinta y no
-  publica banda.
+  (`MapCentre.railHeightPx`). **No se capa al techo de filas**: el raíl entra lo más largo que la sala
+  permite, y `lay` reparte las marcas por él. El **suelo** es el token de la línea, `KoveScroll.LINE`
+  (2 filas = 52 dp: el disco del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN`
+  (120 dp): en las medidas del teléfono (densidad 3, guiando, fondo de la columna de guía 1224 px,
+  borde de arriba de la carta 1500 px) la sala es 228 px = **76 dp**, y con el suelo de las páginas
+  la línea **no se pintaba nunca** — el síntoma del campo («la línea de la izquierda no se pinta»).
+  Si el raíl no llega al suelo, la línea no se pinta y no publica banda.
+- La línea se cuelga **debajo** de la banda de arriba (`padding top = banda + hueco`), no en la
+  esquina superior: la carta de indicaciones del SDK y la carta de giros de la app mandan arriba.
+  Cuando la banda de arriba cambia, la línea vuelve a medirse y a colocarse debajo.
 - `MapLeftBand` publica el **borde derecho** de la carta (incluida la distancia a la esquina), y
   `applyMapPadding` paga `borde + hueco` por la izquierda (`MapCentre.leftPaddingPx`), así que
   `newLatLngBounds` centra el encuadre en el área que el rider ve, no debajo de las etiquetas.
@@ -138,9 +140,9 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## El pintado de la Kove (600x1024, 320 dpi)
 
-- La carta entra en el `radarStack` (top-left), debajo de la carta de radar y de la barra de
-  progreso, y se pinta **solo si hay línea** (ruta con longitud, marcas, y el UI espejado), con la
-  misma regla de visibilidad que la carta de radar.
+- La carta entra en el `radarStack` (top-left), debajo de la carta de radar; la barra horizontal de
+  progreso se quita, y la carta se pinta **solo si hay línea** (ruta con longitud, marcas, y el UI
+  espejado), con la misma regla de visibilidad que la carta de radar.
 - El raíl se coloca en **px de la pantalla** (`skin.dp`), el disco y el glifo leen la mesa de
   tokens (`KoveSize.BAR_H`, `KoveSize.MARK_R`, `KoveShape.BAR`, `KoveSp.META`), y las letras de las
   filas se cuelgan en el mismo `y` que el disco, así que la columna de letras y la columna de
@@ -167,8 +169,8 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   la suma, y retirar la carta del SDK deja la banda de la app.
 - `MapLeftBandTest` — 6: el borde medido de la carta (104 dp + 12 dp de margen = **348 px**), el
   padding que la cámara paga (372 px), el centro que se mueve a la derecha (648 px de 1080), el raíl
-  entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea y no el suelo de
-  páginas), y las tres bandas dejando un rectángulo visible.
+  entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea, no el suelo de páginas,
+  y el raíl toma la sala entera), y las tres bandas dejando un rectángulo visible.
 - `LinePoiAjustesTest` — 5: la clave `ajustes/line-poi::gas` es teléfono-único, la sección no es la
   de `📍`, la fila de Ajustes es la mesa `RoadPois.CATS` con el radar sin tipo de Places, el tick
   escribe la Flow y el raíl contesta, el pref redondo, y la línea read-only (ninguna clave de anillo,
@@ -188,22 +190,25 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda` y
    `la carta de ruta ocupa Npx de abajo`.
 2. Guía con el teléfono (sin moto): con la carta de guía y la carta de ruta en su sitio, la línea
-   de la izquierda **aparece**, y el log escribe `la línea de ruta ocupa Npx de la izquierda`.
+   de la izquierda **aparece debajo de la carta de indicaciones**, en la sala entre la banda de arriba
+   y la carta de ruta, y el log escribe `la línea de ruta ocupa Npx de la izquierda`. La línea debe ser
+   lo más larga que esa sala permita.
    La carta de giros **del SDK** y la carta de giros **de la app** no se solapan, y el log escribe
    `la carta de giros del SDK ocupa Npx de arriba`; la línea y las cartas de la app empiezan debajo.
 2b. Arrancar la guía en el **kilómetro 0**: el disco del rider está en el principio del raíl, no en
    la meta, y el título de la carta dice `0,0 km de 35,6` (el Tbt de la guía anterior no manda).
 2c. Ruta a Traspinedo con `⛽` y `📷` tickados en Ajustes, **una parada** en la carta: `Calcular`
    publica la poligonal, el log escribe `carretera del SDK: N punto(s)`, y la línea pinta las filas
-   `⛽` y `📷` con lo que falta (`950 m` el radar). Con `Café` tickado, la fila entra sin clave nueva.
+   `⛽` y `📷` con la carretera por delante (`950 m` el radar). Con `Café` tickado, la fila entra sin
+   clave nueva.
 2d. La carta de la izquierda no come el mapa: `Ver ruta` encuadra la ruta **a la derecha** de la
    línea, y entre la línea y la columna de tejas quedan más de 150 dp de carretera visible.
    Con **una sola parada** en la guía, la línea pinta la `🏁` al final y el relleno del SDK.
 3. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
-   `📷 950 m 50`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
-4. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar, la barra y la línea en el
-   top-left, la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no
-   suben respecto a la sesión anterior.
+   `📷 950 m`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
+4. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar y la línea alta en el top-left,
+   la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no suben respecto
+   a la sesión anterior.
 5. `tools/fps.ps1`: los `bytes=` (KB/s entregados) no caen con la carta pintada.
 6. Tickar `Café` en Ajustes con el teléfono dormido: la fila de la TFT aparece sin anillo nuevo
    (`tools/ring-keys.ps1` sigue verde), y el log escribe la línea de la fila.

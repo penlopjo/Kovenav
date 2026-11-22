@@ -21,14 +21,12 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteLine
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.kove.HandlebarKey
@@ -281,14 +279,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val radarLabel = skin.tv("", KoveSp.META, 0, lines = 2)
     internal val radarMode = skin.tv("", KoveSp.META, 0)
 
-    internal val barCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.GAP.toInt())
-    internal val barTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
-    internal val barView = skin.BarView()
-    internal val barCounts = skin.tv("", KoveSp.META, 0)
-
     /** La **línea de la izquierda** de la TFT: la misma carta, la misma [RouteLine] y las mismas claves
      *  de color que `ui/PhoneRouteLine.kt` (ver [renderLine]). Cuelga del `radarStack` (top-left), debajo
-     *  de la carta de radar y de la barra de progreso, y es **read-only**: no registra clave, la puerta del
+     *  de la carta de radar, y es **read-only**: no registra clave, la puerta del
      *  aviso de radar sigue siendo `📷` de las capas.
      *
      *  El rail (`railHdp`) es la altura de la carta en dp, y el `lay` se hace en los **px** de la pantalla
@@ -302,7 +295,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val lineView = skin.LineView()
     internal val lineLabels = FrameLayout(context)
     internal val lineCounts = skin.tv("", KoveSp.META, 0)
-    /** El rail es el tope de filas: la misma regla en dp que en la cuenta de marcas. */
+    /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
+     *  del panel da altura, la línea usa la altura medida del `lineView`, no este tope. */
     internal val railHdp = KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS
     internal var lastLineRows = -1
 
@@ -424,19 +418,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         radarCard.addView(radarCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        barCard.addView(barTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        barCard.addView(barView, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.BAR_ROW).toInt()).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
-        barCard.addView(barCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
-        radarStack.addView(barCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
         // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
-        // y las letras a la derecha, colgadas a la y del `lay` de la TFT
+        // y las letras a la derecha, colgadas a la y del `lay` de la TFT. La carta pesa 1: ocupa todo el
+        // hueco que deja la carta de radar, así que el raíl entra lo más largo que el strip permite.
+        radarStack.addView(lineCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            topMargin = skin.dp(KoveSpace.SM.toInt())
+            bottomMargin = skin.dp(KoveSpace.SM.toInt())
+        })
         lineCard.addView(lineTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val lineRow = skin.addRow(lineCard)
-        val railHpx = skin.dp(railHdp.toInt())
-        lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), railHpx))
-        lineRow.addView(lineLabels, skin.lin(0, railHpx, 1f))
+        lineRow.layoutParams = (lineRow.layoutParams as LinearLayout.LayoutParams).apply {
+            height = 0
+            weight = 1f
+        }
+        lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), 0, 1f))
+        lineRow.addView(lineLabels, skin.lin(0, 0, 1f))
         lineCard.addView(lineCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
-        radarStack.addView(lineCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
 
         planColumn.addView(
             pill,
@@ -466,7 +463,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 bottomMargin = skin.dp(KoveSpace.PAD.toInt())
             },
         )
-        addView(radarStack, skin.fl(skin.dpf(KoveSize.GUIDE_CARD_W).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        addView(radarStack, skin.fl(
+            skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
+            bandBottom - bandTop - skin.dp(KoveSpace.PAD.toInt()),
+            Gravity.TOP or Gravity.START,
+        ).apply {
             topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
             marginStart = skin.dp(KoveSpace.PAD.toInt())
         })
@@ -634,7 +635,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 )
             }
         }
-        renderBar(p, uiMirrored)
         renderLine(p, uiMirrored)
     }
     /** What the lists are drawn from: only a change here re-builds the card views. */

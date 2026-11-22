@@ -8,7 +8,6 @@ import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteLine
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,7 +16,7 @@ import org.junit.Test
 /**
  * The **route line** of the left rail ([RouteLine]): the marks ahead, the fill, the lay, the labels.
  * The line is the surface the rider asked for: a rail that **fills** with the ride, with each POI
- * labelled by the km that **remain** to it. Everything asserted here is the pure rule the phone
+ * labelled by the km **ahead** of the rider. Everything asserted here is the pure rule the phone
  * canvas and the painted Kove panel draw, in the unit each of them measures: dp on the phone, px on
  * the panel.
  *
@@ -36,8 +35,8 @@ class RouteLineTest {
     )
     private val route2 = listOf(a, b)
     private val route3 = listOf(a, c, b)
-    private val total2 = RouteProgress.totalKm(coords, route2)
-    private val total3 = RouteProgress.totalKm(coords, route3)
+    private val total2 = RouteRoad.lengthKm(route2.mapNotNull { coords[it.placeId] })
+    private val total3 = RouteRoad.lengthKm(route3.mapNotNull { coords[it.placeId] })
 
     private fun gas(name: String, lat: Double, lng: Double) =
         RoadPoi(name, name, lat, lng, "gas", "⛽", 0.0, 100)
@@ -48,9 +47,10 @@ class RouteLineTest {
         assertEquals(listOf("wp", "wp", "dest"), m.map { it.kind })
         assertEquals("●", m[0].icon)
         assertEquals("🏁", m[2].icon)
-        // the destination is the tail of the line: nothing is left to it
-        assertEquals(0.0, m[2].kmLeft, 1e-6)
-        assertEquals("🏁 0 m Meta", "${m[2].icon} ${RouteLine.leftLabel(m[2].kmLeft)} ${m[2].label}")
+        // with no rider km, the rail labels what is ahead from the start: the destination is the
+        // whole road, not `0 m` at the tail
+        assertEquals(total3, m[2].kmAhead, 1e-6)
+        assertEquals("🏁 ${"%.1f".format(total3)} km Meta", "${m[2].icon} ${RouteLine.aheadLabel(m[2].kmAhead)} ${m[2].label}")
     }
 
     /** The kinds the rider ticks in Ajustes are the only POIs the rail paints: a `☕` row of the
@@ -64,16 +64,16 @@ class RouteLineTest {
         assertEquals(listOf("wp", "gas", "cafe", "dest"), on.map { it.kind })
     }
 
-    /** The label the rider reads is **what is left**, not the km of the route: at km 11,1 of a 44,4
-     *  km road the gas is ~33,4 km away (the label is rounded to one decimal, the unit the rider reads),
-     *  and that is what the rail prints. */
+    /** The label the rider reads is **what is ahead**, not `total - kmAlong`: with no rider km, the
+     *  gas at km 11,1 of a 44,4 km road is 11,1 km ahead (the label is rounded to one decimal, the unit
+     *  the rider reads), and that is what the rail prints. */
     @Test
-    fun `the_label_is_what_remains_to_the_mark`() {
+    fun `the_label_is_what_is_ahead_of_the_rider`() {
         val m = RouteLine.marks(route2, coords, listOf(gas("Reppsa", 40.1, 0.0)), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val g = m.first { it.kind == "gas" }
         assertEquals(11.1, g.kmAlong, 0.25)
-        assertEquals(total2 - g.kmAlong, g.kmLeft, 1e-6)
-        assertEquals("33,4 km", RouteLine.leftLabel(g.kmLeft))
+        assertEquals(g.kmAlong, g.kmAhead, 1e-6)
+        assertEquals("11,1 km", RouteLine.aheadLabel(g.kmAhead))
     }
 
     /** The corridor is searched at 3 km, so a POI in the list can be off a side road. A mark 1,6 km
@@ -277,7 +277,7 @@ class RouteLineTest {
         val marks = RouteLine.marks(listOf(dest), coords, listOf(gas), emptyList(),
             setOf("gas"), 0.0, 35.6, env)
         assertEquals(listOf("gas", "dest"), marks.map { it.kind })
-        assertEquals(17.8, marks.first().kmLeft, 0.1)
+        assertEquals(17.8, marks.first().kmAhead, 0.1)
         val placed = RouteLine.lay(marks, 35.6, 182, 26)
         assertEquals(156, placed.last().y) // el raíl cierra con la última fila: 182 - 26
         assertTrue("el gas cae en la mitad del raíl", placed.first().y in 40..100)

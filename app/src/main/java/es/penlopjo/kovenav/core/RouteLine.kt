@@ -4,7 +4,7 @@ import es.penlopjo.kovenav.ui.Prediction
 
 /**
  * One mark beside the road: what kind it is, the glyph the line draws, the words under it,
- * where it falls along the route, **how many km are left to it**, and how far it is from the
+ * where it falls along the route, **how many km are ahead of the rider**, and how far it is from the
  * asphalt.
  */
 data class LineMark(
@@ -13,10 +13,10 @@ data class LineMark(
     val label: String,
     /** Route km of the point of the line this mark is closest to. */
     val kmAlong: Double,
-    /** Kilometres the rider still has to ride to reach it (`total - kmAlong`). The rider asked
-     *  for the distance that **remains**, not the distance travelled: at 60 km/h a rider reads
-     *  `2,4 km` as time, and `km 47 of the route` as nothing. */
-    val kmLeft: Double,
+    /** Kilometres **from the rider to the mark** (`kmAlong - kmNow`). The rider asked for the road
+     *  that is **ahead**, not for `total - kmAlong`: at the start, the destination must read the whole
+     *  ride (`35,6 km`), not `0 m` behind the last mark. */
+    val kmAhead: Double,
     /** Straight-line km from the road (the projection on the polyline). */
     val offKm: Double,
 )
@@ -26,14 +26,14 @@ data class LinePlaced(val mark: LineMark, val y: Int)
 
 /**
  * The **route line**: the vertical rail the app hangs on the **left** of the map, which fills as
- * the rider advances, and paints the POIs that lie beside the road with the km that **remain** to
- * each of them.
+ * the rider advances, and paints the POIs that lie beside the road with the km that are **ahead**
+ * of the rider.
  *
- * Why a line on the left, and not the top strip: the strip is a horizontal bar in the top band,
- * and the rider asked for a line that **fills** with the ride, with each POI labelled by what is
- * left to it. The strip stays (it is the guidance bar the SDK cannot be asked for), and the line
- * is a second surface with its own measured band (`MapLeftBand`). The two share the same pure
- * math: `RouteProgress` km, the `RoadPois` corridor, the `RadarStore` census.
+ * Why a line on the left: the rider asked for a line that **fills** with the ride, with each POI
+ * labelled by the road **ahead** of the rider. The top strip is removed: a horizontal bar and a
+ * vertical rail in the same top-left stack buy duplication and take map. The line is the single
+ * progress surface, with its own measured band (`MapLeftBand`), and the same pure math: the road
+ * `km`/`kmAhead`, the `RoadPois` corridor, the `RadarStore` census.
  *
  * What is painted is **the ticked POI kinds** (`KoveRuntime.roadPoiCats`, the same ticks `📍` uses
  * and the Ajustes rows write) plus the waypoints and the destination, which are the route itself.
@@ -128,6 +128,9 @@ object RouteLine {
      *
      * `scale` puts the road km on the same fraction as `totalKm` (`totalKm / road length`), so a gas
      * station at half the polyline lands at half the rail when the total is the road the SDK published.
+     *
+     * `kmAhead` is the label the rail prints: the mark's road km minus the rider's km. With no fix,
+     * the rider is at the start, so the mark's own `kmAlong` is the road ahead.
      */
     fun marks(
         route: List<Prediction>,
@@ -160,7 +163,7 @@ object RouteLine {
             if (kmNow == null || km > kmNow) {
                 val last = p === route.last()
                 out.add(LineMark(if (last) DEST else WP, iconOf(if (last) DEST else WP),
-                    p.primary, km, totalKm - km, 0.0))
+                    p.primary, km, km - (kmNow ?: 0.0), 0.0))
             }
             i++
         }
@@ -169,7 +172,7 @@ object RouteLine {
                 val (kmA, off) = RoadPois.project(road, p.lat, p.lng)
                 val km = kmA * scale
                 if (off <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
-                    out.add(LineMark(p.kind, iconOf(p.kind), p.name, km, totalKm - km, off))
+                    out.add(LineMark(p.kind, iconOf(p.kind), p.name, km, km - (kmNow ?: 0.0), off))
                 }
             }
             if (kinds.contains("radar")) {
@@ -177,7 +180,7 @@ object RouteLine {
                     val km = r.kmAlong * scale
                     if (r.offKm <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
                         out.add(LineMark("radar", iconOf("radar"),
-                            r.radar.limitKmh?.toString() ?: "📷", km, totalKm - km, r.offKm))
+                            r.radar.limitKmh?.toString() ?: "📷", km, km - (kmNow ?: 0.0), r.offKm))
                     }
                 }
             }
@@ -186,13 +189,13 @@ object RouteLine {
     }
 
     /**
-     * The label the rail prints: the glyph and **what is left** (`🏁 35,6 km`, `⛽ 2,4 km`, `📷 950 m`).
-     * The POI **name** and the radar **limit** are not printed on the rail: the rail is a scale, not a
-     * list, the name lives in the map pin and the `📍` row, and the limit lives in the radar card of the
-     * top-left (`LIMIT_CIRCLE`). A wider label buys letters and takes map, and the map is what the rider
-     * rides by.
+     * The label the rail prints: the glyph and **what is ahead of the rider** (`🏁 35,6 km`,
+     * `⛽ 2,4 km`, `📷 950 m`). The POI **name** and the radar **limit** are not printed on the rail:
+     * the rail is a scale, not a list, the name lives in the map pin and the `📍` row, and the limit
+     * lives in the radar card of the top-left (`LIMIT_CIRCLE`). A wider label buys letters and takes
+     * map, and the map is what the rider rides by.
      */
-    fun tag(mark: LineMark): String = "${mark.icon} ${leftLabel(mark.kmLeft)}"
+    fun tag(mark: LineMark): String = "${mark.icon} ${aheadLabel(mark.kmAhead)}"
 
     /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. */
     fun fillFrac(kmNow: Double?, totalKm: Double): Float =
@@ -220,8 +223,8 @@ object RouteLine {
         return out
     }
 
-    /** The words under a mark: what is left to it (`850 m`, `2,4 km`). */
-    fun leftLabel(kmLeft: Double): String = RoadPois.distLabel((kmLeft * 1000).toInt())
+    /** The words under a mark: the road **ahead** of the rider (`850 m`, `2,4 km`). */
+    fun aheadLabel(kmAhead: Double): String = RoadPois.distLabel((kmAhead * 1000).toInt())
 
     /** The caption: the counts per kind the rail paints (`2 📷 · 1 ⛽`). */
     fun counts(marks: List<LineMark>): String =

@@ -20,14 +20,12 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.LinePlaced
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
@@ -50,7 +48,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * The **skin** of the panel: the density math, the CartoDroid palette and the view factories
- * (`tv`, `rounded`, `Card`, `Clip`, `BarView`, the chip flow, the row card). Split from
+ * (`tv`, `rounded`, `Card`, `Clip`, `LineView`, the chip flow, the row card). Split from
  * [TftPanelOverlay] so the overlay file keeps only the render of the lists and the layout.
  *
  * It is the view-tree version of the Compose theme and shapes: one source of colour
@@ -266,55 +264,6 @@ internal class PanelSkin(val context: Context) {
     // The phone layout: pill, quick chips, results, and the route card hanging at the
     // bottom of the free space (the phone uses a weighted child, `fill = false`).
 
-    /** The progress bar the app draws, in the view tree: the same geometry
-     *  ([RouteProgress]) the phone's `GuidanceProgressStrip` paints, with the marks at
-     *  their km (`●` waypoint, `🏁` destination, `⛽` gas, `📷` radar facing the rider). */
-    internal inner class BarView : View(context) {
-        var marks: List<ProgressMark> = emptyList()
-        var totalKm = 0.0
-        var kmNow: Double? = null
-        var pal: Pal? = null
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val p = pal ?: return
-            val w = width.toFloat()
-            val mid = height / 2f
-            val y0 = mid - dpf(KoveSize.BAR_H / 2)
-            val y1 = mid + dpf(KoveSize.BAR_H / 2)
-            val track = Paint().apply { isAntiAlias = true; color = p.soft }
-            canvas.drawRoundRect(0f, y0, w, y1, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
-            val kmv = kmNow
-            if (kmv != null && totalKm > 0.0) {
-                val x = w * (kmv / totalKm).toFloat().coerceIn(0f, 1f)
-                val fill = Paint().apply { isAntiAlias = true; color = p.accent }
-                canvas.drawRoundRect(0f, y0, x, y1, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
-            }
-            if (totalKm <= 0.0) return
-            val disc = Paint().apply { isAntiAlias = true; color = p.fill }
-            val glyph = Paint().apply {
-                isAntiAlias = true
-                textAlign = Paint.Align.CENTER
-                textSize = sp(KoveSp.META)
-            }
-            val r = dpf(KoveSize.MARK_R)
-            val fm = glyph.fontMetrics
-            for (m in marks) {
-                val x = w * (m.km / totalKm).toFloat().coerceIn(0f, 1f)
-                canvas.drawCircle(x, mid, r, disc)
-                val g = when (m.kind) {
-                    RouteProgress.DEST -> "🏁"
-                    RouteProgress.GAS -> "⛽"
-                    RouteProgress.RADAR -> "📷"
-                    else -> "●"
-                }
-                glyph.color = if (m.kind == RouteProgress.DEST) p.warn else p.ink
-                canvas.drawText(g, x, mid - (fm.ascent + fm.descent) / 2f, glyph)
-            }
-        }
-    }
-
-
     /** A **vertical** rail: the whole route as a line, filled from the top (the start) to the rider,
      *  with the tick of each mark at the y the **lay** computed for this panel. It is the view-tree
      *  version of the canvas of `ui/PhoneRouteLine.kt`: same fill ratio, same discs, same glyphs, the
@@ -323,8 +272,8 @@ internal class PanelSkin(val context: Context) {
      *
      *  The labels are not drawn here: they are `TextView` in a container next to the rail, hung at
      *  `p.y` px, so the letters are the skin's letters (`skin.tv`) and the ellipsis is the panel's.
-     *  The rail is narrow on purpose: the strip the rider has is 512 px, and the cards of radar and
-     *  progress hang in the same stack. */
+     *  The rail is narrow on purpose, but tall: the row has `weight = 1f`, so the rail uses the whole
+     *  vertical room the radar card leaves in the strip. */
     internal inner class LineView : View(context) {
         var placed: List<LinePlaced> = emptyList()
         var totalKm = 0.0

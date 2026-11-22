@@ -57,8 +57,9 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
 La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (31 pruebas, 281 verdes,
-38 clases), pero la carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi y el encuadre lo manda
-la cámara del SDK: hay que medirlo en la Kove con la moto encendida.
+38 clases), pero la carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi, **debajo** de la banda
+supery de guiado, con el raíl todo lo alto que permite la sala, y el encuadre lo manda la cámara del SDK:
+hay que medirlo en la Kove con la moto encendida. No queda strip horizontal en la app ni en la TFT.
 
 El diagnóstico del teléfono (2026-11-21, sesión `tmp/field/2026-11-21-line-diag`, móvil Xiaomi, 1080x2400,
 density 3, **sin bici**, con el teléfono encendido y la carta con una sola parada): la línea no se pintaba, y el
@@ -83,16 +84,16 @@ teléfono, sin bici, ruta a Traspinedo) cerraron con la regla, y **todos se mide
   `RoadPois` y el censo de `RadarStore` pagan sus círculos sobre la poligonal que publican las sondas de `Calcular`
   y la ruta guiada, y `MapPreviewActivity` escucha `KoveState.routeEnvelope` y refresca. Con **una sola parada** la
   recta de paradas es un punto: antes no caía ningún círculo y la línea pintaba `0 marca(s)`. Comprobar: `Calcular`
-  → `carretera del SDK: N punto(s)`, y la línea pinta `⛽` y `📷` con lo que falta (`950 m` el radar), con `⛽` y `📷`
+  → `carretera del SDK: N punto(s)`, y la línea pinta `⛽` y `📷` con la carretera por delante (`⛽ 11,1 km`, `950 m` el radar), con `⛽` y `📷`
   tickados en Ajustes; tickar `Café` con el teléfono dormido añade la fila sin clave nueva.
 - **El disco del rider en la meta en el km 0**: el `Tbt` es viejo cuando la guía está parada (`totalMeters 35600`,
   `remainingMeters 0` de la guía anterior → `kmNow = 35,6`, raíl lleno). El road km del SDK **sólo manda con la guía
   puesta** (`guiding = KoveState.navRunning`), y en planificación manda la carretera. Comprobar: arrancar la guía en
   el km 0 pinta el disco al principio del raíl, y el título de la carta dice `0,0 km de 35,6`.
 
-El hueco de la línea es **medido**: el fondo de la columna de guía (`MapTopBand`) y el borde de arriba de la
-carta de ruta (`MapBottomBand`) menos el hueco, y el raíl se **capa** al techo de filas que la línea pinta
-(`RouteLine.MAX_MARKS` × `KoveSize.BAR_ROW`). El suelo es el token propio de la línea, `KoveScroll.LINE`
+El hueco de la línea es **medido**: el fondo de la columna de guía (`MapTopBand`, incl. la carta SDK y radar)
+y el borde de arriba de la carta de ruta (`MapBottomBand`) menos el hueco; el raíl toma **toda** la sala, y
+el teléfono la cuelga debajo de la banda. El suelo es el token propio de la línea, `KoveScroll.LINE`
 (2 filas = 52 dp), **no** el suelo de páginas `KoveScroll.MIN` (120 dp): en la sala que la guía deja en el
 teléfono (fondo de la columna 1224 px, carta 1500 px, density 3 → 76 dp) el suelo de las páginas no pintaba
 la línea **nunca**, y ese era el síntoma que el rider reportó. La primera comprobación es del teléfono, sin
@@ -103,9 +104,10 @@ parada en planificación no pinta nada (`0 marca(s) -> no pintada`, la banda no 
 
 La prueba: `Calcular` con dos paradas, `🛣` abierto, `Ver ruta` — la línea amarilla **no** pasa por detrás de
 la carta de la izquierda, y el log escribe `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a
-su derecha` (la ranura `line` de `MapLeftBand` es el borde derecho publicado por la carta). Guiando con el
-teléfono dormido: el raíl se rellena, el disco del rider va en el ratio, y las filas `⛽ 2,4 km` / `📷 950 m 50`
-se leen a la distancia, sin pisar los discos. Tickar `Café` en Ajustes con el teléfono dormido mete la fila en
+su derecha` (la ranura `line` de `MapLeftBand` es el borde derecho publicado por la carta). La carta debe
+cuelgar **debajo** de la columna de instrucciones y tan larga como la sala; no hay strip horizontal. Guiando
+con el teléfono dormido: el raíl se rellena, el disco del rider va en el ratio, y las filas `⛽ 11,1 km` /
+`📷 950 m` se leen a la distancia, sin pisar los discos. Tickar `Café` en Ajustes con el teléfono dormido mete la fila en
 la carta de la TFT en el segundo, y `tools/ring-keys.ps1` sigue verde.
 
 Los números que se comparan con la sesión anterior: `pantalla 80 %`, `p50`/`p90` de `calentado`, `ultima red`

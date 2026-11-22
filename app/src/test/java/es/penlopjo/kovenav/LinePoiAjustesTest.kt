@@ -7,7 +7,7 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.RouteLine
-import es.penlopjo.kovenav.core.RouteProgress
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,7 +33,8 @@ class LinePoiAjustesTest {
     private val b = Prediction("b", "Meta", "b")
     private val coords = mapOf("a" to (40.0 to 0.0), "b" to (40.4 to 0.0))
     private val route = listOf(a, b)
-    private val total = RouteProgress.totalKm(coords, route)
+    private val road = route.mapNotNull { coords[it.placeId] }
+    private val total = RouteRoad.lengthKm(road)
     private val gas = RoadPoi("g1", "Reppsa", 40.1, 0.0, "gas", "⛽", 11.1, 100)
     private val cafe = RoadPoi("c1", "Café", 40.25, 0.0, "cafe", "☕", 27.7, 100)
     private val radar = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 0, ""), 33.3, 0.1, true)
@@ -72,25 +73,25 @@ class LinePoiAjustesTest {
     fun `the_tick_writes_the_flow_and_the_rail_answers`() {
         KoveRuntime.roadPoiCats.value = RouteLine.DEFAULT_KINDS
         val kinds = KoveRuntime.roadPoiCats.value
-        val m = RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), kinds, null, total, route.mapNotNull { coords[it.placeId] })
+        val m = RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), kinds, null, total, road)
         assertEquals(listOf("wp", "gas", "radar", "dest"), m.map { it.kind })
 
         // the Ajustes door ticks `cafe`: the phone writes `roadPoiCats + key`, one line of log
         val on = kinds + "cafe"
         KoveRuntime.roadPoiCats.value = on
         assertEquals(listOf("wp", "gas", "cafe", "radar", "dest"),
-            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), on, null, total, route.mapNotNull { coords[it.placeId] }).map { it.kind })
+            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), on, null, total, road).map { it.kind })
 
         // the door unticks `gas`: the gas mark goes out, the rail keeps the route and the radar
         val off = on - "gas"
         KoveRuntime.roadPoiCats.value = off
         assertEquals(listOf("wp", "cafe", "radar", "dest"),
-            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), off, null, total, route.mapNotNull { coords[it.placeId] }).map { it.kind })
+            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), off, null, total, road).map { it.kind })
 
         // nothing ticked: the rail paints the route only, and Ajustes says so in the rider's words
         KoveRuntime.roadPoiCats.value = emptySet()
         assertEquals(listOf("wp", "dest"),
-            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), emptySet(), null, total, route.mapNotNull { coords[it.placeId] }).map { it.kind })
+            RouteLine.marks(route, coords, listOf(gas, cafe), listOf(radar), emptySet(), null, total, road).map { it.kind })
         assertTrue(RouteLine.kindsLabel(emptySet()).contains("ningún tipo"))
         assertEquals("⛽ Gasolinera 📷 Radar", RouteLine.kindsLabel(RouteLine.DEFAULT_KINDS))
         KoveRuntime.roadPoiCats.value = RouteLine.DEFAULT_KINDS
@@ -115,7 +116,7 @@ class LinePoiAjustesTest {
      *  is the census row of `📍`), one key, one ring. */
     @Test
     fun `the_rail_registers_no_key`() {
-        val m = RouteLine.marks(route, coords, listOf(gas), listOf(radar), RouteLine.DEFAULT_KINDS, null, total, route.mapNotNull { coords[it.placeId] })
+        val m = RouteLine.marks(route, coords, listOf(gas), listOf(radar), RouteLine.DEFAULT_KINDS, null, total, road)
         m.forEach { mk ->
             assertTrue("la marca no es una clave: ${mk.icon}", mk.icon.none { it == '/' })
         }

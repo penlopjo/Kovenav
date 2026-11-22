@@ -246,7 +246,7 @@ Package: `es.penlopjo.kovenav`
   (`RemoteUiKeys.LAYERS_RADAR_WATCH`, the word `Radares avisos`) is the **only** door of the 1 Hz watch
   ([RadarWatch]: `●` fires the voice+buiz, 300 ms, with the same rule as a Kove button, and the voice is
   `Voz` ON), the `Radar` category of `📍` answers the census rows, the radar card at top-left is the radar
-  ahead guiding, the `📷` ticks of the strip and the radar pins of the overlay paint the cameras, and
+  ahead guiding, the `📷` marks of the route line and the radar pins of the overlay paint the cameras, and
   `RadarStore.load` is the census refresh row of the **Ajustes** form. One door, one key, one ring.
 - After touching the tile, the block or the rows: `powershell -File tools/ring-keys.ps1` (the card
   registers `TILE_ROUTES`, `card/calc`, `card/variants` and the rows; the script no longer scans a
@@ -310,9 +310,9 @@ Package: `es.penlopjo.kovenav`
 - **The route is framed in the lower part of the map, because the layers panel is at the top.**
   `MapTopBand` (core) is the measured bottom, in px, of the tallest thing the phone hangs from the top: each top container
   of `PhoneMapScreen` (the `🗺` panel, the planning pill column, the guiding search block, the top-left guidance column,
-  the radar card, the progress strip) publishes its
+  the radar card, the SDK guidance card, the route line card) publishes its
   `boundsInRoot().bottom` through `onGloballyPositioned` (slot `panel` / `search-planning` / `search-guiding` / `guidance` /
-  `radar` / `bar`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
+  `radar` / `sdk` / `line`), the slot is cleared by `DisposableEffect` when the container leaves the composition, and the band is the **max**
   of the slots. The band is measured, never budgeted: `heightIn` lays the panel out (it measures less than its budget when
   the rows are few) and the results list grows with the rows that arrive. **The routes are not a top band**: `🛣` opens the
   block inside the card, which hangs at the bottom.
@@ -368,89 +368,67 @@ Package: `es.penlopjo.kovenav`
 
 ## Route progress line (the left side, `core/RouteLine.kt`)
 
-- **The left column is a new surface, not the top strip.** `GuidanceProgressStrip` (phone) and
-  `renderBar` (panel) stay: the strip is the one-line bar the rider reads while moving. The left line
-  is the column of marks with the distance that is **left**: `ui/PhoneRouteLine.kt` paints the phone card
-  (`KoveSize.LINE_W` = **104 dp**: rail column 27 + card padding 24 + the words floor of the widest label
-  the rail prints, `📷 950 m` at `KoveSp.META`), `mirror/TftPanelSkin.kt` `LineView` + the
-  `lineCard` of `TftPanelOverlay` (inside `radarStack`, below the radar card and the bar) paint the same
-  rail on the bike screen. Both read **one** rule (`core/RouteLine.kt`), each in its own unit: dp on the
-  phone, `skin.dp` px on the Kove (the same `lay` answers both).
-- **The rail fills `kmNow / total`, and every label is what is left** (`total - kmAlong`), written by
-  `RouteLine.tag` = **glyph + what is left** (`2,4 km`, `950 m` for a radar under 1 km, the unit of the
-  radar card above). The **POI name** and the radar **limit** are not painted on the rail: the rail is a
-  scale, not a list; the name lives in the map pin and the `📍` row, and the limit in the radar card
-  (`LIMIT_CIRCLE`). Painting them bought letters and took map, and the map is what the rider rides by —
-  the card measured 120 dp with the name, and the table cannot grow (the camera pays the card's edge and
-  the right tile column is fixed), so the token went down to 104 dp. Only **ahead** is painted
-  (`kmAlong > kmNow`), the last stop paints at the end of the rail (`●` at its `y`, `🏁` at the end, the
-  rider disc at the fill point), and a mark **≤ 1,0 km off the asphalt** (`MAX_OFF_KM`) is the only thing
-  the rail prints: the corridor is searched at 3 km, so a gas station on the road next door is in the list
-  and is not painted. Caps: 7 phone, 5 panel (`MAX_MARKS` / `MAX_PANEL_MARKS`), rows that do not fit the
-  rail drop, and the panel rail height **is** the cap (`KoveSize.BAR_ROW * MAX_PANEL_MARKS`), so the
-  painted rail never cuts what the rider ticked.
+- **The left column is the progress surface.** `GuidanceProgressStrip` (phone), `renderBar` (panel),
+  `RouteProgress` and the top `SLOT_BAR` are gone: the rider asked to keep one line, the vertical rail.
+  `ui/PhoneRouteLine.kt` paints the phone card (`KoveSize.LINE_W` = **104 dp**: rail column 27 + card
+  padding 24 + the words floor of the widest label the rail prints, `📷 950 m` at `KoveSp.META`),
+  `mirror/TftPanelSkin.kt` `LineView` + the `lineCard` of `TftPanelOverlay` (inside `radarStack`, below the
+  radar card, with `weight = 1f`) paint the same rail on the bike screen. Both read **one** rule
+  (`core/RouteLine.kt`), each in its own unit: dp on the phone, `skin.dp` px on the Kove.
+- **The rail fills `kmNow / total`, and every label is the road ahead of the rider**
+  (`kmAhead = kmAlong - kmNow`), written by `RouteLine.tag` = **glyph + road ahead** (`⛽ 11,1 km`,
+  `📷 950 m`, `🏁 35,6 km`). The destination is never labelled as `0 m` at the start: at km 0 it carries
+  the full route ahead. The **POI name** and the radar **limit** are not painted on the rail: the rail is
+  a scale, not a list; the name lives in the map pin and the `📍` row, and the limit in the radar card
+  (`LIMIT_CIRCLE`). Only **ahead** is painted (`kmAlong > kmNow`), the last stop paints at the end of the
+  rail (`●` at its `y`, `🏁` at the end, the rider disc at the fill point), and a mark **≤ 1,0 km off the
+  asphalt** (`MAX_OFF_KM`) is the only thing the rail prints. Caps: 7 phone, 5 panel
+  (`MAX_MARKS` / `MAX_PANEL_MARKS`); the **rail height is the measured room**, as tall as the walls
+  allow, and `lay` spreads the marks over the whole rail. On the panel, `lineCard` has `weight = 1f` and
+  `renderLine` uses the measured `lineView.height`.
 - **The kinds are the same table as the `📍` chips**: `KoveRuntime.roadPoiCats`, pref `KEY_POI_CATS`
-  (`"road_poi_cats"`). Ajustes gets the section `POI en la línea de ruta` (`line-poi`, lazy rows of
-  `RoadPois.CATS`, keys `ajustes/line-poi::<key>`), and the phone door `onLinePoi` writes the same Flow,
-  the same log line and the same corridor refresh as `TftUiOps.poiCat`. **No second Flow and no second
-  pref key**: two Flows answering one tick would be two rails disagreeing. Ajustes is not mirrored, so
-  these keys are phone-only, as `ajustes/route-type::…`.
-- **Radar is answered by the census, not by Places**: the `radar` row of `RoadPois.CATS` has `type = null`,
-  the corridor search is `RadarStore`, and a mark is painted only if the row is on **and** the camera faces
-  the road (`facing`). The colour is the shared table: POI `pal.accent`, stop `pal.ink`, `🏁` and radar
-  `pal.warn`.
-- **The line is read-only**: it registers no ring key and `●` does nothing on it. The radar doors stay one
-  each — `RemoteUiKeys.LAYERS_RADAR_WATCH` (`📷` of the layers panel, the 1 Hz watch) and
-  `CHIP_RADAR_LIST` (the census row of `📍`). The 📷 glyph on the rail is the sign of a kind that is ON, not
-  a second door: one door, one key, one ring.
+  (`"road_poi_cats"`), default `{radar, gas}`. `core/RoadPois.CATS` is the shared list, so the
+  `Ajustes` section `POI en la línea de ruta` (`line-poi`, lazy rows from the same table, keys
+  `ajustes/line-poi::<key>`) has **one** Flow: the phone row, `📍` and the line cannot drift.
+  `Ajustes` is phone-only (the Kove panel draws no form), so the keys live with the
+  `ajustes/*` keys `tools/ring-keys.ps1` exempts, and the line itself, a read-only surface, produces
+  **no** ring key at all — the `📷` glyph on the rail is the sign of a kind the rider ticked, not a door;
+  the doors of radar remain `📷` layers and `📍` census. The rider's request was
+  *"la linea de indicaciones de la izquierda debe poder configurarse para que aparezcan todo tipo de
+  paradas"*, and the `Café` row of the field check must appear after ticking it, with no new key.
 - **The line is a measured band, paid by the camera.** Its rail height is the room between the two walls
   (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` block of the card raises the bottom wall),
-  **capped** at the rows the line can print (`RouteLine.MAX_MARKS` × `KoveSize.BAR_ROW`), and it is not
+  and the phone line **takes the whole room**: the rider asked for it as long as possible. It is not
   painted when the room is under the line's own floor `KoveScroll.LINE` (2 rows = 52 dp). The floor is
   **not** the scroll page floor `KoveScroll.MIN` (120 dp): on the phone (density 3, guiding, guidance
   column bottom 1224 px, route card top 1500 px) the room is 228 px = **76 dp**, so the page floor painted
-  **no** line at all — the field symptom the rider reported. `core/MapLeftBand.kt` (slot `line`) publishes
-  the card's **right edge**; `applyMapPadding` pays `edge + gap` on the left (`MapCentre.leftPaddingPx`), so
-  `newLatLngBounds` centers the route **to the right of the labels**, and `MapPreviewCamera` collects
-  `MapLeftBand.edgePx` and re-frames **only in planning** (the first emission, band 0, is not a band change,
-  and guiding leaves the frame to the follow camera, as the top and bottom bands do). The slot is cleared by
-  `DisposableEffect`, and the field log prints `la línea de ruta ocupa Npx de la izquierda`.
-- **The SDK's own guidance card is a top-band slot** (`MapTopBand.SLOT_SDK`): the card is painted by the
-  SDK in its own layout, the app cannot draw it or move it (`StylingOptions` has no knob for the card), so
-  the app measures its bottom edge with the SDK view (`NavR.id.step_cue_header_primary_card`), puts it in
-  the band, and paints its own turn card, radar card and left line **below** that measured edge. While
-  guiding, `applyMapPadding` re-measures after the padding (the SDK card changes height with the maneuver);
-  with the guide stopped the slot is cleared and the band is the app alone. The log prints
-  `la carta de giros del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan debajo`.
-- **The progress pair `(kmNow, totalKm)` is `RouteLine.progress`, read by the bar and the line on the phone
-  and the panel**: the SDK TBT (`totalMeters` / `remainingMeters`) wins **only with the guide running**
-  (`guiding = KoveState.navRunning`), and the road length / projection wins in planning. The pair always
-  comes from one source: an SDK `totalKm` with a straight-line `kmNow` is a fill that does not move, and
-  the **TBT is stale when the guide is stopped** — the field symptom (route to Traspinedo, 30 km ahead, the
-  rider disc painted at the destination): `totalMeters 35600` + `remainingMeters 0` of the previous guide
-  gave `kmNow = 35,6`, i.e. the rail full at km 0. With `guiding = false` the TBT does not enter.
-- **The road is the SDK road (`core/RouteRoad.kt`)**: `RouteRoad.of(stops, KoveState.routeEnvelope)` is the
-  polyline the SDK published (`routeSegments` of the probes of `Calcular`, and the guided route), and the
-  straight line of the stops is the fallback. The corridor doors (`MapPreviewRoute.refreshRoadPois`,
-  `RouteOps.refreshCorridor`, `RadarWatch.ensureCorridor`) pay their circles **on the road the SDK drew**,
-  and `MapPreviewActivity` collects `KoveState.routeEnvelope` and re-searches when a probe publishes it
-  (`carretera del SDK: N punto(s): el corredor se paga sobre ella`). **With one stop in the card the stop
-  polyline is a point**: no corridor, no projection, no marks (the Traspinedo field symptom, `0 marca(s)`);
-  with the envelope, `⛽`, `📷` and `🏁` land on the road and the line paints.
-- **The marks are fractions, not km**: `scale = totalKm / road`; a POI's projected km and a radar's
-  `kmAlong` are multiplied by `scale`, so the gas station at half the road lands at half the rail.
+  **no** line at all — the field symptom the rider reported. The line is hung at `top = topBand + gap`,
+  so it leaves room to the SDK/app guidance cards and only paints the vertical rail below them.
+  `core/MapLeftBand.kt` (slot `line`) publishes the card's **right edge**; `applyMapPadding` pays
+  `edge + gap` on the left (`MapCentre.leftPaddingPx`), so `newLatLngBounds` centers the route **to the
+  right of the labels**, and `MapPreviewCamera` collects `MapLeftBand.edgePx` and re-frames **only in
+  planning** (the first emission, band 0, is not a band change, and guiding leaves the frame to the follow
+  camera, as the top and bottom bands do). The slot is cleared by `DisposableEffect`, and the field log
+  prints `la línea de ruta ocupa Npx de la izquierda`.
+- **The bar and the line take the pair `(kmNow, totalKm)` from `RouteLine.progress` in `PhoneMapScreen`**
+  (the same pair as the card caption, not two rules): the SDK TBT (`totalMeters` / `remainingMeters`) wins
+  when the guide runs. The pair is the TBT road the SDK knows, and the strip/line must not recompute it
+  from the stop polyline, which has no intermediate roads and lands the rider at the destination on the
+  first beat. `MapPreviewCamera` measures the SDK guidance card
+  (`step_cue_header_primary_card`, `MapTopBand.SLOT_SDK`); the app card and the bar start **below** it.
 - 31 JVM tests: `RouteLineTest` (19, +4 SDK road, +1 stale TBT, +1 one-stop corridor, +1 road of the
-  SDK), `MapTopBandTest` (5, +1 the SDK card slot), `MapLeftBandTest` (6), `LinePoiAjustesTest` (5); the
-  full suite is **281 tests, 38 classes** green; the rules are `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
+  SDK), `MapTopBandTest` (5, +1 the SDK card slot), `MapLeftBandTest` (6, whole-room rail),
+  `LinePoiAjustesTest` (5); the full suite is **281 tests, 38 classes** green; the rules are
+  `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
   `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
-- **Physical test required**: the card hangs on the Kove screen (600x1024 at 320 dpi), so `Calcular` +
-  `Ver ruta` with `🛣` open must show the yellow line **not** running behind the left card, the rider disc
-  must be at **km 0** when the guide starts (not at the flag), the app's turn card must start **below** the
-  SDK card, `⛽`/`📷` rows must appear on the route to Traspinedo with **one stop** after `Calcular` (the
-  envelope), `⛽ 2,4 km` and `📷 950 m` must be readable, `pantalla 80 %`
-  with radar card + bar + line in the top-left, `KB/s entregados` (`tools/fps.ps1`) must not drop, and
-  `p50`/`p90` of `calentado`/`ultima red`/`frame` (`tools/tft-bank.ps1`) must not rise against the previous
-  session.
+- **Physical test required**: the line must hang on the phone at the **left** with the rail filling as the
+  ride advances, its rider disc at **km 0** at the start, `Ver ruta` centering the road **to the right** of
+  the labels, `⛽ 2,4 km` / `📷 950 m` / `⛽ 11,1 km` readable, the ticked `Café` appearing after a
+  Places hit, the layers panel closing, and the card not covering the yellow line; on the Kove (600x1024
+  at 320 dpi) the rail is the narrow column, 5 rows, in the strip under the radar card, with the same
+  glyphs (the letters of the panel are the density scale, not dp), `pantalla 80 %` measured with the
+  radar card + line visible, `KB/s entregados` (`tools/fps.ps1`) not dropping, and the `Café` row appearing
+  after the rider ticks it in Ajustes, **without** a new key (`tools/ring-keys.ps1`).
 
 ## Two feed paths: `espejo` awake, `pintado` asleep (`MirrorService`)
 

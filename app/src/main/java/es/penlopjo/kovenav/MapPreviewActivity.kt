@@ -191,9 +191,9 @@ class MapPreviewActivity : ComponentActivity() {
         // The SDK's trip progress bar is asked **off** and measured in the field: the SDK
         // keeps drawing a bar in its footer (blue `#0420D2` by day, cyan `#00BEF3` by night,
         // measured 1080x2400), so the call is a request, not a guarantee — the SDK owns the
-        // footer and `StylingOptions` has no field for the bar. The bar the rider reads is
-        // the app's: cyan up to the rider with one tick per mark (`●` `🏁` `⛽` `📷`, see
-        // `PhoneGuidanceCards.GuidanceProgressStrip`), which the SDK bar cannot carry.
+        // footer and `StylingOptions` has no field for the bar. The app no longer paints its own
+        // horizontal strip: the route line on the left is the app's progress surface, with the
+        // marks ahead and the road ahead of the rider, which the SDK bar cannot carry.
         navStep("tripProgress") { nv.setTripProgressBarEnabled(false) }
         navStep("speedometer") { nv.setSpeedometerEnabled(true) }
         navStep("speedLimit") { nv.setSpeedLimitIconEnabled(true) }

@@ -72,9 +72,7 @@ import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteRoad
-import es.penlopjo.kovenav.core.ProgressMark
 import es.penlopjo.kovenav.core.RouteCardRules
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
@@ -117,7 +115,7 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   in the card: the card is the route surface, and a speed camera is not a route action. The
  *   radar lives in its own surfaces: the **`📷` switch** of the layers panel (`Radares avisos`),
  *   the **radar card** at top-left, the `Radar` **category** of `📍` (the census rows, read-only:
- *   a speed camera is not a stop the rider can add), the `📷` ticks of the progress strip and the
+ *   a speed camera is not a stop the rider can add), the `📷` ticks of the route line and the
  *   radar pins of the map overlay. The census comes from the OSM dataset in the APK
  *   ([RadarStore]); the corridor of the POI rows is sampled in **circles of 3 km along the
  *   polyline, starting on the rider** (see [RoadPois]).
@@ -129,14 +127,12 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   Each band is announced once per radar per ride, radars that look the other way are
  *   skipped, and the watch runs on the projected route metres, not as the crow flies. The
  *   card is mirrored to the TFT as everything on this screen is.
- * - the **progress bar** at top-left, under the radar card, **while guiding**: the whole
- *   route as a line painted cyan (CartoDroid `colorAccent`) up to the rider, with one tick per
- *   mark at its kilometre
- *   — `●` waypoint, `🏁` destination, `⛽` gas station, `📷` radar that faces the rider —
- *   and the counts of what is ahead. The SDK's own trip progress bar cannot be marked
- *   (`setTripProgressBarEnabled` only shows/hides it, `StylingOptions` only tints it), so
- *   the marks of a Kove ride are laid out by the app on the same geometry the radar watch
- *   uses ([RouteProgress]).
+ * - the **route line** at the left: the whole route as a vertical rail painted cyan (CartoDroid
+ *   `colorAccent`) from the start to the rider, with one tick per mark ahead and the label of the road
+ *   **ahead** of the rider (`⛽ 2,4 km`, `📷 950 m`, `🏁 35,6 km`). The horizontal strip is removed:
+ *   a bar in the top-left stack plus a rail on the left is the same progress painted twice, and the
+ *   strip took map under the radar card. The marks, the projection and the `kmAhead` come from the
+ *   same pure [RouteLine] math the painted panel uses.
  *
  * The overlays are laid out inside `WindowInsets.safeDrawing` (the union of the
  * system bars, the display cutout and the keyboard), so **nothing is drawn under the
@@ -238,21 +234,20 @@ fun PhoneMapScreen(
     // waypoint coordinates Places resolved ([RouteStore.coords]).
     val pos by KoveState.position.collectAsState()
     val coords by RouteStore.coords.collectAsState()
-    val barPts = route.mapNotNull { p -> coords[p.placeId] }
+    val linePts = route.mapNotNull { p -> coords[p.placeId] }
     val tbt by KoveState.tbt.collectAsState()
     // la carretera es la del SDK (`routeEnvelope`, la poligonal que publican las sondas de `Calcular` y la
     // ruta guiada): con **una sola parada** no hay poligonal de paradas, y el corredor, el radar y las
     // marcas se proyectan en la carretera que el SDK dibujó
     val env by KoveState.routeEnvelope.collectAsState()
-    val roadPts = RouteRoad.of(barPts, env)
-    // la barra y la línea leen el **mismo par** `(kmNow, totalKm)`: el road km del SDK **sólo con la guía
-    // puesta** (el Tbt de la última guía es viejo: un `remainingMeters` 0 con un `totalMeters` de 35 km
-    // pone el disco del rider en la meta en el km 0 de la ruta nueva), y en planificación la carretera
-    val barPair = RouteLine.progress(roadPts, navRunning, tbt.totalMeters, tbt.remainingMeters,
+    val roadPts = RouteRoad.of(linePts, env)
+    // la línea lee el par `(kmNow, totalKm)`: el road km del SDK **sólo con la guía puesta** (el Tbt de la
+    // última guía es viejo: un `remainingMeters` 0 con un `totalMeters` de 35 km pone el disco del rider
+    // en la meta en el km 0 de la ruta nueva), y en planificación la carretera
+    val linePair = RouteLine.progress(roadPts, navRunning, tbt.totalMeters, tbt.remainingMeters,
         pos?.latitude, pos?.longitude)
-    val barTotal = barPair.second
-    val barKm = barPair.first
-    val barMarks = RouteProgress.marks(route, coords, roadPois, radars)
+    val lineTotal = linePair.second
+    val lineKm = linePair.first
 
     // The pill state is shared state, not local `remember`: the TFT mirror window draws
     // the same pill, the same results and the same cards from the same source (see
@@ -494,12 +489,12 @@ fun PhoneMapScreen(
         }
 
         // ------------------------------------------------ the top-left guidance stack (guiding)
-        // The turn card, the radar card and the progress bar are **one** top-left column, not three
-        // absolute boxes: a stack is the layout that keeps `●` on a stop square inside the turn card,
-        // the radar below it, and the bar below the radar, with one measured band slot. The SDK's own
-        // turn card owns the 64 dp top band, so the app card starts under it when it is drawn; when no
-        // app card is drawn, the radar/strip keep the old top room. The search guiding block is drawn
-        // later, so opening the mid-ride search covers this column and closing it gives the column back.
+        // The turn card and the radar card are **one** top-left column, not two absolute boxes: a stack
+        // keeps `●` on a stop square inside the turn card, the radar below it, and one measured band slot.
+        // The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
+        // **left band**, not in this top column, so the top stack does not paint a horizontal bar over
+        // the map. The search guiding block is drawn later, so opening the mid-ride search covers this
+        // column and closing it gives the column back.
         val ahead = radarAhead
         val tbt = KoveState.tbt.collectAsState().value
         val showGuidanceCard = GuidanceCard.visible(
@@ -508,7 +503,7 @@ fun PhoneMapScreen(
             maneuver = tbt.maneuver,
             distanceToStepMeters = tbt.distanceToStepMeters,
         )
-        if (showGuidanceCard || (radarWatch && ahead != null) || (navRunning && barTotal > 0 && barMarks.isNotEmpty())) {
+        if (showGuidanceCard || (radarWatch && ahead != null)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -526,21 +521,19 @@ fun PhoneMapScreen(
                 if (radarWatch && ahead != null) {
                     RadarCard(ahead, night, navRunning)
                 }
-                if (navRunning && barTotal > 0 && barMarks.isNotEmpty()) {
-                    GuidanceProgressStrip(barMarks, barTotal, barKm, night)
-                }
             }
         }
 
         // ------------------------------------------------ the route line (the left rail)
         // The rail is the line the rider asked for: it **fills** with the ride, and every mark that
-        // lies beside the road ahead is labelled with the km that **remain** to it. It is a **left**
+        // lies beside the road ahead is labelled with the km **por delante del rider**. It is a **left**
         // band slot ([MapLeftBand]): its measured right edge is what the camera padding pays, so a
         // framed route lands to the **right** of the labels, never behind them.
         //
-        // Its height is the room the two **measured walls** leave between them, capped at the rows the
-        // line can print (`RouteLine.MAX_MARKS` rows of `KoveSize.BAR_ROW`): a rail taller than its marks
-        // is map the rider pays for nothing.
+        // Its height is the **whole room** the two measured walls leave: under the top band (SDK card,
+        // app turn card, radar, layers/search) and above the route card. It is not capped at 7 rows: the
+        // rider asked for the line to be as tall as the screen allows, and `RouteLine.lay` reparte las
+        // marcas por el raíl entero.
         //
         // Its floor is the line's own token `KoveScroll.LINE` (2 rows: the rider and one mark), **not**
         // the scroll page floor `KoveScroll.MIN`: measured on the phone (density 3, guiding, top band
@@ -555,11 +548,11 @@ fun PhoneMapScreen(
         val density = LocalDensity.current
         val topBandPx = MapTopBand.bandPx.collectAsState().value
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
-        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, barKm, barTotal, roadPts)
+        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
         val railRoomHdp = with(density) { MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp() }
-        // The rail takes the **smaller** of the room and the row cap, so it is never taller than the
-        // marks it has to paint and never wider than the walls allow.
-        val railHdp = minOf(railRoomHdp, (KoveSize.BAR_ROW * RouteLine.MAX_MARKS).dp)
+        // The rail takes the **whole room**: tall as possible. The marks are spread by `lay`, not glued
+        // to a short row stack.
+        val railHdp = railRoomHdp
         // Diagnosis of the paint door, once per change: the rider cannot tell "no line" from "no room",
         // and the log is what says it. The two walls, the room, the rail the line takes and the marks it
         // has are the four numbers the door reads.
@@ -571,10 +564,10 @@ fun PhoneMapScreen(
                 KoveLog.add("map", "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
                     "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
                     "raíl ${railHdp.value.toInt()}dp -> " +
-                    if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada")
+                    if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada")
             }
         }
-        if (lineMarks.isNotEmpty() && railHdp >= KoveScroll.LINE.dp) {
+        if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -583,7 +576,7 @@ fun PhoneMapScreen(
                         top = with(density) { topBandPx.toDp() } + KoveSpace.SM.dp,
                     ),
             ) {
-                PhoneRouteLine(lineMarks, barTotal, barKm, railHdp.value.toInt(), night)
+                PhoneRouteLine(lineMarks, lineTotal, lineKm, railHdp.value.toInt(), night)
             }
         }
 

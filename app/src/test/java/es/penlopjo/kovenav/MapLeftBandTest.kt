@@ -148,14 +148,15 @@ class MapLeftBandTest {
      *  rail. That is **less** than the 120 dp page floor `KoveScroll.MIN` scrolls pay, so the floor that
      *  kept the line from painting is the old page floor — the field symptom the rider reported ("la
      *  línea de la izquierda no se pinta"). The line's own floor `KoveScroll.LINE` (2 rows of `BAR_ROW`:
-     *  the rider dot and one mark) paints it, and the rail is capped at the rows the line can print. */
+     *  the rider dot and one mark) paints it, and the rail takes the whole room, so the marks spread
+     *  over the available vertical line. */
     @Test
     fun `the_room_guiding_leaves_is_enough_for_the_line`() {
         val roomDp = MapCentre.railHeightPx(1224, 1500, 24) / 3f
         assertEquals(76f, roomDp, 0.5f)
         assertTrue("el suelo viejo de las páginas (120 dp) no pintaba la línea", roomDp < KoveScroll.MIN)
         assertTrue("el suelo de la línea (2 filas de raíl) sí la pinta", roomDp >= KoveScroll.LINE)
-        val railDp = minOf(roomDp, KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
+        val railDp = roomDp
         val marks = RouteLine.marks(
             listOf(Prediction("a", "Salida", "a"), Prediction("b", "Meta", "b")),
             mapOf("a" to (40.0 to 0.0), "b" to (40.4 to 0.0)),
@@ -168,10 +169,10 @@ class MapLeftBandTest {
         assertEquals("gas", placed.first().mark.kind)
         assertTrue("el raíl pinta las filas que caben en la sala",
             placed.last().y + KoveSize.BAR_ROW <= railDp)
-        // Planning (the pill column ends higher, the card keeps its top): the rail is the **cap** of the
-        // rows the line prints, and both rows fit.
-        val railPlan = minOf(MapCentre.railHeightPx(600, 1700, 24) / 3f, KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
-        assertEquals(KoveSize.BAR_ROW * RouteLine.MAX_MARKS, railPlan, 0.5f)
+        // Planning (the pill column ends higher, the card keeps its top): the rail is the whole room,
+        // not a short row stack, and both rows fit.
+        val railPlan = MapCentre.railHeightPx(600, 1700, 24) / 3f
+        assertTrue("en planeación la línea es más larga que el tope viejo", railPlan > KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
         val placedPlan = RouteLine.lay(marks, 44.4, railPlan.toInt(), KoveSize.BAR_ROW.toInt())
         assertEquals(2, placedPlan.size)
         assertEquals(RouteLine.DEST, placedPlan.last().mark.kind)

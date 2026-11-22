@@ -20,13 +20,11 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.ProgressMark
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
-import es.penlopjo.kovenav.core.RouteProgress
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
@@ -434,63 +432,28 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     // ------------------------------------------------------- the progress strip
     /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
      *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
-    internal fun TftPanelOverlay.renderBar(p: PanelSkin.Pal, uiMirrored: Boolean) {
-        val route = KoveRuntime.route.value
-        val coords = RouteStore.coords.value
-        val pts = route.mapNotNull { pt -> coords[pt.placeId] }
-        val marks = RouteProgress.marks(route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value)
-        val pos = KoveState.position.value
-        // la carretera es la del SDK, y el par `(kmNow, totalKm)` es el mismo que la línea: el road km del
-        // SDK sólo con la guía puesta (el Tbt viejo no manda)
-        val road = RouteRoad.of(pts, KoveState.routeEnvelope.value)
-        val guiding = KoveState.navRunning.value
-        val barPair = RouteLine.progress(road, guiding, KoveState.tbt.value.totalMeters,
-            KoveState.tbt.value.remainingMeters, pos?.latitude, pos?.longitude)
-        val total = barPair.second
-        val km = barPair.first
-        val show = uiMirrored && guiding && total > 0.0 && marks.isNotEmpty()
-        barCard.visibility = if (show) View.VISIBLE else View.GONE
-        radarStack.visibility =
-            if (uiMirrored && (radarCard.visibility == View.VISIBLE || barCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
-        if (!show) return
-        barCard.paint(p, p.accent)
-        barTitle.text =
-            if (km != null) "${"%.1f".format(km)} km de ${"%.1f".format(total)}"
-            else "${"%.1f".format(total)} km de ruta"
-        barTitle.setTextColor(p.ink)
-        barView.marks = marks
-        barView.totalKm = total
-        barView.kmNow = km
-        barView.pal = p
-        barView.invalidate()
-        barCounts.text = "${marks.count { it.kind == RouteProgress.WP }} paradas · " +
-            "${marks.count { it.kind == RouteProgress.GAS }} ⛽ · " +
-            "${marks.count { it.kind == RouteProgress.RADAR }} 📷"
-        barCounts.setTextColor(p.soft)
-    }
-
     /**
      * La **línea de la izquierda** en la TFT: la misma carta, la misma [RouteLine] y el mismo color
-     * semántico que `ui/PhoneRouteLine.kt`. La barra de progreso de arriba **sigue siendo la barra**: la
+     * semántico que `ui/PhoneRouteLine.kt`. La barra horizontal de arriba **ya no existe**: la
      * línea es la carretera pintada a la izquierda, llena del origen al rider, con la marca de cada POI y
-     * las letras de lo que **queda** hasta él (`⛽ 2,4 km Reppsa`, `📷 950 m 50`).
+     * las letras de lo que **hay por delante** del rider (`⛽ 2,4 km`, `📷 950 m`, `🏁 35,6 km`).
      *
      * **Read-only**: la carta no registra clave, no hay `●` que la pulse. La puerta del aviso de radar
      * (1 Hz, voz + biiiz) sigue siendo `📷` de las capas (`LAYERS_RADAR_WATCH`), y el `📷` de la línea es
      * el signo de la categoría encendida, no una puerta.
      *
-     * El **rail** es el hueco de la TFT: `railHdp` medido en px de la pantalla de la Kove, y el `lay` se
-     * hace **en esas px**, con `rowHpx` de `KoveSize.BAR_ROW`: `RouteLine.MAX_PANEL_MARKS` (5) filas caben,
-     * las que no caben se dejan (el panel no tiene scroll). La línea se loga con las filas que se pintan y
-     * el rail en px, porque la carta cuelga del `radarStack` y el strip visible son 512 px: la lectura del
-     * campo (`tools/tft-bank.ps1`) es con la carta de radar pintada y la barra de progreso debajo.
+     * El **rail** es el hueco medido del `lineView` en la carta `radarStack`: la Kove usa la altura real
+     * del raíl cuando ya está layout, y `railHdp` solo como fallback antes de medir. El `lay` se hace en
+     * esas px, con `rowHpx` de `KoveSize.BAR_ROW`. Las filas se reparten por todo el raíl; el panel no
+     * tiene scroll, así que la cota de 5 filas sigue siendo la lectura del strip y `tools/tft-bank.ps1`.
+
      */
     internal fun TftPanelOverlay.renderLine(p: PanelSkin.Pal, uiMirrored: Boolean) {
         val route = KoveRuntime.route.value
         val coords = RouteStore.coords.value
         val pts = route.mapNotNull { pt -> coords[pt.placeId] }
         val pos = KoveState.position.value
-        // el mismo par `(kmNow, totalKm)` que la barra, sobre la misma carretera
+        // el mismo par `(kmNow, totalKm)` de la línea, sobre la misma carretera
         val road = RouteRoad.of(pts, KoveState.routeEnvelope.value)
         val linePair = RouteLine.progress(road, KoveState.navRunning.value, KoveState.tbt.value.totalMeters,
             KoveState.tbt.value.remainingMeters, pos?.latitude, pos?.longitude)
@@ -500,21 +463,19 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val marks = RouteLine.marks(
             route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value, kinds, km, total, road,
         ).take(RouteLine.MAX_PANEL_MARKS)
-        lineCard.visibility = if (uiMirrored && total > 0.0 && marks.isNotEmpty()) View.VISIBLE else View.GONE
-        // el stack del top-left: la carta de radar, la barra de progreso y la línea, la misma regla de
-        // visibilidad que `renderBar` calcula, con la carta de la línea añadida
-        radarStack.visibility = if (uiMirrored && (radarCard.visibility == View.VISIBLE ||
-            barCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)
-        ) View.VISIBLE else View.GONE
+        val railHpx = if (lineView.height > 0) lineView.height else skin.dp(railHdp.toInt())
+        val rowHpx = skin.dp(KoveSize.BAR_ROW.toInt())
+        val placed = RouteLine.lay(marks, total, railHpx, rowHpx)
+        lineCard.visibility = if (uiMirrored && total > 0.0 && placed.isNotEmpty()) View.VISIBLE else View.GONE
+        // el stack del top-left: la carta de radar y la línea de la ruta; la barra horizontal pintada ya
+        // no existe, así que la línea es la única carta de progreso del panel
+        radarStack.visibility = if (uiMirrored && (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
         if (lineCard.visibility != View.VISIBLE) return
         lineCard.paint(p, p.accent)
         lineTitle.text =
             if (km != null) "${"%.1f".format(km)} km de ${"%.1f".format(total)}"
             else "${"%.1f".format(total)} km de ruta"
         lineTitle.setTextColor(p.ink)
-        val railHpx = skin.dp(railHdp.toInt())
-        val rowHpx = skin.dp(KoveSize.BAR_ROW.toInt())
-        val placed = RouteLine.lay(marks, total, railHpx, rowHpx)
         lineView.placed = placed
         lineView.totalKm = total
         lineView.kmNow = km
