@@ -42,6 +42,28 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 - `startEspejo` cierra la vía de pintado (bucle de pintado, feed de GPS, workers de teselas, panel);
   `startPintado` suelta la proyección, para la display y el codec, y configura el escritor GL.
 
+## La cámara del pintado existe con el espejo de cámara apagado
+
+- El chip `espejo de cámara` (`KoveState.mirrorOn`, `KEY_MIRROR` en las preferencias) es la válvula de
+  escape de **dos mapas independientes**: con él apagado la cámara del teléfono no llega al panel y la
+  del panel no llega al teléfono. No es una regla sobre la pantalla de la moto teniendo mapa.
+- Medido en la calle (2026-11-22, 21:58, hotspot `CQKY_82a8c83a3`): el chip quedó apagado a las 20:12
+  (`espejo: espejo de cámara apagado`) y la preferencia lo arrastró a la sesión siguiente. El latido
+  decía `vídeo=true` y `bytes` subiendo (0 → 334 KB), es decir el enlace de TFT estaba vivo y el
+  encoder entregaba; y el pintado escribía `pantalla 0 · z 0 · conexiones 0 de 3 · última tesela
+  ninguna`. El pintado mandaba el panel sobre un mapa negro, que el rider lee como `pantalla negra`.
+- La regla, escrita una sola vez en `CameraMirror` (regla de estado, nunca en un layout):
+  `publishPanel` publica `panelCam` **siempre**, porque `TftFrameSource` pinta la cámara del panel y
+  `TftMapSource` necesita esa cámara para saber qué teselas pedir; sólo el empuje al teléfono está
+  gateado, en `panelPushesPhone(mirrorOn, owner)`. `panelLocation` Follows al rider cuando el panel
+  manda **o** el espejo está apagado.
+- `TftPaintPanel.seedCamera()` pone la primera cámara en el rider (`CENTER_ZOOM` 16) al arrancar el
+  pintado, y la línea `el panel pinta su propia cámara en el rider (zoom 16,0)` queda en el log para el
+  comprovador de campo. Sin cámara no hay request de teselas, no hay `mapa: teselas en pantalla`.
+- `CameraMirrorRuleTest` (3) fija la tabla del empuje. **Prueba física**: con el chip de cámara apagado
+  el teléfono despierto, el latido tiene que escribir `pantalla N > 0`, `z 16`, `pintadas ≥ 6` y `bytes`
+  subiendo; con el chip encendido, un paneo del teléfono mueve la TFT en <1 s.
+
 ## El tipo de primer plano es el consentimiento, no la lista del manifiesto
 
 - `startForeground` con `connectedDevice|location|mediaProjection` del manifiesto **mató la app en la

@@ -64,6 +64,26 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     /** The camera the frame source paints. Null until the first camera arrives. */
     fun camera(): CamSnap? = cam
 
+    /**
+     * The first framing of the paint path, taken from the shared position. Without a camera the tile
+     * engine has nothing to ask (`pantalla 0 · z 0 · conexiones 0`, `última tesela ninguna`) and the
+     * frame the encoder sends is the panel over a black map — which is what the rider calls
+     * `pantalla negra`. The service seeds it when the paint path starts, so the bike screen has a map
+     * from the first frame even with the mirror camera off and the phone awake.
+     */
+    fun seedCamera() {
+        if (cam != null) return
+        val pos = KoveState.position.value ?: run {
+            KoveLog.add("map", "el panel no tiene cámara: el GPS aún no ha llegado")
+            return
+        }
+        step(pos.latitude, pos.longitude, CameraMirror.CENTER_ZOOM, 0f, CameraMirror.FOLLOW_TILT)
+        KoveLog.add(
+            "map",
+            "el panel pinta su propia cámara en el rider (zoom ${"%.1f".format(CameraMirror.CENTER_ZOOM)})",
+        )
+    }
+
     /** A camera published by the phone: adopt it, and publish it back so the mirror converges.
      *  [CameraMirror.publishPanel] pushes to the phone only while the panel owns, so this is no echo. */
     override fun applyMirror(s: CamSnap) {

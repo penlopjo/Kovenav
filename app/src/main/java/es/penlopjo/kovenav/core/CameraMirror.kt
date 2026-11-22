@@ -196,15 +196,26 @@ object CameraMirror {
      */
     fun publishPanel(s: CamSnap?, force: Boolean) {
         s ?: return
-        if (!KoveState.mirrorOn.value) return
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastPanel < PUBLISH_MS) return
         lastPanel = now
         lastPublishAt = now
         val stamped = s.copy(from = FROM_PANEL)
+        // **The panel camera exists with the mirror camera off.** `mirrorOn` is the escape hatch of two
+        // independent maps: the phone camera must not reach the panel, and the panel camera must not
+        // reach the phone. It is not a rule about the bike screen having a map. Measured in the field
+        // (2026-11-22 21:58, the chip `espejo de cámara apagado` left from 20:12): `publishPanel`
+        // returned at the gate, `panelCam` stayed null, `TftFrameSource` had no camera to draw, the tile
+        // engine never asked (`pantalla 0 · z 0 · conexiones 0`), and the Kove screen got 334 KB of
+        // panel painted over a black map. The camera is published always; only the push is gated.
         panelCam.value = stamped
-        if (owner.value == OWNER_PANEL) applyToPhone(stamped)
+        if (panelPushesPhone(KoveState.mirrorOn.value, owner.value)) applyToPhone(stamped)
     }
+
+    /** One rule, one place: the panel pushes the phone **only** when the mirror camera is on and the
+     *  panel owns the camera. `CameraMirrorRuleTest` fixes the table. */
+    fun panelPushesPhone(mirrorOn: Boolean, owner: Int): Boolean =
+        mirrorOn && owner == OWNER_PANEL
 
     fun applyToPhone(s: CamSnap) {
         val map = phoneMapRef ?: return
@@ -299,12 +310,15 @@ object CameraMirror {
      */
     fun panelLocation(loc: Location?) {
         loc ?: return
-        if (owner.value != OWNER_PANEL) return
+        // The panel paints its own camera when it owns, **and** when the mirror camera is off: in that
+        // case the phone camera is deliberately not shared, so a rider with the phone in the pocket (or
+        // with the mirror chip off) has no other feed for the bike screen.
+        if (owner.value != OWNER_PANEL && KoveState.mirrorOn.value) return
         val prev = KoveState.position.value
         if (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7) {
             KoveState.position.value = LatLng(loc.latitude, loc.longitude)
         }
-        if (followPanel) panelRef?.followTo(loc)
+        if (followPanel || !KoveState.mirrorOn.value) panelRef?.followTo(loc)
     }
 
     /** Handlebar keys on the phone map, the owner: one zoom step. */

@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 38 clases y 285 tests (2026-11-22, todos verdes). El informe vive en
+`.\gradlew.bat test` son 39 clases y 288 tests (2026-11-22, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -229,6 +229,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   servidor sobre los mismos puertos **no liga ninguno** (`openPorts()` = 0) y se queda con 0 listening —
   nunca puede ser el sumidero del encoder; tras `stop()` de A, B liga los 3; y el servidor del pintado no
   liga el puerto de vídeo. Sockets reales en loopback. 4 pruebas.
+- `CameraMirrorRuleTest` — la regla de la cámara de las dos pantallas: el panel empuja al teléfono sólo con
+  el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
+  (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
+  pintar. 3 pruebas.
 - `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
   modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
   y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %
