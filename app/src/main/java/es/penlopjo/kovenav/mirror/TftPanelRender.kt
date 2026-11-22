@@ -499,8 +499,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             lp.topMargin = pl.y
             lineLabels.addView(tv, lp)
         }
-        lineCounts.text = RouteLine.counts(marks) +
-            " · ≤ ${"%.1f".format(RouteLine.MAX_OFF_KM)} km de la carretera"
+        lineCounts.text = RouteLine.counts(marks) + " · " + RouteLine.cutLabel()
         lineCounts.setTextColor(p.soft)
         val rows = placed.size
         if (rows != lastLineRows) {

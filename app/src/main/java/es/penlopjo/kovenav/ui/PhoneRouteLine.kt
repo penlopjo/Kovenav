@@ -145,7 +145,7 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             }
         }
         Text(
-            RouteLine.counts(marks) + " · ≤ ${"%.1f".format(RouteLine.MAX_OFF_KM)} km de la carretera",
+            RouteLine.counts(marks) + " · " + RouteLine.cutLabel(),
             style = KoveType.meta,
             color = pal.soft,
             maxLines = 1,

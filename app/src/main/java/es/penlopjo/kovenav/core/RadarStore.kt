@@ -92,8 +92,10 @@ object RadarStore {
 
     /** The route's bounding box is grown by this corridor margin, in km. */
     private const val MARGIN_KM = 6.0
-    /** Farther off the line than this, the camera is not on the road the rider will take. */
-    private const val MAX_OFF_KM = 1.5
+    /** Farther off the line than this, the camera is not on the road the rider will take. A
+     *  speed camera is a roadside object: 50 m is the shoulder, a service road 1 km away is not
+     *  the road being ridden, and a radar mark 1 km off trains the rider to ignore the line. */
+    private const val MAX_OFF_KM = 0.05
     /** Polyline points per `around` chunk, overlapping by one so no boundary is lost. */
     private const val CHUNK_POINTS = 25
     /** Chunks per ride: Overpass queues ~1 min per polyline `around`, so this is the cap. */

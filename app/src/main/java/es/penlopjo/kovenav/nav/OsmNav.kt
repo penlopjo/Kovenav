@@ -118,7 +118,7 @@ object OsmNav {
         tickSecs += 1
         if (wps != null) {
             KoveLog.add(TAG, "fuera de la ruta ${g.offKm} km sostenidos: se pide el camino desde la posición (${wps.size} puntos)")
-            OsmRouter.request(wps, KoveState.osmRouterHost.value)
+            OsmRouter.request(wps, KoveState.osmRouterHost.value, internalRecalc = true)
         }
     }
 

@@ -83,7 +83,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 38 clases y 281 tests (2026-11-21, todos verdes). El informe vive en
+`.\gradlew.bat test` son 39 clases y 280 tests (2026-11-22, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -108,7 +108,7 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   visible; y la **sala de la línea en guía**, con las medidas del teléfono: fondo de la columna de guía 1224 px,
   borde de arriba de la carta 1500 px → sala 228 px = **76 dp**, que pasa el suelo de la línea (`KoveScroll.LINE`,
   2 filas de `BAR_ROW` = 52 dp) y **no** pasa el suelo de páginas `KoveScroll.MIN` (120 dp): con el suelo viejo la
-  línea no se pintaba nunca. El raíl **no se capa**: toma toda la sala entre las paredes, y `lay` reparte las marcas por todo el raíl. En el móvil del campo (1080x2400, density 3,0): carta de
+  línea no se pintaba nunca. El raíl **no se capa**: toma toda la sala entre las paredes, y `lay` reparte las marcas por todo el raíl. Con la carta de ruta cerrada (`top -1`), la pared de abajo es el fondo de la pantalla: la sala que deja la banda de guía es la sala de la línea, y ocultar la carta no deja la línea sin pared. En el móvil del campo (1080x2400, density 3,0): carta de
   120 dp a 12 dp de la esquina = borde 396 px,
   padding 420 px, centro 672 px (540 px sin banda, en la pantalla del campo), raíl 228 px, y rectángulo
   visible de 504x228 px entre las tres bandas.
@@ -123,6 +123,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `MapPrefetchTest` — la cola de la vecina: el rect crecido, la capa `z-1`, el corredor de la ruta, la
   clave `z_x_y_layer` de la cache, y el `z <= 2` que no pide nada.
 - `MapProjectTest` — la proyección única lat/lng → px, y el mapa que gira con el rumbo.
+- `RouteRecalcUiTest` (5): the SDK internal recalculation hides the route card while guiding and
+  keeps the route line visible; planning user probes do not close the card; the router recalculation
+  publishes the new road. The Kove paint path collects `routeEnvelope` and `osmPlan` so the painted
+  line follows the new road, not stale TBT. Field check: guide, leave the route, the route card
+  disappears, the line stays and moves on the new road.
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding, incluida la columna de guiado (`SLOT_GUIDANCE`) con la
   carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta, medida en
@@ -143,7 +148,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
   `🛣` solo abre/cierra filas, `📍` cierra el bloque de rutas, y una sola clave `card` para `Calcular` y
   las filas (el `routes` de la segunda copia no vuelve).
-- `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea.
+- `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
+  primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
+  la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura
+  de los círculos, no el km recorrido.
 - `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
   coordenadas; la carta vacía **no abre** el bloque de filas. La tanda de `Calcular` **abre** el bloque de
@@ -154,23 +162,27 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   `🛣` abre el bloque de filas, `Calcular` y `Seguir` están activos con una parada, y la carta
   vacía desactiva las dos puertas.
 - `RadarCorridorTest` — la busca de radares contra el censo real del APK (`assets/radars-es.tsv`).
-- `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden).
+- `RadarMathTest` — la geometría de la gestión de radares (km a lo largo de la ruta, orden, y el corte
+  de 50 m: una cámara a 46 m de la carretera entra, una a 11 km sale, y una carretera paralela a 1,5 km
+  no es un radar de la línea.
 - `RemoteUiRingTest` — las claves del anillo QXS: constructores, unicidad de las constantes.
 - `RouteDrawTest` — el plan del overlay de rutas cuando cambia el Flow: puntos con coordenadas en orden,
   un stop sin coordenada no se pinta, y la carta **vacía** o una ruta sin coordenadas pide `CLEAR` (no
   un `draw` vacío), que es lo que quita el gráfico anterior del mapa.
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
-- - `RouteLineTest` — la línea de la izquierda (19): paradas y destino, tipos tickados, la etiqueta es lo que
-  **falta** (redondeada a un decimal), el corte de 1,0 km de la carretera, lo de detrás no se pinta, el raíl acaba
-  en la última parada, el radar solo si la fila está on y la cámara mira, el tope de 7 del móvil, el raíl estrecho
-  (5 de 9 filas caben, y la última no sale del raíl), las filas que no caben no se pintan, la cuenta del pie, los
-  glifos de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
+- `RouteLineTest` — la línea de la izquierda (20): paradas y destino, tipos tickados, la etiqueta es la carretera
+  **por delante** (`kmAhead`, redondeada a un decimal), el corte de 1,0 km para POI, el corte de 50 m para radar,
+  lo de detrás no se pinta, el raíl acaba en la última parada, el radar solo si la fila está on, la cámara mira
+  y cae dentro de 50 m, el pie `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, el tope de 7 del móvil, el raíl
+  estrecho (5 de 9 filas caben, y la última no sale del raíl), las filas que no caben no se pintan, los glifos
+  de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
 - `RouteLineTest` — el Tbt viejo y la carretera del SDK (3): con la guía **parada** (`guiding = false`),
   `remainingMeters = 0` de la guía anterior **no** pone el disco en la meta (el par sale de la carretera, `kmNow = 0`
   en el km 0); la poligonal del SDK (`RouteRoad.of(paradas, envelope)`) proyecta `⛽` y `🏁` en la carretera real de
   una carta de **una sola parada**; `RouteRoad.of` gana el envelope con 2+ puntos, un punto no es carretera, y la
-  longitud es la de la carretera elegida (33,3 km de envelope frente a 50,0 km de la recta).
+  longitud es la de la carretera elegida (33,3 km de envelope frente a 50,0 km de la recta). En guía, un radar a
+  40 m se pinta, y uno a 1,0 km se tira antes del raíl.
 - `RouteLineTest` — la carretera del SDK (4): `RouteLine.progress` **con guía** es `totalMeters` /
   `remainingMeters` (36 km de ruta, 24 km andados, relleno 2/3); **en planificación** es la poligonal recta de
   las paradas, y sin posición el `kmNow` es `null`; una **carta de una sola parada** pinta la `🏁` al final del

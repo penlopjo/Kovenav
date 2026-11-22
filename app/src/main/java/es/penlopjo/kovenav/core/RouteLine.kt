@@ -49,9 +49,14 @@ object RouteLine {
     const val DEST = "dest"
 
     /** A POI of the corridor is painted only if it lies within this many km of the asphalt. The
-     *  Places corridor is searched at 3 km, so a POI in the list can be 3 km off a side road, and
-     *  a mark 3 km off the road is not a thing the rider will see from the handlebar. */
+     *  Places corridor is searched at 1,5 km, so a POI in the list can be 1,5 km off a side road,
+     *  and a mark 1,0 km off the road is not a thing the rider will see from the handlebar. */
     const val MAX_OFF_KM = 1.0
+
+    /** A speed camera is not a POI: it is a roadside object. A radar 1 km off the asphalt is a
+     *  camera on a parallel service road, not a risk on this ride, so the radar cut is 50 m.
+     *  The Places cut stays wider because a gas station can legally sit on a side road. */
+    const val RADAR_MAX_OFF_KM = 0.05
 
     /** The marks the phone paints, nearest ahead. */
     const val MAX_MARKS = 7
@@ -178,7 +183,7 @@ object RouteLine {
             if (kinds.contains("radar")) {
                 radars.filter { it.facing }.forEach { r ->
                     val km = r.kmAlong * scale
-                    if (r.offKm <= MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
+                    if (r.offKm <= RADAR_MAX_OFF_KM && km <= totalKm && (kmNow == null || km > kmNow)) {
                         out.add(LineMark("radar", iconOf("radar"),
                             r.radar.limitKmh?.toString() ?: "📷", km, km - (kmNow ?: 0.0), r.offKm))
                     }
@@ -231,6 +236,14 @@ object RouteLine {
         marks.groupingBy { it.kind }.eachCount().entries
             .sortedBy { it.value }
             .joinToString(" · ") { "${it.value} ${iconOf(it.key)}" }
+
+    /** The cut the line prints under the rail. It names the two rules the rider needs to read:
+     *  a corridor POI must be beside the road, and a radar is a roadside object. */
+    fun cutLabel(): String {
+        val poiKm = "%.1f".format(MAX_OFF_KM)
+        val radarM = (RADAR_MAX_OFF_KM * 1000).toInt()
+        return "POI ≤ $poiKm km · radar ≤ $radarM m de la carretera"
+    }
 
     /** The words Ajustes prints under the ticks: which kinds are on, and the cut the rail applies. */
     fun kindsLabel(kinds: Set<String>): String {

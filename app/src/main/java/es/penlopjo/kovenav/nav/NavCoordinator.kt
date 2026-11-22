@@ -18,6 +18,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RouteRecalcUi
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariants
@@ -237,8 +238,33 @@ class NavCoordinator(private val app: Application) {
                 KoveLog.add("nav", "Continuing to ${next?.title}")
             }
         }
-        nav.addRouteChangedListener { KoveLog.add("nav", "Route changed") }
-        nav.addReroutingListener { KoveLog.add("nav", "Off route: rerouting") }
+        nav.addRouteChangedListener {
+            val dec = RouteRecalcUi.decide(
+                "el SDK ha cambiado la ruta",
+                guiding = KoveState.navRunning.value,
+                cardOpen = KoveState.routeCardOpen.value,
+                routesOpen = KoveState.routesOpen.value,
+            )
+            KoveLog.add("ruta", dec.log)
+            if (dec.hideCard) {
+                KoveState.routeCardOpen.value = false
+                KoveState.routesOpen.value = false
+            }
+            if (dec.publishEnvelope) publishEnvelope(nav, "ruta recalculada")
+        }
+        nav.addReroutingListener {
+            val dec = RouteRecalcUi.decide(
+                "el SDK recalcula sin que el rider lo pida",
+                guiding = KoveState.navRunning.value,
+                cardOpen = KoveState.routeCardOpen.value,
+                routesOpen = KoveState.routesOpen.value,
+            )
+            KoveLog.add("ruta", dec.log)
+            if (dec.hideCard) {
+                KoveState.routeCardOpen.value = false
+                KoveState.routesOpen.value = false
+            }
+        }
         nav.addRemainingTimeOrDistanceChangedListener(100, 300) {
             val t = nav.getCurrentTimeAndDistance()
             KoveState.tbt.value = KoveState.tbt.value.copy(
@@ -246,7 +272,13 @@ class NavCoordinator(private val app: Application) {
                 remainingSeconds = t?.seconds?.toInt() ?: 0,
             )
         }
-        nav.addNavigationSessionListener { KoveLog.add("nav", "New navigation session") }
+        nav.addNavigationSessionListener {
+            KoveLog.add("nav", "New navigation session")
+            KoveLog.add(
+                "ruta",
+                "sesión nueva: la línea de ruta se pinta sobre la carretera de esta sesión, la carta sigue cerrada",
+            )
+        }
         nav.setTaskRemovedBehavior(Navigator.TaskRemovedBehavior.QUIT_SERVICE)
         nav.setSpeedAlertOptions(null)
         applyAudioSettings(nav)

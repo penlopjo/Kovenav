@@ -157,11 +157,14 @@ object MapCentre {
     /**
      * The height the left rail gets, in px: the room **between** the two measured walls — the bottom
      * of the top band ([topBandPx]) and the top edge of the bottom band ([bottomTopPx]) — with a gap
-     * at each end. 0 when the walls close in: a rail of 40 dp is not a line a rider reads at
-     * 60 km/h, so the surface is not painted at all.
+     * at each end. With the route card closed (`-1`), the bottom wall falls back to `screenBottomPx`,
+     * so hiding the chart gives the line the whole room below the guidance band. 0 when the walls
+     * close in: a rail of 40 dp is not a line a rider reads at 60 km/h, so the surface is not painted.
      */
-    fun railHeightPx(topBandPx: Int, bottomTopPx: Int, gapPx: Int = 24): Int =
-        if (bottomTopPx < 0) 0 else (bottomTopPx - topBandPx - 2 * gapPx).coerceAtLeast(0)
+    fun railHeightPx(topBandPx: Int, bottomTopPx: Int, gapPx: Int = 24, screenBottomPx: Int = 0): Int {
+        val bottom = if (bottomTopPx > 0) bottomTopPx else screenBottomPx
+        return (bottom - topBandPx - 2 * gapPx).coerceAtLeast(0)
+    }
 
 
     /**

@@ -549,7 +549,14 @@ fun PhoneMapScreen(
         val topBandPx = MapTopBand.bandPx.collectAsState().value
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
-        val railRoomHdp = with(density) { MapCentre.railHeightPx(topBandPx, bottomTopPx, (KoveSpace.SM * density.density).toInt()).toDp() }
+        val railRoomHdp = with(density) {
+            MapCentre.railHeightPx(
+                topBandPx,
+                bottomTopPx,
+                (KoveSpace.SM * density.density).toInt(),
+                constraints.maxHeight,
+            ).toDp()
+        }
         // The rail takes the **whole room**: tall as possible. The marks are spread by `lay`, not glued
         // to a short row stack.
         val railHdp = railRoomHdp

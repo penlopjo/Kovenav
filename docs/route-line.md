@@ -43,12 +43,17 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
   que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
   parada, con `●` en su sitio y el disco del rider en el ratio.
-- **A ≤ 1,0 km de la carretera** (`MAX_OFF_KM`): el corredor de `RoadPois` se busca a 3 km, así que
-  una gasolinera de la carretera de al lado está en la lista y no se pinta. La línea pinta lo que
-  el rider ve desde el manillar.
-- **El radar solo si la fila está on y la cámara mira** (`facing`): las cámaras que dan a la
-  carretera contraria no se avisa ni se pintan. El radar no se busca en Places: lo contesta el
-  censo de `RadarStore` en la misma carretera, y la fila de Ajustes se ticka con `type = null`.
+- **Los POI normales son ≤ 1,0 km de la carretera** (`RouteLine.MAX_OFF_KM`): el corredor de
+  `RoadPois` se busca en círculos de 1,5 km, camina cada 1,5 km y tira el POI si cae a más de
+  1,0 km de la poligonal. Así una gasolinera de la carretera de al lado puede entrar en el
+  Search, pero no se pinta en la línea. La línea pinta lo que el rider ve desde el manillar.
+- **El radar es ≤ 50 m de la carretera** (`RouteLine.RADAR_MAX_OFF_KM`): `RadarStore` filtra el censo
+  con `0,05 km`, y `RouteLine` pinta el `📷` solo si su proyección está dentro de 50 m. Un radar en
+  una carretera paralela no entra en la línea, aunque esté a 1 km. El radar solo se pinta si la
+  fila está on, la cámara mira a la carretera (`facing`) y cae dentro de los 50 m.
+- **El pie de la línea escribe las dos tijeras**: `RouteLine.cutLabel()` dice
+  `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, porque el radio de un radar es la acera, y el
+  radio de un POI es la carretera de al lado. Las dos tijeras no se presupuestan: se leen.
 - **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
   raíl es el hueco medido entre las paredes; `lay` reparte las marcas por el raíl entero. En la TFT,
   el raíl usa la altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue
@@ -70,6 +75,34 @@ sonda, y el pintado sin ruta):
   `KoveState.routeEnvelope`: cuando una sonda publica la poligonal, los círculos de los
   `POI en la línea de ruta` se pagan sobre la carretera real, y el log escribe
   `carretera del SDK: N punto(s): el corredor se paga sobre ella`.
+
+## Recálculo interno: la carta se oculta, la línea se renueva (`core/RouteRecalcUi.kt`)
+
+Cuando la ruta cambia **sin que el rider lo pida** (rerouting del SDK, recargo del router tras
+8 s fuera de la línea), la carta de ruta puede seguir pintando instrucciones viejas. La regla es
+clara: la **carta de ruta se oculta**, la **línea de ruta se mantiene visible** y se renueva con
+la nueva carretera. `RouteRecalcUi.decide` es la regla pura: solo guiando oculta la carta, solo
+guiando publica la nueva carretera en `KoveState.routeEnvelope`, y la línea queda visible.
+
+Las puertas internas:
+
+- `NavCoordinator.addReroutingListener` oculta la carta cuando la guía está andando; el SDK
+  recalcula por su cuenta y el rider no ha tocado la carta.
+- `NavCoordinator.addRouteChangedListener` oculta la carta cuando la guía está andando y
+  `publishEnvelope` renueva la carretera para la línea, el corredor, los radares y la cámara.
+- `OsmNav.tick` pide el recargo con `internalRecalc = true`; `OsmRouter` publica `osmPlan` y la
+  carretera, y solo entonces aplica la regla de la carta.
+- Una sonda de planificación pedida por el rider no es un recálculo interno: no cierra la carta.
+
+`TftPanelOverlay` añade los collectores de `routeEnvelope` y `osmPlan`, así que el pintado de la
+Kove repinta la línea cuando la carretera interna cambia, no solo cuando el rider se mueve.
+La carta pintada de la Kove usa `RouteCardRules.visible(...)`; al ocultarse la carta, `renderLine`
+sigue pintando si hay marcas, total y sala. La línea no tiene clave de anillo, y no es una puerta.
+
+`RouteRecalcUiTest` (5) fija la regla sin Android: SDK interno guiando oculta carta y publica
+envelope; planning no oculta; router interno igual que SDK; carta ya cerrada no escribe log de
+ocultación. **Physical test required**: arrancar la guía, salirse de la carretera, ver que la carta
+desaparece y la línea sigue pintando la nueva carretera con el disco movido sobre la nueva línea.
 
 ## El par (kmNow, totalKm) es de una sola boca
 
@@ -111,8 +144,9 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 - La altura del raíl es la **pared de arriba** (`MapTopBand`) y la **pared de abajo**
   (`MapBottomBand`, la carta de ruta) menos el hueco, medidas, no presupuestadas
-  (`MapCentre.railHeightPx`). **No se capa al techo de filas**: el raíl entra lo más largo que la sala
-  permite, y `lay` reparte las marcas por él. El **suelo** es el token de la línea, `KoveScroll.LINE`
+  (`MapCentre.railHeightPx`). Con la carta de ruta cerrada, la pared de abajo es el **fondo de la pantalla**,
+  no `0`: ocultar la carta devuelve la sala de abajo, y la línea puede ser alta. **No se capa al techo de filas**:
+  el raíl entra lo más largo que la sala permite, y `lay` reparte las marcas por él. El **suelo** es el token de la línea, `KoveScroll.LINE`
   (2 filas = 52 dp: el disco del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN`
   (120 dp): en las medidas del teléfono (densidad 3, guiando, fondo de la columna de guía 1224 px,
   borde de arriba de la carta 1500 px) la sala es 228 px = **76 dp**, y con el suelo de las páginas
@@ -179,6 +213,7 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 ```
 powershell -File tools/test-jvm.ps1
 powershell -File tools/test-jvm.ps1 -Slug route-line -Filter es.penlopjo.kovenav.RouteLineTest
+powershell -File tools/test-jvm.ps1 -Slug route-recalc -Filter es.penlopjo.kovenav.RouteRecalcUiTest
 powershell -File tools/sweeps.ps1            # ring-keys + los dos sweeps (comprobación)
 ```
 
@@ -192,9 +227,14 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
 2. Guía con el teléfono (sin moto): con la carta de guía y la carta de ruta en su sitio, la línea
    de la izquierda **aparece debajo de la carta de indicaciones**, en la sala entre la banda de arriba
    y la carta de ruta, y el log escribe `la línea de ruta ocupa Npx de la izquierda`. La línea debe ser
-   lo más larga que esa sala permita.
+   lo más larga que esa sala permite.
    La carta de giros **del SDK** y la carta de giros **de la app** no se solapan, y el log escribe
    `la carta de giros del SDK ocupa Npx de arriba`; la línea y las cartas de la app empiezan debajo.
+2a. **Ocultar y mostrar la ruta**: al cerrar la carta/panel y volver a abrirla, la línea **no vuelve a la
+   esquina superior izquierda**. Toca `🛣`, `🗺`, `📍` y `Calcular`; el log debe escribir la banda de arriba
+   real (SDK, carta de la app, radar/panel/search) antes de la línea, y el rect `line` debe empezar por
+   debajo de esa banda. Con la carta de ruta cerrada, la pared de abajo es el fondo de la pantalla: la línea
+   se estira hasta el fondo, y al abrir la carta vuelve a pararse en el borde de arriba de la carta.
 2b. Arrancar la guía en el **kilómetro 0**: el disco del rider está en el principio del raíl, no en
    la meta, y el título de la carta dice `0,0 km de 35,6` (el Tbt de la guía anterior no manda).
 2c. Ruta a Traspinedo con `⛽` y `📷` tickados en Ajustes, **una parada** en la carta: `Calcular`
@@ -212,3 +252,10 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
 5. `tools/fps.ps1`: los `bytes=` (KB/s entregados) no caen con la carta pintada.
 6. Tickar `Café` en Ajustes con el teléfono dormido: la fila de la TFT aparece sin anillo nuevo
    (`tools/ring-keys.ps1` sigue verde), y el log escribe la línea de la fila.
+7. **Recálculo interno**: guiando, salirse de la carretera y dejar 8 s fuera (router) o forzar el
+   rerouting del SDK. La carta de ruta desaparece, la línea queda visible, el disco no se queda en la
+   meta vieja, y el log escribe `la carta de ruta se oculta, la línea de ruta se renueva con la nueva
+   carretera`.
+8. **Radar de 50 m**: un `📷` de una carretera paralela a 1 km **no** se pinta en la línea; un radar a
+   la vera de la carretera, mirando a la ruta, sí aparece. `tools/ring-keys.ps1` no gana clave con
+   `Café` ni con el radar.

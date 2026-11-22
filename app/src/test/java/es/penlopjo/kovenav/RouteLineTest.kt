@@ -118,8 +118,28 @@ class RouteLineTest {
         assertEquals(listOf("wp", "radar", "dest"), m.map { it.kind })
         assertEquals("50", m[1].label)
         assertEquals("📷", m[1].icon)
+        assertEquals(0.05, RouteLine.RADAR_MAX_OFF_KM, 1e-9)
         val noKind = RouteLine.marks(route2, coords, emptyList(), radars, setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "dest"), noKind.map { it.kind })
+    }
+
+    /** A speed camera is a roadside object, not a broad POI. A facing camera 50 m off the
+     *  asphalt is painted; a facing camera 80 m off belongs to a parallel road and is not a
+     *  mark the rider should see beside the route. */
+    @Test
+    fun `the_radar_mark_is_cut_at_50m`() {
+        val near = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 90, ""), 33.3, 0.04, true)
+        val far = RadarOnRoute(Radar(2, 40.31, 0.0, 80, 90, ""), 34.0, 0.08, true)
+        val onlyFar = RouteLine.marks(route2, coords, emptyList(), listOf(far), setOf("radar"),
+            null, total2, route2.mapNotNull { coords[it.placeId] })
+        assertEquals(listOf("wp", "dest"), onlyFar.map { it.kind })
+        val nearAndFar = RouteLine.marks(route2, coords, emptyList(), listOf(near, far), setOf("radar"),
+            null, total2, route2.mapNotNull { coords[it.placeId] })
+        assertEquals(listOf("wp", "radar", "dest"), nearAndFar.map { it.kind })
+        assertEquals(50, near.radar.limitKmh)
+        assertEquals("50", nearAndFar[1].label)
+        assertEquals(0.05, RouteLine.RADAR_MAX_OFF_KM, 1e-9)
+        assertTrue("la cuenta describe el corte de radar", RouteLine.cutLabel().contains("radar ≤ 50 m"))
     }
 
     /** A 400 km ride does not paint a rail of dots: the rail takes the **nearest** marks ahead, so
@@ -167,7 +187,7 @@ class RouteLineTest {
     @Test
     fun `the_caption_and_the_kinds_are_the_words_the_rider_reads`() {
         val pois = listOf(gas("Reppsa", 40.1, 0.0), gas("Otra", 40.3, 0.0))
-        val radars = listOf(RadarOnRoute(Radar(1, 40.2, 0.0, 50, 0, ""), 22.2, 0.1, true))
+        val radars = listOf(RadarOnRoute(Radar(1, 40.2, 0.0, 50, 0, ""), 22.2, 0.04, true))
         val m = RouteLine.marks(route2, coords, pois, radars, setOf("gas", "radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val c = RouteLine.counts(m)
         assertTrue("la cuenta dice 2 ⛽: $c", c.contains("2 ⛽"))

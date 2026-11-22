@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.OsmSteps
 import es.penlopjo.kovenav.core.OsmValhalla
+import es.penlopjo.kovenav.core.RouteRecalcUi
 import es.penlopjo.kovenav.core.KoveLog
 import java.net.HttpURLConnection
 import java.net.URL
@@ -56,8 +57,13 @@ object OsmRouter {
         Thread(r, "OsmRouter").apply { isDaemon = true }
     }
 
-    /** Ask the road: `Calcular` calls this with the stops of the card, in order. */
-    fun request(waypoints: List<Pair<Double, Double>>, host: String = KoveState.osmRouterHost.value) {
+    /** Ask the road: `Calcular` calls this with the stops of the card, in order.
+     *  `OsmNav.tick` calls it with `internalRecalc = true` when the rider has left the line. */
+    fun request(
+        waypoints: List<Pair<Double, Double>>,
+        host: String = KoveState.osmRouterHost.value,
+        internalRecalc: Boolean = false,
+    ) {
         if (waypoints.size < 2) {
             KoveLog.add("router", "la carta tiene $waypoints paradas: el router necesita dos")
             KoveState.variantsBusy.value = false
@@ -83,6 +89,19 @@ object OsmRouter {
             KoveState.osmPlan.value = plan
             OsmSteps.publish(plan, "camino del router")
             KoveState.requestRoutesFrame("camino del router")
+            if (internalRecalc) {
+                val dec = RouteRecalcUi.decide(
+                    "recalculo del router",
+                    guiding = KoveState.navRunning.value,
+                    cardOpen = KoveState.routeCardOpen.value,
+                    routesOpen = KoveState.routesOpen.value,
+                )
+                KoveLog.add("ruta", dec.log)
+                if (dec.hideCard) {
+                    KoveState.routeCardOpen.value = false
+                    KoveState.routesOpen.value = false
+                }
+            }
         }
     }
 

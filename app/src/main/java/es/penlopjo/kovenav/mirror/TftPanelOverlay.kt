@@ -687,6 +687,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveState.layersOpen.collect { renderAll() } }
         scope.launch { KoveState.routesOpen.collect { renderAll() } }
         scope.launch { KoveState.routeCardOpen.collect { renderAll() } }
+        scope.launch { KoveState.routeEnvelope.collect { renderAll() } }
+        scope.launch { KoveState.osmPlan.collect { renderAll() } }
         scope.launch { KoveState.poisOpen.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPois.collect { renderAll() } }
         scope.launch { KoveRuntime.roadPoiCats.collect { renderAll() } }

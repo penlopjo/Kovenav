@@ -275,15 +275,18 @@ object RoadPois {
         return 6371.0 * Math.sqrt(dLat * dLat + x * x)
     }
 
-    /** Circle radius of a `SearchNearby`, in km. The Places API (New) cap is 50 km. */
-    private const val RADIUS_KM = 3.0
+    /** Circle radius of a `SearchNearby`, in km. The Places API (New) cap is 50 km. It is
+     *  deliberately tight: a 3 km circle around a motorway picks up villages, business parks and
+     *  side roads that the rider will never pass. */
+    private const val RADIUS_KM = 1.5
     /** Spacing of the circle centres along the polyline: consecutive circles overlap, so
-     *  a POI between two of them is inside one of the two. */
-    private const val STEP_KM = 3.0
+     *  a POI between two of them is inside one of the two. The spacing follows the radius, so
+     *  coverage is continuous without widening the corridor. */
+    private const val STEP_KM = 1.5
     /** `SearchNearby` requests per refresh, split across the ticked categories. */
     private const val MAX_CIRCLES = 12
-    /** Farther off the line than this, the POI is not on the road the rider will take. It
-     *  is the same as [RADIUS_KM]: a POI found by a circle on the line cannot be farther
-     *  off than the radius, so the filter never throws away what was searched. */
-    private const val MAX_OFF_KM = 3.0
+    /** Farther off the line than this, the POI is not on the road the rider will take. It is
+     *  tighter than [RADIUS_KM]: a POI found in a 1,5 km circle on a service road is not close
+     *  enough to be painted as a mark the rider will see from the handlebar. */
+    private const val MAX_OFF_KM = 1.0
 }

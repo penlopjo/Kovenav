@@ -109,10 +109,14 @@ class MapLeftBandTest {
         val tight = MapCentre.railHeightPx(1224, 1500, gap)
         assertTrue("con el panel abierto el rail no es una línea: $tight px",
             tight < KoveScroll.MIN * 3f)
-        // no route card (the band is -1): there is no bottom wall, so no rail to hang
-        assertEquals(0, MapCentre.railHeightPx(192, -1, gap))
+        // no route card (the band is -1), the screen bottom is the wall: hiding the chart leaves the room
+        assertEquals(2160, MapCentre.railHeightPx(192, -1, gap, 2400))
+        assertTrue("sin carta la línea es tan alta como la pantalla bajo la banda",
+            MapCentre.railHeightPx(192, -1, gap, 2400) > MapCentre.railHeightPx(192, 1500, gap, 2400))
         // walls closed in: 0, not a negative rail
-        assertEquals(0, MapCentre.railHeightPx(1500, 1500, gap))
+        assertEquals(0, MapCentre.railHeightPx(1500, 1500, gap, 2400))
+        // no screen bottom known (legacy call): no bottom wall, no rail to hang
+        assertEquals(0, MapCentre.railHeightPx(192, -1, gap))
     }
 
     /** The three bands are the walls of one screen: the top band (guidance, panels), the bottom band
@@ -152,7 +156,10 @@ class MapLeftBandTest {
      *  over the available vertical line. */
     @Test
     fun `the_room_guiding_leaves_is_enough_for_the_line`() {
-        val roomDp = MapCentre.railHeightPx(1224, 1500, 24) / 3f
+        // Phone field guiding: the guidance column bottom is the top wall, the route card top is the bottom wall.
+        val roomDp = MapCentre.railHeightPx(1224, 1500, 24, 2400) / 3f
+        val closedCardRoomDp = MapCentre.railHeightPx(1224, -1, 24, 2400) / 3f
+        assertTrue("la carta cerrada devuelve la sala de abajo a la línea", closedCardRoomDp > roomDp)
         assertEquals(76f, roomDp, 0.5f)
         assertTrue("el suelo viejo de las páginas (120 dp) no pintaba la línea", roomDp < KoveScroll.MIN)
         assertTrue("el suelo de la línea (2 filas de raíl) sí la pinta", roomDp >= KoveScroll.LINE)

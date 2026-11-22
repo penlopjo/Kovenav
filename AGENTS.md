@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (38 classes, 281 tests). The report lands in
+- Full check: `.\gradlew.bat test` (39 classes, 280 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -120,6 +120,10 @@ Package: `es.penlopjo.kovenav`
   (the panel view tree). After touching tiles, chips, rows or rings, run both plus
   `powershell -File tools/ring-keys.ps1`: a ring radius that stops coming from the table is a ring that
   will not match the tile it aims at.
+- **Internal recalculation hides the route card, not the route line** (`core/RouteRecalcUi.kt`).
+  SDK rerouting, SDK route changed, and `OsmRecalc` asking Valhalla are internal doors: the route
+  card closes while guiding, `routeEnvelope` is republished, and the left line paints the new road.
+  A planning probe by the rider is not internal, so it keeps the route card open.
 - **Physical test required**: the panel lands on the Kove screen (600x1024 at 320 dpi), so the pill
   height, the 44 dp squares, the opaque panels, the ring and the ▲▼ scrolls must be checked on the real
   TFT (the density scale multiplies every token by `skin.scale`).
@@ -382,7 +386,8 @@ Package: `es.penlopjo.kovenav`
   a scale, not a list; the name lives in the map pin and the `📍` row, and the limit in the radar card
   (`LIMIT_CIRCLE`). Only **ahead** is painted (`kmAlong > kmNow`), the last stop paints at the end of the
   rail (`●` at its `y`, `🏁` at the end, the rider disc at the fill point), and a mark **≤ 1,0 km off the
-  asphalt** (`MAX_OFF_KM`) is the only thing the rail prints. Caps: 7 phone, 5 panel
+  asphalt** (`MAX_OFF_KM = 1.0 km`, `RADAR_MAX_OFF_KM = 50 m`) is the only thing the rail prints.
+  Caps: 7 phone, 5 panel
   (`MAX_MARKS` / `MAX_PANEL_MARKS`); the **rail height is the measured room**, as tall as the walls
   allow, and `lay` spreads the marks over the whole rail. On the panel, `lineCard` has `weight = 1f` and
   `renderLine` uses the measured `lineView.height`.
@@ -397,8 +402,10 @@ Package: `es.penlopjo.kovenav`
   *"la linea de indicaciones de la izquierda debe poder configurarse para que aparezcan todo tipo de
   paradas"*, and the `Café` row of the field check must appear after ticking it, with no new key.
 - **The line is a measured band, paid by the camera.** Its rail height is the room between the two walls
-  (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` block of the card raises the bottom wall),
-  and the phone line **takes the whole room**: the rider asked for it as long as possible. It is not
+  (`MapCentre.railHeightPx(MapTopBand, MapBottomBand)`, the `🛣` block of the card raises the bottom wall).
+  With the route card closed, the bottom wall is the **screen bottom** (`constraints.maxHeight`), not `0`,
+  so hiding the chart gives the line the room below the top guidance band. The phone line
+  **takes the whole room**: the rider asked for it as long as possible. It is not
   painted when the room is under the line's own floor `KoveScroll.LINE` (2 rows = 52 dp). The floor is
   **not** the scroll page floor `KoveScroll.MIN` (120 dp): on the phone (density 3, guiding, guidance
   column bottom 1224 px, route card top 1500 px) the room is 228 px = **76 dp**, so the page floor painted
@@ -410,17 +417,27 @@ Package: `es.penlopjo.kovenav`
   planning** (the first emission, band 0, is not a band change, and guiding leaves the frame to the follow
   camera, as the top and bottom bands do). The slot is cleared by `DisposableEffect`, and the field log
   prints `la línea de ruta ocupa Npx de la izquierda`.
+- **Internal recalculation hides the route card, not the route line** (`core/RouteRecalcUi.kt`). SDK
+  rerouting, SDK route changed, and `OsmRecalc` asking Valhalla are internal doors: while guiding, the
+  route card closes, `routeEnvelope` is republished, and the left line paints the new road. A planning
+  probe the rider asked is not internal, so it keeps the route card open. `TftPanelOverlay` collects
+  `routeEnvelope` and `osmPlan` so the Kove paint path repaints the line when the internal road changes.
 - **The bar and the line take the pair `(kmNow, totalKm)` from `RouteLine.progress` in `PhoneMapScreen`**
   (the same pair as the card caption, not two rules): the SDK TBT (`totalMeters` / `remainingMeters`) wins
   when the guide runs. The pair is the TBT road the SDK knows, and the strip/line must not recompute it
   from the stop polyline, which has no intermediate roads and lands the rider at the destination on the
   first beat. `MapPreviewCamera` measures the SDK guidance card
   (`step_cue_header_primary_card`, `MapTopBand.SLOT_SDK`); the app card and the bar start **below** it.
-- 31 JVM tests: `RouteLineTest` (19, +4 SDK road, +1 stale TBT, +1 one-stop corridor, +1 road of the
-  SDK), `MapTopBandTest` (5, +1 the SDK card slot), `MapLeftBandTest` (6, whole-room rail),
-  `LinePoiAjustesTest` (5); the full suite is **281 tests, 38 classes** green; the rules are
+- 36 JVM tests: `RouteLineTest` (20, +4 SDK road, +1 stale TBT, +1 one-stop corridor, +1 road of the
+  SDK, +1 radar 50 m), `MapTopBandTest` (5, +1 the SDK card slot), `MapLeftBandTest` (6, whole-room rail),
+  `LinePoiAjustesTest` (5), `RouteRecalcUiTest` (5); the full suite is **280 tests, 39 classes** green; the rules are
   `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
   `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
+- **Internal recalculation field check**: guide, leave the route, the SDK reroutes without a rider press;
+  the route card disappears, the line remains visible, the rider disc follows the new road, and
+  `routeEnvelope` is republished (the corridor and the painted Kove line see the new geometry). The same
+  check with `Rutas solo por caminos legales` ON asks Valhalla from the rider, closes the card, and repaints
+  `camino del router` on the line.
 - **Physical test required**: the line must hang on the phone at the **left** with the rail filling as the
   ride advances, its rider disc at **km 0** at the start, `Ver ruta` centering the road **to the right** of
   the labels, `⛽ 2,4 km` / `📷 950 m` / `⛽ 11,1 km` readable, the ticked `Café` appearing after a

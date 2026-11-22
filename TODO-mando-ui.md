@@ -54,10 +54,14 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pendientes y bugs que el código ya puede cerrar
 
+- **Recálculo interno**: `RouteRecalcUiTest` fija que SDK/router interno oculta la carta de ruta y
+  deja pintar la línea. Comprobación física: guiando, salirse de la ruta; la carta desaparece, la línea
+  se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja.
+
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
-La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (31 pruebas, 281 verdes,
-38 clases), pero la carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi, **debajo** de la banda
+La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (36 pruebas, 280 verdes,
+39 clases), pero la carta cuelga de la izquierda de la pantalla de 600x1024 a 320 dpi, **debajo** de la banda
 supery de guiado, con el raíl todo lo alto que permite la sala, y el encuadre lo manda la cámara del SDK:
 hay que medirlo en la Kove con la moto encendida. No queda strip horizontal en la app ni en la TFT.
 

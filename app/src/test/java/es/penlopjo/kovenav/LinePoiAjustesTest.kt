@@ -37,7 +37,7 @@ class LinePoiAjustesTest {
     private val total = RouteRoad.lengthKm(road)
     private val gas = RoadPoi("g1", "Reppsa", 40.1, 0.0, "gas", "⛽", 11.1, 100)
     private val cafe = RoadPoi("c1", "Café", 40.25, 0.0, "cafe", "☕", 27.7, 100)
-    private val radar = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 0, ""), 33.3, 0.1, true)
+    private val radar = RadarOnRoute(Radar(1, 40.3, 0.0, 50, 0, ""), 33.3, 0.04, true)
 
     @Test
     fun `the_keys_are_the_phone_only_ajustes_door`() {

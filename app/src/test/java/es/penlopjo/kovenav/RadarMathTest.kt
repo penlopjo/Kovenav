@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,9 +19,10 @@ import org.junit.Test
  * - the 100° facing window: a camera that looks the other way must never alert, because
  *   alerting for it trains the rider to ignore the alerts.
  *
- * The numbers are the ones a radar beside a motorway has: the camera sits ~0.5 km off
- * the line (it is on the shoulder, not on the centreline), and it stands at the km of
- * the road it is on.
+ * The numbers are the ones a radar beside a motorway has: the camera sits on the shoulder,
+ * within the 50 m roadside window, and it stands at the km of the road it is on. The corridor
+ * filter is what keeps a camera on a service road, a village road or the opposite carriageway
+ * out of the list.
  */
 class RadarMathTest {
 
@@ -39,19 +41,22 @@ class RadarMathTest {
 
     @Test
     fun radarBesideTheRoadIsProjectedAtItsKm() {
-        // 0.005° of latitude off the line ≈ 0.55 km, and half way along a ~85 km segment.
-        val (km, off, seg) = RoadPois.projectFull(route, 40.005, -2.5)
+        // 0.00045° of latitude off the line ≈ 50 m, the roadside window, half way along a
+        // ~85 km segment. This is the form the radar corridor keeps: on the shoulder.
+        val (km, off, seg) = RoadPois.projectFull(route, 40.00045, -2.5)
         assertEquals(42.6, km, 1.0)
-        assertEquals(0.55, off, 0.06)
+        assertEquals(0.05, off, 0.01)
         assertEquals(90.0, seg, 1.0)
     }
 
     @Test
     fun radarFarFromTheRoadIsNotOnTheRoute() {
-        // 0.1° of latitude north of the line ≈ 11 km off: the corridor filter (1.5 km) is
-        // what keeps a camera on a service road parallel to the motorway out of the list.
+        // 0.1° of latitude north of the line ≈ 11 km off: a camera there belongs to another
+        // road network, not to the road the rider is taking. The 50 m roadside filter is
+        // what keeps a camera on a parallel service road out of the route marks.
         val (km, off, _) = RoadPois.projectFull(route, 40.10, -2.5)
         assertEquals(11.1, off, 0.5)
+        assertTrue("a 11 km de la carretera no es un radar de este camino", off > RouteLine.RADAR_MAX_OFF_KM)
         // The km is still the km of the foot of the projection, not of the camera.
         assertEquals(42.6, km, 1.0)
     }
