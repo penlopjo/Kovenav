@@ -331,15 +331,32 @@ class MirrorService : Service() {
      *  suelta el encoder, que se configura de nuevo para la display del espejo. */
     private fun startEspejo() {
         if (mode == "espejo") return
+        // **The guard goes before the teardown.** Without the consent the mirror cannot exist, and
+        // `stopPintadoPath()` + `startPintado()` means `encoder.stop()` + `startAppPaint()` on every
+        // `ACTION_SCREEN_ON`: the reconfigure closes the video socket of the TFT, the decoder loses the
+        // stream, and the bike screen flashes the panel and goes black. The field measured the wake/sleep
+        // churn of the pocket (the screen wakes on notifications), and `Mirror: encoder stopped` + `modo
+        // pintado` appeared in the log with the phone in the pocket. With no consent, the paint path
+        // stays alive; the log line is the door, written once.
+        if (projData == null) {
+            if (mode != "pintado") {
+                mode = "pintado"
+                KoveLog.add(
+                    "espejo",
+                    "el espejo necesita la aceptación del móvil (la ventana de capturar pantalla al Iniciar " +
+                        "mirroring): sin ella la app pinta con teselas y la pantalla del móvil no se espeja",
+                )
+            }
+            return
+        }
         stopPintadoPath()
         val enc = encoder ?: return
         val p = ensureProjection()
         if (p == null) {
-            mode = ""
+            mode = "pintado"
             KoveLog.add(
                 "espejo",
-                "el espejo necesita la aceptación del móvil (la ventana de capturar pantalla al Iniciar " +
-                    "mirroring): sin ella la app pinta con teselas y la pantalla del móvil no se espeja",
+                "el espejo no se pudo construir con la aceptación guardada: la app sigue pintando con teselas",
             )
             startPintado()
             return

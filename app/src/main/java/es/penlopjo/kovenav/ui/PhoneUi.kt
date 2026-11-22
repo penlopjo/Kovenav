@@ -239,6 +239,7 @@ fun PhoneUi(
     val bike by KoveState.bike.collectAsState()
     val handlebar by KoveState.handlebarKey.collectAsState()
     val acc by KoveState.accessibilityGranted.collectAsState()
+    val qxs by KoveState.qxsKeys.collectAsState()
     val nacc by KoveState.notificationAccessGranted.collectAsState()
     val media by KoveState.mediaTitle.collectAsState()
     val call by KoveState.incomingCall.collectAsState()
@@ -1528,6 +1529,22 @@ fun PhoneUi(
                         acc,
                         { onOpenAccessibility() },
                     )
+                    // The remote is the ear of the phone: the key press only reaches the app when the
+                    // phone is awake (a window with focus, or the accessibility ear with the permission).
+                    // The field (2026-11-22, the phone in the pocket inside the hotspot) had 0 key lines
+                    // while the rider was pressing, so the phone says which key it heard last.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+                    ) {
+                        KoveStatusChip("Mando QXS-001", qxs.startsWith("última"))
+                        Text(
+                            qxs,
+                            style = KoveType.meta,
+                            color = kovePalNow().ink,
+                            maxLines = 2,
+                        )
+                    }
                     PermRow(
                         "nacc",
                         "Acceso a notificaciones (llamadas en la TFT)",

@@ -279,6 +279,8 @@ object RemoteControlManager {
         if (!isMappedKey(event)) return false
         val handled = onKey(event)
         if (handled && event.repeatCount == 0) {
+            KoveState.qxsKeys.value =
+                "última tecla ${KeyEvent.keyCodeToString(event.keyCode)} por la ventana (el móvil estaba encendido)"
             KoveLog.add(
                 "mando",
                 "ventana: código ${event.keyCode} " +

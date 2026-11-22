@@ -923,3 +923,60 @@ eso sólo lo da la app pintando sus propias teselas.
   ruta encima. Con proveedor con licencia es legal. Con Google: mover el teléfono a osmdroid + tiles
   deja el SDK de Navegación fuera de la pantalla (licencia/riesgo de clave); hay que decidir si el SDK
   se queda sólo para guiar.
+
+2026-11-22 · [hardware] P0 pintado con el móvil apagado: la cámara del panel y la oreja del QXS-001
+
+El rider lee dos síntomas con la pantalla del móvil apagada: **la TFT parpadea (sale el gráfico y se va
+a negro)** y **el mando no manda**. La sesión de 21:57:47 dentro del hotspot `CQKY_82a8c83a3`
+(`tmp/field/2026-11-22-tft-frozen2/notes.txt`) los firma:
+
+- El enlace está vivo: `svc: 3 puertos TFT listening en 192.168.10.2` (bind de una sola vez, sin
+  `EADDRINUSE`), `TCP: TFT control connected`, `control handshake done`, `TCP: TFT video connected`,
+  `svc: TFT opened the video port`, y el latido `vídeo=true` con `bytes` subiendo
+  52 KB → 121 → 175 → 237 → 300 → 334 KB, `frames` 38 → 121, `frames GL` 5 → 19, `último pintado 2-6 ms`,
+  `gl ok`.
+- El pintado no tiene cámara: `svc: modo pintado: ... · zoom 0,0 · espejo=false` y
+  `pintado: ... teselas 0 en memoria (0 MB) · conexiones 0 de 3 · cola 0 · pantalla 0 · z 0 ·
+  última tesela ninguna · sin fallos`. El motor de teselas nunca arrancó, porque
+  `TftFrameSource.needsPaint()` mira `CameraMirror.panelCam` (`cam == null` → no request, no teselas, no
+  panel dirty), así que el encoder recibió ~2,4 frames/s en vez de los 10 del bucle. **El parpadeo es la
+  bombilla a tirones**: el gráfico llega, la siguiente frame no existe, el descodificador se queda sin
+  stream, y la pantalla de la moto vuelve a negro.
+- La causa es el chip `espejo de cámara` (`KoveState.mirrorOn`, `KEY_MIRROR`), apagado a las 20:12 y
+  arrastrado por la preferencia a la sesión de las 21:57: `publishPanel` salía por el gate, `panelCam`
+  se quedó `null`, y `panelLocation` exigía `owner == OWNER_PANEL` con el teléfono despierto. El
+  `tools/png-probe.py` de `tft_service.png` lo midió: banda superior `(20,27,34)`, columna de tejas
+  `(26,36,43)`, **área del mapa `(26,33,39)`**, ruta 0,05 %, chevron 0,0 % — panel pintado, mapa vacío.
+  El arreglo: `publishPanel` publica la cámara del panel **siempre** (es la cámara que pinta el pintado),
+  el empuje al teléfono va en `panelPushesPhone(mirrorOn, owner)`, y `TftPaintPanel.seedCamera()` pone el
+  rider con zoom 16 al arrancar el pintado, con la línea `el panel pinta su propia cámara en el rider
+  (zoom 16,0)` para el comprovador.
+- La oreja del mando: **el servicio de accesibilidad no está conectado** (el log entero no tiene ni una
+  línea `servicio de accesibilidad conectado`, `KoveState.accessibilityGranted` en `false`), así que la
+  escucha `onKeyEvent` de unidades re-mapeadas a DPAD/ENTER está muerta. Y en los 86 segundos de sesión
+  no hay **ni una** línea `mando:` de teclas, con la sesión de media viva
+  (`sesión de media creada desde el servicio: a la escucha del QXS-001`,
+  `servicio de sesión de media vivo: KoveNav reclama los botones` a las 21:57:48). Con la pantalla
+  apagada no hay ventana con foco, y el teléfono no despierta con las teclas del QXS-001
+  (`dumpsys input` lo marca `IsWaking: false`); las teclas sólo llegan al teléfono **despierto**. La
+  pregunta del rider (¿permisos de accesibilidad?) es sí para la escucha de teclas re-mapeadas, y el
+  teléfono lo dice en la pantalla: `KoveState.qxsKeys` + la fila `Mando QXS-001` en Ajustes, con el
+  estado `sin teclas: el mando sólo suena con el móvil encendido` y `última tecla ... por la sesión de
+  media` / `por la ventana (el móvil estaba encendido)`.
+- Guardias escritas: `startEspejo` mira `projData` **antes** de `stopPintadoPath()`, para que cada
+  `ACTION_SCREEN_ON` sin aceptación no pare la bomba de frames (`encoder.stop()` +
+  `startAppPaint()` reconfiguran el encoder, el socket de vídeo de la TFT se cae, y el parpadeo entra);
+  la línea `el espejo necesita la aceptación del móvil ...` queda escrita una sola vez.
+
+Prueba en la moto (obligatoria, `[hardware]`): dentro del hotspot, `Iniciar mirroring`, y leer en el log
+`3 puertos TFT listening en 192.168.10.2` + `TFT opened the video port`. Con el chip de cámara **apagado**
+y el teléfono despierto: `el panel pinta su propia cámara en el rider (zoom 16,0)`,
+`mapa: teselas en pantalla: z16 ... pintadas ≥ 6`, `bytes` subiendo, la TFT pintada sin parpadeo. Con el
+chip encendido: `▲▼◀▶` mueven el mapa de la TFT en <1 s con `publicación→red N ms · escritura TCP N ms`.
+Con el teléfono en el bolsillo y la pantalla apagada: `▲▼◀▶` llegan por la media sesión
+(`mando: sesión: código 87 ... capturada=sí`) y la TFT se mueve; si el log no tiene ninguna línea
+`mando:`, el teléfono estaba dormido y la fila `Mando QXS-001` lo dice.
+
+commit: la cámara del pintado existe con el espejo de cámara apagado (publishPanel, panelPushesPhone,
+seedCamera, el panel sigue al rider); la oreja del mando se lee en Ajustes (KoveState.qxsKeys + la fila
+Mando QXS-001); startEspejo no desmonta el pintado sin la aceptación de captura.

@@ -513,6 +513,17 @@ object KoveState {
     /** Accessibility service connected: the media-session reader for the Kove dash. */
     val accessibilityGranted = MutableStateFlow(false)
 
+    /**
+     * The last QXS-001 key the phone heard, in words the rider can read. Measured in the field
+     * (2026-11-22, 21:57-21:59, inside the hotspot with the phone in the pocket): the session of media
+     * was alive, `KoveNav reclama los botones`, and the log had **zero** key lines while the rider was
+     * pressing. With the screen off, no window has focus and the accessibility `onKeyEvent` ear is dead
+     * without the permission, so the remote is a key that only the awake phone can hear. The phone says
+     * it: `el mando QXS-001` shows the last key the phone heard, and `sin teclas: el mando sólo suena
+     * con el móvil encendido` is the state the rider reads before blaming the battery of the remote.
+     */
+    val qxsKeys = MutableStateFlow("sin teclas: el mando sólo suena con el móvil encendido")
+
     /** Notification access granted: the incoming-call reader for the Kove dash. */
     val notificationAccessGranted = MutableStateFlow(false)
 

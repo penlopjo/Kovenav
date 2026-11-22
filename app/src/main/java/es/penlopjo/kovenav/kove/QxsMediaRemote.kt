@@ -10,6 +10,7 @@ import android.support.v4.media.session.PlaybackStateCompat
 import android.view.KeyEvent
 import androidx.media.VolumeProviderCompat
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
 
 /**
  * The ear of the QXS-001 remote.
@@ -158,6 +159,8 @@ object QxsMediaRemote {
                 }
                 if (event == null) return false
                 val handled = RemoteControlManager.onKey(event)
+                KoveState.qxsKeys.value =
+                    "última tecla ${KeyEvent.keyCodeToString(event.keyCode)} por la sesión de media"
                 KoveLog.add(
                     "mando",
                     "sesión: código ${event.keyCode} " +
