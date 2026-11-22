@@ -45,10 +45,17 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
-| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame` | `tmp/bench/<fecha>-<slug>/` |
+| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame`. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
+| `tools/kove-shape.ps1 -Png <png> -Color FFFF00` | la **forma** de un color, no su cuenta: clasifica cada fila y cada columna muestreada en `vacia`, `fina`, `rellena`. `filas: … rellenas 14` es un polígono; `filas: finas 16, rellenas 0` es una línea. Usa `GetPixel` (en PowerShell 5.1 no hay sobrecarga de 4 argumentos para `Marshal.Copy`, y `LockBits` se cae) | stdout |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
+
+**`adb pull` saca lo que hay en la sdcard, no lo que el build de hoy pintó**: si el servicio de pintado
+no arranca (la mesa detrás de `Dibujar patrón` no puede poner la app en primer plano, y la guardia lo
+registra con `ForegroundServiceStartNotAllowedException`), `pulls/tft_service.png` es el archivo **viejo**
+del build anterior. Antes de leer un PNG de la TFT se lee la hora de la línea `pintado: frame compuesto
+volcado` (o `debug: frame compuesto volcado`): si la hora no está en la sesión, el PNG no es de la sesión.
 
 **El teléfono de mesa duerme detrás de `Dibujar patrón`**: `input keyevent 224` lo despierta y
 `input swipe` abre el lock, pero el patrón es del rider, así que **los taps de UI no se pueden

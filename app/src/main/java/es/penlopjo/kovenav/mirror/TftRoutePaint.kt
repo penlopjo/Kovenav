@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapProject
@@ -51,10 +52,60 @@ object TftRoutePaint {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+    /**
+     * The ring of a pin is painted with its **own** paint. The old code flipped the shared `line` to
+     * `FILL` inside the pin loop and never gave it back, so the next frame drew the trail, the casing
+     * and the yellow road **filled**: `canvas.drawPath(roadPath, paint)` with `FILL` closes the road by
+     * the straight line from the last point to the first, and the rider read a **yellow polygon** on the
+     * Kove, not a line. The road paint never changes style; a stroke is a stroke.
+     */
+    private val pinRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = PinShadow.toArgb()
+    }
     private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = CartWhite.toArgb()
+    }
+
+    /**
+     * The route paint is measured once per road, not once per frame. The paint path runs at 30 fps in
+     * the pocket, so the line fires when the road, the zoom, the camera, the bearing or the mode change.
+     * The field check reads `ruta N punto(s) … caja [x0,y0][x1,y1]` with the **stroke widths in px** and
+     * the `dpPx` the panel gives: if the box falls off the screen the transform is the door; if the box
+     * is on the screen and the yellow is not in the PNG, the paint style is the door. The polygon the
+     * rider read was exactly this pair (a `FILL` style left by the pin loop + the closed road path), so
+     * the line is the desk measurement that separates "the road is not on the screen" from
+     * "the road is painted filled".
+     */
+    private var lastSig = ""
+
+    private fun measureLine(w: Int, h: Int, road: List<LatLng>, trail: List<LatLng>, z: Int, cam: CamSnap, dpPx: Float, mode: String) {
+        val sig = "$z:${cam.bearing}:${road.size}:${trail.size}:$mode"
+        if (sig == lastSig) return
+        lastSig = sig
+        if (road.isEmpty() && trail.isEmpty()) {
+            KoveLog.add("pintado", "ruta: $mode · 0 punto(s) · nada que trazar")
+            return
+        }
+        var x0 = Float.MAX_VALUE
+        var x1 = -Float.MAX_VALUE
+        var y0 = Float.MAX_VALUE
+        var y1 = -Float.MAX_VALUE
+        road.forEach { ll ->
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing)
+            x0 = minOf(x0, p[0]); x1 = maxOf(x1, p[0]); y0 = minOf(y0, p[1]); y1 = maxOf(y1, p[1])
+        }
+        val box = if (road.isEmpty()) "caja -" else "caja [${x0.toInt()},${y0.toInt()}][${x1.toInt()},${y1.toInt()}] (${(x1 - x0).toInt()} x ${(y1 - y0).toInt()} px)"
+        KoveLog.add(
+            "pintado",
+            "ruta: $mode · ${road.size} punto(s) de carretera · ${trail.size} punto(s) de trail · $box · " +
+                "amarillo ${KoveStroke.ROUTE.toInt()} dp = ${(KoveStroke.ROUTE * dpPx).toInt()} px · " +
+                "caja ${KoveStroke.ROUTE_CASING.toInt()} dp = ${(KoveStroke.ROUTE_CASING * dpPx).toInt()} px · z $z · dpPx $dpPx",
+        )
     }
 
     /**
@@ -67,6 +118,12 @@ object TftRoutePaint {
         val road = KoveState.routeEnvelope.value
         val trail = KoveState.traveledRoute.value
         val stops = RouteStore.pointsOf(KoveRuntime.route.value).map { LatLng(it.first, it.second) }
+        val mode = if (KoveState.navRunning.value) "guiando" else "planificando"
+        measureLine(w, h, road.drop(1), trail, z, cam, dpPx, mode)
+
+        // The road paint enters every beat as a stroke: the pin loop must not leave it as a fill for
+        // the next beat (the yellow polygon the rider read), so the style is written here, not inherited.
+        line.style = Paint.Style.STROKE
 
         // The lines live in the tile layer's rotation, together with the tiles.
         MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing)
@@ -97,11 +154,8 @@ object TftRoutePaint {
             // `#FFFF00` is 1.7:1), white over cyan and brown.
             glyph.color = if (isStart || isEnd) CartWhite.toArgb() else CartBrownDark.toArgb()
             canvas.drawCircle(p[0], p[1], pinR, fill)
-            line.style = Paint.Style.STROKE
-            line.strokeWidth = 4f * dpPx
-            line.color = PinShadow.toArgb()
-            canvas.drawCircle(p[0], p[1], pinR, line)
-            line.style = Paint.Style.FILL
+            pinRing.strokeWidth = 4f * dpPx
+            canvas.drawCircle(p[0], p[1], pinR, pinRing)
             glyph.textSize = pinR * 0.9f
             val y = p[1] - (glyph.fontMetrics.descent + glyph.fontMetrics.ascent) / 2f
             val label = when {

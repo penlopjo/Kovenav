@@ -213,6 +213,33 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   (`ui/theme/KoveDesign.kt`), y ningún literal entra en la carta.
 - La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar`, escrita
   cuando cambia el número de filas.
+- **La carretera pintada entra siempre como trazo** (`mirror/TftRoutePaint.kt`). El bug medido en el banco:
+  el bucle de pins viraba el `line` compartido a `FILL` y no lo devolvía, así que el siguiente beat pintaba
+  **rellenos** el trail, la caja negra y la carretera amarilla · `drawPath(roadPath, paint)` con `FILL`
+  cierra la carretera por la recta del último punto al primero, y el rider leía un **polígono amarillo**
+  en la Kove, no una línea. Hoy: `line.style = STROKE` se escribe en cada beat (el estilo no se heredaba),
+  y el anillo de un pin tiene su propio `pinRing` · el pintor de la ruta no cambia de estilo nunca.
+- **La caja de la ruta se mide en el log del pintor** (`measureLine`, una vez por carretera, no por frame,
+  porque el pintado corre a 30 fps): `ruta: guiando · N punto(s) de carretera · M punto(s) de trail · caja
+  [x0,y0][x1,y1] · amarillo 8 dp = 16 px · caja 14 dp = 28 px · z N · dpPx 2.0`. Si la caja cae fuera de la
+  pantalla, la puerta es el transform de las teselas; si la caja está dentro y el amarillo no está en el
+  PNG, la puerta es el estilo del pintor. Medido en el banco del fix: caja `[-166,-100][300,512]`, trazo
+  amarillo de **16 px** · la carretera entra por el centro (la cámara es el primer punto) y sale por la
+  esquina superior izquierda.
+- **La forma, no la cuenta, decide polígono o línea**: `tools/kove-shape.ps1 -Png <png> -Color FFFF00
+  -Rows 32 -Cols 32` clasifica cada fila y cada columna en `vacia`, `fina`, `rellena`. Antes del fix, la
+  carta amarilla medía `filas: vacias 16, finas 2, rellenas 14` y `columnas: rellenas 19` (triángulo
+  x 338..600, y 565..765 con hipotenusa, y la pantalla entera rellena por debajo). Después del fix:
+  `filas: vacias 16, finas 16, rellenas 0` y `columnas: rellenas 0` · trazo fino.
+- **El banco tiene una hoja sin ruta** (`tools/tft-bank.ps1 -NoRoute`, `ACTION_PAINT_CLEAN`): la carretera,
+  la guía y la vigilancia de radares se vacían, así que el frame que el receiver vuelca es **solo panel +
+  teselas + anillo**. El amarillo que sobrevive sin ruta es pintura del panel; el que desaparece era la
+  carretera. Medido: sin ruta quedan 7582 px de franja de datos, sin triángulo ni lavada oliva.
+- **Regla del archivo volcado**: `adb pull` saca lo que hay en la sdcard. Si el servicio de pintado no
+  arranca (el escritorio detrás de `Dibujar patrón` no puede poner la app en primer plano ·
+  `ForegroundServiceStartNotAllowedException` guardado), `pulls/tft_service.png` es **el archivo viejo del
+  build anterior**, y hay que leer la hora de la línea `pintado: frame compuesto volcado` antes de leer el
+  PNG. `pulls/tft_frame.png` lo escribe el receiver, siempre del build instalado.
 
 ## Pruebas
 

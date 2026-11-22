@@ -44,6 +44,7 @@ param(
     [switch]$ClearCache,           # borra mapcache/tiles: la pantalla se llena de red, no de disco
     [switch]$Grow,                 # mide los KB de la cache antes y despues
     [switch]$Keep,                 # no para el servicio al final
+    [switch]$NoRoute,              # hoja sin ruta, sin guía y sin vigilancia: el panel solo, para medir la forma
     [string]$Serial = ''
 )
 
@@ -170,6 +171,7 @@ Start-Sleep -Seconds 4
 $action = 'DEBUG_TFT_PAINT'
 if ($Layer -eq 'y') { $action = 'DEBUG_TFT_HYBRID' }
 if ($Layer -eq 's') { $action = 'DEBUG_TFT_SATELLITE' }
+if ($NoRoute) { $action = 'DEBUG_TFT_PAINT_CLEAN' }
 & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.$action > NUL" | Out-Null
 
 # 4. la puerta: los workers y la cola solo existen con la pantalla apagada

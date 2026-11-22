@@ -81,7 +81,14 @@ class TftDebugReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_PAINT -> {
-                paintBench(context, KoveState.mapType.value, 0f)
+                paintBench(context, KoveState.mapType.value, 0f, true)
+            }
+            ACTION_PAINT_CLEAN -> {
+                // El banco de la forma: la **hoja sin ruta, sin guía y sin vigilancia de radares** deja
+                // en el frame lo que el panel pinta solo (cartas, tejas, anillo), y `tools/kove-shape.ps1`
+                // puede contar el amarillo que queda. Si el poligono amarillo desaparece con la ruta
+                // fuera, lo pintaba la ruta; si sigue, lo pinta el panel.
+                paintBench(context, KoveState.mapType.value, 0f, false)
             }
             ACTION_HYBRID -> {
                 // The layer question measured in the desk: the tile server answers the layer the rider
@@ -90,9 +97,9 @@ class TftDebugReceiver : BroadcastReceiver() {
                 // The camera is published with `bearing = 90`: heading-up is exercised, so the tile box
                 // the fetcher asks is the square the rotated screen sweeps, not the axis rectangle, and
                 // the route line is drawn inside the same rotation as the tiles.
-                paintBench(context, GoogleMap.MAP_TYPE_HYBRID, 90f)
+                paintBench(context, GoogleMap.MAP_TYPE_HYBRID, 90f, true)
             }
-            ACTION_SATELLITE -> paintBench(context, GoogleMap.MAP_TYPE_SATELLITE, 90f)
+            ACTION_SATELLITE -> paintBench(context, GoogleMap.MAP_TYPE_SATELLITE, 90f, true)
         }
     }
 
@@ -108,7 +115,7 @@ class TftDebugReceiver : BroadcastReceiver() {
      * decode to ~1 MB each, so the `ms.statusLine()` reports the memory the cache holds, which is the
      * number the OOM question turns on.
      */
-    private fun paintBench(context: Context, layer: Int, bearing: Float) {
+    private fun paintBench(context: Context, layer: Int, bearing: Float, withRoute: Boolean) {
         val w = 600
         val h = 1024
         // The bench builds the panel tree with the TFT density (320 dpi), as the service does, so the
@@ -124,14 +131,27 @@ class TftDebugReceiver : BroadcastReceiver() {
         // road around the Madrid camera, so `tools/png-probe.py` counts Google blue in the map area and
         // `la TFT no pinta la ruta` is a number, not an impression. `navRunning` puts the chevron in the
         // centre: heading-up is measured with the rider on the screen.
-        KoveState.routeEnvelope.value = listOf(
-            LatLng(40.4164, -3.7028),
-            LatLng(40.4264, -3.7028),
-            LatLng(40.4264, -3.7128),
-            LatLng(40.4164, -3.7128),
-        )
-        KoveState.traveledRoute.value = KoveState.routeEnvelope.value.take(2)
-        KoveState.navRunning.value = true
+        //
+        // `withRoute = false` is the shape bench: the envelope, the traveled road, the guide and the radar
+        // watch all go empty, so the frame the PNG shows is **only** the panel + tiles + ring. The yellow
+        // polygon the rider read on the Kove is measured this way: with the route out, the yellow that
+        // survives is a panel paint, not the road.
+        if (withRoute) {
+            KoveState.routeEnvelope.value = listOf(
+                LatLng(40.4164, -3.7028),
+                LatLng(40.4264, -3.7028),
+                LatLng(40.4264, -3.7128),
+                LatLng(40.4164, -3.7128),
+            )
+            KoveState.traveledRoute.value = KoveState.routeEnvelope.value.take(2)
+            KoveState.navRunning.value = true
+        } else {
+            KoveState.routeEnvelope.value = emptyList()
+            KoveState.traveledRoute.value = emptyList()
+            KoveState.navRunning.value = false
+            KoveState.radarWatchOn.value = false
+            KoveState.radarAhead.value = null
+        }
         // A camera the panel owns, so the frame source asks for the map picture of a real position
         // (Madrid, the zoom a city ride rides at).
         CameraMirror.publishPanel(
@@ -194,6 +214,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PROBE_SURFACE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE"
         const val ACTION_PAN = "es.penlopjo.kovenav.DEBUG_TFT_PAN"
         const val ACTION_PAINT = "es.penlopjo.kovenav.DEBUG_TFT_PAINT"
+        const val ACTION_PAINT_CLEAN = "es.penlopjo.kovenav.DEBUG_TFT_PAINT_CLEAN"
         const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
     }

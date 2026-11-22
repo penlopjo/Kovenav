@@ -532,6 +532,34 @@ Package: `es.penlopjo.kovenav`
   it is a field measurement**, not a code fact. `TftWindow.kt` stays in the repo (the ring keys are scanned
   from it), but the awake mirror no longer opens a window.
 
+## The painted road is a stroke, and its box is measured (`TftRoutePaint`)
+
+- **The road enters every beat as a stroke.** The field bug the rider read was a **yellow polygon** on the
+  Kove, not a line: the pin loop flipped the shared `line` paint to `FILL` and never gave it back, so the
+  next beat filled the trail, the black casing and the yellow road, and `drawPath(roadPath, paint)` closes
+  the road by the straight line from the last point to the first. Today `line.style = STROKE` is written on
+  every beat (the style is not inherited) and the pin ring has its own `pinRing`: the route painter never
+  changes style.
+- **The box is measured in the painter's log** (`measureLine`, once per road, not per frame, because the
+  paint loop runs at 30 fps): `ruta: guiando · N punto(s) de carretera · M punto(s) de trail · caja
+  [x0,y0][x1,y1] · amarillo 8 dp = 16 px · caja 14 dp = 28 px · z N · dpPx 2.0`. A box off the screen is a
+  tile-transform door; a box on the screen with no yellow in the PNG is a paint-style door. Measured in the
+  bank after the fix: `caja [-166,-100][300,512]`, yellow stroke **16 px**.
+- **The shape decides polygon vs line**: `tools/kove-shape.ps1` (ASCII, `GetPixel`, no PIL) classifies each
+  sampled row and column as `vacia`, `fina`, `rellena`. Before the fix the yellow card measured `filas:
+  vacias 16, finas 2, rellenas 14` + `columnas: rellenas 19` (a triangle x 338..600, y 565..765 with a
+  hypotenuse, and the whole lower screen filled). After the fix: `filas: finas 16, rellenas 0`, `columnas:
+  rellenas 0` — a thin line.
+- **The bank has a route-less sheet** (`tools/tft-bank.ps1 -NoRoute` → `ACTION_PAINT_CLEAN`): road, guide
+  and radar watch are emptied, so the dumped frame is **panel + tiles + ring only**. The yellow that
+  survives with no route is panel paint; the yellow that disappears was the road. Measured: 7582 px of data
+  strip, no triangle, no olive wash.
+- **`adb pull` copies the sdcard, not today's build.** If the paint service cannot start (the desk behind
+  `Dibujar patrón` cannot put the app in foreground, and the guard logs
+  `ForegroundServiceStartNotAllowedException`), `pulls/tft_service.png` is the **stale file of the previous
+  build**; read the hour of `pintado: frame compuesto volcado` before reading the PNG. `tft_frame.png` is
+  written by the debug receiver, always of the installed build.
+
 ## Tile cache, two engines, and the `A` gate (`TftMapSource`)
 
 - **The tile path is the asleep path**: with the phone awake the paint path is closed (no `TftMapSource`,
