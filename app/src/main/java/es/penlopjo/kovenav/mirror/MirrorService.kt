@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -143,8 +144,6 @@ class MirrorService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
-                KoveState.serviceRunning.value = true
                 // The consent travels with the start: on API 34 the projection can only be built after
                 // the service is foreground with the mediaProjection type, and the dialog was answered
                 // in the activity, which is the only surface that can launch it.
@@ -156,6 +155,29 @@ class MirrorService : Service() {
                     projData = d
                     KoveLog.add("espejo", "la captura del móvil está aceptada: encendido, la TFT espeja la pantalla")
                 }
+                // **El tipo del primer plano es el consentimiento, no la lista del manifest.** Con
+                // `connectedDevice|location|mediaProjection` escrito en el servicio, `startForeground` sin
+                // extras (el auto-mirroring del hotspot, la app con el bolsillo del rider) pide un
+                // foreground de mediaProjection, y Android 14 contesta `SecurityException: Starting FGS
+                // with type mediaProjection`: el crash de la calle. mediaProjection solo es legal cuando el
+                // rider contestó la ventana de captura, así que el tipo sale de los extras:
+                // connectedDevice + location son la vía pintada, la del bolsillo, y no necesitan proyección.
+                val type = fgsType(projData != null)
+                val started = runCatching { startForeground(NOTIFICATION_ID, buildNotification(), type) }
+                if (started.isFailure) {
+                    val e = started.exceptionOrNull()
+                    KoveLog.add(
+                        "svc",
+                        "el servicio no pudo entrar en primer plano con tipo ${fgsTypeName(type)}: " +
+                            "${e?.javaClass?.simpleName} · ${e?.message} · la TFT necesita que el rider pulse " +
+                            "Iniciar mirroring con la pantalla del móvil encendida",
+                    )
+                    KoveState.serviceRunning.value = false
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                KoveState.serviceRunning.value = true
+                KoveLog.add("svc", "servicio en primer plano con tipo ${fgsTypeName(type)}")
                 startMirror(
                     intent?.getStringExtra(EXTRA_BLE_MAC).orEmpty(),
                     intent?.getStringExtra(EXTRA_SSID).orEmpty(),
@@ -163,6 +185,25 @@ class MirrorService : Service() {
                 return START_STICKY
             }
         }
+    }
+
+    /** The FGS types the service asks the system for: **the paint path is connectedDevice + location**
+     *  (the pocket path, no projection), and `mediaProjection` enters only with the rider's capture
+     *  consent. The manifest keeps the three types declared; the runtime type is the subset the start
+     *  really has, so a start without consent never asks for a projection it cannot back. */
+    private fun fgsType(withConsent: Boolean): Int {
+        var t = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        if (withConsent) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        return t
+    }
+
+    private fun fgsTypeName(type: Int): String {
+        val names = mutableListOf<String>()
+        if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0) names += "connectedDevice"
+        if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0) names += "location"
+        if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION != 0) names += "mediaProjection"
+        return if (names.isEmpty()) "none" else names.joinToString("+")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

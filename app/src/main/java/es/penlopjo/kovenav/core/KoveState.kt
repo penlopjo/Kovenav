@@ -582,19 +582,33 @@ object KoveRuntime {
         projCode: Int = 0,
         projData: Intent? = null,
     ) {
-        context.startForegroundService(
-            Intent(context, MirrorService::class.java).apply {
-                action = MirrorService.ACTION_START
-                putExtra(MirrorService.EXTRA_BLE_MAC, bleMac)
-                putExtra(MirrorService.EXTRA_SSID, ssid)
-                // The accepted capture travels to the service: Android 14 only lets the projection be
-                // built by a service that is already foreground with the `mediaProjection` type.
-                if (projData != null) {
-                    putExtra(MirrorService.EXTRA_PROJECTION_CODE, projCode)
-                    putExtra(MirrorService.EXTRA_PROJECTION_DATA, projData)
-                }
-            },
-        )
+        // Android 14 no deja arrancar un servicio en primer plano **desde atrás**: con la app en el bolsillo
+        // (el auto-mirroring del hotspot, el broadcast de banco) `startForegroundService` contesta
+        // `ForegroundServiceStartNotAllowedException`, y sin la guardia el receiver de banco crashes la
+        // app (el field log: `Unable to start receiver TftDebugReceiver: ... mAllowStartForeground false`).
+        // La puerta lo dice en las palabras del rider: el espejo se pide con el dedo en la pantalla.
+        runCatching {
+            context.startForegroundService(
+                Intent(context, MirrorService::class.java).apply {
+                    action = MirrorService.ACTION_START
+                    putExtra(MirrorService.EXTRA_BLE_MAC, bleMac)
+                    putExtra(MirrorService.EXTRA_SSID, ssid)
+                    // The accepted capture travels to the service: Android 14 only lets the projection be
+                    // built by a service that is already foreground with the `mediaProjection` type.
+                    if (projData != null) {
+                        putExtra(MirrorService.EXTRA_PROJECTION_CODE, projCode)
+                        putExtra(MirrorService.EXTRA_PROJECTION_DATA, projData)
+                    }
+                },
+            )
+        }.onFailure { e ->
+            KoveLog.add(
+                "svc",
+                "el servicio de la TFT no pudo arrancar desde atrás: ${e.javaClass.simpleName} · la vía " +
+                    "pintada necesita que la app esté en primer plano (Iniciar mirroring con la pantalla " +
+                    "del móvil encendida)",
+            )
+        }
     }
 
     fun stopMirror(context: Context) {

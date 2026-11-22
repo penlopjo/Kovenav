@@ -480,6 +480,21 @@ Package: `es.penlopjo.kovenav`
   tiles + ring compose the frame. The measured reason is fixed: `screencap` of the virtual display is 100 %
   black pixels from the moment the phone screen goes off, and `lockCanvas` on the encoder input surface
   answers `null`, so painting cannot survive the sleep.
+- **The FGS type is the consent, not the manifest list.** `startForeground` with the manifest's
+  `connectedDevice|location|mediaProjection` **crashed the app on the street** (17:48, the bike hotspot
+  `el mirroring arranca solo`): Android 14+ answers
+  `SecurityException: Starting FGS with type mediaProjection … requires permissions` when the service goes
+  foreground **without the capture consent**, which is exactly the pocket path, the hotspot auto-start and the
+  debug bench. `MirrorService.fgsType(withConsent)` asks `connectedDevice + location` (the paint path, the
+  pocket path, measured `types=0x00000018` in `dumpsys activity services`) and adds `mediaProjection`
+  **only when the extras of the accepted dialog travel with the start**; `runCatching` around
+  `startForeground` logs `el servicio no pudo entrar en primer plano con tipo N: …` and `stopSelf()` instead
+  of killing the process, and the phone log prints `servicio en primer plano con tipo connectedDevice+location`.
+  `KoveState.startMirror` blinds `startForegroundService` too: starting an FGS **from behind** answers
+  `ForegroundServiceStartNotAllowedException` (it crashed the bench receiver: `Unable to start receiver
+  TftDebugReceiver`), and the guard writes the door in the rider's words. **Physical test required**: the
+  hotspot auto-start on the bike must paint, not crash, and `Iniciar mirroring` with the phone awake must
+  show `types` with `mediaProjection` and the `modo espejo` line.
 - **The switch is live, not a restart**: the service registers `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`
   (`registerScreenReceiver`, `RECEIVER_NOT_EXPORTED` on API 33+ — the phone in the pocket has no alive
   activity to hear it). `startEspejo` closes the paint path (paint loop, GPS feed, tile workers, panel);

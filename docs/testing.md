@@ -50,6 +50,15 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
 
+**El teléfono de mesa duerme detrás de `Dibujar patrón`**: `input keyevent 224` lo despierta y
+`input swipe` abre el lock, pero el patrón es del rider, así que **los taps de UI no se pueden
+scriptar en la mesa** (el dump tras el swipe solo muestra `Dibujar patrón`). La puerta de mesa es
+`am start -n es.penlopjo.kovenav/.MainActivity` + el log: `dumpsys activity services` contesta el
+estado del servicio en primer plano (`isForeground=true foregroundId=1001 types=0x00000018`),
+`logcat -b crash` las muertes y el log de la app las líneas del servicio. Una puerta que necesita
+dedo (la ventana de capturar pantalla, `Iniciar mirroring`, el anillo de la Kove) se prueba **en la
+moto**, no en la mesa.
+
 ## El teléfono (medido con el Xiaomi conectado)
 
 `local.properties` da el SDK con el escape de Java properties (`sdk.dir=C\:\\Users\...`), así que
