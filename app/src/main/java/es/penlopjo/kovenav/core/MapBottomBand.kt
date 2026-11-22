@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.StateFlow
  * room the padding has to pay from the bottom edge is `screen height - card top`, and the padding
  * is the max of that room and the footer.
  *
+ * The **SDK time/arrival card** (`nav_sheet_content`, the bottom bar with `33 min · 36 km · 16:34`)
+ * is the other slot: its measured top is the wall the route line stops at, so the rail does not run
+ * behind the SDK's ETA/arrival panel. The card closes at arrival (`■` stops guidance), so the slot is
+ * cleared and the room comes back.
+ *
  * **The top edge, not the bottom edge**: the card hangs at the bottom, so the bottom edge of the
  * card measures the gap under it (the 16 dp of padding), which is not the room the card takes. The
  * room the route has to clear is from the card's **top** down to the bottom of the screen, and the
@@ -39,6 +44,8 @@ import kotlinx.coroutines.flow.StateFlow
 object MapBottomBand {
 
     const val SLOT_ROUTE_CARD = "route-card"
+    /** la carta de tiempo / llegada del SDK: su borde de arriba medido, en px de la raíz. */
+    const val SLOT_SDK = "sdk"
 
     private val slots: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
     private val _topPx = MutableStateFlow(-1)
@@ -48,6 +55,9 @@ object MapBottomBand {
 
     /** The room a slot takes from the bottom edge of a screen of `screenPx`. 0 when no band. */
     fun roomPx(topPx: Int, screenPx: Int): Int = if (topPx < 0) 0 else screenPx - topPx
+
+    /** La medida de un slot (`route-card`, `sdk`), `-1` cuando no está pintado. */
+    fun slotPx(slot: String): Int = slots.value[slot] ?: -1
 
     fun setSlot(slot: String, px: Int) {
         val next = slots.value + (slot to px.coerceAtLeast(0))

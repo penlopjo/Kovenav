@@ -563,15 +563,24 @@ fun PhoneMapScreen(
         // Diagnosis of the paint door, once per change: the rider cannot tell "no line" from "no room",
         // and the log is what says it. The two walls, the room, the rail the line takes and the marks it
         // has are the four numbers the door reads.
+        //
+        // el `LaunchedEffect` va **sin条件**, con la guardia del sig dentro del cuerpo: el `if (lineSig !=
+        // lineLog)` alrededor del efecto escribía estado en composición, y la recomposición siguiente veía
+        // el `if` falso y **quitaba** el nodo del efecto, así que el cuerpo nunca corría — el raíl se
+        // colgaba de la banda del SDK medida (el dump lo muestra) y el log no decía la medida. La puerta
+        // sin log es la puerta que no se puede comprobar en el campo.
         var lineLog by remember { mutableStateOf("") }
         val lineSig = "${lineMarks.size}:${topBandPx}:${bottomTopPx}:${railHdp.value.toInt()}"
-        if (lineSig != lineLog) {
-            lineLog = lineSig
-            LaunchedEffect(lineSig) {
-                KoveLog.add("map", "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
-                    "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
-                    "raíl ${railHdp.value.toInt()}dp -> " +
-                    if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada")
+        LaunchedEffect(lineSig) {
+            if (lineSig != lineLog) {
+                lineLog = lineSig
+                KoveLog.add(
+                    "map",
+                    "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
+                        "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
+                        "raíl ${railHdp.value.toInt()}dp -> " +
+                        if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada",
+                )
             }
         }
         if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) {

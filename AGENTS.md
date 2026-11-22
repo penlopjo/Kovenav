@@ -23,7 +23,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root). Use `gradlew.bat` on cmd/PowerShell.
-- Full check: `.\gradlew.bat test` (39 classes, 280 tests). The report lands in
+- Full check: `.\gradlew.bat test` (37 classes, 281 tests). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes; the
   script `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -426,11 +426,24 @@ Package: `es.penlopjo.kovenav`
   (the same pair as the card caption, not two rules): the SDK TBT (`totalMeters` / `remainingMeters`) wins
   when the guide runs. The pair is the TBT road the SDK knows, and the strip/line must not recompute it
   from the stop polyline, which has no intermediate roads and lands the rider at the destination on the
-  first beat. `MapPreviewCamera` measures the SDK guidance card
-  (`step_cue_header_primary_card`, `MapTopBand.SLOT_SDK`); the app card and the bar start **below** it.
-- 36 JVM tests: `RouteLineTest` (20, +4 SDK road, +1 stale TBT, +1 one-stop corridor, +1 road of the
-  SDK, +1 radar 50 m), `MapTopBandTest` (5, +1 the SDK card slot), `MapLeftBandTest` (6, whole-room rail),
-  `LinePoiAjustesTest` (5), `RouteRecalcUiTest` (5); the full suite is **280 tests, 39 classes** green; the rules are
+  first beat. **The two SDK cards are measured walls**: `MapPreviewCamera.wireSdkBandWatcher()` puts a
+  `ViewTreeObserver.OnGlobalLayoutListener` on the `NavigationView` and measures `trip_pager_container`
+  (the turn card **plus** the next maneuver, `MapTopBand.SLOT_SDK`) and `nav_sheet_content` / the
+  accessibility label `min` (the time-arrival card, `MapBottomBand.SLOT_SDK`) on every layout pass while
+  guiding; `unwireSdkBandWatcher()` runs in `onDestroy`. The SDK inflates its cards inside its own layout
+  (`trip_pager_container` starts `h=0 vis=8`, `nav_sheet_content` is not in the tree, the ETA view has no
+  id), so the app measures in the SDK's layout pass and logs the probe once per guidance:
+  `sonda del panel SDK: panel <class> h=N vis=N · eta <class> h=N vis=N`. Measured on the phone
+  (1080x2400, guiding): SDK panel fills down to **515 px**, the ETA card starts at **2064 px**, the rail
+  between the walls is **535 dp**, and the app card, the radar card and the line paint **between** them.
+- **The line log door was inside its own guard**: `if (lineSig != lineLog)` wrapping `LaunchedEffect`
+  made the recomposition (which writes `lineLog`) **remove** the effect node, so the body never ran and
+  the field log never printed the line measurement. The `LaunchedEffect` is unconditional, the guard is
+  inside the body — a door without a log line cannot be checked in the field.
+- 49 JVM tests: `RouteLineTest` (20, +4 SDK road, +1 stale TBT, +1 one-stop corridor, +1 road of the
+  SDK, +1 radar 50 m), `MapTopBandTest` (5, +1 the SDK card slot), `MapBottomBandTest` (8, +1 the SDK ETA card
+  wall), `MapLeftBandTest` (6, whole-room rail), `LinePoiAjustesTest` (5), `RouteRecalcUiTest` (5),
+  `RouteFrameTest` (5); the full suite is **281 tests, 37 classes** green; the rules are
   `docs/route-line.md`. `tools/ring-keys.ps1` (the line produces no key, so the parity is untouched),
   `tools/token-sweep.py` and `tools/tft-token-sweep.py` (no literal enters the card) are green.
 - **Internal recalculation field check**: guide, leave the route, the SDK reroutes without a rider press;

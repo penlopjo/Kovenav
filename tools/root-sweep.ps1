@@ -22,7 +22,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $known = @('.gitignore', 'AGENTS.md', 'TODO-mando-ui.md', 'build.gradle.kts', 'settings.gradle.kts',
           'gradle.properties', 'gradlew', 'gradlew.bat', 'local.properties', 'local.defaults.properties',
           'secrets.properties', '.git-commit-msg.txt')
-$dirs = @('.git', '.idea', '.gradle', '.kotlin', '.venv-scan', 'app', 'build', 'gradle', 'tools', 'tmp', 'docs')
+# `.pi/` esta en la lista: es el dir del asistente (settings.json del repo), no un artefacto de sesion, y
+# esta en `.gitignore` para que tampoco se commita
+$dirs = @('.git', '.idea', '.gradle', '.kotlin', '.venv-scan', 'app', 'build', 'gradle', 'tools', 'tmp', 'docs', '.pi')
 
 foreach ($d in (Get-ChildItem -LiteralPath $root -Directory)) {
     if ($dirs -notcontains $d.Name) { "fuera del mapa: la carpeta $($d.Name)/ no esta en la lista" }

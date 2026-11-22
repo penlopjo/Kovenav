@@ -652,6 +652,9 @@ class MapPreviewActivity : ComponentActivity() {
         runCatching {
             KoveRuntime.nav?.roadSnapped?.removeLocationListener(snappedListener)
         }
+        // el vigilante del layout del SDK muere con la ventana: un listener sobre un `NavigationView`
+        // destruido mediría cartas que ya no están en pantalla
+        unwireSdkBandWatcher()
         navView = null
         mapRef = null
         overlay = null

@@ -145,6 +145,30 @@ class MapBottomBandTest {
         MapBottomBand.reset()
     }
 
+    /**
+     * la carta de tiempo/llegada del SDK es la pared de abajo cuando la app no tiene carta de ruta:
+     * su top se mide en px de la raíz, la línea para antes de ella, y la cámara deja el hueco del
+     * panel. La carta del SDK es más corta que la base del footer, así que la cámara paga el footer
+     * (nav bar incluido), y la línea deja un gap sobre la carta.
+     */
+    @Test
+    fun `the_sdk_eta_card_is_the_bottom_wall_the_line_stops_at`() {
+        MapBottomBand.reset()
+        MapBottomBand.setSlot(MapBottomBand.SLOT_SDK, 2064)
+        assertEquals(2064, MapBottomBand.topPx.value)
+        assertEquals(2064, MapBottomBand.slotPx(MapBottomBand.SLOT_SDK))
+        val topBand = 515
+        val rail = MapCentre.railHeightPx(topBand, MapBottomBand.topPx.value, gap, h)
+        // top band + gap + rail = SDK card top - gap: 515 + 24 + 1501 = 2040, 24 px antes de 2064.
+        assertEquals(1501, rail)
+        assertEquals(2040, topBand + gap + rail)
+        val pad = MapCentre.bottomPaddingPx(MapBottomBand.topPx.value, h, base, sysBottom, gap)
+        assertEquals(564, pad)
+        MapBottomBand.clearSlot(MapBottomBand.SLOT_SDK)
+        assertEquals(-1, MapBottomBand.topPx.value)
+        MapBottomBand.reset()
+    }
+
     /** No card on screen: the band is not a band, and the SDK footer stays the bottom padding. */
     @Test
     fun `with_no_card_the_footer_is_the_padding`() {

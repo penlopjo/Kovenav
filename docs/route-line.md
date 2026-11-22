@@ -163,14 +163,41 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   cámara de seguimiento manda el encuadre, como con la banda de arriba y la de abajo.
 - La banda se borra con `DisposableEffect` al salir la carta de la composición, y el log escribe
   `la línea de ruta ocupa Npx de la izquierda: la ruta se encuadra a su derecha`.
-- **La carta de giros del SDK es una ranura de la banda de arriba** (`MapTopBand.SLOT_SDK`). La
-  carta la repinta el SDK en su layout, y la app no la dibuja ni la puede mover (`StylingOptions` no
-  tiene campo para la carta). La app mide su borde inferior con la vista del SDK
-  (`NavR.id.step_cue_header_primary_card`), lo mete en la banda, y la carta de giros de la app, la
-  carta de radar y la línea de la izquierda se pintan **debajo**. Guiando, `applyMapPadding` vuelve a
-  medir tras el padding (la carta cambia de altura con la maniobra), y con la guía parada la ranura se
-  vacía: la banda vuelve a ser la app sola. El log escribe
-  `la carta de giros del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan debajo`.
+- **Las dos cartas del SDK son paredes medidas, no presupuestos** (`MapTopBand.SLOT_SDK` arriba,
+  `MapBottomBand.SLOT_SDK` abajo). La app no las dibuja ni puede moverlas (`StylingOptions` no tiene
+  campo para la carta, el footer ni la carta de ETA), así que la única puerta es **medirlas**:
+  - la pared de arriba es `NavR.id.trip_pager_container` (el contenedor de la carta de giro **y** la
+    siguiente maniobra); el `step_cue_header_primary_card` es sólo la carta de giro, y su altura cambia
+    con la maniobra, así que la pared es el contenedor, no la carta;
+  - la pared de abajo es `NavR.id.nav_sheet_content` (la carta de tiempo/llegada), y **el SDK no le
+    pone id a la vista en el árbol** (el dump de uiautomator la da con `resource-id` vacío), así que la
+    app la busca también por la etiqueta de accesibilidad (`findViewByContent` con la palabra `min` de
+    `41 min`). El `nav_sheet_content` del AAR **no está en el árbol** al arrancar la guía, y el
+    `trip_pager_container` está inflado con `h=0` y `vis=8` (GONE): la primera sonda no mide nada.
+- **La puerta de la medida es el layout, no un timer**: `wireSdkBandWatcher()` pone un
+  `ViewTreeObserver.OnGlobalLayoutListener` en el `NavigationView` y mide las dos vistas en cada pase
+  de layout con la guía en marcha (el SDK infla y repinta sus cartas dentro de su propio layout, y el
+  `onGloballyPositioned` de la app no ve vistas que la app no dibuja). El listener se quita en
+  `onDestroy` (`unwireSdkBandWatcher`), y el slot se vacía al parar la guía. El `setSlot` sólo escribe
+  cuando la medida cambia, así que el padding del mapa no se re-pide en cada pase.
+- **La sonda una sola vez por guía**: la primera medida escribe
+  `sonda del panel SDK: panel <clase> h=N vis=N · eta <clase> h=N vis=N`, y es la línea que dice si el
+  SDK da sus ids o si la app tiene que leer la etiqueta de accesibilidad. Sin esa línea, el campo no
+  puede decir por qué la pared no entra en la banda.
+- **Lo que midió el teléfono (1080x2400, densidad 2,8125, guiando, sesión
+  `tmp/field/2026-11-22-sdk-bands-8`)**: el panel de indicaciones llena de 132 px a **515 px** de arriba,
+  la carta de tiempo/llegada empieza en **2064 px**, y el raíl que queda entre las dos paredes es de
+  **535 dp** (1501 px), colgado en 515 + hueco. El log lo escribe:
+  `el panel de indicaciones del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan
+  debajo`, `la carta de tiempo/llegada del SDK empieza en Npx: la línea y el encuadre se pintan por
+  encima`, y `línea de ruta: N marca(s), banda arriba 515px, carta arriba 2064px, sala 535dp, raíl
+  535dp -> pintada`. Con la guía parada, las dos ranuras se vacían: la banda vuelve a ser la app sola.
+- **La puerta del log de la línea estaba mal escrita**: el `if (lineSig != lineLog)` envolvía el
+  `LaunchedEffect`, y la escritura de `lineLog` en composición invalidaba el lambda; la recomposición
+  siguiente veía el `if` **falso** y **quitaba** el nodo del efecto, así que el cuerpo no corría nunca.
+  El raíl se colgaba de la pared del SDK (el dump lo mostraba) y el log no decía la medida: **una puerta
+  sin log es una puerta que no se puede comprobar en el campo**. El `LaunchedEffect` va ahora sin
+  condición, con la guardia del sig dentro del cuerpo.
 
 ## El pintado de la Kove (600x1024, 320 dpi)
 
@@ -189,8 +216,9 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 19: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
-  detrás no se pinta, el radar solo si mira, el tope del móvil, solapamiento y filas que caen, la
+- `RouteLineTest` — 20: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+  detrás no se pinta, el radar solo si mira, **el corte del radar a 50 m** (`the_radar_mark_is_cut_at_50m`:
+  un radar a 200 m no entra en el raíl, uno a 40 m sí), el tope del móvil, solapamiento y filas que caen, la
   cuenta del pie, los glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
   `progress` con guía es `totalMeters` / `remainingMeters`, planificación es la recta de paradas, la
   carta de una parada pinta la `🏁` al final del raíl, y las marcas caen en la fracción de la
@@ -201,6 +229,10 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 - `MapTopBandTest` — 5: la banda es la ranura más alta, cerrar una ranura devuelve la pantalla, y
   **la carta del SDK es una ranura** que la app pinta debajo: la banda es la más alta de las dos, no
   la suma, y retirar la carta del SDK deja la banda de la app.
+- `MapBottomBandTest` — 8: la banda es la ranura más alta, la sala es la carta (no el hueco de abajo),
+  la carta mueve el encuadre fuera de sí, una carta de más de media pantalla deja área visible, la ruta
+  entra entre el panel y la carta, **el bloque de rutas de `🛣` levanta la banda**, **la carta de
+  tiempo/llegada del SDK es la pared de abajo donde la línea para**, y sin carta el pie de 168 dp es el padding.
 - `MapLeftBandTest` — 6: el borde medido de la carta (104 dp + 12 dp de margen = **348 px**), el
   padding que la cámara paga (372 px), el centro que se mueve a la derecha (648 px de 1080), el raíl
   entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea, no el suelo de páginas,

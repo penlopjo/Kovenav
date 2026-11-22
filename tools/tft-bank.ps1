@@ -8,7 +8,9 @@ Banco de la TFT sin la moto: la latencia de las teselas y la puerta awake/apagad
 Que hace, en orden:
   1. wake de la pantalla y lectura de mWakefulness (el banco mide con la pantalla encendida, y con la
      puerta apagada cuando se le pide -Asleep)
-  2. `am broadcast` DEBUG_TFT: arranca MirrorService sin hotspot. Sin la aceptacion de capturar pantalla
+  2. `am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a ...DEBUG_TFT`: arranca MirrorService
+     sin hotspot (con `-n`: el receiver del manifest no recibe broadcasts implicitos con targetSdk 26+).
+     Sin la aceptacion de capturar pantalla
      el espejo se niega y el servicio entra en pintado, que es la via que el banco puede medir
   3. `am broadcast` DEBUG_TFT_PAINT / _HYBRID / _SATELLITE: el receiver compone el frame, calienta la
      pantalla de teselas y escribe `screena de teselas: N de M · calentado X ms`, que es la meta
@@ -82,10 +84,12 @@ function Png-Dims($path) {
 
 # la caja Android/data se lee con adb pull; run-as solo sirve si el build es debuggable
 function Pull-AppFile($adb, $devicePath, $out) {
-    cmd /c "$adb pull $devicePath `"$out`"" 2>&1 | Out-Null
+    # el `2>NUL` va dentro de cmd: adb escribe el progreso por stderr, y con `2>&1` en PowerShell eso es un
+    # error record; `ErrorActionPreference=Stop` mata el script y el bank se queda sin log ni PNG
+    cmd /c "$adb pull $devicePath `"$out`" 2>NUL" | Out-Null
     if ((Test-Path $out) -and (Get-Item $out).Length -eq 0) { Remove-Item $out -Force }
     if (-not (Test-Path $out)) {
-        cmd /c "$adb shell run-as $pkg cat $devicePath > `"$out`"" 2>&1 | Out-Null
+        cmd /c "$adb shell run-as $pkg cat $devicePath > `"$out`" 2>NUL" | Out-Null
         if (Test-Path $out) {
             $first = Get-Content $out -TotalCount 1
             if ($first -match 'run-as|Permission denied|No such file') { Remove-Item $out -Force }
@@ -155,15 +159,18 @@ $wake1 = Wakefulness $adb
 
 "banco: arranco con $wake1 · capa $Layer · pans $Pans · ventana $Seconds s · asleep: $Asleep"
 
-# 2. el servicio: sin aceptacion de captura el espejo se niega y entra el pintado (la via del banco)
-& cmd /c "$target shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT > NUL" | Out-Null
+# 2. el servicio: sin aceptacion de captura el espejo se niega y entra el pintado (la via del banco).
+# El broadcast va con `-n` (componente explicito): con `targetSdk` 26+ un receiver del manifest NO recibe
+# broadcasts implicitos, asi que `am broadcast -a ACTION` llegaba con result=0 y el receiver no corria
+# (el bank no calentaba pantalla ni escribia una linea de log)
+& cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT > NUL" | Out-Null
 Start-Sleep -Seconds 4
 
 # 3. el receiver compone y calienta la pantalla: el broadcast bloquea hasta que el thread del banco acaba
 $action = 'DEBUG_TFT_PAINT'
 if ($Layer -eq 'y') { $action = 'DEBUG_TFT_HYBRID' }
 if ($Layer -eq 's') { $action = 'DEBUG_TFT_SATELLITE' }
-& cmd /c "$target shell am broadcast -a es.penlopjo.kovenav.$action > NUL" | Out-Null
+& cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.$action > NUL" | Out-Null
 
 # 4. la puerta: los workers y la cola solo existen con la pantalla apagada
 $wake2 = $wake1
@@ -177,7 +184,7 @@ if ($Asleep) {
 
 # 5. los pans: cada uno pide las teselas que entran en pantalla
 for ($i = 1; $i -le $Pans; $i++) {
-    & cmd /c "$target shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT_PAN > NUL" | Out-Null
+    & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_PAN > NUL" | Out-Null
     Start-Sleep -Seconds 1
 }
 Start-Sleep -Seconds $Seconds

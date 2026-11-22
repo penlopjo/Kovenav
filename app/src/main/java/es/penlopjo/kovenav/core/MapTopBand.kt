@@ -35,10 +35,11 @@ object MapTopBand {
     const val SLOT_RADAR = "radar"
 
     /**
-     * la carta de giros del **SDK**: la app pinta su propia carta de giros y la línea de progreso, y
-     * ninguna de las dos puede tocar la del SDK. La altura la da el SDK (`navigation_guidance_card`),
-     * el `setPadding` de `applyMapPadding` no la toca, así que el margen de la app sí la respeta, y la
-     * banda la mide la app en px, en la misma unidad de `MapCentre.topPaddingPx`.
+     * el panel de giros del **SDK**: la app pinta su propia carta de giros y la línea de progreso, y
+     * ninguna de las dos puede tocar el panel del SDK, que repinta él. La altura la da `trip_pager_container`
+     * (carta de giro + siguiente maniobra), el `setPadding` de `applyMapPadding` no la toca, así que el
+     * margen de la app sí la respeta, y la banda la mide la app en px de la raíz, en la misma unidad
+     * de `MapCentre.topPaddingPx`.
      */
     const val SLOT_SDK = "sdk"
     /** The top-left guidance stack: turn card, radar card. One column, one slot. */

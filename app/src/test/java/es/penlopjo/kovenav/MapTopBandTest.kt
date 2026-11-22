@@ -92,10 +92,10 @@ class MapTopBandTest {
     }
 
     /**
-     * la carta de giros del **SDK** es un slot de la banda: la app pinta su carta de giros y la línea
-     * de progreso, y ninguna de las dos puede tocar la del SDK, que es del SDK y repinta él. La medida
-     * la da la vista del SDK (`step_cue_header_primary_card`), y la app deja de pintar su carta y su
-     * línea cuando la medida entra en la banda.
+     * el panel de giros del **SDK** es un slot de la banda: la app pinta su carta de giros y la línea
+     * de progreso, y ninguna de las dos puede tocar el panel del SDK, que es del SDK y repinta él. La
+     * medida la da la vista del SDK (`trip_pager_container`, carta de giro + siguiente maniobra), y la
+     * app deja de pintar su carta y su línea cuando la medida entra en la banda.
      */
     @Test
     fun `the_sdk_card_is_a_slot_the_app_paints_below`() {

@@ -13,7 +13,10 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 
 1. **La raíz no guarda artefactos.** Un `.log`, `.txt`, `.png`, `.xml` o `.json` en la raíz es
    una fuga. `tools/root-sweep.ps1` lo comprueba: sale 1 si encuentra fugas y las mueve a
-   `tmp/device/` (la bandeja de entrada). Es el último paso de una cadena de cierre.
+   `tmp/device/` (la bandeja de entrada). Es el último paso de una cadena de cierre. La lista de
+   permitidos es la del repo de verdad (`.git`, `.gradle`, `build`, `.idea`, `app`, `tools`, `docs`,
+   `gradle`, `.tmp` y **`.pi`**, la carpeta del agente, que está en `.gitignore`): un directorio nuevo
+   en la raíz **es** una fuga hasta que la lista lo nombre.
 2. **Una sesión = una carpeta** `tmp/<área>/AAAA-MM-DD-slug/` (slug en minúsculas, sin
    acentos, 15-30 letras). La carpeta lleva `notes.txt`: qué se midió, con qué build, en qué
    hardware, el orden de la prueba y el resultado.
@@ -42,7 +45,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
-| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` (sin hotspot, así que el espejo se niega y entra el pintado), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame` | `tmp/bench/<fecha>-<slug>/` |
+| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame` | `tmp/bench/<fecha>-<slug>/` |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
 sistema, así que los acentos del código llegan como mojibake. Los acentos viven en los docs.
@@ -83,7 +86,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 39 clases y 280 tests (2026-11-22, todos verdes). El informe vive en
+`.\gradlew.bat test` son 37 clases y 281 tests (2026-11-22, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -130,8 +133,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   disappears, the line stays and moves on the new road.
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding, incluida la columna de guiado (`SLOT_GUIDANCE`) con la
-  carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta, medida en
-  la vista `step_cue_header_primary_card` del SDK); retirar la carta del SDK (guía parada) devuelve la banda a la app.
+  carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta,
+  medida en la vista `trip_pager_container` del SDK, el contenedor de la carta de giro **y** la
+  siguiente maniobra, no la carta suelta); retirar la carta del SDK (guía parada) devuelve la banda a la app.
 - `GuidanceCardTest` — la puerta de la carta de guiado en el teléfono: `navRunning` + instrucción del
   router abre la carta, el `maneuver` del SDK abre la carta sin texto, un payload vacío no pinta carta,
   y `GuidanceArrow` lee el glifo de la instrucción OSRM (izquierda, derecha, rotonda, cambio de sentido,
@@ -477,10 +481,17 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   KoveState.routeEnvelope)`): el corredor de `RoadPois`, el censo de `RadarStore` y las marcas se proyectan sobre la
   poligonal de las sondas de `Calcular` y de la ruta guiada; `MapPreviewActivity` escucha la Flow y escribe
   `carretera del SDK: N punto(s): el corredor se paga sobre ella`; con **una sola parada** la recta de paradas es un
-  punto (antes `0 marca(s)`, y ninguna gasolinera ni radar en la ruta a Traspinedo). La **carta de giros del SDK** es
-  una ranura de la banda de arriba (`MapTopBand.SLOT_SDK`): la app mide el borde inferior de la carta del SDK y
-  pinta la suya, la de radar y la línea **debajo**; el log escribe `la carta de giros del SDK ocupa Npx de arriba`.
-  El diagnóstico de la puerta es una línea por cambio de estado: las marcas, las paredes, la sala y el raíl.
+  punto (antes `0 marca(s)`, y ninguna gasolinera ni radar en la ruta a Traspinedo). Las **dos cartas del SDK son
+  paredes**: la de indicaciones llena arriba hasta `MapTopBand.SLOT_SDK` (la vista `trip_pager_container`), y la de
+  tiempo/llegada empieza en `MapBottomBand.SLOT_SDK` (`nav_sheet_content`, y con la vista sin id del árbol, la
+  etiqueta de accesibilidad `min`). La app **mide** las dos en cada pase de layout del `NavigationView`
+  (`wireSdkBandWatcher`); la sonda una sola vez por guía escribe `sonda del panel SDK: panel <clase> h=N vis=N ·
+  eta <clase> h=N vis=N`. La app pinta su carta, la de radar y la línea **entre** las dos paredes; el log escribe
+  `el panel de indicaciones del SDK ocupa Npx de arriba`, `la carta de tiempo/llegada del SDK empieza en Npx`, y
+  `línea de ruta: N marca(s), banda arriba Npx, carta arriba Npx, sala Ndp, raíl Ndp -> pintada`. El diagnóstico de la
+  puerta es una línea por cambio de estado: las marcas, las paredes, la sala y el raíl, y el `LaunchedEffect` que lo
+  escribe **no va dentro del `if` del sig** (el `if` quitaba el nodo de la recomposición y el log no corría: la
+  puerta se medía en el dump y no en el log).
 - **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
   `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar, con `weight = 1f`, y el raíl
   en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el

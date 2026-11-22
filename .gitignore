@@ -27,3 +27,6 @@ local.properties
 # Tooling caches
 tools/preview/node_modules/
 tools/__pycache__/
+
+# el dir del asistente (settings.json del repo): local, nunca se commita
+.pi/

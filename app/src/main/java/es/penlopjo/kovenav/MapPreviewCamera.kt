@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +64,26 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import java.util.Locale
 import kotlinx.coroutines.launch
+
+/**
+ * Una sonda de la medida del panel del SDK: la primera vez que la app busca las dos vistas del SDK
+ * (el panel de indicaciones y la carta de tiempo/llegada) escribe lo que ha encontrado, así que el
+ * log del campo dice si el SDK da sus ids (`trip_pager_container`, `nav_sheet_content`) o si la app
+ * tiene que buscar por la etiqueta de accesibilidad. Se escribe una sola vez por guía para no llenar
+ * el log con la misma línea a 1 Hz.
+ */
+private var sdkProbeLogged = false
+
+/**
+ * la puerta de la medida del panel del SDK: el SDK infla su panel de indicaciones y su carta de
+ * tiempo/llegada **después** de que la app ponga el padding, y los repinta con cada maniobra (una
+ * vuelta en U ocupa dos filas, la carta de ETA crece y se encoge). La app no dibuja esas dos vistas,
+ * así que ningún `onGloballyPositioned` de la app las ve: el `OnGlobalLayoutListener` del
+ * `NavigationView` es la única puerta que ve su layout, y por eso la medida se repite en cada pase de
+ * layout con la guía en marcha. Un `findViewById` + `getLocationInWindow` por pase es la vista ya
+ * layoutada, y el slot solo escribe cuando la medida cambia, así que el padding converge.
+ */
+private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     /**
      * The camera of the router guide (P6): **heading-up** with the bearing of the road the rider
      * is on (`OsmGuide.bearing` is the projected segment, not the phone), keeping the zoom the
@@ -219,16 +240,27 @@ import kotlinx.coroutines.launch
         drawRoute()
         wireCameraMirror(map)
 
-        // la carta de giros del SDK entra en la banda de arriba: la línea de progreso de la izquierda y
-        // la carta de giros de la app se pintan debajo de su borde medido, y con la guía parada el slot
-        // se vacía (la banda vuelve a ser la app sola, y la línea sube a lo que la app deja libre)
+        // el **panel de indicaciones** del SDK entra en la banda de arriba y la **carta de tiempo/llegada**
+        // en la banda de abajo: la línea de progreso de la izquierda y la carta de giros de la app se
+        // pintan debajo / antes de sus bordes medidos, y con la guía parada los dos slots se vacían
+        // (la banda vuelve a ser la app sola, y la línea sube a lo que la app deja libre)
+        wireSdkBandWatcher()
         lifecycleScope.launch {
             KoveState.navRunning.collectLatest { running ->
                 if (running) navView?.post { measureSdkBand() }
-                else if (MapTopBand.slotPx(MapTopBand.SLOT_SDK) > 0) {
-                    MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+                else {
+                    sdkProbeLogged = false
+                    if (MapTopBand.slotPx(MapTopBand.SLOT_SDK) > 0) MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+                    if (MapBottomBand.slotPx(MapBottomBand.SLOT_SDK) >= 0) MapBottomBand.clearSlot(MapBottomBand.SLOT_SDK)
                 }
             }
+        }
+        // el SDK repinta su panel en cada maniobra (una vuelta en U ocupa dos filas, la carta de ETA
+        // crece y se encoge), así que la medida de las dos paredes se vuelve a tomar en cada latido de
+        // TBT: la línea y la carta de la app siguen el panel que el SDK está pintando, no el de la
+        // primera maniobra. Un `post` por latido es la vista ya layoutada, no una búsqueda.
+        lifecycleScope.launch {
+            KoveState.tbt.collect { if (KoveState.navRunning.value) navView?.post { measureSdkBand() } }
         }
 
         // Waypoints added/removed (phone panel or map taps) redraw the line, and the
@@ -387,31 +419,110 @@ import kotlinx.coroutines.launch
     }
 
     /**
-     * la carta de giros del SDK medida (px de arriba, sin la barra del sistema). La app no la dibuja:
-     * el SDK la pone en su propio layout, y la línea de progreso y la carta de giros de la app tienen
-     * que pintarse **debajo** de su borde inferior, no encima. La medida es la vista del SDK, no un
-     * presupuesto, y el slot se limpia cuando la carta desaparece (guía parada, `NavCamera`), para que
-     * la banda vuelva a ser la app sola.
+     * la medida de las dos paredes del SDK se toma en cada pase de layout del `NavigationView` (el SDK
+     * infla y repinta sus cartas dentro), y se quita con la ventana (`onDestroy`). Con la guía parada el
+     * listener no mide: la app pintada en planning no tiene panel de indicaciones que respetar.
+     */
+    internal fun MapPreviewActivity.wireSdkBandWatcher() {
+        val nv = navView ?: return
+        if (sdkLayoutListener != null) return
+        val l = ViewTreeObserver.OnGlobalLayoutListener {
+            if (KoveState.navRunning.value) measureSdkBand()
+        }
+        sdkLayoutListener = l
+        runCatching { nv.viewTreeObserver.addOnGlobalLayoutListener(l) }
+            .onFailure { e -> KoveLog.add("map", "el vigilante del panel SDK no entró: ${e.message}") }
+    }
+
+    internal fun MapPreviewActivity.unwireSdkBandWatcher() {
+        val nv = navView ?: return
+        val l = sdkLayoutListener ?: return
+        sdkLayoutListener = null
+        runCatching { nv.viewTreeObserver.removeOnGlobalLayoutListener(l) }
+    }
+
+    /**
+     * el panel de giros del SDK medido en px de la raíz. La app no lo dibuja: el SDK pone la carta de
+     * giro y la siguiente maniobra en su propio layout, y la línea de progreso y la carta de la app
+     * tienen que pintarse **debajo** del borde inferior del panel, no encima. La medida es la vista del
+     * SDK (`trip_pager_container`), no un presupuesto, y el slot se limpia cuando la carta desaparece
+     * (guía parada, `NavCamera`), para que la banda vuelva a ser la app sola.
+     *
+     * la carta de tiempo/llegada del SDK entra en la banda de abajo (`nav_sheet_content`): la línea
+     * para antes de su borde de arriba medido, y la cámara deja el hueco del panel de ETA/footer.
      */
     internal fun MapPreviewActivity.measureSdkBand() {
         val nv = navView ?: return
-        // el contenedor de la carta de giros que el SDK repinta en su layout es la *step cue
-        // header card* (el id del AAR, medido en la R del SDK con `javap`/R.txt)
-        val card = runCatching { nv.findViewById<View>(NavR.id.step_cue_header_primary_card) }.getOrNull()
-        val prev = MapTopBand.slotPx(MapTopBand.SLOT_SDK)
-        if (card == null || card.visibility != View.VISIBLE || card.height == 0) {
-            if (prev > 0) MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
-            return
+        // El panel de indicaciones que el SDK repinta es el `trip_pager_container`: la carta de giro y la
+        // siguiente maniobra viven dentro. La app no lo dibuja, así que la línea y la carta de la app
+        // tienen que colgar de su **borde de abajo** medido, no de la carta de giro sola.
+        val topPanel = runCatching { nv.findViewById<View>(NavR.id.trip_pager_container) }.getOrNull()
+        val prevTop = MapTopBand.slotPx(MapTopBand.SLOT_SDK)
+        val topBottom = topPanel?.let { card ->
+            if (card.visibility == View.VISIBLE && card.height > 0) {
+                val loc = IntArray(2)
+                card.getLocationInWindow(loc)
+                loc[1] + card.height
+            } else null
         }
-        val loc = IntArray(2)
-        card.getLocationInWindow(loc)
-        val bottom = loc[1] + card.height - sysBar.top
-        if (bottom == prev) return
-        MapTopBand.setSlot(MapTopBand.SLOT_SDK, bottom)
-        KoveLog.add(
-            "map",
-            "la carta de giros del SDK ocupa ${bottom}px de arriba: la línea y la carta de la app se pintan debajo",
-        )
+        if (topBottom == null) {
+            if (prevTop > 0) MapTopBand.clearSlot(MapTopBand.SLOT_SDK)
+        } else if (topBottom != prevTop) {
+            MapTopBand.setSlot(MapTopBand.SLOT_SDK, topBottom)
+            KoveLog.add(
+                "map",
+                "el panel de indicaciones del SDK ocupa ${topBottom}px de arriba: la línea y la carta de la app se pintan debajo",
+            )
+        }
+
+        // La carta de tiempo / llegada del SDK es la pared de abajo: su borde de arriba se mide en px
+        // de la raíz. La línea de la izquierda para antes de ella, y la cámara paga el hueco que deja.
+        val eta = runCatching { nv.findViewById<View>(NavR.id.nav_sheet_content) }.getOrNull()
+            ?: findViewByContent(nv, "min")
+        val prevBottom = MapBottomBand.slotPx(MapBottomBand.SLOT_SDK)
+        if (!sdkProbeLogged) {
+            sdkProbeLogged = true
+            KoveLog.add(
+                "map",
+                "sonda del panel SDK: panel ${topPanel?.javaClass?.simpleName} h=${topPanel?.height} " +
+                    "vis=${topPanel?.visibility} · eta ${eta?.javaClass?.simpleName} h=${eta?.height} vis=${eta?.visibility}",
+            )
+        }
+        val etaTop = eta?.let { card ->
+            if (card.visibility == View.VISIBLE && card.height > 0) {
+                val loc = IntArray(2)
+                card.getLocationInWindow(loc)
+                loc[1]
+            } else null
+        }
+        if (etaTop == null) {
+            if (prevBottom >= 0) MapBottomBand.clearSlot(MapBottomBand.SLOT_SDK)
+        } else if (etaTop != prevBottom) {
+            MapBottomBand.setSlot(MapBottomBand.SLOT_SDK, etaTop)
+            KoveLog.add(
+                "map",
+                "la carta de tiempo/llegada del SDK empieza en ${etaTop}px: la línea y el encuadre se pintan por encima",
+            )
+        }
+    }
+
+    /**
+     * The SDK's bottom ETA/arrival card has the id `nav_sheet_content`; the fallback is the content
+     * description the accessibility label carries (`33 min, ...`). The search is depth-first: a card with
+     * a zero height child is not on screen, so the parent that is laid out is the slot the app pays.
+     */
+    internal fun MapPreviewActivity.findViewByContent(v: View, needle: String): View? {
+        if (v.visibility == View.VISIBLE && v.height > 0) {
+            val d = v.contentDescription?.toString()?.lowercase()
+            if (d?.contains(needle) == true) return v
+        }
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) {
+                val hit = findViewByContent(v.getChildAt(i), needle)
+                if (hit != null) return hit
+            }
+        }
+        return null
     }
 
     /** Blue dot + the follow camera, both guarded (permission + navigator). */
