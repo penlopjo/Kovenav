@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 37 clases y 281 tests (2026-11-22, todos verdes). El informe vive en
+`.\gradlew.bat test` son 38 clases y 285 tests (2026-11-22, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -224,6 +224,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `TftBitFactorTest` — los bits/píxel del encoder según la capa: foto 3, carretera 2, la capa que paga lo
   mismo no reinicia, y el bitrate de la foto es 1,5× el de la carretera. La puerta del reinicio la lee el
   `paintLoop` en su propio hilo. 4 pruebas.
+- `KoveTcpPortsTest` — los puertos TFT (15456 vídeo, 17818 control, 15457 heartbeat) y el rebind que heló la
+  TFT el 2026-11-22: el primer servidor liga los 3 puertos y `listeningPorts()` responde 3; el segundo
+  servidor sobre los mismos puertos **no liga ninguno** (`openPorts()` = 0) y se queda con 0 listening —
+  nunca puede ser el sumidero del encoder; tras `stop()` de A, B liga los 3; y el servidor del pintado no
+  liga el puerto de vídeo. Sockets reales en loopback. 4 pruebas.
 - `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
   modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
   y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %

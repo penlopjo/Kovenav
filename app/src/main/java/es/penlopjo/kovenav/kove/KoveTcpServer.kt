@@ -62,14 +62,49 @@ class KoveTcpServer(
      */
     private val servers = mutableListOf<ServerSocket>()
 
-    fun start() {
-        if (running.getAndSet(true)) return
-        if (videoEnabled) {
-            spawn("kove-video-server") { runServer(KoveProtocol.PORT_VIDEO, ::acceptVideo) }
+    /**
+     * Binds the listening ports **synchronously** and answers how many of them ended
+     * up listening. The bind used to run inside each accept thread, so the caller
+     * (see `MirrorService.openServersNow`) could not know whether a server had opened
+     * any port. The field log of 2026-11-22 shows the two doors of the ports (the
+     * startup IP poll and the hotspot IP rebind) reaching `openServersNow` one second
+     * apart: the first server bound the three ports, the second failed `EADDRINUSE` ×3,
+     * `tcp` was assigned to that server **with no listeners**, the encoder sink wrote
+     * against it (`bytes=0KB` for 27 min, `900 frames descartados`), and the TFT kept
+     * the last frame it had. Binding here lets the caller refuse a server that did not
+     * open a single port.
+     */
+    fun openPorts(): Int {
+        if (running.get()) return 0
+        running.set(true)
+        val ports = if (videoEnabled)
+            intArrayOf(KoveProtocol.PORT_VIDEO, KoveProtocol.PORT_CONTROL, KoveProtocol.PORT_HEARTBEAT)
+        else
+            intArrayOf(KoveProtocol.PORT_CONTROL, KoveProtocol.PORT_HEARTBEAT)
+        var bound = 0
+        for (port in ports) {
+            val s = bindWithRetry(port) ?: continue
+            servers.add(s)
+            bound++
+            KoveLog.add("TCP: listening on $hostIp:$port")
         }
-        spawn("kove-control-server") { runServer(KoveProtocol.PORT_CONTROL, ::acceptControl) }
-        spawn("kove-heartbeat-server") { runServer(KoveProtocol.PORT_HEARTBEAT, ::acceptHeartbeat) }
+        return bound
     }
+
+    /** The accept loops, started only **after** `openPorts()` answered listening ports. */
+    fun startAccept() {
+        for (s in servers) {
+            val handler = when (s.localPort) {
+                KoveProtocol.PORT_VIDEO -> ::acceptVideo
+                KoveProtocol.PORT_HEARTBEAT -> ::acceptHeartbeat
+                else -> ::acceptControl
+            }
+            spawn("kove-server-${s.localPort}") { acceptLoop(s, handler) }
+        }
+    }
+
+    /** How many ports this server is listening on. 0 = the TFT has no port to dial. */
+    fun listeningPorts(): Int = servers.size
 
     fun stop() {
         running.set(false)
@@ -151,10 +186,7 @@ class KoveTcpServer(
         null
     }
 
-    private fun runServer(port: Int, handler: (Socket) -> Unit) {
-        val server = bindWithRetry(port) ?: return
-        servers.add(server)
-        KoveLog.add("TCP: listening on $hostIp:$port")
+    private fun acceptLoop(server: ServerSocket, handler: (Socket) -> Unit) {
         while (running.get()) {
             try {
                 val socket = acceptSocket(server)

@@ -664,6 +664,9 @@ class MirrorService : Service() {
     /** Logs the «the phone left the hotspot» line once, not every 5 s tick. */
     private var offHotspotLogged = false
 
+    /** The thread that binds the ports off the main thread (`openServerAsync`). */
+    private var openThread: Thread? = null
+
     private fun openServersWhenIp() {
         if (!KoveState.serviceRunning.value) return
         val network = NetworkBinding.findWifiNetwork(this) ?: return
@@ -685,19 +688,67 @@ class MirrorService : Service() {
         ipWaits = 0
         KoveState.wifiIp.value = ip
         KoveRuntime.wifiNetwork = network
+        // The other door (`ensureServers`) may have opened the ports on this IP already: opening
+        // them twice is the EADDRINUSE that left the sink on a server with no listeners.
+        if (tcpHost == ip && (tcp?.listeningPorts() ?: 0) > 0) return
         KoveLog.add("svc", "IP del hotspot: $ip, se abren los puertos")
         openServersNow(ip, network)
     }
 
     private fun openServersNow(hostIp: String, network: android.net.Network?) {
-        val server = openServers(hostIp, network)
+        // The two doors of the ports (the startup IP poll `openServersWhenIp` and the hotspot IP
+        // rebind in `ensureServers`) can arrive one second apart. The field log of 2026-11-22
+        // (19:42:56 → 19:43:08) shows exactly that: `la IP … cambió a 192.168.10.2: los puertos
+        // se reabren` posted the rebind 1,2 s after the startup poll, the poll opened the three
+        // ports, the rebind failed with `EADDRINUSE` ×3, and `tcp` was assigned to the server
+        // that bound nothing. Every encoder write went to that dead server (`sink` = `server()`),
+        // `bytes` stayed 0 KB for 27 min, and the TFT kept the frame it already had.
+        // So: stop whoever holds the ports **before** binding, bind synchronously off the main
+        // thread, and keep the new server only when it opened at least one port. A server with
+        // no listeners never becomes `tcp`.
+        tcp?.stop()
+        tcp = null
+        KoveRuntime.tcp = null
+        tcpHost = hostIp
+        openServerAsync(hostIp, network)
+    }
+
+    /** `bindWithRetry` sleeps 1,5 s per failed attempt (the field rebind burned 7), so the bind
+     *  runs off the main thread and the result lands back on the handler. */
+    private fun openServerAsync(hostIp: String, network: android.net.Network?) {
+        openThread?.interrupt()
+        openThread = Thread {
+            val server = openServers(hostIp, network)
+            val bound = runCatching { server.openPorts() }.getOrDefault(0)
+            handler.post { bindServerResult(hostIp, server, bound) }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun bindServerResult(hostIp: String, server: KoveTcpServer, bound: Int) {
+        if (!KoveState.serviceRunning.value) {
+            server.stop()
+            return
+        }
+        if (bound == 0) {
+            server.stop()
+            tcp = null
+            KoveRuntime.tcp = null
+            tcpHost = ""
+            KoveLog.add(
+                "svc",
+                "ningún puerto TFT escucha en $hostIp: la TFT no tiene a quién llamar, los puertos " +
+                    "se reabren en ${REBIND_DELAY_MS / 1000} s",
+            )
+            handler.postDelayed(::openServersWhenIp, REBIND_DELAY_MS)
+            return
+        }
         tcp = server
         KoveRuntime.tcp = server
-        server.start()
+        KoveLog.add("svc", "$bound puertos TFT listening en $hostIp")
+        server.startAccept()
     }
 
     private fun openServers(hostIp: String, network: android.net.Network?): KoveTcpServer {
-        tcpHost = hostIp
         return KoveTcpServer(
             hostIp = hostIp,
             wifiNetwork = network,
@@ -751,7 +802,21 @@ class MirrorService : Service() {
         if (ssid == hotspotSsid) offHotspotLogged = false
         val network = NetworkBinding.findWifiNetwork(this) ?: return
         val ip = NetworkBinding.wifiIpAddress(this, network)
-        if (ip.isEmpty() || ip == "0.0.0.0" || ip == tcpHost) return
+        if (ip.isEmpty() || ip == "0.0.0.0") return
+        // The safety net for the field case: a server with no listening ports cannot be the sink.
+        // `openServersNow` refuses one, so this should never run; if the OS steals the ports, the
+        // 5 s tick re-opens them on the hotspot interface.
+        if (tcp?.listeningPorts() == 0) {
+            KoveLog.add("svc", "el servidor TFT no tiene puertos listening: se reabren en $ip")
+            tcp?.stop()
+            tcp = null
+            KoveRuntime.tcp = null
+            tcpHost = ""
+            KoveRuntime.wifiNetwork = network
+            handler.postDelayed({ openServersNow(ip, network) }, REBIND_DELAY_MS)
+            return
+        }
+        if (ip == tcpHost) return
         KoveLog.add("svc", "la IP dentro del hotspot cambió a $ip: los puertos se reabren")
         // `stop()` closes the listening sockets now (it used to leave them for the accept
         // loop to notice, up to 5 s), and the re-bind waits a beat + retries, so
@@ -776,6 +841,9 @@ class MirrorService : Service() {
         ipWaits = 0
         hotspotSsid = ""
         offHotspotLogged = false
+        handler.removeCallbacks(::openServersWhenIp)
+        openThread?.interrupt()
+        openThread = null
         // The panel is closed here, the service that owns it. There is no shell
         // activity: the field log showed it as a blank page on the phone screen when
         // the phone joined the hotspot, and it took the TFT window down with it when

@@ -101,6 +101,35 @@ forma, la hoja del banco sin ruta y la regla del `adb pull` están en
   a 30 fps: si la caja cae fuera de la pantalla, la puerta es el transform de las teselas; si está
   dentro y no hay amarillo en el PNG, la puerta es el estilo del pintor.
 
+## Los puertos de la TFT: un servidor a la vez, y el sumidero sólo escribe en un servidor que escucha
+
+Los tres puertos (17818 control, 15456 vídeo, 15457 heartbeat) se ligan a la **IP del hotspot de la
+moto**, y `tcp` es **el servidor que la app usa para escribir**: el sumidero del encoder es
+`server()?.writeVideo(bytes) ?: false` (`MirrorService.kt`), así que si `tcp` señala un servidor que no
+ligó ningún puerto, el pump descarta fotogramas (`N frames descartados: la TFT no tiene abierto el
+puerto de vídeo`) y `bytes` no crece, con `vídeo=true` en el latido. El log de campo de 2026-11-22
+(19:42:56 → 19:43:08) midió la congelación exacta: el poll de arranque de IP y el rebind del cambio de
+IP llamaron a `openServersNow` con 1,2 s de diferencia, el primer servidor ligó los tres puertos, el
+segundo falló con `EADDRINUSE` ×3, `tcp` quedó en el segundo, y durante 27 minutos
+`bytes=0KB · frames=5980` con los sockets de la TFT aceptados por el primero.
+
+- `KoveTcpServer.openPorts()` liga los puertos **de forma sincrónica** y devuelve cuántos quedaron
+  listening; `startAccept()` arranca los bucles de accept **después**. `listeningPorts()` es el número.
+- `MirrorService.openServersNow` **para el servidor anterior antes de ligar**, y `bindServerResult`
+  **no** asigna `tcp` a un servidor con `bound == 0`: escribe
+  `ningún puerto TFT escucha en IP: la TFT no tiene a quién llamar, los puertos se reabren en 1 s` y
+  reintenta. El bind corre fuera del main thread (`openServerAsync`), porque `bindWithRetry` duerme
+  1,5 s por intento.
+- `openServersWhenIp` no abre dos veces sobre la misma IP (`tcpHost == ip && listeningPorts() > 0`), y
+  `ensureServers` (cada 5 ticks) reabre si el servidor actual tiene 0 puertos listening.
+- La línea de latido que el rider/comprobador lee: `N puertos TFT listening en IP` al abrir, luego
+  `TFT opened the video port`, y `bytes` tiene que empezar a crecer. `vídeo=true` con `bytes=0` es el
+  sumidero señalando a un servidor sin puertos: la TFT se queda con el último fotograma que recibió.
+- **Prueba física requerida**: hotspot de la moto, `Iniciar mirroring`, `manillar` panea; el latido
+  tiene que escribir `3 puertos TFT listening en 192.168.10.x`, `TFT opened the video port`, `bytes`
+  subiendo y `publicación→red N ms`. Si aparece `EADDRINUSE` o `N frames descartados`, la puerta está
+  en el servidor, no en el encoder.
+
 ## Prueba física requerida
 
 Encendido, la TFT enseña la pantalla del teléfono (`modo espejo`, `display N`, `pantalla TFT ON`);
