@@ -22,7 +22,7 @@ Que hace, en orden:
   6. despierta la pantalla, saca el log y los PNGs, pasa tools/png-probe.py, y saca p50/p90 (p50 es la
      mediana, no la media)
 
-Las metas que compara son las de AGENTS.md / docs/testing.md:
+Las metas que compara son las de docs/tft-tiles.md y docs/testing.md:
   calentado <= 1500 ms, cached == cells, red p50 <= 300 ms, frame p90 < 13 ms, pintadas p50 >= 6,
   awake: `encendido` con cola 0, asleep: `apagado` con conexiones 3 y cola > 0
 

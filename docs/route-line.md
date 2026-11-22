@@ -119,7 +119,8 @@ la guía puesta** (`guiding = KoveState.navRunning`):
 ## Un solo Flow, una sola clave
 
 Los tipos de la línea son `KoveRuntime.roadPoiCats`, **la misma mesa** que las categorías de `📍`
-del mapa: la fila de Ajustes y la fila de `📍` escriben la misma lista, y el pref
+del mapa: la fila de Ajustes y la fila de `📍` escriben la misma lista, `core/RoadPois.CATS` es la
+lista compartida (7 categorías, el radar sin tipo de Places), el default es `{radar, gas}`, y el pref
 `KEY_POI_CATS` (`"road_poi_cats"`) es el valor que el app restaura al arrancar. No hay segunda Flow
 ni segunda clave, porque dos Flows que contesten el mismo tick del rider serían dos raíles que se
 llevan mal.

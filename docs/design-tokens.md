@@ -1,0 +1,81 @@
+# Mesa de diseño (el teléfono y la pantalla de la Kove leen una sola tabla)
+
+`ui/theme/KoveDesign.kt` es **la** tabla. Todo lo que se pinta en las dos superficies sale de
+ella: un radio, una letra, un cuadrado de 44 dp o un margen del panel **sólo pueden definirse
+una vez**, y las dos superficies no pueden llevarse mal.
+
+## Qué hay en la tabla
+
+- Formas (`KoveShape`), espacios (`KoveSpace`), trazos (`KoveStroke`), elevaciones (`KoveElev`),
+  tamaños de control (`KoveSize`) y scrolls (`KoveScroll`), y la escala de letras (`KoveSp` +
+  `KoveType`).
+- Todo es `Float`: Compose lee `KoveShape.CARD.dp` / `KoveSp.CARD.sp`, y el panel de la Kove lee
+  `skin.dpf(KoveShape.CARD)` / `skin.sp(KoveSp.CARD)`, así que una distancia entra en las dos
+  pantallas. La escala de densidad del panel multiplica cada token por `skin.scale`.
+- La `Typography` y las `Shapes` de Material se construyen a partir de la misma tabla, y un valor
+  `KoveShape`/`KoveSp` se escribe en un solo sitio.
+
+## Un solo color, y la noche no es el modo oscuro del sistema
+
+- Un solo palette (`KovePal` para Compose, `KovePalInt` para el panel), mandado por
+  `KoveState.nightMode`, **no** por el modo oscuro del sistema: `KoveNavTheme` toma `nightMode`
+  como bandera de oscuro, las superficies del teléfono leen `LocalKoveNight` (`kovePalNow()`), y
+  el panel lee `pal(night)`.
+- El palette es el de **CartoDroid** (`values/color.xml`): marrón `#977D66` (`colorPrimary`),
+  marrón oscuro `#503321` (`colorPrimaryDark`, la tinta sobre el amarillo), cian `#00BEF3`
+  (`colorAccent`, el enlace) y `#0099CC` (`DARKCYAN_SELECTED`, el relleno de una fila
+  seleccionada), paneles gris oscuro `#222222` con letras blancas y la hairline `#AAFFFFFF`
+  (`SEPARATOR`), y amarillo `#FFFF00` (`FLASH_COLOR`, la línea de navegación) como color de
+  atención.
+- La ruta es la carretera amarilla sobre la caja negra
+  (`NAVIGATIONLINE_STROKE_COLOR_TOP`/`_BOTTOM`, 8/14 dp = `KoveStroke.ROUTE`/`ROUTE_CASING`), y
+  el trail es el gris de `disabled_text`: **no se pinta azul Google en ningún sitio**.
+- `KoveElev` es 0 (CartoDroid es plano, la hairline es el borde), los radios son 12/16/4 dp
+  (`rounded_background`/`rounded_top`/`handle_background`), la cabecera de sección es 18 sp en
+  mayúsculas (`UserFormPagerTitleStrip`, vía `KoveType.head`), y la barra de estado es `#222222`
+  con letras blancas (`themes.xml` + el `SideEffect` de `KoveNavTheme`).
+- **Un color nuevo sale de `ui/theme/Color.kt`, nunca de un literal.**
+
+## La transparencia de las cartas es la carta sin cuerpo, y la fila vive en Ajustes
+
+- `KovePanelAlpha` es la mesa (`MAX 80`, `STEP 10`, `DEFAULT 0`, `CRTDRD_DAY 56`,
+  `CRTDRD_NIGHT 20`), y `panelFill` escribe el alfa del **relleno** de la carta: **0 % es la carta
+  opaca**. Las dos cartas de CartoDroid (`#7000` de día = byte de alfa 112, `#CC222222` de noche =
+  byte 204) son **posiciones del slider**, no el estado 0: la fórmula vieja
+  `base.alpha * (1 - t/100)` dejaba una carta translúcida en 0 %, y el rider lo midió en el
+  teléfono.
+- La fila `Transparencia de las cartas` vive en **Ajustes** (`ajustes/panel-alpha`,
+  teléfono-único, **trasladada** de *Conexión con la moto*, nunca duplicada), y la carta del
+  teléfono y la carta pintada de la Kove leen la misma Flow.
+- **Sólo el relleno de la carta desvanece**: la tinta, la hairline, el anillo y los acentos
+  conservan su cuerpo. `PanelAlphaTest` fija la mesa en **bytes de alfa** (255, 230, 51, 112,
+  204), la unidad con la que pintan el canvas y Compose.
+- La comprobación de mesa (sin bici) está en `docs/testing.md`.
+
+## El anillo de foco es el amarillo de flash de CartoDroid
+
+- El anillo es `CartYellow` (`FLASH_COLOR` `#88FFFF00`, `RingDay`/`RingNight`): la carta es oscura
+  en los dos modos, así que el amarillo lee 19,6:1 sobre ella. `KovePal.ring` / `KovePalInt.ring`
+  es la mesa, y `RemoteUiCompose.remoteUiRing` y `TftPanelRing.paintRing` la leen (el panel
+  repinta sus pinturas en cada pasada de anillo).
+
+## Superficies compartidas
+
+- `koveSurface`, `koveCard`, `KoveSectionCard`, `KoveTileShell`, `KoveChipShell`,
+  `KoveStatusChip`, `KovePillField` (todas en `ui/KoveStyle.kt`). Un panel, teja o chip nuevo
+  **tiene que pasar por estas puertas**, no por un `.background(..., RoundedCornerShape(14.dp))`
+  escrito a mano.
+
+## Barridos de literales
+
+- `tools/token-sweep.py` (Compose `ui/*.kt`) y `tools/tft-token-sweep.py` (el árbol de vistas del
+  panel) son formateadores que reescriben los literales a las tablas de `KoveDesign.kt`. Tras tocar
+  tejas, filas, chips o anillos, se corren los dos **y** `tools/ring-keys.ps1`: un radio de anillo
+  que deja de salir de la tabla es un anillo que no cuadrará con la teja a la que apunta.
+- La cadena de cierre y la regla de `-Apply` (editan código) están en `docs/testing.md`.
+
+## Prueba física requerida
+
+La pantalla de la Kove es 600x1024 a 320 dpi, y la escala de densidad multiplica cada token por
+`skin.scale`. La altura de la pill, los cuadrados de 44 dp, los paneles opacos, el anillo y los
+scrolls `▲▼` tienen que comprobarse en la TFT real, no en el teléfono.

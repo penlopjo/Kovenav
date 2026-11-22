@@ -1,0 +1,110 @@
+# Dos vías de alimentación: `espejo` con el teléfono encendido, `pintado` con el teléfono dormido (`MirrorService`)
+
+La pantalla de la Kove sale de dos vías, y la cambia el estado de la pantalla del móvil **en
+caliente** (el servicio escucha `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF` con
+`registerScreenReceiver`, `RECEIVER_NOT_EXPORTED` en API 33+: un teléfono en el bolsillo no tiene
+ninguna activity viva que lo oiga). `mode` es una sola cadena, `"espejo"` / `"pintado"`, escrita una
+vez por cambio, y la comprobación de campo escribe
+`modo espejo: display N · pantalla TFT ON (pinta)` o `pintado: <línea del frame>`.
+- **La pantalla del teléfono dice el modo**: `Pantalla TFT: display N · espejo de la pantalla del
+  móvil` encendido, y sin el consentimiento de captura el aviso lee
+  `La TFT está pintando teselas, no espejando el móvil` (la vieja palabra de *permiso de overlay* se
+  ha ido: encendido, el espejo es la proyección, no hay ventana de overlay).
+
+En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto.
+
+## Encendido → `startEspejo`
+
+- `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, y la superficie
+  de la display virtual **es** la superficie del encoder. La display lleva **el contenido de la
+  pantalla del teléfono**, no una ventana de la app: mover el mapa del teléfono mueve la TFT, y la
+  app **no** pide teselas. Esto es lo que pidió el rider (`funcione en modo mirror`); la vía encendida
+  anterior (un panel `TftWindow` en una display `PRESENTATION`) era un segundo mapa que no seguía al
+  teléfono, y está retirada. `TftWindow.kt` sigue en el repo (las claves de anillo se escanean de él),
+  pero el espejo encendido ya no abre ventana.
+- **El espejo necesita la aceptación del rider**: sólo una activity puede lanzar
+  `MediaProjectionManager.createScreenCaptureIntent()`, así que `Iniciar mirroring` pasa primero por
+  `projectionLauncher` en `MainActivity`, y el resultado (code + data) viaja al servicio como
+  `EXTRA_PROJECTION_CODE` / `EXTRA_PROJECTION_DATA`. El servicio construye la proyección **después**
+  de ser primer plano, así que el manifiesto lleva `mediaProjection` en `foregroundServiceType` y el
+  permiso `FOREGROUND_SERVICE_MEDIA_PROJECTION`. Negarse en el diálogo es legal: el log dice que la
+  TFT sigue pintando teselas, y la vía encendida queda la vía de teselas.
+- La pantalla del teléfono **es** la preview de la vía encendida, porque la Kove espeja el teléfono.
+
+## Dormido → `startPintado`
+
+- La proyección se suelta (no hace falta la captura del sistema, y sí la batería del teléfono),
+  `GlFrameWriter` manda la superficie del encoder, y el árbol de vistas `TftPaintPanel` + las teselas
+  de `TftMapSource` + el anillo componen el frame.
+- **El motivo medido está fijado**: `screencap` de la display virtual da 100 % de píxeles negros desde
+  el momento en que la pantalla del teléfono se apaga, y `lockCanvas` sobre la superficie del encoder
+  responde `null`, así que el pintado no puede sobrevivir al sueño.
+- `startEspejo` cierra la vía de pintado (bucle de pintado, feed de GPS, workers de teselas, panel);
+  `startPintado` suelta la proyección, para la display y el codec, y configura el escritor GL.
+
+## El tipo de primer plano es el consentimiento, no la lista del manifiesto
+
+- `startForeground` con `connectedDevice|location|mediaProjection` del manifiesto **mató la app en la
+  calle** (17:48, hotspot de la moto, `el mirroring arranca solo`): Android 14+ responde
+  `SecurityException: Starting FGS with type mediaProjection … requires permissions` cuando el servicio
+  entra en primer plano **sin el consentimiento de captura**, que es exactamente la vía del bolsillo,
+  el arranque automático del hotspot y el banco de pruebas.
+- `MirrorService.fgsType(withConsent)` pide `connectedDevice + location` (la vía de pintado, la vía del
+  bolsillo, medida `types=0x00000018` en `dumpsys activity services`) y añade `mediaProjection` **sólo
+  cuando los extras del diálogo aceptado viajan con el arranque**. `runCatching` alrededor de
+  `startForeground` registra `el servicio no pudo entrar en primer plano con tipo N: …` y
+  `stopSelf()` en vez de matar el proceso, y el log del teléfono escribe
+  `servicio en primer plano con tipo connectedDevice+location`.
+- `KoveState.startMirror` también ciega `startForegroundService`: arrancar un FGS **desde detrás**
+  responde `ForegroundServiceStartNotAllowedException` (mató el receiver de banco:
+  `Unable to start receiver TftDebugReceiver`), y la guardia escribe la puerta en las palabras del
+  rider.
+
+## Los bits/píxel del encoder siguen la capa del mapa, y el reinicio vive en el pintado
+
+- `core/TftBitFactor.kt` es la mesa: las capas de foto `Foto`/`Híbrida` pagan 3 bits/píxel,
+  `Carretera`/`Relieve` 2 (una fotografía necesita más bits que los colores planos).
+  `PresentationEncoder.restartForBitFactor` pregunta `TftBitFactor.needsRestart`, y `paintLoop` lo
+  comprueba **en su propio hilo, antes de pintar** (nunca en el binder: el rider cambia la capa en el
+  teléfono, encendido o dormido, en cualquier segundo). Encendido el factor es **fijo** en
+  `Iniciar mirroring`, porque la superficie es la de la display y la escribe el sistema.
+- `restartForBitFactor` **nunca** se une a `encodeThread` (`start()` bloquearía el binder durante el
+  timeout del drenaje de EOS); el bucle de pintado lee `streaming`, y el log escribe
+  `el encoder se reinicia con N bits/píxel (capa s)`. 4 pruebas (`TftBitFactorTest`).
+- **Prueba física requerida**: `Foto` con el teléfono dormido, los `KB/s entregados` de
+  `tools/fps.ps1` no tienen que caer, y el cambio tiene que escribir la línea de reinicio.
+
+## El teléfono puede enseñar el frame del pintado, y sólo el frame del pintado
+
+- `core/TftPreview.kt` publica el `Bitmap` compuesto del bucle de pintado en `KoveState.tftPreview`
+  (fila de Ajustes **Ver en el teléfono el frame del pintado**, `ajustes/tft-preview`, teléfono-único
+  por regla): **un** `compose()` por latido, publicado **después** de que el encoder lo tome, a media
+  resolución, cada `BEATS = 10` frames (~330 ms del bucle de 30 fps), y **sólo cuando el rider abrió
+  la preview** (cerrada, la vía del bolsillo no paga copia).
+- La caja se dibuja con el ratio del lienzo de la Kove (`TftPreview.ASPECT` 600/1024, vertical), y la
+  línea de abajo es la cadena `statusLine()` de las teselas que lee el log de campo, no un segundo
+  texto. 4 pruebas (`TftPreviewTest`).
+- **Prueba de teléfono requerida**: abrir la preview, `Iniciar mirroring`, apagar el teléfono: la caja
+  tiene que enseñar teselas y paneles, **no** un cuadrado negro (el bitmap del encoder es la picture
+  que la Kove recibe). La comprobación de mesa está en `docs/testing.md`.
+
+## La carretera pintada entra como trazo, y su caja se mide (`TftRoutePaint`)
+
+Las reglas del pintado de la carretera, la caja medida en el log del pintor, la clasificación de la
+forma, la hoja del banco sin ruta y la regla del `adb pull` están en
+**`docs/route-line.md`** (sección *El pintado de la Kove*). El resumen:
+
+- `line.style = STROKE` se escribe en cada latido (el estilo no se heredaba), y el anillo del pin tiene
+  su propio `pinRing`: el pintor de rutas no cambia de estilo nunca. El bug medido era un **polígono
+  amarillo** en la Kove, no una línea.
+- El pintor escribe su caja una vez por carretera (`measureLine`), no por frame, porque el pintado corre
+  a 30 fps: si la caja cae fuera de la pantalla, la puerta es el transform de las teselas; si está
+  dentro y no hay amarillo en el PNG, la puerta es el estilo del pintor.
+
+## Prueba física requerida
+
+Encendido, la TFT enseña la pantalla del teléfono (`modo espejo`, `display N`, `pantalla TFT ON`);
+dormido, enseña teselas rellenando (`modo pintado`, `cola N`). En las dos vías `vídeo=true` y los
+`KB/s entregados` medidos con `tools/fps.ps1`. El tamaño del encoder es el panel de la Kove
+(600x1024) y el teléfono es 1080x2400, y el log escribe los dos ratios: **si la Kove estira el frame
+espejado o lo encaja en una letra es una medida de campo**, no un hecho de código.

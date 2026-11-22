@@ -744,7 +744,7 @@ eso sólo lo da la app pintando sus propias teselas.
   con osmdroid + `MapStateHolder`). La clave de Maps **no** cubre `mt1.google.com/vt` (no hay producto
   en Console para scrape de teselas) y usar la clave ahí es riesgo para la clave del proyecto.
   Proveedor: OSM (libre, con uso razonable + atribución), MapTiler, Mapbox, HERE, ESRI (satélite).
-  Decisión de producto y licencia, documentada en `AGENTS.md`.
+  Decisión de producto y licencia, documentada en `docs/tft-tiles.md`.
 - [ ] **P5 — rutas de OSM pintadas con el sistema actual** — **la parte de pintado está en código** (`core/OsmRoute.kt`, 11 pruebas JVM); `[hardware]` pendiente
   `KoveState.routeEnvelope` + `TftRoutePaint` + `MapRouteOverlay`. Un router OSM (OSRM/Valhalla, con
   bicis) responde `GeoJSON`/`polyline`/`GPX` de caminos que Google no gestiona; decodificar a

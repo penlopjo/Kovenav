@@ -1,0 +1,61 @@
+# Cache de teselas, dos motores, la puerta `A` y la cola de prefetch (`TftMapSource`, `MapPrefetch`)
+
+La vía de teselas es la vía del teléfono **dormido**: encendido, la vía de pintado está cerrada
+(no hay `TftMapSource`, ni cola, ni workers, ni prefetch), así que la cache de teselas sólo vive en
+`startPintado`. La rama encendida del dispatcher (una sola conexión `main`, secuencial, centro
+primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del campo.
+
+## El proveedor de teselas está decidido: las teselas de Google se quedan
+
+- El rider quiere el mapa de Google (el teléfono enseña Google, la Kove tiene que enseñar el mismo
+  aspecto), así que `TftMapSource` sigue pidiendo teselas a `mt1.google.com`.
+- La consecuencia está escrita: **no hay cache compartida** — la cache del SDK del teléfono y la cache
+  de la TFT son dos almacenes, y una tesela vista en el teléfono no está en la cache de la TFT. La vía
+  de velocidad es `A` (paralelo, puerta de pantalla apagada) + `P2` (la cola de prefetch), no un solo
+  servidor.
+- **Dos caches existen porque dos motores existen**: el mapa del teléfono es el `GoogleMap` del
+  Navigation SDK (`MapPreviewActivity`, cache privada del SDK, sin ficheros `z/x/y`), y la TFT pinta
+  desde `mapcache/tiles` (`TftMapSource`). Encendido, la TFT enseña la ventana del SDK (espejada), no
+  la cache de teselas. Compartir la cache exige que las dos superficies pidan las mismas teselas
+  `z/x/y` a un servidor licenciado.
+- **El riesgo de licencia del servidor de teselas es conocido y aceptado**: la clave de Maps no cubre
+  `mt1.google.com/vt` (la Console no tiene producto de tile-scraping), así que la vía de teselas está
+  fuera de la superficie licenciada. La mitigación que la app conserva: teselas de escala 2, cache de
+  disco, `MAX_MEM_BYTES`, la puerta de pantalla apagada, y ninguna redistribución. Un proveedor
+  licenciado (OSM/MapTiler/Mapbox/HERE/ESRI) es la puerta que haría legal una sola cache; queda abierta
+  como decisión de producto (`TODO-mando-ui.md` P4/P7), **no** como la vía actual.
+
+## `A` (fetch paralelo) está activa sólo en el modo pintado
+
+- `PARALLEL = 3` workers, cada uno con su `Conn` (socket atado a los datos del teléfono **antes** del
+  `connect`, TLS con SNI, `keep-alive`, `Content-Length`), y la cola es una `LinkedBlockingQueue`
+  llenada **centro primero**.
+- Una lectura fallida cierra **esa** conexión, no las otras; `stopFetching()` las cierra al parar el
+  mirroring o al cambiar de modo, y la línea del log lleva
+  `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla N ·
+  última red N ms` para `tools/bench.ps1` / `tools/fps.ps1`.
+- El coste de campo medido que la motivó: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo,
+  6–10 teselas por pantalla con **una sola conexión** → 2–4 s de mapa vacío al panear. Las metas
+  (centro < 300 ms, pantalla nueva < 1,5 s, paneo rellena < 300 ms, teselas pintadas p50 ≥ 6,
+  `frame ms` p90 < 13, KB/s entregados p50 ≥ 60) y los comandos de medida están en `docs/testing.md`.
+- **Prueba física requerida**: los números se cierran en la Kove con la moto encendida y
+  `Iniciar mirroring`, no en el banco.
+
+## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
+
+- `MapPrefetch.plan` contesta el **siguiente latido** del mismo gesto: la vecina que el paneo revela
+  (`MapProject.tileBox` crecido a `w*3`/`h*3` px — las esquinas giran con el `bearing`, así que la
+  vecina de delante está dentro de la anilla), la capa `z-1` que un zoom out necesita, y el corredor
+  de `KoveState.routeEnvelope` (la carretera que el rider sigue, muestreada por `budget`).
+- Las claves son `"z_x_y_layer"` — **la clave de cache de `TftMapSource`** — así que `cached` y el
+  contenido de la cola saltan lo que ya está contestado, y el plan va a la **cola** de la cola: centro
+  primero intacto, un prefetch nunca retrasa la pantalla visible.
+- `tilePx` se pasa, no se presupone: las teselas de la Kove son `tile * scale` (512 px a escala 2), y
+  los índices de tesela de `MapProject` van en esa unidad.
+- `TftMapSource.fetchLoop` mete el plan sólo cuando `queue.size < 40` (una cola profunda significa que
+  una pantalla nueva ya está esperando; un corredor largo nunca debe dejarla sin hambre), presupuesto
+  40. El plan corre **sólo con el teléfono dormido**: encendido, `fetchLoop` lee en secuencia en su
+  conexión única y vacía la cola, así que el espejo encendido ni encola ni prefetcha (como siempre).
+- 5 pruebas (`MapPrefetchTest`): la anilla excluye la caja visible, la capa `z-1` rellena la anilla
+  corta (el plan mezcla capas — fijado, no presupuestado), las claves en cache no se encolan dos veces,
+  el corredor del router está en el plan, y `z <= 2` no pide nada.
