@@ -90,7 +90,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   móvil **43** y TFT **38**.
   **Medir en la Kove**: con la carta cargada, la pill `P` no está en el anillo y `▲▼` no para en ella; con la
   carta vacía (`Vaciar`), la pill vuelve, `▲▼` para y `●` abre la fila; el log tiene que escribir la línea de
-  rechazo y la línea de cierre. commit: `pendiente` — el hash se escribe tras el commit.
+  rechazo y la línea de cierre. commit: `78d964f` `busqueda: la superficie de pill, chips y resultados solo existe con la carta vacia`
 
 
 ## Pendientes y bugs que el código ya puede cerrar
