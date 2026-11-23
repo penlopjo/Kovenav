@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 40 clases y 291 tests (2026-11-23, todos verdes). El informe vive en
+`.\gradlew.bat test` son 41 clases y 296 tests (2026-11-23, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -238,6 +238,12 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   pantalla del mapa** (el panel `la TFT` y el `map` del teléfono), que es la razón de que la línea pintada
   se dibuje **antes** de la puerta del anillo, y no dentro; y el ciclo de la pulsación recorre
   UI → mapa(zoom) → mapa(paneo) → UI. 3 pruebas.
+- `PanelBandTest` — las ranuras de la banda del pintado, como matemática pura (densidad 2.0, factor 0.7,
+  banda 640 px): la columna de tejas de 7 y 8 cabe en la banda; la carta de la línea paga el raíl
+  (`BAR_ROW × MAX_PANEL_MARKS`) y **no** la banda; la guía (radar + línea) y el 35 % de la carta de ruta
+  caben juntas — si la suma cruza la banda, la carta de ruta se pinta debajo de la línea, la tapa que el
+  rider reportó; la carta de capas abierta empuja las tejas con su altura **medida** (`bandAfterLayers`),
+  y la letra de carta (`KoveSp.META`) se queda sobre el suelo de 1,5 mm del paso de píxel de la cabeza. 5 pruebas.
 - `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
   modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
   y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %

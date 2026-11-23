@@ -152,6 +152,45 @@ segundo falló con `EADDRINUSE` ×3, `tcp` quedó en el segundo, y durante 27 mi
   subiendo y `publicación→red N ms`. Si aparece `EADDRINUSE` o `N frames descartados`, la puerta está
   en el servidor, no en el encoder.
 
+## Las tarjetas del pintado pagan la banda: la línea mide su raíl, la carta de capas vive arriba, la carta de ruta tiene el 35 %
+
+El rider lo lee el 2026-11-23: **el formato de la TFT difiere mucho de la pantalla del móvil; los
+paneles se ven grandes y se tapan entre ellos**. Las tres tapas eran números de layout, no el factor de
+escala:
+
+- la carta de la línea de progreso vivía con `weight = 1` en el `radarStack`, así que **estiraba la
+  banda entera** (640 px) y pintaba **encima** de la carta de ruta, abajo a la izquierda;
+- la carta de capas estaba anclada `Gravity.BOTTOM | END` con `PANEL_W - PANEL_INSET` de ancho, y la
+  carta de ruta, abajo a la izquierda, paga el **mismo ancho**: en una banda de 600 px de ancho las dos
+  cartas se montaban (386 + 386 px);
+- la carta de ruta no tenía tope: el teléfono la limita con `heightIn(max = cardH)`, `cardH =
+  maxHeight * 0.35`, y la Kove la dejaba crecer hasta tapar las cartas de guía de arriba.
+
+El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
+`lineCardPx` = el raíl (`BAR_ROW × MAX_PANEL_MARKS`) + dos filas `KoveSp.META` + dos `KoveSpace.SM`;
+`routeCardPx` = `band × 0.35`; `guidancePx` = la carta de radar + `SM` + la carta de línea; la suma de
+la guía y la carta de ruta **cabe en la banda** (341,6 + 224 = 565,6 ≤ 640). La carta de capas entra en
+la banda de **arriba** (`Gravity.TOP | END`, `KoveSpace.SM` de margen, el ancho de la banda menos los
+márgenes, como el teléfono), y el **columna de tejas y la píldora pagan la carta medida**:
+`TftPanelOverlay.applyBandOffsets()` lee `layersCard.height` (medido, nunca presupuestado) y baja
+`tilesBox` y la píldora, la misma regla que el teléfono con `MapTopBand.SLOT_PANEL` medido.
+
+La escala `PANEL_SCALE = 0.7` **no se toca**: el suelo de las letras es la lectura del campo (una letra
+de carta es 21 px = 1.67 mm con el paso de píxel de la cabeza; bajar de 1.5 mm el rider no lo lee con
+guantes, y `PanelBandTest` lo clava). Con `🗺` abierto en la banda de 640 px, las 7 tejas de planeación
++ la carta medida **no caben**: la última teja cae bajo la banda de datos de la moto, el anillo la
+rechaza (una teja que el rider no ve no es una teja), y cerrar `🗺` devuelve la columna.
+
+`PanelBandTest` (5 pruebas, 296 verdes, `docs/testing.md`): la columna de tejas (7 y 8) cabe en la
+banda, la carta de línea paga el raíl y no la banda, la guía + la carta de ruta caben juntas, la carta
+abierta empuja las tejas con la altura medida, y la letra de carta se queda sobre el suelo de 1,5 mm.
+
+**Prueba física requerida**: con la TFT mirando, `🗺` abre la carta de capas **arriba** y las tejas
+bajan; `🛣` abre el bloque de rutas dentro de la carta de ruta, abajo, sin tapar la carta de radar; con
+la guía en marcha, la carta de línea tiene la altura del raíl y la carta de ruta queda visible debajo.
+El `tools/png-probe.py` de `tft_frame.png` con `🗺` y `🛣` abiertos no debe ver la banda del mapa tapada
+por cartas montadas.
+
 ## Prueba física requerida
 
 Encendido, la TFT enseña la pantalla del teléfono (`modo espejo`, `display N`, `pantalla TFT ON`);

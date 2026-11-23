@@ -1013,3 +1013,34 @@ del teléfono y la línea de la TFT dicen lo mismo.
 
 commit: el aviso de ● largo se pinta en la Kove antes de la puerta del anillo, con las palabras del Toast
 de una sola fuente; ModeToastLineTest, 3 pruebas.
+
+2026-11-23 · [hardware] Las tarjetas del pintado pagan la banda de la Kove: la línea mide su raíl, las
+capas viven arriba, la carta de ruta tiene el 35 %
+
+El rider lo lee: **el formato de la TFT difiere mucho de la pantalla del móvil; los paneles se ven
+grandes y se tapan entre ellos**. Las tres tapas eran números de layout, no la escala de las letras:
+
+- la carta de la línea de progreso llevaba `weight = 1` y estiraba la banda entera de 640 px, pintando
+  encima de la carta de ruta;
+- la carta de capas estaba anclada abajo a la derecha con `PANEL_W - PANEL_INSET` de ancho, y la carta de
+  ruta, abajo a la izquierda, paga el mismo ancho: en 600 px de banda las dos se montaban;
+- la carta de ruta no tenía tope, el teléfono la limita con `heightIn(max = cardH)`, `cardH =
+  maxHeight * 0.35`.
+
+El arreglo vive en `mirror/PanelBand.kt` y `TftPanelOverlay`: la carta de línea paga el raíl medido del
+teléfono (`BAR_ROW × MAX_PANEL_MARKS` + dos filas `KoveSp.META` + dos `SM`), la carta de capas entra en
+la banda de arriba (`Gravity.TOP | END`, el ancho de la banda menos los márgenes del teléfono), la carta
+de ruta paga el 35 % de la banda, y la columna de tejas y la píldora pagan la **altura medida** de la
+carta de capas (`applyBandOffsets`), la misma regla del teléfono con `MapTopBand.SLOT_PANEL` medido.
+`PANEL_SCALE = 0.7` no se toca: el suelo de las letras (1,5 mm) es la lectura del campo.
+
+`PanelBandTest` (5 pruebas, 296 verdes, `docs/testing.md`) clava la columna de tejas, la carta de línea,
+la guía + la carta de ruta, el empuje medido y el suelo de la letra.
+
+Prueba en la moto (obligatoria, `[hardware]`): `🗺` abre la carta de capas arriba y las tejas bajan; `🛣`
+abre el bloque dentro de la carta de ruta, abajo, sin tapar la carta de radar; en guía, la carta de línea
+tiene la altura del raíl y la carta de ruta queda visible debajo; el `tools/png-probe.py` con `🗺` y `🛣`
+abiertos no debe ver cartas montadas.
+
+commit: las tarjetas del pintado pagan la banda, la línea mide su raíl, capas arriba, ruta el 35 %, tejas
+y píldora pagan la carta medida; PanelBandTest, 5 pruebas.

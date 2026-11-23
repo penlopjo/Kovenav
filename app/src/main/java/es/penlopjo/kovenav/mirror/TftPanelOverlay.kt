@@ -266,6 +266,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private val pillMic = skin.tv("🎤", KoveSp.SECTION, 0)
 
     internal val routeCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.PAD.toInt())
+    /** The phone share of the route card: `heightIn(max = cardH)` with `cardH = maxHeight * 0.35`.
+     *  On the panel the band is the screen the card has, so the card pays the same share of the band
+     *  and cannot grow to cover the guidance cards above it. The number lives in [PanelBand]. */
+    private val routeCardMaxPx = PanelBand.routeCardPx(strip).toInt()
 
     // --------------------------------------------------- the top-left radar card
     // The speed-camera slot: the yellow-outlined card with the limit circle (CartoDroid's
@@ -298,6 +302,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
      *  del panel da altura, la línea usa la altura medida del `lineView`, no este tope. */
     internal val railHdp = KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS
+    /** The height of the line card in px: the rail of `railHdp` dp plus the two META rows the card
+     *  reads, with the same rule as the phone card (the phone reserves `BAR_ROW × MAX_PANEL_MARKS`
+     *  for the rail and the card wraps its letters). The old `weight = 1` stretched the card until it
+     *  filled the whole band, so the line card painted **over** the route card at bottom-left: the
+     *  rider's report of 2026-11-23 says the panels of the TFT look big and cover each other. The card
+     *  pays the phone number, not the band. */
+    private val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
     internal var lastLineRows = -1
 
     // ----------------------------------------------------- the layers panel (bottom)
@@ -421,10 +432,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
         // y las letras a la derecha, colgadas a la y del `lay` de la TFT. La carta pesa 1: ocupa todo el
         // hueco que deja la carta de radar, así que el raíl entra lo más largo que el strip permite.
-        radarStack.addView(lineCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            topMargin = skin.dp(KoveSpace.SM.toInt())
-            bottomMargin = skin.dp(KoveSpace.SM.toInt())
-        })
+        radarStack.addView(
+            lineCard,
+            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, lineCardHpx).apply {
+                topMargin = skin.dp(KoveSpace.SM.toInt())
+                bottomMargin = skin.dp(KoveSpace.SM.toInt())
+            },
+        )
         lineCard.addView(lineTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val lineRow = skin.addRow(lineCard)
         lineRow.layoutParams = (lineRow.layoutParams as LinearLayout.LayoutParams).apply {
@@ -456,7 +470,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             routeCard,
             skin.fl(
                 skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                routeCardMaxPx,
                 Gravity.BOTTOM or Gravity.START,
             ).apply {
                 marginStart = skin.dp(KoveSpace.PAD.toInt())
@@ -465,7 +479,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         )
         addView(radarStack, skin.fl(
             skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
-            bandBottom - bandTop - skin.dp(KoveSpace.PAD.toInt()),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START,
         ).apply {
             topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
@@ -476,13 +490,34 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // wrap inside it. The **bottom** anchor is the physical strip top, not the screen bottom:
         // the bike-data strip is painted over the video, so a card that reaches the screen bottom is
         // a card the rider cannot read.
-        addView(layersCard, skin.fl(skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
-        })
+        // The card cannot eat the whole band: the tile column and the pill pay the **measured** card
+        // (see [applyBandOffsets]), and this fixed height is the cap that keeps the card inside the
+        // band the rider sees (the phone uses `heightIn`, the window view tree uses the fixed slot).
+        addView(
+            layersCard,
+            skin.fl(
+                MirrorService.TFT_WIDTH - skin.dp(KoveSpace.SM.toInt()) * 2,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END,
+            ).apply {
+                // The phone anchors the layers panel at the **top-end** with 12 dp of margins, so the
+                // Kove card has the same anchor. The old bottom-end anchor landed the card on top of
+                // the route card (the two cards pay `PANEL_W - PANEL_INSET` of width, and the band is
+                // 600 px wide): that is the cover the rider reads.
+                //
+                // The card is WRAP (the phone budget is `heightIn` + measured `MapTopBand.SLOT_PANEL`),
+                // and the tile column and the pill pay its **measured** height through
+                // [applyBandOffsets]. With `🗺` open on the panel band (640 px), 7 tiles + the measured
+                // card do not fit: the last tile lands under the bike-data strip, the ring refuses it
+                // (a tile the rider cannot see is not a tile), and closing `🗺` brings the column back.
+                // This is the measured band rule, not a budget.
+                topMargin = bandTop
+                marginEnd = skin.dp(KoveSpace.SM.toInt())
+            },
+        )
         // The routes are **not** a second card: `🛣` opens the routes block inside `routeCard` (see
         // `renderRouteCard`), so the panel has one route surface, the same one the phone draws, and
-        // the layers card keeps its bottom-end slot to itself.
+        // the layers card lives at the top band, exactly where the phone puts its sheet.
         // The tile column, at the right edge under the top strip: the phone's column, so the
         // ring reaches the camera and the two panels with the phone asleep in the pocket. The
         // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
@@ -548,6 +583,32 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      * on every event, because those two *are* the 1 Hz state (metres to the camera, km
      * ridden).
      */
+    /** The px the layers card really occupies at the top band when it is open, plus the gap. The tile
+     *  column and the pill pay it, so a card that opens does not paint over the tiles: the phone
+     *  measures the panel bottom (`MapTopBand.SLOT_PANEL`) and the tiles start below it; the panel
+     *  window reads the card's measured height, which is the same rule with the phone asleep.
+     *     Measured, never budgeted: 0 when the card is GONE, `layersCard.height` when it is drawn. */
+    internal fun layersBlockPx(): Int =
+        if (layersCard.visibility == VISIBLE) layersCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0
+
+    /** The band offsets of the open layers card: the tiles go down, the pill goes down. Applied on the
+     *  render pass, after the card content is built; the layout pass measures the card, and the next
+     *  render pass refines the margin with the measured height. */
+    internal fun applyBandOffsets() {
+        val tilesLp = tilesBox.layoutParams as FrameLayout.LayoutParams
+        val tilesTop = bandTop + layersBlockPx()
+        if (tilesLp.topMargin != tilesTop) {
+            tilesLp.topMargin = tilesTop
+            tilesBox.layoutParams = tilesLp
+        }
+        val pillLp = pill.layoutParams as LinearLayout.LayoutParams
+        val pillTop = (pillTopMarginPx + layersBlockPx()).toInt()
+        if (pillLp.topMargin != pillTop) {
+            pillLp.topMargin = pillTop
+            pill.layoutParams = pillLp
+        }
+    }
+
     fun renderAll() {
         // The overlay window is the bike screen: always drawn. `UI en TFT` off takes the phone's
         // planning cards out of the screen and out of the ring, never the tiles (see the header).
@@ -622,6 +683,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRadar(p, uiMirrored)
             renderLayers(p, night, cardInner)
             renderTiles(p, night, uiMirrored)
+            // The layers card is at the top band, so the tile column and the pill pay its measured
+            // height **on this pass**: the offsets are the band rule, not a budget.
+            applyBandOffsets()
             // The ring rects are the rects measured on **this** layout pass: the chips wrap and
             // the rows are measured after they are added, so the keys are registered after
             // layout, not while the views are being built.
