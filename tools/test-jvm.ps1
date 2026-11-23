@@ -12,7 +12,7 @@ param(
 # in `tmp/`, so the numbers of the previous runs can be compared with this one and the evidence
 # survives the next build.
 #
-#   powershell -File tools/test-jvm.ps1                                        # the 15 test classes
+#   powershell -File tools/test-jvm.ps1                                        # the 42 test classes
 #   powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 #   powershell -File tools/test-jvm.ps1 -Slug ring -NoCopy                     # run, no copy
 #
@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $gradlew = Join-Path $root 'gradlew.bat'
 # `test` is the lifecycle task, and it does not accept `--tests` (measured: "Unknown
 # command-line option '--tests'"). A filter goes to the debug variant, which is the one that
-# has the 15 test classes; a filter on the whole `test` also fails because the release variant
+# has the 42 test classes; a filter on the whole `test` also fails because the release variant
 # has no test to run.
 $task = 'test'
 if ($Filter) { $task = "testDebugUnitTest --tests $Filter" }

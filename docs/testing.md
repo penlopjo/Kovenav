@@ -102,12 +102,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 41 clases y 296 tests (2026-11-23, todos verdes). El informe vive en
+`.\gradlew.bat test` son 42 clases y 302 tests (2026-11-23, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 35 clases
+powershell -File tools/test-jvm.ps1                                    # las 42 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -233,6 +233,12 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
   (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
   pintar. 3 pruebas.
+- `WifiConnectRuleTest` (6) — la regla de «Conectar moto», escrita una sola vez en
+  `WifiProbe.connectStepOf`: dentro del hotspot sólo queda la ventana de capturar; la SSID **guardada**
+  (`hotspot_ssid`) se **conecta**, no se vuelve a elegir (la pantalla de Ajustes WiFi es la puerta de la
+  primera vez, la que pide la contraseña); la pulsación que no teclea usa lo que la app sabe; una SSID nunca
+  unida es la pantalla de elegir red; la SSID se compara recortada (el `connectionInfo` de este teléfono llega
+  entrecomillado), y `CQKY_…` / `KOVE…` son la red de la moto en la lista.
 - `ModeToastLineTest` — las palabras del aviso de `● largo` y la puerta que las callaba en la Kove: los tres
   modos nombran el modo y lo que hacen ▲▼◀▶ y `●` en él; los dos modos mapa **no son ring-live en la
   pantalla del mapa** (el panel `la TFT` y el `map` del teléfono), que es la razón de que la línea pintada

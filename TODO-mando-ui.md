@@ -58,6 +58,21 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   deja pintar la línea. Comprobación física: guiando, salirse de la ruta; la carta desaparece, la línea
   se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja.
 
+- **2026-11-23 · [hardware] «Conectar moto» con la WiFi de la moto guardada: una sola pulsación, sin
+  pantalla de elegir red.** La regla está escrita una sola vez (`WifiProbe.connectStepOf`, 6 pruebas JVM en
+  `WifiConnectRuleTest`): la SSID que está en `hotspot_ssid` se **conecta** (se pide unirse a Android sin
+  interacción, porque el teléfono tiene la contraseña), **no** se abre Ajustes WiFi, y la pulsación queda
+  **armada** (`WifiProbe.armBikeConnect`), de forma que entrar en el hotspot arranca el mirroring sin una
+  segunda pulsación; con el móvil encendido, el aterrizaje lanza la ventana de capturar
+  (`WifiProbe.joinLanded` → `onJoinLanded`), que es la única barrera del rider. El arm vence a los 25 s y la
+  línea lo dice. **Medir en la Kove** (la JVM no prueba Android uniendo redes): con el teléfono fuera del
+  hotspot y la red guardada, una pulsación en la raíz tiene que unir el teléfono y arrancar el mirroring; en
+  el log se lee `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQKY_… enviada sin
+  preguntar`, `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo`; y la prueba de la
+  primera vez (red **olvidada** en Ajustes WiFi) tiene que decir `Sigues fuera de CQKY_…` y dejar la puerta
+  de Ajustes WiFi. Comprobar también que Android **no** mantiene la red de la moto si el teléfono se queda
+  en una red con internet (la línea `Conectado a X · la red de la moto está guardada` lo dice).
+
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
 La línea se pinta en el teléfono y en el pintado de la TFT, y la JVM fija la regla (36 pruebas, 280 verdes,

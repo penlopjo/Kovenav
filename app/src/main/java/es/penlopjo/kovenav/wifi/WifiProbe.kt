@@ -21,6 +21,7 @@ import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.NetworkBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,142 @@ object WifiProbe {
     val bikeHotspot: WifiNetwork? get() = _networks.value.firstOrNull { it.bikeHotspot }
     val connectedNetwork: WifiNetwork? get() = _networks.value.firstOrNull { it.connected }
 
+    /** Inside the bike hotspot: the TFT can reach the phone's ports. */
+    val insideBikeHotspot: Boolean get() = _networks.value.any { it.connected && it.bikeHotspot }
+
+    // ---------------- La red guardada y la conexión armada ----------------
+
+    /** Keys are the ones MainActivity stores (`ble_mac`, `hotspot_ssid`). */
+    private const val KEY_SSID = "hotspot_ssid"
+    private const val KEY_MAC = "ble_mac"
+
+    /** How long the arm waits for Android to join the saved hotspot before saying it failed. */
+    private const val ARM_TIMEOUT_MS = 25_000L
+
+    /**
+     * The bike WiFi **saved in the phone** (the app's own record, key `hotspot_ssid`).
+     * The pref is filled the first time the phone joins `CQKY_…`, and that is exactly the
+     * moment the system gets the password, so afterwards Android joins the hotspot by
+     * itself as soon as it is in range: a saved network does not need the WiFi picker.
+     * The app cannot read the system's configured networks (device-owner API), so this
+     * pref is the **one** knowledge of "guardada".
+     */
+    private val _savedSsid = MutableStateFlow("")
+    val savedSsid: StateFlow<String> = _savedSsid
+
+    fun savedBikeSsid(context: Context): String =
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+            .getString(KEY_SSID, "").orEmpty()
+
+    /** Startup restore: the saved SSID goes into the Flow without a log line (reading prefs
+     *  is not a rider door). The app dies in the pocket, and «está guardada» has to answer the
+     *  same after the kill. */
+    fun loadSavedSsid(context: Context) {
+        val s = savedBikeSsid(context)
+        if (_savedSsid.value != s) _savedSsid.value = s
+    }
+
+    /** The **one** door that writes the bike SSID: prefs, the Flow and the log line. */
+    fun saveBikeSsid(context: Context, ssid: String) {
+        val s = ssid.trim()
+        if (s.isEmpty()) return
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+            .edit().putString(KEY_SSID, s).apply()
+        KoveState.ssid.value = s
+        if (_savedSsid.value != s) {
+            _savedSsid.value = s
+            KoveLog.add("wifi", "WiFi de la moto guardado: $s (el teléfono la tiene registrada, se une solo)")
+        }
+    }
+
+    /**
+     * What a press of «Conectar moto» does, written **once** in core (not in a Compose
+     * layout): the phone UI and the painted panel read the same rule.
+     *
+     * - `MIRROR`: we are inside the bike hotspot, so the only thing left is the capture
+     *   consent and the service.
+     * - `JOIN_SAVED`: the SSID is the saved one, so the phone joins it by itself (Android
+     *   joins the networks whose password it has) and the press **must not** open the WiFi
+     *   picker: the rider has already joined this network once, and the picker asks for a
+     *   password the phone already has.
+     * - `PICK_NETWORK`: nothing saved for this SSID, so the rider has to pick the hotspot
+     *   and type the password — the first time, and only the first time.
+     */
+    enum class ConnectStep { MIRROR, JOIN_SAVED, PICK_NETWORK }
+
+    fun connectStepOf(joinedBikeSsid: String, savedSsid: String, wantedSsid: String): ConnectStep {
+        val joined = joinedBikeSsid.trim()
+        val saved = savedSsid.trim()
+        val wanted = wantedSsid.trim().ifEmpty { saved }
+        return when {
+            joined.isNotEmpty() -> ConnectStep.MIRROR
+            wanted.isEmpty() -> ConnectStep.PICK_NETWORK
+            wanted == saved -> ConnectStep.JOIN_SAVED
+            else -> ConnectStep.PICK_NETWORK
+        }
+    }
+
+    /**
+     * «Conectar moto» pressed with the network saved and the phone outside the hotspot:
+     * the press is **armed**, and landing inside starts the mirroring. Without the arm the
+     * rider presses twice (once to ask the join, once inside to start the service), and the
+     * second press is the one nobody does with gloves in the pocket.
+     *
+     * The arm expires: if Android does not join the saved network in 25 s, the password is
+     * not in the phone (the rider forgot the network in Ajustes WiFi), and the rider is told
+     * the door that remains, which is the picker.
+     */
+    private var armedMac = ""
+    private var armedSsid = ""
+    private var armWatchJob: Job? = null
+
+    private val _joinLanded = MutableStateFlow<String?>(null)
+
+    /** The SSID the armed press wants the capture consent for (the activity is the only
+     *  window that can launch `createScreenCaptureIntent`). One-shot, cleared by the UI. */
+    val joinLanded: StateFlow<String?> = _joinLanded
+
+    fun armBikeConnect(mac: String, ssid: String) {
+        val m = mac.trim()
+        val s = ssid.trim()
+        if (s.isEmpty()) return
+        if (armedSsid == s && armedMac == m) {
+            KoveLog.add("conectar", "conexión ya armada a $s: se vuelve a pedir unirse")
+        } else {
+            armedMac = m
+            armedSsid = s
+            KoveLog.add("conectar", "conexión armada a $s: el mirroring arranca al entrar en el hotspot")
+        }
+        armWatchJob?.cancel()
+        armWatchJob = scope.launch {
+            delay(ARM_TIMEOUT_MS)
+            if (armedSsid == s && !insideBikeHotspot) {
+                // The line first, then the door closes: `disarmBikeConnect` cancels this very
+                // job, and a rider door whose line never ran cannot be checked in the field.
+                publish(
+                    "Sigues fuera de $s: el teléfono no se unió a la red guardada, así que la " +
+                        "contraseña no está en el móvil. Ajustes WiFi: pulsa la red y acepta unirse.",
+                )
+                disarmBikeConnect("el teléfono no entró en $s")
+            }
+        }
+    }
+
+    /** The UI took the arm (it launched the capture dialog): the arm is spent. */
+    fun clearJoinLanded() {
+        _joinLanded.value = null
+        disarmBikeConnect("la ventana de captura se lanzó")
+    }
+
+    private fun disarmBikeConnect(reason: String) {
+        armWatchJob?.cancel()
+        armWatchJob = null
+        if (armedSsid.isEmpty()) return
+        KoveLog.add("conectar", "conexión armada cerrada: $reason")
+        armedMac = ""
+        armedSsid = ""
+    }
+
     // ---------------- Scanning ----------------
 
     /** Enumerate: current connection (SSID, IP, gateway) + the system scan cache. */
@@ -170,14 +307,46 @@ object WifiProbe {
                 val msg = when {
                     bike != null && bike.connected ->
                         "Estás en el hotspot de la moto (${bike.ssid}) · IP ${bike.phoneIp}"
-                    bike != null ->
-                        "Vista la red de la moto ${bike.ssid} (${bike.band} · ${bike.signal}). " +
-                            "Únete desde Ajustes WiFi y pulsa Localizar."
-                    joinedSsid.isNotEmpty() ->
-                        "Conectado a $joinedSsid (${bandOf(list.first { it.connected })}) · IP $ip"
-                    list.isEmpty() ->
-                        "El sistema no deja escanear desde la app: únete al hotspot CQKY_… en " +
-                            "Ajustes WiFi y pulsa Localizar."
+                    bike != null -> {
+                        val saved = savedBikeSsid(app) == bike.ssid
+                        when {
+                            // The rider pressed «Conectar moto» with this SSID: the join is
+                            // asked and the mirroring is armed, so the rider does not press twice.
+                            armedSsid == bike.ssid ->
+                                "Vista la red guardada de la moto ${bike.ssid} (${bike.band} · ${bike.signal}): " +
+                                    "el teléfono intenta unirse solo y el mirroring arranca al entrar"
+                            saved ->
+                                "Vista la red de la moto ${bike.ssid}, que está guardada (${bike.band} · " +
+                                    "${bike.signal}): el teléfono se une solo al estar en rango, no hace " +
+                                    "falta abrir Ajustes WiFi"
+                            else ->
+                                "Vista la red de la moto ${bike.ssid} (${bike.band} · ${bike.signal}). " +
+                                    "Únete desde Ajustes WiFi y pulsa Localizar."
+                        }
+                    }
+                    joinedSsid.isNotEmpty() -> {
+                        val savedBike = savedBikeSsid(app)
+                        if (savedBike.isNotEmpty() && savedBike != joinedSsid) {
+                            // Outside the bike, with the bike network saved: the phone keeps the
+                            // network that has internet, so the door is the rider's tap, not a picker.
+                            "Conectado a $joinedSsid (${bandOf(list.first { it.connected })}) · IP $ip. " +
+                                "La red de la moto $savedBike está guardada: pulsa Ajustes WiFi y elige " +
+                                "$savedBike (el teléfono no deja la red que tiene internet solo)."
+                        } else {
+                            "Conectado a $joinedSsid (${bandOf(list.first { it.connected })}) · IP $ip"
+                        }
+                    }
+                    list.isEmpty() -> {
+                        val savedBike = savedBikeSsid(app)
+                        if (savedBike.isNotEmpty()) {
+                            "El sistema no deja escanear desde la app. La red de la moto $savedBike está " +
+                                "guardada: el teléfono se une solo al estar en rango; si no entra, Ajustes " +
+                                "WiFi y pulsa $savedBike."
+                        } else {
+                            "El sistema no deja escanear desde la app: únete al hotspot CQKY_… en " +
+                                "Ajustes WiFi y pulsa Localizar."
+                        }
+                    }
                     else ->
                         "${list.size} red(es) visibles · la conectada: ninguna"
                 }
@@ -252,12 +421,14 @@ object WifiProbe {
      * network silently, so this is the door that exists.
      */
     private fun resuggestBike(app: Context, ssid: String) {
-        KoveLog.add("wifi", "red de la moto perdida: se vuelve a sugerir unirse a $ssid")
+        KoveLog.add("wifi", "red de la moto perdida: se vuelve a pedir unirse a $ssid sin abrir Ajustes")
         try {
             val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            // The bike hotspot is the saved network, so the re-join must not ask the rider
+            // to accept anything: Android joins a network whose password it has.
             val suggestion = WifiNetworkSuggestion.Builder()
                 .setSsid(ssid)
-                .setIsAppInteractionRequired(true)
+                .setIsAppInteractionRequired(false)
                 .build()
             // The old suggestion is removed first: `add` on the same SSID returns
             // ADD_DUPLICATE and the system never re-asks for the network.
@@ -287,19 +458,38 @@ object WifiProbe {
         }
         val firstTime = lastBike != bike.ssid
         lastBike = bike.ssid
-        if (KoveState.serviceRunning.value) return
-        if (!autoMirror) return
+        val armed = armedSsid.isNotEmpty() && armedSsid == bike.ssid
+        if (KoveState.serviceRunning.value) {
+            if (armed) disarmBikeConnect("el mirroring ya está en marcha en ${bike.ssid}")
+            return
+        }
+        if (!autoMirror && !armed) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-        val mac = prefs.getString("ble_mac", "").orEmpty()
-        val ssid = prefs.getString("hotspot_ssid", "").orEmpty()
+        val mac = armedMac.ifEmpty { prefs.getString(KEY_MAC, "").orEmpty() }
+        val ssid = prefs.getString(KEY_SSID, "").orEmpty()
         if (ssid.isNotEmpty() && ssid != bike.ssid) return
         if (mac.isEmpty()) {
             if (firstTime) {
                 publish("Auto-mirroring: falta el MAC BLE de la moto, no se arranca el mirroring")
             }
+            if (armed) disarmBikeConnect("falta el MAC BLE de la moto")
             return
         }
-        publish("Hotspot de la moto ${bike.ssid}: el mirroring arranca solo")
+        if (armed) {
+            // The rider pressed «Conectar moto» once, with the network saved. The phone is
+            // inside, so the arm is spent; the mirroring starts without a second press.
+            if (RemoteUiFocus.activeOwner.value == "main") {
+                // The phone is awake and the menu is in front: only the activity can launch the
+                // capture consent, so the arm hands the door to the UI (`joinLanded`).
+                publish("Entraste en el hotspot ${bike.ssid}: el móvil pide aceptar el espejo")
+                _joinLanded.value = bike.ssid
+                return
+            }
+            publish("Entraste en el hotspot ${bike.ssid}: el mirroring arranca solo (conexión armada)")
+            disarmBikeConnect("dentro del hotspot ${bike.ssid}")
+        } else {
+            publish("Hotspot de la moto ${bike.ssid}: el mirroring arranca solo")
+        }
         try {
             KoveRuntime.startMirror(app, mac, bike.ssid)
         } catch (e: Exception) {
@@ -386,14 +576,19 @@ object WifiProbe {
     }
 
     /**
-     * Suggest the hotspot to the system: Android shows a confirmation and joins it
-     * when in range. The app cannot join a network silently.
+     * Suggest the hotspot to the system. The app cannot join a network silently.
+     *
+     * [autoJoin] is the door of the **saved** network: `IsAppInteractionRequired(false)`
+     * asks Android to join without asking the rider. Android only honors it for a network
+     * it can authenticate (the password is in the phone, i.e. the rider joined it before),
+     * which is exactly the case of the saved hotspot, so an unsaved SSID must keep the
+     * interaction: the system has to ask the password.
      */
-    fun suggestJoin(context: Context, ssid: String) {
+    fun suggestJoin(context: Context, ssid: String, autoJoin: Boolean = false) {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val suggestion = WifiNetworkSuggestion.Builder()
             .setSsid(ssid)
-            .setIsAppInteractionRequired(true)
+            .setIsAppInteractionRequired(!autoJoin)
             .build()
         val code = try {
             wifi.addNetworkSuggestions(listOf(suggestion))
@@ -408,7 +603,12 @@ object WifiProbe {
             "wifi",
             when (code) {
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS ->
-                    "Sugerencia enviada: Android pedirá unirse a $ssid"
+                    if (autoJoin) {
+                        "Sugerencia de unirse a $ssid enviada sin preguntar (red guardada: Android la " +
+                            "conecta al estar en rango)"
+                    } else {
+                        "Sugerencia enviada: Android pedirá unirse a $ssid"
+                    }
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE ->
                     "$ssid ya está sugerida / guardada"
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_NOT_ALLOWED ->

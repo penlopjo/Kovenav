@@ -119,6 +119,9 @@ fun PhoneUi(
     onOpenWifiSettings: () -> Unit,
     onUseNetwork: (String) -> Unit,
     onJoinNetwork: (String) -> Unit,
+    /** La pulsación «Conectar» armada aterrizó dentro del hotspot: la activity lanza la ventana
+     *  de aceptar la captura (sólo una activity puede) y el servicio arranca con la proyección. */
+    onJoinLanded: (String) -> Unit,
     onConnectBike: (String, String) -> Unit,
     onScanBle: () -> Unit,
     onUseBondedMac: (String) -> Unit,
@@ -252,6 +255,10 @@ fun PhoneUi(
     val wifiStatus by WifiProbe.status.collectAsState()
     val wifiScanning by WifiProbe.scanning.collectAsState()
     val wifiOn by WifiProbe.wifiOn.collectAsState()
+    /** La red de la moto **guardada en el móvil**: la SSID que el teléfono tiene registrada, y la
+     *  que, por tanto, no necesita la pantalla de elegir red. Se lee de la Flow de `WifiProbe`, no
+     *  de un `remember`, para que la respuesta sea la misma tras matar el proceso. */
+    val savedWifi by WifiProbe.savedSsid.collectAsState()
     val bleDevices by BleBonds.bonded.collectAsState()
     val bleStatus by BleBonds.status.collectAsState()
     val overlayGranted by KoveState.overlayGranted.collectAsState()
@@ -279,6 +286,15 @@ fun PhoneUi(
             ssid = bike.ssid
             onUseNetwork(bike.ssid)
         }
+    }
+    // **La pulsación armada aterrizó dentro del hotspot**: el rider pulsó una sola vez
+    // «Conectar moto» con la red guardada, y el mirroring tiene que arrancar sin una segunda
+    // pulsación. La ventana de capturar pantalla solo la puede lanzar la activity, así que el
+    // aterrizaje (`WifiProbe.joinLanded`) se contesta aquí, en la puerta de la activity.
+    val joinLanded by WifiProbe.joinLanded.collectAsState()
+    LaunchedEffect(joinLanded) {
+        val s = joinLanded
+        if (s != null) onJoinLanded(s)
     }
     LaunchedEffect(bleDevices) {
         val kove = bleDevices.firstOrNull { it.isKove }
@@ -375,6 +391,7 @@ fun PhoneUi(
                     val canConnect = !running && (joinedBike != null || connectSsid.isNotEmpty())
                     val connectLabel = when {
                         running -> "Conectado"
+                        joinedBike == null && connectSsid == savedWifi -> "Conectar WiFi guardado"
                         joinedBike == null -> "Conectar WiFi de la moto"
                         else -> "Conectar moto"
                     }
@@ -420,10 +437,14 @@ fun PhoneUi(
                                 "y el hotspot (únete al CQKY_… en Ajustes WiFi)"
                         connectMac.isEmpty() ->
                             "Falta el MAC BLE: registra la moto y pulsa «Detectar moto BLE»"
+                        joinedBike == null && connectSsid == savedWifi ->
+                            "Estás fuera del hotspot $connectSsid, pero está guardada en el teléfono: " +
+                                "la app pide unirse sin abrir Ajustes WiFi y el mirroring arranca al " +
+                                "entrar, con esta misma pulsación."
                         joinedBike == null ->
                             "No estás unido al hotspot $connectSsid: la app manda la sugerencia " +
-                                "y abre Ajustes WiFi, acepta allí unirse. Estando dentro, vuelve " +
-                                "a pulsar y arranca el mirroring."
+                                "y abre Ajustes WiFi (es la primera vez: hay que escribir la " +
+                                "contraseña). Estando dentro, vuelve a pulsar y arranca el mirroring."
                         else -> "Conectar usa BLE ${connectMac.uppercase()} · WiFi $connectSsid"
                     },
                     fontSize = KoveSp.META.sp,
@@ -947,7 +968,7 @@ fun PhoneUi(
                         verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                     ) {
                         itemsIndexed(wifiNetworks) { _, n ->
-                            WifiRow(n, onUseNetwork, onJoinNetwork)
+                            WifiRow(n, savedWifi, onUseNetwork, onJoinNetwork)
                         }
                     }
                     RemoteUiScrollHint(wifiState, night, "redes")
@@ -1687,9 +1708,15 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun WifiRow(
     n: WifiNetwork,
+    savedSsid: String,
     onUseNetwork: (String) -> Unit,
     onJoinNetwork: (String) -> Unit,
 ) {
+    // La regla de la fila es la misma regla de `WifiProbe.connectStepOf`: una red **guardada**
+    // no se vuelve a elegir, se conecta; y la label del botón es la palabra que el rider ve y la
+    // que el anillo nombra, así que `Conectar` (guardada) y `Unirse` (hay que escribir la
+    // contraseña) son puertas distintas y la fila no miente.
+    val saved = n.ssid == savedSsid
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1700,13 +1727,15 @@ private fun WifiRow(
             Text(
                 (if (n.bikeHotspot) "★ " else "") + n.ssid +
                     (if (n.bikeHotspot) "  (moto)" else "") +
-                    (if (n.connected) "  · conectado" else ""),
+                    (if (n.connected) "  · conectado" else "") +
+                    (if (saved && !n.connected) "  · guardada" else ""),
                 style = KoveType.cardTitle,
             )
             val detail = buildString {
                 append(n.security)
                 if (n.band.isNotEmpty()) append(" · ${n.band}")
                 if (n.rssi != 0) append(" · ${n.rssi} dBm (${n.signal})")
+                if (saved) append(" · guardada en el móvil")
                 if (n.connected) append(" · IP ${n.phoneIp} · gw ${n.gateway}")
             }
             Text(detail, style = KoveType.mono, color = kovePalNow().soft)
@@ -1721,12 +1750,13 @@ private fun WifiRow(
             ) { Text("Usar") }
         } else {
             val key = RemoteUiKeys.wifiJoin(n.ssid)
+            val label = if (saved) "Conectar" else "Unirse"
             OutlinedButton(
                 onClick = { onJoinNetwork(n.ssid) },
                 modifier = Modifier
-                    .remoteUiTarget(key, "Unirse a ${n.ssid}", { onJoinNetwork(n.ssid) })
+                    .remoteUiTarget(key, "$label ${n.ssid}", { onJoinNetwork(n.ssid) })
                     .remoteUiRing(key, KoveShape.FIELD.dp),
-            ) { Text("Unirse") }
+            ) { Text(label, maxLines = 1) }
         }
     }
 }

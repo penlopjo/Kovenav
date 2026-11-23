@@ -191,6 +191,46 @@ la guía en marcha, la carta de línea tiene la altura del raíl y la carta de r
 El `tools/png-probe.py` de `tft_frame.png` con `🗺` y `🛣` abiertos no debe ver la banda del mapa tapada
 por cartas montadas.
 
+## La WiFi de la moto: red guardada = una sola pulsación, sin pantalla de elegir red
+
+- **La regla está escrita una sola vez**, en `WifiProbe.connectStepOf` (core, no en un layout de
+  Compose): la pantalla del teléfono y el pintado leen la misma respuesta.
+  `MIRROR` (dentro del hotspot) → `JOIN_SAVED` (la SSID es la guardada) → `PICK_NETWORK` (nunca
+  unida: hay que escribir la contraseña).
+- **`guardada` = `hotspot_ssid` en prefs**, y la única fuente de conocimiento que tiene la app: el
+  sistema **no** deja leer las redes configuradas (API de device-owner). La pref se llena la primera
+  vez que el teléfono entra en `CQKY_…` (`WifiProbe.saveBikeSsid`, la única puerta que escribe la
+  SSID: prefs + Flow + línea de log), y ese es exactamente el momento en que el sistema queda con la
+  contraseña, así que Android se une solo al estar en rango. No hace falta volver a elegir red, y
+  abrir Ajustes WiFi es la puerta que **no** se abre en este paso: el rider ya unió esa red y le estaríamos
+  pidiendo una contraseña que el móvil tiene.
+- **La pulsación se arma** (`WifiProbe.armBikeConnect`): «Conectar moto» con la red guardada pide unirse
+  sin interacción (`IsAppInteractionRequired(false)`) y deja armado el mirroring, de forma que **entrar
+  en el hotspot arranca el servicio**. Sin el arm el rider pulsa dos veces (una para pedir unirse, otra
+  dentro para arrancar), y la segunda es la que nadie hace con guantes y el móvil en el bolsillo.
+  El arm vence a los 25 s: si el teléfono no entró, la contraseña no está en el móvil (el rider olvidó la
+  red en Ajustes WiFi), y la línea dice la puerta que queda, que es elegir la red.
+- **La ventana de capturar pantalla es la única barrera del rider**: sólo una activity puede lanzarla, así
+  que el aterrizaje se publica en `WifiProbe.joinLanded` y lo contesta `PhoneUi` con `onJoinLanded` →
+  `projectionLauncher` en `MainActivity`. Con el móvil en el bolsillo no hay ventana, y el arm arranca la
+  vía pintada desde detrás (`RemoteUiFocus.activeOwner` dice si el menú está delante).
+- Las líneas del log de esta puerta: `conectar: $s está guardada en el teléfono: no se abre Ajustes WiFi, se
+  pide unirse sin preguntar, y el mirroring arranca al entrar (una sola pulsación)`,
+  `conectar: conexión armada a $s: el mirroring arranca al entrar en el hotspot`,
+  `wifi: Sugerencia de unirse a $s enviada sin preguntar (red guardada: Android la conecta al estar en rango)`,
+  `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo`,
+  `conectar: conexión armada cerrada: dentro del hotspot CQKY_…`,
+  `wifi: Sigues fuera de CQKY_…: el teléfono no se unió a la red guardada, así que la contraseña no está en el móvil`,
+  `conectar: no hay WiFi guardado para $s: se manda la sugerencia y se abre Ajustes WiFi (elige la red y escribe la contraseña)`.
+- La fila de la lista de redes dice la misma regla con la palabra del botón: **`Conectar`** (guardada, se
+  pide sin preguntar) y **`Unirse`** (hay que escribir la contraseña), y la fila apunta
+  `· guardada en el móvil`. La de la raíz es `Conectar WiFi guardado`.
+- `resuggestBike` (la red de la moto perdida, medida con `CMD_UNWANTED_NETWORK` por la hotspot sin
+  internet) pide unirse **sin interacción**: es la red guardada, y Android la reconecta solo.
+- Comprobación JVM: `WifiConnectRuleTest` (6) — dentro del hotspot manda la captura; guardada = conectar,
+  no elegir; la pulsación que no teclea usa lo que la app sabe; una SSID nunca unida es la pantalla de
+  Ajustes WiFi; la SSID se compara recortada (el `connectionInfo` de este teléfono llega entrecomillado).
+
 ## Prueba física requerida
 
 Encendido, la TFT enseña la pantalla del teléfono (`modo espejo`, `display N`, `pantalla TFT ON`);
@@ -198,3 +238,11 @@ dormido, enseña teselas rellenando (`modo pintado`, `cola N`). En las dos vías
 `KB/s entregados` medidos con `tools/fps.ps1`. El tamaño del encoder es el panel de la Kove
 (600x1024) y el teléfono es 1080x2400, y el log escribe los dos ratios: **si la Kove estira el frame
 espejado o lo encaja en una letra es una medida de campo**, no un hecho de código.
+
+**Con la WiFi de la moto guardada** (la prueba que el rider pide, `[hardware]`): con el teléfono fuera del
+hotspot y `hotspot_ssid` lleno, una sola pulsación de `Conectar WiFi guardado` en la raíz tiene que
+**no** abrir Ajustes WiFi, unir el teléfono a `CQKY_…` solo, y arrancar el mirroring al entrar. En el log
+se lee `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQKY_… enviada sin preguntar`,
+y `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo` (encendido) o
+`el mirroring arranca solo (conexión armada)` (en el bolsillo). Si a los 25 s el teléfono no entró, la
+línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Ajustes WiFi.

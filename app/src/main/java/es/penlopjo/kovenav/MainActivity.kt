@@ -196,6 +196,9 @@ class MainActivity : ComponentActivity() {
             .filter { it.isNotEmpty() }
             .toSet()
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
+        // La red guardada entra en el Flow al arrancar: el proceso se mata en el bolsillo, y la
+        // respuesta de «está guardada» tiene que ser la misma tras el arranque que antes.
+        WifiProbe.loadSavedSsid(this)
         // The notification's "Compartir registro" action lands here.
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
 
@@ -207,11 +210,22 @@ class MainActivity : ComponentActivity() {
                 savedSsid = prefs.getString(KEY_SSID, "").orEmpty(),
                 onLocateWifi = { WifiProbe.refresh(this) },
                 onOpenWifiSettings = { WifiProbe.openWifiSettings(this) },
-                onUseNetwork = { ssid ->
-                    prefs.edit().putString(KEY_SSID, ssid).apply()
-                    KoveLog.add("wifi", "SSID guardado: $ssid")
+                onUseNetwork = { ssid -> WifiProbe.saveBikeSsid(this, ssid) },
+                onJoinNetwork = { ssid ->
+                    // La red guardada se pide **sin interacción**: el teléfono tiene la contraseña y
+                    // Android la conecta solo; una SSID sin guardar tiene que pedir la contraseña.
+                    WifiProbe.suggestJoin(this, ssid, autoJoin = ssid == WifiProbe.savedSsid.value)
                 },
-                onJoinNetwork = { ssid -> WifiProbe.suggestJoin(this, ssid) },
+                onJoinLanded = { ssid ->
+                    // The armed press landed inside the hotspot: only an activity can launch the
+                    // capture consent, so the arm hands the door here and the service starts with
+                    // the accepted projection (the same door as «Conectar moto» estando dentro).
+                    pendingMac = prefs.getString(KEY_MAC, "").orEmpty()
+                    pendingSsid = ssid
+                    val mgr = getSystemService(MediaProjectionManager::class.java)
+                    projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                    WifiProbe.clearJoinLanded()
+                },
                 // One press for the whole link, in the order Android allows: first the
                 // phone joins the bike hotspot (the system shows the confirmation, the
                 // app cannot join silently), and only once inside, mirroring starts.
@@ -462,29 +476,55 @@ class MainActivity : ComponentActivity() {
      * mirroring service, which needs the phone inside `CQKY_…` for the TFT to reach
      * the TCP ports. Starting the service outside the hotspot only produces a log
      * line saying the TFT never opened port 17818.
+     *
+     * The three steps are the rule of `WifiProbe.connectStepOf`, written in core. The
+     * rider's point is the middle one: a WiFi **already saved** in the phone must not send
+     * the rider back to the WiFi picker, because the phone has the password and joins the
+     * hotspot by itself; the press arms the mirroring, so landing inside starts the service
+     * and the rider presses **once**, not twice.
      */
     private fun connectBike(mac: String, ssid: String) {
         val m = mac.trim()
         val s = ssid.trim()
-        prefs.edit().putString(KEY_MAC, m).putString(KEY_SSID, s).apply()
+        prefs.edit().putString(KEY_MAC, m).apply()
+        // The SSID has one writer (`WifiProbe.saveBikeSsid`), so the Flow, the prefs and the
+        // log line cannot drift.
+        if (s.isNotEmpty()) WifiProbe.saveBikeSsid(this, s)
         val bike = WifiProbe.networks.value.firstOrNull { it.connected && it.bikeHotspot }
-        if (bike != null) {
-            KoveLog.add("conectar", "dentro del hotspot ${bike.ssid} · IP ${bike.phoneIp}: mirroring")
-            // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the
-            // activity; the service builds the projection with the result it gets back.
-            pendingMac = m
-            pendingSsid = s
-            val mgr = getSystemService(MediaProjectionManager::class.java)
-            projectionLauncher.launch(mgr.createScreenCaptureIntent())
-        } else {
-            KoveLog.add(
-                "conectar",
-                "el teléfono no está en el hotspot de la moto: se manda la sugerencia y se abre " +
-                    "Ajustes WiFi (acepta allí unirse a $s), y al estar dentro vuelve a pulsar",
-            )
-            if (s.isNotEmpty()) WifiProbe.suggestJoin(this, s)
-            WifiProbe.openWifiSettings(this)
-            WifiProbe.refresh(this)
+        val saved = WifiProbe.savedSsid.value
+        when (WifiProbe.connectStepOf(bike?.ssid.orEmpty(), saved, s)) {
+            WifiProbe.ConnectStep.MIRROR -> {
+                KoveLog.add("conectar", "dentro del hotspot ${bike?.ssid} · IP ${bike?.phoneIp}: mirroring")
+                // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the
+                // activity; the service builds the projection with the result it gets back.
+                pendingMac = m
+                pendingSsid = bike?.ssid.orEmpty()
+                val mgr = getSystemService(MediaProjectionManager::class.java)
+                projectionLauncher.launch(mgr.createScreenCaptureIntent())
+            }
+            WifiProbe.ConnectStep.JOIN_SAVED -> {
+                // The press may type nothing (the root button uses what the app knows): the SSID to
+                // join is the saved one, and the log names the network the rider is going to be on.
+                val target = s.ifEmpty { saved }
+                KoveLog.add(
+                    "conectar",
+                    "$target está guardada en el teléfono: no se abre Ajustes WiFi, se pide unirse sin " +
+                        "preguntar, y el mirroring arranca al entrar (una sola pulsación)",
+                )
+                WifiProbe.armBikeConnect(m, target)
+                WifiProbe.suggestJoin(this, target, autoJoin = true)
+                WifiProbe.refresh(this)
+            }
+            WifiProbe.ConnectStep.PICK_NETWORK -> {
+                KoveLog.add(
+                    "conectar",
+                    "no hay WiFi guardado para $s: se manda la sugerencia y se abre Ajustes WiFi " +
+                        "(elige la red y escribe la contraseña), y al estar dentro vuelve a pulsar",
+                )
+                if (s.isNotEmpty()) WifiProbe.suggestJoin(this, s, autoJoin = false)
+                WifiProbe.openWifiSettings(this)
+                WifiProbe.refresh(this)
+            }
         }
     }
 
