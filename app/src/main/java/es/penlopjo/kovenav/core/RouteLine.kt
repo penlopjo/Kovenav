@@ -234,7 +234,9 @@ object RouteLine {
      *
      * The unit is the rail's own (dp on the phone, px on the panel): the function is the same on both
      * screens, so the same two marks 200 m apart drop on the phone and drop on the bike. What the rail
-     * hides is said in the caption ([layLabel]); the map pin and the chips row still show the mark.
+     * hides is **not painted under the rail** (the rider asked the POI summary out of the line, 2026-11-23):
+     * the count of the drops goes to the field log (`N caída(s)`), and the mark itself keeps living in the
+     * map pin and in the chips row. See [dropped].
      */
     fun lay(marks: List<LineMark>, totalKm: Double, railH: Int, rowH: Int): List<LinePlaced> {
         if (totalKm <= 0.0 || railH <= 0 || rowH <= 0) return emptyList()
@@ -276,31 +278,8 @@ object RouteLine {
         return marks.filter { it !in kept }
     }
 
-    /** The caption under the rail: the counts of the marks the rail **paints**, plus the marks it dropped.
-     *  A rail that silently hides marks is a rail the rider trusts less, so the count of what is not
-     *  painted is said out loud. */
-    fun layLabel(placed: List<LinePlaced>, marks: List<LineMark>): String {
-        val hidden = dropped(marks, placed).size
-        val c = counts(placed.map { it.mark })
-        return if (hidden > 0) "$c · $hidden no pintados" else c
-    }
-
     /** The words under a mark: the road **ahead** of the rider (`850 m`, `2,4 km`). */
     fun aheadLabel(kmAhead: Double): String = RoadPois.distLabel((kmAhead * 1000).toInt())
-
-    /** The caption: the counts per kind the rail paints (`2 📷 · 1 ⛽`). */
-    fun counts(marks: List<LineMark>): String =
-        marks.groupingBy { it.kind }.eachCount().entries
-            .sortedBy { it.value }
-            .joinToString(" · ") { "${it.value} ${iconOf(it.key)}" }
-
-    /** The cut the line prints under the rail. It names the two rules the rider needs to read:
-     *  a corridor POI must be beside the road, and a radar is a roadside object. */
-    fun cutLabel(): String {
-        val poiKm = "%.1f".format(MAX_OFF_KM)
-        val radarM = (RADAR_MAX_OFF_KM * 1000).toInt()
-        return "POI ≤ $poiKm km · radar ≤ $radarM m de la carretera"
-    }
 
     /** The words Ajustes prints under the ticks: which kinds are on, and the cut the rail applies. */
     fun kindsLabel(kinds: Set<String>): String {

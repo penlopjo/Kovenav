@@ -470,8 +470,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             lp.topMargin = pl.y
             lineLabels.addView(tv, lp)
         }
-        lineCounts.text = RouteLine.layLabel(placed, marks) + " · " + RouteLine.cutLabel()
-        lineCounts.setTextColor(p.soft)
+        // la carta no pinta resumen de POIs debajo del raíl (el rider lo sacó de la línea el 2026-11-23):
+        // el raíl es la escala, y lo que la escala se come se dice en el log de pintado, no en la carta
         val rows = placed.size
         val fallen = RouteLine.dropped(marks, placed).size
         if (rows != lastLineRows || fallen != lastLineFallen) {

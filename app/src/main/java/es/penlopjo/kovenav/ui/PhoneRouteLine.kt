@@ -43,9 +43,10 @@ import es.penlopjo.kovenav.ui.theme.KoveType
  * **remain** to it (`⛽ 2,4 km`, `📷 950 m`). **The rail runs bottom-to-top**: the rider disc climbs as
  * the ride advances, and the `🏁` waits at the top row (see `RouteLine.slotOf`), which is how the rider
  * asked for it (2026-11-23): reading a progress bar that fills downwards put the road ahead below the
- * thumb. The head says how far the ride is, the tail counts what is ahead, so one glance answers
- * "how much is left and what do I pass", without opening a card and without the SDK's footer, which the
- * app does not own.
+ * thumb. The head says how far the ride is, and the rail rows are the only letters of the card: the card
+ * paints **no POI summary under the rail** (the rider took it out on 2026-11-23), so one glance answers
+ * "how far is left and what do I pass" without opening a card and without the SDK's footer, which the app
+ * does not own.
  *
  * It is a **read-only** surface: it registers no ring key, and the door of the radar watch stays the
  * `📷` tile of the layers panel ([es.penlopjo.kovenav.core.RemoteUiKeys.LAYERS_RADAR_WATCH]). What
@@ -92,7 +93,6 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        var layCaption = ""
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // The rail's room is what this Box measured, not a dp budget: the lay is computed in the
             // same unit the labels are drawn in, so the same two marks drop the same way here and on
@@ -100,7 +100,6 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             val railH = maxHeight.value.toInt()
             val rowH = KoveSize.BAR_ROW.toInt()
             val placed = RouteLine.lay(marks, totalKm, railH, rowH)
-            layCaption = RouteLine.layLabel(placed, marks)
             val railW = KoveSize.MARK_R.dp * 2f
             Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
                 Canvas(modifier = Modifier.width(railW).fillMaxHeight()) {
@@ -151,16 +150,10 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
                 }
             }
         }
-        Text(
-            // The caption counts the marks the rail **paints** and says the marks the scale dropped, so
-            // the rider knows the rail is not the whole corridor (the hidden marks live in the map pin).
-            // The caption is computed **inside** the measured Box (where `placed` lives) and hung here.
-            layCaption + " · " + RouteLine.cutLabel(),
-            style = KoveType.meta,
-            color = pal.soft,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // The card paints **no POI summary under the rail** (the rider took it out of the line on
+        // 2026-11-23): the rail is the scale, and the rail rows are the only letters of the card. What
+        // the scale drops is not painted here; it goes to the field log (`N caída(s)`), and the mark
+        // lives in the map pin and in the chips row.
     }
 }
 

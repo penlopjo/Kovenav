@@ -179,7 +179,7 @@ class MapLeftBandTest {
         // at its own km would put it over the flag. The rider reads the count of what is not painted.
         assertEquals(listOf(RouteLine.DEST), placed.map { it.mark.kind })
         assertEquals("gas", RouteLine.dropped(marks, placed).first().kind)
-        assertTrue("la cuenta dice 1 no pintado", RouteLine.layLabel(placed, marks).contains("1 no pintados"))
+        // la carta de la línea no pinta resumen de POIs, así que la cuenta no está en la carta
         assertTrue("el raíl pinta las filas que caben en la sala",
             placed.last().y + KoveSize.BAR_ROW <= railDp)
         // Planning (the pill column ends higher, the card keeps its top): the rail is the whole room,

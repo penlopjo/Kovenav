@@ -139,7 +139,8 @@ class RouteLineTest {
         assertEquals(50, near.radar.limitKmh)
         assertEquals("50", nearAndFar[1].label)
         assertEquals(0.05, RouteLine.RADAR_MAX_OFF_KM, 1e-9)
-        assertTrue("la cuenta describe el corte de radar", RouteLine.cutLabel().contains("radar ≤ 50 m"))
+        // el corte de 50 m es la regla del censo: la carta de la línea no pinta resumen de POIs, así que
+        // lo que se comprueba es que el radar del lado (80 m) no entra en el raíl (`onlyFar`)
     }
 
     /** A 400 km ride does not paint a rail of dots: the rail takes the **nearest** marks ahead, so
@@ -195,9 +196,9 @@ class RouteLineTest {
         val dropped = RouteLine.dropped(marks, placed)
         assertEquals(1, dropped.size)
         assertEquals("gas", dropped.first().kind)
-        // the caption says what the rail hides, so the rider knows the rail is not the whole corridor
-        assertTrue("la cuenta dice 1 no pintado", RouteLine.layLabel(placed, marks).contains("1 no pintados"))
-        assertTrue("la cuenta pinta lo que sí está en el raíl", RouteLine.layLabel(placed, marks).contains("1 📷"))
+        // lo que el raíl esconde **no se pinta debajo del raíl** (la carta no tiene resumen de POIs), así
+        // que la prueba lo que comprueba es que la marca caída sigue existiendo en el censo
+        assertEquals("Gas km 10", dropped.first().label)
     }
 
     /** The priority order (see [RouteLine.rankOf]): `🏁` first, the waypoints, the radar, the corridor. The
@@ -214,8 +215,6 @@ class RouteLineTest {
         assertEquals(RouteLine.DEST, placed.first().mark.kind)
         assertEquals(0, placed.first().y) // la `🏁` abre el raíl por arriba
         assertEquals(5, RouteLine.dropped(marks, placed).size)
-        assertTrue("la cuenta dice 5 no pintados: ${RouteLine.layLabel(placed, marks)}",
-            RouteLine.layLabel(placed, marks).endsWith("5 no pintados"))
     }
 
     /** **La dirección del raíl** (la petición del rider del 2026-11-23): la línea corre **de abajo hacia
@@ -258,15 +257,11 @@ class RouteLineTest {
         assertEquals(emptyList<LinePlaced>(), RouteLine.lay(m, total2, 0, 26))
     }
 
-    /** The caption and the Ajustes words: the counts of what the rail paints, and the kinds ticked. */
+    /** The Ajustes words: the kinds ticked, in the words the rider reads. The line card paints **no POI
+     *  summary** under the rail (the rider took it out on 2026-11-23), so the counts are not the line's
+     *  words: the rail rows are. */
     @Test
-    fun `the_caption_and_the_kinds_are_the_words_the_rider_reads`() {
-        val pois = listOf(gas("Reppsa", 40.1, 0.0), gas("Otra", 40.3, 0.0))
-        val radars = listOf(RadarOnRoute(Radar(1, 40.2, 0.0, 50, 0, ""), 22.2, 0.04, true))
-        val m = RouteLine.marks(route2, coords, pois, radars, setOf("gas", "radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
-        val c = RouteLine.counts(m)
-        assertTrue("la cuenta dice 2 ⛽: $c", c.contains("2 ⛽"))
-        assertTrue("la cuenta dice 1 📷: $c", c.contains("1 📷"))
+    fun `the_kinds_are_the_words_the_rider_reads`() {
         assertEquals("⛽ Gasolinera 📷 Radar", RouteLine.kindsLabel(setOf("gas", "radar")))
         assertTrue(RouteLine.kindsLabel(emptySet()).contains("ningún tipo"))
         assertEquals(RouteLine.DEFAULT_KINDS, setOf("radar", "gas"))

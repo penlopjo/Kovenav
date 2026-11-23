@@ -302,13 +302,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
     internal val lineView = skin.LineView()
     internal val lineLabels = FrameLayout(context)
-    internal val lineCounts = skin.tv("", KoveSp.META, 0)
     /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
      *  del panel da altura, la línea usa la altura medida del `lineView`, no este tope. */
     internal val railHdp = KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS
-    /** The height of the line card in px: the rail of `railHdp` dp plus the two META rows the card
-     *  reads, with the same rule as the phone card (the phone reserves `BAR_ROW × MAX_PANEL_MARKS`
-     *  for the rail and the card wraps its letters). The old `weight = 1` stretched the card until it
+    /** The height of the line card in px: the rail of `railHdp` dp plus the **one** META row the card
+     *  reads (the title), with the same rule as the phone card (the phone reserves `BAR_ROW ×
+     *  MAX_PANEL_MARKS` for the rail and the card wraps its letters). The card paints **no POI summary
+     *  under the rail** (the rider took it out on 2026-11-23), so the card pays one letter row, not two.
+     *  The old `weight = 1` stretched the card until it
      *  filled the whole band, so the line card painted **over** the route card at bottom-left: the
      *  rider's report of 2026-11-23 says the panels of the TFT look big and cover each other. The card
      *  pays the phone number, not the band. */
@@ -454,7 +455,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
         lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), 0, 1f))
         lineRow.addView(lineLabels, skin.lin(0, 0, 1f))
-        lineCard.addView(lineCounts, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) })
 
         planColumn.addView(
             pill,

@@ -34,10 +34,12 @@ object PanelBand {
     fun tilesColumnPx(density: Float, scale: Float, tiles: Int): Float =
         tiles * px(density, scale, KoveSize.TILE) + (tiles - 1) * px(density, scale, KoveSpace.GAP)
 
-    /** The line card: the rail rows + the two META rows the card reads. */
+    /** The line card: the rail rows + the **one** META row the card reads (the title). The card paints
+     *  no POI summary under the rail (the rider took it out on 2026-11-23), so the card pays one letter
+     *  row and the rail gets the room the caption used to take. */
     fun lineCardPx(density: Float, scale: Float): Float =
         px(density, scale, KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS) +
-            2 * px(density, scale, KoveSp.META) + 2 * px(density, scale, KoveSpace.SM)
+            1 * px(density, scale, KoveSp.META) + 2 * px(density, scale, KoveSpace.SM)
 
     /** The radar card: the speed circle + the card padding top and bottom. */
     fun radarCardPx(density: Float, scale: Float): Float =

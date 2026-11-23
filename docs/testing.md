@@ -199,14 +199,12 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `RouteLineTest` — la línea de la izquierda (23): paradas y destino, tipos tickados, la etiqueta es la carretera
   **por delante** (`kmAhead`, redondeada a un decimal), el corte de 1,0 km para POI, el corte de 50 m para radar,
   lo de detrás no se pinta, el raíl acaba en la última parada, el radar solo si la fila está on, la cámara mira
-  y cae dentro de 50 m, el pie `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, el tope de 7 del móvil, **la dirección
-  del raíl** (`the_rail_runs_bottom_to_top`: el km 0 es la fila de abajo `railH - rowH`, la `🏁` es la fila de arriba
-  `y = 0`, la mitad de la carretera es la mitad del raíl, y la fracción de relleno es la misma que pinta la pantalla),
-  **la escala
-  del `lay`** (cada fila pinta en el slot de su km **medido desde abajo**; dos marcas pegadas no se empujan: la
-  prioridad `🏁` > `●` >
-  `📷` > corredor se queda la fila y la otra se cae, y el pie dice `N no pintados`), el raíl estrecho (las filas que
-  no caben caen, y la última no sale del raíl), los glifos
+  y cae dentro de 50 m, el tope de 7 del móvil, **la dirección del raíl** (`the_rail_runs_bottom_to_top`: el km 0
+  es la fila de abajo `railH - rowH`, la `🏁` es la fila de arriba `y = 0`, la mitad de la carretera es la mitad del
+  raíl, y la fracción de relleno es la misma que pinta la pantalla), **la escala del `lay`** (cada fila pinta en el
+  slot de su km **medido desde abajo**; dos marcas pegadas no se empujan: la prioridad `🏁` > `●` > `📷` > corredor
+  se queda la fila y la otra se cae), el raíl estrecho (las filas que no caben caen, y la última no sale del raíl),
+  **la carta sin resumen de POIs** (la mesa de tipos es `kindsLabel`, y la carta no pinta pie de cuenta), los glifos
   de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.
 - `RouteLineTest` — el Tbt viejo y la carretera del SDK (3): con la guía **parada** (`guiding = false`),
   `remainingMeters = 0` de la guía anterior **no** pone el disco en la meta (el par sale de la carretera, `kmNow = 0`

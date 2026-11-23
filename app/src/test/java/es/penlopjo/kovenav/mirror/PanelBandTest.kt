@@ -41,8 +41,9 @@ class PanelBandTest {
     @Test
     fun `the line card pays the rail, not the band`() {
         val line = PanelBand.lineCardPx(density, scale)
-        // rail (26 dp × 5 rows = 130 dp = 182 px) + two META rows + the two SM margins
-        assertEquals(182f + 2 * 16.8f + 2 * 11.2f, line, 0.1f)
+        // rail (26 dp × 5 rows = 130 dp = 182 px) + **one** META row (the title) + the two SM margins:
+        // the card paints no POI summary under the rail, so it pays one letter row
+        assertEquals(182f + 1 * 16.8f + 2 * 11.2f, line, 0.1f)
         assertTrue("the line card ($line px) must not fill the band ($bandH px)", line < bandH)
     }
 

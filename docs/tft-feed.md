@@ -167,7 +167,8 @@ escala:
   maxHeight * 0.35`, y la Kove la dejaba crecer hasta tapar las cartas de guía de arriba.
 
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
-`lineCardPx` = el raíl (`BAR_ROW × MAX_PANEL_MARKS`) + dos filas `KoveSp.META` + dos `KoveSpace.SM`;
+`lineCardPx` = el raíl (`BAR_ROW × MAX_PANEL_MARKS`) + **una** fila `KoveSp.META` (el título: la carta no
+pinta resumen de POIs debajo del raíl, el rider lo sacó el 2026-11-23) + dos `KoveSpace.SM`;
 `routeCardPx` = `band × 0.35`; `guidancePx` = la carta de radar + `SM` + la carta de línea; la suma de
 la guía y la carta de ruta **cabe en la banda** (341,6 + 224 = 565,6 ≤ 640). La carta de capas entra en
 la banda de **arriba** (`Gravity.TOP | END`, `KoveSpace.SM` de margen, el ancho de la banda menos los

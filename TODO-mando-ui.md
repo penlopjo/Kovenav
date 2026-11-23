@@ -100,21 +100,27 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   y la marca cuya fila está ocupada **se cae** (sigue viva en el pin del mapa y en la fila de chips). Quién
   se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, después las paradas `●` del camino, después el
   radar `📷`, después los POIs del corredor; dentro de la misma prioridad, la marca más cercana al rider coge
-  la fila. El pie de la línea dice la cuenta de lo pintado y `N no pintados` (`RouteLine.layLabel`, el móvil y
-  la TFT), y el log de pintado escribe `N caída(s)`. **Y el raíl corre de abajo hacia arriba** (el rider lo
+  la fila. **La carta de la línea no pinta resumen de POIs debajo del raíl** (el rider lo sacó el mismo
+  día): la carta tiene el título, el raíl y las filas de las marcas, y ningún pie de cuenta. Lo que la
+  escala se come se dice en el log de pintado (`N caída(s)`), que es donde el campo se comprueba, y en
+  Ajustes `RouteLine.kindsLabel` dice los tipos tickados. `RouteLine.layLabel`, `RouteLine.counts` y
+  `RouteLine.cutLabel` se van con el pie (no quedan puertas sin pantalla), y la carta de la TFT paga **una**
+  fila `KoveSp.META` (el título), no dos, así que el raíl gana la sala que el pie ocupaba.
+  **Y el raíl corre de abajo hacia arriba** (el rider lo
   pidió el mismo día: la línea tenía que correr hacia arriba, no al revés): el km 0 y el disco del rider en la
   fila de abajo (`y = railH - rowH`), la `🏁` en la fila de arriba (`y = 0`), y el relleno crece **desde el
   borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la TFT igual), así que la carretera
   que queda está **por encima** del pulgar y el disco sube con la ruta.
   `RouteLineTest` (23) fija la regla: dos gasolineras a
   200 m (la cercana coge su fila, la otra se cae), el caso del rider (⛽ 10 km + 📷 11 km: el raíl de 182 dp
-  pinta el radar en su km y el pie dice `1 no pintados`), la `🏁` que **abre** el raíl por arriba con 5 ⛽ pegadas
-  (`5 no pintados`), el raíl estrecho donde cada fila comprobada está en el slot de su km y ninguna se solapa,
-  y **la dirección** (`the_rail_runs_bottom_to_top`: km 0 abajo, `🏁` arriba, la mitad de la carretera es la mitad
-  del raíl).
+  pinta el radar en su km, y la gasolinera queda fuera del raíl), la `🏁` que **abre** el raíl por arriba con
+  5 ⛽ pegadas (las 5 se caen), el raíl estrecho donde cada fila comprobada está en el slot de su km y ninguna
+  se solapa, y **la dirección** (`the_rail_runs_bottom_to_top`: km 0 abajo, `🏁` arriba, la mitad de la carretera
+  es la mitad del raíl).
   **Medir en la Kove**: con dos marcas pegadas, el raíl pinta la de mayor prioridad en la fila de su km y la
-  otra no aparece; el pie de la TFT dice `1 no pintados` y el log `línea TFT: N fila(s) en Npx de rail · 1
-  caída(s)`; al separar las dos marcas (10 km y 20 km) pintan las dos en su sitio. **Y la dirección**: arrancar
+  otra no aparece; el log `línea TFT: N fila(s) en Npx de rail · 1
+  caída(s)` lo dice, y la carta **no tiene pie de cuenta** (sólo título, raíl y filas); al separar las dos
+  marcas (10 km y 20 km) pintan las dos en su sitio y el log dice `0 caída(s)`. **Y la dirección**: arrancar
   la guía en el km 0 pone el disco del rider en la **fila de abajo** del raíl de la TFT, la `🏁` está en la
   **fila de arriba**, y al avanzar 2 km el disco tiene que estar **más arriba** que antes con el relleno
   cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo. commit: `452e7a2` `linea: el rail corre de abajo hacia arriba`

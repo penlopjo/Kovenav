@@ -10,11 +10,12 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 
 ## Dónde vive
 
-- `core/RouteLine.kt` — la regla pura: marcas, relleno, colocación en el raíl, cuenta del pie, la
+- `core/RouteLine.kt` — la regla pura: marcas, relleno, colocación en el raíl, la
   mesa de tipos. La pintan el móvil y la TFT, cada una con su unidad (dp en el móvil, px en la
   pantalla de la Kove).
 - `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + disco del rider + filas con
-  glifo y lo que falta (`RouteLine.tag`). Publica su borde derecho por `onGloballyPositioned` en
+  glifo y lo que falta (`RouteLine.tag`), **sin resumen de POIs debajo del raíl**. Publica su borde
+  derecho por `onGloballyPositioned` en
   la ranura `line` de `MapLeftBand`. **El raíl corre de abajo hacia arriba** (`RouteLine.slotOf`).
 - `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
   altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
@@ -52,9 +53,10 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   con `0,05 km`, y `RouteLine` pinta el `📷` solo si su proyección está dentro de 50 m. Un radar en
   una carretera paralela no entra en la línea, aunque esté a 1 km. El radar solo se pinta si la
   fila está on, la cámara mira a la carretera (`facing`) y cae dentro de los 50 m.
-- **El pie de la línea escribe las dos tijeras**: `RouteLine.cutLabel()` dice
-  `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, porque el radio de un radar es la acera, y el
-  radio de un POI es la carretera de al lado. Las dos tijeras no se presupuestan: se leen.
+- **La carta de la línea no pinta resumen de POIs debajo del raíl** (el rider lo sacó el 2026-11-23): la
+  carta tiene el título (`N km de total`), el raíl y las filas de las marcas, y **ningún pie**. Las dos
+  tijeras del censo (`MAX_OFF_KM` 1,0 km, `RADAR_MAX_OFF_KM` 50 m) siguen siendo la regla, y se leen en
+  el log y en Ajustes, no pintadas en la carta.
 - **El raíl corre de abajo hacia arriba** (la petición del rider del 2026-11-23): el km 0 y el disco del
   rider en la **fila de abajo** (`y = railH - rowH`), la `🏁` en la **fila de arriba** (`y = 0`), y el
   relleno que crece **desde el borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la
@@ -73,11 +75,11 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   fila está ocupada se **cae**, nunca se mueve. Quién se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, luego las
   paradas `●` del camino, luego el radar `📷`, luego los POIs del corredor; dentro de una prioridad, la
   marca **más cercana al rider** coge la fila, porque el rider lee lo que viene primero. Lo que se cae
-  sigue vivo en el pin del mapa y en la fila de chips, y el pie de la línea lo dice: `RouteLine.layLabel`
-  pinta la cuenta de lo que **sí** está en el raíl y `N no pintados`.
-- El pie de la línea es la cuenta de lo pintado, no del censo: `layLabel(placed, marks)` (el móvil en
-  `ui/PhoneRouteLine.kt`, la TFT en `mirror/TftPanelRender.kt`) + `cutLabel()`. Un raíl que esconde
-  marcas sin decirlo es un raíl en el que el rider confía menos.
+  sigue vivo en el pin del mapa y en la fila de chips.
+- Lo que el raíl esconde **no se escribe en la carta**: no hay pie de cuenta. Se dice en el log de pintado
+  (`N caída(s)`), que es donde el campo se comprueba, y en Ajustes la mesa de tipos tickados
+  (`RouteLine.kindsLabel`). Un raíl que esconde marcas no es un raíl que mienta: lo que no cabe en la
+  escala está en el pin del mapa y en la fila de chips.
 - Las filas se ordenan por `y`, que en este raíl es la carretera **de arriba hacia abajo** (`y = 0` es la
   `🏁`, `y = railH - rowH` es el km 0), y la fila compartida la gana la prioridad `rankOf`: `🏁` abre por
   arriba, después las paradas `●`, después el radar, después el
@@ -269,16 +271,17 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 22: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+- `RouteLineTest` — 23: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
   detrás no se pinta, el radar solo si mira, **el corte del radar a 50 m** (`the_radar_mark_is_cut_at_50m`:
   un radar a 200 m no entra en el raíl, uno a 40 m sí), el tope del móvil, la **escala del `lay`**
   (`the_lay_keeps_the_true_slot_and_drops_the_mark_that_overlaps`: dos gasolineras a 200 m, la cercana
   coge su fila y la otra se cae; `the_radar_takes_the_row_the_gas_station_at_11_km_wants`: el caso del
-  rider, ⛽ a 10 km y 📷 a 11 km — el raíl de 182 dp pinta el radar en su km y el pie dice `1 no pintados`;
-  `the_flag_closes_the_rail_and_the_corridor_is_dropped`: 5 ⛽ en los últimos 5 km, la `🏁` cierra la última
-  fila y el pie dice `5 no pintados`), las filas que no caben caen y ninguna se solapa
-  (`the_labels_that_do_not_fit_the_rail_are_dropped`, con el slot de cada fila comprobado), la cuenta del
-  pie (`layLabel`), los glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
+  rider, ⛽ a 10 km y 📷 a 11 km — el raíl de 182 dp pinta el radar en su km, y la gasolinera se cae del censo
+  del raíl; `the_flag_opens_the_rail_at_the_top_and_the_corridor_is_dropped`: 5 ⛽ en los últimos 5 km, la `🏁`
+  abre la fila de arriba y las 5 se caen), las filas que no caben caen y ninguna se solapa
+  (`the_labels_that_do_not_fit_the_rail_are_dropped`, con el slot de cada fila comprobado), la **dirección del
+  raíl** (`the_rail_runs_bottom_to_top`), la mesa de tipos de Ajustes (`kindsLabel`, sin cuenta de pie), los
+  glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
   `progress` con guía es `totalMeters` / `remainingMeters`, planificación es la recta de paradas, la
   carta de una parada pinta la `🏁` al final del raíl, y las marcas caen en la fracción de la
   carretera del SDK. **El Tbt viejo (1)**: con la guía parada el Tbt no pone el disco del rider en la
@@ -344,10 +347,10 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    fila del `⛽` que ha quedado por debajo del disco.
 3a. **La escala con dos marcas pegadas**: una gasolinera a 10 km y un radar a 11 km en un raíl corto.
    El raíl pinta **el radar en la fila de su km** (la prioridad, `RouteLine.rankOf`) y **no** pinta la
-   gasolinera; el pie de la línea dice `1 no pintados`, el log de pintado escribe `1 caída(s)`, y ninguna
-   letra está empujada fuera de su km. Al alejar las dos marcas (10 km y 20 km), las dos filas pintan en
-   su sitio y el pie no dice `no pintados`. En el móvil, la misma prueba con la carta de la izquierda
-   cerrada: la cuenta del pie y las filas coinciden con las de la TFT.
+   gasolinera; el log de pintado escribe `1 caída(s)`, y ninguna letra está empujada fuera de su km. **La
+   carta no pinta pie de cuenta**: sólo el título, el raíl y las filas. Al alejar las dos marcas (10 km y
+   20 km), las dos filas pintan en su sitio, y el log dice `0 caída(s)`. En el móvil, la misma prueba con la
+   carta de la izquierda cerrada: las filas coinciden con las de la TFT, y la carta no tiene resumen.
 4. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar y la línea alta en el top-left,
    la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no suben respecto
    a la sesión anterior.
