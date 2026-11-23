@@ -290,9 +290,11 @@ internal class PanelSkin(val context: Context) {
             canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
             val kmv = kmNow
             if (kmv != null && totalKm > 0.0) {
-                val y = h * (kmv / totalKm).toFloat().coerceIn(0f, 1f)
+                // el raíl corre **de abajo hacia arriba**: el relleno crece desde el borde de abajo y el
+                // disco del rider queda en la cabeza de ese relleno (km 0 = abajo, `🏁` = arriba)
+                val y = h * (1f - (kmv / totalKm).toFloat().coerceIn(0f, 1f))
                 val fill = Paint().apply { isAntiAlias = true; color = p.accent }
-                canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, y, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
+                canvas.drawRoundRect(cx - bar / 2, y, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
                 canvas.drawCircle(cx, y, bar, fill)
             }
             if (totalKm <= 0.0) return

@@ -15,7 +15,7 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   pantalla de la Kove).
 - `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + disco del rider + filas con
   glifo y lo que falta (`RouteLine.tag`). Publica su borde derecho por `onGloballyPositioned` en
-  la ranura `line` de `MapLeftBand`.
+  la ranura `line` de `MapLeftBand`. **El raíl corre de abajo hacia arriba** (`RouteLine.slotOf`).
 - `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
   altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
   carta de ruta), y sin franja horizontal encima.
@@ -55,16 +55,22 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - **El pie de la línea escribe las dos tijeras**: `RouteLine.cutLabel()` dice
   `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, porque el radio de un radar es la acera, y el
   radio de un POI es la carretera de al lado. Las dos tijeras no se presupuestan: se leen.
+- **El raíl corre de abajo hacia arriba** (la petición del rider del 2026-11-23): el km 0 y el disco del
+  rider en la **fila de abajo** (`y = railH - rowH`), la `🏁` en la **fila de arriba** (`y = 0`), y el
+  relleno que crece **desde el borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la
+  TFT igual). El raíl de arriba hacia abajo ponía la carretera que queda **por debajo** del pulgar del
+  rider y se leía al revés.
 - **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
   raíl es el hueco medido entre las paredes; `lay` pone cada marca en la fila de **su propio km**
-  (`y = kmAlong / total * railH`). En la TFT, el raíl usa la altura medida de `lineView` (peso en el
-  `radarStack`), y el tope de filas sigue mandando cuántas marcas se pintan.
+  (`y = railH - rowH - kmAlong / total * (railH - rowH)`, `RouteLine.slotOf`). En la TFT, el raíl usa la
+  altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue mandando cuántas marcas
+  se pintan.
 - **El `lay` es la escala, y no empuja nada** (la regla que el rider pidió el 2026-11-23: una
   gasolinera a 10 km y un radar a 11 km deben estar donde les toca, y si varios elementos se solapan
   **no se ponen todos**). El fix viejo empujaba la segunda marca una fila hacia abajo: la letra del km
   11 quedaba pintada en el sitio del km 12, y la pila se salía del raíl, así que la escala dejaba de
-  ser la carretera. Ahora: la fila es el slot del km de la marca, y la marca cuya fila está ocupada se
-  **cae**, nunca se mueve. Quién se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, luego las
+  ser la carretera. Ahora: la fila es el slot del km de la marca **medido desde abajo**, y la marca cuya
+  fila está ocupada se **cae**, nunca se mueve. Quién se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, luego las
   paradas `●` del camino, luego el radar `📷`, luego los POIs del corredor; dentro de una prioridad, la
   marca **más cercana al rider** coge la fila, porque el rider lee lo que viene primero. Lo que se cae
   sigue vivo en el pin del mapa y en la fila de chips, y el pie de la línea lo dice: `RouteLine.layLabel`
@@ -72,8 +78,9 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - El pie de la línea es la cuenta de lo pintado, no del censo: `layLabel(placed, marks)` (el móvil en
   `ui/PhoneRouteLine.kt`, la TFT en `mirror/TftPanelRender.kt`) + `cutLabel()`. Un raíl que esconde
   marcas sin decirlo es un raíl en el que el rider confía menos.
-- El orden del raíl es el orden de la carretera (las filas se ordenan por `y`), y la fila compartida la
-  gana la prioridad `rankOf`: `🏁` cierra el raíl, después las paradas `●`, después el radar, después el
+- Las filas se ordenan por `y`, que en este raíl es la carretera **de arriba hacia abajo** (`y = 0` es la
+  `🏁`, `y = railH - rowH` es el km 0), y la fila compartida la gana la prioridad `rankOf`: `🏁` abre por
+  arriba, después las paradas `●`, después el radar, después el
   corredor. El orden de las **marcas** (el censo antes del `lay`) sigue siendo `kmAlong` creciente.
 
 ## La carretera es la del SDK (`core/RouteRoad.kt`)
@@ -321,17 +328,20 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    real (SDK, carta de la app, radar/panel/search) antes de la línea, y el rect `line` debe empezar por
    debajo de esa banda. Con la carta de ruta cerrada, la pared de abajo es el fondo de la pantalla: la línea
    se estira hasta el fondo, y al abrir la carta vuelve a pararse en el borde de arriba de la carta.
-2b. Arrancar la guía en el **kilómetro 0**: el disco del rider está en el principio del raíl, no en
-   la meta, y el título de la carta dice `0,0 km de 35,6` (el Tbt de la guía anterior no manda).
+2b. Arrancar la guía en el **kilómetro 0**: el disco del rider está en la **fila de abajo** del raíl, no en
+   la `🏁` de arriba, y el título de la carta dice `0,0 km de 35,6` (el Tbt de la guía anterior no manda).
 2c. Ruta a Traspinedo con `⛽` y `📷` tickados en Ajustes, **una parada** en la carta: `Calcular`
    publica la poligonal, el log escribe `carretera del SDK: N punto(s)`, y la línea pinta las filas
    `⛽` y `📷` con la carretera por delante (`950 m` el radar). Con `Café` tickado, la fila entra sin
    clave nueva.
 2d. La carta de la izquierda no come el mapa: `Ver ruta` encuadra la ruta **a la derecha** de la
    línea, y entre la línea y la columna de tejas quedan más de 150 dp de carretera visible.
-   Con **una sola parada** en la guía, la línea pinta la `🏁` al final y el relleno del SDK.
-3. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
-   `📷 950 m`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
+   Con **una sola parada** en la guía, la línea pinta la `🏁` en la fila de arriba y el relleno del SDK.
+3. Guiando con el teléfono dormido: el raíl se rellena **de abajo hacia arriba**, las filas muestran
+   `⛽ 2,4 km` y
+   `📷 950 m`, el disco del rider va en el ratio **subiendo**, y las filas no se pisan con los discos.
+   Al avanzar 2 km, el disco tiene que estar **más arriba** que antes y el relleno tiene que cubrir la
+   fila del `⛽` que ha quedado por debajo del disco.
 3a. **La escala con dos marcas pegadas**: una gasolinera a 10 km y un radar a 11 km en un raíl corto.
    El raíl pinta **el radar en la fila de su km** (la prioridad, `RouteLine.rankOf`) y **no** pinta la
    gasolinera; el pie de la línea dice `1 no pintados`, el log de pintado escribe `1 caída(s)`, y ninguna

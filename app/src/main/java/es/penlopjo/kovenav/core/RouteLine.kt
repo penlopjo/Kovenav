@@ -21,13 +21,18 @@ data class LineMark(
     val offKm: Double,
 )
 
-/** One mark with the y (in the rail's own unit) its label got, after the lay. */
+/** One mark with the row (in the rail's own unit, measured from the top edge) its label got, after the
+ *  lay. The rail runs **bottom-to-top**, so a small `y` is a far km and `y = railH - rowH` is the row of
+ *  the rider. */
 data class LinePlaced(val mark: LineMark, val y: Int)
 
 /**
  * The **route line**: the vertical rail the app hangs on the **left** of the map, which fills as
  * the rider advances, and paints the POIs that lie beside the road with the km that are **ahead**
- * of the rider.
+ * of the rider. **The rail runs bottom-to-top** (`RouteLine.slotOf`): the start and the rider disc at
+ * the bottom, the `🏁` at the top, and the ride climbs upward, because the rider asked for the line to
+ * run that way (2026-11-23) — a top-to-bottom rail put the road ahead under the rider's thumb and made
+ * the progress read upside-down.
  *
  * Why a line on the left: the rider asked for a line that **fills** with the ride, with each POI
  * labelled by the road **ahead** of the rider. The top strip is removed: a horizontal bar and a
@@ -203,22 +208,29 @@ object RouteLine {
      */
     fun tag(mark: LineMark): String = "${mark.icon} ${aheadLabel(mark.kmAhead)}"
 
-    /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. */
+    /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. The rail runs
+     *  **bottom-to-top**, so the fill **grows from the bottom**: the painted fraction is `fill` of the
+     *  rail measured from the bottom edge, and the rider disc sits at the top of that fill. */
     fun fillFrac(kmNow: Double?, totalKm: Double): Float =
         if (kmNow == null || totalKm <= 0.0) 0f else (kmNow / totalKm).toFloat().coerceIn(0f, 1f)
 
     /**
-     * The labels, laid out **on the scale**: each mark keeps its own slot `y = kmAlong / total * railH`,
-     * and **nothing is pushed**. A gas station at km 10 and a radar at km 11 on a rail of 182 dp want the
-     * same row: pushing the second one down made the rail a pile of letters that no longer matched the
-     * road (the label of km 11 sat at the km-12 place, and the pile ran off the bottom), which is what the
-     * rider measured. So the rail paints **the marks that matter at their true slot**:
-     * - the slot is the mark's own fraction of the road, clamped to the last row that fits;
+     * The labels, laid out **on the scale**, and the rail runs **bottom-to-top**: the start at the bottom
+     * row, the destination at the top row, the road climbing away from the rider (the rider asked for the
+     * line to run upwards, 2026-11-23, not the other way round). Each mark keeps its own slot
+     * `y = railH - rowH - kmAlong / total * (railH - rowH)`, and **nothing is pushed**. A gas station at
+     * km 10 and a radar at km 11 on a rail of 182 dp want the same row: pushing the second one down made
+     * the rail a pile of letters that no longer matched the road (the label of km 11 sat at the km-12
+     * place, and the pile ran off the bottom), which is what the rider measured. So the rail paints
+     * **the marks that matter at their true slot**:
+     * - the slot is the mark's own fraction of the road, measured **from the bottom**, clamped to the row
+     *   that fits;
      * - a mark whose row is already taken is **dropped**, never moved (see [dropped]);
      * - who keeps the row is the priority of [rankOf]: `🏁`, then the waypoints `●`, then the radar `📷`,
      *   then the corridor POIs; inside one priority, the mark **nearest to the rider** takes it, because
      *   the rider reads what comes first;
-     * - the accepted rows are returned in route order, so the rail reads top-to-bottom as the road.
+     * - the accepted rows are returned sorted by `y`, so the rail reads **bottom-to-top as the road**
+     *   (`y = 0` is the destination row, `y = railH - rowH` is the row of the rider).
      *
      * The unit is the rail's own (dp on the phone, px on the panel): the function is the same on both
      * screens, so the same two marks 200 m apart drop on the phone and drop on the bike. What the rail
@@ -229,7 +241,7 @@ object RouteLine {
         val taken = mutableListOf<IntRange>()
         val accepted = mutableListOf<LinePlaced>()
         for (m in marks.sortedWith(compareBy({ rankOf(it.kind) }, { it.kmAlong }))) {
-            val y = ((m.kmAlong / totalKm) * railH).toInt().coerceIn(0, railH - rowH)
+            val y = slotOf(m.kmAlong, totalKm, railH, rowH)
             // Two labels overlap when their **rows** cross, not only when one slot is inside the other:
             // a row of `rowH` px blocks the row that starts within it.
             if (taken.any { y < it.last + 1 && it.first < y + rowH }) continue
@@ -237,6 +249,15 @@ object RouteLine {
             accepted.add(LinePlaced(m, y))
         }
         return accepted.sortedBy { it.y }
+    }
+
+    /** The row (in the rail's own unit, measured **from the top**, as Compose and the Android view tree
+     *  measure it) of a road km: the rail runs **bottom-to-top**, so km 0 is the bottom row
+     *  (`railH - rowH`) and the destination is the top row (`0`). See [lay]. */
+    fun slotOf(kmAlong: Double, totalKm: Double, railH: Int, rowH: Int): Int {
+        if (railH <= rowH) return 0
+        val slotFromBottom = ((kmAlong / totalKm) * (railH - rowH)).toInt().coerceIn(0, railH - rowH)
+        return railH - rowH - slotFromBottom
     }
 
     /** The priority of a mark when two want the same row (see [lay]): the route first, then the

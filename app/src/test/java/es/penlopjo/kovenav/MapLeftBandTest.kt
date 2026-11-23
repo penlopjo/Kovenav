@@ -173,7 +173,8 @@ class MapLeftBandTest {
         // The rider at km 0 drops the start: ahead are ⛽ and 🏁.
         assertEquals(2, marks.size)
         val placed = RouteLine.lay(marks, 44.4, railDp.toInt(), KoveSize.BAR_ROW.toInt())
-        // The floor of the line is 2 rows of rail: `🏁` closes them and the ⛽ of the middle is **dropped**
+        // The floor of the line is 2 rows of rail: the `🏁` **opens** the rail at the top row (the rail runs
+        // bottom-to-top), and the ⛽ of the middle is **dropped**
         // (the priority `🏁` > `●` > `📷` > el corredor, see `RouteLine.rankOf`), because painting the gas
         // at its own km would put it over the flag. The rider reads the count of what is not painted.
         assertEquals(listOf(RouteLine.DEST), placed.map { it.mark.kind })
@@ -187,6 +188,8 @@ class MapLeftBandTest {
         assertTrue("en planeación la línea es más larga que el tope viejo", railPlan > KoveSize.BAR_ROW * RouteLine.MAX_MARKS)
         val placedPlan = RouteLine.lay(marks, 44.4, railPlan.toInt(), KoveSize.BAR_ROW.toInt())
         assertEquals(2, placedPlan.size)
-        assertEquals(RouteLine.DEST, placedPlan.last().mark.kind)
+        // el raíl corre de abajo hacia arriba: la `🏁` abre por arriba, el ⛽ del medio cae por debajo
+        assertEquals(RouteLine.DEST, placedPlan.first().mark.kind)
+        assertEquals("gas", placedPlan.last().mark.kind)
     }
 }

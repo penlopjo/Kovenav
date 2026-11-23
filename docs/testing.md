@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 42 clases y 308 tests (2026-11-23, todos verdes). El informe vive en
+`.\gradlew.bat test` son 42 clases y 309 tests (2026-11-23, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -196,11 +196,15 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   un `draw` vacío), que es lo que quita el gráfico anterior del mapa.
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
-- `RouteLineTest` — la línea de la izquierda (22): paradas y destino, tipos tickados, la etiqueta es la carretera
+- `RouteLineTest` — la línea de la izquierda (23): paradas y destino, tipos tickados, la etiqueta es la carretera
   **por delante** (`kmAhead`, redondeada a un decimal), el corte de 1,0 km para POI, el corte de 50 m para radar,
   lo de detrás no se pinta, el raíl acaba en la última parada, el radar solo si la fila está on, la cámara mira
-  y cae dentro de 50 m, el pie `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, el tope de 7 del móvil, **la escala
-  del `lay`** (cada fila pinta en el slot de su km; dos marcas pegadas no se empujan: la prioridad `🏁` > `●` >
+  y cae dentro de 50 m, el pie `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, el tope de 7 del móvil, **la dirección
+  del raíl** (`the_rail_runs_bottom_to_top`: el km 0 es la fila de abajo `railH - rowH`, la `🏁` es la fila de arriba
+  `y = 0`, la mitad de la carretera es la mitad del raíl, y la fracción de relleno es la misma que pinta la pantalla),
+  **la escala
+  del `lay`** (cada fila pinta en el slot de su km **medido desde abajo**; dos marcas pegadas no se empujan: la
+  prioridad `🏁` > `●` >
   `📷` > corredor se queda la fila y la otra se cae, y el pie dice `N no pintados`), el raíl estrecho (las filas que
   no caben caen, y la última no sale del raíl), los glifos
   de la mesa `RoadPois.CATS` (el radar no tiene tipo de Places), y la línea sin carretera.

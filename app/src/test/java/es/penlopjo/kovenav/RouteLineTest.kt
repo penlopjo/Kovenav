@@ -167,8 +167,8 @@ class RouteLineTest {
         val placed = RouteLine.lay(pois, total2, 300, 26)
         assertEquals("una de las dos coge la fila: la más cercana al rider", 1, placed.size)
         assertEquals("A", placed[0].mark.label)
-        val want = ((placed[0].mark.kmAlong / total2) * 300).toInt()
-        assertTrue("la fila es el slot de su km, no el slot de la fila de abajo: y=${placed[0].y} want=$want",
+        val want = 300 - 26 - ((placed[0].mark.kmAlong / total2) * (300 - 26)).toInt()
+        assertTrue("la fila es el slot de su km, medido desde abajo: y=${placed[0].y} want=$want",
             placed[0].y in want - 1..want + 1)
         val dropped = RouteLine.dropped(pois, placed)
         assertEquals(1, dropped.size)
@@ -186,10 +186,11 @@ class RouteLineTest {
             listOf(RadarOnRoute(Radar(1, 40.099, 0.0, 50, 0, ""), 11.0, 0.01, true)),
             setOf("gas", "radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val placed = RouteLine.lay(marks, total2, 182, 26)
-        assertEquals(listOf("wp", "radar", "dest"), placed.map { it.mark.kind })
+        // sorted by row: `🏁` arriba (y = 0), el radar en su km, la `●` del km 0 en la fila de abajo
+        assertEquals(listOf("dest", "radar", "wp"), placed.map { it.mark.kind })
         // each placed mark is at its own slot: the radar is painted at its km, not pushed
         val radar = placed.first { it.mark.kind == "radar" }
-        val want = ((radar.mark.kmAlong / total2) * 182).toInt()
+        val want = 182 - 26 - ((radar.mark.kmAlong / total2) * (182 - 26)).toInt()
         assertTrue("el radar pinta en su km: y=${radar.y} want=$want", radar.y in want - 1..want + 1)
         val dropped = RouteLine.dropped(marks, placed)
         assertEquals(1, dropped.size)
@@ -200,20 +201,34 @@ class RouteLineTest {
     }
 
     /** The priority order (see [RouteLine.rankOf]): `🏁` first, the waypoints, the radar, the corridor. The
-     *  rail **closes** with the destination at the last row that fits, whatever the corridor wants. */
+     *  rail **opens** with the destination at the top row (`y = 0`), whatever the corridor wants, because
+     *  the rail runs bottom-to-top. */
     @Test
-    fun `the_flag_closes_the_rail_and_the_corridor_is_dropped`() {
-        // 5 gas stations packed in the last 5 km of the road: all of them want the last row
+    fun `the_flag_opens_the_rail_at_the_top_and_the_corridor_is_dropped`() {
+        // 5 gas stations packed in the last 5 km of the road: all of them want the top row
         val packed = (0 until 5).map { gas("g$it", 40.0 + (40.0 + it) / 111.19, 0.0) }
         val marks = RouteLine.marks(route2, coords, packed, emptyList(), setOf("gas"), null, total2,
             route2.mapNotNull { coords[it.placeId] })
         assertEquals(7, marks.size) // 1 ● + 5 ⛽ + 1 🏁
         val placed = RouteLine.lay(marks, total2, 182, 26)
-        assertEquals(RouteLine.DEST, placed.last().mark.kind)
-        assertEquals(156, placed.last().y) // 182 - una fila: la meta cierra el raíl
+        assertEquals(RouteLine.DEST, placed.first().mark.kind)
+        assertEquals(0, placed.first().y) // la `🏁` abre el raíl por arriba
         assertEquals(5, RouteLine.dropped(marks, placed).size)
         assertTrue("la cuenta dice 5 no pintados: ${RouteLine.layLabel(placed, marks)}",
             RouteLine.layLabel(placed, marks).endsWith("5 no pintados"))
+    }
+
+    /** **La dirección del raíl** (la petición del rider del 2026-11-23): la línea corre **de abajo hacia
+     *  arriba**, no al revés. El km 0 es la fila de abajo (`railH - rowH`), la meta es la fila de arriba
+     *  (`y = 0`), y el relleno crece desde el borde de abajo, así que el disco del rider sube con la ruta
+     *  y la carretera queda **por encima** del pulgar, no por debajo. */
+    @Test
+    fun `the_rail_runs_bottom_to_top`() {
+        assertEquals("la meta abre el raíl por arriba", 0, RouteLine.slotOf(total2, total2, 182, 26))
+        assertEquals("el km 0 es la fila de abajo", 156, RouteLine.slotOf(0.0, total2, 182, 26))
+        assertEquals("la mitad de la carretera es la mitad del raíl", 78, RouteLine.slotOf(total2 / 2, total2, 182, 26))
+        // la misma fracción de relleno: la pantalla pinta el relleno desde abajo, el disco en la cabeza
+        assertEquals(0.5f, RouteLine.fillFrac(total2 / 2, total2), 0.01f)
     }
 
     /** The rail is not a scroll: a mark whose row does not fit is **dropped**, in the unit each screen
@@ -223,12 +238,13 @@ class RouteLineTest {
     fun `the_labels_that_do_not_fit_the_rail_are_dropped`() {
         val m = RouteLine.marks(route2, coords, (1..9).map { gas("g$it", 40.02 + it * 0.04, 0.0) }, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val tight = RouteLine.lay(m, total2, 120, 26)
-        // Every painted row sits at the slot of its own km (nothing is pushed), no two rows cross, and
-        // the rail closes with the flag.
+        // Every painted row sits at the slot of its own km **measured from the bottom** (nothing is
+        // pushed), and no two rows cross.
         tight.forEach { p ->
-            val want = ((p.mark.kmAlong / total2) * 120).toInt().coerceIn(0, 120 - 26)
-            assertEquals("la fila pinta en el km que le toca", want, p.y)
+            val want = 120 - 26 - ((p.mark.kmAlong / total2) * (120 - 26)).toInt()
+            assertEquals("la fila pinta en el km que le toca, medida desde abajo", want, p.y)
         }
+        // `tight[0]` es la fila de arriba (la más lejana), `tight.last()` la fila más cerca del rider
         for (i in tight.indices.drop(1)) {
             assertTrue("dos filas no se solapan", tight[i - 1].y + 26 <= tight[i].y)
         }
@@ -311,7 +327,7 @@ class RouteLineTest {
         assertEquals(listOf(RouteLine.DEST), marks.map { it.kind })
         assertEquals(12.0, marks.first().kmAlong, 0.001)
         val placed = RouteLine.lay(marks, pair.second, 130, 26)
-        assertEquals(104, placed.first().y) // rail 130 - una fila: la meta cierra el raíl
+        assertEquals(0, placed.first().y) // el raíl corre de abajo hacia arriba: la meta abre por arriba
     }
 
     @Test
@@ -327,7 +343,7 @@ class RouteLineTest {
             setOf("gas"), null, sdkTotal, pts)
         val placed = RouteLine.lay(marks, sdkTotal, 130, 26)
         val gas = placed.first { it.mark.kind == "gas" }
-        assertEquals(65, gas.y) // la mitad de la carretera del SDK, no la mitad de la recta
+        assertEquals(104 - 52, gas.y) // la mitad de la carretera del SDK, medida desde abajo
         assertEquals(sdkTotal / 2.0, gas.mark.kmAlong, 0.01)
     }
 
@@ -358,8 +374,8 @@ class RouteLineTest {
         assertEquals(listOf("gas", "dest"), marks.map { it.kind })
         assertEquals(17.8, marks.first().kmAhead, 0.1)
         val placed = RouteLine.lay(marks, 35.6, 182, 26)
-        assertEquals(156, placed.last().y) // el raíl cierra con la última fila: 182 - 26
-        assertTrue("el gas cae en la mitad del raíl", placed.first().y in 40..100)
+        assertEquals(0, placed.first().y) // la `🏁` abre el raíl por arriba
+        assertTrue("el gas cae en la mitad del raíl", placed.last().y in 40..100)
     }
 
     /** la carretera es la del SDK cuando la poligonal existe, y la recta de las paradas cuando no:

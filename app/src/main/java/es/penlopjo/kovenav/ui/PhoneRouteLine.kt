@@ -38,11 +38,14 @@ import es.penlopjo.kovenav.ui.theme.KoveType
 
 /**
  * The **route line**: the vertical rail hung on the **left** of the map. The line is the whole
- * route, painted cyan (CartoDroid's `colorAccent`) from the top (the start) down to the rider, and
+ * route, painted cyan (CartoDroid's `colorAccent`) **from the bottom (the start) up to the rider**, and
  * every mark that lies **beside the road ahead** gets a tick at its km and a label with the km that
- * **remain** to it (`⛽ 2,4 km Reppsa`, `📷 950 m 50`). The head says how far the ride is, the tail
- * counts what is ahead, so one glance answers "how much is left and what do I pass", without opening
- * a card and without the SDK's footer, which the app does not own.
+ * **remain** to it (`⛽ 2,4 km`, `📷 950 m`). **The rail runs bottom-to-top**: the rider disc climbs as
+ * the ride advances, and the `🏁` waits at the top row (see `RouteLine.slotOf`), which is how the rider
+ * asked for it (2026-11-23): reading a progress bar that fills downwards put the road ahead below the
+ * thumb. The head says how far the ride is, the tail counts what is ahead, so one glance answers
+ * "how much is left and what do I pass", without opening a card and without the SDK's footer, which the
+ * app does not own.
  *
  * It is a **read-only** surface: it registers no ring key, and the door of the radar watch stays the
  * `📷` tile of the layers panel ([es.penlopjo.kovenav.core.RemoteUiKeys.LAYERS_RADAR_WATCH]). What
@@ -112,8 +115,10 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
                         cap = StrokeCap.Round,
                     )
                     if (fill > 0f) {
-                        val y = h * fill
-                        drawLine(pal.accent, Offset(cx, 0f), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
+                        // The rail runs **bottom-to-top**: the painted fill grows **up from the bottom**
+                        // edge, and the rider disc sits at the top of the fill (km 0 = bottom, `🏁` = top).
+                        val y = h * (1f - fill)
+                        drawLine(pal.accent, Offset(cx, h), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
                         drawCircle(pal.accent, radius = bar, center = Offset(cx, y))
                     }
                     placed.forEach { p ->
