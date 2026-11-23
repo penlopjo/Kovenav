@@ -68,7 +68,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   **Medir en la Kove** (no en el emulador): con la fila cerrada, `▲▼` tiene que parar en la pill `P` y
   `●` tiene que abrir la fila; la pill pintada tiene que quedar por encima de la tira de datos y la
   última teja `■` por encima de la tira; con la fila abierta, `✕` (última teja de la fila) cierra y
-  `● doble` da la carta de giros de la app. commit: `637f85a` `pill: la unica puerta de los chips de paradas`
+  `● doble` da la carta de giros de la app. commit: `7ecd118` `pill: la unica puerta de los chips de paradas`
   **Sustituye** la columna `N ◎ + − 🗺 📍 🛣 ■` y el recuento de tejas **7/8** de las notas de 2026-08-13 y
   2026-11-23: la columna es **6/7**, la pill `P` es la puerta de la fila en **los dos modos** (el espejo
   encendido o apagado), y las líneas de campo pegadas en esas notas no se editan.
