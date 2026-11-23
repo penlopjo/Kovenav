@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,9 +87,17 @@ internal fun SearchPill(
     onQuery: (String) -> Unit,
     onVoice: () -> Unit,
     onClear: () -> Unit,
-    /** The pill with `●` on the remote: the pill is a **door**, not a keyboard. Pressing the
-     *  ringed pill opens the quick chips (`📍`), because a rider with gloves cannot type on
-     *  the phone, and the chip row is what a ring can reach without a keyboard. */
+    /**
+     * The pill is the **one door** of the quick POI chips row. The `📍` tile is gone from the button
+     * column, so the bar the rider is looking at is the door: `●` on the ring presses it, a finger tap
+     * on the pill bar presses it, and tapping the **text field** presses it with the focus event (the
+     * keyboard comes and the chips come, so the rider taps the bar and reads the types, then types to
+     * filter them).
+     *
+     * The door **opens**: it is idempotent, and the close door is the `✕` at the end of the chips row.
+     * A door that toggled closed the row when the tap focused the keyboard, which is the press the
+     * rider makes to correct a dictated word.
+     */
     onOpenChips: () -> Unit,
     night: Boolean,
     /** The width the **right column of map buttons** owns on this screen: every full-width element
@@ -112,7 +121,12 @@ internal fun SearchPill(
             // The pill is the card language of the app: the same surface as every card, with its own
             // lift (the pill floats over the map, so it needs more shadow than a row).
             .koveSurface(radius = KoveShape.PILL, elev = KoveElev.PILL)
-            .remoteUiRing(RemoteUiKeys.PILL, KoveShape.PILL.dp),
+            .remoteUiRing(RemoteUiKeys.PILL, KoveShape.PILL.dp)
+            // `●` on the ring and **the finger on the bar** are the same press: the pill is the door
+            // of the chips row, and a tap on the bar's own frame (the `🔍`, the margins, the gap
+            // between the field and the `🎤`) presses the door. The field takes its own taps, so the
+            // field's door is the focus event below.
+            .clickable(onClick = onOpenChips),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
@@ -141,7 +155,12 @@ internal fun SearchPill(
                     .weight(1f)
                     .remoteUiTarget(RemoteUiKeys.PILL_FIELD, "Campo de la pill", { pillFocus.requestFocus() })
                     .focusRequester(pillFocus)
-                    .remoteUiRing(RemoteUiKeys.PILL_FIELD, KoveShape.CHIP.dp),
+                    .remoteUiRing(RemoteUiKeys.PILL_FIELD, KoveShape.CHIP.dp)
+                    // Tapping the **text bar** is the door of the chips row: the tap lands on the
+                    // field (which consumes it, so the frame `clickable` above never sees it), and
+                    // the focus event opens the row. Typing then filters the chips, which is what
+                    // the rider asked for: tap the bar, read the types, write to narrow them.
+                    .onFocusEvent { state -> if (state.isFocused) onOpenChips() },
                 decorationBox = { inner ->
                     if (query.isEmpty()) {
                         Text("Buscar lugar…", style = KoveType.meta, color = pal.soft)
@@ -178,12 +197,13 @@ internal fun SearchPill(
 }
 
 /**
- * The row of quick POI chips (`📍`), the same in the two modes: the planning column and the
+ * The row of quick POI chips, the same in the two modes: the planning column and the
  * guiding search block draw it from the same shared Flows, so a chip pressed on the phone
- * (or on the TFT mirror) writes the query once. A group chip is a **switch**: tapping the
- * active one deactivates it and hides its list, tapping an off chip sets the query and the
- * list comes with the search. `✕` at the end is the door that closes the POI UI as a whole
- * (the same door as `📍`).
+ * (or on the TFT mirror) writes the query once. The row opens when the rider taps the search
+ * bar (the pill), and `●` on the pill presses the same door with gloves. A group chip is a
+ * **switch**: tapping the active one deactivates it and hides its list, tapping an off chip sets
+ * the query and the list comes with the search. `✕` at the end is the door that closes the POI UI
+ * as a whole (the same door as `● doble` of the escape ladder).
  */
 @Composable
 internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
@@ -361,9 +381,9 @@ internal fun MapChip(
 }
 
 /** The square map button: white tile (dark pill at night), thin border, glyph
- *  centred. **`selected` fills the tile** in CartoDroid's cyan (the layers and POI switches),
+ *  centred. **`selected` fills the tile** in CartoDroid's cyan (the layers and routes switches),
  *  because the state cannot travel in the glyph: these glyphs are **emoji** (`🚗` `🔊`
- *  `🌙` `📷` `🗺` `📍`), and Android paints an emoji from its **color** font, so `color =`
+ *  `🌙` `📷` `🗺` `🛣`), and Android paints an emoji from its **color** font, so `color =`
  *  and `fontWeight =` reach neither of them. Painting the state in the letter made the
  *  four tiles of the layers panel draw the same square with the switch on and with it
  *  off, and the rider had no way to know whether Tráfico, Voz, Noche or the radar watch

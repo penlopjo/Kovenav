@@ -225,7 +225,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private val tileBlockPx = skin.dpf(KoveSize.TILE) + skin.dp(KoveSpace.GAP.toInt())
     /** The pill hangs **under the tile column**: the column starts at the band top (the turn arrow edge
      *  already is the inset), so the pill pays one tile + one gap, and the measured column fits the band:
-     *  8 tiles at 0.7 are 8·61.6 + 7·20 = 632.8 px, from y 128 to y 760.8, above the strip top at 768. */
+     *  7 tiles at 0.7 are 7·61.6 + 6·20 = 551.2 px, from y 128 to y 679.2, above the strip top at 768
+     *  (the `📍` tile is out of the column, so the column is `N ◎ + − 🗺 🛣` + `■` guiding). The pill is
+     *  the door of the chips row in the two modes, so it is painted always (see [renderPill]). */
     private val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
     /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**:
      *  at 0.7 the band leaves ~446 px, so **2 rows** of 140 px. A row that crosses the strip is not on the
@@ -316,8 +318,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------- the tile column of the ring
     //
-    // The phone's right column (`N`, `◎`, `+`, `−`, `🗺`, `📍`, `🛣`, `■`) is drawn on the panel too,
-    // so the ring can reach the camera and the three panels with the phone asleep in the pocket, and
+    // The phone's right column (`N`, `◎`, `+`, `−`, `🗺`, `🛣`, `■`) is drawn on the panel too,
+    // so the ring can reach the camera and the two panels with the phone asleep in the pocket, and
     // it is drawn in **both** states of `UI en TFT` (see [renderTiles]): when the phone sleeps, the
     // panel owns its own camera (see [CameraMirror]), and the phone adopts this framing when it wakes.
     // The keys are the **glyphs** the phone tiles ring by.
@@ -339,22 +341,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         }
 
     /** The tiles are a static view tree, so they are **repainted** on every render: the
-     *  day/night palette, the cyan of `🗺`/`📍` when the panel is open, the red of
+     *  day/night palette, the cyan of `🗺`/`🛣` when the panel is open, the red of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
-    private fun renderTiles(p: PanelSkin.Pal, night: Boolean, uiMirrored: Boolean) {
+    private fun renderTiles(p: PanelSkin.Pal, night: Boolean) {
         // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
         // own camera, `🗺 🛣` open the doors of the top slot, and `■` stops the guide. The `UI en TFT`
         // chip is inside the layers panel `🗺` opens, so a column that went out with the mirror off
         // left the switch with no way back (the rider read a bare map).
         //
-        // Two tiles are conditional, with the same rule for both: **a tile that opens nothing is not
-        // drawn**. A drawn tile is a door `▲▼` walks and `●` presses, and a door with nothing behind
-        // is the dead button of P2 (see `PanelRing.visibleInOverlay`).
+        // A tile is drawn **only when it opens something that is on the screen**: a drawn tile is a
+        // door `▲▼` walks and `●` presses, and a door with nothing behind is the dead button of P2
+        // (see `PanelRing.visibleInOverlay`).
         //
         // - `■` is drawn **guiding** only: there is no guide to stop while planning.
-        // - `📍` is drawn **with the mirror on**: the paradas chips and the autocomplete rows are the
-        //   phone's mirrored cards, so with the mirror off `📍` opens a column that is `GONE` and the
-        //   tile must go out with the cards it opens. The rider keeps `🗺`, the door of the switch.
+        // - No `📍` tile: the chips row has **one** key, the pill `P` of this column (rule 2, one
+        //   surface one key), and the ringed pill is drawn in the two modes, so the door is never
+        //   behind a tile. `▲▼` walks the pill first, `●` opens the row, `✕` (the last chip) closes it.
         // The stop tile is red in the phone and in the panel: it is a stop square, not an action tile.
         tilesBox.visibility = VISIBLE
         for (i in 0 until tilesBox.childCount) {
@@ -362,13 +364,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             val g = v.text.toString()
             val sel = when (g) {
                 "🗺" -> KoveState.layersOpen.value
-                "📍" -> KoveState.poisOpen.value
                 "🛣" -> KoveState.routesOpen.value
                 else -> false
             }
             v.visibility = when (g) {
                 "■" -> if (KoveState.navRunning.value) VISIBLE else GONE
-                "📍" -> if (uiMirrored) VISIBLE else GONE
                 else -> VISIBLE
             }
             v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
@@ -391,7 +391,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                     "TFT",
                     "columna de tejas: $vis (${on.size} tejas visibles) de y $top a $bottom · teja " +
                         "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · espejo UI " +
-                        "${if (uiMirrored) "on" else "off"} · la banda visible acaba en $bandBottom (la tira " +
+                        "${if (KoveState.tftUiMirror.value) "on" else "off"} · la banda visible acaba en $bandBottom (la tira " +
                         "de datos de la bici empieza ahí) · quedan ${bandBottom - bottom} px por encima · " +
                         "filas de resultados que caben: $pillRowsMax",
                 )
@@ -528,10 +528,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             tile(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_IN, "Zoom más") { ops.zoomIn() },
             tile(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ZOOM_OUT, "Zoom menos") { ops.zoomOut() },
             tile(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_LAYERS, "Panel de capas") { ops.layers() },
-            tile(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_POIS, "Chips de paradas") { ops.pois() },
-            // `🛣` of the phone's column: the routes panel, the third door of the top-right slot.
+            // `🛣` of the phone's column: the routes panel, the second door of the top-right slot.
             // It is drawn in the two modes, because swapping a route mid-ride is the point of the
-            // panel (the route card of the panel is hidden while guiding).
+            // panel (the route card of the panel is hidden while guiding). No `📍` tile: the chips row
+            // has one key, the pill (`P`), as the phone column has.
             tile(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_ROUTES, "Panel de rutas") { ops.routes() },
             tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
         ).forEach { t ->
@@ -668,21 +668,23 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             lastUiMirrored = uiMirrored
             // The planning UI lives **only while planning**: while guiding, Google Maps shows
             // the map and the SDK's own cards, and two turn cards stacked read as a bug.
-            // **Two are the exceptions**: `📍` opens the pill, the quick chips and the results
-            // while guiding (a stop can be added mid-ride), and the **route card** is painted in
+            // **Two are the exceptions**: the pill is drawn in guiding too (it is the door of the chips
+            // row, `●` on the pill, the finger tap on the bar), and the **route card** is painted in
             // both modes — it is the only route surface, anchored bottom-left, so `🛣` has the same
             // home guiding as planning (`renderRouteCard` hides it only when the route is empty).
+            // The chips and the results inside this column are gated by the open row, so the column
+            // stays VISIBLE guiding and paints the pill + what the row has open.
             // `UI en TFT` off closes the column: the phone's cards are not mirrored, so their
             // rows are not on the bike screen and not in the ring (a GONE container draws
             // nothing, see [PanelRing.visibleInOverlay]).
-            planColumn.visibility = if (uiMirrored && (!nav || KoveState.poisOpen.value)) VISIBLE else GONE
+            planColumn.visibility = if (uiMirrored) VISIBLE else GONE
             renderPill(p)
             renderChips(p, night, availW)
             renderResults(p)
             renderRouteCard(p, night, availW)
             renderRadar(p, uiMirrored)
             renderLayers(p, night, cardInner)
-            renderTiles(p, night, uiMirrored)
+            renderTiles(p, night)
             // The layers card is at the top band, so the tile column and the pill pay its measured
             // height **on this pass**: the offsets are the band rule, not a budget.
             applyBandOffsets()
@@ -695,7 +697,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 // with tiles, and the door back is inside `🗺`.
                 KoveLog.add(
                     "TFT",
-                    "espejo de UI ${if (uiMirrored) "activado" else "apagado"} · los tiles N ◎ + − 🗺 📍 🛣 siguen en la TFT: 🗺 abre capas y el chip UI en TFT vive dentro",
+                    "espejo de UI ${if (uiMirrored) "activado" else "apagado"} · los tiles N ◎ + − 🗺 🛣 siguen en la TFT: 🗺 abre capas y el chip UI en TFT vive dentro, la puerta de los chips de paradas es la pill P",
                 )
             }
         }
@@ -713,9 +715,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------------- the pill
     private fun renderPill(p: PanelSkin.Pal) {
-        // While guiding, the pill belongs to the guiding search block, so it is drawn only
-        // when `📍` has it open; the rest of the time the map and the SDK cards are alone.
-        pill.visibility = if (!KoveState.navRunning.value || KoveState.poisOpen.value) VISIBLE else GONE
+        // The pill is drawn in **both** modes: while guiding it is the door of the chips row (the
+        // `📍` tile that opened the guiding search is out, so the bar is the only door), and a door
+        // the rider cannot see is not a door. The chips and the results pay their own gate.
+        pill.visibility = VISIBLE
         pill.paint(p)
         pillLens.setTextColor(p.ink)
         val q = KoveState.searchQuery.value

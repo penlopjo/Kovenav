@@ -49,17 +49,22 @@ class MapCentreTest {
         assertEquals("−", RemoteUiKeys.TILE_ZOOM_OUT)
         assertNotEquals(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_OUT)
         assertNotEquals(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_ZOOM_IN)
-        assertNotEquals(RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_ZOOM_OUT)
+        assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_ZOOM_OUT)
         // The paneo door has no tile of its own: the `✥` glyph is **not** a key of the column of
         // the two screens. Entering paneo is the mode cycle `● long` (a media key in
         // `RemoteControlManager`), and `●` in modo mapa(paneo) no longer drops a stop (no media
         // key adds a centre now), so none of the mode presses is a ring key in `RemoteUiKeys`.
+        // The POI chips row has **no tile** of its own either: its door is the pill bar (the finger
+        // tap on the text field, `●` on the ringed pill, in the phone and on the painted panel), so
+        // the `📍` glyph is **not** a key of the column. A tile that opened a row hanging from the
+        // pill was a **second** key for one state (rule 2, one surface one key).
         val column = listOf(
             RemoteUiKeys.TILE_NORTH, RemoteUiKeys.TILE_CENTER,
             RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_OUT,
-            RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_POIS, RemoteUiKeys.TILE_STOP,
+            RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_STOP,
         )
         assertTrue(column.none { it == "✥" })
+        assertTrue(column.none { it == "📍" })
     }
 
     @Test

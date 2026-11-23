@@ -54,6 +54,14 @@ object MapTopBand {
     /** La medida de un slot (`sdk`, `panel`, `guidance`), 0 cuando no está pintado. */
     fun slotPx(slot: String): Int = slots.value[slot] ?: 0
 
+    /**
+     * The measured slots as a Flow: a surface that hangs **under** a measured wall (the guiding search
+     * pill hangs under the SDK turn card, which the app cannot move) reads this table, so the wall
+     * grows and the surface goes down on the next frame. Reading [slotPx] once inside the composition
+     * is not enough: the SDK repaints its card, and the pill stays where the last recomposition put it.
+     */
+    val slotMeasures: StateFlow<Map<String, Int>> = slots
+
     fun setSlot(slot: String, px: Int) {
         val next = slots.value + (slot to px.coerceAtLeast(0))
         if (next == slots.value) return

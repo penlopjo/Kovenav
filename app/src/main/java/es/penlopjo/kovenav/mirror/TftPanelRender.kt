@@ -52,7 +52,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  * with the phone's keys, exactly as before the split.
  */
 
-    // ------------------------------------------------- the quick chips row (`📍`)
+    // ------------------------------------------------- the quick chips row (the pill opens it)
     internal fun TftPanelOverlay.renderChips(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         chipsBox.visibility = if (KoveState.poisOpen.value) View.VISIBLE else View.GONE
         if (chipsBox.visibility != View.VISIBLE) return
@@ -209,7 +209,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      *  bottom-left of the band (see `TftPanelOverlay` layout), with the same keys the phone card
      *  registers (`card/calc`, `card/variants`, `card/alt::<n>`, `card-start`, `card-clear`). The `routes` panel
      *  of the panel is gone: `🛣` opens the routes rows inside this card, in both modes. `Calcular`
-     *  is in the head row, so the tile does not change the route actions; `📍` POI UI lives outside.
+     *  is in the head row, so the tile does not change the route actions; the chips row of paradas
+     *  lives outside (the pill is its door).
      */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
         val route = KoveRuntime.route.value
@@ -395,8 +396,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // switch of the layers card. The painted card is waypoints, `Calcular`, `Seguir`, `Vaciar` and
         // the route-type rows. Radar keeps its own painted surfaces: the `📷` switch of the layers card
         // (`LAYERS_RADAR_WATCH`), the radar card at top-left (`renderRadar`), the `📷` marks of the progress
-        // strip and the `Radar` category rows of `📍`. No paradas group, POI row, radar row, help text or
-        // `📍` control is injected here.
+        // strip and the `Radar` category rows of the chips row. No paradas group, POI row, radar row, help text or
+        // chip-row control is injected here.
 
         routeCard.addView(
             skin.tv("● acciona el anillo · Ver ruta encuadra la ruta en la TFT", KoveSp.META, p.soft),

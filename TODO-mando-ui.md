@@ -51,6 +51,28 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   must not wrap take `maxLines = 1` + `Ellipsis` (the full address goes to `★`, which opens the card).
   commit: `result row: the width of the words comes first (rowSearchTiles)`
 
+- [~] **2026-11-23 · [hardware] La pill es la única puerta de la fila de chips de paradas, y la teja
+  `📍` sale de la columna de tejas** en las dos superficies (la columna del móvil y la columna pintada
+  de la Kove): **una superficie, una llave** (regla 2), y una llave que abría una fila colgada de la
+  pill era la segunda llave de un solo estado. La barra abre la fila: el toque de dedo en la pill
+  (`clickable`), el toque que enfoca el teclado (`onFocusEvent` del `BasicTextField`), `●` en la pill
+  anillada del móvil y `●` en la pill `P` de la columna pintada. La puerta **abre** (es idempotente:
+  el toque que trae el teclado no cierra la fila que el rider está leyendo), y la puerta que cierra es
+  la `✕` del final de la fila y `● doble` de la escala de escapes. La pill se pinta **guiando siempre**,
+  colgando **debajo** de la carta de giros del SDK (`guidingPillTop`, la ranura `MapTopBand.SLOT_SDK`),
+  y la pila de guiado de la app cuelga **debajo** de la pill (`guidanceTop`), así que abrir la
+  búsqueda nunca tapa la instrucción que el rider lee. La columna de tejas queda en **6 planeando /
+  7 guiando** (`N ◎ + − 🗺 🛣` + `■`), `tools/ring-keys.ps1` sale verde con móvil **45** y TFT **40**, y
+  `PanelSlotTest` (la fila no es una clave `📍`), `MapCentreTest` (la columna no lleva `📍`) y
+  `PanelBandTest` (6/7 tejas caben la banda de 640 px) lo fijan en JVM.
+  **Medir en la Kove** (no en el emulador): con la fila cerrada, `▲▼` tiene que parar en la pill `P` y
+  `●` tiene que abrir la fila; la pill pintada tiene que quedar por encima de la tira de datos y la
+  última teja `■` por encima de la tira; con la fila abierta, `✕` (última teja de la fila) cierra y
+  `● doble` da la carta de giros de la app. commit: `637f85a` `pill: la unica puerta de los chips de paradas`
+  **Sustituye** la columna `N ◎ + − 🗺 📍 🛣 ■` y el recuento de tejas **7/8** de las notas de 2026-08-13 y
+  2026-11-23: la columna es **6/7**, la pill `P` es la puerta de la fila en **los dos modos** (el espejo
+  encendido o apagado), y las líneas de campo pegadas en esas notas no se editan.
+
 
 ## Pendientes y bugs que el código ya puede cerrar
 
@@ -96,7 +118,7 @@ teléfono, sin bici, ruta a Traspinedo) cerraron con la regla, y **todos se mide
   escribe `la carta de giros del SDK ocupa Npx de arriba: la línea y la carta de la app se pintan debajo`.
 - **Anchura**: la carta medía 120 dp con el nombre de los POI, y la cámara paga su borde, así que el mapa quedaba
   estrecho; la letra no entraba en 96 dp. La etiqueta pasa a `RouteLine.tag` = **glifo + lo que falta**, sin nombre
-  y sin límite (el nombre vive en el pin y en `📍`, el límite en la carta de radar), y el token `KoveSize.LINE_W`
+  y sin límite (el nombre vive en el pin y en la fila de chips, el límite en la carta de radar), y el token `KoveSize.LINE_W`
   baja a **104 dp** (27 de raíl + 24 de padding + 53 de `📷 950 m` a 12 sp). Comprobar: `Ver ruta` centra la ruta a
   la derecha de la línea (centro 648 px de 1080), y entre la línea y la columna de tejas quedan >150 dp de carretera.
 - **Nada de gas y radares en la ruta a Traspinedo**: la carretera es la del SDK (`RouteRoad.of`), el corredor de
@@ -542,7 +564,8 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   La carta de ruta es la **superficie de la ruta**: waypoints, `Calcular`, `Seguir`, `Vaciar` y las
   filas de rutas (`card/alt::<n>`). **Nada de radar dentro**, en el móvil y en la carta pintada.
   Las puertas del radar quedan en sus superficies, **una cada una**: la teja `📷` (`Radares avisos`) del
-  panel `🗺` (la única de la vigilancia, pintada por las dos pantallas), la categoría `Radar` de `📍` (la
+  panel `🗺` (la única de la vigilancia, pintada por las dos pantallas), la categoría `Radar` de la fila de
+  chips (la
   lista del censo, de lectura, clave `Radar (lista)`), la tarjeta de radar arriba a la izquierda guiando,
   las marcas `📷` de la barra de guía, los pines de radar del overlay y la fila de refresco del censo en la
   forma Ajustes. Salen de la tabla `CHIP_AVISOS`, `CARD_AVISOS`, `SECTION_POIS`, `SECTION_RADARS`,
@@ -552,7 +575,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   (`RemoteUiRingTest` pierde las aserciones `poi::` y `rowsOfPois`, `test-jvm.ps1` en verde).
   **Prueba en el móvil (obligatoria):** con una ruta en la carta, la carta **no** tiene lista de radares,
   línea del censo, filas de radares, teja `Avisos` ni línea de 1 km / 500 m / 200 m; `Calcular`, `Seguir`, `Vaciar`, los waypoints y las filas `🛣` siguen pintados. La teja `📷` del panel `🗺` enciende y
-  apaga la voz y la vibración, la categoría `Radar` de `📍` saca la lista del censo, y la tarjeta de radar
+  apaga la voz y la vibración, la categoría `Radar` de la fila de chips saca la lista del censo, y la tarjeta de radar
   de arriba a la izquierda sale al pasar el radar guiando. `capture.ps1 -Slug radar-fuera-de-la-carta -Dump -Screen`.
   **Prueba en la Kove real (obligatoria):** `[hardware]` en la carta pintada de la moto **no** hay ninguna
   fila, teja ni línea de radar; `Radares avisos` de la carta `🗺` pintada es la única puerta, y `▲▼◀▶` al

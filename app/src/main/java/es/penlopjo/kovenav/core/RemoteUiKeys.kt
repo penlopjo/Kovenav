@@ -33,13 +33,13 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
  *
  * Two families of keys are **not** listed here, and are equal by construction:
  *
- * - the quick chips of `📍` and the POI categories: the two screens iterate the same data
+ * - the quick chips of the paradas row (the pill opens it) and the POI categories: the two screens iterate the same data
  *   ([es.penlopjo.kovenav.ui.PlacesSearch.QUICK_CHIPS] /
  *   [es.penlopjo.kovenav.core.RoadPois.CATS]) and use the label as the key, so one list,
  *   one key. The `Radar` category is the exception: the phone's label is `Radar (lista)`, the
  *   panel's is `Radar` (the panel rows drop the chips that do not fit, so a longer word can
  *   make a category vanish), so its key is [CHIP_RADAR_LIST];
- * - the tiles of the button column: the glyph **is** the key (`🗺`, `📍`, `+`), listed below as
+ * - the tiles of the button column: the glyph **is** the key (`🗺`, `🛣`, `+`), listed below as
  *   `TILE_*` so the panel's `tile(glyph, key, …)` cannot invent a second key for one glyph.
  *
  * `tools/ring-keys.ps1` reads the two source files, extracts every key they reference, and
@@ -50,7 +50,16 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
 object RemoteUiKeys {
 
     // --------------------------------------------------------------- the pill row
-    /** The pill is a **door**, not a keyboard: `●` on it opens the quick chips. */
+    /**
+     * The pill is a **door**, not a keyboard: `●` on it opens the quick chips, and **the finger tap
+     * on the text bar opens them too** (the phone has touch). The pill is the **only** door of the
+     * POI chips row: the `📍` tile went out of the button column, so one surface has one door
+     * (`docs/map-ui.md`), and the door is the bar the rider is looking at.
+     *
+     * The door **opens**, it does not toggle: closing is the `✕` at the end of the chips row
+     * ([CHIPS_CLOSE]) and `● doble` ([RemoteUiFocus] escape ladder), and a door that both opened and
+     * closed made the tap that focused the keyboard close the row the rider was reading.
+     */
     const val PILL = "pill"
     const val PILL_CLEAR = "pill-clear"
     /** The voice launcher: its door is an Activity, so the panel cannot run it and does not
@@ -78,17 +87,18 @@ object RemoteUiKeys {
     /**
      * `🛣`: the door of the **routes block inside the route card** (`Calcular` + the 4 rows of the route
      * types). It is not a tenant of the top-right slot: the card hangs **bottom-left**, so `🛣` opening
-     * takes the card's room, not the panel slot (`🗺` layers, `📍` paradas stay the two doors of that
-     * slot, and their mutual exclusion lives in [KoveState] `toggleLayers` / `togglePois`).
+     * takes the card's room, not the panel slot (`🗺` layers is the only door of that slot; the POI chips
+     * row is opened by the pill, not by a tile, and their mutual exclusion lives in [KoveState]
+     * `toggleLayers` / `togglePois`).
      *
      * The tile is drawn in **both** modes (planning and guiding): swapping a route mid-ride is the
      * point of the door, and the card is drawn in both, so the block has the same home in both.
      *
-     * The phone column has eight tiles while guiding, so the tile budget of the column is computed
-     * with the tiles the column has in each mode (see the note at the column in `PhoneMapScreen`).
+     * The phone column has six tiles while planning and seven while guiding, so the tile budget of the
+     * column is computed with the tiles the column has in each mode (see the note at the column in
+     * `PhoneMapScreen`).
      */
     const val TILE_ROUTES = "🛣"
-    const val TILE_POIS = "📍"
     const val TILE_STOP = "■"
 
     // ------------------------------------------- the layers switches (glyph = key, word = label)
@@ -308,7 +318,7 @@ object RemoteUiKeys {
     // panels have: `★` is not rung on the bike screen (its door is an Activity), and the `Radar`
     // label of the category chips is the short word on the same key.
 
-    /** The quick chips of `📍`, with the `✕` that closes the POI UI at the end. */
+    /** The quick chips of the paradas row, with the `✕` that closes the POI UI at the end. */
     fun rowsOfChips(labels: List<String>) = labels.map { listOf(it) } + listOf(listOf(CHIPS_CLOSE))
 
     /** Los chips rápidos de «Buscar destino» del menú: la misma lista compartida, y **sin**
@@ -319,7 +329,7 @@ object RemoteUiKeys {
      *  rows drop the chips that do not fit), and both words carry one key. */
     fun catKey(label: String) = if (label == "Radar") CHIP_RADAR_LIST else label
 
-    /** The category chips of the `📍` section. */
+    /** The category chips of the chips row. */
     fun rowsOfCats(labels: List<String>) = labels.map { listOf(catKey(it)) }
 
     /** An autocomplete row: the row itself, then `＋`, `🏁` (only with a route active) and `★`

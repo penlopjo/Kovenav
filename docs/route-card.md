@@ -56,7 +56,7 @@ cambia el comportamiento de la carta.
   rider). El radar conserva sus puertas, una cada una: la teja `📷` del panel `🗺`
   (`RemoteUiKeys.LAYERS_RADAR_WATCH`, la palabra `Radares avisos`) es la **única** puerta de la
   vigilancia de 1 Hz (`RadarWatch`: `●` dispara voz + buezer, 300 ms, con la misma regla que un botón
-  de la Kove, y la voz es `Voz` ON), la categoría `Radar` de `📍` contesta las filas del censo, la
+  de la Kove, y la voz es `Voz` ON), la categoría `Radar` de la fila de chips (la pill la abre) contesta las filas del censo, la
   carta de radar arriba a la izquierda guiando, las marcas `📷` de la línea de ruta y los pines de
   radar del overlay pintan las cámaras, y `RadarStore.load` es la fila de refresco del censo de la
   forma Ajustes. Una puerta, una clave, un anillo.
@@ -132,7 +132,8 @@ cambia el comportamiento de la carta.
   como 0 puntos (el SDK no había dado segmentos). El encuadre de la carretera es mediblemente más
   estrecho que el de las paradas (`RouteFrameTest`).
 - `applyMapPadding` añade el lado derecho (44 dp de teja + 8 dp de padding final) para que el
-  encuadre se centre en el área que el rider ve, no debajo de `N ◎ + − 🗺 🛣 📍`. Encuadrar a mitad de
+  encuadre se centre en el área que el rider ve, no debajo de `N ◎ + − 🗺 🛣` (la fila de chips tiene
+  su puerta en la pill, no en una teja). Encuadrar a mitad de
   la guía sigue siendo el `Ver ruta` explícito del rider: la cámara de seguimiento manda el encuadre
   a 60 km/h.
 

@@ -136,7 +136,7 @@ object KoveState {
     val searchQuery = MutableStateFlow("")
     val searchChipQuery = MutableStateFlow("")
 
-    /** The `🗺` layers panel and the `📍` POI UI, open on both screens. They share **one slot** at the
+    /** The `🗺` layers panel and the chips row of paradas (the pill opens it), open on both screens. They share **one slot** at the
      *  top-right of the phone screen (and the same slot on the TFT card stack), so at most one is
      *  open: see the one-slot rule at [toggleLayers]. `🛣` is **not** in that slot: its block lives in
      *  the route card, anchored bottom-left, so `🛣` can be open while the layers panel is open, and
@@ -205,8 +205,8 @@ object KoveState {
      * **mutually exclusive** and the rule lives here, in the shared state, not in one
      * layout: the phone and the bike screen answer one same press.
      */
-    /** `🗺`: opening takes the slot, so the search UI goes with it -- **typed text included**
-     *  (`📍` closing keeps the typed query, but here the pill would keep writing a debounced
+    /** `🗺`: opening takes the slot, so the chips row goes with it -- **typed text included**
+     *  (closing the chips row keeps the typed query, but here the pill would keep writing a debounced
      *  search whose list the panel paints over) -- and so does the routes block of the card, because
      *  the layers panel and the card's rows cannot both cover the map. Closing stays a plain close. */
     fun toggleLayers(from: String) {
@@ -274,10 +274,15 @@ object KoveState {
         routesOpen.value = true
     }
 
-    /** `📍` is the door of the POI UI in the two screens, and opening it takes the slot: the
-     *  layers panel and the routes block go (the phone screen answers it in a `LaunchedEffect`
+    /** The **pill** is the door of the chips row in the two screens (the finger tap on the bar, `●`
+     *  on the ringed pill of the phone, `●` on the `P` tile of the painted column), and opening it
+     *  takes the slot: the layers panel and the routes block go (the phone screen answers it in a
+     *  `LaunchedEffect`
      *  on the search state, and this door is what the **panel** presses with the phone asleep).
-     *  Closing keeps the typed text: closing the POI UI is not clearing a search the rider typed. */
+     *  The `📍` tile is out of the button column: one surface, one key. The phone door
+     *  **opens** (it never closes); this door is the toggle the ring presses, and the closing door is
+     *  the `✕` of the row. Closing keeps the typed text: closing the POI UI is not clearing a search
+     *  the rider typed. */
     fun togglePois(from: String) {
         if (poisOpen.value) {
             closePoisUi()
@@ -291,7 +296,7 @@ object KoveState {
     }
 
     /**
-     * The `📍` door that closes the **whole** POI UI (the groups row, the lists, the chip query,
+     * The door of the chips row (`✕`, `CHIPS_CLOSE`) closes the **whole** POI UI (the groups row, the lists, the chip query,
      * the results). Closing only `poisOpen` left a list of paradas with no group row to explain
      * it, and a chip query left in the pill re-fired the debounced search as free text. Typed text
      * is not a chip, so it stays. The ticked categories are **not** unticked here: a tick is a
@@ -306,7 +311,7 @@ object KoveState {
 
     /** The whole search UI goes: the groups row, the POI lists, the chip query, the typed
      *  text and the results. Only [toggleLayers] and [searchTakesPanelSlot] call it, when
-     *  the panel takes the slot; the `📍` door keeps the typed text (see
+     *  the panel takes the slot; the chips door keeps the typed text (see
      *  `ui/PhoneMapScreen.closePois`). */
     fun clearSearchUi() {
         poisOpen.value = false
@@ -319,7 +324,7 @@ object KoveState {
      *  gives the slot back to the search, and the routes block of the card goes with it (the results
      *  list, the layers panel and the rows of the card cannot share the map at once). It is called
      *  from a `LaunchedEffect` on the map screen, so it catches **every** write of the search state
-     *  -- `📍`, a typed query, a quick chip, the dictation -- and not only the doors that know about
+     *  -- the pill, a typed query, a quick chip, the dictation -- and not only the doors that know about
      *  the panel. The bike screen keeps working: the map activity still composes while the phone
      *  sleeps, and the panel card on the TFT reads the same Flow (see `mirror/TftPanelRender.kt`). */
     fun searchTakesPanelSlot(from: String) {

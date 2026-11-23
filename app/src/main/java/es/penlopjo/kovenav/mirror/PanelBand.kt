@@ -18,8 +18,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  * The panel pays the phone rule, scaled by the panel density and the panel factor:
  * - the line card pays the rail (`BAR_ROW × MAX_PANEL_MARKS`) plus the two META rows,
  * - the guidance stack (radar card + gap + line card) and the route card share must fit the band,
- * - the tile column (`8 tiles + 7 gaps`) must fit the band, and when `🗺` is open the tiles pay the
- *   **measured** layers card, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`.
+ * - the tile column (`7 tiles + 6 gaps` guiding, `6` planning: `N ◎ + − 🗺 🛣` + `■`) must fit the band,
+ *   **measured** layers card, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`. No
+ *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has.
  *
  * The letters floor is the field reading of [TftPanelOverlay.PANEL_SCALE] (a card letter must stay
  * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it.

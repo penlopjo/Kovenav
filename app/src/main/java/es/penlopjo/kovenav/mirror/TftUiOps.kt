@@ -33,11 +33,12 @@ class TftUiOps(private val ctx: Context) {
 
     private fun prefs() = RouteOps.prefs(ctx)
 
-    /** The quick chip row (`📍`): the same switch the phone's row has, and the search it
-     *  triggers. On the phone, the typed text runs the debounced search of the composition;
-     *  with the phone asleep that composition is **not running**, so the panel runs the
-     *  `SearchNearby` of the chip itself. With the phone awake the panel only writes the query:
-     *  two `SearchNearby` for one press are two bills for one chip. */
+    /** The quick chip row: the same switch the phone's row has, and the search it
+     *  triggers. Its **door** is the pill (`P`), as on the phone: the `📍` tile is out of the
+     *  column, so one surface has one key. On the phone, the typed text runs the debounced
+     *  search of the composition; with the phone asleep that composition is **not running**, so
+     *  the panel runs the `SearchNearby` of the chip itself. With the phone awake the panel only
+     *  writes the query: two `SearchNearby` for one press are two bills for one chip. */
     fun chip(label: String, q: String) {
         val wasOn = KoveState.searchChipQuery.value == q
         KoveState.searchChipQuery.value = if (wasOn) "" else q
@@ -62,7 +63,7 @@ class TftUiOps(private val ctx: Context) {
         }
     }
 
-    /** The `✕` of the chip row / `📍`: closes the POI UI on both screens. */
+    /** The `✕` of the chip row: closes the POI UI on both screens. */
     fun closePois() {
         KoveState.poisOpen.value = false
         KoveState.searchChipQuery.value = ""
@@ -204,7 +205,7 @@ class TftUiOps(private val ctx: Context) {
     // A ring here for a control the panel does not have would be a key with no row.
 
     // --------------------------------------------------------- the tile column
-    // The phone's right column (north, centre, zoom, `🗺`, `📍`, `■`) is drawn on the panel
+    // The phone's right column (north, centre, zoom, `🗺`, `🛣`, `■`) is drawn on the panel
     // too, so the ring can reach the camera with the phone asleep: the panel owns its own
     // camera when the phone sleeps (see [CameraMirror]), so these presses move the panel map
     // and the phone adopts the framing when it wakes.
@@ -231,18 +232,15 @@ class TftUiOps(private val ctx: Context) {
         KoveLog.add("map", "zoom -1 en la TFT")
     }
 
-    /** `🗺` opens/closes the layers panel on **both** screens: one state, as `📍` is. */
-    /** `🗺` opens/closes the layers panel on **both** screens: one state, as `📍` is.
-     *  Opening it also closes the search UI (typed text included): on the phone the panel and
-     *  the search share one top slot, so the rule lives in the shared state
+    /** `🗺` opens/closes the layers panel on **both** screens: one state. Opening it also closes
+     *  the chips row (typed text included): on the phone the panel and the search share one top
+     *  slot, so the rule lives in the shared state
      *  (`KoveState.toggleLayers`) and both screens answer one same press. */
     fun layers() = KoveState.toggleLayers("la TFT")
 
-    fun pois() = KoveState.togglePois("la TFT")
-
     /** `🛣` opens/closes the routes block **inside the route card** on **both** screens: the same
-     *  rule as `🗺` and `📍` lives in the shared state (`KoveState.toggleRoutes`), so a press on the
-     *  bike screen closes the layers panel and the search UI exactly as a press on the phone does,
+     *  rule as `🗺` lives in the shared state (`KoveState.toggleRoutes`), so a press on the
+     *  bike screen closes the layers panel and the chips row exactly as a press on the phone does,
      *  and the block that opens is the same card with the same `card` keys. */
     fun routes() = KoveState.toggleRoutes("la TFT")
 

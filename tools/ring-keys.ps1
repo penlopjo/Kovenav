@@ -139,8 +139,9 @@ $phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST', 
 # The routes section is **shared** (`card/variants`): the bike card paginates it with the same page
 # window the phone list scrolls, so there is no routes gap to allowlist. The radar section is gone
 # (`SECTION_RADARS` removed with the radar list of the card): the ring never had rows there, and
-# the radar surface is now the layers `📷`, the radar card, the `Radar` category of `📍` and the
-# strip marks.
+# the radar surface is now the layers `📷`, the radar card, the `Radar` category of the chips row
+# (the pill opens the row) and the
+# the strip marks.
 $sectionPhoneOnly = @('SECTION_LAYERS')
 
 # A builder that maps a **label** to a key is not a key: the panel calling `catKey` is the panel

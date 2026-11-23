@@ -1,6 +1,6 @@
 # La columna de búsqueda del mapa y los huecos del techo (`PhoneMapScreen`)
 
-El mapa tiene **un hueco arriba a la derecha** (tejas `🗺`/`📍`/`🛣`), **una columna de búsqueda**
+El mapa tiene **un hueco arriba a la derecha** (tejas `🗺`/`🛣`), **una columna de búsqueda**
 (pill + chips + resultados), **una columna de tejas a la derecha**, y **una carta de guiado arriba a
 la izquierda**. La regla de qué llena el hueco vive en `KoveState`, nunca en un layout de Compose:
 el teléfono y el panel pintado de la Kove pintan las mismas Flows, y una regla escrita en Compose
@@ -8,6 +8,27 @@ dejaría dos paneles en un solo hueco en la pantalla de la moto (`PanelSlotTest`
 
 ## La columna de búsqueda (pill + chips + resultados)
 
+- **La pill es la puerta de la fila de chips de paradas.** El toque de dedo en la barra abre la
+  fila, `●` en la pill anillada del móvil la abre, y `●` en la pill `P` de la columna pintada de la
+  Kove la abre: **una superficie, una llave** (regla 2). La teja `📍` salió de la columna de tejas:
+  una teja que abría una fila colgada de la pill era la **segunda** llave de un solo estado, y la
+  fila sólo se abre mirando la barra. La puerta **abre** (tocar con la fila abierta no la cierra:
+  el toque que enfoca el teclado es el toque que el rider hace para corregir lo que dictó), y la
+  puerta que cierra es la `✕` del final de la fila (`CHIPS_CLOSE`) y `● doble` de la escala de
+  escapes. La fila se abre en los **dos** modos: añadir una parada a mitad de ruta usa la misma
+  pill, las mismas tejas rápidas y las mismas cartas. La pill se pinta **siempre** guiando: una
+  puerta que sólo existe cuando la fila ya está abierta es una puerta que el rider no puede
+  pulsar, y la teja que la abría ya no está.
+- `SearchPill` publica la puerta dos veces: el `Box` de la pill es `clickable` (el toque en la
+  barra) y el `BasicTextField` publica `onFocusEvent` (el toque que enfoca el teclado), y las dos
+  van a la misma puerta, `openChips`, que **sólo abre** (`KoveState.togglePois` es el estado
+  compartido con la Kove, y el log nombra la superficie: `la pill del móvil` / `la pill del móvil,
+  guiando` / `la TFT`).
+- Guiando, la fila de pill cuelga **debajo** de la carta de giros del SDK (`guidingPillTop`, los px
+  que la carta midió, ranura `MapTopBand.SLOT_SDK`), y la pila de guiado de la app cuelga **debajo**
+  de la pill (`guidanceTop`), así que abrir la búsqueda nunca pinta sobre la instrucción que el
+  rider está leyendo. La carta de radar sigue avisando (la vigilancia de 1 Hz, la voz, la vibración
+  y el HUD de la Kove no son UI).
 - La pill, las tejas rápidas y las cartas de resultados comparten **un solo hueco** con el panel de
   capas (`KoveState toggleLayers` / `searchTakesPanelSlot`), y viven en **un solo
   `BoxWithConstraints`** debajo de la pill, así que `maxWidth` es la anchura que realmente tienen
@@ -29,24 +50,28 @@ dejaría dos paneles en un solo hueco en la pantalla de la moto (`PanelSlotTest`
 
 ## El hueco de arriba a la derecha: dos puertas, exclusividad en `KoveState`
 
-- El hueco guarda **dos** puertas, `🗺` capas y `📍` paradas; la exclusividad mutua está en
+- El hueco guarda **dos tejas** (`🗺` capas, `🛣` rutas) y el **inquilino** de la fila de chips
+  (`poisOpen`), cuya puerta es la pill; la exclusividad mutua está en
   `KoveState` (`toggleLayers` / `togglePois` / `searchTakesPanelSlot` / `escapePanels`).
-- `toggleRoutes` sigue tomando el hueco en el mismo estado: abrir `🛣` cierra `🗺`, `📍` y la
-  búsqueda escrita (las filas de la carta y el panel de capas no pueden cubrir el mapa a la vez), y
+- `toggleRoutes` sigue tomando el hueco en el mismo estado: abrir `🛣` cierra `🗺`, la fila de chips y
+  la búsqueda escrita (las filas de la carta y el panel de capas no pueden cubrir el mapa a la vez), y
   cerrar `🛣` es un cierre simple que conserva el texto escrito.
-- `📍` no es una acción de la carta de ruta: abrir `📍` cierra el bloque de rutas, y `🛣` no abre
-  capas, filas POI, chips de categoría POI, textos de ayuda, filas de radares, censo de radares,
-  vigilancia de radares ni ninguna otra UI de POI. La carta de ruta tiene sólo acciones de ruta:
-  `Calcular`, `Seguir`, `Vaciar`, filas de paradas, y las filas de rutas cuando el bloque está
+- La fila de chips **no** es una acción de la carta de ruta: abrirla cierra el bloque de rutas, y `🛣`
+  no abre capas, filas POI, chips de categoría POI, textos de ayuda, filas de radares, censo de
+  radares, vigilancia de radares ni ninguna otra UI de POI. La carta de ruta tiene sólo acciones de
+  ruta: `Calcular`, `Seguir`, `Vaciar`, filas de paradas, y las filas de rutas cuando el bloque está
   abierto. La superficie de POI es la UI de búsqueda/paradas, no la carta.
 - La escala de escapes (`● doble`) empieza en el bloque de rutas de la carta, sigue en la carta de
   ruta, sigue en `🗺`, y acaba en la UI de paradas entera.
 
 ## La columna de tejas de la derecha
 
-- La columna conserva **7 tejas planeando / 8 guiando**, y `btnBlock = 44.dp * tiles + 8.dp *
-  (tiles - 1) + 120.dp + 96.dp` se calcula con las tejas que la columna tiene realmente en el modo.
-  `🛣` se pinta en los dos modos: cambiar de ruta a mitad de la ruta es el sentido de la puerta.
+- La columna conserva **6 tejas planeando / 7 guiando** (`N ◎ + − 🗺 🛣`, más `■` guiando), y
+  `btnBlock = 44.dp * tiles + 8.dp * (tiles - 1) + 120.dp + 96.dp` se calcula con las tejas que la
+  columna tiene realmente en el modo. `🛣` se pinta en los dos modos: cambiar de ruta a mitad de la
+  ruta es el sentido de la puerta. **`📍` no es una teja**: su llave es la pill, y la columna pintada
+  de la Kove pinta la misma (`renderTiles` y la pill `P` de la columna), así que `tools/ring-keys.ps1`
+  sigue viendo una llave por superficie (`MapCentreTest` fija que `📍` no está en la columna).
 - La regla de color es **semántica**, no decorativa: `▲` / `＋` son acción cian, `N` / `◎` son
   atención amarilla, y `■` es `pal.danger` (rojo CartoDroid) en el teléfono y `KovePalInt.danger`
   en el panel pintado. Un botón de parar no es una acción cian.

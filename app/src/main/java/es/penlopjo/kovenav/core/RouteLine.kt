@@ -35,7 +35,8 @@ data class LinePlaced(val mark: LineMark, val y: Int)
  * progress surface, with its own measured band (`MapLeftBand`), and the same pure math: the road
  * `km`/`kmAhead`, the `RoadPois` corridor, the `RadarStore` census.
  *
- * What is painted is **the ticked POI kinds** (`KoveRuntime.roadPoiCats`, the same ticks `📍` uses
+ * What is painted is **the ticked POI kinds** (`KoveRuntime.roadPoiCats`, the same ticks the chips row
+ * uses
  * and the Ajustes rows write) plus the waypoints and the destination, which are the route itself.
  *
  * Everything here is pure (points, km, marks, slots), so it runs on the JVM in `RouteLineTest`:
@@ -196,7 +197,7 @@ object RouteLine {
     /**
      * The label the rail prints: the glyph and **what is ahead of the rider** (`🏁 35,6 km`,
      * `⛽ 2,4 km`, `📷 950 m`). The POI **name** and the radar **limit** are not printed on the rail:
-     * the rail is a scale, not a list, the name lives in the map pin and the `📍` row, and the limit
+     * the rail is a scale, not a list, the name lives in the map pin and the chips row, and the limit
      * lives in the radar card of the top-left (`LIMIT_CIRCLE`). A wider label buys letters and takes
      * map, and the map is what the rider rides by.
      */

@@ -12,7 +12,8 @@ import org.junit.Test
 /**
  * The route-card rules, asserted in JVM, not in a Compose layout: the card is painted when **the rider
  * opened it** (with stops or without), `Calcular`/`Seguir`/`Vaciar` are active only when the card has a
- * route, `🛣` toggles the route rows block, and `📍` is not allowed to make the card a POI surface.
+ * route, `🛣` toggles the route rows block, and the chips row (the pill opens it) is not allowed to make
+ * the card a POI surface.
  *
  * **The stop count never closes the card.** Measured in the field (2026-11-21, `carta-no-abre`): the
  * rider emptied the waypoints, `🛣` logged `bloque de rutas abierta` four times, and the screen painted

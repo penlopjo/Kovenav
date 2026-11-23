@@ -180,7 +180,7 @@ internal class PanelSkin(val context: Context) {
 
     /** Chips in rows that wrap: the phone scrolls them in a `LazyRow` with a thumb, the
      *  panel has no touch, so a row that is too long is continued on the line below. The
-     *  row cap is the strip: the quick chips of `📍` are 10 labels, and 4 rows of chips
+     *  row cap is the strip: the quick chips of the paradas row are 10 labels, and 4 rows of chips
      *  would push the route card out of the visible strip, so the rows that do not fit are
      *  not drawn (the tick is done on the phone). */
     internal fun chipFlow(parent: LinearLayout, chips: List<TextView>, availW: Int, maxRows: Int = 2) {

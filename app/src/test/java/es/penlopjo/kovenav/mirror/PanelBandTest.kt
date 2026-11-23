@@ -27,10 +27,13 @@ class PanelBandTest {
 
     @Test
     fun `the tile column fits the band in planning and guiding`() {
-        // 8 guiding tiles + 7 gaps, and the 7 planning tiles: both must be inside the band, the `■`
-        // above the bike-data strip (a tile under the strip is refused by the ring).
-        val guiding = PanelBand.tilesColumnPx(density, scale, 8)
-        val planning = PanelBand.tilesColumnPx(density, scale, 7)
+        // 7 guiding tiles + 6 gaps, and the 6 planning tiles (`N ◎ + − 🗺 🛣`): both must be inside the
+        // band, the `■` above the bike-data strip (a tile under the strip is refused by the ring). The
+        // `📍` tile is out of the column on **both** surfaces: the chips row has one key, the pill, so
+        // the column that the phone draws and the column that is painted are 6/7 tiles
+        // (`MapCentreTest`, `tools/ring-keys.ps1`).
+        val guiding = PanelBand.tilesColumnPx(density, scale, 7)
+        val planning = PanelBand.tilesColumnPx(density, scale, 6)
         assertTrue("guiding column $guiding px must fit the band $bandH", guiding <= bandH)
         assertTrue("planning column $planning px must fit the band $bandH", planning <= bandH)
     }

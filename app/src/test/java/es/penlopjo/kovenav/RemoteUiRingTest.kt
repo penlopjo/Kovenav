@@ -84,7 +84,7 @@ class RemoteUiRingTest {
 
     private fun focused(): String? = RemoteUiFocus.focused.value
 
-    /** The chip row of `📍` under the pill, as the phone lays it out. */
+    /** The chip row of paradas under the pill, as the phone lays it out. */
     private fun fixtureRow() {
         chip("map", "pill", 0f, 20f, 300f, 70f)
         chip("map", "Gasolinera", 0f, 100f, 40f, 140f)
@@ -828,7 +828,7 @@ class RemoteUiRingTest {
         assertEquals("way-down::P1", RemoteUiKeys.wayDown("P1"))
         assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
         // `poi::<id>` se va con la lista de paradas que la carta pintaba: las filas de la búsqueda
-        // del `📍` llevan `res::`, `res+::`, `res-flag::`, `res-card::`, y el censo de radares ya no
+        // de la pill llevan `res::`, `res+::`, `res-flag::`, `res-card::`, y el censo de radares ya no
         // es una lista de la carta.
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertEquals("ajustes/route-type::no_toll", RemoteUiKeys.settingsRouteType(RouteType.NoTollMotorways))
@@ -891,7 +891,7 @@ class RemoteUiRingTest {
             listOf(listOf("way-down::A", "way-del::A"), listOf("way-up::B", "way-del::B")),
             RemoteUiKeys.rowsOfWaypoints(w),
         )
-        // El anillo recorre las categorías de `📍` con la clave de `Radar`, que es una sola.
+        // El anillo recorre las categorías de la fila de chips con la clave de `Radar`, que es una sola.
         assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar")))
         assertEquals(listOf(listOf("Radar (lista)")), RemoteUiKeys.rowsOfCats(listOf("Radar (lista)")))
         assertEquals(listOf(listOf("Gasolinera")), RemoteUiKeys.rowsOfCats(listOf("Gasolinera")))

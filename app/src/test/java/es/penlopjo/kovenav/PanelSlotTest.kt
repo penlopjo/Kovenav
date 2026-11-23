@@ -8,8 +8,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * The one-slot rule of the three doors of the phone screen (`🗺` layers, `🛣` routes, `📍` paradas),
- * measured in the shared state, not in one layout.
+ * The one-slot rule of the three doors of the phone screen (`🗺` layers, `🛣` routes, the **pill**
+ * of the paradas chips row), measured in the shared state, not in one layout.
  *
  * The rule lives in [KoveState] (`toggleLayers`, `toggleRoutes`, `togglePois`,
  * `searchTakesPanelSlot`, `escapePanels`) because the phone and the bike screen draw the same
@@ -17,6 +17,10 @@ import org.junit.Test
  * panels in one slot. The field bug the tests guard: the layers panel and the search UI shared
  * the top-right slot, and the rider read a list of paradas painted under an opaque panel — the
  * ring pressed chips that were not on screen.
+ *
+ * The **tenant** of the third door is `poisOpen` (the chips row + the results), and the **door**
+ * is the pill bar: the `📍` tile is out of the button column, so one surface has one key
+ * (`docs/map-ui.md`, rule 2).
  *
  * `🛣` is the door of the routes **block inside the route card** (the routes panel is gone: one
  * card, one prefix `card`), and it is openable **while guiding**, so `Calcular` and the rows can
@@ -62,8 +66,9 @@ class PanelSlotTest {
         assertEquals(false, KoveState.routesOpen.value)
     }
 
-    /** `📍` opening takes the slot too, in both directions (`🛣` is openable while guiding, so
-     *  the POI door and the routes door can be pressed in the same ride). */
+    /** The pill door (the chips row, `poisOpen`) takes the slot too, in both directions (`🛣` is
+     *  openable while guiding, so the chips door and the routes door can be pressed in the same
+     *  ride). The door is the bar: the phone tap, `●` on the pill, `●` on the panel pill. */
     @Test
     fun openingPoisClosesLayersAndRoutes() {
         reset()
@@ -123,7 +128,7 @@ class PanelSlotTest {
     }
 
     /** A search that arrives while a panel holds the slot takes the slot back: the phone's
-     *  `LaunchedEffect` on the search state calls this door for `📍`, a typed query, a quick
+     *  `LaunchedEffect` on the search state calls this door for the pill, a typed query, a quick
      *  chip and the dictation, and the door has to close **both** panels (the phone can be in
      *  routes, and the typed text lands with no panel to close it). */
     @Test
@@ -140,7 +145,7 @@ class PanelSlotTest {
 
     /** The key of the routes tile is the glyph the phone tile rings by, so the ring on the phone
      *  tile and the ring on the panel tile are one ring (see `tools/ring-keys.ps1`). It must not
-     *  collide with the layers or the POI tile. And the routes block lives **in the card**: the
+     *  collide with the layers tile. And the routes block lives **in the card**: the
      *  keys it draws carry the `card` prefix, the only prefix of the section (the routes panel
      *  that repeated it is gone, so `Calcular` and the rows have one key each).
      */
@@ -151,7 +156,6 @@ class PanelSlotTest {
         assertEquals("card/variants", RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD))
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_LAYERS)
-        assertNotEquals(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_POIS)
         // The second prefix of the routes panel must not come back: a table field equal to
         // `routes` is the two-copies bug the rider asked to close.
         val fields = RemoteUiKeys::class.java.fields
@@ -159,5 +163,8 @@ class PanelSlotTest {
             .map { it.get(RemoteUiKeys) as String }
         assertEquals(false, fields.contains("routes"))
         assertEquals(false, fields.contains("routes-panel"))
+        // The POI tile key is out: the chips row has one key, the pill, so `📍` is not a key of
+        // `RemoteUiKeys` (the glyph lives in the result rows as the photo mark, not as a door).
+        assertEquals(false, fields.contains("📍"))
     }
 }

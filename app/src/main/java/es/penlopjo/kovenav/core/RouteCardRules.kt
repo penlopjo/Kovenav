@@ -13,7 +13,7 @@ package es.penlopjo.kovenav.core
  * - `Vaciar` is active whenever there is a route to empty;
  * - `🛣` toggles the routes block visibility, not the behavior of `Calcular`, `Seguir`
  *   or `Vaciar`;
- * - `📍` is the POI/search UI door, not a tenant of the route card.
+ * - the chips row (the pill opens it) is the POI/search surface, not a tenant of the route card.
  *
  * **The size never closes the door.** Measured in the field (2026-11-21, `carta-no-abre`): the rider
  * emptied the waypoints, `🛣` logged `bloque de rutas abierta` four times, and the screen answered

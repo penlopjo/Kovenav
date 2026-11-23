@@ -164,10 +164,12 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   bandas de voz 400/120/150 con memoria por paso, la URL `lon,lat`, la línea polyline/GeoJSON/GPX, y el
   **recálculo fuera de la ruta** (`OsmRecalcTest`: 8 s sostenidos, no repite en 120 s, el rider entra
   primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
-- `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `📍` paradas) y de la puerta `🛣` del bloque de
+- `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
+  puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
-  `🛣` solo abre/cierra filas, `📍` cierra el bloque de rutas, y una sola clave `card` para `Calcular` y
-  las filas (el `routes` de la segunda copia no vuelve).
+  `🛣` solo abre/cierra filas, la fila de chips cierra el bloque de rutas, y una sola clave `card` para `Calcular` y
+  las filas (el `routes` de la segunda copia no vuelve). El test fija, además, que `📍` **no** es una clave
+  de `RemoteUiKeys`: la fila tiene una llave, la pill.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura
@@ -210,9 +212,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   a la fracción (`scale = totalKm / poligonal`: la gasolinera de la mitad de la recta cae a la mitad del raíl
   cuando la carretera del SDK es el doble de larga).
 - `LinePoiAjustesTest` — las filas de Ajustes de la línea (5): la clave `ajustes/line-poi::gas` es teléfono-único
-  (Ajustes no se espeja, `ui/PhoneUi.kt` no se escanea), la sección `line-poi` no es la sección `poi-cats` de `📍`,
+  (Ajustes no se espeja, `ui/PhoneUi.kt` no se escanea), la sección `line-poi` no es la sección `poi-cats` de los
+  chips de paradas,
   la fila es la mesa `RoadPois.CATS` (7 categorías, una clave por fila, el radar con `type = null`), el tick escribe
-  `KoveRuntime.roadPoiCats` (la misma Flow que `📍`, el mismo pref `road_poi_cats`, redondo join/split) y el raíl
+  `KoveRuntime.roadPoiCats` (la misma Flow que los chips de paradas, el mismo pref `road_poi_cats`, redondo join/split) y el raíl
   contesta en el segundo, y la línea es read-only (ninguna clave de anillo: la puerta de avisos sigue siendo
   `RemoteUiKeys.LAYERS_RADAR_WATCH` y la del censo `CHIP_RADAR_LIST`).
 - `RouteVariantsTest` — las 4 variantes (los 4 combos de `avoidHighways`/`avoidTolls`), el
@@ -245,7 +248,7 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   se dibuje **antes** de la puerta del anillo, y no dentro; y el ciclo de la pulsación recorre
   UI → mapa(zoom) → mapa(paneo) → UI. 3 pruebas.
 - `PanelBandTest` — las ranuras de la banda del pintado, como matemática pura (densidad 2.0, factor 0.7,
-  banda 640 px): la columna de tejas de 7 y 8 cabe en la banda; la carta de la línea paga el raíl
+  banda 640 px): la columna de tejas de 6 y 7 cabe en la banda; la carta de la línea paga el raíl
   (`BAR_ROW × MAX_PANEL_MARKS`) y **no** la banda; la guía (radar + línea) y el 35 % de la carta de ruta
   caben juntas — si la suma cruza la banda, la carta de ruta se pinta debajo de la línea, la tapa que el
   rider reportó; la carta de capas abierta empuja las tejas con su altura **medida** (`bandAfterLayers`),
@@ -511,10 +514,10 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   a 2 filas, la línea no se pinta, porque no hay columna que pagar. La comprobación del campo: con la guía en marcha
   y la carta de ruta en su sitio, la línea **tiene que aparecer** y el log `la línea de ruta ocupa Npx de la izquierda`
   tiene que salir. Las etiquetas dicen la carretera **por delante** (`⛽ 11,1 km`, `📷 950 m`, `🏁 35,6 km`), y lo que queda detrás no se pinta: el nombre del POI y el límite del radar
-  **no** se pintan en el raíl (el nombre vive en el pin y en `📍`, el límite en la carta de radar), y la carta
+  **no** se pintan en el raíl (el nombre vive en el pin y en la fila de chips, el límite en la carta de radar), y la carta
   mide **104 dp** (la letra más larga que el raíl pinta, `📷 950 m` a 12 sp). Tickar `Café` en Ajustes mete la fila en la carta en el segundo, y la línea
   **no registra ninguna clave de anillo**: `tools/ring-keys.ps1` sigue verde, porque la puerta de avisos es `📷` de
-  las capas y la del censo es la categoría `Radar` de `📍`. La aritmética la fija la JVM (`MapLeftBandTest`).
+  las capas y la del censo es la categoría `Radar` de la fila de chips. La aritmética la fija la JVM (`MapLeftBandTest`).
   La línea lee el par `(kmNow, totalKm)` de `RouteLine.progress`: el Tbt del SDK
   (`totalMeters` / `remainingMeters`) manda **sólo con la guía puesta** (`guiding = KoveState.navRunning`): el Tbt
   es **viejo** con la guía parada, y `remainingMeters = 0` de la guía anterior ponía el disco del rider en la meta
@@ -549,12 +552,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   **no** pinta la lista `Radares del camino (N)`, ni la línea del censo, ni filas de radares, ni la teja
   `Avisos`, ni la línea `avisos 1 km / 500 m / 200 m · ON/OFF`. Las puertas del radar son sus superficies:
   la teja `📷` (`Radares avisos`) del panel `🗺`, que es la **única** puerta de la vigilancia de 1 Hz (la
-  misma teja del mando en la carta pintada), la categoría `Radar` de `📍` (la lista del censo, de lectura),
+  misma teja del mando en la carta pintada), la categoría `Radar` de la fila de chips (la lista del censo, de lectura),
   la tarjeta de radar arriba a la izquierda guiando, las marcas `📷` de la línea de ruta, los pines de radar
   del overlay y la fila de refresco del censo en la forma Ajustes.
-  `tools/ring-keys.ps1` sale verde con móvil **46** claves y TFT
-  **41** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
-  las dos pantallas, y el conjunto de la TFT es subconjunto). En la Kove pintada, la carta de ruta tiene
+  `tools/ring-keys.ps1` sale verde con móvil **45** claves y TFT
+  **40** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
+  las dos pantallas, y el conjunto de la TFT es subconjunto). La teja `📍` **no** es una clave: la fila de
+  chips tiene una llave, la pill, en las dos superficies, así que el recuento bajó de 46/41 a 45/40. En la Kove pintada, la carta de ruta tiene
   cabecera, waypoints, `Calcular`, `Seguir`, `Vaciar` y las filas `card/alt::<n>` con `🛣`, y **ninguna fila,
   teja ni línea de radar**; la teja `📷` del panel `🗺` de la moto sigue siendo la única puerta, y `▲▼◀▶`
   al recorrer la carta no encuentra ninguna clave de radar.

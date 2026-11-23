@@ -17,7 +17,8 @@ import org.junit.Test
  * The **Ajustes rows of the route line** (`POI en la línea de ruta`): the door that ticks which POI
  * kinds the left rail paints.
  *
- * One Flow, one key, one door: the tick writes `KoveRuntime.roadPoiCats` (the same Flow `📍` uses, the
+ * One Flow, one key, one door: the tick writes `KoveRuntime.roadPoiCats` (the same Flow the chips row
+ * uses, the
  * same Flow the phone line and the painted Kove line read), and the same `KEY_POI_CATS` pref string
  * `MainActivity` restores. There is **no second Flow** and no second pref key for the line, because
  * two Flows answering one rider's tick would be two painted rails disagreeing.
@@ -113,7 +114,7 @@ class LinePoiAjustesTest {
 
     /** The line is **read-only**: the marks carry no key, and the phone-only Ajustes keys are the only
      *  keys the surface produces. The radar watch door stays `📷` of the layers panel ([CHIP_RADAR_LIST]
-     *  is the census row of `📍`), one key, one ring. */
+     *  is the census row of the chips row, the pill opens it), one key, one ring. */
     @Test
     fun `the_rail_registers_no_key`() {
         val m = RouteLine.marks(route, coords, listOf(gas), listOf(radar), RouteLine.DEFAULT_KINDS, null, total, road)

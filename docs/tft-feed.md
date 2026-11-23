@@ -177,17 +177,28 @@ márgenes, como el teléfono), y el **columna de tejas y la píldora pagan la ca
 
 La escala `PANEL_SCALE = 0.7` **no se toca**: el suelo de las letras es la lectura del campo (una letra
 de carta es 21 px = 1.67 mm con el paso de píxel de la cabeza; bajar de 1.5 mm el rider no lo lee con
-guantes, y `PanelBandTest` lo clava). Con `🗺` abierto en la banda de 640 px, las 7 tejas de planeación
+guantes, y `PanelBandTest` lo clava). Con `🗺` abierto en la banda de 640 px, las 6 tejas de planeación
 + la carta medida **no caben**: la última teja cae bajo la banda de datos de la moto, el anillo la
 rechaza (una teja que el rider no ve no es una teja), y cerrar `🗺` devuelve la columna.
 
-`PanelBandTest` (5 pruebas, 296 verdes, `docs/testing.md`): la columna de tejas (7 y 8) cabe en la
+`PanelBandTest` (5 pruebas, 302 verdes, `docs/testing.md`): la columna de tejas (6 y 7) cabe en la
 banda, la carta de línea paga el raíl y no la banda, la guía + la carta de ruta caben juntas, la carta
 abierta empuja las tejas con la altura medida, y la letra de carta se queda sobre el suelo de 1,5 mm.
+
+**La píldora es la puerta de la fila de chips de paradas** y se pinta **en los dos modos**
+(`renderPill`): la teja `📍` sale de la columna, así que la píldora es la única llave (`P`) de la fila
+(`openChips` de `TftUiOps`, que abre y nunca cierra: `●` en la píldora, el toque de dedo en la barra
+del móvil, y el `onFocusEvent` del campo cuando el teclado llega). La píldora cuelga **debajo** de la
+carta de giros medida (`MapTopBand.SLOT_SDK`), la columna pinta su primera teja en el margen de la
+píldora, y la pila de guiado de la app cuelga **debajo** de la píldora, de forma que abrir la búsqueda
+nunca tapa la instrucción que el rider lee.
 
 **Prueba física requerida**: con la TFT mirando, `🗺` abre la carta de capas **arriba** y las tejas
 bajan; `🛣` abre el bloque de rutas dentro de la carta de ruta, abajo, sin tapar la carta de radar; con
 la guía en marcha, la carta de línea tiene la altura del raíl y la carta de ruta queda visible debajo.
+Con la fila de chips **cerrada**, `▲▼` tiene que parar en la píldora `P` y `●` tiene que abrir la fila
+(`la pill de la TFT abre la fila de paradas` en el log), y `✕` (última teja de la fila) la cierra; la
+píldora pintada y la última teja `■` tienen que quedar **por encima** de la tira de datos de la moto.
 El `tools/png-probe.py` de `tft_frame.png` con `🗺` y `🛣` abiertos no debe ver la banda del mapa tapada
 por cartas montadas.
 

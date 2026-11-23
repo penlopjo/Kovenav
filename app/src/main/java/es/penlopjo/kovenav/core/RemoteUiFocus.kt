@@ -50,7 +50,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * A control is in the ring only while it is **composed**: a lazy row keeps the chips inside its
  * viewport registered and takes the ones outside out (`ui/RemoteUiCompose.kt`). So the ring
  * walks to the end of a row and stops, and `●` answers "no hay nada más en esa dirección": the
- * 10 quick chips of `📍` are 11 controls and the phone composes ~5, so `Farmacia`, `Parking` and
+ * 10 quick chips of the paradas row are 11 controls and the phone composes ~5, so `Farmacia`, `Parking` and
  * the `✕` that closes the POI UI were never in the ring (see `TODO-mando-ui.md` P1).
  *
  * The door is a **viewport**: each scrollable section registers its visible rect and one

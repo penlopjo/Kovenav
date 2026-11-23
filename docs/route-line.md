@@ -38,7 +38,7 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba). La etiqueta la da
   `RouteLine.tag` = **glifo + carretera por delante**, y nada más: el **nombre** del POI y el
   **límite** del radar no se pintan en el raíl. El raíl es una escala, no una lista; el nombre vive
-  en el pin del mapa y en la fila `📍`, y el límite en la carta de radar de la izquierda
+  en el pin del mapa y en la fila de chips de paradas (la pill la abre), y el límite en la carta de radar de la izquierda
   (`LIMIT_CIRCLE`).
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
   que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
@@ -118,8 +118,8 @@ la guía puesta** (`guiding = KoveState.navRunning`):
 
 ## Un solo Flow, una sola clave
 
-Los tipos de la línea son `KoveRuntime.roadPoiCats`, **la misma mesa** que las categorías de `📍`
-del mapa: la fila de Ajustes y la fila de `📍` escriben la misma lista, `core/RoadPois.CATS` es la
+Los tipos de la línea son `KoveRuntime.roadPoiCats`, **la misma mesa** que las categorías de la fila
+de chips de paradas del mapa (la pill la abre): la fila de Ajustes y la fila de chips escriben la misma lista, `core/RoadPois.CATS` es la
 lista compartida (7 categorías, el radar sin tipo de Places), el default es `{radar, gas}`, y el pref
 `KEY_POI_CATS` (`"road_poi_cats"`) es el valor que el app restaura al arrancar. No hay segunda Flow
 ni segunda clave, porque dos Flows que contesten el mismo tick del rider serían dos raíles que se
@@ -135,7 +135,7 @@ llevan mal.
 
 Las marcas son la **lectura**, no un control: la línea no registra clave y no tiene anillo. La
 puerta del aviso sigue siendo `📷` de las capas (`RemoteUiKeys.LAYERS_RADAR_WATCH`, la única puerta
-de la vigilancia de 1 Hz), y la puerta del censo sigue siendo la categoría `Radar` de `📍`
+de la vigilancia de 1 Hz), y la puerta del censo sigue siendo la categoría `Radar` de la fila de chips
 (`RemoteUiKeys.CHIP_RADAR_LIST`). Un glifo 📷 en la línea es el signo de un tipo ON, no una segunda
 puerta: una puerta, una clave, un anillo.
 
@@ -266,7 +266,7 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea, no el suelo de páginas,
   y el raíl toma la sala entera), y las tres bandas dejando un rectángulo visible.
 - `LinePoiAjustesTest` — 5: la clave `ajustes/line-poi::gas` es teléfono-único, la sección no es la
-  de `📍`, la fila de Ajustes es la mesa `RoadPois.CATS` con el radar sin tipo de Places, el tick
+  de los chips de paradas, la fila de Ajustes es la mesa `RoadPois.CATS` con el radar sin tipo de Places, el tick
   escribe la Flow y el raíl contesta, el pref redondo, y la línea read-only (ninguna clave de anillo,
   la puerta de `📷` sigue siendo la de las capas).
 
@@ -291,7 +291,8 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    La carta de giros **del SDK** y la carta de giros **de la app** no se solapan, y el log escribe
    `la carta de giros del SDK ocupa Npx de arriba`; la línea y las cartas de la app empiezan debajo.
 2a. **Ocultar y mostrar la ruta**: al cerrar la carta/panel y volver a abrirla, la línea **no vuelve a la
-   esquina superior izquierda**. Toca `🛣`, `🗺`, `📍` y `Calcular`; el log debe escribir la banda de arriba
+   esquina superior izquierda**. Toca `🛣`, `🗺`, la barra de búsqueda (la pill, que abre la fila de
+   chips) y `Calcular`; el log debe escribir la banda de arriba
    real (SDK, carta de la app, radar/panel/search) antes de la línea, y el rect `line` debe empezar por
    debajo de esa banda. Con la carta de ruta cerrada, la pared de abajo es el fondo de la pantalla: la línea
    se estira hasta el fondo, y al abrir la carta vuelve a pararse en el borde de arriba de la carta.

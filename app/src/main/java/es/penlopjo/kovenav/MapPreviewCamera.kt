@@ -362,7 +362,7 @@ private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
      * so the blue dot is never left under the notifications zone or the nav bar, and the
      * frame a route asks for (`newLatLngBounds`) centers in the area the rider can see:
      * without the right padding, the right half of the framed route lands under
-     * `N ◎ + − 🗺 🛣 📍`.
+     * `N ◎ + − 🗺 🛣` (the chips row hangs from the pill, not from a tile).
      *
      * The padding also carries the **top band** the phone is hanging things from ([MapTopBand]):
      * the layers panel `🗺`, the search pill with its chips and results, the radar card, the progress

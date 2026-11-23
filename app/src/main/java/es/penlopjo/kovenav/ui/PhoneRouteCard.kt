@@ -85,7 +85,7 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *  list had a section with **no key to press** (`SECTION_RADARS` was the phone-only gap of the ring) and a
  *  switch it had to repeat. The radar is read where the rider reads it: the `📷` switch of the layers panel
  *  (`LAYERS_RADAR_WATCH`), the radar card at top-left while guiding, the `📷` marks of the progress strip, the
- *  `📍` results of the `Radar` category, and the pins the overlay paints. The census state is read in the
+ *  results of the `Radar` category in the chips row (the pill opens it), and the pins the overlay paints. The census state is read in the
  *  Ajustes form, whose `Actualizar censo` is the only refresh door.
  *
  *  The `🛣` routes **panel** is gone: a card and a panel that showed the same list gave the ring
@@ -94,8 +94,8 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *
  *  The routing knobs are **not** in this card: the route type is the one-choice block of the
  *  Ajustes form (see [RouteType]), and the old chips `Moto`, `Sin autovías`, `Sin peajes` and
- *  `Alternativas` are retired with it. `📍` is not in this card either: the POI chips/search rows
- *  belong to the `📍` UI, not to the route surface. */
+ *  `Alternativas` are retired with it. The chips row is not in this card either: the POI chips/search rows
+ *  belong to the search surface, not to the route surface. */
 @Composable
 internal fun RouteCard(
     route: List<Prediction>,
@@ -305,8 +305,8 @@ internal fun RouteCard(
             // section id `SECTION_RADARS` are gone from this card (phone and painted Kove card): a section
             // whose rows draw no key is a page the ring cannot enter, and the radar is read where the rider
             // reads it — the `📷` switch of the layers panel, the radar card at top-left while
-            // guiding, the `📷` marks of the strip, the `📍` results of the `Radar` category and
-            // the pins the overlay paints. No `📍` group, POI row or help text is injected here.
+            // guiding, the `📷` marks of the strip, the results of the `Radar` category in the chips row and
+            // the pins the overlay paints. No chip-row group, POI row or help text is injected here.
         }
     }
 }
