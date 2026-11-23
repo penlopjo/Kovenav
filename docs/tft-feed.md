@@ -29,6 +29,15 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   de ser primer plano, así que el manifiesto lleva `mediaProjection` en `foregroundServiceType` y el
   permiso `FOREGROUND_SERVICE_MEDIA_PROJECTION`. Negarse en el diálogo es legal: el log dice que la
   TFT sigue pintando teselas, y la vía encendida queda la vía de teselas.
+- **El token de la captura es de una sola display**: `MediaProjection.createVirtualDisplay` se puede llamar
+  **una vez por proyección**, y `releaseProjection()` (el paso a `pintado` al dormir el móvil) mata la
+  proyección. El campo lo midió el 2026-11-22: al despertar el móvil, `ACTION_SCREEN_ON` llamaba a
+  `startEspejo` con el token guardado, `createVirtualDisplay` tiraba `SecurityException` y el servicio
+  reventaba en el hilo main (`CRASH en main`, `Don't re-use the resultData`). La regla es ahora: el token
+  se marca **gastado** al soltar la proyección, `startEspejo` toma la rama de consentimiento sin token, el
+  pintado sigue con teselas, la display se crea **dentro de `runCatching`**, y el log dice la puerta que el
+  rider tiene que abrir: `Iniciar mirroring` con la ventana de capturar pantalla. El token nuevo llega con
+  `EXTRA_PROJECTION_CODE` / `EXTRA_PROJECTION_DATA` y despeja la marca.
 - La pantalla del teléfono **es** la preview de la vía encendida, porque la Kove espeja el teléfono.
 
 ## Dormido → `startPintado`

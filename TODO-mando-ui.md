@@ -91,6 +91,21 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   **Medir en la Kove**: con la carta cargada, la pill `P` no está en el anillo y `▲▼` no para en ella; con la
   carta vacía (`Vaciar`), la pill vuelve, `▲▼` para y `●` abre la fila; el log tiene que escribir la línea de
   rechazo y la línea de cierre. commit: `78d964f` `busqueda: la superficie de pill, chips y resultados solo existe con la carta vacia`
+- [~] **2026-11-23 · [hardware] El token de la captura de pantalla es de una sola display: el espejo no
+  se reconstruye al despertar el móvil** — el log del campo del 2026-11-22 (`tmp/field/2026-11-22-tft-frozen2/`,
+  línea 6810) escribió `CRASH en main` con `java.lang.SecurityException: Don't re-use the resultData` en
+  `PresentationEncoder.startScreenMirror` (creación de la display), llamado desde `startEspejo` por el
+  `ACTION_SCREEN_ON` del receptor de pantalla. La causa: `MediaProjection.createVirtualDisplay` se llama
+  **una vez por proyección**, y el paso a `pintado` (`stopEspejoPath` → `releaseProjection`) mata la
+  proyección, así que el token guardado queda **gastado**. El arreglo vive en `mirror/MirrorService.kt`: la
+  marca `projSpent` se pone al soltar la proyección, `startEspejo` toma la rama sin token (el pintado sigue
+  con teselas y la puerta queda escrita en el log: `Iniciar mirroring` con la ventana de capturar pantalla),
+  la display se crea **dentro de `runCatching`** para que el `SecurityException` no reviente el servicio, y
+  el token nuevo (con `EXTRA_PROJECTION_CODE` / `EXTRA_PROJECTION_DATA`) despeja la marca. La regla está en
+  docs/tft-feed.md. **Medir en la Kove**: dormir el móvil dentro del hotspot y despertarlo — el log tiene que
+  escribir `modo pintado` con la línea `el token de la captura está gastado`, **ningún** `CRASH en main`, la
+  TFT pintando con teselas, y al volver a `Iniciar mirroring` y aceptar la ventana, `modo espejo: display N`
+  con la pantalla del móvil volcada. commit: `pendiente` (se escribe al commitear)
 - [~] **2026-11-23 · [hardware] La línea de ruta pinta a escala y corre de abajo hacia arriba: cada marca
   en la fila de su km, y si dos se solapan no se pintan las dos** — el rider lo midió: una gasolinera a
   10 km y un radar a 11 km salían

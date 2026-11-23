@@ -108,6 +108,13 @@ class MirrorService : Service() {
     private var projCode = 0
     private var projData: Intent? = null
     private var projection: MediaProjection? = null
+    /** The token of the capture is **one-shot**: `MediaProjection.createVirtualDisplay` can be called
+     *  once per projection instance, and `releaseProjection()` kills the instance. After the first sleep
+     *  the mirror cannot be rebuilt with the saved consent (the field crash of 2026-11-22: `SecurityException:
+     *  Don't re-use the resultData` in `PresentationEncoder.startScreenMirror` at `ACTION_SCREEN_ON`). The
+     *  flag says the consent is spent, so `startEspejo` takes the no-consent branch, paints with tiles, and
+     *  the log names the door: the rider re-accepts the capture window in the app (`Iniciar mirroring`). */
+    private var projSpent = false
 
     /** The path the encoder is fed by right now: `"espejo"` (la pantalla del móvil, con
      *  `MediaProjection`) or `"pintado"` (la app pinta el frame, el móvil puede dormir). Written once per
@@ -153,6 +160,7 @@ class MirrorService : Service() {
                 if (d != null) {
                     projCode = code
                     projData = d
+                    projSpent = false
                     KoveLog.add("espejo", "la captura del móvil está aceptada: encendido, la TFT espeja la pantalla")
                 }
                 // **El tipo del primer plano es el consentimiento, no la lista del manifest.** Con
@@ -349,6 +357,20 @@ class MirrorService : Service() {
             }
             return
         }
+        // The token of the capture is spent (the projection was released with the last sleep), so the
+        // mirror cannot come back: the paint path stays, and the log says the door the rider has to open.
+        if (projSpent) {
+            if (mode != "pintado") {
+                mode = "pintado"
+                KoveLog.add(
+                    "espejo",
+                    "el token de la captura está gastado (el espejo crea una sola display por token): al " +
+                        "despertar el móvil sigue el pintado con teselas, y la pantalla del móvil se espeja " +
+                        "volviendo a Iniciar mirroring con la ventana de capturar pantalla",
+                )
+            }
+            return
+        }
         stopPintadoPath()
         val enc = encoder ?: return
         val p = ensureProjection()
@@ -361,8 +383,26 @@ class MirrorService : Service() {
             startPintado()
             return
         }
+        // **The display is guarded in the service.** `createVirtualDisplay` throws `SecurityException` on
+        // a projection that already made a display, and that crash killed the service on the field (the
+        // uncaught throw in main). The throw is caught, the consent is marked spent, and the paint path
+        // takes the encoder back with a log line the rider reads.
+        val line = runCatching { enc.startScreenMirror(p) }.getOrElse {
+            projSpent = true
+            KoveLog.add(
+                "espejo",
+                "la display del espejo no se pudo crear (${it::class.java.simpleName}: el token de la captura " +
+                    "sólo sirve una vez): el pintado sigue con teselas, y la pantalla del móvil se espeja " +
+                    "volviendo a Iniciar mirroring",
+            )
+            null
+        }
+        if (line == null) {
+            mode = "pintado"
+            startPintado()
+            return
+        }
         mode = "espejo"
-        val line = enc.startScreenMirror(p)
         KoveRuntime.tftDisplay = enc.display
         KoveState.tftDisplayId.value = enc.displayId
         KoveState.tftWindow.value = "espejo de la pantalla del móvil"
@@ -395,6 +435,9 @@ class MirrorService : Service() {
     private fun releaseProjection() {
         projection?.let { runCatching { it.stop() } }
         projection = null
+        // The token goes with the projection: after the release the system refuses a second display built
+        // from the same consent, so the mirror path is spent until the rider re-accepts the window.
+        projSpent = true
     }
 
     /** **El pintado (el móvil apagado)**: sin display, sin ventana. La app compone el frame (teselas +
