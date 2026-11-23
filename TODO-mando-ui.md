@@ -105,7 +105,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   docs/tft-feed.md. **Medir en la Kove**: dormir el móvil dentro del hotspot y despertarlo — el log tiene que
   escribir `modo pintado` con la línea `el token de la captura está gastado`, **ningún** `CRASH en main`, la
   TFT pintando con teselas, y al volver a `Iniciar mirroring` y aceptar la ventana, `modo espejo: display N`
-  con la pantalla del móvil volcada. commit: `pendiente` (se escribe al commitear)
+  con la pantalla del móvil volcada. commit: `670d617` `espejo: el token de la captura es de una sola display y la display se crea dentro de runCatching`
 - [~] **2026-11-23 · [hardware] La línea de ruta pinta a escala y corre de abajo hacia arriba: cada marca
   en la fila de su km, y si dos se solapan no se pintan las dos** — el rider lo midió: una gasolinera a
   10 km y un radar a 11 km salían
