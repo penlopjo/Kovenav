@@ -89,13 +89,15 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        var layCaption = ""
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // The rail's room is what this Box measured, not a dp budget: the lay is computed in the
-            // same unit the labels are drawn in, so the same two marks push the same way here and on
+            // same unit the labels are drawn in, so the same two marks drop the same way here and on
             // the Kove panel (whose rail is shorter).
             val railH = maxHeight.value.toInt()
             val rowH = KoveSize.BAR_ROW.toInt()
             val placed = RouteLine.lay(marks, totalKm, railH, rowH)
+            layCaption = RouteLine.layLabel(placed, marks)
             val railW = KoveSize.MARK_R.dp * 2f
             Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
                 Canvas(modifier = Modifier.width(railW).fillMaxHeight()) {
@@ -145,7 +147,10 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             }
         }
         Text(
-            RouteLine.counts(marks) + " · " + RouteLine.cutLabel(),
+            // The caption counts the marks the rail **paints** and says the marks the scale dropped, so
+            // the rider knows the rail is not the whole corridor (the hidden marks live in the map pin).
+            // The caption is computed **inside** the measured Box (where `placed` lives) and hung here.
+            layCaption + " · " + RouteLine.cutLabel(),
             style = KoveType.meta,
             color = pal.soft,
             maxLines = 1,

@@ -91,6 +91,21 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   **Medir en la Kove**: con la carta cargada, la pill `P` no está en el anillo y `▲▼` no para en ella; con la
   carta vacía (`Vaciar`), la pill vuelve, `▲▼` para y `●` abre la fila; el log tiene que escribir la línea de
   rechazo y la línea de cierre. commit: `78d964f` `busqueda: la superficie de pill, chips y resultados solo existe con la carta vacia`
+- [~] **2026-11-23 · [hardware] La línea de ruta pinta a escala: cada marca en la fila de su km, y si dos
+  se solapan no se pintan las dos** — el rider lo midió: una gasolinera a 10 km y un radar a 11 km salían
+  empujadas, y la letra del km 11 quedaba en el sitio del km 12, así que la escala dejaba de ser la
+  carretera. El `lay` de `core/RouteLine.kt` ya **no empuja**: la fila es el slot `kmAlong / total * railH`,
+  y la marca cuya fila está ocupada **se cae** (sigue viva en el pin del mapa y en la fila de chips). Quién
+  se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, después las paradas `●` del camino, después el
+  radar `📷`, después los POIs del corredor; dentro de la misma prioridad, la marca más cercana al rider coge
+  la fila. El pie de la línea dice la cuenta de lo pintado y `N no pintados` (`RouteLine.layLabel`, el móvil y
+  la TFT), y el log de pintado escribe `N caída(s)`. `RouteLineTest` (22) fija la regla: dos gasolineras a
+  200 m (la cercana coge su fila, la otra se cae), el caso del rider (⛽ 10 km + 📷 11 km: el raíl de 182 dp
+  pinta el radar en su km y el pie dice `1 no pintados`), la `🏁` que cierra el raíl con 5 ⛽ pegadas (`5 no
+  pintados`), y el raíl estrecho donde cada fila comprobada está en el slot de su km y ninguna se solapa.
+  **Medir en la Kove**: con dos marcas pegadas, el raíl pinta la de mayor prioridad en la fila de su km y la
+  otra no aparece; el pie de la TFT dice `1 no pintados` y el log `línea TFT: N fila(s) en Npx de rail · 1
+  caída(s)`; al separar las dos marcas (10 km y 20 km) pintan las dos en su sitio. commit: `pendiente`.
 
 
 ## Pendientes y bugs que el código ya puede cerrar

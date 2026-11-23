@@ -40,8 +40,8 @@ data class LinePlaced(val mark: LineMark, val y: Int)
  * and the Ajustes rows write) plus the waypoints and the destination, which are the route itself.
  *
  * Everything here is pure (points, km, marks, slots), so it runs on the JVM in `RouteLineTest`:
- * the line the rider reads is the same code checked there, including the lay (the labels that
- * want the same y, the labels that do not fit the rail).
+ * the line the rider reads is the same code checked there, including the lay (the marks that want the
+ * same row: one keeps its true slot, the other is dropped, see [lay]).
  */
 object RouteLine {
 
@@ -208,25 +208,60 @@ object RouteLine {
         if (kmNow == null || totalKm <= 0.0) 0f else (kmNow / totalKm).toFloat().coerceIn(0f, 1f)
 
     /**
-     * The labels, laid out **without overlapping**: each mark wants `y = kmAlong / total * railH`,
-     * and a label that would sit over the one above it is pushed down one [rowH]. A mark whose slot
-     * does not fit under the rail is dropped (the rail is not a scroll).
+     * The labels, laid out **on the scale**: each mark keeps its own slot `y = kmAlong / total * railH`,
+     * and **nothing is pushed**. A gas station at km 10 and a radar at km 11 on a rail of 182 dp want the
+     * same row: pushing the second one down made the rail a pile of letters that no longer matched the
+     * road (the label of km 11 sat at the km-12 place, and the pile ran off the bottom), which is what the
+     * rider measured. So the rail paints **the marks that matter at their true slot**:
+     * - the slot is the mark's own fraction of the road, clamped to the last row that fits;
+     * - a mark whose row is already taken is **dropped**, never moved (see [dropped]);
+     * - who keeps the row is the priority of [rankOf]: `🏁`, then the waypoints `●`, then the radar `📷`,
+     *   then the corridor POIs; inside one priority, the mark **nearest to the rider** takes it, because
+     *   the rider reads what comes first;
+     * - the accepted rows are returned in route order, so the rail reads top-to-bottom as the road.
      *
-     * The unit is the rail's own (dp on the phone, px on the panel): the function is the same on
-     * both screens, so the same two marks 200 m apart push on the phone and push on the bike.
+     * The unit is the rail's own (dp on the phone, px on the panel): the function is the same on both
+     * screens, so the same two marks 200 m apart drop on the phone and drop on the bike. What the rail
+     * hides is said in the caption ([layLabel]); the map pin and the chips row still show the mark.
      */
     fun lay(marks: List<LineMark>, totalKm: Double, railH: Int, rowH: Int): List<LinePlaced> {
         if (totalKm <= 0.0 || railH <= 0 || rowH <= 0) return emptyList()
-        val out = mutableListOf<LinePlaced>()
-        var next = 0
-        for (m in marks) {
-            val want = ((m.kmAlong / totalKm) * railH).toInt().coerceAtMost(railH - rowH)
-            val y = if (want < next) next else want
-            if (y > railH - rowH) break
-            out.add(LinePlaced(m, y))
-            next = y + rowH
+        val taken = mutableListOf<IntRange>()
+        val accepted = mutableListOf<LinePlaced>()
+        for (m in marks.sortedWith(compareBy({ rankOf(it.kind) }, { it.kmAlong }))) {
+            val y = ((m.kmAlong / totalKm) * railH).toInt().coerceIn(0, railH - rowH)
+            // Two labels overlap when their **rows** cross, not only when one slot is inside the other:
+            // a row of `rowH` px blocks the row that starts within it.
+            if (taken.any { y < it.last + 1 && it.first < y + rowH }) continue
+            taken.add(y until y + rowH)
+            accepted.add(LinePlaced(m, y))
         }
-        return out
+        return accepted.sortedBy { it.y }
+    }
+
+    /** The priority of a mark when two want the same row (see [lay]): the route first, then the
+     *  warning, then the corridor. A camera is a risk of fine; a gas station is a comfort. */
+    fun rankOf(kind: String): Int = when (kind) {
+        DEST -> 0
+        WP -> 1
+        "radar" -> 2
+        else -> 3
+    }
+
+    /** The marks the rail **dropped** (see [lay]): they are on the road and the map pin shows them, the
+     *  rail has no room for them without breaking the scale. */
+    fun dropped(marks: List<LineMark>, placed: List<LinePlaced>): List<LineMark> {
+        val kept = placed.map { it.mark }.toSet()
+        return marks.filter { it !in kept }
+    }
+
+    /** The caption under the rail: the counts of the marks the rail **paints**, plus the marks it dropped.
+     *  A rail that silently hides marks is a rail the rider trusts less, so the count of what is not
+     *  painted is said out loud. */
+    fun layLabel(placed: List<LinePlaced>, marks: List<LineMark>): String {
+        val hidden = dropped(marks, placed).size
+        val c = counts(placed.map { it.mark })
+        return if (hidden > 0) "$c · $hidden no pintados" else c
     }
 
     /** The words under a mark: the road **ahead** of the rider (`850 m`, `2,4 km`). */

@@ -155,28 +155,87 @@ class RouteLineTest {
             RouteLine.MAX_PANEL_MARKS < RouteLine.MAX_MARKS)
     }
 
-    /** The lay: a mark wants `y = km/total * rail`, and two marks 200 m apart want the same y. The
-     *  second is pushed one row down; the labels never overlap, and the row order is the route order. */
+    /** The lay is **the scale**: a mark keeps the slot its own km gives it, and two marks that want the
+     *  same row are not pushed (the pushed label sat at the km of another mark, which is the scale the
+     *  rider measured broken). The nearer mark of the same kind takes the row, the other is **dropped**,
+     *  and it keeps living in the map pin. */
     @Test
-    fun `the_lay_pushes_the_labels_that_want_the_same_y`() {
+    fun `the_lay_keeps_the_true_slot_and_drops_the_mark_that_overlaps`() {
         val m = RouteLine.marks(route2, coords, listOf(gas("A", 40.20, 0.0), gas("B", 40.21, 0.0)), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val pois = m.filter { it.kind == "gas" }
         assertEquals(2, pois.size)
         val placed = RouteLine.lay(pois, total2, 300, 26)
-        assertEquals(2, placed.size)
-        assertTrue("el orden de las filas es el orden de la ruta", placed[0].y < placed[1].y)
-        assertEquals(26, placed[1].y - placed[0].y)
+        assertEquals("una de las dos coge la fila: la más cercana al rider", 1, placed.size)
+        assertEquals("A", placed[0].mark.label)
+        val want = ((placed[0].mark.kmAlong / total2) * 300).toInt()
+        assertTrue("la fila es el slot de su km, no el slot de la fila de abajo: y=${placed[0].y} want=$want",
+            placed[0].y in want - 1..want + 1)
+        val dropped = RouteLine.dropped(pois, placed)
+        assertEquals(1, dropped.size)
+        assertEquals("B", dropped.first().label)
     }
 
-    /** The rail is not a scroll: a label whose slot does not fit under the rail is **dropped**, in
-     *  the unit each screen measures. On the Kove panel (5 marks, the rail is shorter) the tail of
-     *  the corridor does not reach the screen, so it is not painted: the rider reads the near marks. */
+    /** The rider's case (2026-11-23): a gas station at km 10 and a radar at km 11 want the same row on
+     *  the rail. Each sits at the slot its own km gives, and the row goes to the **priority**: `🏁`, the
+     *  waypoints, then the radar, then the corridor POIs. The warning beats the comfort, and the gas
+     *  station is not painted on the rail; its pin is on the map. */
+    @Test
+    fun `the_radar_takes_the_row_the_gas_station_at_11_km_wants`() {
+        val marks = RouteLine.marks(route2, coords,
+            listOf(gas("Gas km 10", 40.09, 0.0)),
+            listOf(RadarOnRoute(Radar(1, 40.099, 0.0, 50, 0, ""), 11.0, 0.01, true)),
+            setOf("gas", "radar"), null, total2, route2.mapNotNull { coords[it.placeId] })
+        val placed = RouteLine.lay(marks, total2, 182, 26)
+        assertEquals(listOf("wp", "radar", "dest"), placed.map { it.mark.kind })
+        // each placed mark is at its own slot: the radar is painted at its km, not pushed
+        val radar = placed.first { it.mark.kind == "radar" }
+        val want = ((radar.mark.kmAlong / total2) * 182).toInt()
+        assertTrue("el radar pinta en su km: y=${radar.y} want=$want", radar.y in want - 1..want + 1)
+        val dropped = RouteLine.dropped(marks, placed)
+        assertEquals(1, dropped.size)
+        assertEquals("gas", dropped.first().kind)
+        // the caption says what the rail hides, so the rider knows the rail is not the whole corridor
+        assertTrue("la cuenta dice 1 no pintado", RouteLine.layLabel(placed, marks).contains("1 no pintados"))
+        assertTrue("la cuenta pinta lo que sí está en el raíl", RouteLine.layLabel(placed, marks).contains("1 📷"))
+    }
+
+    /** The priority order (see [RouteLine.rankOf]): `🏁` first, the waypoints, the radar, the corridor. The
+     *  rail **closes** with the destination at the last row that fits, whatever the corridor wants. */
+    @Test
+    fun `the_flag_closes_the_rail_and_the_corridor_is_dropped`() {
+        // 5 gas stations packed in the last 5 km of the road: all of them want the last row
+        val packed = (0 until 5).map { gas("g$it", 40.0 + (40.0 + it) / 111.19, 0.0) }
+        val marks = RouteLine.marks(route2, coords, packed, emptyList(), setOf("gas"), null, total2,
+            route2.mapNotNull { coords[it.placeId] })
+        assertEquals(7, marks.size) // 1 ● + 5 ⛽ + 1 🏁
+        val placed = RouteLine.lay(marks, total2, 182, 26)
+        assertEquals(RouteLine.DEST, placed.last().mark.kind)
+        assertEquals(156, placed.last().y) // 182 - una fila: la meta cierra el raíl
+        assertEquals(5, RouteLine.dropped(marks, placed).size)
+        assertTrue("la cuenta dice 5 no pintados: ${RouteLine.layLabel(placed, marks)}",
+            RouteLine.layLabel(placed, marks).endsWith("5 no pintados"))
+    }
+
+    /** The rail is not a scroll: a mark whose row does not fit is **dropped**, in the unit each screen
+     *  measures. On the Kove panel (the rail is shorter) the tail of the corridor does not reach the
+     *  screen, so it is not painted: the rider reads the near marks, and the caption counts the hidden. */
     @Test
     fun `the_labels_that_do_not_fit_the_rail_are_dropped`() {
         val m = RouteLine.marks(route2, coords, (1..9).map { gas("g$it", 40.02 + it * 0.04, 0.0) }, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         val tight = RouteLine.lay(m, total2, 120, 26)
-        assertEquals(4, tight.size)
+        // Every painted row sits at the slot of its own km (nothing is pushed), no two rows cross, and
+        // the rail closes with the flag.
+        tight.forEach { p ->
+            val want = ((p.mark.kmAlong / total2) * 120).toInt().coerceIn(0, 120 - 26)
+            assertEquals("la fila pinta en el km que le toca", want, p.y)
+        }
+        for (i in tight.indices.drop(1)) {
+            assertTrue("dos filas no se solapan", tight[i - 1].y + 26 <= tight[i].y)
+        }
         assertTrue("ninguna fila sale del rail", tight.last().y + 26 <= 120)
+        // The cap of the phone (`MAX_MARKS`) keeps the marks nearest ahead, so the flag is not in this
+        // census; the rail drops the corridor that overlaps the rows it kept, and says it.
+        assertTrue("la cola del corredor no cabe: se cae y se dice", RouteLine.dropped(m, tight).isNotEmpty())
         // the two surfaces run the same function: the phone row is dp, the panel row is px
         val phone = RouteLine.lay(m, total2, 400, 26)
         assertTrue("el móvil pinta mas filas que el rail estrecho", phone.size > tight.size)

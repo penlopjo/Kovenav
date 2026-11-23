@@ -56,10 +56,25 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   `POI ≤ 1,0 km · radar ≤ 50 m de la carretera`, porque el radio de un radar es la acera, y el
   radio de un POI es la carretera de al lado. Las dos tijeras no se presupuestan: se leen.
 - **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
-  raíl es el hueco medido entre las paredes; `lay` reparte las marcas por el raíl entero. En la TFT,
-  el raíl usa la altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue
-  mandando cuántas marcas se pintan; las que no caben caen.
-- El orden es el del raíl: paradas `●` (siempre), después las marcas del tipo tickado, y `🏁` al final.
+  raíl es el hueco medido entre las paredes; `lay` pone cada marca en la fila de **su propio km**
+  (`y = kmAlong / total * railH`). En la TFT, el raíl usa la altura medida de `lineView` (peso en el
+  `radarStack`), y el tope de filas sigue mandando cuántas marcas se pintan.
+- **El `lay` es la escala, y no empuja nada** (la regla que el rider pidió el 2026-11-23: una
+  gasolinera a 10 km y un radar a 11 km deben estar donde les toca, y si varios elementos se solapan
+  **no se ponen todos**). El fix viejo empujaba la segunda marca una fila hacia abajo: la letra del km
+  11 quedaba pintada en el sitio del km 12, y la pila se salía del raíl, así que la escala dejaba de
+  ser la carretera. Ahora: la fila es el slot del km de la marca, y la marca cuya fila está ocupada se
+  **cae**, nunca se mueve. Quién se queda la fila es la prioridad `RouteLine.rankOf`: `🏁`, luego las
+  paradas `●` del camino, luego el radar `📷`, luego los POIs del corredor; dentro de una prioridad, la
+  marca **más cercana al rider** coge la fila, porque el rider lee lo que viene primero. Lo que se cae
+  sigue vivo en el pin del mapa y en la fila de chips, y el pie de la línea lo dice: `RouteLine.layLabel`
+  pinta la cuenta de lo que **sí** está en el raíl y `N no pintados`.
+- El pie de la línea es la cuenta de lo pintado, no del censo: `layLabel(placed, marks)` (el móvil en
+  `ui/PhoneRouteLine.kt`, la TFT en `mirror/TftPanelRender.kt`) + `cutLabel()`. Un raíl que esconde
+  marcas sin decirlo es un raíl en el que el rider confía menos.
+- El orden del raíl es el orden de la carretera (las filas se ordenan por `y`), y la fila compartida la
+  gana la prioridad `rankOf`: `🏁` cierra el raíl, después las paradas `●`, después el radar, después el
+  corredor. El orden de las **marcas** (el censo antes del `lay`) sigue siendo `kmAlong` creciente.
 
 ## La carretera es la del SDK (`core/RouteRoad.kt`)
 
@@ -214,8 +229,9 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 - El color es la misma mesa semántica que el teléfono: `⛽` y las demás paradas `pal.accent`, `●`
   del camino `pal.ink`, `🏁` y el radar `pal.warn`. Las dos superficies pintan la misma mesa
   (`ui/theme/KoveDesign.kt`), y ningún literal entra en la carta.
-- La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar`, escrita
-  cuando cambia el número de filas.
+- La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · N caída(s) · ⛽ Gasolinera 📷 Radar`,
+  escrita cuando cambia el número de filas **o** el número de marcas que el raíl se ha comido (las
+  solapadas, `RouteLine.dropped`).
 - **La carretera pintada entra siempre como trazo** (`mirror/TftRoutePaint.kt`). El bug medido en el banco:
   el bucle de pins viraba el `line` compartido a `FILL` y no lo devolvía, así que el siguiente beat pintaba
   **rellenos** el trail, la caja negra y la carretera amarilla · `drawPath(roadPath, paint)` con `FILL`
@@ -246,10 +262,16 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 20: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+- `RouteLineTest` — 22: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
   detrás no se pinta, el radar solo si mira, **el corte del radar a 50 m** (`the_radar_mark_is_cut_at_50m`:
-  un radar a 200 m no entra en el raíl, uno a 40 m sí), el tope del móvil, solapamiento y filas que caen, la
-  cuenta del pie, los glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
+  un radar a 200 m no entra en el raíl, uno a 40 m sí), el tope del móvil, la **escala del `lay`**
+  (`the_lay_keeps_the_true_slot_and_drops_the_mark_that_overlaps`: dos gasolineras a 200 m, la cercana
+  coge su fila y la otra se cae; `the_radar_takes_the_row_the_gas_station_at_11_km_wants`: el caso del
+  rider, ⛽ a 10 km y 📷 a 11 km — el raíl de 182 dp pinta el radar en su km y el pie dice `1 no pintados`;
+  `the_flag_closes_the_rail_and_the_corridor_is_dropped`: 5 ⛽ en los últimos 5 km, la `🏁` cierra la última
+  fila y el pie dice `5 no pintados`), las filas que no caben caen y ninguna se solapa
+  (`the_labels_that_do_not_fit_the_rail_are_dropped`, con el slot de cada fila comprobado), la cuenta del
+  pie (`layLabel`), los glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
   `progress` con guía es `totalMeters` / `remainingMeters`, planificación es la recta de paradas, la
   carta de una parada pinta la `🏁` al final del raíl, y las marcas caen en la fracción de la
   carretera del SDK. **El Tbt viejo (1)**: con la guía parada el Tbt no pone el disco del rider en la
@@ -310,6 +332,12 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    Con **una sola parada** en la guía, la línea pinta la `🏁` al final y el relleno del SDK.
 3. Guiando con el teléfono dormido: el raíl se rellena, las filas muestran `⛽ 2,4 km` y
    `📷 950 m`, el disco del rider va en el ratio, y las filas no se pisan con los discos.
+3a. **La escala con dos marcas pegadas**: una gasolinera a 10 km y un radar a 11 km en un raíl corto.
+   El raíl pinta **el radar en la fila de su km** (la prioridad, `RouteLine.rankOf`) y **no** pinta la
+   gasolinera; el pie de la línea dice `1 no pintados`, el log de pintado escribe `1 caída(s)`, y ninguna
+   letra está empujada fuera de su km. Al alejar las dos marcas (10 km y 20 km), las dos filas pintan en
+   su sitio y el pie no dice `no pintados`. En el móvil, la misma prueba con la carta de la izquierda
+   cerrada: la cuenta del pie y las filas coinciden con las de la TFT.
 4. `pantalla 80 %` de `tools/tft-bank.ps1`: con la carta de radar y la línea alta en el top-left,
    la pantalla sigue legible, y `p50`/`p90` de `calentado`, `ultima red` y `frame` no suben respecto
    a la sesión anterior.

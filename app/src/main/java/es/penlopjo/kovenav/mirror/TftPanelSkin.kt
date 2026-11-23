@@ -267,8 +267,8 @@ internal class PanelSkin(val context: Context) {
     /** A **vertical** rail: the whole route as a line, filled from the top (the start) to the rider,
      *  with the tick of each mark at the y the **lay** computed for this panel. It is the view-tree
      *  version of the canvas of `ui/PhoneRouteLine.kt`: same fill ratio, same discs, same glyphs, the
-     *  same `RouteLine.lay` in the px of this screen (`skin.dp`), so the two surfaces push overlapping
-     *  marks the same way.
+     *  same `RouteLine.lay` in the px of this screen (`skin.dp`), so the same two marks 200 m apart drop
+     *  the same way on the phone and on the bike (the kept mark stays at its true slot, see [RouteLine.lay]).
      *
      *  The labels are not drawn here: they are `TextView` in a container next to the rail, hung at
      *  `p.y` px, so the letters are the skin's letters (`skin.tv`) and the ellipsis is the panel's.

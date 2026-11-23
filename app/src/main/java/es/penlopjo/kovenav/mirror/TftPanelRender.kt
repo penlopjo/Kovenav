@@ -470,14 +470,16 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             lp.topMargin = pl.y
             lineLabels.addView(tv, lp)
         }
-        lineCounts.text = RouteLine.counts(marks) + " · " + RouteLine.cutLabel()
+        lineCounts.text = RouteLine.layLabel(placed, marks) + " · " + RouteLine.cutLabel()
         lineCounts.setTextColor(p.soft)
         val rows = placed.size
-        if (rows != lastLineRows) {
+        val fallen = RouteLine.dropped(marks, placed).size
+        if (rows != lastLineRows || fallen != lastLineFallen) {
             lastLineRows = rows
+            lastLineFallen = fallen
             KoveLog.add(
                 "pintado",
-                "línea TFT: $rows fila(s) en ${railHpx}px de rail · ${RouteLine.kindsLabel(kinds)}",
+                "línea TFT: $rows fila(s) en ${railHpx}px de rail · $fallen caída(s) · ${RouteLine.kindsLabel(kinds)}",
             )
         }
     }
