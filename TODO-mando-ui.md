@@ -105,7 +105,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   pintados`), y el raíl estrecho donde cada fila comprobada está en el slot de su km y ninguna se solapa.
   **Medir en la Kove**: con dos marcas pegadas, el raíl pinta la de mayor prioridad en la fila de su km y la
   otra no aparece; el pie de la TFT dice `1 no pintados` y el log `línea TFT: N fila(s) en Npx de rail · 1
-  caída(s)`; al separar las dos marcas (10 km y 20 km) pintan las dos en su sitio. commit: `pendiente`.
+  caída(s)`; al separar las dos marcas (10 km y 20 km) pintan las dos en su sitio. commit: `a117a9b` `linea: la escala del rail no empuja, la marca que se solapa se cae`
 
 
 ## Pendientes y bugs que el código ya puede cerrar
