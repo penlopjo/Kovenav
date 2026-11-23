@@ -123,7 +123,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   marcas (10 km y 20 km) pintan las dos en su sitio y el log dice `0 caída(s)`. **Y la dirección**: arrancar
   la guía en el km 0 pone el disco del rider en la **fila de abajo** del raíl de la TFT, la `🏁` está en la
   **fila de arriba**, y al avanzar 2 km el disco tiene que estar **más arriba** que antes con el relleno
-  cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo. commit: `452e7a2` `linea: el rail corre de abajo hacia arriba`
+  cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo. commit: `452e7a2` `linea: el rail corre de abajo hacia arriba` + `335e3b1` `linea: la carta deja de pintar el resumen de POIs debajo del rail`
 
 
 ## Pendientes y bugs que el código ya puede cerrar
