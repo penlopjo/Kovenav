@@ -275,16 +275,34 @@ internal class PanelRing(
      * `#222222` at the same time, and the ring is painted on the two cards of one ride.
      */
     internal fun paintRing(canvas: Canvas) {
-        // The ring is painted while it is **live** (see [RemoteControlManager.ringLive]):
-        // modo UI on a map screen, and any mode on a screen that shows no map — the two
-        // map modes only exist on the mapa screens, so a menu answer with a map mode set
-        // rings on the phone and the panel keeps painting the same key on its chips.
-        if (!RemoteControlManager.ringLive(RemoteControlManager.mode.value, RemoteUiFocus.activeOwner.value)) return
         // The ring colour is repainted on this pass: `🌙` mid-ride changes the card, and a
         // brown ring on the night card is 2.4:1.
         val ringCol = kovePalInt(KoveState.nightMode.value).ring
         ringStroke.color = ringCol
         ringLabel.color = ringCol
+        val owner = RemoteUiFocus.activeOwner.value
+        // **The line of the press is painted before the ring gate.** The rider presses `● largo` on
+        // the map screen, the mode goes to modo mapa(zoom)/mapa(paneo), `ringLive` goes false, and the
+        // phone answers with a Toast. In the pocket there is no phone: the panel must paint the same
+        // words the Toast says. With the line inside the gate, the switch to the map modes left the
+        // Kove silent, which is the report of the field (2026-11-23: los avisos de cambio de modo del
+        // mando no se muestran en la TFT).
+        val line =
+            if (RemoteControlManager.mode.value == RemoteControlManager.Mode.UI)
+                RemoteControlManager.modeToast() + " · ● en " +
+                    (if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil")
+            else RemoteControlManager.modeToast()
+        canvas.drawText(
+            line,
+            skin.dpf(KoveShape.TILE),
+            topStrip + skin.dpf(KoveShape.TILE),
+            ringLabel,
+        )
+        // The ring is painted while it is **live** (see [RemoteControlManager.ringLive]):
+        // modo UI on a map screen, and any mode on a screen that shows no map — the two
+        // map modes only exist on the mapa screens, so a menu answer with a map mode set
+        // rings on the phone and the panel keeps painting the same key on its chips.
+        if (!RemoteControlManager.ringLive(RemoteControlManager.mode.value, owner)) return
         val key = RemoteUiFocus.focused.value ?: return
         val spec = ringAll[key] ?: return
         if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return
@@ -326,14 +344,6 @@ internal class PanelRing(
             val py = (r.bottom + skin.dpf(KoveSpace.MD)).coerceAtMost(root.height - bottomStrip - skin.dpf(KoveStroke.HAIR))
             canvas.drawText(page, pxx, py, ringLabel)
         }
-        // The mode line: the toast the rider can see with the phone in the pocket.
-        val owner = RemoteUiFocus.activeOwner.value
-        canvas.drawText(
-            "modo UI · ● en ${if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil"}",
-            skin.dpf(KoveShape.TILE),
-            topStrip + skin.dpf(KoveShape.TILE),
-            ringLabel,
-        )
     }
 
     /** A paginated section drawn on this render: the container that gives the measured rect, and

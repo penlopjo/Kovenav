@@ -506,7 +506,7 @@ object RemoteControlManager {
     /** What the rider reads on the phone when a press changes the mode (see [switchMode]).
      *  The line names the mode the rider has **entered**, and what ▲▼◀▶ and
      *  `●` do in it: the rider reads the toast in the field, with gloves on. */
-    private fun modeToast() = when (mode.value) {
+    internal fun modeToast() = when (mode.value) {
         Mode.UI -> "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
         Mode.MAP_PAN -> "Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● nada"
         Mode.MAP_ZOOM -> "Modo mapa(zoom): ▲▼ zoom · ◀▶ nada · ● centrar y voz"

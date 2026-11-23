@@ -980,3 +980,36 @@ Con el teléfono en el bolsillo y la pantalla apagada: `▲▼◀▶` llegan por
 commit: la cámara del pintado existe con el espejo de cámara apagado (publishPanel, panelPushesPhone,
 seedCamera, el panel sigue al rider); la oreja del mando se lee en Ajustes (KoveState.qxsKeys + la fila
 Mando QXS-001); startEspejo no desmonta el pintado sin la aceptación de captura.
+
+2026-11-23 · [hardware] El aviso de `● largo` se pinta en la Kove, no sólo en el Toast del teléfono
+
+El rider lo lee: **los avisos de cambio de modo del mando no se muestran en la TFT, no se muestra el
+toast**. La puerta `RemoteControlManager.switchMode` escribe `modo UI (foco en los controles)` /
+`modo mapa(zoom)` / `modo mapa(paneo)` en el log y manda las palabras al `toast` (`KoveNavApplication`
+instala el `Toast` del teléfono). Con el móvil en el bolsillo no hay teléfono, y la línea que la TFT
+pinta vivía **dentro** de la puerta del anillo: `TftPanelRing.paintRing` salía por
+`ringLive(mode, activeOwner)`, y `ringLive` es `false` en la pantalla del mapa para los dos modos mapa
+(`mapScreenOf("map")` y `mapScreenOf(OWNER_TFT)` son verdaderas, `mapa(zoom)`/`mapa(paneo)` no pintan
+anillo). La pulsación que entra en modo mapa(zoom)/mapa(paneo) dejaba la Kove muda: el anillo se apaga
+(es correcto), y el aviso se apagaba con él.
+
+El arreglo queda escrito en `TftPanelRing.paintRing`: la línea del modo se dibuja **antes** de la puerta
+del anillo, con las **mismas palabras del Toast** (`RemoteControlManager.modeToast()`, ahora `internal`,
+una sola fuente para el teléfono y la Kove: `Modo UI: ▲▼◀▶ mueven el anillo · ● acciona`,
+`Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● nada`, `Modo mapa(zoom): ▲▼ zoom · ◀▶ nada · ● centrar y
+voz`), y en modo UI añade el dueño de `●` (`· ● en la TFT` / `· ● en el móvil`), que es lo que la línea
+de la Kove ya decía. El anillo, la palabra de la teja y la página de la sección siguen debajo de la
+puerta. El panel se invalida solo al cambiar el modo: `TftPanelOverlay` y `TftRemoteUi` tienen
+`RemoteControlManager.mode.collect { invalidate() }`, así que la pulsación ensucia el panel,
+`needsPaint()` responde y el frame sale al encoder.
+
+`ModeToastLineTest` (3 pruebas, 291 verdes, `docs/testing.md`): las tres palabras existen, los dos modos
+mapa no son ring-live en la pantalla del mapa, y el ciclo de `● largo` recorre los tres modos.
+
+Prueba en la moto (obligatoria, `[hardware]`): `● largo` en el manillar, con la TFT mirando el mapa. En
+la Kove debe leerse la línea de las tres palabras del modo, en los tres modos, y el anillo debe aparecer
+sólo en modo UI. Con el móvil en el bolsillo, la línea se sostiene; con el teléfono encendido, el Toast
+del teléfono y la línea de la TFT dicen lo mismo.
+
+commit: el aviso de ● largo se pinta en la Kove antes de la puerta del anillo, con las palabras del Toast
+de una sola fuente; ModeToastLineTest, 3 pruebas.
