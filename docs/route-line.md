@@ -38,7 +38,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   `950 m` (debajo de 1 km la palabra es metros, como la carta de radar de arriba). La etiqueta la da
   `RouteLine.tag` = **glifo + carretera por delante**, y nada más: el **nombre** del POI y el
   **límite** del radar no se pintan en el raíl. El raíl es una escala, no una lista; el nombre vive
-  en el pin del mapa y en la fila de chips de paradas (la pill la abre), y el límite en la carta de radar de la izquierda
+  en el pin del mapa y en la fila de chips de paradas (la pill la abre, y la fila sólo se pinta con la carta
+  **vacía**, [SearchRules]), y el límite en la carta de radar de la izquierda
   (`LIMIT_CIRCLE`).
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
   que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
@@ -119,7 +120,8 @@ la guía puesta** (`guiding = KoveState.navRunning`):
 ## Un solo Flow, una sola clave
 
 Los tipos de la línea son `KoveRuntime.roadPoiCats`, **la misma mesa** que las categorías de la fila
-de chips de paradas del mapa (la pill la abre): la fila de Ajustes y la fila de chips escriben la misma lista, `core/RoadPois.CATS` es la
+de chips de paradas del mapa (la pill la abre, y la fila sólo se pinta con la carta **vacía**,
+[SearchRules]): la fila de Ajustes y la fila de chips escriben la misma lista, `core/RoadPois.CATS` es la
 lista compartida (7 categorías, el radar sin tipo de Places), el default es `{radar, gas}`, y el pref
 `KEY_POI_CATS` (`"road_poi_cats"`) es el valor que el app restaura al arrancar. No hay segunda Flow
 ni segunda clave, porque dos Flows que contesten el mismo tick del rider serían dos raíles que se
@@ -292,7 +294,8 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    `la carta de giros del SDK ocupa Npx de arriba`; la línea y las cartas de la app empiezan debajo.
 2a. **Ocultar y mostrar la ruta**: al cerrar la carta/panel y volver a abrirla, la línea **no vuelve a la
    esquina superior izquierda**. Toca `🛣`, `🗺`, la barra de búsqueda (la pill, que abre la fila de
-   chips) y `Calcular`; el log debe escribir la banda de arriba
+   chips, y **sólo existe con la carta vacía**: cargada, ni la pill ni la fila están en la pantalla ni en el
+   anillo) y `Calcular`; el log debe escribir la banda de arriba
    real (SDK, carta de la app, radar/panel/search) antes de la línea, y el rect `line` debe empezar por
    debajo de esa banda. Con la carta de ruta cerrada, la pared de abajo es el fondo de la pantalla: la línea
    se estira hasta el fondo, y al abrir la carta vuelve a pararse en el borde de arriba de la carta.

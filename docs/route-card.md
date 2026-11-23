@@ -20,6 +20,14 @@ cambia el comportamiento de la carta.
   han ido: con dos superficies, el mismo `Calcular` y las mismas 4 filas tenían dos claves cada una
   (`card/calc` vs `routes/calc`), dos anillos, dos cartas pintadas, y `●` pulsaba la copia que el
   rider no estaba mirando.
+- **La carta cargada esconde la superficie de búsqueda entera** (pill, fila de chips, resultados), que
+  es la regla del rider de 2026-11-23: *con la ruta cargada la búsqueda no debe aparecer, aparece cuando
+  no hay ruta cargada*. `core/SearchRules.kt` es la **única** puerta de esa superficie, y la escriben las
+  dos pantallas a la misma vez (`docs/map-ui.md`): el móvil no compone la pill ni las listas, el panel de la
+  Kove pone `GONE` los tres contenedores, y la llave `P` de la pill sale del anillo (un ancestro `GONE` no
+  está en la TFT, `PanelRing.visibleInOverlay`). `RouteOps` cierra la superficie al escribir un stop, y
+  `togglePois` rechaza la pulsación de la pill con paradas en la carta, diciendo `Vaciar la carta es la
+  puerta` en el log (`PanelSlotTest` fija la regla en el estado compartido).
 - **Una sola clave, el prefijo `card`**: `card/calc`, `card/variants` (la sección),
   `card/alt::<n>` (las filas, por **posición**: dos alternativas del mismo tipo comparten etiqueta,
   así que la clave es la fila que el rider tocó, no el tipo), `card-start`, `card-clear`. El
@@ -42,8 +50,9 @@ cambia el comportamiento de la carta.
   exclusividad de `🛣` (`🗺` y la UI de paradas entera ceden el hueco).
 - `Seguir` (la etiqueta corta, no `Seguir ruta`) arranca la guía desde la carta, y **cierra** la
   carta: `RouteOps.guide(..., closeCard = true)` pone `KoveState.routeCardOpen` y `routesOpen` a
-  false. La inserción de parada `＋` recalcula la guía con `closeCard = false`, así que una parada
-  insertada a mitad de ruta no cierra la carta que el rider está editando. `Seguir` sólo está activo
+  false. La parada que `●` escribe en una fila de resultados (`RouteOps.insertStopInRoute`, la puerta con la
+  carta **vacía**, `SearchRules`) recalcula la guía con `closeCard = false`, así que una parada insertada a
+  mitad de ruta no cierra la carta que el rider está editando. `Seguir` sólo está activo
   con una ruta seleccionada (`route.isNotEmpty()`), y `RouteOps.guide` registra `no hay ruta` cuando
   la puerta se pulsa sin paradas. `routeCardOpen` es compartida (`PhoneMapScreen`,
   `TftPanelOverlay`).
@@ -56,7 +65,9 @@ cambia el comportamiento de la carta.
   rider). El radar conserva sus puertas, una cada una: la teja `📷` del panel `🗺`
   (`RemoteUiKeys.LAYERS_RADAR_WATCH`, la palabra `Radares avisos`) es la **única** puerta de la
   vigilancia de 1 Hz (`RadarWatch`: `●` dispara voz + buezer, 300 ms, con la misma regla que un botón
-  de la Kove, y la voz es `Voz` ON), la categoría `Radar` de la fila de chips (la pill la abre) contesta las filas del censo, la
+  de la Kove, y la voz es `Voz` ON), la categoría `Radar` de la fila de chips (la pill la abre, y la fila
+  **sólo existe con la carta vacía** ([SearchRules]), así que en la guía el censo se contesta por
+  `Radares avisos`) contesta las filas del censo, la
   carta de radar arriba a la izquierda guiando, las marcas `📷` de la línea de ruta y los pines de
   radar del overlay pintan las cámaras, y `RadarStore.load` es la fila de refresco del censo de la
   forma Ajustes. Una puerta, una clave, un anillo.
@@ -133,7 +144,9 @@ cambia el comportamiento de la carta.
   estrecho que el de las paradas (`RouteFrameTest`).
 - `applyMapPadding` añade el lado derecho (44 dp de teja + 8 dp de padding final) para que el
   encuadre se centre en el área que el rider ve, no debajo de `N ◎ + − 🗺 🛣` (la fila de chips tiene
-  su puerta en la pill, no en una teja). Encuadrar a mitad de
+  su puerta en la pill, no en una teja, y la superficie entera sólo existe con la carta **vacía**, así que
+  la ranura de búsqueda se **limpia** al esconderla y el encuadre no paga una lista que no se pinta).
+  Encuadrar a mitad de
   la guía sigue siendo el `Ver ruta` explícito del rider: la cámara de seguimiento manda el encuadre
   a 60 km/h.
 

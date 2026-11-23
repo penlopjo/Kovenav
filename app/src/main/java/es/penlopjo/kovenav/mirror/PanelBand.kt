@@ -20,7 +20,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  * - the guidance stack (radar card + gap + line card) and the route card share must fit the band,
  * - the tile column (`7 tiles + 6 gaps` guiding, `6` planning: `N ◎ + − 🗺 🛣` + `■`) must fit the band,
  *   **measured** layers card, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`. No
- *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has.
+ *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has,
+ *   and the pill (with the whole search surface) is painted **only with an empty card** ([SearchRules]).
  *
  * The letters floor is the field reading of [TftPanelOverlay.PANEL_SCALE] (a card letter must stay
  * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it.

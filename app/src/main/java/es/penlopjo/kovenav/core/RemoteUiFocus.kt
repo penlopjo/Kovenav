@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * ## One ring, two screens, one key
  *
- * The ring is a **key** (`Tráfico`, `card-start`, `res+::place-id`), not a pixel position,
+ * The ring is a **key** (`Tráfico`, `card-start`, `res::place-id`), not a pixel position,
  * and a control is registered as `(owner, key)`. The key is the same word on the phone and
  * on the TFT, because the panel draws the same cards from the same Flows. So one key makes
  * the ring **drawn on both screens at once**: the phone paints a border on its chip, the

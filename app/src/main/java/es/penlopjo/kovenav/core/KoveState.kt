@@ -143,6 +143,20 @@ object KoveState {
      *  the two never paint over each other. */
     val layersOpen = MutableStateFlow(false)
     val poisOpen = MutableStateFlow(false)
+
+    /**
+     * The gate of the **search surface** (pill + chips row + results), as a number: see
+     * [SearchRules]. The rider's rule (2026-11-23, field): *con la ruta cargada la búsqueda no
+     * debe aparecer; aparece cuando no hay ruta cargada*. A loaded card is the ride, and a column
+     * of POI types over the map covers the road the rider reads. `Vaciar` gives the search back.
+     *
+     * The gate is read by **both** screens: the phone does not compose the pill/chips/results, and
+     * the painted Kove panel puts them `GONE`, so the ring refuses the pill key (an ancestor is
+     * `GONE`, see [RemoteUiFocus]) and the phone and the bike screen hide the same surface at the
+     * same time.
+     */
+    fun searchSurfaceAllowed(): Boolean =
+        SearchRules.visible(KoveRuntime.route.value.size, navRunning.value)
     /** `🛣`: the routes **block inside the route card** — the 4 rows of the route types. `Calcular`
      *  lives in the card head, so `🛣` opens/closes the list without changing `Calcular`, `Seguir`
      *  or `Vaciar`. One surface, one prefix (`card`): the routes panel that repeated the same rows
@@ -185,6 +199,7 @@ object KoveState {
         val poiUi = poisOpen.value || searchChipQuery.value.isNotEmpty() ||
             (searchQuery.value.isNotEmpty() && KoveRuntime.searchResults.value.isNotEmpty())
         if (!poiUi) return false
+        if (!searchSurfaceAllowed()) return false
         poisOpen.value = false
         // A query that came from a quick chip goes with the chip: leaving `Gasolinera` in the pill
         // re-fired the debounced search as free text (see `PhoneMapScreen.closePois`). Typed text
@@ -274,25 +289,53 @@ object KoveState {
         routesOpen.value = true
     }
 
-    /** The **pill** is the door of the chips row in the two screens (the finger tap on the bar, `●`
-     *  on the ringed pill of the phone, `●` on the `P` tile of the painted column), and opening it
-     *  takes the slot: the layers panel and the routes block go (the phone screen answers it in a
-     *  `LaunchedEffect`
+    /** The **pill** is the door of the chips row (the finger tap on the bar, `●` on the ringed pill
+     *  of the phone, `●` on the `P` of the painted column), and opening it takes the slot: the layers
+     *  panel and the routes block go (the phone screen answers it in a `LaunchedEffect`
      *  on the search state, and this door is what the **panel** presses with the phone asleep).
      *  The `📍` tile is out of the button column: one surface, one key. The phone door
      *  **opens** (it never closes); this door is the toggle the ring presses, and the closing door is
      *  the `✕` of the row. Closing keeps the typed text: closing the POI UI is not clearing a search
-     *  the rider typed. */
+     *  the rider typed.
+     *
+     *  **The door is refused with a loaded card** ([searchSurfaceAllowed], the rider's rule): the
+     *  surface is not on screen, so opening it would paint a list the rider cannot see and press. The
+     *  refusal answers in the log, because a door that silently does nothing is the door the rider
+     *  presses again. */
     fun togglePois(from: String) {
         if (poisOpen.value) {
             closePoisUi()
             KoveLog.add("map", "chips de paradas cerrada (desde $from)")
             return
         }
+        val size = KoveRuntime.route.value.size
+        if (SearchRules.visible(size, navRunning.value).not()) {
+            KoveLog.add("map", "la carta tiene $size parada(s): la búsqueda no se abre desde $from (Vaciar la carta es la puerta)")
+            return
+        }
         if (layersOpen.value) layersOpen.value = false
         if (routesOpen.value) routesOpen.value = false
         poisOpen.value = true
         KoveLog.add("map", "chips de paradas abierta (desde $from)")
+    }
+
+    /**
+     * A stop lands on the card: the **search surface goes out of the screen** (the rider's rule, see
+     * [SearchRules]), and the **whole** surface goes with it — the chips row, the chip query, the typed
+     * text and the results. A pill hidden with typed text in it is a debounced `SearchNearby` whose list
+     * no screen paints: the list is a billable search the rider cannot see nor close, so text goes with
+     * the door. The close is logged **only** when something was on screen: a route write with the search
+     * closed must not print a line the rider never caused.
+     */
+    fun closeSearchForRoute(from: String) {
+        val onScreen = poisOpen.value || searchChipQuery.value.isNotEmpty() ||
+            KoveRuntime.searchResults.value.isNotEmpty()
+        if (!onScreen) return
+        clearSearchUi()
+        KoveLog.add(
+            "map",
+            "la carta tiene ${KoveRuntime.route.value.size} parada(s): la búsqueda sale de la pantalla desde $from",
+        )
     }
 
     /**
@@ -328,6 +371,7 @@ object KoveState {
      *  the panel. The bike screen keeps working: the map activity still composes while the phone
      *  sleeps, and the panel card on the TFT reads the same Flow (see `mirror/TftPanelRender.kt`). */
     fun searchTakesPanelSlot(from: String) {
+        if (!searchSurfaceAllowed()) return
         if (!layersOpen.value && !routesOpen.value) return
         if (layersOpen.value) layersOpen.value = false
         if (routesOpen.value) routesOpen.value = false

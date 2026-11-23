@@ -531,7 +531,7 @@ class RemoteUiRingTest {
         )
         section(
             "map", RemoteUiKeys.SECTION_RESULTS, "resultados", 0f, 0f, 300f, 260f, pages = 2,
-            rows = RemoteUiKeys.rowsOfResults(all, routeActive = false, starRung = true),
+            rows = RemoteUiKeys.rowsOfResults(all, starRung = true),
         )
         // The window draws two rows; the third is outside, so it is not in the ring.
         chip("map", RemoteUiKeys.resRow("P1"), 0f, 20f, 300f, 100f)
@@ -821,15 +821,14 @@ class RemoteUiRingTest {
         // display, so it cannot be instantiated here, and the strings are what the two screens
         // must agree on.
         assertEquals("res::P1", RemoteUiKeys.resRow("P1"))
-        assertEquals("res+::P1", RemoteUiKeys.resAddStop("P1"))
-        assertEquals("res-flag::P1", RemoteUiKeys.resFlag("P1"))
         assertEquals("res-card::P1", RemoteUiKeys.resCard("P1"))
         assertEquals("way-up::P1", RemoteUiKeys.wayUp("P1"))
         assertEquals("way-down::P1", RemoteUiKeys.wayDown("P1"))
         assertEquals("way-del::P1", RemoteUiKeys.wayDel("P1"))
         // `poi::<id>` se va con la lista de paradas que la carta pintaba: las filas de la búsqueda
-        // de la pill llevan `res::`, `res+::`, `res-flag::`, `res-card::`, y el censo de radares ya no
-        // es una lista de la carta.
+        // de la pill llevan `res::` y `res-card::` (la superficie entera de la búsqueda sólo existe con
+        // la carta **vacía**, `SearchRules`, así que `res+::` y `res-flag::` se van con ella), y el censo
+        // de radares ya no es una lista de la carta.
         assertEquals("card/calc", RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD))
         assertEquals("ajustes/route-type::no_toll", RemoteUiKeys.settingsRouteType(RouteType.NoTollMotorways))
         assertEquals("ajustes/alt-routes", RemoteUiKeys.SETTINGS_ALT_ROUTES)
@@ -872,19 +871,17 @@ class RemoteUiRingTest {
         // under the ring is read from them (see `RemoteUiFocus.keyUnderRing`), so the row lists
         // are part of the contract. The two differences the screens have are measured here: `★`
         // is not rung on the bike screen (its door is an Activity), and the `Radar` category is
-        // one key with two labels.
+        // one key with two labels. The route actions `＋`/`🏁` are out of the walk: the results surface
+        // is drawn **only with an empty card** ([SearchRules]), so a walk cannot carry a key that
+        // inserts a stop in a ride that is in progress.
         val r = listOf(Prediction("P1", "Gasolinera", ""))
         assertEquals(
-            listOf(listOf("res::P1", "res+::P1", "res-flag::P1", "res-card::P1")),
-            RemoteUiKeys.rowsOfResults(r, routeActive = true, starRung = true),
-        )
-        assertEquals(
-            listOf(listOf("res::P1", "res+::P1", "res-flag::P1")),
-            RemoteUiKeys.rowsOfResults(r, routeActive = true, starRung = false),
+            listOf(listOf("res::P1", "res-card::P1")),
+            RemoteUiKeys.rowsOfResults(r, starRung = true),
         )
         assertEquals(
             listOf(listOf("res::P1")),
-            RemoteUiKeys.rowsOfResults(r, routeActive = false, starRung = false),
+            RemoteUiKeys.rowsOfResults(r, starRung = false),
         )
         val w = listOf(Prediction("A", "A", ""), Prediction("B", "B", ""))
         assertEquals(

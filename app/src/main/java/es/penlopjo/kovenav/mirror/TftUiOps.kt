@@ -6,7 +6,6 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.Prediction
 
@@ -82,21 +81,17 @@ class TftUiOps(private val ctx: Context) {
 
     /** The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row. It
      *  goes through [KoveState.togglePois] so the **one slot** rule is the same rule the phone
-     *  obeys (opening the paradas closes `🗺` and `🛣`). */
+     *  obeys (opening the paradas closes `🗺` and `🛣`), and it answers the same **gate** the phone
+     *  answers: with the card loaded the door is refused and the log says why (`Vaciar` is the path),
+     *  so a press on the bike screen cannot open a search that no surface paints. */
     fun openChips() {
         KoveState.togglePois("la TFT")
         KoveLog.add("pois", "la pill abre los chips desde la TFT")
     }
 
-    /** A result row pressed: `＋` (the stop in the km of the route) is the row's press, the
-     *  same rule the phone row runs. */
+    /** A result row pressed: **with an empty card** ([SearchRules]), the row's press adds the place
+     *  to the route at the km it projects to, the same rule the phone row runs. */
     fun addStop(p: Prediction) = RouteOps.insertStopInRoute(ctx, p)
-
-    /** `🏁`: the place becomes the destination. */
-    fun setDestination(p: Prediction) = RouteOps.setDestination(ctx, p)
-
-    /** `＋` on a corridor POI row. */
-    fun addPoi(poi: RoadPoi) = RouteOps.insertPoiInRoute(ctx, poi)
 
     /** `▲`/`▼` on a waypoint row. */
     fun moveWaypoint(p: Prediction, delta: Int) = RouteOps.moveWp(ctx, p, delta)

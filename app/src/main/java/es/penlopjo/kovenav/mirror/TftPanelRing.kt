@@ -90,7 +90,7 @@ internal class PanelRing(
         if (static) ringStatic[key] = spec else ringDynamic[key] = spec
     }
 
-    /** A glyph of a row that `●` can press on the panel (`＋`, `🏁`, `▲`, `▼`, `✕`). */
+    /** A glyph of a row that `●` can press on the panel (`🏁`, `▲`, `▼`, `✕`). */
     internal fun glyph(v: TextView, key: String, label: String, action: () -> Unit): TextView {
         ringSpec(key, label, v, action)
         return v

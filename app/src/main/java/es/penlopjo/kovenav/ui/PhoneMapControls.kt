@@ -97,6 +97,11 @@ internal fun SearchPill(
      * The door **opens**: it is idempotent, and the close door is the `✕` at the end of the chips row.
      * A door that toggled closed the row when the tap focused the keyboard, which is the press the
      * rider makes to correct a dictated word.
+     *
+     * **The caller only composes this bar with an empty card** ([SearchRules], the rider's rule of
+     * 2026-11-23): with a route loaded the pill, the chips row and the results are not in the phone
+     * screen, the panel of the Kove puts the same three containers `GONE`, and the pill key goes out of
+     * the ring. The rider's path back to the search is `Vaciar` the card.
      */
     onOpenChips: () -> Unit,
     night: Boolean,
@@ -251,18 +256,17 @@ internal fun ChipsRow(night: Boolean, chipQuery: String, onClose: () -> Unit) {
 /**
  * The autocomplete results as cards: the `CardLight` surface of the table (white over the
  * map), with the hairline and the flat edge CartoDroid uses. The list is drawn in the planning
- * column (260 dp, as today) **and** in the guiding search block (200 dp, so the SDK's own
- * cards and footer stay free at the bottom of the screen), and the rows carry the two
- * route actions when a route is active:
+ * column (260 dp), **only with an empty card** ([SearchRules], the rider's rule of 2026-11-23):
+ * with a route loaded the search surface is not composed in the phone and the panel of the Kove
+ * puts the same containers `GONE`.
  *
- * - `＋` drops the place **in the route**, at the km it projects to on the corridor (the
- *   same `＋` the POI rows of the route card use), not at the end;
- * - `🏁` is `Llegar aquí`: the place is the destination of the ride, painted in CartoDroid's
- *   yellow (the `FLASH_COLOR` CRTDRD flashes a selected feature with).
+ * The **row actions of a live route (`＋` / `🏁`) are out of the row with the gate**: a row that
+ * inserts a stop in the ride, or makes the place the destination, is a row of a surface that does
+ * not exist while the card has stops, and a key of a surface that is not drawn is the dead key the
+ * ring must refuse (`PanelRing.visibleInOverlay`). The rider's path is `Vaciar` the card, then press
+ * the row (with an empty card, `●` on the row adds the stop, as today).
  *
- * Both re-compute the guided route (`startGuidance`), so the SDK line, the voice and the
- * Kove HUD follow the new stops. The place card is fetched on an explicit press (the
- * title link),
+ * The place card is fetched on an explicit press (the title link),
  * because `FetchPlace` is billable and must never run on the whole autocomplete list.
  */
 @Composable
@@ -270,16 +274,13 @@ internal fun ResultsList(
     results: List<Prediction>,
     details: Map<String, PlaceCard>,
     night: Boolean,
-    routeActive: Boolean,
-    guiding: Boolean,
     listH: Dp,
     /** Sizes the **caller** measured, so the row can adapt to the width it is drawn in: the
-     *  place photo square and the action tiles. They cannot be fixed, see the note at `photoTile`
-     *  in `PhoneMapScreen`: with a 52 dp photo and 34 dp tiles in portrait the words only got
+     *  place photo square. It cannot be fixed, see the note at `photoTile`
+     *  in `PhoneMapScreen`: with a 52 dp photo in portrait the words only got
      *  ~113 dp and a name or an address folded into a vertical strip of letters.
      */
     photoTile: Dp = KoveSize.PHOTO_WIDE.dp,
-    actionTile: Dp = KoveSize.ACTION.dp,
     /** See the note at `SearchPill`: the width the **right column of map buttons** owns, paid once
      *  here through `contentPadding`. `0.dp` (the phone panel, the TFT) keeps the cards full width.
      */
@@ -290,15 +291,13 @@ internal fun ResultsList(
      *  card there; a `val` parameter of this composable cannot be reassigned.
      */
     onShowDetail: (Prediction) -> Unit,
-    onAddStop: (Prediction) -> Unit,
-    onSetDestination: (Prediction) -> Unit,
 ) {
     val resultsState = rememberLazyListState()
     RemoteUiLazyColumn(
         RemoteUiKeys.SECTION_RESULTS,
         "resultados",
         resultsState,
-        rowsOf = { RemoteUiKeys.rowsOfResults(results, routeActive, starRung = true) },
+        rowsOf = { RemoteUiKeys.rowsOfResults(results, starRung = true) },
         modifier = Modifier
             .fillMaxWidth()
             .height(listH),
@@ -310,15 +309,11 @@ internal fun ResultsList(
                 p,
                 night,
                 details[p.placeId],
-                routeActive,
                 photoTile,
-                actionTile,
                 onPick,
                 // The place card is fetched on an explicit press: FetchPlace is billable, so
                 // it never runs on the whole autocomplete list.
                 { onShowDetail(p) },
-                onAddStop,
-                onSetDestination,
             )
         }
     }
@@ -327,20 +322,6 @@ internal fun ResultsList(
     // instruction that answered with a zoom. The 5 results visible are the ones the finger and
     // the ring (modo UI) can reach; the rest of the list enters the viewport with the scroll
     // door of `RemoteUiFocus` in modo UI.
-    // The `＋ lo pone en el km de la ruta · 🏁 lo pone como destino · la guía se recalcula` line
-    // is **not printed**: the row itself draws `＋` in cyan and `🏁` in yellow, and the line ate
-    // a line of the results block every time a route was active, which is the common case.
-    // The meanings live in this note (and in the docs of `ResultsList`): `＋` inserts the place
-    // at the km it projects on the corridor, `🏁` is `Llegar aquí` (the destination
-    // of the ride), and both re-compute the guided route.
-    if (guiding && !routeActive) {
-        Text(
-            "sin ruta activa: la fila añade el stop al final",
-            style = KoveType.caption,
-            color = kovePalNow().soft,
-            modifier = Modifier.padding(horizontal = KoveSpace.MD.dp),
-        )
-    }
 }
 
 @Composable
@@ -459,16 +440,10 @@ internal fun ResultRow(
     p: Prediction,
     night: Boolean,
     card: PlaceCard?,
-    /** A route is active: the row gets `＋` (stop in the km of the route) and `🏁` (the
-     *  destination of the ride). With no route, pressing the row adds the stop, as today.
-     */
-    routeActive: Boolean,
+    /** Sizes the **caller** measured (see `ResultsList`): the photo square of the row. */
     photoTile: Dp = KoveSize.PHOTO_WIDE.dp,
-    actionTile: Dp = KoveSize.ACTION.dp,
     onPick: (Prediction) -> Unit,
     onShowDetail: () -> Unit,
-    onAddStop: (Prediction) -> Unit,
-    onSetDestination: (Prediction) -> Unit,
 ) {
     val distance = p.distanceLabel()
     val category = p.categoryLabel()
@@ -483,10 +458,12 @@ internal fun ResultRow(
         modifier = Modifier
             .remoteUiTarget(rowId, p.primary, { onPick(p) })
             // **Fixed width**: every card of the list fills the list column up to the rail, so
-            // the stack reads as equal cards and the action tiles (`＋ 🏁`) land in the
-            // same column at the right of every row. Without the fill each card measured its
+            // the stack reads as equal cards and the photo square and the title land in the
+            // same column at the left of every row. Without the fill each card measured its
             // own words, the stack went ragged and the taps were not in a place the thumb
-            // could learn.
+            // could learn. The row has no action tiles: the route actions of a live route went
+            // out with the search surface ([SearchRules]), so the row is the door that adds the
+            // place to an empty card.
             .fillMaxWidth()
             .koveCard()
             .remoteUiRing(rowId, KoveShape.CARD.dp)
@@ -597,54 +574,22 @@ internal fun ResultRow(
                 }
             }
         }
-        // The actions live in **one cluster row of tiles** at the right of the card: the card
-        // has a fixed width, and a bare glyph over a fixed width reads as a sign adrift in the
-        // white (that is what the old three outer-row items were: ~101 dp of icons spread by
-        // the row's 10 dp gaps, with no shape around them). Each action gets its own 34 dp
-        // tile — a real tap square a gloved fingertip can find, and it does **not** grow the
-        // row, because the photo square is already 52 dp tall. Two tiles of 34 dp + 1 gap of
-        // 6 dp = 74 dp of the ~410 dp the card has inside the rail, and the tile keeps the
-        // action id (`resAddStop` / `resFlag`), which is what the ring walk and `●` use. The
-        // place card is **not** a tile here: it is the title link above (same `resCard` id),
-        // so the row carries `＋ 🏁` when the route is live and the title when not.
-        // The Row takes **no weight**: the text column above is the one that absorbs
-        // the free width, so the tiles stay their natural 34 dp and sit against the right edge
-        // in the same column on every row. Do **not** reuse `MapBtn` here: `MapBtn` uses the
-        // glyph as the id, and two rows of the same list would register `＋` twice, so the ring
-        // could not tell the rows apart.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (routeActive) {
-                // `＋` = the stop **in the route**, at the km it projects to; `🏁` = the
-                // destination. Both re-compute the guided route, so the SDK line, the voice and
-                // the Kove HUD follow the change. `＋` is the **stop square in red** (`pal.danger`
-                // with `pal.onDanger` white): the rider drops a stop with gloves at speed, and the
-                // square has to read as a stop, not as the cyan of an action. `🏁` keeps CartoDroid
-                // yellow on the card square: the destination is the attention of the ride
-                // (`FLASH_COLOR`), and the two presses are not read as one.
-                RowActionChip(RemoteUiKeys.resAddStop(p.placeId), "＋", p.primary, night, pal.onDanger, actionTile, { onAddStop(p) }, fill = pal.danger)
-                RowActionChip(RemoteUiKeys.resFlag(p.placeId), "🏁", p.primary, night, pal.warn, actionTile, { onSetDestination(p) })
-            }
-        }
     }
 }
 
-/** Result-row action as a **tile** the caller measured (`actionTile`, ~28 dp in portrait, 36 dp
- *  in landscape): the card has a fixed width, so an action needs a shape of its own to stop
- *  reading as a floating sign and to give the thumb a real tap square (gloves press the row
- *  itself, and `●` on the ring runs the same action). It is `MapBtn` without the size/selection
- *  parameters and **with the id passed in**: the glyph cannot be the id here, because `＋` is
- *  drawn in every result row and the ring keys must tell the rows apart (`resAddStop` /
- *  `resFlag`; the `resCard` of the walk lives on the title link, not on a tile). The empty
- *  tile look matches the map buttons: light fill, thin border. The radius and the glyph follow
- *  the size, so a 20 dp tile still reads as a square with a sign inside it.
+/** A card action as a **tile** the caller measured (`KoveSize.TILE.dp`): the card has a fixed
+ *  width, so an action needs a shape of its own to stop reading as a floating sign and to give the
+ *  thumb a real tap square (gloves press the row itself, and `●` on the ring runs the same action).
+ *  It is `MapBtn` without the size/selection parameters and **with the id passed in**: the glyph
+ *  cannot be the id when several cards of the same kind draw the same sign, so the **caller** hands
+ *  the key (the `■` of the guidance card is `GUIDANCE_STOP`, and the `resCard` of a result walk
+ *  lives on the title link, not on a tile). The empty tile look matches the map buttons: light fill,
+ *  thin border. The radius and the glyph follow the size, so a 20 dp tile still reads as a square
+ *  with a sign inside it.
  *
- *  `fill` paints a **filled** square (the `＋` of a route stop is `pal.danger`, the red of a stop, with
- *  `pal.onDanger` white on it), and the hairline goes with a fill: a red square with a hairline is a
- *  sign, not a square. A tile that has no fill stays the card square the map buttons use, so the
- *  `🏁` destination keeps the yellow glyph on the card it has.
+ *  `fill` paints a **filled** square (the `■` of the guidance card is `pal.danger`, the red of a stop,
+ *  with `pal.onDanger` white on it), and the hairline goes with a fill: a red square with a hairline is
+ *  a sign, not a square. A tile that has no fill stays the card square the map buttons use.
  */
 @Composable
 internal fun RowActionChip(

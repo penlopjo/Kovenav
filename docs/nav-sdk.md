@@ -1,7 +1,9 @@
 # Qué pinta la app y qué pinta el Nav SDK (medido en el teléfono, 1080x2400)
 
 La app pinta sus superficies (pill, chips, cartas, tejas, franja, línea de ruta, velocímetro,
-pines) desde la mesa de `docs/design-tokens.md`. **Las teselas del mapa y las cartas de guía del
+pines) desde la mesa de `docs/design-tokens.md`. **La superficie de búsqueda (pill, chips, resultados)
+ sólo existe con la carta vacía** ([SearchRules], `docs/map-ui.md`), así que guiando la app pinta la
+franja, la línea, la carta de ruta y las tejas, y no pinta búsqueda. **Las teselas del mapa y las cartas de guía del
 SDK no son de la app**, y `StylingOptions` no da puerta para ellas.
 
 ## Lo que `StylingOptions` (8.1.0, medido con `javap`) expone

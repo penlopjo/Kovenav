@@ -45,7 +45,6 @@ import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
@@ -333,19 +332,6 @@ class MapPreviewActivity : ComponentActivity() {
                         prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(",")).apply()
                         KoveLog.add("pois", "categoría ${if (next.contains(key)) "activada" else "apagada"}: $key")
                         refreshRoadPois()
-                    },
-                    onAddPoi = { poi -> insertPoiInRoute(poi) },
-                    // `＋` in a result row: the stop goes **into** the route at the km it
-                    // projects to, and the guided route is recomputed. `🏁` is Google Maps'
-                    // `Llegar aquí`: el sitio pasa a ser el último stop y la guía arranca.
-                    onAddStop = { p -> insertStopInRoute(p) },
-                    onSetDestination = { p ->
-                        val before = KoveRuntime.route.value.size
-                        addToRoute(p)
-                        if (KoveRuntime.route.value.size > before) {
-                            KoveLog.add("ruta", "destino: ${p.primary}")
-                            startGuidance()
-                        }
                     },
                     // The radar watch is the same kind of switch as the traffic layer and
                     // the voice: the 1 Hz loop alerts on approach (1000/500/200 m), so the

@@ -565,12 +565,10 @@ fun PhoneUi(
                         "resultados",
                         resultsState,
                         // One key per row: this screen draws no `🏁` and no `★`, so the
-                        // rows the door knows (`routeActive = false`, `starRung = false`)
-                        // are exactly the rows drawn.
+                        // rows the door knows (`starRung = false`) are exactly the rows drawn.
                         rowsOf = {
                             RemoteUiKeys.rowsOfResults(
                                 predictions,
-                                routeActive = false,
                                 starRung = false,
                             )
                         },

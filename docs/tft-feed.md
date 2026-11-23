@@ -185,22 +185,26 @@ rechaza (una teja que el rider no ve no es una teja), y cerrar `🗺` devuelve l
 banda, la carta de línea paga el raíl y no la banda, la guía + la carta de ruta caben juntas, la carta
 abierta empuja las tejas con la altura medida, y la letra de carta se queda sobre el suelo de 1,5 mm.
 
-**La píldora es la puerta de la fila de chips de paradas** y se pinta **en los dos modos**
-(`renderPill`): la teja `📍` sale de la columna, así que la píldora es la única llave (`P`) de la fila
-(`openChips` de `TftUiOps`, que abre y nunca cierra: `●` en la píldora, el toque de dedo en la barra
-del móvil, y el `onFocusEvent` del campo cuando el teclado llega). La píldora cuelga **debajo** de la
-carta de giros medida (`MapTopBand.SLOT_SDK`), la columna pinta su primera teja en el margen de la
-píldora, y la pila de guiado de la app cuelga **debajo** de la píldora, de forma que abrir la búsqueda
-nunca tapa la instrucción que el rider lee.
+**La píldora es la puerta de la fila de chips de paradas, y sólo se pinta con la carta vacía**
+(`renderPill`, el gate de `SearchRules`, igual que el móvil): la teja `📍` sale de la columna, así que
+la píldora es la única llave (`P`) de la fila (`openChips` de `TftUiOps`, que abre y nunca cierra: `●` en
+la píldora, el toque de dedo en la barra del móvil, y el `onFocusEvent` del campo cuando el teclado
+llega). Con la carta cargada (y guiando, donde la carta está cargada por definición) los tres
+contenedores —píldora, fila de chips y resultados— están `Gone`, y la llave `P` **no** entra en el anillo
+(`PanelRing.visibleInOverlay`): un botón que no se ve es la teja muerta que el anillo debe rechazar. El
+camino del rider a mitad de ruta es `■` (parar) → `Vaciar` (la carta queda vacía) → la búsqueda y la
+píldora vuelven. `togglePois` rechaza la pulsación con paradas y lo dice en el log.
 
-**Prueba física requerida**: con la TFT mirando, `🗺` abre la carta de capas **arriba** y las tejas
-bajan; `🛣` abre el bloque de rutas dentro de la carta de ruta, abajo, sin tapar la carta de radar; con
-la guía en marcha, la carta de línea tiene la altura del raíl y la carta de ruta queda visible debajo.
-Con la fila de chips **cerrada**, `▲▼` tiene que parar en la píldora `P` y `●` tiene que abrir la fila
-(`la pill de la TFT abre la fila de paradas` en el log), y `✕` (última teja de la fila) la cierra; la
-píldora pintada y la última teja `■` tienen que quedar **por encima** de la tira de datos de la moto.
-El `tools/png-probe.py` de `tft_frame.png` con `🗺` y `🛣` abiertos no debe ver la banda del mapa tapada
-por cartas montadas.
+**Prueba física requerida**: con la TFT mirando y la carta **vacía**, `▲▼` tiene que parar en la píldora
+`P` y `●` tiene que abrir la fila (`la pill de la TFT abre la fila de paradas` en el log), y `✕` (última
+teja de la fila) la cierra; la píldora pintada tiene que quedar **por encima** de la tira de datos de la
+moto. Con la carta **cargada**, `▲▼` no tiene que parar en ninguna píldora ni en ninguna fila de chips
+(no hay llave `P` en el anillo), y `● doble` no cierra una lista que no se ve. `🗺` abre la carta de capas
+**arriba** y las tejas bajan; `🛣` abre el bloque de rutas dentro de la carta de ruta, abajo, sin tapar la
+carta de radar; con la guía en marcha, la carta de línea tiene la altura del raíl y la carta de ruta queda
+visible debajo, con `■` por encima de la tira de datos. El `tools/png-probe.py` de `tft_frame.png` con `🗺`
+y `🛣` abiertos no debe ver la banda del mapa tapada por cartas montadas, y con la carta cargada no debe
+ver píldora ni fila de chips en la pantalla.
 
 ## La WiFi de la moto: red guardada = una sola pulsación, sin pantalla de elegir red
 

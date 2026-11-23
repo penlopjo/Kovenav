@@ -3,6 +3,8 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.SearchRules
+import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -26,6 +28,12 @@ import org.junit.Test
  * card, one prefix `card`), and it is openable **while guiding**, so `Calcular` and the rows can
  * be reached once the trip has started. The slot keeps three doors, and the mutual exclusion has
  * to hold for each pair.
+ *
+ * The **search gate** of the rider's rule (2026-11-23) is asserted here too, in the same shared
+ * state: *con la ruta cargada la búsqueda no debe aparecer, aparece cuando no hay ruta cargada*
+ * ([SearchRules]). The gate is not a Compose layout: the phone screen does not compose the pill,
+ * the chips row and the results, the painted Kove panel puts the same three containers `GONE`, and
+ * the ring refuses the pill key with nothing behind it (`docs/map-ui.md`).
  */
 class PanelSlotTest {
     private fun reset() {
@@ -35,6 +43,8 @@ class PanelSlotTest {
         KoveState.searchQuery.value = ""
         KoveState.searchChipQuery.value = ""
         KoveRuntime.searchResults.value = emptyList()
+        KoveRuntime.route.value = emptyList()
+        KoveState.navRunning.value = false
     }
 
     /** `🛣` opening takes the slot: the layers panel and the **whole** search UI go with it
@@ -166,5 +176,66 @@ class PanelSlotTest {
         // The POI tile key is out: the chips row has one key, the pill, so `📍` is not a key of
         // `RemoteUiKeys` (the glyph lives in the result rows as the photo mark, not as a door).
         assertEquals(false, fields.contains("📍"))
+    }
+
+    /** The rider's rule (2026-11-23), as **one number**: the search surface (pill + chips row +
+     *  results) is drawn **only with an empty card**, in planning, and the same gate in guiding
+     *  (guiding is a ride whose card is loaded by definition). `Vaciar` empties the card and gives
+     *  the search back. */
+    @Test
+    fun theSearchSurfaceIsDrawnOnlyWithAnEmptyCard() {
+        assertEquals(true, SearchRules.visible(0, false))
+        assertEquals(false, SearchRules.visible(1, false))
+        assertEquals(false, SearchRules.visible(4, false))
+        assertEquals(false, SearchRules.visible(0, true))
+        assertEquals(false, SearchRules.visible(2, true))
+    }
+
+    /** The pill door **answers in the log** when the card has stops, because a door that silently
+     *  does nothing is the door the rider presses again. */
+    @Test
+    fun thePillDoorIsRefusedWhenTheRouteIsLoaded() {
+        reset()
+        KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
+        KoveState.togglePois("el test")
+        assertEquals(false, KoveState.poisOpen.value)
+        reset()
+        KoveState.togglePois("el test")
+        assertEquals(true, KoveState.poisOpen.value)
+    }
+
+    /** Loading a stop **closes the surface** (`RouteOps` calls the door, rule 6): the chips row, the
+     *  chip query, the typed text and the results go with the pill, because a list with no door is the
+     *  ghost list the rider can neither read nor press. */
+    @Test
+    fun loadingAStopClosesTheSearchSurface() {
+        reset()
+        KoveState.poisOpen.value = true
+        KoveState.searchQuery.value = "gasolinera"
+        KoveRuntime.searchResults.value = listOf(Prediction("r1", "Gas", ""))
+        KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
+        KoveState.closeSearchForRoute("stop añadido")
+        assertEquals(false, KoveState.poisOpen.value)
+        assertEquals("", KoveState.searchQuery.value)
+        assertEquals("", KoveState.searchChipQuery.value)
+        assertEquals(emptyList<Any>(), KoveRuntime.searchResults.value)
+    }
+
+    /** `● doble` does not close a surface that is not on screen: with the card loaded, the POI level
+     *  of the ladder is **not** a rung, so the escape answers the layers panel (the surface the rider
+     *  can see) and not a hidden list. */
+    @Test
+    fun escapeDoesNotCloseTheSearchWhenTheRouteIsLoaded() {
+        reset()
+        KoveRuntime.route.value = listOf(Prediction("p1", "Gas", "km 12"))
+        KoveState.poisOpen.value = true
+        KoveState.layersOpen.value = true
+        // The route card is the first rung of the ladder when it is open (`escapeClosesTheRouteCardBeforeTheLayersPanel`),
+        // so the card is closed here and the ladder answers the layers panel, the surface the rider sees.
+        KoveState.routeCardOpen.value = false
+        assertEquals(true, KoveState.escapePanels("el test"))
+        assertEquals(false, KoveState.layersOpen.value)
+        assertEquals(true, KoveState.poisOpen.value)
+        assertEquals(false, KoveState.escapePanels("el test"))
     }
 }

@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 42 clases y 302 tests (2026-11-23, todos verdes). El informe vive en
+`.\gradlew.bat test` son 42 clases y 306 tests (2026-11-23, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -169,7 +169,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
   `🛣` solo abre/cierra filas, la fila de chips cierra el bloque de rutas, y una sola clave `card` para `Calcular` y
   las filas (el `routes` de la segunda copia no vuelve). El test fija, además, que `📍` **no** es una clave
-  de `RemoteUiKeys`: la fila tiene una llave, la pill.
+  de `RemoteUiKeys`: la fila tiene una llave, la pill. Y fija el **gate de la superficie de búsqueda**
+  (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
+  guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
+  entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura
@@ -178,8 +181,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
   coordenadas; la carta vacía **no abre** el bloque de filas. La tanda de `Calcular` **abre** el bloque de
   rutas de la carta (el panel `🗺` y la UI de paradas ceden el hueco, y la segunda tanda no cierra la lista).
-  `Seguir` cierra la carta al arrancar, `＋` en una
-  guía en curso no la cierra, y `🛣` abre solo el bloque de filas sin cambiar la carta.
+  `Seguir` cierra la carta al arrancar, `●` en una fila de resultados (la puerta `RouteOps.insertStopInRoute`,
+  que sólo responde con la carta **vacía**, `SearchRules`) no la cierra, y `🛣` abre solo el bloque de filas sin cambiar la carta.
 - `RouteCardRulesTest` — la regla compartida de la carta: la carta se pinta solo cuando hay ruta,
   `🛣` abre el bloque de filas, `Calcular` y `Seguir` están activos con una parada, y la carta
   vacía desactiva las dos puertas.
@@ -220,7 +223,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   `RemoteUiKeys.LAYERS_RADAR_WATCH` y la del censo `CHIP_RADAR_LIST`).
 - `RouteVariantsTest` — las 4 variantes (los 4 combos de `avoidHighways`/`avoidTolls`), el
   orden de la sonda y el orden que se lee.
-- `StopInsertionTest` — el slot `＋` sobre un resultado: el km en el que se inserta la parada.
+- `StopInsertionTest` — el slot de `●` sobre un resultado (`RouteOps.insertStopInRoute`): el km en el que
+  se inserta la parada.
 - `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
   no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
   y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
@@ -470,7 +474,10 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   carta la fija `GuidanceCardTest`, y la columna de banda la fija `MapTopBandTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
   con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
-  carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`. **Con la carta vacía la
+  carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`. **Con la carta
+  cargada la búsqueda entera (píldora, fila de chips, resultados) no está en la pantalla** en las dos
+  superficies, y `▲▼` no encuentra su llave; el camino de la búsqueda a mitad de ruta es `■` → `Vaciar`.
+  **Con la carta vacía la
   carta se pinta igualmente**: `🛣` (o `routeCardOpen`) abre la superficie, y la cabecera dice
   `la carta está vacía: un destino en la pill`; `Calcular`, `Seguir` y `Vaciar` se ven **apagados** (la parada manda
   las acciones, no la visibilidad de la carta), y cada puerta registra su motivo: `Calcular`
@@ -555,10 +562,15 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   misma teja del mando en la carta pintada), la categoría `Radar` de la fila de chips (la lista del censo, de lectura),
   la tarjeta de radar arriba a la izquierda guiando, las marcas `📷` de la línea de ruta, los pines de radar
   del overlay y la fila de refresco del censo en la forma Ajustes.
-  `tools/ring-keys.ps1` sale verde con móvil **45** claves y TFT
-  **40** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
+  `tools/ring-keys.ps1` sale verde con móvil **43** claves y TFT
+  **38** (las claves `card/avisos`, `SECTION_RADARS`, `SECTION_POIS` y `poi::<id>` no existen en ninguna de
   las dos pantallas, y el conjunto de la TFT es subconjunto). La teja `📍` **no** es una clave: la fila de
-  chips tiene una llave, la pill, en las dos superficies, así que el recuento bajó de 46/41 a 45/40. En la Kove pintada, la carta de ruta tiene
+  chips tiene una llave, la pill, en las dos superficies, así que el recuento bajó de 46/41 a 45/40, y
+  **`resAddStop` / `resFlag` (`＋` / `🏁` de la fila de resultados) se van con la superficie de búsqueda**
+  (la superficie sólo se dibuja con la carta vacía, [SearchRules]), lo que dejó **43/38**. La llave `P` de la pill **sólo está en el anillo con la carta
+  vacía** (el gate de `SearchRules`: la pill pintada está `GONE` con paradas, y un ancestro `GONE` no se
+  anilla, `PanelRing.visibleInOverlay`), así que `▲▼` guiando no para en la píldora ni en una fila de chips.
+  En la Kove pintada, la carta de ruta tiene
   cabecera, waypoints, `Calcular`, `Seguir`, `Vaciar` y las filas `card/alt::<n>` con `🛣`, y **ninguna fila,
   teja ni línea de radar**; la teja `📷` del panel `🗺` de la moto sigue siendo la única puerta, y `▲▼◀▶`
   al recorrer la carta no encuentra ninguna clave de radar.

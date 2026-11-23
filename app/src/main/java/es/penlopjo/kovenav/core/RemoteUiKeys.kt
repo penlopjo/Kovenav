@@ -19,7 +19,7 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
  * So every key is written **here**, and the two screens call it:
  *
  * - `const val` for a control that always exists (`card-start`, `pill`, `🗺`);
- * - a `fun` for a control whose key carries an id (`res+::<placeId>`, `card/alt::<n>`),
+ * - a `fun` for a control whose key carries an id (`res::<placeId>`, `card/alt::<n>`),
  *   so the prefix cannot drift either — the builder is the same code on both screens;
  * - a `prefix` for a section drawn twice on the **same** screen (the route card and the layers
  *   panel both draw `Calcular` and the route rows, and `●` must press the one the rider is
@@ -59,6 +59,10 @@ object RemoteUiKeys {
      * The door **opens**, it does not toggle: closing is the `✕` at the end of the chips row
      * ([CHIPS_CLOSE]) and `● doble` ([RemoteUiFocus] escape ladder), and a door that both opened and
      * closed made the tap that focused the keyboard close the row the rider was reading.
+     *
+     * The door exists **only with an empty card** ([SearchRules], the rider's rule of 2026-11-23): with
+     * a route loaded the phone does not compose the pill, the panel puts it `GONE`, and its key is out of
+     * the ring (`PanelRing.visibleInOverlay`), so the rider never presses a pill that is not on the screen.
      */
     const val PILL = "pill"
     const val PILL_CLEAR = "pill-clear"
@@ -256,11 +260,10 @@ object RemoteUiKeys {
     fun settingsLinePoi(kind: String) = "ajustes/line-poi::$kind"
 
     // -------------------------------------------------- the rows (id = key of the row family)
-    /** The whole autocomplete row: `●` adds the place to the route (planning) or inserts it at
-     *  its km (guiding), which is the press the row gets with a thumb. */
+    /** The whole autocomplete row: `●` adds the place to the route. The row is drawn **only with an
+     *  empty card** ([SearchRules]), so the press is the append of the card the rider is filling, and
+     *  the `＋`/`🏁` route actions of a live route are out of the row with the surface. */
     fun resRow(placeId: String) = "res::$placeId"
-    fun resAddStop(placeId: String) = "res+::$placeId"
-    fun resFlag(placeId: String) = "res-flag::$placeId"
     /** `★`: the `FetchPlace` place card. Its map lives in the phone's state, so the panel does
      *  not ring it. A known **phone-only** key. */
     fun resCard(placeId: String) = "res-card::$placeId"
@@ -332,16 +335,13 @@ object RemoteUiKeys {
     /** The category chips of the chips row. */
     fun rowsOfCats(labels: List<String>) = labels.map { listOf(catKey(it)) }
 
-    /** An autocomplete row: the row itself, then `＋`, `🏁` (only with a route active) and `★`
-     *  (only on the phone, the panel draws it un-rung). */
-    fun rowsOfResults(results: List<Prediction>, routeActive: Boolean, starRung: Boolean) =
+    /** An autocomplete row: the row itself, then `★` (only on the phone, the panel draws it un-rung).
+     *  The row exists **only with an empty card** ([SearchRules]), so the route actions `＋`/`🏁` are not
+     *  in the walk. */
+    fun rowsOfResults(results: List<Prediction>, starRung: Boolean) =
         results.map { p ->
             buildList {
                 add(resRow(p.placeId))
-                if (routeActive) {
-                    add(resAddStop(p.placeId))
-                    add(resFlag(p.placeId))
-                }
                 if (starRung) add(resCard(p.placeId))
             }
         }

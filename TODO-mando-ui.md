@@ -58,20 +58,39 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   (`clickable`), el toque que enfoca el teclado (`onFocusEvent` del `BasicTextField`), `●` en la pill
   anillada del móvil y `●` en la pill `P` de la columna pintada. La puerta **abre** (es idempotente:
   el toque que trae el teclado no cierra la fila que el rider está leyendo), y la puerta que cierra es
-  la `✕` del final de la fila y `● doble` de la escala de escapes. La pill se pinta **guiando siempre**,
-  colgando **debajo** de la carta de giros del SDK (`guidingPillTop`, la ranura `MapTopBand.SLOT_SDK`),
-  y la pila de guiado de la app cuelga **debajo** de la pill (`guidanceTop`), así que abrir la
-  búsqueda nunca tapa la instrucción que el rider lee. La columna de tejas queda en **6 planeando /
-  7 guiando** (`N ◎ + − 🗺 🛣` + `■`), `tools/ring-keys.ps1` sale verde con móvil **45** y TFT **40**, y
+  la `✕` del final de la fila y `● doble` de la escala de escapes. La columna de tejas queda en
+  **6 planeando / 7 guiando** (`N ◎ + − 🗺 🛣` + `■`), y
   `PanelSlotTest` (la fila no es una clave `📍`), `MapCentreTest` (la columna no lleva `📍`) y
-  `PanelBandTest` (6/7 tejas caben la banda de 640 px) lo fijan en JVM.
-  **Medir en la Kove** (no en el emulador): con la fila cerrada, `▲▼` tiene que parar en la pill `P` y
-  `●` tiene que abrir la fila; la pill pintada tiene que quedar por encima de la tira de datos y la
-  última teja `■` por encima de la tira; con la fila abierta, `✕` (última teja de la fila) cierra y
-  `● doble` da la carta de giros de la app. commit: `7ecd118` `pill: la unica puerta de los chips de paradas`
+  `PanelBandTest` (6/7 tejas caben la banda de 640 px) lo fijan en JVM. La llave `P` de la pill vive en
+  la columna pintada, y `tools/ring-keys.ps1` sale verde con móvil **43** y TFT **38**: la puerta de la
+  carta vacía (`SearchRules`) se llevó también las tejas `＋`/`🏁` de la fila de resultados, que eran la
+  segunda puerta de una ruta cargada.
+  **Medir en la Kove** (no en el emulador): con la carta **vacía**, la pill pintada tiene que quedar por
+  encima de la tira de datos, `▲▼` tiene que parar en la pill `P` y `●` tiene que abrir la fila; con la
+  fila abierta, `✕` (última teja de la fila) cierra y `● doble` da la carta de giros de la app; con la
+  carta **cargada**, la pill no se pinta, `▲▼` no para en `P`, y el camino del rider es `🛣` → `Vaciar`.
+  commit: `7ecd118` `pill: la unica puerta de los chips de paradas`
   **Sustituye** la columna `N ◎ + − 🗺 📍 🛣 ■` y el recuento de tejas **7/8** de las notas de 2026-08-13 y
-  2026-11-23: la columna es **6/7**, la pill `P` es la puerta de la fila en **los dos modos** (el espejo
-  encendido o apagado), y las líneas de campo pegadas en esas notas no se editan.
+  2026-11-23: la columna es **6/7**, la pill `P` es la puerta de la fila **sólo con la carta vacía** (el
+  espejo encendido o apagado), y las líneas de campo pegadas en esas notas no se editan.
+- [~] **2026-11-23 · [hardware] La superficie de búsqueda (pill, fila de chips, resultados) sólo existe con
+  la carta vacía** — la regla del rider: *con la ruta cargada la búsqueda no aparece; aparece cuando no hay
+  ruta cargada*. La regla vive en `core/SearchRules.kt` (`visible(routeSize, navRunning) = routeSize == 0 &&
+  !navRunning`), y la leen las dos superficies: el móvil no compone pill, fila ni lista cuando la carta tiene
+  paradas (`PhoneMapScreen`), y el panel pintado pone los tres contenedores `GONE` (`renderPill`, `renderChips`,
+  `renderResults` de `TftPanelRender.kt`), con lo que la llave `P` sale del anillo de la TFT (una superficie
+  oculta no deja llave). Guiando la carta está cargada por definición, así que **la búsqueda no se pinta
+  guiando**: la pill `P` guiando y la ranura `MapTopBand.SLOT_SEARCH_GUIDING` se van, la pila de giros de la
+  app sube a la cabecera (`KoveSize.SDK_TOP`), y las tejas `＋`/`🏁` de la fila de resultados salen con la
+  superficie (la fila de un resultado, con la carta vacía, añade la parada, y `RouteOps` cierra la búsqueda).
+  Tres puertas nuevas: `togglePois` **rechaza** la pill con la carta cargada y lo dice en el log (`Vaciar` es la
+  puerta), `RouteOps` (`appendWp`, `insertStopInRoute`) **cierra** la superficie al caer la parada, y `● doble`
+  **no** baja el peldaño de la búsqueda si la superficie no está en pantalla. `PanelSlotTest` lo fija en JVM
+  (la puerta, el rechazo, el cierre y la escala de escapes con la carta cargada). El censo de llaves queda en
+  móvil **43** y TFT **38**.
+  **Medir en la Kove**: con la carta cargada, la pill `P` no está en el anillo y `▲▼` no para en ella; con la
+  carta vacía (`Vaciar`), la pill vuelve, `▲▼` para y `●` abre la fila; el log tiene que escribir la línea de
+  rechazo y la línea de cierre. commit: `pendiente` — el hash se escribe tras el commit.
 
 
 ## Pendientes y bugs que el código ya puede cerrar

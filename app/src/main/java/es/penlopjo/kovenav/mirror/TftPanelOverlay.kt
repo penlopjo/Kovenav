@@ -227,7 +227,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  already is the inset), so the pill pays one tile + one gap, and the measured column fits the band:
      *  7 tiles at 0.7 are 7·61.6 + 6·20 = 551.2 px, from y 128 to y 679.2, above the strip top at 768
      *  (the `📍` tile is out of the column, so the column is `N ◎ + − 🗺 🛣` + `■` guiding). The pill is
-     *  the door of the chips row in the two modes, so it is painted always (see [renderPill]). */
+     *  the door of the chips row, and it is painted **only with an empty card** ([SearchRules], see
+     *  [renderPill]): with a route loaded, or guiding, the pill is `GONE` and its `P` key is out of the
+     *  ring, so the margin the column pays is the margin of a column that has no pill under it. */
     private val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
     /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**:
      *  at 0.7 the band leaves ~446 px, so **2 rows** of 140 px. A row that crosses the strip is not on the
@@ -355,8 +357,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         //
         // - `■` is drawn **guiding** only: there is no guide to stop while planning.
         // - No `📍` tile: the chips row has **one** key, the pill `P` of this column (rule 2, one
-        //   surface one key), and the ringed pill is drawn in the two modes, so the door is never
-        //   behind a tile. `▲▼` walks the pill first, `●` opens the row, `✕` (the last chip) closes it.
+        //   surface one key), and the pill is the door the rider sees when the search surface is drawn
+        //   (empty card, [SearchRules]), so the door is never behind a tile. `▲▼` walks the pill first,
+        //   `●` opens the row, `✕` (the last chip) closes it, and with the card loaded the pill is `GONE`
+        //   and its key is not in the ring.
         // The stop tile is red in the phone and in the panel: it is a stop square, not an action tile.
         tilesBox.visibility = VISIBLE
         for (i in 0 until tilesBox.childCount) {
@@ -552,7 +556,10 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row,
         // because a rider with gloves cannot type on the bike screen. Its `✕` clears the query.
         // The two keys are static (the views of the pill live the whole session), and `✕` goes
-        // out of the ring when the pill is empty, because its view is GONE.
+        // out of the ring when the pill is empty, because its view is GONE. The pill key answers the
+        // same gate the phone answers: with the card loaded [renderPill] puts the pill `GONE`, and
+        // `PanelRing.visibleInOverlay` refuses a key whose container is not drawn, so `▲▼` cannot stop
+        // on a pill the rider is not looking at.
         ring.ringSpec(RemoteUiKeys.PILL, "Buscar lugar", pill, { ops.openChips() }, static = true)
         ring.ringSpec(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", pillClear, { ops.clearQuery() }, static = true)
     }
@@ -672,8 +679,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // row, `●` on the pill, the finger tap on the bar), and the **route card** is painted in
             // both modes — it is the only route surface, anchored bottom-left, so `🛣` has the same
             // home guiding as planning (`renderRouteCard` hides it only when the route is empty).
-            // The chips and the results inside this column are gated by the open row, so the column
-            // stays VISIBLE guiding and paints the pill + what the row has open.
+            // The **search gate** is the state rule of [SearchRules]: the pill, the chips and the results
+            // are drawn only with an **empty** card, so with a loaded route (and in guiding, where the
+            // card is loaded by definition) the three containers are `GONE` and their keys are out of the
+            // ring. The column stays VISIBLE: the route card lives in it and is the surface the rider reads
+            // riding.
             // `UI en TFT` off closes the column: the phone's cards are not mirrored, so their
             // rows are not on the bike screen and not in the ring (a GONE container draws
             // nothing, see [PanelRing.visibleInOverlay]).
@@ -715,10 +725,15 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------------- the pill
     private fun renderPill(p: PanelSkin.Pal) {
-        // The pill is drawn in **both** modes: while guiding it is the door of the chips row (the
-        // `📍` tile that opened the guiding search is out, so the bar is the only door), and a door
-        // the rider cannot see is not a door. The chips and the results pay their own gate.
-        pill.visibility = VISIBLE
+        // The pill is drawn **only with an empty card** ([SearchRules], the rider's rule of 2026-11-23:
+        // *con la ruta cargada la búsqueda no debe aparecer*), and `UI en TFT` off takes the pill out of
+        // the bike screen with the planning cards. The gate is the shared state, so the phone hides the
+        // pill and the panel hides it at the same press, and `pill` GONE puts the `P` key out of the ring
+        // (an ancestor is GONE, see [PanelRing.visibleInOverlay]): a key with nothing behind it is the
+        // dead button of P2, and the ring must refuse it.
+        val drawn = KoveState.tftUiMirror.value && KoveState.searchSurfaceAllowed()
+        pill.visibility = if (drawn) VISIBLE else GONE
+        if (!drawn) return
         pill.paint(p)
         pillLens.setTextColor(p.ink)
         val q = KoveState.searchQuery.value

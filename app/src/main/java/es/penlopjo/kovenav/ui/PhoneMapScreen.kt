@@ -77,7 +77,6 @@ import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.GuidanceCard
@@ -105,8 +104,9 @@ import es.penlopjo.kovenav.ui.kovePalNow
  *   `📷` (radar alerts), `Ver ruta`), `🛣` (the routes block inside the card) and `■` (stop,
  *   shown while guiding). The `📍` tile is **gone**: the POI chips row has one door, the search
  *   bar the rider is looking at, and a tile that opened a row of the pill was a second door for
- *   the same state. Six tiles while planning, seven while guiding.
- *   They
+ *   the same state. The search column (pill + chips + results) is drawn **only with an empty card**
+ *   (see [SearchRules]), so the column is a planning surface. Six tiles while planning, seven while
+ *   guiding, and they
  *   stay on the **right** while guiding, because the SDK's cards and footer sit
  *   bottom-center, so the thumb reaches them without covering the turn card. `🗺` opens
  *   the panel as an **overlay pinned to the top-right**, never inside the column: as a
@@ -184,7 +184,6 @@ fun PhoneMapScreen(
     onZoomOut: () -> Unit,
     onStop: () -> Unit,
     onPoiCat: (String) -> Unit,
-    onAddPoi: (RoadPoi) -> Unit,
     onRadarWatch: (Boolean) -> Unit,
     /** `Calcular` in the card's routes block (the only door, behind `🛣`): the SDK is asked for the
      *  routes of the same destination with the other route types (see NavCoordinator.sweepVariants). */
@@ -193,12 +192,6 @@ fun PhoneMapScreen(
      *  pone la ruta de ese tipo y dibuja; en OFFROAD la fila es el camino del router y la presión lo
      *  marca. Ninguna fila arranca la guía: `Seguir` es la puerta. */
     onPickRow: (Int) -> Unit,
-    /** `＋` on a result row: the stop goes **into** the route at the km it projects to
-     *  (the same rule as `＋` on a corridor POI), and the guided route is recomputed. */
-    onAddStop: (Prediction) -> Unit,
-    /** `🏁` on a result row: Google Maps' `Llegar aquí` — the place is the destination of
-     *  the ride, so guidance (re)starts on the card as it is now. */
-    onSetDestination: (Prediction) -> Unit,
 ) {
     val route by KoveRuntime.route.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
@@ -268,7 +261,8 @@ fun PhoneMapScreen(
      * map and the route, not with two rows of chips. **Tapping the search bar** (and `●` on the
      * ringed pill) opens the groups row and the individual POI lists, so the row of types lives
      * under the bar the rider is reading, and the bar is its **one** door (the `📍` tile went out of
-     * the button column).
+     * the button column). The whole surface is drawn only with an **empty** card ([SearchRules]), so
+     * this Flow is planning state of the empty card, and loading a stop closes it through `RouteOps`.
      */
     val poisOpen by KoveState.poisOpen.collectAsState()
     /** `🛣`: the door of the **routes block inside the route card** (`Calcular` + the rows of the 4
@@ -311,6 +305,10 @@ fun PhoneMapScreen(
      * closed the row on the press that focused the keyboard, which is the press the rider makes to fix
      * a dictated word. Closing is the `✕` of the chips row ([closePois]) and `● doble`
      * ([KoveState.escapePanels]).
+     *
+     * The door **is refused with a route loaded** ([SearchRules], the rider's rule): the surface is not
+     * on the screen, so the press answers in the log and nothing opens. `Vaciar` empties the card, and
+     * the pill is the door again.
      */
     fun openChips(from: String) {
         if (poisOpen) return
@@ -357,9 +355,10 @@ fun PhoneMapScreen(
         // row of groups and of the POI lists of the route card, and the `✕` at the
         // end of the chips row is the door that closes the results too.
         //
-        // `searching` is read **outside** the planning gate: the pill, the quick chips
-        // and the results also live **while guiding** (see the guiding search block
-        // below), so the same condition drives the list in both modes.
+        // `searching` is read **outside** the planning gate, because the one-slot rule of the shared
+        // surfaces ([KoveState.searchTakesPanelSlot]) has to see **every** write of the search state, and
+        // the gate is the state rule of [SearchRules]: the pill, the chips and the results are drawn only
+        // with an empty card, so this condition drives the list in the one mode the surface has.
         val searching = query.isNotEmpty() || chipQuery.isNotEmpty()
 
         // The size of the right button column, hoisted **above** the search UI so the search
@@ -367,8 +366,9 @@ fun PhoneMapScreen(
         // landscape, so the rail is not a constant). See the note at the column below.
         //
         // **Six tiles planning, seven guiding**: `N ◎ + − 🗺 🛣` and `■` guiding. The `📍` tile is out
-        // (the search bar is the one door of the chips row), so the budget counts the tiles the column
-        // really has in each mode, as the note at the panel and the note at the column both do.
+        // (the search bar is the one door of the chips row, and the chips row is drawn only with an empty
+        // card, see [SearchRules]), so the budget counts the tiles the column really has in each mode, as
+        // the note at the panel and the note at the column both do.
         val tiles = if (navRunning) 7 else 6
         val tile = ((maxHeight - 120.dp - 96.dp - 8.dp * (tiles - 1)) / tiles).coerceIn(20.dp, 44.dp)
         // The rail the column eats from the right edge of the safe area: the tiles end 12 dp
@@ -378,23 +378,12 @@ fun PhoneMapScreen(
         // tile. Counting the 12 dp in the rail as well double-paid the margin and left a 20 dp
         // air band between the cards and the toolbar the phone does not have.
         val rail = tile + 8.dp
-        // The density and the **measured walls**, hoisted above the two search blocks: the guiding pill
-        // hangs under the SDK turn card, which the app cannot move (`docs/nav-sdk.md`), so its top is the
-        // px the SDK card measured, never a dp budget. The route line pays the same band.
+        // The density and the measured top band, hoisted above the search UI: the route line pays the
+        // same walls the camera padding pays (see [MapTopBand]). The guiding column hangs at the room the
+        // app has always left the SDK card (`KoveSize.SDK_TOP`), because the guiding search is **not**
+        // drawn with a route loaded (see [SearchRules]), so there is no pill row to hang under.
         val density = LocalDensity.current
-        val topSlots = MapTopBand.slotMeasures.collectAsState().value
         val topBandPx = MapTopBand.bandPx.collectAsState().value
-        val insetsTop = WindowInsets.safeDrawing.asPaddingValues(density).calculateTopPadding()
-        val sdkBandDp = with(density) { (topSlots[MapTopBand.SLOT_SDK] ?: 0).toDp() }
-        // The pill row hangs **under** the SDK card: `windowInsetsPadding(safeDrawing)` consumes the
-        // status bar, so the padding is the wall minus the bar; with no SDK card (planning, or guiding
-        // before the first turn) the pill keeps its 12 dp margin under the shade.
-        val guidingPillTop = (sdkBandDp + KoveSpace.SM.dp - insetsTop).coerceAtLeast(KoveSpace.MD.dp)
-        // The guiding pill is drawn **always** while guiding (it is the only door of the chips row), so
-        // the guidance stack hangs under the pill row: pill height + its two 12 dp margins + one gap.
-        // The floor is the room the app has always left the SDK card (`KoveSize.SDK_TOP`).
-        val guidanceTop = (guidingPillTop + KoveSize.PILL_H.dp + KoveSpace.MD.dp * 2 + KoveSpace.SM.dp)
-            .coerceAtLeast(KoveSize.SDK_TOP.dp)
         // The pill only pays the rail when the tiles of the right column **reach its row**: in a
         // portrait screen the column ends **above** it (measured: the pill row at y 124..176, the
         // first tile of the column at y ~214), so the box keeps its full width and its `🎤` does
@@ -427,7 +416,18 @@ fun PhoneMapScreen(
         // ------------------------------------------------ planning UI (hidden guiding)
         // Insets first, then the 12 dp margins: the pill hangs below the status bar
         // (the notifications shade) and the results list never eats the system buttons.
-        if (!navRunning) {
+        //
+        // The **search gate** ([SearchRules], the rider's rule of 2026-11-23): the pill, the chips row and
+        // the results are drawn **only when the card is empty**. With a route loaded the map is the ride,
+        // and a column of POI types over it covers the road the rider reads; `Vaciar` empties the card and
+        // gives the search back. The rule lives in the shared state (rule 3), so the painted Kove panel
+        // puts the same three containers `GONE` at the same press, and the ring refuses the pill key with
+        // nothing behind it. `TogglePois` refuses the press with a loaded card and says so in the log.
+        //
+        // The container publishes its bottom through [MapTopBand] (`SLOT_SEARCH_PLANNING`), so hiding it
+        // **clears** the slot: the camera padding gets the whole screen back and the route frames in the
+        // area the rider sees, not under a list that is not drawn.
+        if (!navRunning && route.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -436,7 +436,9 @@ fun PhoneMapScreen(
                 // The right column of map buttons owns the right edge of this band, so every full-width
                 // element of the search (the pill, the chips row, the result cards) has to **stop before it**:
                 // without that inset the right end of the pill (its `🎤`), the last quick chips and the right end
-                // of every card (its `＋ 🏁`) lived under a tile, and the tap went to the tile painted there.
+                // of every card lived under a tile, and the tap went to the tile painted there. The card has no
+                // route action tiles now (`＋`/`🏁` went out with the search surface, [SearchRules]), so the rail
+                // protects the photo square and the title link.
                 // The rail is paid **once per element**, inside its own padding (`SearchPill` takes `rail =
                 // pillRail`, the chips `Box` takes `padding(end = rail)`, `ResultsList` has a `rail` param) — and
                 // **not** on this container: paid by the container and again by the element, the cards lost two
@@ -456,9 +458,9 @@ fun PhoneMapScreen(
                         // (see [MapTopBand]).
                         .topBandSlot(MapTopBand.SLOT_SEARCH_PLANNING),
                 ) {
-                    // The two sizes the result rows get, read from the width this container has **before**
-                    // the rail: `rowSearchTiles` subtracts the rail, the paddings and the words floor.
-                    val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
+                    // The photo square the result rows get, read from the width this container has
+                    // **before** the rail: `rowSearchPhoto` subtracts the rail and the paddings.
+                    val photoTile = rowSearchPhoto(maxWidth - rail)
                     // The heights the column gets: the row of chips only when the bar has it open, and
                     // the list is
                     // what the column has **left** once the 12 dp of margin under the status bar, the pill
@@ -506,17 +508,12 @@ fun PhoneMapScreen(
                                 results,
                                 details,
                                 night,
-                                route.isNotEmpty(),
-                                guiding = false,
                                 listH,
                                 photoTile,
-                                actionTile,
                                 rail,
-                                // In planning, pressing a row adds the place to the route, as today.
+                                // With an empty card, pressing a row adds the place to the route.
                                 onPick,
                                 { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
-                                onAddStop,
-                                onSetDestination,
                             )
                         }
                     }
@@ -533,10 +530,10 @@ fun PhoneMapScreen(
         // The turn card and the radar card are **one** top-left column, not two absolute boxes: a stack
         // keeps `●` on a stop square inside the turn card, the radar below it, and one measured band slot.
         // The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
+        // The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
         // **left band**, not in this top column, so the top stack does not paint a horizontal bar over
-        // the map. The guiding pill is drawn too (it is the door of the chips row), so this column hangs
-        // **under** the pill row (`guidanceTop`): the search and the turn card never paint over each
-        // other, and both stay under the measured SDK wall.
+        // the map. The guiding search is **not** drawn with a route loaded ([SearchRules]), so this
+        // column hangs at the room the app has always left the SDK card, under the measured SDK wall.
         val ahead = radarAhead
         val tbt = KoveState.tbt.collectAsState().value
         val showGuidanceCard = GuidanceCard.visible(
@@ -552,9 +549,9 @@ fun PhoneMapScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(
                         start = KoveSpace.MD.dp,
-                        // Under the guiding pill row while guiding, at the room the app has always left
-                        // the SDK card while planning (the pill is not drawn in planning).
-                        top = guidanceTop,
+                        // The room the app has always left the SDK card: the guiding search is not drawn
+                        // with a loaded route ([SearchRules]), so there is no pill row above this column.
+                        top = KoveSize.SDK_TOP.dp,
                     )
                     .topBandSlot(MapTopBand.SLOT_GUIDANCE),
                 verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
@@ -587,11 +584,12 @@ fun PhoneMapScreen(
         //
         // **Read-only**: it registers no ring key and no door. What is painted is the ticked POI kinds
         // (`roadPoiCats`, the rows of Ajustes) plus the waypoints and the destination; the radar door
-        // stays the `📷` tile of the layers panel. It is drawn **after** the guidance column, so the
-        // guiding search block (drawn later) covers it, as it covers the column.
+        // stays the `📷` tile of the layers panel. It is drawn **after** the guidance column, and the
+        // guiding search is not drawn with a route loaded ([SearchRules]), so the line keeps the whole
+        // room the two walls leave.
         //
-        // The density, the top band and the band px are read **above** (the guiding pill pays the same
-        // measured SDK wall), so the line pays the same numbers the pill drew.
+        // The density, the top band and the band px are read **above** (the camera padding pays the same
+        // measured walls), so the line pays the same numbers the panels drew.
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
         val railRoomHdp = with(density) {
@@ -641,104 +639,21 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ the search **while guiding**
-        // The rider adds a stop mid-ride: **tapping the pill bar** (and `●` on the ringed pill, in the
-        // phone and on the painted panel) opens the chips row, the same pill, the same quick chips and
-        // the same results the planning UI has. The **pill is drawn while guiding always**: a door that
-        // only exists when the row is already open is a door the rider cannot press, and the `📍` tile
-        // that opened this block is gone, so the bar is the only door of the POI types in both modes.
+        // ------------------------------------------------ the search gate (guiding)
+        // The search surface is **not** drawn while guiding: the gate is [SearchRules] (the rider's rule,
+        // 2026-11-23: *con la ruta cargada la búsqueda no debe aparecer, aparece cuando no hay ruta
+        // cargada*), and guiding is a ride whose card is loaded by definition, so the gate is closed in
+        // the two modes of a loaded card. The pill, the chips and the results are the **empty-card**
+        // surface: mid-ride stop insertion goes with them, and the rider's path is `■` (stop) →
+        // `Vaciar` (the card is empty) → the search comes back with the pill as its one door.
         //
-        // The pill row hangs **under** the SDK turn card (`guidingPillTop`, the px the SDK card measured,
-        // see [MapTopBand.SLOT_SDK]), so opening the search never paints over the instruction the rider
-        // is reading; the chips and the list come under the pill, and the guidance stack hangs under
-        // them (`guidanceTop`). The radar alerts keep
-        // running (the 1 Hz watch, the voice, the buzz and the Kove HUD are not UI), the SDK
-        // keeps guiding in the background, and closing the search (`✕` in the chips row, `● doble` of
-        // the escape ladder, on the phone and on the TFT mirror) gives the guidance column back. The
-        // list is capped at 200 dp so the pill, the chips and the list never reach the SDK's
-        // footer (the ETA card) at the bottom.
+        // Because the surface is not composed, its keys are not composed: the ring refuses the pill key
+        // while guiding (a key with nothing behind it is the dead button of P2, rule 2), and the top
+        // band loses no slot (see [MapTopBand]).
         //
-        // With a route active, each row carries `＋` (the stop **in the km of the route**,
-        // the same `＋` the corridor POIs use) and `🏁` (the destination of the ride), and
-        // both re-compute the guided route. The SDK re-announces the turn card, the voice
-        // and the Kove HUD (NAVI JSON) on the new route, so pressing `＋` on the bike is a
-        // **physical-device test**, not a preview.
-        if (navRunning) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = guidingPillTop)
-                    .topBandSlot(MapTopBand.SLOT_SEARCH_GUIDING)
-                    // The rail is **not** applied to this container: each full-width element pays it
-                    // once inside its own padding (`SearchPill` with `rail = pillRail`, the chips `Box`
-                    // with `padding(end = rail)`, `ResultsList` through its `rail` param). `maxWidth`
-                    // here is the width **before** the rail, which is why the row sizes read
-                    // `rowSearchTiles(maxWidth - rail)`.
-                ) {
-                // Same two sizes as the planning block, read from the width this block has **before**
-                // the rail (`rowSearchTiles` subtracts the rail, the paddings and the words floor).
-                val (photoTile, actionTile) = rowSearchTiles(maxWidth - rail)
-                // The heights the guiding block gets: the row of chips comes when the bar has it open,
-                // and the list is what remains after the chips, the 8 dp of gap and the ~96 dp the SDK
-                // keeps at the bottom (the ETA card and the progress bar) — capped at 200 dp, the cap the
-                // note above documents. `maxHeight` is measured **after** `guidingPillTop`, so the pill
-                // row is not paid twice.
-                val chipsH = if (poisOpen) KoveSize.CHIP_ROW.dp else 0.dp
-                val listH = (maxHeight - chipsH - 8.dp - 96.dp).coerceIn(120.dp, 200.dp)
-                // The pill, the chips and the results are children of a **Column**, not of a Box: a
-                // Box paints them one over the other (which is what dropped the groups of POIs on top
-                // of the search box). The Column is the only child of the `BoxWithConstraints`, so it
-                // gets the full width, and each element pays the rail inside its own padding.
-                Column {
-                    SearchPill(
-                        query = query,
-                        onQuery = { KoveState.searchQuery.value = it; KoveState.searchChipQuery.value = "" },
-                        onVoice = onVoice,
-                        onClear = {
-                            KoveState.searchQuery.value = ""
-                            KoveState.searchChipQuery.value = ""
-                            KoveRuntime.searchResults.value = emptyList()
-                        },
-                        // The same door as in planning: the bar opens the chips row. Closing is the
-                        // `✕` of the row, so the tap that focuses the keyboard never takes the row away.
-                        onOpenChips = { openChips("la pill del móvil, guiando") },
-                        night = night,
-                        rail = pillRail,
-                    )
-                    if (poisOpen) {
-                        Box(modifier = Modifier.padding(end = KoveSpace.MD.dp + rail).height(chipsH)) {
-                            ChipsRow(night, chipQuery) { closePois() }
-                        }
-                    }
-                    if (results.isNotEmpty() && (searching || poisOpen)) {
-                        ResultsList(
-                            results,
-                            details,
-                            night,
-                            route.isNotEmpty(),
-                            guiding = true,
-                            listH,
-                            photoTile,
-                            actionTile,
-                            rail,
-                            // Pressing a row while guiding **inserts** the stop in the route (at
-                            // its km), the same press as `＋`: appending a stop at the end of a
-                            // ride the rider is already on is not what a press on a result means
-                            // in the middle of a route.
-                            { p -> if (route.isNotEmpty()) onAddStop(p) else onPick(p) },
-                            { p -> onDetail(p) { card -> details = details + (p.placeId to card) } },
-                            onAddStop,
-                            onSetDestination,
-                        )
-                    }
-                }
-            }
-            // The layers panel and the button column are **siblings** of the guiding search
-            // block, not its children: `🗺`/`🛣`/`N◎+−` are drawn in **both** modes (planning
-            // and guiding), and living inside the search gate meant the whole toolbar never composed
-            // while planning — the map answered with no tiles at all.
-        }
+        // The layers panel and the button column are the **sibling** surfaces of the top band, drawn in
+        // **both** modes: living inside the search gate meant the whole toolbar never composed while
+        // planning, and the map answered with no tiles at all.
 
             // ------------------------------------------------ the top-right panel slot (🗺 / 🛣)
             // `🗺` (layers) and `🛣` (routes) are **one slot**: the panel of the panel that is open
@@ -960,36 +875,30 @@ fun PhoneMapScreen(
     }
 }
 
-/** The sizes a **result row** can use in the width it is drawn in: `(photo square, action tile)`.
- *  The row pays, before the words get anything: 12 dp of list padding on each side, 12 dp of card
- *  padding on each side, the photo square plus one 10 dp gap, and the three action tiles plus their
- *  two gaps of 6 dp. Whatever remains is the words, and the words have a **floor** of 150 dp (≈ 18
- *  characters at 15 sp) because they are the only thing in the row that cannot be paid by shrinking
- *  a glyph: with a fixed 52 dp photo and fixed 34 dp tiles on a 360 dp phone they only got ~113 dp,
- *  and a name or an address folded into a vertical strip of letters (what the photos showed). So the
- *  floor is what is fixed and the sizes are what is computed — the photo square is the first casualty
- *  (0 dp below 300 dp inside the paddings, where a thumb is not worth a quarter of the row; Google
- *  Maps drops it in its compact rows too), it comes back at 40 dp in a mid-size row and at 52 dp in
- *  a wide one, and the tiles get a third of the rest, clamped to 20..36 dp so the tap — and the ring
- *  of `resAddStop` / `resFlag` — stays aimable, and the title link carries `resCard`. A long
- *  name or address does not fold either: the lines that must not wrap take `maxLines = 1` +
- *  `Ellipsis`, and the title link opens the full card with the address. `inside` is the width
- *  the container carrying the rail reports (`maxWidth`).
+/** The **photo square** a result row can use in the width it is drawn in. The row pays, before the
+ *  words get anything: 12 dp of list padding on each side, 12 dp of card padding on each side, and the
+ *  photo square plus one 10 dp gap. Whatever remains is the words, and the words have a **floor** of
+ *  150 dp (≈ 18 characters at 15 sp) because they are the only thing in the row that cannot be paid by
+ *  shrinking a glyph: with a fixed 52 dp photo on a 360 dp phone they only got ~113 dp, and a name or an
+ *  address folded into a vertical strip of letters (what the photos showed). So the floor is what is
+ *  fixed and the photo is what is computed — the square is the first casualty (0 dp below 300 dp inside
+ *  the paddings, where a thumb is not worth a quarter of the row; Google Maps drops it in its compact
+ *  rows too), it comes back at 40 dp in a mid-size row and at 52 dp in a wide one. **The action tiles
+ *  are out of the row**: the `＋`/`🏁` route actions belonged to the search surface, and the surface is
+ *  not drawn with a route loaded ([SearchRules]), so the row has no route action to pay, and the title
+ *  link carries `resCard`. A long name or address does not fold either: the lines that must not wrap take
+ *  `maxLines = 1` + `Ellipsis`, and the title link opens the full card with the address. `inside` is the
+ *  width the container carrying the rail reports (`maxWidth`).
  */
-private fun rowSearchTiles(inside: Dp): Pair<Dp, Dp> {
+private fun rowSearchPhoto(inside: Dp): Dp {
     // The row paddings are paid twice (the row is measured inside the card, and the card
     // carries the row paddings), so the words get `inside` minus the paddings of both.
     val rowIn = inside - (KoveSpace.PAD.dp * 2) - (KoveSpace.PAD.dp * 2)
-    val photo =
-        when {
-            rowIn >= 400.dp -> KoveSize.PHOTO_WIDE.dp
-            rowIn >= 300.dp -> KoveSize.PHOTO_MID.dp
-            else -> 0.dp
-        }
-    val gapPhoto = if (photo > 0.dp) KoveSpace.GAP.dp else 0.dp
-    val tile = ((rowIn - photo - gapPhoto - KoveSpace.GAP.dp - KoveSpace.MD.dp - KoveSize.WORDS_FLOOR.dp) / 3)
-        .coerceIn(KoveSize.ACTION_MIN.dp, KoveSize.ACTION_MAX.dp)
-    return photo to tile
+    return when {
+        rowIn >= 400.dp -> KoveSize.PHOTO_WIDE.dp
+        rowIn >= 300.dp -> KoveSize.PHOTO_MID.dp
+        else -> 0.dp
+    }
 }
 
 /**

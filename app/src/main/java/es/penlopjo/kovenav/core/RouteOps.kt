@@ -150,6 +150,9 @@ object RouteOps {
         KoveRuntime.route.value = next
         RouteStore.save(ctx, next)
         KoveRuntime.nav?.invalidateVariants()
+        // The card has stops: the search surface goes out of the screen (see [SearchRules], the
+        // rider's rule), so no list of paradas stays painted with no door to close it.
+        KoveState.closeSearchForRoute("stop añadido")
         KoveLog.add("ruta", "stop añadido al final: ${p.primary}")
         return true
     }
@@ -211,43 +214,13 @@ object RouteOps {
     }
 
     /**
-     * `＋` on a corridor POI: the stop goes **into** the route at the km it sits at, between
-     * the waypoints that bracket it, so a station at km 40 becomes stop 2 of 4, not the last.
-     */
-    fun insertPoiInRoute(ctx: Context, poi: RoadPoi) {
-        val r = KoveRuntime.route.value
-        val pts = routePoints()
-        RouteStore.rememberCoord(poi.placeId, poi.lat, poi.lng)
-        val p = Prediction(
-            placeId = poi.placeId,
-            primary = "${poi.icon} ${poi.name}",
-            // The two numbers the rider read in the POI row, kept in the waypoint.
-            secondary = "${RoadPois.distLabel(poi.distRiderM)} a mí · km ${"%.1f".format(poi.kmAlong)} del camino",
-        )
-        if (pts.isEmpty()) {
-            if (!appendWp(ctx, p)) return
-            KoveLog.add("pois", "POI añadido al final (la ruta no tiene coordenadas): ${poi.name}")
-            return
-        }
-        val cum = RoadPois.cumulative(pts)
-        val idx = cum.indexOfFirst { it > poi.kmAlong }.takeIf { it >= 0 } ?: r.size
-        val next = RouteStore.insertUnique(r, p, idx)
-        if (next === r) {
-            KoveLog.add("pois", "POI repetido: '${poi.name}' ya está en el km ${"%.1f".format(poi.kmAlong)}, no se añade")
-            return
-        }
-        KoveRuntime.route.value = next
-        RouteStore.save(ctx, next)
-        KoveRuntime.nav?.invalidateVariants()
-        KoveLog.add("pois", "POI en el km ${"%.1f".format(poi.kmAlong)} → posición ${idx + 1}: ${poi.name}")
-    }
-
-    /**
-     * `＋` on a **search result**: the same rule as `＋` on a corridor POI. A Places
-     * autocomplete result has **no coordinates** until `FetchPlace` answers, so it is appended
-     * at the end and its coordinate is fetched. When guidance is running, the route is
-     * recomputed: a stop in the middle of a ride only exists for the SDK once
-     * `setDestinations` sees it.
+     * `●` on a **search result row** (the phone row and the painted Kove row, the same door): the stop
+     * goes **into** the route at the km it projects on the corridor. The door answers **with an empty
+     * card** ([SearchRules], the rider's rule), so the insert is the first stop of the ride; with a card
+     * loaded the search surface is not on the screen in the two surfaces, and a row press cannot reach
+     * this door. A Places autocomplete result has **no coordinates** until `FetchPlace` answers, so it is
+     * appended at the end and its coordinate is fetched. When guidance is running, the route is
+     * recomputed: a stop in the middle of a ride only exists for the SDK once `setDestinations` sees it.
      */
     fun insertStopInRoute(ctx: Context, p: Prediction) {
         val r = KoveRuntime.route.value
@@ -272,20 +245,12 @@ object RouteOps {
         KoveRuntime.route.value = next
         RouteStore.save(ctx, next)
         KoveRuntime.nav?.invalidateVariants()
+        KoveState.closeSearchForRoute("parada en la carta")
         KoveLog.add(
             "ruta",
             "parada en el km ${"%.1f".format(kmAlong)} (${RoadPois.distLabel((offKm * 1000).toInt())} de la carretera) → posición ${idx + 1}: ${p.primary}",
         )
         if (KoveState.navRunning.value) guide("＋ en el km", closeCard = false)
-    }
-
-    /** `🏁` on a result row: the place becomes the destination of the ride. */
-    fun setDestination(ctx: Context, p: Prediction) {
-        val before = KoveRuntime.route.value.size
-        if (appendWp(ctx, p) && KoveRuntime.route.value.size > before) {
-            KoveLog.add("ruta", "destino: ${p.primary}")
-            guide()
-        }
     }
 
     /**

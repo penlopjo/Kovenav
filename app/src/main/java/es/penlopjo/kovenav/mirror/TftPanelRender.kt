@@ -54,7 +54,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
     // ------------------------------------------------- the quick chips row (the pill opens it)
     internal fun TftPanelOverlay.renderChips(p: PanelSkin.Pal, night: Boolean, availW: Int) {
-        chipsBox.visibility = if (KoveState.poisOpen.value) View.VISIBLE else View.GONE
+        // The gate is the shared state of [SearchRules]: the row is drawn only with an **empty** card,
+        // exactly as the phone pill. With a loaded route the container is GONE, so its chip keys are not
+        // in the ring (see [PanelRing.visibleInOverlay]) and `▲▼` never lands on a chip the rider cannot
+        // see.
+        chipsBox.visibility =
+            if (KoveState.poisOpen.value && KoveState.searchSurfaceAllowed()) View.VISIBLE else View.GONE
         if (chipsBox.visibility != View.VISIBLE) return
         chipsBox.removeAllViews()
         val active = KoveState.searchChipQuery.value
@@ -97,10 +102,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val searching = q.isNotEmpty() || KoveState.searchChipQuery.value.isNotEmpty()
         val all = KoveRuntime.searchResults.value
         resultsBox.visibility =
-            if (all.isNotEmpty() && (searching || KoveState.poisOpen.value)) View.VISIBLE else View.GONE
+            if (all.isNotEmpty() && (searching || KoveState.poisOpen.value) && KoveState.searchSurfaceAllowed())
+                View.VISIBLE
+            else
+                View.GONE
         if (resultsBox.visibility != View.VISIBLE) return
         resultsBox.removeAllViews()
-        val routeActive = KoveRuntime.route.value.isNotEmpty()
         // The page window is the number of rows the band **really** fits ([pillRowsMax], measured to the
         // physical strip top), not the 4 rows the phone scrolls: a 3rd row at scale 0.7 lands under the
         // bike-data strip, so the rider cannot see it, the ring refuses it, and ▲▼ would page to rows that
@@ -145,44 +152,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 second.addView(skin.tv(cat, KoveSp.BODY, p.accent), skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             row.addView(col, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            // The two route actions the phone row carries when a route is active: `＋` drops
-            // the place **in the route** at its km, `🏁` makes it the destination. The two
-            // presses live on the panel too: with the phone asleep, `●` runs them through
-            // [TftUiOps], which writes the same route the phone card writes.
-            // `＋` is the **stop square in red**, the same tile the phone row paints: red fill
-            // (`p.danger`), white sign (`p.onDanger`), 34 dp square, no hairline. The bike screen
-            // reads the square through the same design table, so `＋` cannot be cyan on one screen
-            // and red on the other.
-            if (KoveRuntime.route.value.isNotEmpty()) {
-                val plus = ring.glyph(
-                    skin.tv("＋", KoveSp.CARD, p.onDanger, bold = true).apply {
-                        gravity = Gravity.CENTER
-                        background = skin.rounded(KoveShape.ACTION, p.danger, KoveStroke.NONE, 0)
-                        val pad = skin.dp(KoveSpace.XS.toInt())
-                        setPadding(pad, pad, pad, pad)
-                        minWidth = skin.dp(KoveSize.ACTION.toInt())
-                        minHeight = skin.dp(KoveSize.ACTION.toInt())
-                    },
-                    RemoteUiKeys.resAddStop(r.placeId),
-                    "＋ ${r.primary}",
-                    { ops.addStop(r) },
-                )
-                val plusLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                plusLp.marginStart = skin.dp(KoveSpace.SM.toInt())
-                row.addView(plus, plusLp)
-                val flag = ring.glyph(
-                    skin.tv("🏁", KoveSp.CARD, p.warn),
-                    RemoteUiKeys.resFlag(r.placeId),
-                    "🏁 ${r.primary}",
-                    { ops.setDestination(r) },
-                )
-                val flagLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                flagLp.marginStart = skin.dp(KoveSpace.SM.toInt())
-                row.addView(flag, flagLp)
-            }
             // The `★` glyph is **out** of the panel row: the place card door is the title
             // link on the phone, and on the panel the title is paint with no press, so the
-            // panel draws title + `＋ 🏁` and the ring walks those (see `starRung = false`).
+            // panel draws the title and the ring walks it (see `starRung = false`). The two route
+            // actions `＋`/`🏁` are **not** painted here: with a route loaded the results surface is
+            // not drawn ([SearchRules]), so a row action that inserts a stop in the ride has no row
+            // to sit on in any of the two screens.
             resultsBox.addView(row)
         }
         ring.sectionViewport(
@@ -192,16 +167,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             all.size,
             TftPanelOverlay.RESULTS_PAGE,
             vertical = true,
-            // The panel rows have no title link (paint), so `▲▼` walk `resRow` + `＋` + `🏁`;
-            // on the phone the title carries `resCard` and the walk is one key longer.
-            rowsOf = { RemoteUiKeys.rowsOfResults(all, routeActive, starRung = false) },
+            // The panel rows have no title link (paint), so `▲▼` walk `resRow` only; on the phone the
+            // title carries `resCard` and the walk is one key longer. The route actions `＋`/`🏁` are out:
+            // the results are painted **only with an empty card** ([SearchRules]).
+            rowsOf = { RemoteUiKeys.rowsOfResults(all, starRung = false) },
         )
-        if (KoveRuntime.route.value.isNotEmpty()) {
-            resultsBox.addView(
-                skin.tv("＋ lo pone en el km · 🏁 como destino · se pulsan con ● en la TFT", KoveSp.META, p.soft),
-                skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.XS.toInt()) },
-            )
-        }
     }
 
     // --------------------------------------------------------- the route card
