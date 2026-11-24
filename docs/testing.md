@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 42 clases y 312 tests (2026-11-24, todos verdes). El informe vive en
+`.\gradlew.bat test` son 42 clases y 313 tests (2026-11-24, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -244,16 +244,19 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
   (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
   pintar. 3 pruebas.
-- `WifiConnectRuleTest` (9) — la regla de «Conectar moto», escrita una sola vez en
-  `WifiProbe.connectStepOf` y en `WifiProbe.selectGateOf`: dentro del hotspot sólo queda la ventana de
-  capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app** desde la propia
-  app (`selectSavedBike`: sugerencia sin preguntar + `disconnect()`), no se vuelve a elegir y no se abre
-  Ajustes WiFi; la red guardada **fuera de rango** (`NOT_IN_RANGE`) **no** suelta la red con internet, porque
-  sin nada que unir el móvil queda offline en medio de la ruta; la SSID que sólo empieza por `CQKY` (la Kove
-  del vecino) **no** es la guardada, así que la app **no** cambia de red; la pulsación que no teclea usa lo que
-  la app sabe; una SSID nunca unida es la pantalla de elegir red; la SSID se compara recortada y sin
-  mayúsculas (el `connectionInfo` de este teléfono llega entrecomillado), y `CQKY_…` / `KOVE…` son la red de
-  la moto en la lista.
+- `WifiConnectRuleTest` (10) — la regla de «Conectar moto», escrita una sola vez en
+  `WifiProbe.connectStepOf`, en `WifiProbe.selectGateOf` y en `WifiProbe.scanStateOf`: dentro del hotspot sólo
+  queda la ventana de capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app**
+  desde la propia app (`selectSavedBike`: sugerencia sin preguntar + `disconnect()`), no se vuelve a elegir y no
+  se abre Ajustes WiFi; la red guardada **fuera de rango** (`NOT_SEEN`, la lista **tiene** datos y la moto **no**
+  está en ella) **no** suelta la red con internet, porque sin nada que unir el móvil queda offline en medio de la
+  ruta; y **la lista vacía de `El sistema no deja escanear desde la app` (la respuesta normal de este Xiaomi con
+  Android 16) NO es "la moto está fuera de rango"**: `UNKNOWN` deja que la app pida la red guardada sin verla, porque
+  cerrar la puerta sobre una lista vacía escribió `la WiFi guardada … no está al alcance` con la moto encendida y el
+  móvil nunca entró; la SSID que sólo empieza por `CQKY` (la Kove del vecino) **no** es la guardada, así que la app
+  **no** cambia de red; la pulsación que no teclea usa lo que la app sabe; una SSID nunca unida es la pantalla de
+  elegir red; la SSID se compara recortada y sin mayúsculas (el `connectionInfo` de este teléfono llega
+  entrecomillado), y `CQKY_…` / `KOVE…` son la red de la moto en la lista.
 - `ModeToastLineTest` — las palabras del aviso de `● largo` y la puerta que las callaba en la Kove: los tres
   modos nombran el modo y lo que hacen ▲▼◀▶ y `●` en él; los dos modos mapa **no son ring-live en la
   pantalla del mapa** (el panel `la TFT` y el `map` del teléfono), que es la razón de que la línea pintada

@@ -21,7 +21,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pruebas pendientes (la ronda del usuario)
 
-La mesa está verde: `\.\gradlew.bat test` **42 clases, 312 tests** (`tmp/jvm/2026-11-24-test/`),
+La mesa está verde: `\.\gradlew.bat test` **42 clases, 313 tests** (`tmp/jvm/2026-11-24-test/`),
 `tools/ring-keys.ps1` verde con **móvil 43 / TFT 38** (`tmp/sweeps/2026-11-23-sweeps/`), y
 `tools/root-sweep.ps1` sin fugas. La última sesión **con la moto** es
 `tmp/field/2026-11-22-tft-frozen2/`: todo lo que se escribió después (pill, superficie de búsqueda,
@@ -44,7 +44,13 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   la WiFi de la moto guardada: la app no puede elegir red`, y `Sigues fuera de CQKY_…` a los 25 s. El
   teléfono tiene que **aprobar las sugerencias de la app una sola vez**: si no lo ha hecho, el log dice
   `Android no permite sugerir redes desde esta app: Ajustes WiFi → Sugerencias de redes de apps → permitir
-  KoveNav`, y sin esa aceptación `la app suelta la red actual` deja el móvil sin nada. Comprobar además que Android **no** mantiene la red de la moto si el
+  KoveNav`, y sin esa aceptación `la app suelta la red actual` deja el móvil sin nada. Y la **lista vacía**
+  (`El sistema no deja escanear desde la app`, la respuesta normal de este Xiaomi con Android 16) **no** es "la
+  moto fuera de rango": tiene que escribir `el sistema no deja escanear desde la app: la app pide la red
+  guardada CQKY_… sin verla, y Android asocia si la moto está encendida` y **entrar** en la moto. `la WiFi
+  guardada CQKY_… no está al alcance` sólo puede salir cuando la lista **tiene** datos y la moto **no** está en
+  ella (la TBox apagada): cerrar la puerta sobre la lista vacía es la regresión que dejó al rider fuera con la
+  moto encendida. Comprobar además que Android **no** mantiene la red de la moto si el
   teléfono se queda en una red con internet (`Conectado a X · la red de la moto está guardada`).
 - [ ] **A2 · El espejo encendido, y si la Kove estira el cuadro.** `Iniciar mirroring` + aceptar la
   ventana: `modo espejo: display N` con la pantalla del teléfono volcada. Medir si la Kove estira
@@ -207,7 +213,7 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
 ### D. Los checks que se corren en cada commit
 
 - [ ] **D1** `\.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
-  quede en `tmp/jvm/`. Hoy: **42 clases, 312 tests** verdes (`tmp/jvm/2026-11-24-test/`).
+  quede en `tmp/jvm/`. Hoy: **42 clases, 313 tests** verdes (`tmp/jvm/2026-11-24-test/`).
 - [ ] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
   `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, y
   `ajustes/*` teléfono-only.
@@ -388,6 +394,10 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   elige la **guardada** y sólo si la ve; `addNetworkSuggestions` sin preguntar + `disconnect()`, que es la
   puerta que Android da; la fila `Conectar` de la lista usa la misma puerta; 3 pruebas nuevas
   `WifiConnectRuleTest`, 312 verdes).
+  commit: `12b00cd` `wifi: la linea de la sugerencia dice donde se acepta permitir que la app sugiera redes`.
+  commit: `45cf335` `wifi: la lista vacia de El sistema no deja escanear no es la moto fuera de rango` (la
+  regresión: `savedVisible` sobre una lista vacía escribía `no está al alcance` con la moto encendida, y el móvil
+  nunca entraba; `ScanState` SEEN / NOT_SEEN / UNKNOWN y `scanStateOf` en core, 10 pruebas, 313 verdes).
   **Pendiente: A1.**
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
