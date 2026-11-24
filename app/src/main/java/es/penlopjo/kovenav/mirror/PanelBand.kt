@@ -56,4 +56,27 @@ object PanelBand {
      *  Measured on the layout pass (`layersCard.height`), never budgeted. */
     fun bandAfterLayers(bandTop: Int, layersH: Int, gapPx: Float): Int =
         bandTop + layersH + gapPx.toInt()
+
+    /**
+     * The mode card row the band pays at the **top** of the visible band: the `KoveSp.TITLE` row (the
+     * name of the mode) + the `KoveSp.BODY` row (what ▲▼◀▶ and `●` do in it) + the two `KoveSpace.SM`
+     * paddings the card carries. It is the row the rider reads when `● largo` switches the mode, so it
+     * is **paid as a slot**, not painted on the ring canvas at the strip edge.
+     *
+     * The two lines are the letters floor of the design table: TITLE 20 sp and BODY 14 sp at the panel
+     * density (2,0) and the panel factor (0,7) are 28 px and 19,6 px = **2,8 mm and 1,96 mm** at the
+     * head-unit pitch (0,1 mm/px), both above the 1,5 mm the field reading fixed. The line painted
+     * before (2026-11-24, `KoveSp.META`, 16,8 px = 1,68 mm, over the tile column, `x 18..450`, 4 px under
+     * the strip) is the letter the rider did not see: `tmp/field/2026-11-24-toast-tft`.
+     */
+    fun modeCardPx(density: Float, scale: Float): Float =
+        px(density, scale, KoveSp.TITLE) + px(density, scale, KoveSp.BODY) +
+            2 * px(density, scale, KoveSpace.SM)
+
+    /** The block the mode card pays at the band top: its measured height + the gap the cards pay after. */
+    fun modeBlockPx(cardH: Int, gapPx: Int): Int = cardH + gapPx
+
+    /** The mm a panel letter of [sp] paints at the head-unit pitch (0,1 mm/px, the field reading that
+     *  fixed [TftPanelOverlay.PANEL_SCALE]). The type scale is checked against the 1,5 mm floor. */
+    fun lettersMm(density: Float, scale: Float, sp: Float): Float = px(density, scale, sp) * 0.1f
 }

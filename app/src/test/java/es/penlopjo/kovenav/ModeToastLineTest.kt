@@ -1,6 +1,10 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.mirror.PanelBand
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +21,13 @@ import org.junit.Test
  *
  * The rule this test pins: every mode has words for the rider, and the map modes are not ring-live on
  * the map screen — which is exactly why the painted line must be drawn before the gate.
+ *
+ * The second field report (2026-11-24, `tmp/field/2026-11-24-toast-tft`, the frames already reaching the
+ * bike): *no se ven los toast de cambio de modo del mando remoto en la TFT*. The words were painted on
+ * the ring canvas at the strip edge, 1.68 mm tall, over the tile column. The rider read nothing, so the
+ * words moved to a **card the band pays** (`TftPanelOverlay.renderMode`, the `GUIDE_CARD_W` slot at the
+ * top of the band, TITLE + BODY letters), and the canvas line is gone: a line painted outside the band
+ * rule pays no slot, so the cards cannot share the band with it.
  */
 class ModeToastLineTest {
 
@@ -54,6 +65,31 @@ class ModeToastLineTest {
         // On a screen with no map (the menu of `ui`), a map mode set at the last press rings on the
         // phone: the panel keeps painting the same key on its chips (see [ringLive]).
         assertTrue(RemoteControlManager.ringLive(RemoteControlManager.Mode.MAP_ZOOM, "ui"))
+    }
+
+    @Test
+    fun `the painted mode card has words for every mode and they fit the card`() {
+        // The phone answers the press of `● largo` with a Toast, and in the pocket there is no phone:
+        // the painted Kove panel paints the same words. They come from the core door
+        // (`RemoteControlManager.modeCardLines`), never from the panel layout, and the card is the
+        // `GUIDE_CARD_W` slot the band pays (230 dp, `KoveSpace.SM` padding) at `KoveSp.TITLE` + BODY.
+        val density = 2f
+        val scale = 0.7f
+        val innerPx = PanelBand.px(density, scale, KoveSize.GUIDE_CARD_W) -
+            2 * PanelBand.px(density, scale, KoveSpace.SM)
+        for (m in RemoteControlManager.Mode.entries) {
+            RemoteControlManager.mode.value = m
+            val (title, keys) = RemoteControlManager.modeCardLines()
+            assertTrue("$m names itself: $title", title.startsWith("Modo "))
+            assertTrue("$m names what the round key does: $keys", keys.contains("●"))
+            // Bold letters print at about 0,62 of their height, so the words must fit **one** row of the
+            // card: an ellipsed mode line is the silent press the rider reads.
+            val titleW = title.length * 0.62 * PanelBand.px(density, scale, KoveSp.TITLE)
+            val keysW = keys.length * 0.62 * PanelBand.px(density, scale, KoveSp.BODY)
+            assertTrue("the title of $m ($title, ${titleW}px) fits the card ($innerPx px)", titleW <= innerPx)
+            assertTrue("the keys of $m ($keys, ${keysW}px) fit the card ($innerPx px)", keysW <= innerPx)
+        }
+        RemoteControlManager.mode.value = RemoteControlManager.Mode.UI
     }
 
     @Test

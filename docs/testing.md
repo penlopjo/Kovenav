@@ -102,7 +102,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 43 clases y 318 tests (2026-11-24, todos verdes). El informe vive en
+`.\gradlew.bat test` son 43 clases y 320 tests (2026-11-24, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
@@ -267,14 +267,21 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `ModeToastLineTest` — las palabras del aviso de `● largo` y la puerta que las callaba en la Kove: los tres
   modos nombran el modo y lo que hacen ▲▼◀▶ y `●` en él; los dos modos mapa **no son ring-live en la
   pantalla del mapa** (el panel `la TFT` y el `map` del teléfono), que es la razón de que la línea pintada
-  se dibuje **antes** de la puerta del anillo, y no dentro; y el ciclo de la pulsación recorre
-  UI → mapa(zoom) → mapa(paneo) → UI. 3 pruebas.
+  se dibuje **antes** de la puerta del anillo, y no dentro; el ciclo de la pulsación recorre
+  UI → mapa(zoom) → mapa(paneo) → UI; y **la carta pintada de la Kove tiene palabras para cada modo que
+  caben en una sola fila** (`modeCardLines` sale de la misma puerta que el Toast, y el ancho
+  `GUIDE_CARD_W` con el relleno `SM` las admite, en la escala `TITLE` + `BODY`), la razón de 2026-11-24
+  (`no se ven los toast de cambio de modo del mando remoto en la TFT`). 4 pruebas.
 - `PanelBandTest` — las ranuras de la banda del pintado, como matemática pura (densidad 2.0, factor 0.7,
   banda 640 px): la columna de tejas de 6 y 7 cabe en la banda; la carta de la línea paga el raíl
   (`BAR_ROW × MAX_PANEL_MARKS`) y **no** la banda; la guía (radar + línea) y el 35 % de la carta de ruta
   caben juntas — si la suma cruza la banda, la carta de ruta se pinta debajo de la línea, la tapa que el
   rider reportó; la carta de capas abierta empuja las tejas con su altura **medida** (`bandAfterLayers`),
-  y la letra de carta (`KoveSp.META`) se queda sobre el suelo de 1,5 mm del paso de píxel de la cabeza. 5 pruebas.
+  y la letra de carta (`KoveSp.META`) se queda sobre el suelo de 1,5 mm del paso de píxel de la cabeza;
+  y **la carta del modo es un ranura de la banda** (`modeCardPx`: `TITLE` + `BODY` + dos `SM`, 2,8 mm y
+  1,96 mm), que empuja las 7 tejas de guiando dentro de la banda y deja la guía + la carta de ruta cabiendo
+  — la línea vieja, pintada en el canvas del anillo a 1,68 mm sobre la columna de tejas, no pagaba ranura y
+  el rider no la leía. 6 pruebas.
 - `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
   modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
   y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %

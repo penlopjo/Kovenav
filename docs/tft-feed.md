@@ -232,6 +232,54 @@ visible debajo, con `■` por encima de la tira de datos. El `tools/png-probe.py
 y `🛣` abiertos no debe ver la banda del mapa tapada por cartas montadas, y con la carta cargada no debe
 ver píldora ni fila de chips en la pantalla.
 
+## La carta del modo: `● largo` pinta sus palabras en la banda, no en el canvas del anillo
+
+Los dos avisos del campo son del mismo mando:
+
+- 2026-11-23: **los avisos de cambio de modo del mando no se muestran en la TFT**. La línea del modo
+  vivía **después** del gate `ringLive`, que es `false` en la pantalla del mapa para los dos modos mapa,
+  así que la pulsación que entra en modo mapa(zoom)/mapa(paneo) dejaba la Kove callada.
+- 2026-11-24, `tmp/field/2026-11-24-toast-tft`, con los cuadros ya llegando a la moto
+  (`frames=681 · bytes=8909 KB · escritura TCP 0 ms`): **no se ven los toast de cambio de modo del mando
+  remoto en la TFT**. Medido en `pulls/tft_service.png` con `tmp/tools/ring-line-probe.py`: las letras
+  amarillas del anillo caían en `y 133..144` y `x 18..450`, a `KoveSp.META` (12 sp × 2,0 × 0,7 =
+  **16,8 px = 1,68 mm** en el paso de píxel de la cabeza), 4 px por debajo de la tira de la flecha y
+  **encima de la columna de tejas**. El pintado componía el cuadro y la TFT lo recibía: la letra era tan
+  pequeña y estaba tan mal colocada que el rider no leía nada, y el Toast es una superficie del móvil, que
+  está en el bolsillo.
+
+La regla: **las palabras salen de la puerta del núcleo**, `RemoteControlManager.modeCardLines` (la misma
+puerta que el Toast lee, regla 3), y la Kove las pinta en **una carta que la banda paga**, no en el canvas
+del anillo:
+
+- la carta cuelga `Gravity.TOP | START` de la banda, con el ancho `KoveSize.GUIDE_CARD_W` (230 dp) y el
+  margen `KoveSpace.PAD`, la forma compartida `KoveShape.CARD` + el contorno `KoveStroke.ACCENT` en
+  `p.accent` (ningún literal, `docs/design-tokens.md`);
+- las dos filas son la escala de letras: `KoveSp.TITLE` (el nombre, `Modo mapa(zoom)`) y `KoveSp.BODY` (lo
+  que hacen ▲▼◀▶ y `●`), 28 px y 19,6 px = **2,8 mm y 1,96 mm**, por encima del suelo de 1,5 mm;
+- la carta **es un ranura de la banda**: `TftPanelOverlay.modeBlockPx()` lee su altura medida y
+  `applyBandOffsets()` baja la carta de radar, la hoja de capas, la columna de tejas y la píldora — la
+  misma regla de la carta de capas medida, y `PanelBandTest` clava que las 7 tejas de guiando + la carta de
+  modo + la guía + la carta de ruta caben en los 640 px de la banda;
+- `paintRing` **ya no pinta la línea del modo**: pinta el anillo, la etiqueta de la llave y la línea de
+  página. Una línea pintada fuera de la regla de la banda no paga ranura, y por eso el rider no la veía;
+- la carta no registra llave: el modo no es un control que `●` acciona (regla 2).
+
+La puerta escribe su línea: `pintado: la carta del modo pintada en la banda: "Modo mapa(zoom)" ·
+"▲▼ zoom · ● centrar+voz" · letra 28 px y 19 px · la carta mide N px · ranura y 128 a M · el anillo no
+la tapa`, y el latido de tejas dice `la carta del modo mide N px en y 128` y `de y $top a $bottom` con el
+`top` **medido** de la columna, no el presupuesto de la tira.
+
+`PanelBandTest` (6) y `ModeToastLineTest` (4): la carta del modo paga dos filas por encima del suelo de
+letras, empuja las tejas dentro de la banda, la guía + la carta de ruta siguen cabiendo, y cada modo tiene
+palabras (`Modo …` + lo que hace `●`) que caben en una sola fila de la carta.
+
+**Prueba física requerida**: `● largo` en la pantalla del mapa, y el rider tiene que leer en la TFT
+`Modo mapa(zoom)` y `▲▼ zoom · ● centrar+voz` **por debajo** de la tarjeta de la flecha de la cabeza
+(la tira de 128 px es un presupuesto: si la tarjeta real es más alta, la carta queda tapada, y eso lo mide
+el jinete, no la app). El log tiene que escribir la línea `pintado: la carta del modo pintada en la banda`
+en cada pulsación, y el latido `frames=N` tiene que subir. `tools/fps.ps1` mide los KB/s entregados.
+
 ## La WiFi de la moto: red guardada = una sola pulsación, sin pantalla de elegir red
 
 - **La regla está escrita una sola vez**, en `WifiProbe.connectStepOf` (core, no en un layout de

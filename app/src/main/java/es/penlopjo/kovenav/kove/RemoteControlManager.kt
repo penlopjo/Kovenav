@@ -521,9 +521,29 @@ object RemoteControlManager {
         Mode.MAP_ZOOM -> "mapa(zoom)"
     }
 
+    /**
+     * The words the **painted Kove card** prints for the mode: the same door as [modeToast], cut for
+     * the card width the panel pays (`KoveSize.GUIDE_CARD_W`, 230 dp), in the two rows the type scale
+     * gives (`KoveSp.TITLE` the name, `KoveSp.BODY` the keys).
+     *
+     * The field reports that fixed it: 2026-11-23 *los avisos de cambio de modo del mando no se
+     * muestran en la TFT* (the line lived **after** the `ringLive` gate, which is false for the two map
+     * modes), and 2026-11-24 with the frames flowing *no se ven los toast de cambio de modo del mando
+     * remoto en la TFT*. A Toast is a phone surface: in the pocket there is no phone. The line the panel
+     * painted was drawn on the ring canvas at the edge of the top strip (`y = topStrip + tile`), at
+     * `KoveSp.META` — 12 sp × 2,0 × 0,7 = **16,8 px = 1,68 mm** at the head-unit pitch, 12 px tall, over
+     * the tile column (`x 18..450`), 4 px under the strip. Measured on `tmp/field/2026-11-24-toast-tft`.
+     * The rider read nothing. The words here are the same words, in a card the band pays, at the floor
+     * the table defines, and the two rows are the shortest the rider can read at speed.
+     */
+    internal fun modeCardLines(): Pair<String, String> = when (mode.value) {
+        Mode.UI -> "Modo UI" to "▲▼◀▶ anillo · ● acciona"
+        Mode.MAP_ZOOM -> "Modo mapa(zoom)" to "▲▼ zoom · ● centrar+voz"
+        Mode.MAP_PAN -> "Modo mapa(paneo)" to "▲▼◀▶ cámara · ● nada"
+    }
+
     /** The prefs write of the mode, guarded as the door itself: a JVM unit test has no prefs,
-     *  and the mode keeps working in memory (see [modePersist]). */
-    private fun persistMode() {
+     *  and the mode keeps working in memory (see [modePersist]). */    private fun persistMode() {
         modePersist?.invoke(mode.value)
     }
 

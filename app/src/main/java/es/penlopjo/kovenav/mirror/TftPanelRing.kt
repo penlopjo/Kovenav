@@ -265,9 +265,11 @@ internal class PanelRing(
      * rider reads the ring on the bike screen while looking at the phone; with the phone asleep,
      * the panel is the screen the ring walks and the screen `●` fires.
      *
-     * The line at the top names the mode and **who fires `●`** (`la TFT` / `el móvil`): with
-     * the phone in the pocket, the toast of `●` long is invisible, so the switch is read on the
-     * bike screen. In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde de
+     * The **words of the mode** are not painted here: they live in the mode card of the band (see
+     * `TftPanelOverlay.renderMode`), which the radar card, the tile column, the pill and the layers sheet
+     * pay as a slot. A line painted on this canvas pays no slot: the one that used to hang at
+     * `topStrip + tile` measured 1,68 mm over the tile column and the rider did not read it.
+     * In modo mapa no se pinta el anillo: ▲▼◀▶ son la cámara, y un borde de
      * focus sobre un glyph dice que el anillo vive cuando no vive.
      *
      * The ring takes the palette ring of the current night flag (brown by day, yellow at
@@ -281,23 +283,15 @@ internal class PanelRing(
         ringStroke.color = ringCol
         ringLabel.color = ringCol
         val owner = RemoteUiFocus.activeOwner.value
-        // **The line of the press is painted before the ring gate.** The rider presses `● largo` on
-        // the map screen, the mode goes to modo mapa(zoom)/mapa(paneo), `ringLive` goes false, and the
-        // phone answers with a Toast. In the pocket there is no phone: the panel must paint the same
-        // words the Toast says. With the line inside the gate, the switch to the map modes left the
-        // Kove silent, which is the report of the field (2026-11-23: los avisos de cambio de modo del
-        // mando no se muestran en la TFT).
-        val line =
-            if (RemoteControlManager.mode.value == RemoteControlManager.Mode.UI)
-                RemoteControlManager.modeToast() + " · ● en " +
-                    (if (owner == RemoteUiFocus.OWNER_TFT) "la TFT" else "el móvil")
-            else RemoteControlManager.modeToast()
-        canvas.drawText(
-            line,
-            skin.dpf(KoveShape.TILE),
-            topStrip + skin.dpf(KoveShape.TILE),
-            ringLabel,
-        )
+        // **The canvas does not paint the mode line.** The words of `● largo` are painted by the mode
+        // card of the band (`TftPanelOverlay.renderMode`), which is a layout slot the radar card, the tile
+        // column, the pill and the layers sheet pay. The line used to be drawn here, at `topStrip + tile`,
+        // at `KoveSp.META` (16,8 px = 1,68 mm), over the tile column (`x 18..450`, `y 133..144` measured on
+        // `tmp/field/2026-11-24-toast-tft/pulls/tft_service.png`), and the rider read nothing: the report
+        // of the field was *no se ven los toast de cambio de modo del mando remoto en la TFT* with the
+        // frames already reaching the bike. Keeping the words on this canvas put them outside the band
+        // rule, so no slot paid them.
+        //
         // The ring is painted while it is **live** (see [RemoteControlManager.ringLive]):
         // modo UI on a map screen, and any mode on a screen that shows no map — the two
         // map modes only exist on the mapa screens, so a menu answer with a map mode set
