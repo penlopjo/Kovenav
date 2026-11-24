@@ -102,12 +102,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 44 clases y 327 tests (2026-11-24, todos verdes). El informe vive en
+`.\gradlew.bat test` son 45 clases y 331 tests (2026-11-24, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 44 clases
+powershell -File tools/test-jvm.ps1                                    # las 45 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -128,9 +128,15 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   borde de arriba de la carta 1500 px → sala 228 px = **76 dp**, que pasa el suelo de la línea (`KoveScroll.LINE`,
   2 filas de `BAR_ROW` = 52 dp) y **no** pasa el suelo de páginas `KoveScroll.MIN` (120 dp): con el suelo viejo la
   línea no se pintaba nunca. El raíl **no se capa**: toma toda la sala entre las paredes, y `lay` reparte las marcas por todo el raíl. Con la carta de ruta cerrada (`top -1`), la pared de abajo es el fondo de la pantalla: la sala que deja la banda de guía es la sala de la línea, y ocultar la carta no deja la línea sin pared. En el móvil del campo (1080x2400, density 3,0): carta de
-  120 dp a 12 dp de la esquina = borde 396 px,
-  padding 420 px, centro 672 px (540 px sin banda, en la pantalla del campo), raíl 228 px, y rectángulo
-  visible de 504x228 px entre las tres bandas.
+  104 dp a 4 dp de la esquina — la carta **pegada** al borde (`KoveSpace.LINE_EDGE`, la petición del rider de
+  2026-11-29) = borde 324 px, padding 348 px, centro 636 px (540 px sin banda, en la pantalla del campo), raíl
+  228 px, y rectángulo visible de 576x328 px entre las tres bandas.
+- `PositionArrowTest` — la **flecha** de la posición (4): el rumbo se normaliza a 0..360 (el fix del GPS llega
+  con negativos y con vueltas de 360); **una fix en movimiento** (por encima del suelo `MIN_SPEED_MPS`) pinta el rumbo
+  del fix, y **una fix parada** se queda con el rumbo que la flecha tenía (un teléfono en el manillar, parado en
+  un semáforo, no gira la flecha); el chevron apunta **arriba** (rotación 0 = norte = la carretera por delante) y
+  sus cuatro puntos caben en el cuadrado unitario, simétricos alrededor del ancla; y el cuadrado de la marca es
+  `KoveSize.ARROW`, un token de la mesa, no un literal pintado.
 - `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
   del fondo, en la esquina izquierda, y se pinta planeando **y** guiando), el hueco que la carta deja
   libre, el bloque de rutas de `🛣` abierto **dentro** de la carta (el bloque sube la banda, y el
@@ -277,7 +283,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   nuevas) y las palabras **no son llave del anillo**. 5 pruebas.
 - `PanelBandTest` — las ranuras de la banda del pintado, como matemática pura (densidad 2.0, factor 0.7,
   banda 640 px): la columna de tejas de 6 y 7 cabe en la banda; la carta de la línea paga el raíl
-  (`BAR_ROW × MAX_PANEL_MARKS`) y **no** la banda; la guía (radar + línea) y el 35 % de la carta de ruta
+  (`BAR_ROW × MAX_PANEL_MARKS`) + una fila `META` + **su propio padding** (`KoveSpace.LINE_PAD` dos veces) y **no**
+  la banda; la guía (radar + línea) y el 35 % de la carta de ruta
   caben juntas — si la suma cruza la banda, la carta de ruta se pinta debajo de la línea, la tapa que el
   rider reportó; la carta de capas abierta empuja las tejas con su altura **medida** (`bandAfterLayers`),
   y la letra de carta (`KoveSp.META`) se queda sobre el suelo de 1,5 mm del paso de píxel de la cabeza;

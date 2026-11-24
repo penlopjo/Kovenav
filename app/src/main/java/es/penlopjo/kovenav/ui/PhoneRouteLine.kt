@@ -81,7 +81,7 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             // The slot is measured on the **card** node (before the padding), so the camera pays the
             // outer edge the rider sees, not the inner box of the labels.
             .leftBandSlot(MapLeftBand.SLOT_LINE)
-            .padding(horizontal = KoveSpace.SM.dp, vertical = KoveSpace.ROW_V.dp)
+            .padding(horizontal = KoveSpace.LINE_PAD.dp, vertical = KoveSpace.LINE_PAD.dp)
             .leftBandSlot(MapLeftBand.SLOT_LINE),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
     ) {

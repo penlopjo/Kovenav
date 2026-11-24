@@ -630,9 +630,14 @@ fun PhoneMapScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    // The line hangs **tight** to the left edge and to the bottom of the top band
+                    // (`KoveSpace.LINE_EDGE` / `KoveSpace.XS`): the rider asked for the rail to touch
+                    // the frame, not to float in a strip of map. The camera padding pays the
+                    // **measured** edge, so the framed route moves left with the card and never lands
+                    // behind the labels.
                     .padding(
-                        start = KoveSpace.MD.dp,
-                        top = with(density) { topBandPx.toDp() } + KoveSpace.SM.dp,
+                        start = KoveSpace.LINE_EDGE.dp,
+                        top = with(density) { topBandPx.toDp() } + KoveSpace.XS.dp,
                     ),
             ) {
                 PhoneRouteLine(lineMarks, lineTotal, lineKm, railHdp.value.toInt(), night)

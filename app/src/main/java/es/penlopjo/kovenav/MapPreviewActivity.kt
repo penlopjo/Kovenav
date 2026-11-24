@@ -46,6 +46,7 @@ import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.mirror.MapPositionArrow
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.nav.OsmRouter
@@ -75,7 +76,7 @@ import kotlinx.coroutines.launch
  * uses), so the phone shows what Google Maps shows and not a hand-drawn preview:
  * the route **over the roads** (the SDK paints it when guidance runs), the SDK's turn
  * card, ETA card, trip progress, speedometer, speed-limit icon, recenter button, the
- * Google day/night map, the traffic layer, and the blue dot following the rider.
+ * Google day/night map, the traffic layer, and the arrow following the rider.
  *
  * The search pill, the quick chips, the results and the route card are Compose
  * overlays on top of the map (see [PhoneMapScreen]), in Google Maps' blue/gray
@@ -94,6 +95,8 @@ class MapPreviewActivity : ComponentActivity() {
     internal var navView: NavigationView? = null
     internal var mapRef: GoogleMap? = null
     internal var overlay: MapRouteOverlay? = null
+    internal var arrow: MapPositionArrow? = null
+    internal var gpsFeed: com.google.android.gms.location.LocationListener? = null
     internal var lastLoc: LatLng? = null
     internal var centered = false
     internal var snappedLogged = false
@@ -104,24 +107,24 @@ class MapPreviewActivity : ComponentActivity() {
      * The app is edge-to-edge by force (`targetSdk 37`), so the bars are handled by
      * hand: the inset padding on the `NavigationView` pushes the SDK's own cards
      * (turn header, ETA card, footer, recenter button) inside the safe area, and the
-     * same insets are added to the map camera padding, so the blue dot and the route
+     * same insets are added to the map camera padding, so the arrow and the route
      * stay inside what the rider can see, not under the notifications zone or the
      * system buttons.
      */
     internal val sysBar = Rect()
 
     /**
-     * The position the Navigation SDK reports **on the road** (the blue dot Google
-     * Maps uses). It replaces the raw GPS as the map's own position: the search bias
-     * and the recenter button use it, so a rider in a side street gets results and
+     * The position the Navigation SDK reports **on the road** (the point the arrow of
+     * [MapPositionArrow] sits on). It replaces the raw GPS as the map's own position: the search
+     * bias and the recenter button use it, so a rider in a side street gets results and
      * recentering from the road they are on, not from a GPS point inside a building.
      */
     internal val snappedListener = RoadSnappedLocationProvider.LocationListener { loc ->
         val ll = LatLng(loc.latitude, loc.longitude)
         lastLoc = ll
-        // The same point the radar watch measures on, so the card, the camera and the
-        // radar distances all agree on one position.
-        KoveState.position.value = ll
+        // The same point the radar watch measures on, so the card, the camera, the radar distances
+        // and the arrow all agree on one position, and the heading the fix carries turns the arrow.
+        KoveState.publishPosition(loc.latitude, loc.longitude, loc.bearing, loc.speed)
         if (!snappedLogged) {
             snappedLogged = true
             KoveLog.add("map", "punto pegado a la carretera: %.5f, %.5f".format(loc.latitude, loc.longitude))
@@ -634,10 +637,11 @@ class MapPreviewActivity : ComponentActivity() {
     override fun onDestroy() {
         navStep("onDestroy") { navView?.onDestroy() }
         // The listener belongs to the SDK's own provider: leaving it subscribed keeps
-        // a dead activity in the location callbacks.
+        // a dead activity in the location callbacks. The fused feed of the arrow goes with it.
         runCatching {
             KoveRuntime.nav?.roadSnapped?.removeLocationListener(snappedListener)
         }
+        stopPositionFeed()
         // el vigilante del layout del SDK muere con la ventana: un listener sobre un `NavigationView`
         // destruido mediría cartas que ya no están en pantalla
         unwireSdkBandWatcher()

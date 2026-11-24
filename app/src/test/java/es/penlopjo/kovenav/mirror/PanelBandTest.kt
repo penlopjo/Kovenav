@@ -42,9 +42,15 @@ class PanelBandTest {
     @Test
     fun `the line card pays the rail, not the band`() {
         val line = PanelBand.lineCardPx(density, scale)
-        // rail (26 dp × 5 rows = 130 dp = 182 px) + **one** META row (the title) + the two SM margins:
-        // the card paints no POI summary under the rail, so it pays one letter row
-        assertEquals(182f + 1 * 16.8f + 2 * 11.2f, line, 0.1f)
+        // rail (26 dp × 5 rows = 130 dp = 182 px) + **one** META row (the title) + the card's own
+        // padding (`LINE_PAD` twice): the card paints no POI summary under the rail, so it pays one
+        // letter row, and the tight inner margin is the token, not a layout number
+        assertEquals(
+            182f + 1 * PanelBand.px(density, scale, KoveSp.META) +
+                2 * PanelBand.px(density, scale, KoveSpace.LINE_PAD),
+            line,
+            0.1f,
+        )
         assertTrue("the line card ($line px) must not fill the band ($bandH px)", line < bandH)
     }
 

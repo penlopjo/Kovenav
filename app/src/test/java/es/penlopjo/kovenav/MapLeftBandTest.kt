@@ -27,8 +27,9 @@ import org.junit.Test
  *
  * The phone the field measures: 1080x2400 at 450 dpi, density 3,0. The line card is
  * [KoveSize.LINE_W] (104 dp = 312 px, the floor of `📷 950 m` at `KoveSp.META`, the widest the rail prints)
- * hung at [KoveSpace.MD] (12 dp = 36 px) from the edge, so its measured right edge is 348 px; the gap
- * the padding adds is 24 px (8 dp), and the right column rail
+ * hung at [KoveSpace.LINE_EDGE] (4 dp = 12 px) from the edge — the rail hangs **tight** to the screen
+ * edge, the rider's request of 2026-11-29 — so its measured right edge is 324 px; the gap the padding
+ * adds is 24 px (8 dp), and the right column rail
  * is `sysBar.right + 52 dp` = 156 px.
  */
 class MapLeftBandTest {
@@ -37,19 +38,19 @@ class MapLeftBandTest {
     private val sysLeft = 0
     private val sysRight = 156
     private val gap = (KoveSpace.SM * 3f).toInt()
-    private val edge = (KoveSize.LINE_W * 3f + KoveSpace.MD * 3f).toInt()
+    private val edge = (KoveSize.LINE_W * 3f + KoveSpace.LINE_EDGE * 3f).toInt()
 
     @Test
     fun `the_band_is_the_widest_left_container_and_closing_it_gives_the_screen_back`() {
         MapLeftBand.reset()
         assertEquals(0, MapLeftBand.edgePx.value)
         MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
-        assertEquals(348, MapLeftBand.edgePx.value)
+        assertEquals(324, MapLeftBand.edgePx.value)
         // a second left container that reaches further right is the band, not the sum of the two
         MapLeftBand.setSlot("eta-list", 400)
         assertEquals(400, MapLeftBand.edgePx.value)
         MapLeftBand.clearSlot("eta-list")
-        assertEquals(348, MapLeftBand.edgePx.value)
+        assertEquals(324, MapLeftBand.edgePx.value)
         // the line goes out (no marks, no room, or the container leaves the composition): the map is back
         MapLeftBand.clearSlot(MapLeftBand.SLOT_LINE)
         assertEquals(0, MapLeftBand.edgePx.value)
@@ -64,7 +65,7 @@ class MapLeftBandTest {
     fun `the_padding_pays_the_card_plus_the_gap`() {
         MapLeftBand.reset()
         MapLeftBand.setSlot(MapLeftBand.SLOT_LINE, edge)
-        assertEquals(372, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap))
+        assertEquals(348, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap))
         // closed: the inset only, so a closed line never shifts the frame
         MapLeftBand.clearSlot(MapLeftBand.SLOT_LINE)
         assertEquals(0, MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap))
@@ -86,7 +87,7 @@ class MapLeftBandTest {
         val open = MapCentre.leftPaddingPx(MapLeftBand.edgePx.value, sysLeft, gap)
         val xOpen = MapCentre.visibleCenterX(open, sysRight, w)
         assertEquals(462, xClosed)
-        assertEquals(648, xOpen)
+        assertEquals(636, xOpen)
         assertTrue("la línea mueve el centro a la derecha: $xOpen vs $xClosed", xOpen > xClosed)
         // the center is inside the visible area, and the strip that stays is a map, not a letter box
         assertTrue("el centro cae dentro del area visible", xOpen > open && xOpen < w - sysRight)

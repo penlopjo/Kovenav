@@ -66,6 +66,17 @@ object KoveSpace {
     const val GAP = 10f
     /** The vertical padding of a card row. */
     const val ROW_V = 10f
+    /** The margin the **route line** hangs from the left edge of the screen. The line is a scale the
+     *  rider reads with the map, so it hangs tight: `MD` (12 dp) left a strip of map between the rail
+     *  and the edge that the rider read as a frame around the line. The camera padding pays the
+     *  **measured** edge + the gap (`MapLeftBand`), so a tighter card moves the framed route left with
+     *  it, and the road never lands behind the labels. */
+    const val LINE_EDGE = 4f
+    /** The inner padding of the route line card: the gap between the accent frame and the rail / the
+     *  labels. The card is a scale, not a text block, so the letters sit close to the frame. The phone
+     *  reads `KoveSpace.LINE_PAD.dp` and the Kove panel `skin.dp(KoveSpace.LINE_PAD)`, so the two
+     *  surfaces cannot drift. */
+    const val LINE_PAD = 4f
 }
 
 // ------------------------------------------------------------------ strokes and elevation (dp)
@@ -159,6 +170,10 @@ object KoveSize {
     const val SHEET_CLEAR = 120f
     /** The inset of a panel from the screen edge, in dp (the panel reserves the control rail). */
     const val PANEL_INSET = 24f
+    /** The rider's **arrow** marker on the map (the position, painted by [es.penlopjo.kovenav.mirror.MapPositionArrow]):
+     *  the square the bitmap is drawn in, in dp. It replaces Google's blue dot on the phone map and on
+     *  the Kove panel map, and the two maps pay the same number, so the rider sees one marker. */
+    const val ARROW = 24f
 }
 
 // ------------------------------------------------------------------ the panel transparency (Ajustes)

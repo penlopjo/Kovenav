@@ -66,6 +66,23 @@ una vez**, y las dos superficies no pueden llevarse mal.
   **tiene que pasar por estas puertas**, no por un `.background(..., RoundedCornerShape(14.dp))`
   escrito a mano.
 
+## La flecha de la posición es la mesa, no el punto azul de Google
+
+- La marca de la posición es `KoveSize.ARROW` (**24 dp**), un token de la mesa: el mapa del teléfono y el
+  mapa pintado de la Kove pintan **el mismo cuadrado**, y `PositionArrowTest` lo fija.
+- La capa de ubicación de Google está **apagada** en los dos mapas (`isMyLocationEnabled = false`): el punto
+  azul es azul Google, y la mesa no tiene azul Google (la ruta es la amarilla de CartoDroid). `MapPositionArrow`
+  pinta un **chevron plano** en `CartCyan` (`colorAccent`) con el borde de la tinta de la carta, ancla en el
+  centro, `zIndex = PositionArrow.Z_INDEX` (por encima de los pines de paradas), y la rotación es el rumbo de la
+  carretera.
+- El rumbo vive en `KoveState.bearing` (la mesa de estado, no en el pintado, regla 3): lo publican el feed
+  road-snapped del SDK, el feed fused del teléfono y el feed fused del panel, y la flecha **sólo gira** con el
+  fix cuando la velocidad pasa el suelo `PositionArrow.MIN_SPEED_MPS` (1,5 m/s): un teléfono parado en un
+  semáforo no gira la flecha.
+- La línea de la izquierda cuelga **pegada**: `KoveSpace.LINE_EDGE` (4 dp) del borde de la pantalla y del borde
+  del panel, `KoveSpace.XS` (4 dp) bajo la banda de arriba, y `KoveSpace.LINE_PAD` (4 dp) de padding interno de
+  la carta. La carta sigue siendo `koveCard` (`KoveShape.CARD`, `KoveStroke.ACCENT`).
+
 ## Barridos de literales
 
 - `tools/token-sweep.py` (Compose `ui/*.kt`) y `tools/tft-token-sweep.py` (el árbol de vistas del

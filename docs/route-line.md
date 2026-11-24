@@ -57,6 +57,13 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   carta tiene el título (`N km de total`), el raíl y las filas de las marcas, y **ningún pie**. Las dos
   tijeras del censo (`MAX_OFF_KM` 1,0 km, `RADAR_MAX_OFF_KM` 50 m) siguen siendo la regla, y se leen en
   el log y en Ajustes, no pintadas en la carta.
+- **La carta cuelga pegada al borde y a la banda de arriba** (la petición del rider del 2026-11-29, *menos
+  margen con respecto a su marco y al borde de la pantalla*): el margen de la pantalla es
+  `KoveSpace.LINE_EDGE` (4 dp) y el hueco bajo la banda de arriba es `KoveSpace.XS` (4 dp), y el padding
+  interno de la carta es `KoveSpace.LINE_PAD` (4 dp) en los dos lados. La carta sigue siendo una carta
+  (`koveCard`, `KoveShape.CARD`, `KoveStroke.ACCENT`), y la **columna de la TFT** cuelga a 4 dp del borde
+  del panel. La cámara paga el **borde medido** (`MapLeftBand`), así que el encuadre se corre a la derecha
+  con la carta pegada: en el móvil del campo el borde es 324 px, el padding 348 px y el centro 636 px.
 - **El raíl corre de abajo hacia arriba** (la petición del rider del 2026-11-23): el km 0 y el disco del
   rider en la **fila de abajo** (`y = railH - rowH`), la `🏁` en la **fila de arriba** (`y = 0`), y el
   relleno que crece **desde el borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la
@@ -295,8 +302,8 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   la carta mueve el encuadre fuera de sí, una carta de más de media pantalla deja área visible, la ruta
   entra entre el panel y la carta, **el bloque de rutas de `🛣` levanta la banda**, **la carta de
   tiempo/llegada del SDK es la pared de abajo donde la línea para**, y sin carta el pie de 168 dp es el padding.
-- `MapLeftBandTest` — 6: el borde medido de la carta (104 dp + 12 dp de margen = **348 px**), el
-  padding que la cámara paga (372 px), el centro que se mueve a la derecha (648 px de 1080), el raíl
+- `MapLeftBandTest` — 6: el borde medido de la carta (104 dp + **4 dp** de margen = **324 px**), el
+  padding que la cámara paga (**348 px**), el centro que se mueve a la derecha (**636 px** de 1080), el raíl
   entre las dos paredes, la sala de la guía (76 dp: pasa el suelo de la línea, no el suelo de páginas,
   y el raíl toma la sala entera), y las tres bandas dejando un rectángulo visible.
 - `LinePoiAjustesTest` — 5: la clave `ajustes/line-poi::gas` es teléfono-único, la sección no es la

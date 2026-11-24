@@ -318,7 +318,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  así que ninguna fila que el jinete pidió sale del rail y el `lay` del pintado no recorta. El hueco
      *  que el stack deja (la carta de radar + la barra + la hoja) es **la lectura del campo**, no un
      *  presupuesto: si la fila de la TFT sale del strip, `tools/tft-bank.ps1` lo mide. */
-    internal val lineCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.PAD.toInt())
+    internal val lineCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.LINE_PAD.toInt())
     internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
     internal val lineView = skin.LineView()
     internal val lineLabels = FrameLayout(context)
@@ -511,7 +511,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             Gravity.TOP or Gravity.START,
         ).apply {
             topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
-            marginStart = skin.dp(KoveSpace.PAD.toInt())
+            // la columna de la izquierda cuelga **pegada** al borde del panel (`LINE_EDGE`), la misma
+            // medida que la carta del teléfono: el raíl es una escala, no una carta flotante
+            marginStart = skin.dp(KoveSpace.LINE_EDGE.toInt())
         })
         // The layers panel is 300 dp wide on the phone; on the panel the 12 dp margins eat
         // into that, so the card is measured with the width the strip leaves, and its chip rows
