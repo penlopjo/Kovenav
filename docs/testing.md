@@ -102,12 +102,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 42 clases y 313 tests (2026-11-24, todos verdes). El informe vive en
+`.\gradlew.bat test` son 43 clases y 318 tests (2026-11-24, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 42 clases
+powershell -File tools/test-jvm.ps1                                    # las 43 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -244,6 +244,13 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
   (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
   pintar. 3 pruebas.
+- `MirrorPathGateTest` (5) — la puerta de las dos vías del encoder, escrita una sola vez en
+  `core/MirrorPathGate.kt`: la cadena `mode` **nunca** bloquea el arranque del pintado (la marca de «el
+  pintado está vivo» es el pintado mismo, `frameSource != null`), un pintado vivo no se rearranca en cada
+  latido de pantalla, el espejo necesita consentimiento y token no gastado, soltar una proyección que no
+  existía **no** gasta el token, y la aceptación que llega con el mirroring en marcha abre `startEspejo`
+  desde `onStartCommand`. Es la puerta que dejó la Kove en `Starting full screen nav...` con
+  `frames=0 … sin escritor GL` el 2026-11-24.
 - `WifiConnectRuleTest` (10) — la regla de «Conectar moto», escrita una sola vez en
   `WifiProbe.connectStepOf`, en `WifiProbe.selectGateOf` y en `WifiProbe.scanStateOf`: dentro del hotspot sólo
   queda la ventana de capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app**

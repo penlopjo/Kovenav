@@ -29,6 +29,16 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   de ser primer plano, así que el manifiesto lleva `mediaProjection` en `foregroundServiceType` y el
   permiso `FOREGROUND_SERVICE_MEDIA_PROJECTION`. Negarse en el diálogo es legal: el log dice que la
   TFT sigue pintando teselas, y la vía encendida queda la vía de teselas.
+- **Sin consentimiento el pintado arranca de verdad, y la puerta la manda `MirrorPathGate`**: medido dos
+  veces el 2026-11-24 (`2026-11-24-wifi-app-join`, `2026-11-24-tft-starting-nav`), la rama de no
+  consentimiento de `startEspejo` escribía `mode = "pintado"` **como marca de «esta línea ya está
+  escrita»** y salía, y `startPintado` abre con `if (mode == "pintado") return`. La marca cerró la puerta
+  que la propia línea prometía: el latido entero quedó en `frames=0 bytes=0KB … sin escritor GL` y
+  `estado:sin ventana display=-1`, el puerto de vídeo TFT abierto, y la moto en `Starting full screen
+  nav...` esperando cuadro. La regla: `mode` nombra el cuadro que ve la Kove, y **la marca de «el pintado
+  está vivo» es el pintado mismo** (`frameSource != null`); una cadena de modo nunca bloquea un arranque
+  (`MirrorPathGate.paintStartAllowed`, `MirrorPathGateTest` 5). La rama sin consentimiento escribe la
+  línea una vez, y **llama a `startPintado`**.
 - **El token de la captura es de una sola display**: `MediaProjection.createVirtualDisplay` se puede llamar
   **una vez por proyección**, y `releaseProjection()` (el paso a `pintado` al dormir el móvil) mata la
   proyección. El campo lo midió el 2026-11-22: al despertar el móvil, `ACTION_SCREEN_ON` llamaba a
@@ -50,6 +60,12 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   responde `null`, así que el pintado no puede sobrevivir al sueño.
 - `startEspejo` cierra la vía de pintado (bucle de pintado, feed de GPS, workers de teselas, panel);
   `startPintado` suelta la proyección, para la display y el codec, y configura el escritor GL.
+- **Soltar una proyección que no existía no gasta el token**: `stopEspejoPath()` corre al pasar al
+  pintado, y el pintado es la vía que toma el servicio cuando el rider nunca contestó el diálogo. Marcar
+  el token gastado ahí cerraba `Iniciar mirroring` para toda la sesión, así que la aceptación tardía no
+  podía construir la display (`MirrorPathGate.tokenSpentOnRelease`). La aceptación que llega con el
+  mirroring ya en marcha abre `startEspejo` desde `onStartCommand` (`MirrorPathGate.openMirrorOnConsent`),
+  porque `startMirror` responde en su propia puerta al tener los sockets abiertos.
 
 ## La cámara del pintado existe con el espejo de cámara apagado
 
