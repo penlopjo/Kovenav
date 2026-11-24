@@ -701,9 +701,11 @@ object WifiProbe {
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE ->
                     "$ssid ya está sugerida / guardada"
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_NOT_ALLOWED ->
-                    "Android no permite sugerir redes desde esta app"
+                    "Android no permite sugerir redes desde esta app: Ajustes WiFi → Sugerencias de redes " +
+                        "de apps → permitir KoveNav (es una sola vez, y sin esa aceptación la app no puede " +
+                        "cambiar al WiFi de la moto)"
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED ->
-                    "La app no puede sugerir redes"
+                    "La app no puede sugerir redes: Ajustes WiFi → Sugerencias de redes de apps → permitir KoveNav"
                 else -> "Sugerencia rechazada (código $code)"
             },
         )

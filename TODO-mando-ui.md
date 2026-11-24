@@ -42,9 +42,9 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   guardada** (la Kove del vecino, `CQKY_000000000`) → `CQKY_000000000 no es la WiFi guardada de la moto
   (CQKY_82a8c83a3): la app no cambia de red`; y la red **olvidada** en Ajustes WiFi → `el móvil no tiene
   la WiFi de la moto guardada: la app no puede elegir red`, y `Sigues fuera de CQKY_…` a los 25 s. El
-  teléfono tiene que **aprobar las sugerencias de la app una sola vez** (el diálogo de Android
-  `Permitir que KoveNav sugiera redes`): sin esa aprobación la sugerencia no une, y `la app suelta la red
-  actual` deja el móvil sin nada. Comprobar además que Android **no** mantiene la red de la moto si el
+  teléfono tiene que **aprobar las sugerencias de la app una sola vez**: si no lo ha hecho, el log dice
+  `Android no permite sugerir redes desde esta app: Ajustes WiFi → Sugerencias de redes de apps → permitir
+  KoveNav`, y sin esa aceptación `la app suelta la red actual` deja el móvil sin nada. Comprobar además que Android **no** mantiene la red de la moto si el
   teléfono se queda en una red con internet (`Conectado a X · la red de la moto está guardada`).
 - [ ] **A2 · El espejo encendido, y si la Kove estira el cuadro.** `Iniciar mirroring` + aceptar la
   ventana: `modo espejo: display N` con la pantalla del teléfono volcada. Medir si la Kove estira
