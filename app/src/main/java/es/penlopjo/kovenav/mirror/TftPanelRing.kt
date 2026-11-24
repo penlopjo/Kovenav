@@ -20,8 +20,10 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
+import kotlin.math.max
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -39,6 +41,7 @@ import es.penlopjo.kovenav.ui.theme.kovePalInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -256,6 +259,71 @@ internal class PanelRing(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
+    /** The burst of the mode announcement: the words of `● largo`, drawn **over** the band, on the
+     *  canvas that paints after the children (the top layer of the panel), with the life of
+     *  [ModeBurstRules]. The box pays no band slot: no column, card, sheet or pill moves for it, because
+     *  the rider refused the fixed card (2026-11-24: *what I see on the TFT is a fixed panel, not a
+     *  toast; the announcement has to sit over the rest of the elements and last a small time*). The box
+     *  takes the letters floor (`KoveSp.TITLE` + `KoveSp.BODY`), the card fill, the accent outline, the
+     *  centre of the band, and `KoveSize.GUIDE_CARD_W` as its width cap.
+     *
+     *  The log guard is **inside** the paint (rule 5): this paint runs on every frame, so the line is
+     *  written only when the words change, and the field reads one line per press. */
+    private val burstBox = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val burstEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val burstTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val burstKeys = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private var lastBurstWords = ""
+
+    internal fun paintModeBurst(canvas: Canvas) {
+        val b = RemoteControlManager.modeBurst.value ?: return
+        val now = System.currentTimeMillis()
+        if (!ModeBurstRules.visible(b, now)) return
+        val p = skin.pal(KoveState.nightMode.value)
+        val padX = skin.dpf(KoveSpace.PAD)
+        val padY = skin.dpf(KoveSpace.SM)
+        burstTitle.textSize = skin.sp(KoveSp.TITLE)
+        burstKeys.textSize = skin.sp(KoveSp.BODY)
+        burstTitle.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        // The box is as wide as the widest row it prints, capped at the card width the table gives: a
+        // burst wider than the card is a banner over the map.
+        val textW = max(burstTitle.measureText(b.title), burstKeys.measureText(b.keys))
+        val w = min(textW + 2f * padX, skin.dpf(KoveSize.GUIDE_CARD_W))
+        val cx = root.width / 2f
+        val left = (cx - w / 2f).coerceAtLeast(padX)
+        val right = (cx + w / 2f).coerceAtMost(root.width - padX)
+        val boxH = PanelBand.burstBoxPx(skin.density, skin.scale)
+        val (top, bottom) = PanelBand.burstEdges(boxH, topStrip, root.height - bottomStrip)
+        burstBox.color = p.fill
+        burstEdge.color = p.accent
+        burstEdge.strokeWidth = skin.dpf(KoveStroke.ACCENT)
+        val r = skin.dpf(KoveShape.CARD)
+        canvas.drawRoundRect(left, top, right, bottom, r, r, burstBox)
+        canvas.drawRoundRect(left, top, right, bottom, r, r, burstEdge)
+        val midX = (left + right) / 2f
+        val fmT = burstTitle.fontMetrics
+        val baselineTitle = top + padY - fmT.ascent
+        burstTitle.color = p.accent
+        canvas.drawText(b.title, midX, baselineTitle, burstTitle)
+        // The second row hangs under the first with the `GAP` of the type scale: the name of the mode and
+        // what the keys do in it are two rows, never one line the rider has to parse.
+        val fmK = burstKeys.fontMetrics
+        val baselineKeys = baselineTitle + fmT.descent + skin.dpf(KoveSpace.GAP) - fmK.ascent
+        burstKeys.color = p.ink
+        canvas.drawText(b.keys, midX, baselineKeys, burstKeys)
+        val words = "${b.title}|${b.keys}"
+        if (words != lastBurstWords) {
+            lastBurstWords = words
+            KoveLog.add(
+                "pintado",
+                "el aviso del modo pintado **encima** de la banda: \"${b.title}\" · \"${b.keys}\" · letra " +
+                    "${skin.sp(KoveSp.TITLE).toInt()} px y ${skin.sp(KoveSp.BODY).toInt()} px · caja " +
+                    "${(right - left).toInt()}x${boxH.toInt()} px · centro de la banda, de y " +
+                    "${top.toInt()} a ${bottom.toInt()} · vive ${b.lifeMs} ms · ninguna carta paga ranura",
+            )
+        }
+    }
+
     /**
      * The ring on the screen of the bike.
      *
@@ -283,6 +351,9 @@ internal class PanelRing(
         ringStroke.color = ringCol
         ringLabel.color = ringCol
         val owner = RemoteUiFocus.activeOwner.value
+        // The burst of the press is painted **over** everything, in this canvas, which the overlay draws
+        // after its children. It lives a small time and pays no band slot.
+        paintModeBurst(canvas)
         // **The canvas does not paint the mode line.** The words of `● largo` are painted by the mode
         // card of the band (`TftPanelOverlay.renderMode`), which is a layout slot the radar card, the tile
         // column, the pill and the layers sheet pay. The line used to be drawn here, at `topStrip + tile`,

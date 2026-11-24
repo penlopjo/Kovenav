@@ -232,7 +232,7 @@ visible debajo, con `■` por encima de la tira de datos. El `tools/png-probe.py
 y `🛣` abiertos no debe ver la banda del mapa tapada por cartas montadas, y con la carta cargada no debe
 ver píldora ni fila de chips en la pantalla.
 
-## La carta del modo: `● largo` pinta sus palabras en la banda, no en el canvas del anillo
+## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 
 Los dos avisos del campo son del mismo mando:
 
@@ -248,37 +248,66 @@ Los dos avisos del campo son del mismo mando:
   pequeña y estaba tan mal colocada que el rider no leía nada, y el Toast es una superficie del móvil, que
   está en el bolsillo.
 
-La regla: **las palabras salen de la puerta del núcleo**, `RemoteControlManager.modeCardLines` (la misma
-puerta que el Toast lee, regla 3), y la Kove las pinta en **una carta que la banda paga**, no en el canvas
-del anillo:
+## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 
-- la carta cuelga `Gravity.TOP | START` de la banda, con el ancho `KoveSize.GUIDE_CARD_W` (230 dp) y el
-  margen `KoveSpace.PAD`, la forma compartida `KoveShape.CARD` + el contorno `KoveStroke.ACCENT` en
-  `p.accent` (ningún literal, `docs/design-tokens.md`);
-- las dos filas son la escala de letras: `KoveSp.TITLE` (el nombre, `Modo mapa(zoom)`) y `KoveSp.BODY` (lo
-  que hacen ▲▼◀▶ y `●`), 28 px y 19,6 px = **2,8 mm y 1,96 mm**, por encima del suelo de 1,5 mm;
-- la carta **es un ranura de la banda**: `TftPanelOverlay.modeBlockPx()` lee su altura medida y
-  `applyBandOffsets()` baja la carta de radar, la hoja de capas, la columna de tejas y la píldora — la
-  misma regla de la carta de capas medida, y `PanelBandTest` clava que las 7 tejas de guiando + la carta de
-  modo + la guía + la carta de ruta caben en los 640 px de la banda;
-- `paintRing` **ya no pinta la línea del modo**: pinta el anillo, la etiqueta de la llave y la línea de
-  página. Una línea pintada fuera de la regla de la banda no paga ranura, y por eso el rider no la veía;
-- la carta no registra llave: el modo no es un control que `●` acciona (regla 2).
+Los tres avisos del campo son del mismo mando:
 
-La puerta escribe su línea: `pintado: la carta del modo pintada en la banda: "Modo mapa(zoom)" ·
-"▲▼ zoom · ● centrar+voz" · letra 28 px y 19 px · la carta mide N px · ranura y 128 a M · el anillo no
-la tapa`, y el latido de tejas dice `la carta del modo mide N px en y 128` y `de y $top a $bottom` con el
-`top` **medido** de la columna, no el presupuesto de la tira.
+- 2026-11-23: **los avisos de cambio de modo del mando no se muestran en la TFT**. La línea del modo
+  vivía **después** del gate `ringLive`, que es `false` en la pantalla del mapa para los dos modos mapa,
+  así que la pulsación que entra en modo mapa(zoom)/mapa(paneo) dejaba la Kove callada.
+- 2026-11-24, `tmp/field/2026-11-24-toast-tft`, con los cuadros ya llegando a la moto
+  (`frames=681 · bytes=8909 KB · escritura TCP 0 ms`): **no se ven los toast de cambio de modo del mando
+  remoto en la TFT**. Medido en `pulls/tft_service.png` con `tmp/tools/ring-line-probe.py`: las letras
+  amarillas del anillo caían en `y 133..144` y `x 18..450`, a `KoveSp.META` (12 sp × 2,0 × 0,7 =
+  **16,8 px = 1,68 mm** en el paso de píxel de la cabeza), 4 px por debajo de la tira de la flecha y
+  **encima de la columna de tejas**. El pintado componía el cuadro y la TFT lo recibía: la letra era tan
+  pequeña y estaba tan mal colocada que el rider no leía nada, y el Toast es una superficie del móvil, que
+  está en el bolsillo.
+- El mismo día, probada la primera respuesta (una **carta que la banda pagaba**, `TITLE` + `BODY`, arriba
+  a la izquierda, con la carta de radar, la hoja de capas, la columna de tejas y la píldora empujadas):\
+  **lo que veo en la TFT es un panel fijo, no un toast; necesito que ese aviso se superponga al resto de
+  los elementos y sea de un tiempo pequeño**. La carta fija es un control que el jinete tiene que cerrar, y
+  `● largo` no tiene llave de cerrar (regla 2).
 
-`PanelBandTest` (6) y `ModeToastLineTest` (4): la carta del modo paga dos filas por encima del suelo de
-letras, empuja las tejas dentro de la banda, la guía + la carta de ruta siguen cabiendo, y cada modo tiene
-palabras (`Modo …` + lo que hace `●`) que caben en una sola fila de la carta.
+La regla: el aviso es un **estallido** (`core/ModeBurst.kt`), y la Kove lo pinta encima de todo:
+
+- las palabras salen de la puerta del núcleo, `RemoteControlManager.modeCardLines` (la misma puerta que el
+  Toast lee, regla 3), y la pulsación las publica con `postBurst` al cambiar el modo (una sola puerta, la
+  de `switchMode`);
+- **se superpone**: lo pinta `PanelRing.paintModeBurst` en el canvas que el overlay dibuja **después** de
+  sus hijos (la capa de arriba de la pantalla), en el **centro de la banda visible**, con relleno `PAD`,
+  contorno accent `KoveStroke.ACCENT` (`p.accent`), forma `KoveShape.CARD`, ancho topeado en
+  `KoveSize.GUIDE_CARD_W`, y **ninguna carta paga ranura**: `applyBandOffsets()` vuelve a la hoja de capas
+  medida sola, y la carta de radar, la columna de tejas, la píldora y la hoja de capas no se mueven;
+- **vive un tiempo pequeño**: `ModeBurstRules.LIFE_MS` = 2000 ms, el `LENGTH_SHORT` del Toast del móvil,\n  acotado entre 1200 y 3000 ms. El panel hace `postDelayed` del final de la vida y `expireBurst` borra el
+  estado: la banda queda libre sola, sin que el jinete la cierre;
+- **un estallido a la vez**: la pulsación siguiente reemplaza las palabras, y el post de caducidad de la
+  pulsación vieja no mata las palabras nuevas (`expireBurst` sólo borra un estallido que ya caducó);
+- **el estallido no registra llave** (regla 2, una superficie una llave): el modo no es un control que `●`
+  acciona, y `RemoteUiKeys` no contiene las palabras del modo;
+- las dos filas son la escala de letras: `KoveSp.TITLE` (28 px = **2,8 mm**) y `KoveSp.BODY` (19,6 px =
+  **1,96 mm**), por encima del suelo de 1,5 mm. La línea vieja (1,68 mm) es la letra que el jinete no leyó.
+
+La puerta escribe su línea, y el guard **vive dentro** del pintado (regla 5: el pintado corre en cada
+cuadro, la línea se escribe sólo cuando cambian las palabras): `pintado: el aviso del modo pintado
+**encima** de la banda: "Modo mapa(zoom)" · "▲▼ zoom · ● centrar+voz" · letra 28 px y 19 px · caja WxH px
+· centro de la banda, de y A a B · vive 2000 ms · ninguna carta paga ranura`, y al acabar
+`pintado: el aviso del modo se borra: "Modo mapa(zoom)" vivió 2000 ms · la banda queda libre`. El latido
+de tejas añade `el aviso del modo es un estallido pintado encima de la banda: N px de caja, de y A a B`.
+
+`PanelBandTest` (6) y `ModeToastLineTest` (5): el estallido cuelga del centro de la banda y sus dos bordes
+están dentro, sus dos filas están sobre el suelo de letras, las ranuras se comprueban **sin** bloque de
+modo, cada modo tiene palabras que caben en una sola fila, la vida está acotada, y la caducidad vieja no
+mata la palabra nueva. Mesa: 43 clases, 322 pruebas, todas verdes.
 
 **Prueba física requerida**: `● largo` en la pantalla del mapa, y el rider tiene que leer en la TFT
-`Modo mapa(zoom)` y `▲▼ zoom · ● centrar+voz` **por debajo** de la tarjeta de la flecha de la cabeza
-(la tira de 128 px es un presupuesto: si la tarjeta real es más alta, la carta queda tapada, y eso lo mide
-el jinete, no la app). El log tiene que escribir la línea `pintado: la carta del modo pintada en la banda`
-en cada pulsación, y el latido `frames=N` tiene que subir. `tools/fps.ps1` mide los KB/s entregados.
+`Modo mapa(zoom)` y `▲▼ zoom · ● centrar+voz` **encima** de la columna de tejas y de las cartas, en el
+centro de la banda, y ver cómo **desaparece solo** en 2 s, sin que el mando cierre nada. El log tiene que
+escribir las dos líneas (`pintado: el aviso del modo pintado encima de la banda` y
+`el aviso del modo se borra`) en cada pulsación, y el latido `frames=N` tiene que subir. El centro de la
+banda (`y 128..768`) es un presupuesto de la app: la tira real que la cabeza pinta encima del vídeo la lee
+el jinete, y si el estallido queda tapado por la tarjeta de la flecha, la banda se mueve con la lectura.
+`tools/fps.ps1` mide los KB/s entregados.
 
 ## La WiFi de la moto: red guardada = una sola pulsación, sin pantalla de elegir red
 

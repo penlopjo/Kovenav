@@ -24,7 +24,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  *   and the pill (with the whole search surface) is painted **only with an empty card** ([SearchRules]).
  *
  * The letters floor is the field reading of [TftPanelOverlay.PANEL_SCALE] (a card letter must stay
- * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it.
+ * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it. The burst
+ * of the mode announcement is **not** a band slot: it is drawn over the band, and the slots are checked
+ * against the band without it.
  */
 object PanelBand {
     /** One dp of the design table as px of the panel window. */
@@ -58,23 +60,29 @@ object PanelBand {
         bandTop + layersH + gapPx.toInt()
 
     /**
-     * The mode card row the band pays at the **top** of the visible band: the `KoveSp.TITLE` row (the
-     * name of the mode) + the `KoveSp.BODY` row (what ▲▼◀▶ and `●` do in it) + the two `KoveSpace.SM`
-     * paddings the card carries. It is the row the rider reads when `● largo` switches the mode, so it
-     * is **paid as a slot**, not painted on the ring canvas at the strip edge.
+     * The **burst box** the announcement of `● largo` paints: the `KoveSp.TITLE` row (the name of the
+     * mode) + the `KoveSp.BODY` row (what ▲▼◀▶ and `●` do in it) + the `KoveSpace.GAP` the two rows pay + the
+     * two `KoveSpace.SM` paddings the card carries. It is drawn on the canvas layer **over** the band, so
+     * the box pays **no slot**: no column, card, sheet or pill moves for it, and the band stays the band
+     * of the ride.
      *
-     * The two lines are the letters floor of the design table: TITLE 20 sp and BODY 14 sp at the panel
+     * The two rows are the letters floor of the design table: TITLE 20 sp and BODY 14 sp at the panel
      * density (2,0) and the panel factor (0,7) are 28 px and 19,6 px = **2,8 mm and 1,96 mm** at the
-     * head-unit pitch (0,1 mm/px), both above the 1,5 mm the field reading fixed. The line painted
-     * before (2026-11-24, `KoveSp.META`, 16,8 px = 1,68 mm, over the tile column, `x 18..450`, 4 px under
-     * the strip) is the letter the rider did not see: `tmp/field/2026-11-24-toast-tft`.
+     * head-unit pitch (0,1 mm/px), both above the 1,5 mm the field reading fixed. The line painted before
+     * (2026-11-24, `KoveSp.META`, 16,8 px = 1,68 mm, over the tile column, `x 18..450`, 4 px under the
+     * strip) is the letter the rider did not see, and the card that replaced it was a band slot the rider
+     * refused: *what I see on the TFT is a fixed panel, not a toast* (2026-11-24, after the frames
+     * started arriving).
      */
-    fun modeCardPx(density: Float, scale: Float): Float =
-        px(density, scale, KoveSp.TITLE) + px(density, scale, KoveSp.BODY) +
-            2 * px(density, scale, KoveSpace.SM)
+    fun burstBoxPx(density: Float, scale: Float): Float =
+        px(density, scale, KoveSp.TITLE) + px(density, scale, KoveSpace.GAP) +
+            px(density, scale, KoveSp.BODY) + 2 * px(density, scale, KoveSpace.SM)
 
-    /** The block the mode card pays at the band top: its measured height + the gap the cards pay after. */
-    fun modeBlockPx(cardH: Int, gapPx: Int): Int = cardH + gapPx
+    /** The band centre, in px, where the burst is hung, and the two edges the box occupies around it. */
+    fun burstEdges(boxH: Float, bandTop: Int, bandBottom: Int): Pair<Float, Float> {
+        val cy = (bandTop + bandBottom) / 2f
+        return (cy - boxH / 2f) to (cy + boxH / 2f)
+    }
 
     /** The mm a panel letter of [sp] paints at the head-unit pitch (0,1 mm/px, the field reading that
      *  fixed [TftPanelOverlay.PANEL_SCALE]). The type scale is checked against the 1,5 mm floor. */

@@ -275,28 +275,25 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  and cannot grow to cover the guidance cards above it. The number lives in [PanelBand]. */
     private val routeCardMaxPx = PanelBand.routeCardPx(strip).toInt()
 
-    // ----------------------------------------------------- the mode card (las palabras del mando)
+    // ----------------------------------------------------- the mode announcement (the burst)
     //
-    // `● largo` cambia el modo, y el cambio tiene palabras para el jinete. En el móvil las palabras son
-    // un Toast; en el bolsillo no hay móvil, así que **el panel pintado las pinta**. Los avisos del campo:
-    // 2026-11-23 *los avisos de cambio de modo del mando no se muestran en la TFT*, y 2026-11-24 (con los
-    // cuadros ya llegando a la moto) *no se ven los toast de cambio de modo del mando remoto en la TFT*.
+    // `● largo` changes the mode, and the change has words for the rider. On the phone the words are a
+    // Toast; in the pocket there is no phone, so the **painted panel paints them**. The field reports:
+    // 2026-11-23 *los avisos de cambio de modo del mando no se muestran en la TFT*, 2026-11-24 (the
+    // frames already reaching the bike) *no se ven los toast de cambio de modo del mando remoto en la
+    // TFT*, and the same day, after the first fix: *what I see on the TFT is a fixed panel, not a toast.
+    // I need that announcement to sit over the rest of the elements and last a small time*.
     //
-    // La línea vieja se pintaba en el canvas del anillo, 4 px por debajo de la tira de la flecha, a
-    // `KoveSp.META` (12 sp × 2,0 × 0,7 = **16,8 px = 1,68 mm**), encima de la columna de tejas. Medido en
-    // `tmp/field/2026-11-24-toast-tft/pulls/tft_service.png`: las letras amarillas caen en `y 133..144`,
-    // `x 18..450`. Una letra de 1,68 mm no es la línea que el jinete lee con guantes y sol, y estaba
-    // pintada sobre las tejas.
+    // The old line was painted on the ring canvas, 4 px under the arrow strip, at `KoveSp.META`
+    // (12 sp × 2,0 × 0,7 = **16,8 px = 1,68 mm**), over the tile column: measured on
+    // `tmp/field/2026-11-24-toast-tft/pulls/tft_service.png`, the ring-colour letters sit in
+    // `y 133..144`, `x 18..450`. The first answer to that report was a **card the band paid** (TITLE +
+    // BODY, `KoveShape.CARD` + accent outline, at the band top): the rider read a panel that never left.
     //
-    // La carta es **un ranura de la banda**: las palabras salen de la puerta del núcleo
-    // (`RemoteControlManager.modeCardLines`, la misma puerta del Toast, regla 3), las dos filas son la
-    // escala de letras (`KoveSp.TITLE` + `KoveSp.BODY` = 2,8 mm y 1,96 mm, por encima del suelo de 1,5 mm),
-    // la forma es la mesa compartida (`KoveShape.CARD` + el contorno accent), y la carta de radar, la
-    // columna de tejas, la píldora y la hoja de capas **pagan su altura medida** por [applyBandOffsets].
-    // No registra clave: el modo no es un control que `●` acciona (regla 2, una superficie una llave).
-    internal val modeCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.SM.toInt())
-    internal val modeTitle = skin.tv("", KoveSp.TITLE, 0, bold = true)
-    internal val modeKeys = skin.tv("", KoveSp.BODY, 0)
+    // So the announcement is the **burst** of [ModeBurstRules]: the words come from the core door
+    // (`RemoteControlManager.modeCardLines`, the same door the Toast reads, rule 3), they are drawn on the
+    // top canvas layer **over** the band, they live a small time, and no card pays a slot for them. The
+    // burst registers no ring key (rule 2): the mode is not a control `●` actuates.
 
     // --------------------------------------------------- the top-left radar card
     // The speed-camera slot: the yellow-outlined card with the limit circle (CartoDroid's
@@ -424,7 +421,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                         "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · espejo UI " +
                         "${if (KoveState.tftUiMirror.value) "on" else "off"} · la banda visible acaba en $bandBottom (la tira " +
                         "de datos de la bici empieza ahí) · quedan ${bandBottom - bottom} px por encima · " +
-                        "la carta del modo mide ${modeCard.height} px en y $bandTop · " +
+                        "el aviso del modo es un estallido pintado encima de la banda: " + burstEdgesLog() + " · " +
                         "filas de resultados que caben: $pillRowsMax",
                 )
             }
@@ -508,22 +505,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 bottomMargin = skin.dp(KoveSpace.PAD.toInt())
             },
         )
-        addView(
-            modeCard,
-            skin.fl(
-                skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.START,
-            ).apply {
-                // The card hangs **in the band**, at the top-start: the same anchor and the same width
-                // the radar card pays, so the mode row and the radar card are one column, and the strip
-                // the head unit paints over the video stays clear of its letters.
-                topMargin = bandTop
-                marginStart = skin.dp(KoveSpace.PAD.toInt())
-            },
-        )
-        modeCard.addView(modeTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        modeCard.addView(modeKeys, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(radarStack, skin.fl(
             skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -644,35 +625,27 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** The band offsets of the open layers card: the tiles go down, the pill goes down. Applied on the
      *  render pass, after the card content is built; the layout pass measures the card, and the next
      *  render pass refines the margin with the measured height. */
-    /** The px the mode card really occupies at the band top, plus the gap the cards pay after it.
-     *  Measured on the layout pass (`modeCard.height`), never budgeted: the mode row is one slot of the
-     *  band, so the radar card, the layers sheet, the tile column and the pill start below it. */
-    internal fun modeBlockPx(): Int =
-        if (modeCard.visibility == VISIBLE) modeCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0
-
     internal fun applyBandOffsets() {
-        // The mode card is the first slot of the band, so everything that hangs at the top pays it.
-        val modeBlock = modeBlockPx()
+        // The burst of the mode announcement is not here: it pays no slot. The offsets are the measured
+        // layers card only, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`.
         val layersLp = layersCard.layoutParams as FrameLayout.LayoutParams
-        val layersTop = bandTop + modeBlock
-        if (layersLp.topMargin != layersTop) {
-            layersLp.topMargin = layersTop
+        if (layersLp.topMargin != bandTop) {
+            layersLp.topMargin = bandTop
             layersCard.layoutParams = layersLp
         }
         val radarLp = radarStack.layoutParams as FrameLayout.LayoutParams
-        val radarTop = bandTop + modeBlock
-        if (radarLp.topMargin != radarTop) {
-            radarLp.topMargin = radarTop
+        if (radarLp.topMargin != bandTop) {
+            radarLp.topMargin = bandTop
             radarStack.layoutParams = radarLp
         }
         val tilesLp = tilesBox.layoutParams as FrameLayout.LayoutParams
-        val tilesTop = bandTop + modeBlock + layersBlockPx()
+        val tilesTop = bandTop + layersBlockPx()
         if (tilesLp.topMargin != tilesTop) {
             tilesLp.topMargin = tilesTop
             tilesBox.layoutParams = tilesLp
         }
         val pillLp = pill.layoutParams as LinearLayout.LayoutParams
-        val pillTop = (pillTopMarginPx + modeBlock + layersBlockPx()).toInt()
+        val pillTop = (pillTopMarginPx + layersBlockPx()).toInt()
         if (pillLp.topMargin != pillTop) {
             pillLp.topMargin = pillTop
             pill.layoutParams = pillLp
@@ -712,10 +685,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
             KoveState.mapType.value, KoveState.trafficEnabled.value,
             KoveState.routeType.value,
-            // The mode of the remote: `● largo` switches it, and the words of the switch are painted in
-            // the mode card, so the card is rebuilt on the press (the mode is not a list, it is the state
-            // the rider is in).
-            RemoteControlManager.mode.value,
             KoveState.searchQuery.value, KoveState.searchChipQuery.value,
             KoveRuntime.searchResults.value.hashCode(), KoveRuntime.route.value.hashCode(),
             KoveRuntime.roadPois.value.hashCode(), KoveRuntime.roadPoiCats.value.hashCode(),
@@ -762,7 +731,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             renderRadar(p, uiMirrored)
             renderLayers(p, night, cardInner)
             renderTiles(p, night)
-            renderMode(p)
             // The layers card is at the top band, so the tile column and the pill pay its measured
             // height **on this pass**: the offsets are the band rule, not a budget.
             applyBandOffsets()
@@ -812,31 +780,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         pillMic.setTextColor(p.accent)
     }
 
-    /** The mode row the band pays. The words come from the core door (`modeCardLines`), which is the
-     *  same door the phone Toast reads, so the bike screen and the phone say the same words. The guard is
-     *  **inside** the render (rule 5: a log line that only fires when the words change is the line the
-     *  field reads for `● largo`). */
-    private var lastModeWords = ""
-    private fun renderMode(p: PanelSkin.Pal) {
-        val (title, keys) = RemoteControlManager.modeCardLines()
-        modeCard.visibility = VISIBLE
-        // The card is the shared shape with the accent outline: the mode row is the attention line of the
-        // remote, and the palette is the app's night flag, not a literal.
-        modeCard.paint(p, p.accent)
-        modeTitle.text = title
-        modeTitle.setTextColor(p.accent)
-        modeKeys.text = keys
-        modeKeys.setTextColor(p.ink)
-        val words = "$title|$keys"
-        if (words != lastModeWords) {
-            lastModeWords = words
-            KoveLog.add(
-                "pintado",
-                "la carta del modo pintada en la banda: \"$title\" · \"$keys\" · letra " +
-                    "${skin.px(KoveSp.TITLE)} px y ${skin.px(KoveSp.BODY)} px · la carta mide " +
-                    "${modeCard.height} px · ranura y $bandTop a ${bandTop + modeBlockPx()} · el anillo no la tapa",
-            )
-        }
+    /** The band centre, in px, where the burst of the mode announcement is hung, and the height of its
+     *  box: the tiles log prints them, because the burst pays **no slot** and the field has to know the
+     *  band was not pushed. */
+    internal fun burstEdgesLog(): String {
+        val h = PanelBand.burstBoxPx(skin.density, skin.scale)
+        val e = PanelBand.burstEdges(h, bandTop, bandBottom)
+        return "${h.toInt()} px de caja, de y ${e.first.toInt()} a ${e.second.toInt()}"
     }
 
     /** The collectors: each flow event repaints the panel with the current values. They
@@ -888,6 +838,20 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // phone awake).
         scope.launch { RemoteUiFocus.focused.collect { invalidate() } }
         scope.launch { RemoteUiFocus.activeOwner.collect { invalidate() } }
-        scope.launch { RemoteControlManager.mode.collect { renderAll() } }
+        scope.launch { RemoteControlManager.mode.collect { invalidate() } }
+        // The burst of the press is collected, and its expiry is **posted**: the core answers `visible`
+        // with the clock it is given, so the panel posts the end of the life and the words go out of the
+        // band by themselves (the rider asked for a small time, not a panel that has to be dismissed).
+        scope.launch {
+            RemoteControlManager.modeBurst.collect { b ->
+                if (b != null) {
+                    postDelayed(
+                        { RemoteControlManager.expireBurst(System.currentTimeMillis()) },
+                        b.lifeMs.toLong(),
+                    )
+                }
+                invalidate()
+            }
+        }
     }
 }

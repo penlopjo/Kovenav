@@ -81,27 +81,30 @@ class PanelBandTest {
     }
 
     @Test
-    fun `the mode card is paid as a slot, not painted at the strip edge`() {
-        // The field report of 2026-11-24: `no se ven los toast de cambio de modo del mando remoto en la
-        // TFT` with the frames already reaching the bike. The line that answered the press was drawn on
-        // the ring canvas at `topStrip + tile` (`y 133..144`, `x 18..450`, measured on
-        // `tmp/field/2026-11-24-toast-tft/pulls/tft_service.png`), at META: 1.68 mm letters over the tile
-        // column. The rider read nothing. The mode row is now a card the band pays at TITLE + BODY.
-        val modeH = PanelBand.modeCardPx(density, scale)
-        val gap = PanelBand.px(density, scale, KoveSpace.GAP)
-        // The two rows are the letters floor, not the caption line.
+    fun `the burst of the mode announcement pays no band slot`() {
+        // The rider's reading of 2026-11-24, after the first fix: *what I see on the TFT is a fixed
+        // panel, not a toast; the announcement has to sit over the rest of the elements and last a small
+        // time*. The mode card that answered the press was a band slot at the band top, and the band paid
+        // it: the radar card, the layers sheet, the tile column and the pill went down. The announcement
+        // is a burst painted **over** the band, so the band is not pushed: the slots are checked with no
+        // mode block inside them, and the burst box is checked inside the band.
+        val boxH = PanelBand.burstBoxPx(density, scale)
+        // The two rows are the letters floor, not the caption line the ring canvas used (1,68 mm).
         assertTrue("the mode name letter must read at speed", PanelBand.lettersMm(density, scale, KoveSp.TITLE) >= 1.5f)
         assertTrue("the mode keys letter must read at speed", PanelBand.lettersMm(density, scale, KoveSp.BODY) >= 1.5f)
-        // The row carries the two letters + its own card padding, so it is a slot with a body.
-        assertTrue("the mode card ($modeH px) must be taller than one META line", modeH > PanelBand.px(density, scale, KoveSp.META))
-        // Everything the top band hangs must pay it: the radar stack, the tile column, the pill, the
-        // layers sheet. The tiles start below the mode card and must end above the bike-data strip.
-        val tilesTop = PanelBand.bandAfterLayers(bandTop, modeH.toInt(), gap)
+        assertTrue("the burst box ($boxH px) carries two rows over the floor", boxH > PanelBand.px(density, scale, KoveSp.META))
+        // The box is hung at the band centre, and its edges stay inside the band: over the band does not
+        // mean over the bike-data strip, where the head unit paints its own dashboard.
+        val bandBottom = bandTop + bandH
+        val e = PanelBand.burstEdges(boxH, bandTop, bandBottom)
+        assertTrue("the burst box starts at ${e.first}, inside the band", e.first >= bandTop.toFloat())
+        assertTrue("the burst box ends at ${e.second}, above the bike-data strip", e.second <= bandBottom.toFloat())
+        // With no burst slot, the 7 guiding tiles + the measured layers card + the guidance stack + the
+        // route card share still fit the band (the tap the rider reported 2026-11-23 cannot come back).
+        val tilesTop = PanelBand.bandAfterLayers(bandTop, 0, PanelBand.px(density, scale, KoveSpace.GAP))
         val tilesBottom = tilesTop + PanelBand.tilesColumnPx(density, scale, 7)
-        assertTrue("the 7 guiding tiles start at $tilesTop and end at $tilesBottom, inside the band", tilesBottom <= bandTop + bandH)
-        // The guidance stack under the mode row, plus the route card share, still fit the band: the
-        // cover the rider reported (2026-11-23) cannot come back with the new row.
-        val stack = modeH + gap + PanelBand.guidancePx(density, scale)
-        assertTrue("mode row $modeH + stack $stack + route card must fit the band", stack + PanelBand.routeCardPx(bandH) <= bandH)
+        assertTrue("the 7 guiding tiles run from $tilesTop to $tilesBottom, inside the band", tilesBottom <= bandBottom)
+        val stack = PanelBand.guidancePx(density, scale) + PanelBand.routeCardPx(bandH)
+        assertTrue("the guidance stack + the route card share fit the band", stack <= bandH.toFloat())
     }
 }

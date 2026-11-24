@@ -5,6 +5,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.ModeBurst
+import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -154,6 +156,16 @@ object RemoteControlManager {
      *  change. At launch the mode is the one the prefs hold, restored by [startMode].
      */
     val mode = MutableStateFlow(Mode.UI)
+
+    /**
+     * The announcement of the press, as a **burst** the painted Kove panel superimposes over the band
+     * (see [ModeBurstRules]): words with a life, not a band slot. The rider's reading of 2026-11-24 is
+     * the rule: *what I see on the TFT is a fixed panel, not a toast; the announcement has to sit over
+     * the rest of the elements and last a small time*. The phone answers the same press with the Toast of
+     * [modeToast], so the words are one door (rule 3), and the rider with the phone in the pocket reads
+     * the switch on the bike screen.
+     */
+    val modeBurst = MutableStateFlow<ModeBurst?>(null)
 
     /**
      * The prefs door of the mode, installed once by `KoveNavApplication` (it writes
@@ -554,6 +566,27 @@ object RemoteControlManager {
         runOnMain { show(text) }
     }
 
+    /** The words of the press, cut for the painted card, with the life the rule gives. **One burst at a
+     *  time**: the press replaces the words of the previous one, so the panel paints one announcement and
+     *  the newer press is never queued behind an older one. */
+    private fun postBurst() {
+        val (t, k) = modeCardLines()
+        modeBurst.value = ModeBurstRules.burst(t, k, System.currentTimeMillis())
+    }
+
+    /** The expiry, guarded. The panel posts this at the end of the life; a burst that has not expired
+     *  stays, so a late post of an older press cannot kill the words of the newer one (the same guard
+     *  rule the log doors use). */
+    fun expireBurst(nowMs: Long) {
+        val b = modeBurst.value ?: return
+        if (ModeBurstRules.visible(b, nowMs)) return
+        modeBurst.value = null
+        KoveLog.add(
+            "pintado",
+            "el aviso del modo se borra: \"${b.title}\" vivió ${b.lifeMs} ms · la banda queda libre",
+        )
+    }
+
     /** `●` long: the cycle UI → modo mapa(zoom) → modo mapa(paneo) → UI. The three modes are
      *  a **cycle**, not a toggle: a rider panning has to be able to go back to the zoom of the
      *  camera without leaving modo mapa and re-entering it, and a toggle of two states cannot
@@ -580,6 +613,10 @@ object RemoteControlManager {
         // the mode, so the line read is the switch made at the press, not the default
         // mode at launch, and not the mode of the screen the rider has just changed to.
         announce(modeToast())
+        // The painted panel answers the same press with the same words, as a burst that lives a small
+        // time and is drawn **over** the band (no card pays a slot). The press is the only door that
+        // changes the mode, so the burst belongs to the press, as the toast does.
+        postBurst()
         // Entering UI mode draws the ring on the first control of the screen, so the rider
         // sees a control ringed at once and `●` has something to press.
         if (mode.value == Mode.UI) RemoteUiFocus.ringTheFirst()
