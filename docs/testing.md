@@ -102,12 +102,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 43 clases y 322 tests (2026-11-24, todos verdes). El informe vive en
+`.\gradlew.bat test` son 44 clases y 327 tests (2026-11-24, todos verdes). El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 43 clases
+powershell -File tools/test-jvm.ps1                                    # las 44 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -285,6 +285,20 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   1,96 mm): cuelga del centro de la banda, sus dos bordes están dentro de la banda, y las ranuras se
   comprueban **sin** bloque de modo — la carta fija que el jinete rechazó (2026-11-24) pagaba una ranura y
   empujaba la carta de radar, la hoja de capas, la columna de tejas y la píldora. 6 pruebas.
+- `RingMountTest` — quién manda una marca en el anillo (regla 2, una superficie una llave una marca),
+  sacado del layout a `core/RingMount.kt` por la lectura de 2026-11-24
+  (`tmp/field/2026-11-24-burst-no-ui-ring`, *no se marcan los iconos activos en modo UI* con los cuadros
+  llegando a la moto): `TftPaintPanel` es un árbol de vistas **sin ventana**, y las cinco puertas del anillo
+  pedían `isAttachedToWindow`, así que `syncRing` vació las llaves de la TFT
+  (`mando: modo UI: pantalla de la moto no registra controles en pantalla`) y `paintRing` respondió antes
+  de dibujar. La regla: la marca está en el anillo cuando el árbol está montado (ventana **o** árbol del
+  pintado, `panel.ring.treeLive`) **y** la vista está dibujada. La ventana manda, el árbol montado manda sin
+  ventana, el árbol cerrado no manda, la vista no dibujada no está, y la tabla de verdad de ocho casos es la
+  única tabla — ninguna layout escribe el estado. 5 pruebas. La mesa que lo midió: el banco del debug por adb
+  (`DEBUG_TFT_RING`) reproduce el paseo (modo UI, móvil despierto, dueño `map`, foco `+`) sin moto y sin
+  mando: antes **0** píxeles de color anillo en el frame compuesto, después **1313**, caja
+  `x 508..586 · y 258..342`, y las llaves de la TFT registradas
+  `N ◎ + − 🗺 🛣 pill card-start card-clear card/calc`.
 - `PanelAlphaTest` — la mesa de la transparencia: **0 % es la carta opaca** (byte de alfa 255 en los dos
   modos, y el pigmento no se mueve), el paso quita 25 bytes al 10 %, el byte 51 queda al techo y al clamp,
   y las dos cartas de CartoDroid son **posiciones del slider** (byte 112 en 56 % de día, byte 204 en 20 %
@@ -476,6 +490,16 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `tmp/field/`.
 - `tools/qxs-hid.ps1` (feature reports del mando QXS-001) y `tools/qxs-spp.ps1` (el canal SPP)
   son sondas de hardware: su salida es una sesión de `tmp/field/`.
+- **El banco del pintado sin moto, sin mando y sin hotspot (puertas del debug, por adb)**: `TftDebugReceiver`
+  vive en `app/src/debug` (nunca en un build de release) y responde a
+  `adb shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT_RING -n es.penlopjo.kovenav/.debug.TftDebugReceiver`:
+  monta el árbol del panel con `treeLive` (el árbol del pintado, sin ventana), reproduce el estado del paseo
+  (modo UI, móvil despierto, dueño `map`, foco `+`), compone un frame y lo vuelca a `tft_ring_frame.png`.
+  `DEBUG_TFT_BURST` hace lo mismo con el estallido de `● largo` y `tft_burst_frame.png`, y
+  `TftFrameSource.probePanelLayer` vuelca la capa del panel (`tft_panel_layer.png`) mientras el estallido vive
+  — **sonda temporal**, se quita cuando la lectura de la moto está en `tmp/field/`. Los PNG se leen sin mirarlos:
+  `tmp/tools/ring-rect-probe.py` (píxeles de color anillo y su caja) y `tmp/tools/burst-box2.py` (las clases de la
+  caja del estallido). Es la mesa que midió la regla de `RingMount`: 0 píxeles de anillo antes, 1313 después.
 - **La transparencia al 0 % es opaca (comprobación sólo del móvil, sin bici)**: Ajustes →
   **Transparencia de las cartas** al 0 %, `capture.ps1 -Slug panel-alpha -Screen`, y
   `tools/palette-audit.ps1` mide la zona de la carta: la píldora, la carta de ruta y los chips **no**

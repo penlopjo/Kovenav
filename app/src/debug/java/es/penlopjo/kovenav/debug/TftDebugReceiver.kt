@@ -11,11 +11,13 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
 import es.penlopjo.kovenav.mirror.TftPanelOverlay
+import es.penlopjo.kovenav.kove.RemoteControlManager
 
 /**
  * A bench-only door of the debug build: it starts the mirror service on the WiFi the phone is on,
@@ -100,6 +102,8 @@ class TftDebugReceiver : BroadcastReceiver() {
                 paintBench(context, GoogleMap.MAP_TYPE_HYBRID, 90f, true)
             }
             ACTION_SATELLITE -> paintBench(context, GoogleMap.MAP_TYPE_SATELLITE, 90f, true)
+            ACTION_BURST -> burstBench(context)
+            ACTION_RING -> ringBench(context)
         }
     }
 
@@ -207,6 +211,129 @@ class TftDebugReceiver : BroadcastReceiver() {
         enc.stop()
     }
 
+    /**
+     * The burst bench (the reading of 2026-11-24: *no se muestra el aviso del modo y no se marcan los
+     * iconos activos en modo UI*, con el jinete sin poder estar a la vez en la moto y en el USB). The
+     * press cannot be driven from adb (the key arrives over BLE), so the bench calls the **core door**
+     * the press uses: `RemoteControlManager.modeCardLines` + `ModeBurstRules.burst`. With the burst
+     * live the panel is invalidated and the frame source composes once, so the two PNGs say what the
+     * paint path produced: `tft_panel_layer.png` is the panel canvas alone (the cards, the ring canvas,
+     * the burst), and `tft_burst_frame.png` is the composed frame the encoder receives. `tools/png-probe.py`
+     * counts the accent pixels inside the band centre, and the reading is a number, not an impression.
+     */
+    private fun burstBench(context: Context) {
+        val w = 600
+        val h = 1024
+        val ctx = context.applicationContext.createConfigurationContext(
+            android.content.res.Configuration().apply { densityDpi = 320 },
+        )
+        val panel = TftPanelOverlay(ctx)
+        // The collectors of the panel (the burst collector, the focus collector) live in `wireUi`, which
+        // the service installs from `TftPaintPanel`; the bench installs them with a main-thread scope, so
+        // the panel reacts to the state the same way the service panel does.
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
+        panel.wireUi(scope)
+        panel.ring.treeLive = true
+        val ms = TftMapSource(context.applicationContext, w, h)
+        val src = TftFrameSource(panel, ms, w, h)
+        CameraMirror.publishPanel(
+            CamSnap(40.4164, -3.7028, 15.0f, 0f, 0f, CameraMirror.FROM_PANEL), true,
+        )
+        val burstPath = java.io.File(context.getExternalFilesDir(null), "tft_burst_frame.png").absolutePath
+        val done = java.util.concurrent.CountDownLatch(1)
+        Thread {
+            RemoteControlManager.mode.value = RemoteControlManager.Mode.MAP_ZOOM
+            val (t, k) = RemoteControlManager.modeCardLines()
+            RemoteControlManager.modeBurst.value =
+                es.penlopjo.kovenav.core.ModeBurstRules.burst(t, k, System.currentTimeMillis())
+            KoveLog.add(
+                "debug",
+                "banco del estallido: puerta del núcleo publicada (\"$t\" · \"$k\") · caja " +
+                    panel.burstEdgesLog(),
+            )
+            // The panel layer is repainted on the compose that takes the dirty flag; the burst lives
+            // 2000 ms, so the compose runs inside the life and the layer probe writes its PNG.
+            panel.invalidate()
+            val bmp = src.compose()
+            runCatching {
+                java.io.FileOutputStream(burstPath).use { f ->
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f)
+                }
+            }
+            KoveLog.add("debug", "estallido: frame compuesto y volcado en $burstPath · ${src.statusLine()}")
+            done.countDown()
+        }.start()
+        done.await(20, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    /**
+     * The ring bench (the second half of the reading of 2026-11-24: *no se marcan los iconos activos en
+     * modo UI*). The field log said the owner was the phone (`modo UI: foco en + (mapa del móvil)`), and
+     * `paintRing` answers on the chip of the focused key **of the panel**, so the question is a number:
+     * does the panel register a measured chip for the key the ring is walking? The bench reproduces the
+     * field state (UI mode, phone awake, owner `map`), warms the tiles so the panel is laid out, sets the
+     * focus on `+` (the zoom tile), composes once and dumps the frame. The log prints the ring gates in
+     * the same words `paintRing` reads, so the answer is `ringLive`, the focused key, the panel keys the
+     * ring map has, and the yellow pixels `tools/png-probe.py` counts in the frame.
+     */
+    private fun ringBench(context: Context) {
+        val w = 600
+        val h = 1024
+        val ctx = context.applicationContext.createConfigurationContext(
+            android.content.res.Configuration().apply { densityDpi = 320 },
+        )
+        val panel = TftPanelOverlay(ctx)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
+        panel.wireUi(scope)
+        panel.ring.treeLive = true
+        val ms = TftMapSource(context.applicationContext, w, h)
+        val src = TftFrameSource(panel, ms, w, h)
+        CameraMirror.publishPanel(
+            CamSnap(40.4164, -3.7028, 15.0f, 0f, 0f, CameraMirror.FROM_PANEL), true,
+        )
+        val ringPath = java.io.File(context.getExternalFilesDir(null), "tft_ring_frame.png").absolutePath
+        val done = java.util.concurrent.CountDownLatch(1)
+        Thread {
+            src.compose()
+            val layer = KoveState.mapType.value
+            val cells = ms.boxCells(40.4164, -3.7028, 15.0, layer, 0f)
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            var cached = ms.countCached(40.4164, -3.7028, 15.0, layer, 0f)
+            while (cached < cells && android.os.SystemClock.elapsedRealtime() - t0 < 12_000) {
+                Thread.sleep(300)
+                cached = ms.countCached(40.4164, -3.7028, 15.0, layer, 0f)
+            }
+            // The render registers the keys, so the lists are read **after** a compose, not before it.
+            val appKeys = RemoteUiFocus.activeTargets().joinToString(" ") { it.key }
+            RemoteUiFocus.activeOwner.value = RemoteUiFocus.OWNER_TFT
+            val tftKeys = RemoteUiFocus.activeTargets().joinToString(" ") { it.key }
+            // The field state, in the same flags the gate reads.
+            KoveState.phoneAwake.value = true
+            RemoteUiFocus.activeOwner.value = "map"
+            RemoteControlManager.mode.value = RemoteControlManager.Mode.UI
+            RemoteUiFocus.focused.value = es.penlopjo.kovenav.core.RemoteUiKeys.TILE_ZOOM_IN
+            val live = RemoteControlManager.ringLive(RemoteControlManager.Mode.UI, "map")
+            KoveLog.add(
+                "debug",
+                "banco del anillo: state del paseo reproducido (modo UI, móvil despierto, dueño map) · " +
+                    "ringLive=$live · foco \"${RemoteUiFocus.focused.value}\" · treeLive=true · " +
+                    "claves del dueño en frente: $appKeys · claves de la TFT: $tftKeys · " +
+                    "ringAll del panel: ${panel.ring.ringAll.keys.joinToString(" ")} · " +
+                    "calentado ${android.os.SystemClock.elapsedRealtime() - t0} ms · teselas $cached de $cells",
+            )
+            panel.invalidate()
+            val bmp = src.compose()
+            runCatching {
+                java.io.FileOutputStream(ringPath).use { f ->
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f)
+                }
+            }
+            KoveLog.add("debug", "anillo: frame compuesto y volcado en $ringPath")
+            done.countDown()
+        }.start()
+        done.await(20, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
     companion object {
         const val ACTION_START = "es.penlopjo.kovenav.DEBUG_TFT"
         const val ACTION_PROBE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE"
@@ -217,5 +344,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PAINT_CLEAN = "es.penlopjo.kovenav.DEBUG_TFT_PAINT_CLEAN"
         const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
+        const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
+        const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
     }
 }

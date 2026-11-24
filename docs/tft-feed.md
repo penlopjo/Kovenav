@@ -234,22 +234,6 @@ ver píldora ni fila de chips en la pantalla.
 
 ## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 
-Los dos avisos del campo son del mismo mando:
-
-- 2026-11-23: **los avisos de cambio de modo del mando no se muestran en la TFT**. La línea del modo
-  vivía **después** del gate `ringLive`, que es `false` en la pantalla del mapa para los dos modos mapa,
-  así que la pulsación que entra en modo mapa(zoom)/mapa(paneo) dejaba la Kove callada.
-- 2026-11-24, `tmp/field/2026-11-24-toast-tft`, con los cuadros ya llegando a la moto
-  (`frames=681 · bytes=8909 KB · escritura TCP 0 ms`): **no se ven los toast de cambio de modo del mando
-  remoto en la TFT**. Medido en `pulls/tft_service.png` con `tmp/tools/ring-line-probe.py`: las letras
-  amarillas del anillo caían en `y 133..144` y `x 18..450`, a `KoveSp.META` (12 sp × 2,0 × 0,7 =
-  **16,8 px = 1,68 mm** en el paso de píxel de la cabeza), 4 px por debajo de la tira de la flecha y
-  **encima de la columna de tejas**. El pintado componía el cuadro y la TFT lo recibía: la letra era tan
-  pequeña y estaba tan mal colocada que el rider no leía nada, y el Toast es una superficie del móvil, que
-  está en el bolsillo.
-
-## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
-
 Los tres avisos del campo son del mismo mando:
 
 - 2026-11-23: **los avisos de cambio de modo del mando no se muestran en la TFT**. La línea del modo
@@ -298,7 +282,7 @@ de tejas añade `el aviso del modo es un estallido pintado encima de la banda: N
 `PanelBandTest` (6) y `ModeToastLineTest` (5): el estallido cuelga del centro de la banda y sus dos bordes
 están dentro, sus dos filas están sobre el suelo de letras, las ranuras se comprueban **sin** bloque de
 modo, cada modo tiene palabras que caben en una sola fila, la vida está acotada, y la caducidad vieja no
-mata la palabra nueva. Mesa: 43 clases, 322 pruebas, todas verdes.
+mata la palabra nueva. Mesa: 44 clases, 327 pruebas, todas verdes.
 
 **Prueba física requerida**: `● largo` en la pantalla del mapa, y el rider tiene que leer en la TFT
 `Modo mapa(zoom)` y `▲▼ zoom · ● centrar+voz` **encima** de la columna de tejas y de las cartas, en el
@@ -308,6 +292,50 @@ escribir las dos líneas (`pintado: el aviso del modo pintado encima de la banda
 banda (`y 128..768`) es un presupuesto de la app: la tira real que la cabeza pinta encima del vídeo la lee
 el jinete, y si el estallido queda tapado por la tarjeta de la flecha, la banda se mueve con la lectura.
 `tools/fps.ps1` mide los KB/s entregados.
+
+## El anillo necesita el árbol montado: sin ventana, la adjunción no manda
+
+El segundo aviso del mismo paseo (`tmp/field/2026-11-24-burst-no-ui-ring`, con el estallido pintado y los
+mandos respondiendo): **no se marcan los iconos activos en modo UI**. El log escribía el anillo moviéndose
+(`mando: modo UI: anillo en Seguir`, `mando: modo UI: foco en + (mapa del móvil)`) y, con el dueño en la Kove,
+`mando: modo UI: pantalla de la moto no registra controles en pantalla` (línea 789).
+
+La puerta era una puerta de layout: `TftPaintPanel` es **un árbol de vistas sin ventana** (commit `c256363`),
+y las cinco puertas del anillo — `syncRing` (registro y desregistro), `paintRing` y las ventanas de secciones
+— pedían `isAttachedToWindow`. Con el panel montado, la adjunción es `false` para todas las vistas, así que
+`syncRing` vació la lista de llaves de la TFT y `paintRing` respondió antes de dibujar la marca. El estallido
+no pide adjunción, y por eso sí se pintaba (medido en `tmp/field/2026-11-24-burst-bench/pulls/tft_panel_layer.png`:
+la caja cyan en `y 407..487`, 112 píxeles muestreados).
+
+La regla sale del layout al core, `core/RingMount.kt` (regla 3): una marca está en el anillo cuando su árbol
+está montado — ventana **o** árbol del pintado — **y** la vista está dibujada. La puerta que escribe el estado
+es `TftPaintPanel`: `panel.ring.treeLive = true` al montar, `false` al cerrar. Ninguna layout escribe el
+estado, y `paintRing` responde con `RingMount.mounted`.
+
+Las líneas de la puerta (regla 5): al montar
+`TFT: árbol del pintado montado sin ventana: las llaves de la TFT entran en el anillo por la puerta del árbol,
+no por la adjunción de una ventana`, y `RemoteUiScreen("tft")` sigue escribiendo
+`RemoteUiScreen("tft"): los controles de la TFT entran en el anillo`.
+
+Medido sin moto y sin mando, por adb, con el banco del debug (`TftDebugReceiver`, `DEBUG_TFT_RING`, que
+reproduce el estado del paseo: modo UI, móvil despierto, dueño `map`, foco `+`), contado con
+`tmp/tools/ring-rect-probe.py`:
+
+- antes de la regla: `ringAll` tenía `+`, `ringLive=true`, y el frame compuesto tenía **0** píxeles de color
+  anillo;
+- después: **1313** píxeles de color anillo, caja `x 508..586 · y 258..342` dentro de la banda, y las llaves de
+  la TFT registradas `N ◎ + − 🗺 🛣 pill card-start card-clear card/calc`.
+
+`RingMountTest` (5): la ventana manda, el árbol montado manda sin ventana, el árbol cerrado no manda, la vista
+no dibujada no está en el anillo, y la tabla de verdad de los ocho casos es la única tabla. Mesa: 44 clases,
+327 pruebas, todas verdes.
+
+**Prueba física requerida**: en la moto, `● largo` a modo UI con el teléfono despierto y `UI en TFT` encendido:
+el jinete tiene que ver la marca amarilla en la teja/píldora/fila del foco (`+`, `−`, `🗺`, `🛣`, las filas de las
+cartas) y `●` tiene que accionar esa llave. Con el teléfono en el bolsillo, el dueño pasa a la Kove
+(`pantalla apagada: el anillo anda por la TFT y ● acciona en la TFT`) y la marca se ve sólo en la TFT. Si el
+jinete no ve la marca, la lectura va a `tmp/field/` con el log y el PNG, y la banda se mueve con esa lectura, no
+con un número nuevo de la app.
 
 ## La WiFi de la moto: red guardada = una sola pulsación, sin pantalla de elegir red
 

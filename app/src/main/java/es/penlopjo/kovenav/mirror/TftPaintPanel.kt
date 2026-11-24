@@ -54,6 +54,21 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     /** The ring screen door, the same host `TftWindow` creates for its window. */
     private val ringHost = RemoteUiScreen(RemoteUiFocus.OWNER_TFT, panel, ctx, scope)
 
+    init {
+        // The tree of this class is mounted **without a window**: the frame source draws it into a
+        // bitmap, so `isAttachedToWindow` is false for every control. `RingMount` answers with the
+        // mounted tree, and the flag is the door that says the tree is alive. The field of 2026-11-24
+        // measured the absence of this door: `syncRing` vació las llaves de la TFT
+        // (`mando: modo UI: pantalla de la moto no registra controles en pantalla`) y `paintRing` no
+        // pintó ningún anillo, y el jinete leyó *no se marcan los iconos activos en modo UI*.
+        panel.ring.treeLive = true
+        KoveLog.add(
+            "TFT",
+            "árbol del pintado montado sin ventana: las llaves de la TFT entran en el anillo por la " +
+                "puerta del árbol, no por la adjunción de una ventana",
+        )
+    }
+
     private var cam: CamSnap? = null
 
     /** The paint loop is kicked when the camera moves: a handlebar press must reach the encoder on the
@@ -159,6 +174,9 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     override fun close() {
         CameraMirror.detachPanel(this)
         if (KoveRuntime.panel === this) KoveRuntime.panel = null
+        // The tree is no longer mounted: its keys leave the ring, so `●` cannot press a chip of a
+        // screen that is gone, and `paintRing` paints nothing on a tree that is not drawn.
+        panel.ring.treeLive = false
         ringHost.close()
     }
 

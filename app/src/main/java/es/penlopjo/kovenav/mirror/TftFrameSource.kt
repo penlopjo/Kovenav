@@ -9,7 +9,9 @@ import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.kove.RemoteControlManager
 
 /**
  * The picture the app makes with its own hands.
@@ -132,6 +134,7 @@ class TftFrameSource(
             panelBmp.eraseColor(Color.TRANSPARENT)
             panel.draw(panelCanvas)
             panelMs = SystemClock.elapsedRealtime() - t1
+            probePanelLayer()
         }
         val t2 = SystemClock.elapsedRealtime()
         canvas.drawColor(Color.rgb(20, 27, 34))
@@ -182,6 +185,25 @@ class TftFrameSource(
     fun costLine(): String =
         "frame ${frameMs} ms (panel ${panelMs} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
             "paso→frame ${stepLatMs} ms"
+
+    /** TEMPORARY FIELD PROBE (`tft_panel_layer.png`), the reading of 2026-11-24: *no se muestra el
+     *  aviso del modo y no se marcan los iconos activos en modo UI*. The ring canvas (the ring, the key
+     *  label, the burst) is drawn in `dispatchDraw`, and the rider reads nothing. The probe dumps the
+     *  panel layer once per burst, so the PNG says if the ring canvas reaches the layer the frame blits.
+     *  It is removed after the reading. */
+    private var probeWords = ""
+    private fun probePanelLayer() {
+        val b = RemoteControlManager.modeBurst.value ?: return
+        if (!ModeBurstRules.visible(b, System.currentTimeMillis())) return
+        val words = "${b.title}|${b.keys}"
+        if (words == probeWords) return
+        probeWords = words
+        runCatching {
+            java.io.FileOutputStream(
+                java.io.File(panel.context.getExternalFilesDir(null), "tft_panel_layer.png"),
+            ).use { f -> panelBmp.compress(Bitmap.CompressFormat.PNG, 100, f) }
+        }
+    }
 
     /** The debug-only PNG dump: the bitmap the app composed, on the phone, to be pulled and measured
      *  with `tools/png-probe.py`. A debug build only, so the field never pays a file write. */

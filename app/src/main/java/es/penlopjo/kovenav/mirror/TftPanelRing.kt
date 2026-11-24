@@ -27,6 +27,7 @@ import kotlin.math.max
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RingMount
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
@@ -79,6 +80,23 @@ internal class PanelRing(
     // drawn by `dispatchDraw`, not by a Compose `Modifier.border`.
 
     internal class RingSpec(val key: String, val label: String, val view: View, val action: () -> Unit)
+
+    /**
+     * The mount flag of the paint-path tree (see [RingMount]). `TftPaintPanel` mounts the tree the
+     * frame source draws into a bitmap, and that tree has **no window**, so `isAttachedToWindow` is
+     * false for every control it draws. The field measured what that did to the ring on 2026-11-24:
+     * `syncRing` unregistered every key of the panel (`mando: modo UI: pantalla de la moto no registra
+     * controles en pantalla`) and `paintRing` answered before drawing the ring, so the rider read
+     * *no se marcan los iconos activos en modo UI* with the frames already reaching the bike. The flag
+     * is written by the doors that mount and close the tree, never by a layout, and the ring answers
+     * with [RingMount.mounted]: window **or** mounted tree, and the control visible.
+     */
+    internal var treeLive = false
+
+    /** The one answer of the mount rule: a control is on the ring when its tree is mounted and it is
+     *  drawn. A `GONE` container draws nothing, so its control is not on the screen. */
+    private fun mounted(v: View): Boolean =
+        RingMount.mounted(v.isAttachedToWindow, treeLive, v.visibility == View.VISIBLE)
 
     /** The keys of the chips rebuilt on every render, and the keys of the tile column, which
      *  is a static view tree repainted on every render. */
@@ -178,7 +196,7 @@ internal class PanelRing(
         }
         ringRegistered.filter { k ->
             val spec = ringAll[k]
-            spec == null || !spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE
+            spec == null || !mounted(spec.view)
         }.forEach {
             RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
             ringRegistered.remove(it)
@@ -188,13 +206,13 @@ internal class PanelRing(
         // no door.
         sectionRegistered.filter { k ->
             val s = sections[k]
-            s == null || !s.view.isAttachedToWindow || s.view.visibility != View.VISIBLE
+            s == null || !mounted(s.view)
         }.forEach {
             RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it)
             sectionRegistered.remove(it)
         }
         ringAll.forEach { (key, spec) ->
-            if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return@forEach
+            if (!mounted(spec.view)) return@forEach
             val r = visibleInOverlay(spec.view)
             // A view that has not been measured has no ring, and a view the strip or a `Clip`
             // erases has no ring: a key registered on a rect the rider cannot see lets `●` press a
@@ -219,7 +237,7 @@ internal class PanelRing(
         // the viewport the ring is in, and ▲▼◀▶ at its edge moves the page (see `scrollPage`).
         // The rect is taken after layout, exactly like the rects of the chips.
         sections.forEach { (key, s) ->
-            if (!s.view.isAttachedToWindow || s.view.visibility != View.VISIBLE) return@forEach
+            if (!mounted(s.view)) return@forEach
             val r = visibleInOverlay(s.view) ?: return@forEach
             RemoteUiFocus.registerViewport(
                 RemoteUiFocus.Viewport(
@@ -370,7 +388,7 @@ internal class PanelRing(
         if (!RemoteControlManager.ringLive(RemoteControlManager.mode.value, owner)) return
         val key = RemoteUiFocus.focused.value ?: return
         val spec = ringAll[key] ?: return
-        if (!spec.view.isAttachedToWindow || spec.view.visibility != View.VISIBLE) return
+        if (!mounted(spec.view)) return
         // The ring is painted on the rect the rider sees: a row cut by the strip is not ringed,
         // and a ring painted on a row the rider cannot see is the lie the panel paints.
         val vis = visibleInOverlay(spec.view) ?: return
