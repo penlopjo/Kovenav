@@ -318,10 +318,6 @@ object CameraMirror {
         if (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7) {
             KoveState.position.value = LatLng(loc.latitude, loc.longitude)
         }
-        // The heading the fix carries turns the arrow of the panel map: the point is the road, the
-        // arrow is the direction, and the panel feed is the only one the bike screen has when the
-        // phone sleeps.
-        KoveState.publishBearing(loc.bearing, loc.speed)
         if (followPanel || !KoveState.mirrorOn.value) panelRef?.followTo(loc)
     }
 
@@ -337,7 +333,7 @@ object CameraMirror {
     fun phoneCenter() {
         val map = phoneMapRef ?: return
         // The position is published from the raw GPS fix while planning (see
-        // [MapPreviewCamera.enablePositionArrow]) and from the road-snapped feed while guiding, so
+        // [MapPreviewCamera.enableMyLocation]) and from the road-snapped feed while guiding, so
         // ENTER has a point to go to in both modes. The press used to leave no trace: the log
         // showed `tecla ENTER → centrarse en el usuario` with no camera line behind it.
         val pos = KoveState.position.value ?: run {

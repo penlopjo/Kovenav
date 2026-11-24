@@ -1,55 +1,48 @@
 package es.penlopjo.kovenav.core
 
 /**
- * The rider's position marker: **an arrow**, not Google's blue dot.
+ * The rider's mark on the **left route line**: **an arrow**, not a disc.
  *
- * The blue dot is Google's own layer (`isMyLocationEnabled`), and it says *where* the rider is and
- * not *where the rider is going*. The arrow carries the heading, which is the thing a rider reads
- * at 60 km/h, and the app's identity is the yellow road + the cyan action, not Google blue (see
- * `docs/design-tokens.md`: *no se pinta azul Google en ningún sitio*).
+ * The rail runs **bottom-to-top** (`RouteLine.slotOf`: km 0 at the bottom, `🏁` at the top), so the
+ * mark that sits at the head of the painted fill is the rider, and the direction the ride advances is
+ * **up**. A disc says *where the rider is on the scale*; an arrow says *the scale is being climbed*,
+ * which is what the rider reads at a glance (the request of 2026-11-29: *el punto azul de la línea,
+ * cambiado por una flecha*).
  *
- * The marker is drawn `flat` and rotated by the heading, so it is glued to the map surface: with
- * the SDK's heading-up follow camera the arrow points up the screen, and with the camera parked
- * north-up it points where the road is going. The phone map and the Kove panel map paint the same
- * [KoveState.position] + [KoveState.bearing], so one fix moves one arrow on both screens.
+ * The shape is the **table**, not a painted literal: the phone canvas (Compose `Path`) and the Kove
+ * panel canvas (`android.graphics.Path`) scale the same four points to the same square
+ * `KoveSize.ARROW`, so the two surfaces draw one marker (rule 1, one design table).
  *
- * The heading is a rule, not a raw number: a parked phone reports a random bearing, and an arrow
- * that spins on the spot at a stoplight is the bug the rider reads, so the heading is only taken
- * from a fix that is moving ([MIN_SPEED_MPS]) and is kept otherwise.
+ * The arrow is the **rider**, not a mark: the marks (`🏁`, `●`, `📷`) keep their own discs, and the
+ * arrow is painted at the head of the fill, so it never shares a row with a mark.
  *
- * **Physical test required**: the arrow, its size and its rotation are the map surface the rider
- * looks at, and the bearing of a real GPS fix is not something the JVM can feed.
+ * **Physical test required**: the arrow is read at a distance on a 600x1024 TFT at 320 dpi, and the
+ * head of the fill moves with the ride; the JVM checks the geometry, not the legibility.
  */
 object PositionArrow {
 
-    /** The speed (m/s) under which a GPS heading is noise. A phone at a stoplight reports a bearing
-     *  that wanders; 1 m/s is walking pace, below the speed a bike heading is worth painting. */
-    const val MIN_SPEED_MPS = 1.5f
-
-    /** The marker is painted **above** the route pins, the trail and the SDK's road. */
-    const val Z_INDEX = 10f
-
-    /** Degrees to `[0, 360)`. A bearing of `-90` is the same heading as `270`, and the marker
-     *  rotation is asked in that range. */
-    fun normDeg(deg: Float): Float = ((deg % 360f) + 360f) % 360f
-
-    /** The heading the arrow keeps: the fix's heading when the rider is moving, the one it already
-     *  had when not. A fix with no speed (`speed` is 0 on a stationary GPS) never turns the arrow. */
-    fun bearingOf(prev: Float, raw: Float, speedMps: Float): Float =
-        if (speedMps >= MIN_SPEED_MPS) normDeg(raw) else prev
-
     /**
-     * The arrow polygon in the unit square (x right, y down, **pointing up** = north = rotation 0):
-     * a chevron — tip, right wing, notch, left wing. The bitmap painter scales these four numbers
-     * to the marker square, so the JVM rule and the painted shape are the same table.
+     * The arrow polygon in the unit square (x right, y down, **pointing up**): a chevron — tip, right
+     * wing, notch, left wing. The two canvas painters scale these four numbers to the marker square,
+     * so the JVM rule and the painted shape are the same table.
      */
     val SHAPE: List<Pair<Float, Float>> = listOf(
-        0.50f to 0.06f,
-        0.86f to 0.86f,
-        0.50f to 0.66f,
-        0.14f to 0.86f,
+        0.50f to 0.00f,
+        1.00f to 0.80f,
+        0.50f to 0.60f,
+        0.00f to 0.80f,
     )
 
     /** The tip is the top of the square, and the notch is below it: the shape points up. */
     fun pointsUp(): Boolean = SHAPE.minOf { it.second } < SHAPE[2].second
+
+    /**
+     * The four points of the arrow, scaled to a `size` square whose **tip sits at** `(cx, tipY)` in the
+     * canvas coordinates of one surface: the tip touches the head of the painted fill and the body
+     * hangs down into the fill, so the arrow climbs the rail with the ride. The wings reach the two
+     * edges of the square, so the arrow spans the rail column it is drawn in. The painter closes the
+     * polygon; the core owns the shape.
+     */
+    fun scaled(cx: Float, tipY: Float, size: Float): List<Pair<Float, Float>> =
+        SHAPE.map { (x, y) -> (cx - size / 2f + x * size) to (tipY + y * size) }
 }

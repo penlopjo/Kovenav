@@ -11,12 +11,7 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
 import android.location.Location
-import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.google.android.gms.location.LocationListener
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
@@ -159,8 +154,6 @@ class TftWindow(
     private var created = false
     private var mapRef: GoogleMap? = null
     private var overlay: MapRouteOverlay? = null
-    private var arrow: MapPositionArrow? = null
-    private var gpsFeed: LocationListener? = null
     private var closed = false
     /**
      * NavigationView lifecycle mirrors the host Activity's: `onCreate` → `onStart` →
@@ -251,7 +244,7 @@ class TftWindow(
                 "${MirrorService.TFT_HEIGHT / 4} px)",
         )
 
-        // The **arrow** and the panel's own GPS feed need the location permission. The
+        // The blue dot and the panel's own GPS feed need the location permission. The
         // **SDK** follow camera is deliberately not used on the panel: it re-centres at
         // 1 Hz and fights the mirrored camera moves at 10 Hz, so the follow is painted
         // by [CameraMirror].
@@ -261,44 +254,14 @@ class TftWindow(
             windowContext, Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            KoveLog.add("TFT", "sin permiso de ubicación: el panel no tiene flecha de posición ni feed propio")
+            KoveLog.add("TFT", "sin permiso de ubicación: el panel no tiene punto azul ni feed propio")
         } else {
-            // Google's blue dot is switched off on the panel map too: the rider's position is the
-            // arrow of [MapPositionArrow], painted from the same two Flows the phone map draws.
-            navStep("myLocation") { map.isMyLocationEnabled = false }
-            arrow = MapPositionArrow(map, windowContext.resources.displayMetrics.density)
+            navStep("myLocation") { map.isMyLocationEnabled = true }
         }
 
         overlay = MapRouteOverlay(map)
         drawRoute()
         val s = scope ?: return
-        // The arrow follows the shared state: one fix turns one arrow on the phone and on the bike.
-        s.launch {
-            combine(KoveState.position, KoveState.bearing) { p, b -> p to b }
-                .collectLatest { (p, b) -> p?.let { arrow?.paint(it.latitude, it.longitude, b) } }
-        }
-        // The panel's own raw feed: the map layer's listener is dead with the layer, so the fused
-        // client is the door that keeps `KoveState.position` alive for the radar watch, the cards and
-        // the follow camera while the phone sleeps.
-        val l = LocationListener { loc ->
-            if (KoveState.position.value == null) {
-                KoveState.publishPosition(loc.latitude, loc.longitude, loc.bearing, loc.speed)
-            } else {
-                KoveState.publishBearing(loc.bearing, loc.speed)
-            }
-            CameraMirror.panelLocation(loc)
-        }
-        gpsFeed = l
-        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 300L)
-            .setMinUpdateIntervalMillis(150L)
-            .build()
-        runCatching {
-            LocationServices.getFusedLocationProviderClient(windowContext)
-                .requestLocationUpdates(req, l, Looper.getMainLooper())
-            KoveLog.add("TFT", "la flecha de la TFT pide posición cada 300 ms (fused, sin capa azul)")
-        }.onFailure { e ->
-            KoveLog.add("TFT", "el feed de posición del panel fue rechazado: ${e.javaClass.simpleName}: ${e.message}")
-        }
         s.launch {
             combine(KoveRuntime.route, RouteStore.coords) { r, _ -> r }.collect { drawRoute(it) }
         }
@@ -403,9 +366,9 @@ class TftWindow(
     /**
      * The camera listeners of this panel, plus the first framing.
      *
-     * `KoveState.position` is fed by the fused client of [configureMap]: when the phone
+     * `setOnMyLocationChangeListener` is the panel's **own** GPS feed: when the phone
      * sleeps, the phone's road-snapped listener is paused with its activity, so this
-     * feed is what keeps the position alive for the radar watch, the progress
+     * feed is what keeps `KoveState.position` alive for the radar watch, the progress
      * bar and the follow camera. The panel is a live map, not a video of the phone.
      */
     private fun wireMirror(map: GoogleMap) {
@@ -416,6 +379,7 @@ class TftWindow(
             // publishes the final camera: without it the panel stayed a step behind the
             // phone after every gesture.
             map.setOnCameraIdleListener { CameraMirror.publishPanel(CameraMirror.snapOf(map), true) }
+            map.setOnMyLocationChangeListener { loc -> CameraMirror.panelLocation(loc) }
         }.onFailure { e -> KoveLog.add("TFT", "listeners de cámara rechazados: ${e.message}") }
         // Frame on the rider from the start, so the mirror has a camera to work with.
         val pos = KoveState.position.value
@@ -603,14 +567,6 @@ class TftWindow(
         started = false
         overlay?.clear()
         overlay = null
-        // The fused feed and the arrow die with the window: a dead map cannot be pushed, and a
-        // location client that keeps calling a closed panel is a leak the field cannot see.
-        gpsFeed?.let { l ->
-            runCatching { LocationServices.getFusedLocationProviderClient(windowContext).removeLocationUpdates(l) }
-        }
-        gpsFeed = null
-        arrow?.clear()
-        arrow = null
         try {
             windowManager.removeView(root)
         } catch (_: Exception) {}

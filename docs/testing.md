@@ -131,12 +131,13 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   104 dp a 4 dp de la esquina — la carta **pegada** al borde (`KoveSpace.LINE_EDGE`, la petición del rider de
   2026-11-29) = borde 324 px, padding 348 px, centro 636 px (540 px sin banda, en la pantalla del campo), raíl
   228 px, y rectángulo visible de 576x328 px entre las tres bandas.
-- `PositionArrowTest` — la **flecha** de la posición (4): el rumbo se normaliza a 0..360 (el fix del GPS llega
-  con negativos y con vueltas de 360); **una fix en movimiento** (por encima del suelo `MIN_SPEED_MPS`) pinta el rumbo
-  del fix, y **una fix parada** se queda con el rumbo que la flecha tenía (un teléfono en el manillar, parado en
-  un semáforo, no gira la flecha); el chevron apunta **arriba** (rotación 0 = norte = la carretera por delante) y
-  sus cuatro puntos caben en el cuadrado unitario, simétricos alrededor del ancla; y el cuadrado de la marca es
-  `KoveSize.ARROW`, un token de la mesa, no un literal pintado.
+- `PositionArrowTest` — la **flecha** del rider en la línea de la izquierda (4): el chevron apunta **arriba** (el
+  raíl corre de abajo hacia arriba, así que arriba es la dirección que la ruta sube), las alas caen **por debajo**
+  de la muesca (es un chevron, no un triángulo) y la forma es **simétrica** alrededor del eje de la columna; los
+  cuatro puntos caben en el cuadrado unitario; `scaled` pone la **punta en la cabeza del relleno** (el tip en el
+  `y` del canvas, el cuerpo cuelga hacia abajo) y las alas llegan a los dos bordes del cuadrado, así que la flecha
+  ocupa la columna del raíl y no entra en las etiquetas; y el cuadrado es `KoveSize.ARROW` = `MARK_R` dos veces,
+  más ancho que la barra (`BAR_H`) y dentro de la fila (`BAR_ROW`).
 - `MapBottomBandTest` — la banda de abajo: el **borde de arriba** de la carta de ruta (la carta cuelga
   del fondo, en la esquina izquierda, y se pinta planeando **y** guiando), el hueco que la carta deja
   libre, el bloque de rutas de `🛣` abierto **dentro** de la carta (el bloque sube la banda, y el

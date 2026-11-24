@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.mirror
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -21,6 +22,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.LinePlaced
+import es.penlopjo.kovenav.core.PositionArrow
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
@@ -290,12 +292,20 @@ internal class PanelSkin(val context: Context) {
             canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
             val kmv = kmNow
             if (kmv != null && totalKm > 0.0) {
-                // el raíl corre **de abajo hacia arriba**: el relleno crece desde el borde de abajo y el
-                // disco del rider queda en la cabeza de ese relleno (km 0 = abajo, `🏁` = arriba)
+                // el raíl corre **de abajo hacia arriba**: el relleno crece desde el borde de abajo y la
+                // **flecha** del rider queda en la cabeza de ese relleno (km 0 = abajo, `🏁` = arriba). La
+                // flecha es el chevron de [PositionArrow], escalado al cuadrado de la mesa (`KoveSize.ARROW`),
+                // el mismo que pinta el canvas del móvil, y apunta hacia arriba: la dirección que la ruta sube
                 val y = h * (1f - (kmv / totalKm).toFloat().coerceIn(0f, 1f))
                 val fill = Paint().apply { isAntiAlias = true; color = p.accent }
                 canvas.drawRoundRect(cx - bar / 2, y, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
-                canvas.drawCircle(cx, y, bar, fill)
+                val a = dpf(KoveSize.ARROW)
+                val pts = PositionArrow.scaled(cx, y, a)
+                val arrow = Path()
+                arrow.moveTo(pts[0].first, pts[0].second)
+                for (i in 1 until pts.size) arrow.lineTo(pts[i].first, pts[i].second)
+                arrow.close()
+                canvas.drawPath(arrow, fill)
             }
             if (totalKm <= 0.0) return
             val disc = Paint().apply { isAntiAlias = true; color = p.fill }

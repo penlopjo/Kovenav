@@ -20,10 +20,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
-import com.google.android.gms.location.LocationListener
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapsInitializer
@@ -52,7 +48,6 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.KoveSize
-import es.penlopjo.kovenav.mirror.MapPositionArrow
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.core.OsmGuidance
@@ -237,7 +232,7 @@ private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
         // insets dispatch, so a bar that changes mid-ride is followed).
         applyMapPadding()
 
-        enablePositionArrow(map)
+        enableMyLocation(map)
 
         wireSnapped()
         overlay = MapRouteOverlay(map)
@@ -533,29 +528,8 @@ private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
         return null
     }
 
-    /**
-     * The rider's **arrow** + the follow camera, both guarded (permission + navigator).
-     *
-     * Google's my-location layer is switched **off**: the layer is the blue dot, and the app paints
-     * its own arrow ([MapPositionArrow]) from [KoveState.position] + [KoveState.bearing], because the
-     * dot says *where* the rider is and not *where the rider is going*, and the app's action colour
-     * is the cyan of CartoDroid, not Google blue (see `docs/design-tokens.md`).
-     *
-     * The layer's own feed (`map.myLocation` / `setOnMyLocationChangeListener`) is only alive while
-     * the layer is enabled, so the raw fix comes from the **fused client** now: planning has no
-     * road-snapped provider (it exists while guiding), and `◎`, the handlebar ENTER and the quick
-     * chips need a point with the card empty, so the fused feed is the door that publishes the
-     * position while planning.
-     *
-     * The rule the old listener had stays: the raw fix publishes the shared position **only while it
-     * is empty** (a raw fix inside a building must never replace the point on the road), and the
-     * heading is published on every fix, so the arrow turns with the phone even when the point is
-     * owned by the snapped feed.
-     *
-     * **Physical test required**: the arrow, the follow camera and the recenter button are the field
-     * surface, and the SDK's follow mode is not something the JVM can feed.
-     */
-    internal fun MapPreviewActivity.enablePositionArrow(map: GoogleMap) {
+    /** Blue dot + the follow camera, both guarded (permission + navigator). */
+    internal fun MapPreviewActivity.enableMyLocation(map: GoogleMap) {
         val granted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED ||
@@ -566,41 +540,37 @@ private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
             KoveLog.add("map", "sin permiso de ubicación: el preview no muestra tu posición")
             return
         }
-        runCatching { map.isMyLocationEnabled = false }
-            .onFailure { e -> KoveLog.add("map", "la capa azul no se pudo apagar: ${e.message}") }
-        arrow = MapPositionArrow(map, resources.displayMetrics.density)
-        // The arrow is painted from the shared state: the phone map and the Kove panel draw the same
-        // two Flows, so one fix moves one arrow on both screens.
-        lifecycleScope.launch {
-            combine(KoveState.position, KoveState.bearing) { p, b -> p to b }
-                .collectLatest { (p, b) -> p?.let { arrow?.paint(it.latitude, it.longitude, b) } }
+        runCatching { map.isMyLocationEnabled = true }
+            .onFailure { e -> KoveLog.add("map", "capa de ubicación denegada: ${e.message}") }
+
+        // `getMyLocation()` NPEs inside the SDK when no fix is known yet
+        // (`Location.set(null)`), so every read is guarded, and the camera centres on
+        // the first fix from the location listener.
+        runCatching {
+            val loc = map.myLocation
+            if (loc != null) lastLoc = LatLng(loc.latitude, loc.longitude)
         }
-        // The raw fix, from the fused client: the layer's listener dies with the layer.
-        val l = LocationListener { loc ->
-            val ll = LatLng(loc.latitude, loc.longitude)
-            lastLoc = ll
-            if (KoveState.position.value == null) {
-                KoveState.publishPosition(loc.latitude, loc.longitude, loc.bearing, loc.speed)
-            } else {
-                KoveState.publishBearing(loc.bearing, loc.speed)
-            }
-            if (!centered) {
-                centered = true
-                runCatching {
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, 16f))
+        runCatching {
+            map.setOnMyLocationChangeListener { loc ->
+                if (loc != null) {
+                    val ll = LatLng(loc.latitude, loc.longitude)
+                    lastLoc = ll
+                    // The shared position is published from the raw fix **only while it is
+                    // empty**: the road-snapped feed (guidance) owns it as soon as it exists,
+                    // and a raw fix inside a building must never replace the point on the road.
+                    // This is the door that gives `◎` and the handlebar ENTER a point to centre
+                    // on while planning, where the snapped provider never came up.
+                    if (KoveState.position.value == null) KoveState.position.value = ll
+                    if (!centered) {
+                        centered = true
+                        runCatching {
+                            map.animateCamera(
+                                CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f),
+                            )
+                        }
+                    }
                 }
             }
-        }
-        gpsFeed = l
-        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-            .setMinUpdateIntervalMillis(500L)
-            .build()
-        runCatching {
-            LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, l, mainLooper)
-        }.onSuccess {
-            KoveLog.add("map", "la flecha de posición pide posición cada 1 s (fused, sin capa azul)")
-        }.onFailure { e ->
-            KoveLog.add("map", "el feed de posición fue rechazado: ${e.javaClass.simpleName}: ${e.message}")
         }
         // The follow camera needs the Navigator (the SDK throws otherwise), so it
         // goes through the same ready callback the TFT panel uses.
@@ -610,20 +580,9 @@ private var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
                     GoogleMap.CameraPerspective.TILTED,
                     FollowMyLocationOptions(16f),
                 )
-            }.onSuccess { KoveLog.add("map", "el mapa sigue al usuario (flecha + cámara)") }
+            }.onSuccess { KoveLog.add("map", "el mapa sigue al usuario (punto azul + cámara)") }
                 .onFailure { e -> KoveLog.add("map", "followMyLocation rechazado: ${e.message}") }
         }
-    }
-
-    /** The fused feed leaves with the window: a dead activity must not be called by the client. */
-    internal fun MapPreviewActivity.stopPositionFeed() {
-        val l = gpsFeed ?: return
-        gpsFeed = null
-        runCatching {
-            LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(l)
-        }
-        runCatching { arrow?.clear() }
-        arrow = null
     }
 
     /** Subscribes to the SDK's road-snapped position (guarded, the SDK throws without a navigator). */

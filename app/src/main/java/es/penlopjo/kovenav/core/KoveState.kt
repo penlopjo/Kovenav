@@ -534,33 +534,11 @@ object KoveState {
     val traveledRoute = MutableStateFlow<List<LatLng>>(emptyList())
 
     /**
-     * The position the Navigation SDK reports **on the road**, shared by the phone map, the radar
-     * watch, the recenter button and the arrow: one point, not one copy per screen. It is what keeps
-     * the radar distances measured on the road the rider runs.
+     * The position the Navigation SDK reports **on the road** (the blue dot), shared by
+     * the phone map, the radar watch and the recenter button: one point, not one copy per
+     * screen. It is what keeps the radar distances measured on the road the rider runs.
      */
     val position = MutableStateFlow<LatLng?>(null)
-
-    /**
-     * The heading the rider is carrying (degrees, `[0, 360)`, clockwise from north): the arrow the
-     * phone map and the Kove panel map paint. It is state, not a layout: the two surfaces draw the
-     * same Flow, so one fix turns one arrow on both screens (see [PositionArrow]).
-     */
-    val bearing = MutableStateFlow(0f)
-
-    /**
-     * The one door a fix goes through: the point and the heading the arrow keeps. The heading is a
-     * rule, not the raw number of the fix (a parked phone wanders, see [PositionArrow.bearingOf]).
-     */
-    fun publishPosition(lat: Double, lng: Double, rawBearing: Float, speedMps: Float) {
-        position.value = LatLng(lat, lng)
-        bearing.value = PositionArrow.bearingOf(bearing.value, rawBearing, speedMps)
-    }
-
-    /** The heading alone: the road-snapped point owns the position while guiding, and the phone's own
-     *  heading still turns the arrow, so a fix that cannot move the point can move the arrow. */
-    fun publishBearing(rawBearing: Float, speedMps: Float) {
-        bearing.value = PositionArrow.bearingOf(bearing.value, rawBearing, speedMps)
-    }
 
     /**
      * The radar watch switch: the 1 Hz loop turns the radars of the corridor into

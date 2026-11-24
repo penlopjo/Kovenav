@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.LineMark
 import es.penlopjo.kovenav.core.MapLeftBand
+import es.penlopjo.kovenav.core.PositionArrow
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KovePal
@@ -40,7 +42,7 @@ import es.penlopjo.kovenav.ui.theme.KoveType
  * The **route line**: the vertical rail hung on the **left** of the map. The line is the whole
  * route, painted cyan (CartoDroid's `colorAccent`) **from the bottom (the start) up to the rider**, and
  * every mark that lies **beside the road ahead** gets a tick at its km and a label with the km that
- * **remain** to it (`⛽ 2,4 km`, `📷 950 m`). **The rail runs bottom-to-top**: the rider disc climbs as
+ * **remain** to it (`⛽ 2,4 km`, `📷 950 m`). **The rail runs bottom-to-top**: the rider **arrow** climbs as
  * the ride advances, and the `🏁` waits at the top row (see `RouteLine.slotOf`), which is how the rider
  * asked for it (2026-11-23): reading a progress bar that fills downwards put the road ahead below the
  * thumb. The head says how far the ride is, and the rail rows are the only letters of the card: the card
@@ -115,10 +117,20 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
                     )
                     if (fill > 0f) {
                         // The rail runs **bottom-to-top**: the painted fill grows **up from the bottom**
-                        // edge, and the rider disc sits at the top of the fill (km 0 = bottom, `🏁` = top).
+                        // edge, and the rider **arrow** sits at the head of the fill (km 0 = bottom,
+                        // `🏁` = top). The chevron points up the rail, the direction the ride climbs, so
+                        // the head of the fill says *where the rider is* **and** *where the line is going*
+                        // (the rider's request of 2026-11-29: the dot of the line, replaced by an arrow).
                         val y = h * (1f - fill)
                         drawLine(pal.accent, Offset(cx, h), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
-                        drawCircle(pal.accent, radius = bar, center = Offset(cx, y))
+                        val a = KoveSize.ARROW.dp.toPx()
+                        val pts = PositionArrow.scaled(cx, y, a)
+                        val arrow = Path().apply {
+                            moveTo(pts[0].first, pts[0].second)
+                            pts.drop(1).forEach { lineTo(it.first, it.second) }
+                            close()
+                        }
+                        drawPath(arrow, pal.accent)
                     }
                     placed.forEach { p ->
                         // `lay` answers **dp** (the same number the labels hang at, `p.y.dp`), and the

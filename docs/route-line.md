@@ -13,7 +13,7 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - `core/RouteLine.kt` — la regla pura: marcas, relleno, colocación en el raíl, la
   mesa de tipos. La pintan el móvil y la TFT, cada una con su unidad (dp en el móvil, px en la
   pantalla de la Kove).
-- `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + disco del rider + filas con
+- `ui/PhoneRouteLine.kt` — la carta del teléfono: raíl + relleno + **flecha** del rider + filas con
   glifo y lo que falta (`RouteLine.tag`), **sin resumen de POIs debajo del raíl**. Publica su borde
   derecho por `onGloballyPositioned` en
   la ranura `line` de `MapLeftBand`. **El raíl corre de abajo hacia arriba** (`RouteLine.slotOf`).
@@ -44,7 +44,7 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   (`LIMIT_CIRCLE`).
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
   que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
-  parada, con `●` en su sitio y el disco del rider en el ratio.
+  parada, con `●` en su sitio y la flecha del rider en el ratio.
 - **Los POI normales son ≤ 1,0 km de la carretera** (`RouteLine.MAX_OFF_KM`): el corredor de
   `RoadPois` se busca en círculos de 1,5 km, camina cada 1,5 km y tira el POI si cae a más de
   1,0 km de la poligonal. Así una gasolinera de la carretera de al lado puede entrar en el
@@ -57,6 +57,12 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   carta tiene el título (`N km de total`), el raíl y las filas de las marcas, y **ningún pie**. Las dos
   tijeras del censo (`MAX_OFF_KM` 1,0 km, `RADAR_MAX_OFF_KM` 50 m) siguen siendo la regla, y se leen en
   el log y en Ajustes, no pintadas en la carta.
+- **La marca del rider es una flecha, no un disco** (la petición del rider del 2026-11-29): el chevron de
+  `core/PositionArrow.kt` se pinta con la **punta en la cabeza del relleno** y el cuerpo colgando hacia abajo,
+  así que sube por el raíl con la ruta y dice *hacia dónde* la línea avanza (el raíl corre de abajo hacia arriba).
+  El cuadrado es `KoveSize.ARROW` = `MARK_R` dos veces (18 dp): la flecha ocupa la columna del raíl y no entra en
+  las etiquetas. El canvas de Compose del teléfono y el `Path` de `android.graphics` del panel escalan **la misma
+  mesa**, y `PositionArrowTest` la fija. Las marcas (`🏁`, `●`, `📷`) siguen con su disco de `MARK_R`.
 - **La carta cuelga pegada al borde y a la banda de arriba** (la petición del rider del 2026-11-29, *menos
   margen con respecto a su marco y al borde de la pantalla*): el margen de la pantalla es
   `KoveSpace.LINE_EDGE` (4 dp) y el hueco bajo la banda de arriba es `KoveSpace.XS` (4 dp), y el padding
@@ -64,8 +70,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   (`koveCard`, `KoveShape.CARD`, `KoveStroke.ACCENT`), y la **columna de la TFT** cuelga a 4 dp del borde
   del panel. La cámara paga el **borde medido** (`MapLeftBand`), así que el encuadre se corre a la derecha
   con la carta pegada: en el móvil del campo el borde es 324 px, el padding 348 px y el centro 636 px.
-- **El raíl corre de abajo hacia arriba** (la petición del rider del 2026-11-23): el km 0 y el disco del
-  rider en la **fila de abajo** (`y = railH - rowH`), la `🏁` en la **fila de arriba** (`y = 0`), y el
+- **El raíl corre de abajo hacia arriba** (la petición del rider del 2026-11-23): el km 0 y la flecha del
+  rider arrancan en la **fila de abajo** (`y = railH - rowH`), la `🏁` en la **fila de arriba** (`y = 0`), y el
   relleno que crece **desde el borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la
   TFT igual). El raíl de arriba hacia abajo ponía la carretera que queda **por debajo** del pulgar del
   rider y se leía al revés.
@@ -134,7 +140,7 @@ sigue pintando si hay marcas, total y sala. La línea no tiene clave de anillo, 
 `RouteRecalcUiTest` (5) fija la regla sin Android: SDK interno guiando oculta carta y publica
 envelope; planning no oculta; router interno igual que SDK; carta ya cerrada no escribe log de
 ocultación. **Physical test required**: arrancar la guía, salirse de la carretera, ver que la carta
-desaparece y la línea sigue pintando la nueva carretera con el disco movido sobre la nueva línea.
+desaparece y la línea sigue pintando la nueva carretera con la flecha movida sobre la nueva línea.
 
 ## El par (kmNow, totalKm) es de una sola boca
 
@@ -142,7 +148,7 @@ La línea de la izquierda lee el par (`RouteLine.progress`), y el road km del SD
 la guía puesta** (`guiding = KoveState.navRunning`):
 
 - El `Tbt` es viejo cuando la guía está parada. El síntoma del campo (ruta a Traspinedo, 30 km por
-  delante, el disco del rider pintado en la meta): `totalMeters = 35600` y `remainingMeters = 0` de
+  delante, la flecha del rider pintada en la meta): `totalMeters = 35600` y `remainingMeters = 0` de
   la guía anterior daban `kmNow = 35,6` → relleno 1,0 en el kilómetro 0. Con `guiding = false` el Tbt
   no entra, y el par sale de la carretera; con la guía puesta mandan `totalMeters` /
   `remainingMeters`. Mezclar el total del SDK con el km recto de las paradas da un relleno que no se
@@ -181,7 +187,7 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   (`MapCentre.railHeightPx`). Con la carta de ruta cerrada, la pared de abajo es el **fondo de la pantalla**,
   no `0`: ocultar la carta devuelve la sala de abajo, y la línea puede ser alta. **No se capa al techo de filas**:
   el raíl entra lo más largo que la sala permite, y `lay` reparte las marcas por él. El **suelo** es el token de la línea, `KoveScroll.LINE`
-  (2 filas = 52 dp: el disco del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN`
+  (2 filas = 52 dp: la flecha del rider y una marca), **no** el suelo de páginas `KoveScroll.MIN`
   (120 dp): en las medidas del teléfono (densidad 3, guiando, fondo de la columna de guía 1224 px,
   borde de arriba de la carta 1500 px) la sala es 228 px = **76 dp**, y con el suelo de las páginas
   la línea **no se pintaba nunca** — el síntoma del campo («la línea de la izquierda no se pinta»).
@@ -238,8 +244,8 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 - La carta entra en el `radarStack` (top-left), debajo de la carta de radar; la barra horizontal de
   progreso se quita, y la carta se pinta **solo si hay línea** (ruta con longitud, marcas, y el UI
   espejado), con la misma regla de visibilidad que la carta de radar.
-- El raíl se coloca en **px de la pantalla** (`skin.dp`), el disco y el glifo leen la mesa de
-  tokens (`KoveSize.BAR_H`, `KoveSize.MARK_R`, `KoveShape.BAR`, `KoveSp.META`), y las letras de las
+- El raíl se coloca en **px de la pantalla** (`skin.dp`), la flecha, el disco y el glifo leen la mesa de
+  tokens (`KoveSize.ARROW`, `KoveSize.BAR_H`, `KoveSize.MARK_R`, `KoveShape.BAR`, `KoveSp.META`), y las letras de las
   filas se cuelgan en el mismo `y` que el disco, así que la columna de letras y la columna de
   discos no se pisan.
 - El color es la misma mesa semántica que el teléfono: `⛽` y las demás paradas `pal.accent`, `●`
@@ -291,7 +297,7 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   glifos compartidos, y la línea sin carretera. **La carretera del SDK (4)**:
   `progress` con guía es `totalMeters` / `remainingMeters`, planificación es la recta de paradas, la
   carta de una parada pinta la `🏁` al final del raíl, y las marcas caen en la fracción de la
-  carretera del SDK. **El Tbt viejo (1)**: con la guía parada el Tbt no pone el disco del rider en la
+  carretera del SDK. **El Tbt viejo (1)**: con la guía parada el Tbt no pone la flecha del rider en la
   meta. **El corredor de una parada (1)**: la poligonal del SDK pinta `⛽` y `🏁` en la misma escala.
   **La carretera (1)**: `RouteRoad.of` gana el envelope, un punto no es carretera, y la longitud es la
   de la carretera elegida.

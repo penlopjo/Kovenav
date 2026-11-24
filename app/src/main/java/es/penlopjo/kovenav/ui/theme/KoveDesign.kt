@@ -170,10 +170,12 @@ object KoveSize {
     const val SHEET_CLEAR = 120f
     /** The inset of a panel from the screen edge, in dp (the panel reserves the control rail). */
     const val PANEL_INSET = 24f
-    /** The rider's **arrow** marker on the map (the position, painted by [es.penlopjo.kovenav.mirror.MapPositionArrow]):
-     *  the square the bitmap is drawn in, in dp. It replaces Google's blue dot on the phone map and on
-     *  the Kove panel map, and the two maps pay the same number, so the rider sees one marker. */
-    const val ARROW = 24f
+    /** The rider's **arrow** on the left route line: the chevron of
+     *  [es.penlopjo.kovenav.core.PositionArrow] painted at the head of the fill, in dp. It is the width
+     *  of the rail column (`MARK_R` twice), so the arrow spans the rail and never reaches the labels,
+     *  and the phone canvas and the Kove panel canvas scale the same square (rule 1, one design table).
+     *  It replaces the rider disc of the line (the rider's request of 2026-11-29). */
+    const val ARROW = MARK_R * 2f
 }
 
 // ------------------------------------------------------------------ the panel transparency (Ajustes)

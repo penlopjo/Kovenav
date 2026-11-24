@@ -123,34 +123,12 @@ fondo (`docs/route-card.md`).
 - La regla la fija `GuidanceCardTest` y la banda la fija `MapTopBandTest`; la carta del SDK y sus
   paredes están en `docs/nav-sdk.md`.
 
-## La flecha de la posición, no el punto azul de Google
-
-- El mapa del preview y el mapa pintado de la Kove llevan `isMyLocationEnabled = false`: la capa de
-  ubicación de Google es el punto azul, y el punto azul dice **dónde** está el rider, no **hacia dónde**
-  va, y su color no está en la mesa (`docs/design-tokens.md`). `mirror/MapPositionArrow.kt` pinta el
-  chevron de `core/PositionArrow.kt` (24 dp, `CartCyan`, plano, ancla en el centro, `zIndex` por encima
-  de los pines) y lo gira con `KoveState.bearing`.
-- La flecha se pinta desde las dos Flows compartidas (`KoveState.position` + `KoveState.bearing`), así que
-  el mapa del teléfono y la pantalla de la moto pintan **la misma** marca (regla 3: la regla vive en el core).
-- El feed de la posición es el **fused client** en las dos superficies: el listener de la capa de ubicación
-  (`setOnMyLocationChangeListener`) sólo vive mientras la capa está encendida, y al apagarla se quedó sin
-  feed. El teléfono pide posición cada 1 s y el panel cada 300 ms; el fix **raw** sólo escribe la posición
-  compartida **cuando está vacía** (un fix raw dentro de un edificio no sustituye al punto en la carretera),
-  y el rumbo se publica en cada fix. El feed se quita al cerrar la ventana y al destruir la actividad.
-- El **follow camera** del SDK (`followMyLocation`) sigue armado en el teléfono: la cámara sigue la flecha.
-
-**Prueba física requerida**: la flecha, el follow camera y el botón `◎` son la superficie de la calle, y el
-modo de seguimiento del SDK no se puede alimentar en la JVM.
-
 ## Comprobaciones
 
 Tras tocar teja, bloque o filas: `powershell -File tools/ring-keys.ps1` (la carta registra
 `TILE_ROUTES`, `card/calc`, `card/variants` y las filas; la carta de guiados `PhoneGuidanceCards.kt`
 se escanea, y su cuadrado `guidance-stop` es un hueco teléfono-único documentado en el script,
 porque el panel de la moto para la guía desde la teja compartida `TILE_STOP`).
-
-Tras tocar la flecha: `PositionArrowTest` (el rumbo normalizado, el suelo de velocidad, el chevron que
-apunta arriba y el cuadrado de la mesa).
 
 **Prueba física requerida**: la carta de ruta cuelga abajo a la izquierda en la Kove (600x1024 a
 320 dpi), sus filas se plegan dentro, y la línea amarilla no tiene que pasar por detrás. Las
