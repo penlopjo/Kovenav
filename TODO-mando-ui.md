@@ -19,6 +19,215 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 - Las tareas que tocan TFT/BLE/cámara marcan `[hardware]`: **no se consideran hechas**
   hasta medirlas en la Kove real (pantalla TFT + manillar), no en el emulador.
 
+## Pruebas pendientes (la ronda del usuario)
+
+La mesa está verde: `\.\gradlew.bat test` **42 clases, 309 tests** (`tmp/jvm/2026-11-23-test/`),
+`tools/ring-keys.ps1` verde con **móvil 43 / TFT 38** (`tmp/sweeps/2026-11-23-sweeps/`), y
+`tools/root-sweep.ps1` sin fugas. La última sesión **con la moto** es
+`tmp/field/2026-11-22-tft-frozen2/`: todo lo que se escribió después (pill, superficie de búsqueda,
+escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pintado, aviso de `● largo`)
+**no se ha medido en la Kove**. Ninguna tarea `[hardware]` se cierra con JVM.
+
+### A. La ronda en la moto (hotspot `CQKY_…`, manillar QXS-001, `tools/capture.ps1 -Slug <slug> -All`)
+
+- [ ] **A1 · `Conectar moto` con la WiFi de la moto guardada: una sola pulsación.** Con el teléfono
+  fuera del hotspot y la red guardada: una pulsación en la raíz une el teléfono y arranca el mirroring.
+  Log: `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQKY_… enviada sin preguntar`,
+  `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo`. La primera vez (red **olvidada**
+  en Ajustes WiFi) tiene que decir `Sigues fuera de CQKY_…` y dejar la puerta de Ajustes WiFi. Comprobar
+  además que Android **no** mantiene la red de la moto si el teléfono se queda en una red con internet
+  (`Conectado a X · la red de la moto está guardada`). El arm vence a los 25 s y la línea lo dice.
+- [ ] **A2 · El espejo encendido, y si la Kove estira el cuadro.** `Iniciar mirroring` + aceptar la
+  ventana: `modo espejo: display N` con la pantalla del teléfono volcada. Medir si la Kove estira
+  (teléfono 1080x2400 → display 600x1024) o mete bandas.
+- [ ] **A3 · Dormir y despertar el móvil dentro del hotspot.** `modo pintado` con la línea
+  `el token de la captura está gastado`, **ningún** `CRASH en main`, la TFT pintando con teselas; y al
+  volver a `Iniciar mirroring` y aceptar la ventana, `modo espejo: display N` con la pantalla del móvil.
+- [ ] **A4 · El pintado con la pantalla apagada (la vía del bolsillo).** La TFT pinta tejas, anillo,
+  paneles y carretera; `encoder alimentado por la app, sin display` en el arranque, `frames GL` subiendo
+  con `mWakefulness=Dozing`, `salida por datos del teléfono`, `pintadas N` con `frame X ms`, y `▲▼◀▶`
+  mueven el mapa **sin saltos** (la carretera se desliza bajo el rider).
+- [ ] **A5 · `pantalla TFT ON` sostenido, y la tecla de potencia.** Con la pantalla del teléfono
+  encendida, `pantalla TFT ON` se sostiene y `frames` sube. Apagar la pantalla con `KEY_POWER` (mantener
+  ◀/▶) y comprobar que el mando llega (`mando: … capturada=sí`) **sin imagen**; medir el consumo del
+  teléfono en la ruta real (`dumpsys input` marca el QXS-001 como `IsWaking: false`).
+- [ ] **A6 · El retardo del espejo.** Con `svc: … publicación→red X ms · escritura TCP Y ms` en el log:
+  mover el mapa con `▲▼◀▶` y mirar cuánto tarda la TFT (<1 s); después cerrar el teléfono y seguir
+  moviendo: `la cámara la manda la TFT` se mantiene, y no hay `duerme`/`adopta` cada pocos segundos.
+- [ ] **A7 · La puerta del pintado con el chip `espejo de cámara` apagado.** Con el móvil despierto y el
+  chip apagado: `el panel pinta su propia cámara en el rider (zoom 16,0)`,
+  `mapa: teselas en pantalla: z16 … pintadas ≥ 6`, `bytes` subiendo, y la TFT pintada **sin parpadeo**.
+- [ ] **A8 · Heading-up.** Conduciendo con rumbo 90° (este): la carretera queda arriba y el norte a la
+  izquierda, el panel, la carta, el HUD y el anillo **rectos**, y `▲▼◀▶` deslizan la carretera sin
+  acumular la tesela de error. El rumbo llega del manillar (`manillar: rumbo`).
+- [ ] **A9 · Capas y bits.** `Foto` y `Híbrida` con el manillar, con el teléfono dormido: la foto y la
+  foto con las calles escritas. `el encoder se reinicia con 3 bits/píxel (capa s) · bitrate N`, la foto
+  deja de verse en bloques, y `tools/fps.ps1` no baja de `KB/s p50 ≥ 60`. Al volver a `Carretera`, la
+  misma línea con 2 bits, y el pintado sigue pintando.
+- [ ] **A10 · La carretera pintada.** Guiar una ruta real: línea azul sobre la carretera, rastro gris
+  detrás, pines `A`/`Z`/numerados y el chevrón con rumbo; `Ver ruta` encuadra la ruta en la TFT, y el
+  log dice `ruta X ms`.
+- [ ] **A11 · Las tarjetas pagan la banda.** `🗺` abre la carta de capas **arriba** y las tejas bajan;
+  `🛣` abre el bloque **dentro** de la carta de ruta, abajo, sin tapar la carta de radar; guiando, la
+  carta de línea tiene la altura del raíl y la carta de ruta queda visible debajo;
+  `tools/png-probe.py` con `🗺` y `🛣` abiertos **no** ve cartas montadas.
+- [ ] **A12 · El raíl a escala y hacia arriba.** Dos marcas pegadas: la de mayor prioridad en la fila de
+  su km, y la otra no aparece; el log `línea TFT: N fila(s) en Npx de rail · 1 caída(s)`. Separarlas
+  (10 km y 20 km) → `0 caída(s)` y las dos pintan en su sitio. La carta **no** tiene pie de cuenta (sólo
+  título, raíl y filas). La **dirección**: arrancar la guía en el km 0 pone el disco del rider en la fila
+  de **abajo** y la `🏁` en la fila de **arriba**; al avanzar 2 km el disco está más arriba que antes, con
+  el relleno cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo.
+- [ ] **A13 · Transparencia en la Kove.** Slider al 80 %: la carretera se ve por detrás de la carta de
+  ruta, la píldora y los chips, las letras siguen opacas, y el anillo de `●` marca la fila entera. Al
+  volver al 0 %, la carta pintada se repinta **sin tocar el manillar**. Medir `panel X ms` con el slider
+  movido, y ver el `Dozing` del móvil.
+- [ ] **A14 · La letra y el rojo.** Carta de ruta y píldora legibles al sol con guantes; la teja `■` en
+  **rojo** (no cian) y el `＋` de parada en rojo con `🏁` yellow, distinguibles a 60 km/h; el anillo cae
+  sobre el cuadrado, no sobre la letra suelta. La forma Ajustes de noche (en el móvil) se lee con la tinta
+  clara de la paleta.
+- [ ] **A15 · Ronda final del anillo.** `▲▼` por **todas** las secciones (chips, resultados, waypoints,
+  POIs, radares, alternativas, capas, tejas), `●` acciona, con el móvil despierto y dormido; `● doble`
+  recorre la escala (bloque → carta → capas → paradas); la última teja de guiando queda por encima de la
+  tira de datos; con `UI en TFT` apagado `▲▼` recorre `◎ + − 🗺 🛣` (+ `■`) y **no** encuentra `📍`.
+  `tools/ring-keys.ps1` sigue verde (móvil 43 / TFT 38).
+- [ ] **A16 · La pill es la única puerta de la fila de paradas.** Con la carta **vacía**: la pill pintada
+  por encima de la tira de datos, `▲▼` para en la pill `P`, `●` abre la fila; `✕` (última teja de la fila)
+  cierra, y `● doble` da la carta de giros de la app. Con la carta **cargada**: la pill no se pinta y
+  `▲▼` no para en `P`, y el camino del rider es `🛣` → `Vaciar`. La columna de tejas es **6 planeando /
+  7 guiando** (`N ◎ + − 🗺 🛣` + `■`), sin `📍`.
+- [ ] **A17 · La superficie de búsqueda sólo existe con la carta vacía.** Con la carta cargada, `togglePois`
+  **rechaza** la pill y lo escribe en el log (`Vaciar` es la puerta); escribir una parada
+  (`RouteOps.appendWp`, `insertStopInRoute`) **cierra** la superficie y lo escribe; `● doble` **no** baja el
+  peldaño de la búsqueda si la superficie no está en pantalla. Guiando la búsqueda no se pinta, y la pila de
+  giros de la app sube a la cabecera (`KoveSize.SDK_TOP`).
+- [ ] **A18 · La carta de ruta en la Kove.** Guiando: `🛣` pinta la carta en la esquina abajo-izquierda de
+  600x1024, `▲▼` recorre `card/alt::<n>` y `●` pone la fila, `Calcular` barre las variantes en la misma
+  carta, `Seguir` arranca y la carta deja de pintarse, `Vaciar` vacía; `●` sobre `Seguir` **no** arranca sin
+  ruta; `● doble` cierra bloque → carta → capas → paradas. Con la carta **vacía**, la TFT pinta la carta con
+  la cabecera del motivo (`la carta está vacía: un destino en la pill`) y `Vaciar` (`la TFT` en el log)
+  escribe `no hay paradas que vaciar`.
+- [ ] **A19 · Ningún radar en la carta pintada.** En la carta pintada **no** hay fila, teja ni línea de
+  radar; `Radares avisos` de la carta `🗺` pintada es la **única** puerta de la vigilancia, y `▲▼◀▶` con `●`
+  no encuentran `card/avisos` ni ninguna clave de radar.
+- [ ] **A20 · El aviso de `● largo` en la Kove.** `● largo` con la TFT mirando el mapa: en la Kove se leen
+  las tres palabras del modo (`Modo UI: …`, `Modo mapa(paneo): …`, `Modo mapa(zoom): …`) en los tres modos,
+  y el anillo aparece **sólo** en modo UI. Con el móvil en el bolsillo la línea se sostiene; con el teléfono
+  encendido, el Toast y la línea de la TFT dicen lo mismo.
+- [ ] **A21 · El mando con la pantalla apagada.** Permisos de accesibilidad (el log tiene que decir
+  `servicio de accesibilidad conectado`), la fila `Mando QXS-001` de Ajustes con `KoveState.qxsKeys`, y
+  `▲▼◀▶` llegan por la media sesión (`mando: sesión: código 87 … capturada=sí`); si el log no tiene ninguna
+  línea `mando:`, el teléfono estaba dormido y la fila lo dice (`sin teclas: el mando sólo suena con el móvil
+  encendido`).
+- [ ] **A22 · Guía OSM (P6) en la Kove.** Con `Rutas solo por caminos legales` = on y el teléfono **asleep**:
+  la carta pinta `card/alt::0` con `Seguir`, `▲▼` recorre la fila y `●` la pone, y la línea pintada es la
+  carretera del router (los `track` y los caminos legales). La cámara `osmCam` **sigue al rider** (el centro
+  es el rider, heading-up con el `bearing` de la carretera proyectada, y el SDK no tiene ruta que guiar);
+  TTS + vibración en las bandas 400/120/150, `Estás fuera de la ruta` **una** vez por salida, y el recálculo
+  tras **8 s sostenidos** (no repite en 120 s); `KB/s entregados` medidos con `tools/fps.ps1`. La respuesta
+  200 del router y el arranque de `Seguir` siguen sin medirse (la sesión de 2026-11-20 quedó bloqueada por
+  el keyguard).
+- [ ] **A23 · Recálculo interno guiando.** Guiando, salirse de la ruta: la carta de ruta desaparece, la
+  línea se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja.
+- [ ] **A24 · La línea de OSM y su encuadre (P5).** La línea de OSM pintada en la TFT con el mirroring en
+  marcha, y el encuadre de una curva que rodea la ciudad.
+- [ ] **A25 · P1: las tres conexiones en paralelo, sólo con la pantalla apagada.** Con la moto encendida y
+  el móvil apagado: `tools/bench.ps1 -Slug kove-tile-A -Clear -Grow -Seconds 30`,
+  `tools/capture.ps1 -Slug kove-tile-A -All` y `tools/fps.ps1 -Log …`. Leer
+  `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N` y `última red`. Metas: tesela del
+  centro **< 300 ms**, pantalla nueva entera **< 1,5 s**, paneo rellena 4 teselas **< 300 ms**, teselas
+  pintadas p50 **≥ 6**, `frame ms` p90 **< 13**, KB/s entregados p50 **≥ 60**.
+- [ ] **A26 · P2: la cola de la marcha pretraída.** Con la pantalla apagada, panear: `pantalla nueva
+  < 1 s` y paneo **sin tocar la red** (la anilla en el rumbo, la `z-1` del zoom out y el corredor de la ruta
+  salen de la cola), con `MAX_MEM_BYTES` mandando y `cola ≤ 40`.
+- [ ] **A27 · Preview del frame del pintado en el teléfono (con la Kove en marcha).** Ajustes → abrir
+  `Ver en el teléfono el frame del pintado`, `Iniciar mirroring`, apagar la pantalla del móvil: la caja
+  (300x512, ratio 600x1024) pinta teselas y paneles, **no** un cuadrado negro, y la línea dice
+  `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N`. Con la preview cerrada, el latido
+  no compone copia.
+
+### B. El teléfono, sin la bici
+
+- [ ] **B1 · La carta de ruta es la única interfaz de rutas.** `Calcular` visible en la cabecera con una
+  sola parada, **sin** abrir `🛣`; la tanda **abre** la lista de rutas en la carta y la segunda tanda **no** la
+  cierra; `Seguir` activo sólo con ruta elegida; `📍` **no** añade chips, filas, textos, filas de radares,
+  censo ni teja de radar dentro de la carta; la línea amarilla y el pie del SDK (168 dp) quedan fuera; `Vaciar`
+  quita carta, overlay amarillo, coordenadas del envelope y gráfico del SDK; y con la carta vacía `🛣` pinta
+  la carta con la cabecera del motivo y cada puerta escribe su motivo (`no hay ruta`, `no hay destino para
+  calcular rutas`, `no hay paradas que vaciar`). `capture.ps1 -Slug carta-unica -Dump -Screen`.
+- [ ] **B2 · La carta de guiado y `■`.** Tras `Seguir` se ve la carta de giro arriba-izquierda y `■` está
+  rojo; el log dice `la guía arranca: navRunning es true, así que ■ está en la columna`.
+  `capture.ps1 -Slug guia-turn-card -Dump -Screen`.
+- [ ] **B3 · El radar sale de la carta.** Con una ruta en la carta, la carta **no** tiene lista
+  `Radares del camino`, línea del censo, filas de radares, teja `Avisos` ni línea 1 km / 500 m / 200 m;
+  `Calcular`, `Seguir`, `Vaciar`, los waypoints y las filas `🛣` siguen pintados. La teja `📷` del panel `🗺`
+  enciende y apaga voz y vibración, `Radar (lista)` de la fila de chips saca el censo, y la tarjeta de radar
+  de arriba a la izquierda sale al pasar el radar guiando. `capture.ps1 -Slug radar-fuera-de-la-carta -Dump -Screen`.
+- [ ] **B4 · Transparencia en el teléfono.** `Transparencia de las cartas` al 0 %: píldora, carta de ruta y
+  chips **opacos** (el mapa no se ve a través), medido por `tools/palette-audit.ps1` en la zona de la carta;
+  al 56 % de día la carta es la `#70` de CartoDroid; `●` da pasos de 10, y al techo (80) vuelve a 0.
+  `capture.ps1 -Slug panel-alpha -Screen`.
+- [ ] **B5 · Familia de rutas.** Con la fila **off**, `Calcular` barre las variantes del SDK y `Seguir` guía
+  con el SDK; con la fila **on**, `Calcular` pregunta a Valhalla y la carta pinta
+  `camino del router (N km de camino)`. La línea de familia (`ruta: Ajustes pone Rutas solo por caminos legales
+  = … · ONROAD/OFFROAD`) sale **una** vez por cambio; las 4 filas de `Tipo de ruta` están **desactivadas y
+  pintadas suaves**, con la razón en el log, y tocar una desactivada **no** escribe preferencia.
+  `capture.ps1 -Slug familia-rutas -Dump -Screen`.
+- [x] **B6 · La línea y la carta en las bandas del teléfono** — **medido el 2026-11-22**
+  (`tmp/field/2026-11-22-sdk-bands-8`, `tmp/field/2026-11-22-plan-framing-check`, teléfono 1080x2400, guía en
+  marcha): `la carta de ruta ocupa 1690px de abajo: la ruta se encuadra fuera de la carta`,
+  `la línea de ruta ocupa 304px de la izquierda: la ruta se encuadra a su derecha`, y
+  `línea de ruta: 7 marca(s), banda arriba 290px, carta arriba 710px, sala 133dp, raíl 133dp -> pintada`.
+  La misma prueba en la Kove es **A11** y **A12**.
+
+### C. El banco de mesa, sin la moto (falla hoy, y el banco no sustituye la Kove)
+
+- [ ] **C1 · Conseguir `Dozing` en `tools/tft-bank.ps1`.** Las dos sesiones del 2026-11-23
+  (`tmp/bench/2026-11-23-bank2`, `bank3`) acabaron `VEREDICTO: falla` con `frame p90 14 ms` (meta < 13) y
+  `pintadas p50 0` (meta ≥ 6), y `wakefulness: arranco Awake · tras POWER Awake · tras WAKEUP Awake`: el
+  teléfono **nunca durmió**, así que el gate de apagado no se abrió (`conexiones apagado: 0`, `cola max 208`).
+  Con `Dozing` hay que leer `conexiones 3 de 3 (móvil apagado: en paralelo)`, `cola ≤ 40`,
+  `calentado ≤ 1500 ms`, `pintadas p50 ≥ 6`, `frame p90 < 13` y `paso→frame` tras el pan simulado.
+- [ ] **C2 · El mapa del banco sale oscuro.** `tools/png-probe.py` de `tft_frame.png` (2026-11-23) dice
+  **20,7 % de píxeles negros** en el área del mapa, 10,2 % en la columna de tejas y 11,1 % en el panel
+  superior derecho, con `ruta pintada 0,63 %` y `chevrón 4,67 %`; `tft_service.png` sale 0,0 %. La meta es la
+  misma que en la moto: **0 % de negro en las cinco bandas**.
+- [ ] **C3 · La bomba con la carretera y la guía puestas.** `tools/kove-shape.ps1 -Png … -Color FFFF00`
+  sobre el cuadro pintado, con ruta de dos paradas en híbrida y en satélite con rumbo 90°, y `tools/bench.ps1
+  -From <log>` para los números de la meta sobre la captura guardada.
+
+### D. Los checks que se corren en cada commit
+
+- [ ] **D1** `\.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
+  quede en `tmp/jvm/`. Hoy: **42 clases, 309 tests** verdes (`tmp/jvm/2026-11-23-test/`).
+- [ ] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
+  `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, y
+  `ajustes/*` teléfono-only.
+- [ ] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 = fuga
+  en la raíz).
+- [ ] **D4** `AGENTS.md` dice «37 clases, 281 tests»: son **42 clases, 309** (2026-11-23). La línea se
+  actualiza en el próximo cierre.
+- [ ] **D5** Pegar en el commit las líneas del log (`mando:`, `TFT:`, `línea TFT:`, `conectar:`, `wifi:`):
+  la evidencia de un commit son **las líneas**, no el fichero (`tmp/` es scratch).
+
+### E. Bloqueados y decisiones de producto
+
+- [ ] **E1 · La voz, la vibración y el arranque de `Seguir` de la guía OSM están bloqueados por el
+  keyguard, no por el código** (`isKeyguardShowing=true` el 2026-11-20, `tmp/device/2026-11-20-osm/notes.txt`):
+  hacen falta los dedos del rider, y la respuesta 200 del router sigue sin medirse.
+- [ ] **E2 · P4 · cache compartida:** sólo existe si las dos superficies piden la misma tesela `z/x/y` a un
+  proveedor **con licencia** (OSM/MapTiler/Mapbox/HERE/ESRI); la clave de Maps no cubre `mt1.google.com/vt`.
+  Decisión de producto y licencia, escrita en `docs/tft-tiles.md`.
+- [ ] **E3 · P7 · un solo motor de mapa:** con proveedor licenciado es legal; con Google, mover el teléfono a
+  osmdroid deja el Navigation SDK fuera de la pantalla. Decisión: el motor único no se hace mientras el SDK
+  manda en la pantalla del teléfono.
+- [ ] **E4 · Ver la pantalla TFT en el teléfono:** la puerta de banco es elegir una de tres (surface del
+  encoder en un `SurfaceView`/`TextureView`, `VirtualDisplay` en el display del teléfono, o `TftPanel` sobre un
+  canvas del teléfono). La primera conserva la fuente única de `TftFrameSource`, la segunda cambia la
+  arquitectura, la tercera duplica la pintura. No hay `TftActivity` en el manifiesto, y la prueba sin moto se
+  cierra con `tft_paint_debug.png`.
+- [ ] **E5 · `Bici`:** aplazado por el rider (2026-11-21). La fila `Moto`/`Bici`, los umbrales y
+  `costing=bicycle` **no** están; las dos familias ruedan como moto (`docs/route-card.md`).
+
 ## Estado de la maquinaria (lo que ya vive, no hay que tocar)
 
 - `core/RemoteUiFocus.kt` — el anillo es una **clave**, no una posición; los controles se
@@ -73,6 +282,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   **Sustituye** la columna `N ◎ + − 🗺 📍 🛣 ■` y el recuento de tejas **7/8** de las notas de 2026-08-13 y
   2026-11-23: la columna es **6/7**, la pill `P` es la puerta de la fila **sólo con la carta vacía** (el
   espejo encendido o apagado), y las líneas de campo pegadas en esas notas no se editan.
+  **Pendiente: A16.**
 - [~] **2026-11-23 · [hardware] La superficie de búsqueda (pill, fila de chips, resultados) sólo existe con
   la carta vacía** — la regla del rider: *con la ruta cargada la búsqueda no aparece; aparece cuando no hay
   ruta cargada*. La regla vive en `core/SearchRules.kt` (`visible(routeSize, navRunning) = routeSize == 0 &&
@@ -91,6 +301,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   **Medir en la Kove**: con la carta cargada, la pill `P` no está en el anillo y `▲▼` no para en ella; con la
   carta vacía (`Vaciar`), la pill vuelve, `▲▼` para y `●` abre la fila; el log tiene que escribir la línea de
   rechazo y la línea de cierre. commit: `78d964f` `busqueda: la superficie de pill, chips y resultados solo existe con la carta vacia`
+  **Pendiente: A17.**
 - [~] **2026-11-23 · [hardware] El token de la captura de pantalla es de una sola display: el espejo no
   se reconstruye al despertar el móvil** — el log del campo del 2026-11-22 (`tmp/field/2026-11-22-tft-frozen2/`,
   línea 6810) escribió `CRASH en main` con `java.lang.SecurityException: Don't re-use the resultData` en
@@ -106,6 +317,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   escribir `modo pintado` con la línea `el token de la captura está gastado`, **ningún** `CRASH en main`, la
   TFT pintando con teselas, y al volver a `Iniciar mirroring` y aceptar la ventana, `modo espejo: display N`
   con la pantalla del móvil volcada. commit: `670d617` `espejo: el token de la captura es de una sola display y la display se crea dentro de runCatching`
+  **Pendiente: A3.**
 - [~] **2026-11-23 · [hardware] La línea de ruta pinta a escala y corre de abajo hacia arriba: cada marca
   en la fila de su km, y si dos se solapan no se pintan las dos** — el rider lo midió: una gasolinera a
   10 km y un radar a 11 km salían
@@ -139,13 +351,14 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   la guía en el km 0 pone el disco del rider en la **fila de abajo** del raíl de la TFT, la `🏁` está en la
   **fila de arriba**, y al avanzar 2 km el disco tiene que estar **más arriba** que antes con el relleno
   cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo. commit: `452e7a2` `linea: el rail corre de abajo hacia arriba` + `335e3b1` `linea: la carta deja de pintar el resumen de POIs debajo del rail`
+  **Pendiente: A12** (y el banco: C1, C2).
 
 
 ## Pendientes y bugs que el código ya puede cerrar
 
 - **Recálculo interno**: `RouteRecalcUiTest` fija que SDK/router interno oculta la carta de ruta y
   deja pintar la línea. Comprobación física: guiando, salirse de la ruta; la carta desaparece, la línea
-  se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja.
+  se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja. **Pendiente: A23.**
 
 - **2026-11-23 · [hardware] «Conectar moto» con la WiFi de la moto guardada: una sola pulsación, sin
   pantalla de elegir red.** La regla está escrita una sola vez (`WifiProbe.connectStepOf`, 6 pruebas JVM en
@@ -161,6 +374,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
   primera vez (red **olvidada** en Ajustes WiFi) tiene que decir `Sigues fuera de CQKY_…` y dejar la puerta
   de Ajustes WiFi. Comprobar también que Android **no** mantiene la red de la moto si el teléfono se queda
   en una red con internet (la línea `Conectado a X · la red de la moto está guardada` lo dice).
+  **Pendiente: A1.**
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
 
@@ -221,6 +435,7 @@ la carta de la TFT en el segundo, y `tools/ring-keys.ps1` sigue verde.
 Los números que se comparan con la sesión anterior: `pantalla 80 %`, `p50`/`p90` de `calentado`, `ultima red`
 y `frame` (`tools/tft-bank.ps1`), y `bytes=` KB/s entregados (`tools/fps.ps1`, meta p50 ≥ 60). La línea de
 diagnóstico del pintado es `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar`.
+**Pendiente: A8, A10, A12, A25, A26.**
 
 
 2026-11-19 · [hardware] Ver la pantalla TFT en el teléfono, sin moto
@@ -236,6 +451,7 @@ en el hotspot de la moto. La puerta de banco es elegir una de tres: mostrar el s
 `TftPanel` sobre un canvas del teléfono. La primera conserva la fuente única de `TftFrameSource`; la segunda
 cambia la arquitectura; la tercera duplica la pintura. La prueba sin moto se cierra con el PNG
 `tft_paint_debug.png` (616 volcados en la sesión), no con la pantalla del teléfono.
+**Pendiente: E4 y A27.**
 
 2026-08-13 · [hardware] P0 TFT: la TFT mostraba solo el mapa, sin tejas, sin caja de búsqueda, sin paneles
 `TftPanelOverlay.renderAll` ponía la ventana entera `GONE` con `UI en TFT` apagado. La regla queda escrita: `UI en TFT` apaga las tarjetas del móvil que se espejan (píldora, chips rápidos, resultados, tarjeta de ruta, tarjeta de radar, barra de guía), **no** la columna de tejas `N ◎ + − 🗺 📍 🛣 ■` ni los paneles del slot de arriba. `🗺` es la puerta del propio chip `UI en TFT`, así que con la columna apagada el interruptor no tiene vuelta y el manillar se queda sin ninguna puerta. La columna se pinta siempre (`renderTiles` fuerza `tilesBox` visible), `renderAll` mantiene la ventana `VISIBLE`, y `PanelRing.visibleInOverlay` mira los **ancestros**: una fila de una tarjeta `GONE` no está en la TFT, así que sus tejas no entran en el anillo (`●` no puede pulsar lo que el rider no ve). `RemoteUiFocus.activeOwner` deja de pedir `UI en TFT` para que la TFT mande, y `TftRemoteUi.renderRemoteUi` pinta la ventana.
@@ -243,6 +459,7 @@ cambia la arquitectura; la tercera duplica la pintura. La prueba sin moto se cie
 Y el factor de escala, la otra mitad del mismo síntoma: con 0.5 una letra de tarjeta es 15 px = 1,2 mm y una teja 44 px = 3,5 mm, la mitad del tamaño físico que el mismo control tiene en el móvil (2,4 mm, 7 mm), y por debajo de 1,5 mm el reading del manillar no lee. 0.7: letra de tarjeta 21 px = 1,67 mm, teja 61 px = 4,8 mm, y las 8 tejas de guiando siguen cabiendo (8·61 + 7·11 = 565 px, de y 152 a 717, encima de la tira de datos que empieza en 768; a 0.75 la teja es 66 px y `■` cae bajo la tira, fuera de la pantalla, y el anillo la rechaza). El log lo comprueba: `columna de tejas: N tejas de y 152 a ... · la última teja queda X px por encima`, y el log del espejo dice `espejo de UI apagado · los tiles siguen en la TFT`.
 
 Prueba de campo: `▲▼` sobre las tejas de guiando (la última debe quedar por encima de la tira de datos), palabras legibles al sol en la tarjeta de ruta y en la píldora, y con `UI en TFT` **apagado** `▲▼` recorre `◎ + − 🗺 🛣` (más `■` guiando): **`📍` sale de la columna con el espejo apagado**, porque las tejas que abren tarjetas espejadas no se dibujan — una puerta sin nada detrás es el botón muerto de P2, y el anillo debe rechazarla. `🗺` sigue siendo la puerta del chip `UI en TFT`. Con `UI en TFT` **encendido**, la píldora, los chips, los resultados, la tarjeta de ruta, la tarjeta de radar y la barra vuelven, `📍` vuelve a la columna, y `▲▼` entra en sus filas.
+**Pendiente: A15 y A16** (la columna es **6/7** y `📍` sólo existe con la carta vacía).
 
 2026-11-17 · [hardware] P0 lag: la TFT copia el mapa del móvil con retardo, y el log no medía el retardo
 El log de la sesión de las 22:41 (hotspot CQKY, escala 0.7) dice que la **maquinaria de frames va bien**: ventana a 28,6–30,4 fps constantes, 120–240 KB/s, `vídeo=true` del minuto 22:41:42 a 22:43:44. Los contadores `frames=`/`bytes=` no explican el retardo, porque dicen cuántos frames salen, no **cuándo** llega un frame después de que el móvil mueva la cámara. Así que la app ahora lo mide en los dos números que le pertenecen al móvil: `publicación→red` (ms desde publicar una cámara en el mapa del móvil al primer frame escrito después de ella, o sea render + encode + primera escritura) y `escritura TCP` (ms que la escritura está bloqueada, con cuántas pasan de 30 ms). La línea `svc:` de cada 5 s los lleva. Prueba: mover el mapa en el móvil, mirar el log y ver los ms; si la escritura aparece bloqueada, el cuello está en la red/TFT y el encode se atraganta (el `Broken pipe` del log muere bajo esas escrituras).
@@ -254,6 +471,7 @@ El log también muestra una palanca de la propiedad de la cámara: **7 ciclos `e
 Dos ruidos del log que eran falsos positivos: `el socket TFT no se pudo ligar a la red del hotspot: Socket is connected` (3 veces) — `Network#bindSocket` rechaza un socket ya conectado, y un socket aceptado está conectado: la ruta la decide la interfaz donde escucha el listen socket, que ya está ligada a la IP del hotspot. Se quita el bind de los aceptados y la línea sale del log. Y las 7 líneas `Unable to resolve host places.googleapis.com` con `0 más cercanos`: dentro de la red de la moto no hay internet, y el rider leyó la píldora como rota. La primera vez que pasa, el log dice que buscar necesita datos del teléfono, y que la red de la moto sólo mueve el mapa.
 
 Prueba de campo (necesaria, el retardo no se ve en el emulador): con `svc: … publicación→red X ms · escritura TCP Y ms` en el log, mover el mapa con `▲▼◀▶` en el manillar y mirar cuánto tarda la TFT en copiar; después **cerrar el teléfono** (pantalla off, en el bolsillo) y seguir moviendo el mapa con el manillar: la línea `la cámara la manda la TFT` debe mantenerse y la TFT debe seguir su propia cámara, sin `duerme/adopta` cada pocos segundos. El log de 22:43:44–22:44:06 muestra la moto apagándose (`Broken pipe`, `BLE GATT status=8`, `el móvil se ha ido del hotspot`), así que esa parte de la sesión no es prueba de nada.
+**Pendiente: A6.**
 
 2026-11-17 · [hardware] P0 pantalla negra: con la pantalla del móvil apagada la TFT se ve negro, y el enlace sigue vivo
 El rider lo describe y el log lo firma: **`vídeo=true` y `frames` congelado** (23:25:25–23:25:35: `frames=1556` tres líneas seguidas, `publicación→red sin publicación`, `escritura TCP sin escrituras`). El enlace TCP con la TFT está vivo, la ventana del panel está visible en display 12, y la superficie del encoder no recibe nada, así que la pantalla de la moto se queda en el último frame (negro).
@@ -269,6 +487,7 @@ La build con la bandera se probó a las 08:25 y **la bandera no sostiene la disp
 Queda fuera de la app, y es la pregunta del log: **la pantalla del móvil se apaga con la tecla de potencia**. La app puede mantenerla encendida, y el rider la apaga; `dumpsys input` marca el QXS-001 como `IsWaking: false`, así que sus teclas no lo despiertan y sólo `KEY_POWER` (mantener ◀/▶) lo enciende. Si en campo el log dice `pantalla TFT ON` y `frames` sube con la pantalla del teléfono encendida, el mapa de la TFT está vivo; si el rider apaga la pantalla, la TFT se negro y el mando llega (`mando: … capturada=sí`, `manillar: paneo este`) sin imagen, que es el caso que el rider describe. En el bolsillo con pantalla encendida: el consumo del teléfono es el precio, y se mide en la ruta real.
 
 Prueba en la moto (obligatoria, es la que el rider pide): entrar en el hotspot, dejar que la TFT pinte el mapa, apagar la pantalla del móvil y meterlo en el bolsillo. En el log: `pantalla TFT ON` debe sostenerse, `frames` debe seguir subiendo, y `▲▼◀▶` deben mover el mapa de la TFT. Los mandos llegan con la pantalla apagada por la media sesión (medido: `mando: sesión: código 87 … capturada=sí`, `manillar: paneo este (the step of the live camera of la TFT)`, `map: paneo del panel …`), y el `dumpsys input` del teléfono marca el QXS-001 como `IsWaking: false`, así que sus teclas no despiertan el teléfono y sólo `KEY_POWER` (mantener ◀/▶) lo enciende.
+**Pendiente: A5.**
 
 2026-11-18 · [hardware] P0 arquitectura: la display virtual no es la fuente del cuadro, y la app tiene que pintarlo (`GlFrameWriter` + `TftFrameSource`)
 El rider tiene razón: **MudNav mantiene el mapa en la pantalla de la moto con el teléfono dormido**, y eso no se puede hacer pidiéndole el cuadro a la pantalla. El banco lo midió tres veces, y las tres contestan lo mismo:
@@ -282,6 +501,7 @@ La salida es la de los apps que sí hacen esto: **la app dibuja el frame y se lo
 La **imagen del mapa** es lo que el área del mapa no puede sacar de los datos de la app, y la fuente es la **Google Static Maps API** (`TftMapSource`): la imagen de 600x1024 en la posición, el zoom y la capa que `CameraMirror.panelCam` manda, con caché en los archivos del app. Medido en el banco, con el teléfono en WiFi de sobremesa: la petición de `15_331091_-30333_roadmap` trajo la imagen **600x1024**, `última red 891 ms`, `sin fallos`, y el `Bitmap` volcado y medido con `tools/png-probe.py` es el mapa de Google con las tejas y los paneles encima (media de la pantalla `(233,231,230)`, mapa `(237,232,231)`, tejas `(235,230,227)`, banda de la moto `(229,231,231)`). Las dos palancas que la API obligó a escribir: el `size` máximo de la petición es 640x640, así que el cuadro de la moto se pide `size=300x512&scale=2` (pedir `600x1024` es un 400, no una imagen), y la petición es red, así que **no va en el hilo principal** (el banco midió `NetworkOnMainThreadException` en el receiver): en el servicio la bomba de frames es un hilo, y el banco tiene que ser un hilo. El hotspot de la moto no tiene internet, el proceso del servicio **no está atado** al hotspot, y la imagen sale por los datos del teléfono. La caché va cuantizada por zoom (a zoom 16 el paso es ~0,6 km): un paneo dentro de la misma manzana repite la imagen del disco, y un paneo real pide una vez.
 
 Prueba en la moto (obligatoria, el cuadro pintado no se ve en el banco sin la moto): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar las tejas, el anillo, los paneles y el mapa que la app compuso, y `▲▼◀▶` deben moverlo. El log: `encoder alimentado por la app, sin display` en el arranque, y `frames GL` subiendo con `mWakefulness=Dozing`.
+**Pendiente: A4.**
 
 2026-11-18 · [hardware] P0 montaje: la bomba de frames vive en `MirrorService`, y el panel es un árbol de vistas sin ventana (`TftPaintPanel` + la bomba a 10 Hz)
 
@@ -294,6 +514,7 @@ La imagen en caché se partió en dos: `request()` (el hilo de `TftMapSource`, l
 El GPS del modo pintado lo pide el servicio (`startGpsFeed`, 1 s, `Priority.PRIORITY_HIGH_ACCURACY`) porque el listener de la actividad está pausado con la actividad en el bolsillo; por eso el manifest añade `ACCESS_BACKGROUND_LOCATION` (API 29+: un feed de posición en segundo plano necesita el permiso, y el servicio ya es `foregroundServiceType=location`).
 
 Medidas pendientes (el teléfono no estaba conectado esta sesión): en el banco, con `mWakefulness=Dozing`, `frames` debe subir y `pintado:` debe decir la imagen cacheada; en la moto, la pantalla con las tejas y el mapa, y `▲▼◀▶` moviéndolo. Ninguna de las dos sustituye la Kove real.
+**Pendiente: A4 y C1.**
 2026-11-18 · [hardware] Banco en verde: la app pinta con el teléfono dormido, y el cuadro pintado se mide
 
 Medido en el teléfono, sin la moto, con `mWakefulness=Dozing` después de `KEYCODE_POWER`: `frames GL` subiendo `299 → 342 → 429 → 516 → 603 → 690 → 733`, `frames` del encoder `598 → 683 → 1205 → 1466`, `último pintado 5–6 ms`, `gl ok`, `mapa 600x1024`, `imagen cacheada … · última red 0 ms · sin fallos`, `la cámara la manda la TFT`. El log dice `frame pintado volcado (debug) en tft_paint_debug.png · frames=602 · pantalla del móvil APAGADA`, y `tools/png-probe.py` midió ese PNG con la pantalla negra: banda superior `(242,240,229)`, columna de tejas `(240,239,230)`, área del mapa `(237,238,234)`, banda de la moto `(238,235,227)`, panel superior derecho `(239,240,238)`, media de la pantalla `(239,238,231)` — **0 % de píxeles negros en las cinco bandas**, con la pantalla del teléfono apagada y sin display ni compositor en la cadena.
@@ -301,6 +522,7 @@ Medido en el teléfono, sin la moto, con `mWakefulness=Dozing` después de `KEYC
 El feed de GPS del servicio quedó confirmado por la posición, no por la línea del log: la clave de la caché pasó de `16_683251_-77767` a `16_683252_-77768` (lat 41,678, lng -4,748: la posición real del rider, no la cámara de banco de Madrid), así que el feed de 1 s llegó con el móvil dormido, `ACCESS_BACKGROUND_LOCATION` fue aceptado, y la imagen se pidió y cacheó desde el hilo de `TftMapSource`. La bomba pinta ~8,6 fps reales en el banco, y `600 frames descartados: la TFT no tiene abierto el puerto de vídeo` es lo que se paga sin la moto.
 
 Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la pantalla apagada, la TFT debe pintar tejas, anillo, paneles y mapa, y `▲▼◀▶` deben moverlo. El log debe decir `encoder alimentado por la app, sin display` en el arranque y `frames GL` subiendo con la moto conectada.
+**Pendiente: A4 y A25.**
 
 2026-11-18 · [hardware] El mapa negro de la TFT: dos causas medidas, y la prueba en la moto
 
@@ -312,6 +534,7 @@ El rider contó que la TFT pinta tejas, paneles y anillo (la bomba de frames de 
 Medido en el banco con el teléfono en WiFi de escritorio: `los datos del teléfono están disponibles: la imagen del mapa sale por ahí y el TCP de la TFT se queda en la WiFi de la moto`, `imagen pintada: clave 16_683252_-77767_roadmap centro 41.7023 -4.7465 zoom 16 · desplazamiento dx=0 dy=0`, `salida por datos del teléfono · sin fallos`, y `tools/png-probe.py` sobre el cuadro pintado: mapa `(237,238,234)`, tejas `(240,239,230)`, banda moto `(238,235,227)`, panel `(239,240,237)`, media `(238,237,231)` — **0 % negro en las cinco bandas**.
 
 Prueba en la Kove real (obligatoria, el banco no la sustituye): con el teléfono en el bolsillo y la moto en su hotspot sin internet, la TFT debe pintar el mapa de carreteras, tejas, anillo y paneles; `▲▼◀▶` deben moverlo, y el log debe decir `salida por datos del teléfono` con `imagen pintada: clave … roadmap`. La capa satélite queda sólo en el móvil.
+**Pendiente: A4 y A9.**
 
 2026-11-19 · [hardware] Banco en verde: la TFT pinta con la pantalla del móvil apagada, y el mapa
 ya es caché de teselas
@@ -339,6 +562,7 @@ del mando, sin manillar`
 **Prueba en la Kove real (obligatoria, el banco no la sustituye):** con el teléfono en el bolsillo y la
 pantalla apagada, la TFT debe pintar las teselas, el anillo, los paneles y la carretera; `▲▼◀▶` deben
 mover el mapa sin saltos, y el log debe decir `pintadas N` teselas con `frame X ms`.
+**Pendiente: A4 y A25.**
 
 2026-11-19 · [hardware] Capas de la TFT: la mesa es `MapLayers` (`y` híbrida, `s` foto, `p` relieve,
 `m` carreteras), la chip `Híbrida` existe, y la foto paga 3 bits por píxel
@@ -365,6 +589,7 @@ etiquetas de carreteras` · `espejo: la capa de foto paga 3 bits por píxel, la 
 **Prueba en la Kove real (obligatoria):** tocar `Foto` y `Híbrida` con el manillar y ver la foto y la
 foto con las calles escritas en la pantalla de la moto, con el teléfono dormido; medir si la foto
 sigue siendo legible con el bitrate de 3 bits, y si al cambiar de capa hay que reiniciar el codificador.
+**Pendiente: A9.**
 
 2026-11-19 · [hardware] Proyección única y heading-up: la mesa gira con el rumbo, la interfaz no
 
@@ -387,6 +612,7 @@ commit: `mapa: la proyección es una sola, y el mapa de la moto gira con el rumb
 arriba y el norte a la izquierda, el panel y el anillo rectos, y el paneo/zoom con `▲▼◀▶` debe deslizar
 la carretera sin acumular la tesela de error. El rumbo llega del manillar (`manillar: rumbo`), no de la
 bench de banco.
+**Pendiente: A8 y A10.**
 
 2026-11-19 · [hardware] La ruta pintada en el frame: línea azul, funda, rastro gris, pines y chevrón
 
@@ -407,6 +633,7 @@ commit: `espejo: la ruta, el rastro, los pines y el chevrón del rider se pintan
 **Prueba en la Kove real (obligatoria):** guiar una ruta real y ver la línea azul sobre la carretera, el
 rastro gris detrás, los pines de las paradas y el chevrón con rumbo; `Ver ruta` debe encuadrar la ruta
 en la pantalla de la moto, y el log del frame debe decir `ruta X ms`.
+**Pendiente: A10.**
 
 2026-11-19 · [hardware] El cuadrado `＋` de añadir parada es rojo, en las dos pantallas
 
@@ -427,11 +654,13 @@ red-dominante con tinta blanca en los dos modos, y que la pantalla pintada de la
 slot (`kovePalInt`), y fija la multiplicación del alfa (0 % = la carta de la mesa, 50 % = la mitad, el
 techo es 80, y el slider no pasa de ahí) y que la tinta, la hairline, el anillo, el cyan, el yellow y el rojo no se mueven
 con el slider.
+**Pendiente: A13 y B4.**
 
 **Prueba en la Kove real (obligatoria):** con una ruta guiada, la fila de un resultado de la carta
 pintada de la moto tiene que mostrar el cuadrado **rojo** con el `＋` blanco, y el anillo del mando
 (`▲▼` llega a la fila, `●` la acciona) tiene que quedar sobre el cuadrado, no sobre la letra suelta.
 El `🏁` sigue yellow. Con guantes y sol, el rojo y el yellow se distinguen.
+**Pendiente: A14.**
 
 2026-11-19 · [hardware] Transparencia de las cartas: el slider de Ajustes mueve el alfa de la mesa,
 y la TFT repinta con él · **2026-11-20: el slider entra en Ajustes, y 0 % es la carta opaca**
@@ -473,6 +702,7 @@ píldora / los chips en la TFT: la carretera tiene que verse por detrás, las le
 seguir opacas, y el anillo del `●` tiene que marcar la fila entera. Al volver al 0 %, la carta
 pintada tiene que repintarse sin tocar el manillar. Medir el frame del panel (`panel X ms`) con
 el slider movido, y ver el `Dozing` del móvil.
+**Pendiente: A13.**
 
 2026-11-19 · La letra por defecto de los formularios era negro sobre negro
 
@@ -488,8 +718,9 @@ commit: `tema: la letra por defecto de los formularios es la tinta de la paleta,
 se espeja, se lee en el móvil) y comprobar que la letra de las filas, los sliders y los interruptores
 es la tinta clara de la paleta. En la TFT, `TftPanelRender` ya escribe `p.ink` en cada letra, así que
 la carta pintada no cae en negro: leerlo en la pantalla de la moto.
+**Pendiente: A14 y A15.**
 
-- [~] **La carta de ruta entra en el padding de abajo** — **en código** (`core/MapBottomBand.kt`,
+- [x] **La carta de ruta entra en el padding de abajo** — **en código** (`core/MapBottomBand.kt`,
   `MapCentre.bottomPaddingPx`, `MapPreviewCamera`, `bottomBandSlot` en `PhoneMapScreen`). La banda de
   arriba (`MapTopBand`) pagaba el panel `🛣`, la pastilla, la tarjeta de radar y la barra; abajo se
   pagaba el pie del SDK (168 dp) más la barra de navegación. La carta de ruta (planning, a la
@@ -508,8 +739,11 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   924 px, una carta que llega a 1000 px queda topada a 1200 px y deja área visible, el centro del
   encuadre sube 180 px al abrir la carta, y con el panel `🛣` abierto (1308 px arriba) y la carta (924
   px abajo) el centro cae entre las dos paredes.
-  commit: `1854f82`
-  **Prueba en el móvil (obligatoria):** `Calcular` + `Ver ruta` con la carta de ruta abierta (lista de
+  commit: `1854f82` **Medido en el móvil el 2026-11-22** (`tmp/field/2026-11-22-sdk-bands-8` y
+  `tmp/field/2026-11-22-plan-framing-check`): `la carta de ruta ocupa 1690px de abajo: la ruta se encuadra
+  fuera de la carta` y `la línea de ruta ocupa 304px de la izquierda: la ruta se encuadra a su derecha`.
+  **La Kove: A11 y A12.**
+  **Prueba en el móvil (obligatoria, ya pasada):** `Calcular` + `Ver ruta` con la carta de ruta abierta (lista de
   paradas del corredor abierta), la línea amarilla no pasa detrás de la carta, y el log dice
   `la carta de ruta ocupa Npx de abajo`. La carta está a la izquierda, así que la pared izquierda también
   cuenta: si la línea queda detrás de la carta, el **borde de abajo** de la carta entra en el padding de
@@ -567,6 +801,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   `Calcular` barre las variantes en la misma carta, `Seguir` arranca y `Vaciar` vacía la ruta.
   La carta cuelga del ancla de la carta de ruta (600x1024 a 320 dpi), y las filas se ajustan dentro de
   su ancho: las tejas de la carta y sus filas se miran en la pantalla de la moto.
+  **Pendiente: B1 y A18.**
 
 - [~] **Familia de rutas: `ONROAD` es el SDK, `OFFROAD` es el router, y la fila de Ajustes es la puerta** —
   **en código** (`core/RouteFamily.kt`, `core/OsmValhalla.kt`, `core/OsmRoute.kt`, `core/OsmRouter.kt`,
@@ -619,6 +854,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   **Prueba en la Kove real (obligatoria):** `[hardware]` con la fila on y el teléfono **asleep**, la carta pintada
   muestra `card/alt::0` con `Seguir`, `▲▼` recorre la fila y `●` la pone, la línea pintada es la carretera del
   router (los `track` y los caminos legales están en la línea), y `KB/s entregados` se mide con `tools/fps.ps1`.
+  **Pendiente: B5 y A22.**
 
 - [~] **El radar sale de la carta de ruta (móvil y Kove pintada), y la vigilancia tiene una sola puerta** —
   **en código** (`ui/PhoneRouteCard.kt`, `ui/PhoneMapScreen.kt`, `ui/PhoneLayersPanel.kt`,
@@ -647,6 +883,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   **Prueba en la Kove real (obligatoria):** `[hardware]` en la carta pintada de la moto **no** hay ninguna
   fila, teja ni línea de radar; `Radares avisos` de la carta `🗺` pintada es la única puerta, y `▲▼◀▶` al
   recorrer la carta con `●` no encuentra `card/avisos` ni ninguna clave de radar.
+  **Pendiente: B3 y A19.**
 
 - [~] **La carta se cierra al seguir ruta, y `■` es rojo** — **en código** (`core/KoveState.kt`,
   `ui/PhoneMapScreen.kt`, `ui/PhoneRouteCard.kt`, `core/RouteOps.kt`, `core/RouteCardRules.kt`,
@@ -678,6 +915,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   `● doble` cierra bloque/carta/capas/paradas, `■` está en rojo, y `●` sobre `Seguir` no arranca si no hay
   ruta; con la carta vacía, la TFT pinta la carta con la cabecera del motivo y `Vaciar` (`la TFT` en el log)
   escribe `no hay paradas que vaciar`. La teja `■` y la carta se miran en 600x1024 a 320 dpi.
+  **Pendiente: B1 y A18** (la línea `no hay paradas que vaciar` **no** está en ningún log de campo).
 
 - [~] **La carta de guiado y `■` pintan al arrancar la guía** — **en código** (`core/GuidanceCard.kt`,
   `core/GuidanceArrow.kt`, `core/MapTopBand.kt`, `ui/PhoneGuidanceCards.kt`, `ui/PhoneMapScreen.kt`,
@@ -693,7 +931,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   barra. `tools/ring-keys.ps1` acepta `guidance-stop` como hueco solo de móvil. 6 pruebas JVM de
   `GuidanceCardTest` + 1 de `MapTopBandTest`. **Prueba en el móvil (obligatoria):** tras `Seguir` se ve
   la carta, `■` está rojo, `capture.ps1 -Slug guia-turn-card -Dump -Screen` y el log dice `la guía arranca:
-  navRunning es true, así que ■ está en la columna`.
+  navRunning es true, así que ■ está en la columna`. **Pendiente: B2.**
 
 - [~] **Preview del frame del pintado en el teléfono** — **en código** (`core/TftPreview.kt`,
   `KoveState.tftPreview`/`tftPreviewOn`/`tftStatusLine`, el latido de `MirrorService.paintLoop`, la fila de
@@ -709,7 +947,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
   **Prueba en el teléfono (obligatoria, con la Kove en marcha)**: Ajustes → abrir la preview, `Iniciar
   mirroring`, apagar la pantalla del móvil: la caja tiene que pintar teselas y paneles, no un cuadrado negro,
   y la línea tiene que decir `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N`. Con la
-  preview cerrada, el latido no compone copia.
+  preview cerrada, el latido no compone copia. **Pendiente: A27.**
 
 - [~] **El factor de bits del encoder sigue a la capa de mapa, y el pintado reinicia el codec.**
   `core/TftBitFactor.kt` es la tabla: `Foto` e `Híbrida` pagan 3 bits/píxel (una fotografía necesita más bits
@@ -725,6 +963,7 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
     (capa s) · bitrate N`, la fotografía debe dejar de verse en bloques, y `tools/fps.ps1` no debe bajar de
     `KB/s p50 ≥ 60` (la foto paga 1,5× el alambre de la carretera, que es el hotspot de la moto). Al volver a
     `Carretera`, la misma línea con 2 bits, y el pintado debe seguir pintando (el writer nuevo toma la fuente).
+    **Pendiente: A9.**
 
 ## Pruebas
 
@@ -742,11 +981,8 @@ la carta pintada no cae en negro: leerlo en la pantalla de la moto.
       `commit:` escribe el **mensaje** y que el hash se lee con `git log --oneline`; la única línea que
       quedaba con hash (`4774ee7`, la del rail) sí está en el historial. commit: `docs: la lista del mando
       queda sin hashes inventados`
-- [ ] `.\gradlew.bat installDebug` + sesión de campo: pegar en el commit las líneas
-      `mando:` (modo UI, foco, accionada) y `TFT:` del log, porque el anillo se lee en la
-      pantalla de la moto, no en el emulador.
-- [ ] Ronda de campo final: anillo por todas las secciones (chips, resultados, waypoints,
-      POIs, radares, alternativas, capas, tiles), con el móvil despierto y dormido.
+- [ ] Las dos, convertidas en **D5** (las líneas del log en el commit) y **A15** (la ronda del anillo por
+      todas las secciones, con el móvil despierto y dormido).
 
 2026-11-19 · [banco en el teléfono] Capas, teselas, proyección girada, ruta pintada y chevrón,
 medidos en el Redmi Note 14 (Android 16, `pbf6aeyp5p4dxss4`) **sin la moto**
@@ -778,6 +1014,7 @@ El banco se midió con los datos del teléfono, posición real (Zamora/Valladoli
 **Prueba en la moto obligada (el banco no la sustituye)**: hotspot `CQKY_…` con la moto encendida y el
 teléfono conectado, el `17818` de control y el `15456` de vídeo abiertas, `vídeo=true` y
 `la cámara la manda la TFT` en el log, que es lo que el manillar debe mandar.
+**Pendiente: A4 y A25.**
 
 ## Teselas: la pantalla que tarda en llenarse (plan en fases)
 
@@ -791,6 +1028,7 @@ Por qué tardan: `TftMapSource` tiene **una sola conexión** para todas las tese
 la tesela vista en el teléfono **no** está en la cache de la TFT. Dos caches = dos motores. La
 condición que no se mueve: **el mapa debe verse en la TFT con la pantalla del teléfono apagada**, y
 eso sólo lo da la app pintando sus propias teselas.
+**Pendiente: A25, A26 y C1.**
 
 - [ ] **P1 — `A`: teselas en paralelo, `A` entra sólo con la pantalla apagada** `[hardware]` —
   `TftMapSource`.
@@ -811,6 +1049,7 @@ eso sólo lo da la app pintando sus propias teselas.
   - Con el cambio de la vía espejo, **la `A` vive sólo en el modo pintado**: encendido el pintado está
     cerrado (no hay cola, no hay workers, no hay teselas), así que la prueba física se hace con la
     pantalla **apagada** y el log de la línea `modo pintado`.
+  **Pendiente: A25 y C1.**
 - [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`, **sólo con el móvil
   apagado** — despierto el dispatcher llena la pantalla en secuencia con una sola conexión y vacía la cola);
   `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
@@ -832,6 +1071,7 @@ eso sólo lo da la app pintando sus propias teselas.
   `getMapSnapshotAsync` queda descartado. `[hardware]` pendiente: ver en la Kove que encendido se espeja el
   teléfono y apagado se rellena con teselas, las líneas `modo espejo` / `modo pintado`, y si la Kove estira el
   cuadro (teléfono 1080x2400, display 600x1024) o mete bandas.
+**Pendiente: A2, A3 y A6.**
   commit: espejo `4b93cdc` (la display lleva el contenido del teléfono, no una ventana de la app; la
   aceptación la lanza `Iniciar mirroring`, y el servicio suelta la proyección al dormir la pantalla)
 - [!] **P4 — decideada: las teselas de Google se quedan** — el rider quiere el mapa de Google en
@@ -850,6 +1090,7 @@ eso sólo lo da la app pintando sus propias teselas.
   en Console para scrape de teselas) y usar la clave ahí es riesgo para la clave del proyecto.
   Proveedor: OSM (libre, con uso razonable + atribución), MapTiler, Mapbox, HERE, ESRI (satélite).
   Decisión de producto y licencia, documentada en `docs/tft-tiles.md`.
+**Pendiente: E2.**
 - [ ] **P5 — rutas de OSM pintadas con el sistema actual** — **la parte de pintado está en código** (`core/OsmRoute.kt`, 11 pruebas JVM); `[hardware]` pendiente
   `KoveState.routeEnvelope` + `TftRoutePaint` + `MapRouteOverlay`. Un router OSM (OSRM/Valhalla, con
   bicis) responde `GeoJSON`/`polyline`/`GPX` de caminos que Google no gestiona; decodificar a
@@ -867,6 +1108,7 @@ eso sólo lo da la app pintando sus propias teselas.
   recorta la latitud a ±90**, así que una precisión mal elegida se ve como una ruta en el polo.
   - **Pendiente `[hardware]`**: ver la línea de OSM pintada en la TFT con el mirroring en marcha, y
     el encuadre de una curva que rodea la ciudad.
+  **Pendiente: A24.**
 - [~] **P6 — guía OSM con pasos propios** `[hardware]` — **el núcleo de la guía está en código y
   probado en JVM, y la puerta Android está escrita** (`core/JsonSmall.kt`, `core/OsmSteps.kt`,
   `core/OsmGuide.kt`, `core/OsmVoice.kt`, `nav/OsmRouter.kt`, `nav/OsmNav.kt`, `core/OsmRecalc.kt`;
@@ -1020,6 +1262,7 @@ eso sólo lo da la app pintando sus propias teselas.
   - **Pendiente `[hardware]`**: la guía de una carretera que Google no calcula en la pantalla Kove
     con la pantalla apagada (modo pintado), TTS + vibración, el recálculo después de 8 s sostenidos
     fuera de la línea, y la línea OSM visible bajo el mirroring.
+  **Pendiente: A22 y E1.**
   commit: guía OSM: el núcleo de la guía en JVM (lector JSON estricto, pasos de OSRM con iconos
   Kove y palabras en español, guía de 1 Hz con el maniobra del paso siguiente, bandas de voz
   400/120/150 con memoria por paso); 43 pruebas nuevas, 176 verdes
@@ -1028,6 +1271,7 @@ eso sólo lo da la app pintando sus propias teselas.
   ruta encima. Con proveedor con licencia es legal. Con Google: mover el teléfono a osmdroid + tiles
   deja el SDK de Navegación fuera de la pantalla (licencia/riesgo de clave); hay que decidir si el SDK
   se queda sólo para guiar.
+**Pendiente: E3.**
 
 2026-11-22 · [hardware] P0 pintado con el móvil apagado: la cámara del panel y la oreja del QXS-001
 
@@ -1085,6 +1329,7 @@ Con el teléfono en el bolsillo y la pantalla apagada: `▲▼◀▶` llegan por
 commit: la cámara del pintado existe con el espejo de cámara apagado (publishPanel, panelPushesPhone,
 seedCamera, el panel sigue al rider); la oreja del mando se lee en Ajustes (KoveState.qxsKeys + la fila
 Mando QXS-001); startEspejo no desmonta el pintado sin la aceptación de captura.
+**Pendiente: A4, A5, A6, A7, A21.**
 
 2026-11-23 · [hardware] El aviso de `● largo` se pinta en la Kove, no sólo en el Toast del teléfono
 
@@ -1117,7 +1362,7 @@ sólo en modo UI. Con el móvil en el bolsillo, la línea se sostiene; con el te
 del teléfono y la línea de la TFT dicen lo mismo.
 
 commit: el aviso de ● largo se pinta en la Kove antes de la puerta del anillo, con las palabras del Toast
-de una sola fuente; ModeToastLineTest, 3 pruebas.
+de una sola fuente; ModeToastLineTest, 3 pruebas. **Pendiente: A20.**
 
 2026-11-23 · [hardware] Las tarjetas del pintado pagan la banda de la Kove: la línea mide su raíl, las
 capas viven arriba, la carta de ruta tiene el 35 %
@@ -1148,4 +1393,4 @@ tiene la altura del raíl y la carta de ruta queda visible debajo; el `tools/png
 abiertos no debe ver cartas montadas.
 
 commit: las tarjetas del pintado pagan la banda, la línea mide su raíl, capas arriba, ruta el 35 %, tejas
-y píldora pagan la carta medida; PanelBandTest, 5 pruebas.
+y píldora pagan la carta medida; PanelBandTest, 5 pruebas. **Pendiente: A11.**
