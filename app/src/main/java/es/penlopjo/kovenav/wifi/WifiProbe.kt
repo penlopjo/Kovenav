@@ -158,24 +158,55 @@ object WifiProbe {
      *
      * - `MIRROR`: we are inside the bike hotspot, so the only thing left is the capture
      *   consent and the service.
-     * - `JOIN_SAVED`: the SSID is the saved one, so the phone joins it by itself (Android
-     *   joins the networks whose password it has) and the press **must not** open the WiFi
+     * - `JOIN_SAVED`: the network is **saved** in the phone and **in range**, so the app
+     *   **selects it itself** (`selectSavedBike`) and the press **must not** open the WiFi
      *   picker: the rider has already joined this network once, and the picker asks for a
      *   password the phone already has.
+     * - `NOT_IN_RANGE`: saved but not seen in the scan, so the app **cannot** switch: dropping
+     *   the current WiFi with nothing to join leaves the phone offline. The rider switches the
+     *   TBox on and presses again; Ajustes WiFi is the last door.
      * - `PICK_NETWORK`: nothing saved for this SSID, so the rider has to pick the hotspot
      *   and type the password — the first time, and only the first time.
+     *
+     * [savedVisible] is the scan cache (`WifiProbe.networks`): the app only picks a network
+     * it can see, and only the **saved** one, not "the first that starts with CQKY".
      */
-    enum class ConnectStep { MIRROR, JOIN_SAVED, PICK_NETWORK }
+    enum class ConnectStep { MIRROR, JOIN_SAVED, NOT_IN_RANGE, PICK_NETWORK }
 
-    fun connectStepOf(joinedBikeSsid: String, savedSsid: String, wantedSsid: String): ConnectStep {
+    fun connectStepOf(
+        joinedBikeSsid: String,
+        savedSsid: String,
+        wantedSsid: String,
+        savedVisible: Boolean = true,
+    ): ConnectStep {
         val joined = joinedBikeSsid.trim()
         val saved = savedSsid.trim()
         val wanted = wantedSsid.trim().ifEmpty { saved }
         return when {
             joined.isNotEmpty() -> ConnectStep.MIRROR
             wanted.isEmpty() -> ConnectStep.PICK_NETWORK
-            wanted == saved -> ConnectStep.JOIN_SAVED
-            else -> ConnectStep.PICK_NETWORK
+            wanted != saved -> ConnectStep.PICK_NETWORK
+            savedVisible -> ConnectStep.JOIN_SAVED
+            else -> ConnectStep.NOT_IN_RANGE
+        }
+    }
+
+    /**
+     * The gate of the **app-picked** network, written once in core: the app selects the saved
+     * network of the bike, never "the first network that starts with `CQKY`", and never a network
+     * it cannot see. `NOT_VISIBLE` is the gate that keeps the phone online: with nothing to join,
+     * dropping the current WiFi leaves the rider with no route and no TFT.
+     */
+    enum class SelectGate { PICK, NOT_SAVED, NOT_VISIBLE }
+
+    fun selectGateOf(ssid: String, savedSsid: String, visible: Boolean): SelectGate {
+        val s = ssid.trim()
+        val saved = savedSsid.trim()
+        return when {
+            s.isEmpty() || saved.isEmpty() -> SelectGate.NOT_SAVED
+            !s.equals(saved, ignoreCase = true) -> SelectGate.NOT_SAVED
+            !visible -> SelectGate.NOT_VISIBLE
+            else -> SelectGate.PICK
         }
     }
 
@@ -238,6 +269,64 @@ object WifiProbe {
         KoveLog.add("conectar", "conexión armada cerrada: $reason")
         armedMac = ""
         armedSsid = ""
+    }
+
+    /**
+     * «Conectar moto» pressed with the bike network saved: the app **selects** the network, it
+     * does not send the rider to the system list.
+     *
+     * Android never lets an app join a network by itself, so the selection is the two doors the
+     * platform does give: `addNetworkSuggestions` with `IsAppInteractionRequired(false)` (the
+     * rider approved the app's suggestions once, and Android joins a suggested network whose
+     * password it has, which is the saved hotspot), and `disconnect()`, which drops the network
+     * the phone is on so the system re-associates — and the bike network is the one in range.
+     *
+     * Two gates, both in the words of the log: the SSID must be the **saved** one (a network that
+     * merely starts with `CQKY` is not the bike of this rider), and it must be **visible**, because
+     * leaving the current WiFi with nothing to join puts the phone offline in the middle of a route.
+     */
+    fun selectSavedBike(context: Context, ssid: String): Boolean {
+        val app = context.applicationContext
+        val s = ssid.trim()
+        val saved = savedBikeSsid(app)
+        val visible = _networks.value.any { it.ssid.equals(s, ignoreCase = true) }
+        when (selectGateOf(s, saved, visible)) {
+            SelectGate.NOT_SAVED -> {
+                KoveLog.add(
+                    "conectar",
+                    if (s.isEmpty()) "el móvil no tiene la WiFi de la moto guardada: la app no puede elegir red"
+                    else "$s no es la WiFi guardada de la moto ($saved): la app no cambia de red",
+                )
+                return false
+            }
+            SelectGate.NOT_VISIBLE -> {
+                KoveLog.add("conectar", "la WiFi guardada $s no está al alcance: la app no suelta la red actual")
+                return false
+            }
+            SelectGate.PICK -> Unit
+        }
+        suggestJoin(app, s, autoJoin = true)
+        val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val dropped = if (hasLocation(app)) {
+            try {
+                wifi.disconnect()
+            } catch (e: SecurityException) {
+                KoveLog.add("conectar", "disconnect denegado (permiso de ubicación): ${e.message}")
+                false
+            } catch (e: Exception) {
+                KoveLog.add("conectar", "disconnect fallido: ${e.message}")
+                false
+            }
+        } else {
+            KoveLog.add("conectar", "sin permiso de ubicación: la app no puede soltar la red actual")
+            false
+        }
+        KoveLog.add(
+            "conectar",
+            "la app selecciona la WiFi de la moto $s: sugerencia sin preguntar, red actual soltada " +
+                "($dropped), y Android asocia a la moto",
+        )
+        return true
     }
 
     // ---------------- Scanning ----------------

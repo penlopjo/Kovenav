@@ -439,8 +439,8 @@ fun PhoneUi(
                             "Falta el MAC BLE: registra la moto y pulsa «Detectar moto BLE»"
                         joinedBike == null && connectSsid == savedWifi ->
                             "Estás fuera del hotspot $connectSsid, pero está guardada en el teléfono: " +
-                                "la app pide unirse sin abrir Ajustes WiFi y el mirroring arranca al " +
-                                "entrar, con esta misma pulsación."
+                                "la app selecciona esa red, la pide sin preguntar y suelta la red actual; " +
+                                "el mirroring arranca al entrar, con esta misma pulsación."
                         joinedBike == null ->
                             "No estás unido al hotspot $connectSsid: la app manda la sugerencia " +
                                 "y abre Ajustes WiFi (es la primera vez: hay que escribir la " +
