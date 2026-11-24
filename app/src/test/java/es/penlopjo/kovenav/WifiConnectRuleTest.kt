@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.WifiProbe.ConnectStep
+import es.penlopjo.kovenav.wifi.WifiProbe.ScanState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,8 +20,10 @@ import org.junit.Test
  *
  * The app picks **the saved** network and only when it is **visible**: a network that merely starts
  * with `CQKY` is not this rider's bike, and dropping the network with internet with nothing to join
- * leaves the phone offline. The picker is the door of a network the phone has never joined, i.e. the
- * first time.
+ * leaves the phone offline. `UNKNOWN` (the empty cache of `El sistema no deja escanear desde la app`,
+ * which is the normal answer of this Xiaomi) is **not** out of range: the gate only closes with
+ * `NOT_SEEN`, a cache that has data and does not contain the bike. The picker is the door of a network
+ * the phone has never joined, i.e. the first time.
  */
 class WifiConnectRuleTest {
 
@@ -40,18 +43,40 @@ class WifiConnectRuleTest {
     fun `a saved network in range is picked by the app, not by the rider`() {
         // The rider's rule: pressing Conectar makes the **app** switch to the saved CQKY network,
         // so the step that is left is the join, and the WiFi picker is not opened.
-        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "", true))
-        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_82a8c83a3", true))
+        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "", ScanState.SEEN))
+        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.SEEN))
     }
 
     @Test
     fun `a saved network out of range never drops the current WiFi`() {
         // The app cannot join a network it does not see, and leaving the network with internet
         // with nothing to join puts the phone offline in the middle of a route.
-        assertEquals(ConnectStep.NOT_IN_RANGE, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_82a8c83a3", false))
-        assertEquals(ConnectStep.NOT_IN_RANGE, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "", false))
+        assertEquals(ConnectStep.NOT_IN_RANGE, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.NOT_SEEN))
+        assertEquals(ConnectStep.NOT_IN_RANGE, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "", ScanState.NOT_SEEN))
         // Inside the hotspot the scan is not the question: the connection is done.
-        assertEquals(ConnectStep.MIRROR, WifiProbe.connectStepOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", "", false))
+        assertEquals(ConnectStep.MIRROR, WifiProbe.connectStepOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", "", ScanState.NOT_SEEN))
+    }
+
+    @Test
+    fun `an empty scan cache is not the bike being out of range`() {
+        // The Xiaomi with Android 16 answers `El sistema no deja escanear desde la app`: the cache is
+        // empty. Closing the gate on an empty cache wrote `la WiFi guardada … no está al alcance` with the
+        // bike on, and the phone never joined. Empty cache = `UNKNOWN`; `NOT_SEEN` (cache with data, bike
+        // not in it) is the only gate that keeps the phone online.
+        assertEquals(ScanState.UNKNOWN, WifiProbe.scanStateOf("CQKY_82a8c83a3", emptyList()))
+        assertEquals(
+            ScanState.SEEN,
+            WifiProbe.scanStateOf("CQKY_82a8c83a3", listOf(WifiNetwork("MOVISTAR_7E60"), WifiNetwork("CQKY_82a8c83a3"))),
+        )
+        assertEquals(ScanState.SEEN, WifiProbe.scanStateOf("cqky_82A8C83A3", listOf(WifiNetwork("CQKY_82a8c83a3"))))
+        assertEquals(
+            ScanState.NOT_SEEN,
+            WifiProbe.scanStateOf("CQKY_82a8c83a3", listOf(WifiNetwork("MOVISTAR_7E60"))),
+        )
+        // `UNKNOWN` opens the door of the app: the saved network is asked without seeing it.
+        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.UNKNOWN))
+        assertEquals(ConnectStep.JOIN_SAVED, WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "", ScanState.UNKNOWN))
+        assertEquals(WifiProbe.SelectGate.PICK, WifiProbe.selectGateOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.UNKNOWN))
     }
 
     @Test
@@ -60,21 +85,21 @@ class WifiConnectRuleTest {
         // the phone has not saved, because that network has no password in the phone.
         assertEquals(
             ConnectStep.PICK_NETWORK,
-            WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_000000000", true),
+            WifiProbe.connectStepOf("", "CQKY_82a8c83a3", "CQKY_000000000", ScanState.SEEN),
         )
         assertEquals(
             WifiProbe.SelectGate.NOT_SAVED,
-            WifiProbe.selectGateOf("CQKY_000000000", "CQKY_82a8c83a3", true),
+            WifiProbe.selectGateOf("CQKY_000000000", "CQKY_82a8c83a3", ScanState.SEEN),
         )
         // Nothing saved at all (the first ride of the day): the app has nothing to select.
-        assertEquals(WifiProbe.SelectGate.NOT_SAVED, WifiProbe.selectGateOf("CQKY_82a8c83a3", "", true))
-        assertEquals(WifiProbe.SelectGate.NOT_SAVED, WifiProbe.selectGateOf("", "CQKY_82a8c83a3", true))
+        assertEquals(WifiProbe.SelectGate.NOT_SAVED, WifiProbe.selectGateOf("CQKY_82a8c83a3", "", ScanState.SEEN))
+        assertEquals(WifiProbe.SelectGate.NOT_SAVED, WifiProbe.selectGateOf("", "CQKY_82a8c83a3", ScanState.SEEN))
         // Saved, visible, the same SSID: the app selects it.
-        assertEquals(WifiProbe.SelectGate.PICK, WifiProbe.selectGateOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", true))
+        assertEquals(WifiProbe.SelectGate.PICK, WifiProbe.selectGateOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.SEEN))
         // `WifiManager` reports the SSID quoted and cased: the comparison is the rider's word.
-        assertEquals(WifiProbe.SelectGate.PICK, WifiProbe.selectGateOf("cqky_82A8C83A3", "CQKY_82a8c83a3", true))
+        assertEquals(WifiProbe.SelectGate.PICK, WifiProbe.selectGateOf("cqky_82A8C83A3", "CQKY_82a8c83a3", ScanState.SEEN))
         // Saved but not in the scan list: the gate is the range, not the password.
-        assertEquals(WifiProbe.SelectGate.NOT_VISIBLE, WifiProbe.selectGateOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", false))
+        assertEquals(WifiProbe.SelectGate.NOT_VISIBLE, WifiProbe.selectGateOf("CQKY_82a8c83a3", "CQKY_82a8c83a3", ScanState.NOT_SEEN))
     }
 
     @Test

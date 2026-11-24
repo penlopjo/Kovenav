@@ -501,8 +501,10 @@ class MainActivity : ComponentActivity() {
         val bike = WifiProbe.networks.value.firstOrNull { it.connected && it.bikeHotspot }
         val saved = WifiProbe.savedSsid.value
         val target = s.ifEmpty { saved }
-        val visible = WifiProbe.networks.value.any { it.ssid.equals(target, ignoreCase = true) }
-        when (WifiProbe.connectStepOf(bike?.ssid.orEmpty(), saved, s, visible)) {
+        // The cache of this phone is often empty (`El sistema no deja escanear desde la app`), y eso
+        // **no** es "la moto está fuera de rango": `UNKNOWN` deja que la app pida la red guardada.
+        val scan = WifiProbe.scanStateOf(target, WifiProbe.networks.value)
+        when (WifiProbe.connectStepOf(bike?.ssid.orEmpty(), saved, s, scan)) {
             WifiProbe.ConnectStep.MIRROR -> {
                 KoveLog.add("conectar", "dentro del hotspot ${bike?.ssid} · IP ${bike?.phoneIp}: mirroring")
                 // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the

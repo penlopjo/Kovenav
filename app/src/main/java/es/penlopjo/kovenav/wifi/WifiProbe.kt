@@ -168,16 +168,40 @@ object WifiProbe {
      * - `PICK_NETWORK`: nothing saved for this SSID, so the rider has to pick the hotspot
      *   and type the password — the first time, and only the first time.
      *
-     * [savedVisible] is the scan cache (`WifiProbe.networks`): the app only picks a network
+     * [scan] is the state of the scan cache (`WifiProbe.networks`): the app only picks a network
      * it can see, and only the **saved** one, not "the first that starts with CQKY".
+     *
+     * `UNKNOWN` is the cache the phone of this rider gives most of the time: `El sistema no deja
+     * escanear desde la app` on the Xiaomi with Android 16, so the cache is **empty**. Empty is not
+     * "the bike is out of range": the app cannot see anything, so the gate cannot be closed and the
+     * saved network has to be asked. Closing the gate on an empty cache was the bug that left the
+     * rider outside the bike with `la WiFi guardada … no está al alcance` while the bike was on.
      */
     enum class ConnectStep { MIRROR, JOIN_SAVED, NOT_IN_RANGE, PICK_NETWORK }
+
+    /**
+     * The scan cache has three states, and only one of them closes the door of the app:
+     * `SEEN` (the bike network is in the cache), `NOT_SEEN` (the cache has data and the bike is
+     * **not** in it — the bike is off, this is the gate that keeps the phone online) and `UNKNOWN`
+     * (the cache is empty: the system blocked the scan of the app, so nothing can be said).
+     */
+    enum class ScanState { SEEN, NOT_SEEN, UNKNOWN }
+
+    /** The scan state of one SSID in the scan cache, read by the connect door. */
+    fun scanStateOf(ssid: String, scanList: List<WifiNetwork>): ScanState {
+        val s = ssid.trim()
+        return when {
+            scanList.isEmpty() -> ScanState.UNKNOWN
+            scanList.any { it.ssid.equals(s, ignoreCase = true) } -> ScanState.SEEN
+            else -> ScanState.NOT_SEEN
+        }
+    }
 
     fun connectStepOf(
         joinedBikeSsid: String,
         savedSsid: String,
         wantedSsid: String,
-        savedVisible: Boolean = true,
+        scan: ScanState = ScanState.SEEN,
     ): ConnectStep {
         val joined = joinedBikeSsid.trim()
         val saved = savedSsid.trim()
@@ -186,7 +210,7 @@ object WifiProbe {
             joined.isNotEmpty() -> ConnectStep.MIRROR
             wanted.isEmpty() -> ConnectStep.PICK_NETWORK
             wanted != saved -> ConnectStep.PICK_NETWORK
-            savedVisible -> ConnectStep.JOIN_SAVED
+            scan != ScanState.NOT_SEEN -> ConnectStep.JOIN_SAVED
             else -> ConnectStep.NOT_IN_RANGE
         }
     }
@@ -199,13 +223,13 @@ object WifiProbe {
      */
     enum class SelectGate { PICK, NOT_SAVED, NOT_VISIBLE }
 
-    fun selectGateOf(ssid: String, savedSsid: String, visible: Boolean): SelectGate {
+    fun selectGateOf(ssid: String, savedSsid: String, scan: ScanState): SelectGate {
         val s = ssid.trim()
         val saved = savedSsid.trim()
         return when {
             s.isEmpty() || saved.isEmpty() -> SelectGate.NOT_SAVED
             !s.equals(saved, ignoreCase = true) -> SelectGate.NOT_SAVED
-            !visible -> SelectGate.NOT_VISIBLE
+            scan == ScanState.NOT_SEEN -> SelectGate.NOT_VISIBLE
             else -> SelectGate.PICK
         }
     }
@@ -289,8 +313,8 @@ object WifiProbe {
         val app = context.applicationContext
         val s = ssid.trim()
         val saved = savedBikeSsid(app)
-        val visible = _networks.value.any { it.ssid.equals(s, ignoreCase = true) }
-        when (selectGateOf(s, saved, visible)) {
+        val scan = scanStateOf(s, _networks.value)
+        when (selectGateOf(s, saved, scan)) {
             SelectGate.NOT_SAVED -> {
                 KoveLog.add(
                     "conectar",
@@ -304,6 +328,13 @@ object WifiProbe {
                 return false
             }
             SelectGate.PICK -> Unit
+        }
+        if (scan == ScanState.UNKNOWN) {
+            KoveLog.add(
+                "conectar",
+                "el sistema no deja escanear desde la app: la app pide la red guardada $s sin verla, " +
+                    "y Android asocia si la moto está encendida",
+            )
         }
         suggestJoin(app, s, autoJoin = true)
         val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
