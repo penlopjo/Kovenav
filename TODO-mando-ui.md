@@ -21,7 +21,7 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pruebas pendientes (la ronda del usuario)
 
-La mesa está verde: `\.\gradlew.bat test` **42 clases, 309 tests** (`tmp/jvm/2026-11-23-test/`),
+La mesa está verde: `\.\gradlew.bat test` **42 clases, 312 tests** (`tmp/jvm/2026-11-24-test/`),
 `tools/ring-keys.ps1` verde con **móvil 43 / TFT 38** (`tmp/sweeps/2026-11-23-sweeps/`), y
 `tools/root-sweep.ps1` sin fugas. La última sesión **con la moto** es
 `tmp/field/2026-11-22-tft-frozen2/`: todo lo que se escribió después (pill, superficie de búsqueda,
@@ -30,13 +30,22 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
 
 ### A. La ronda en la moto (hotspot `CQKY_…`, manillar QXS-001, `tools/capture.ps1 -Slug <slug> -All`)
 
-- [ ] **A1 · `Conectar moto` con la WiFi de la moto guardada: una sola pulsación.** Con el teléfono
-  fuera del hotspot y la red guardada: una pulsación en la raíz une el teléfono y arranca el mirroring.
-  Log: `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQKY_… enviada sin preguntar`,
-  `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo`. La primera vez (red **olvidada**
-  en Ajustes WiFi) tiene que decir `Sigues fuera de CQKY_…` y dejar la puerta de Ajustes WiFi. Comprobar
-  además que Android **no** mantiene la red de la moto si el teléfono se queda en una red con internet
-  (`Conectado a X · la red de la moto está guardada`). El arm vence a los 25 s y la línea lo dice.
+- [ ] **A1 · `Conectar moto`: la app selecciona la WiFi de la moto guardada y conecta, con una sola
+  pulsación.** Con el teléfono fuera del hotspot y la red guardada: una pulsación en la raíz (o `Conectar`
+  en la fila de la red, que es la misma puerta) tiene que **cambiar al WiFi de la moto desde la propia
+  app**, sin abrir Ajustes WiFi, y arrancar el mirroring. Log, en este orden: `la app selecciona la WiFi
+  de la moto CQKY_…: sugerencia sin preguntar, red actual soltada (true), y Android asocia a la moto`,
+  `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQKY_… enviada sin preguntar`,
+  `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo`. Tres puertas que la app **no**
+  cruza: la red guardada **no está al alcance** → `la WiFi guardada CQKY_… no está al alcance: la app no
+  suelta la red actual`, y el teléfono **no** se queda offline en medio de la ruta; la SSID **no es la
+  guardada** (la Kove del vecino, `CQKY_000000000`) → `CQKY_000000000 no es la WiFi guardada de la moto
+  (CQKY_82a8c83a3): la app no cambia de red`; y la red **olvidada** en Ajustes WiFi → `el móvil no tiene
+  la WiFi de la moto guardada: la app no puede elegir red`, y `Sigues fuera de CQKY_…` a los 25 s. El
+  teléfono tiene que **aprobar las sugerencias de la app una sola vez** (el diálogo de Android
+  `Permitir que KoveNav sugiera redes`): sin esa aprobación la sugerencia no une, y `la app suelta la red
+  actual` deja el móvil sin nada. Comprobar además que Android **no** mantiene la red de la moto si el
+  teléfono se queda en una red con internet (`Conectado a X · la red de la moto está guardada`).
 - [ ] **A2 · El espejo encendido, y si la Kove estira el cuadro.** `Iniciar mirroring` + aceptar la
   ventana: `modo espejo: display N` con la pantalla del teléfono volcada. Medir si la Kove estira
   (teléfono 1080x2400 → display 600x1024) o mete bandas.
@@ -198,14 +207,14 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
 ### D. Los checks que se corren en cada commit
 
 - [ ] **D1** `\.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
-  quede en `tmp/jvm/`. Hoy: **42 clases, 309 tests** verdes (`tmp/jvm/2026-11-23-test/`).
+  quede en `tmp/jvm/`. Hoy: **42 clases, 312 tests** verdes (`tmp/jvm/2026-11-24-test/`).
 - [ ] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
   `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, y
   `ajustes/*` teléfono-only.
 - [ ] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 = fuga
   en la raíz).
-- [ ] **D4** `AGENTS.md` dice «37 clases, 281 tests»: son **42 clases, 309** (2026-11-23). La línea se
-  actualiza en el próximo cierre.
+- [x] **D4** Los números de `AGENTS.md` y `docs/testing.md` son los de la mesa: **42 clases, 312 tests**
+  (2026-11-24, `tmp/jvm/2026-11-24-test/`). La línea se actualiza en cada cierre, no se presupone.
 - [ ] **D5** Pegar en el commit las líneas del log (`mando:`, `TFT:`, `línea TFT:`, `conectar:`, `wifi:`):
   la evidencia de un commit son **las líneas**, no el fichero (`tmp/` es scratch).
 
@@ -374,6 +383,11 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   primera vez (red **olvidada** en Ajustes WiFi) tiene que decir `Sigues fuera de CQKY_…` y dejar la puerta
   de Ajustes WiFi. Comprobar también que Android **no** mantiene la red de la moto si el teléfono se queda
   en una red con internet (la línea `Conectado a X · la red de la moto está guardada` lo dice).
+  commit: `b2550b8` + `0f3f493` `wifi: la app selecciona la WiFi de la moto guardada y conecta, sin abrir
+  Ajustes WiFi` (`WifiProbe.connectStepOf` con la red visible, `selectGateOf` y `selectSavedBike`: la app
+  elige la **guardada** y sólo si la ve; `addNetworkSuggestions` sin preguntar + `disconnect()`, que es la
+  puerta que Android da; la fila `Conectar` de la lista usa la misma puerta; 3 pruebas nuevas
+  `WifiConnectRuleTest`, 312 verdes).
   **Pendiente: A1.**
 
 2026-11-21 · [hardware] La línea de progreso de la ruta, en la pantalla de la Kove
