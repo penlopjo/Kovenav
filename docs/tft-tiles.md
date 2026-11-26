@@ -56,15 +56,25 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   `mStayOn=true` (`settings global stay_on_while_plugged_in = 15`) **fuerza Awake**. Las dos sesiones del
   2026-11-23 (`bank2`, `bank3`) terminaron Awake, así que `A=paralelo` y `cola > 0` nunca se midieron: la
   letra `A` no estaba cerrada, y el veredicto `pintadas p50 < 6` de la herramienta era la puerta, no la moto.
-- `tools/tft-bank.ps1 -Asleep` (2026-11-26) pone `stay_on_while_plugged_in 0` y `screen_off_timeout 15000`, y
-  **espera a `mWakefulness=Dozing` sin tocar el teléfono**: un `input` es actividad de usuario y re-arranca el
-  timer de pantalla, así que la espera solo lee `dumpsys power`. Los pans se mandan por `am broadcast` (no
-  tocan la pantalla) y los dos ajustes se devuelven al final.
-- Con `Dozing`, el `ACTION_SCREEN_OFF` llega al receiver del servicio, `KoveState.phoneAwake` se pone a
-  `false`, y `startPintado()` abre la puerta de derecho: `seedCamera()` (la última posición, `z16,0`), los 3
-  workers, la cola y el prefijo. El banco mide la puerta real, no el receiver de banco.
-- El `bank4` ha de cerrar dos frases: `wakefulness: … tras el timeout Dozing` y `pintadas p50 >= 6` con
-  `cola > 0` y `conexiones 3 de 3`.
+- `tools/tft-bank.ps1 -Asleep` pone `stay_on_while_plugged_in 0` y `screen_off_timeout 15000`, y **espera sin
+  tocar el teléfono**: un `input` es actividad de usuario y re-arranca el timer de pantalla, así que la espera
+  solo lee `dumpsys power`. **La puerta se lee como `Dozing` o `Asleep`**: en Android 15 de este Xiaomi el
+  reposo se informa `Asleep`, y `Dozing` sólo aparece en la transición (`bank4` la vio a los 48,8 s, y
+  `bank4b` se quedó esperando con `espera -1 s` porque el banco sólo aceptaba `Dozing`).
+- **El USB se cae con la pantalla**: durante toda la ventana dormida `adb` responde `device offline`, y
+  vuelve al despertar (`adb volvió en 0 s`). Por eso **los pans se arman dentro de la app**
+  (`ACTION_PAN_ARM` con `delay_s`, `pans`, `step_s`): el receiver suelta cada pan en el handler del proceso
+  sobre `KoveRuntime.panel` (el panel del servicio en modo pintura), y el banco **no toca el teléfono durante
+  la ventana**. La ventana la certifica el propio Android (`mLastSleepReason=timeout`,
+  `mLastSleepTime`→`mLastWakeTime`, meta `dormido >= 5 s`). Los dos ajustes se devuelven al final.
+- Con la pantalla dormida, el `ACTION_SCREEN_OFF` llega al receiver del servicio, `KoveState.phoneAwake` se
+  pone a `false`, y `startPintado()` abre la puerta de derecho: `seedCamera()` (la última posición, `z16,0`),
+  los 3 workers, la cola y el prefijo. El banco mide la puerta real, no el receiver de banco.
+- **La puerta `A` del pintado quedó medida el 2026-11-26** (`tmp/bench/2026-11-26-bank4c`):
+  `gate apagado 273 latidos · conexiones 3 de 3 (móvil apagado: en paralelo)`, `red APAGADO p50 199 ms`,
+  `pantalla entera p50 40 ms` con la cache del banco anterior en el disco, `pintadas` que pasan de `0 de 6`
+  (justo tras el pan) a `6 de 6`. Y quedó una falla de la app: la cola llegó a **50** cuando
+  `TftMapSource.fetchLoop` sólo encola con `queue.size < 40` — el prefijo no respeta el presupuesto.
 
 ## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
 

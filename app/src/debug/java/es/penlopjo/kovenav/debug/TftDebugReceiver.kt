@@ -82,6 +82,38 @@ class TftDebugReceiver : BroadcastReceiver() {
                     p.panBy(2, 0)
                 }
             }
+            ACTION_PAN_ARM -> {
+                // **Los pans se arman dentro de la app, antes de dormir.** Medido el 2026-11-26: con la
+                // pantalla apagada el USB de este Xiaomi se cae (`adb.exe: device offline`), así que ningún
+                // `adb` llega durante la ventana dormida, y el banco que manda pans por `am broadcast` sólo
+                // manda pans **despierto** (que es la puerta cerrada, y la que se medía).
+                // El receiver se arma con `delay_s` (el momento en que la pantalla ya duerme), `pans` y
+                // `step_s`, y los suelta en el handler del proceso: el panel es el del servicio en modo
+                // pintura, y el loop de pintura del servicio compone los frames que contestan `paso→frame`.
+                val delayS = intent.getIntExtra("delay_s", 5)
+                val pans = intent.getIntExtra("pans", 3)
+                val stepS = intent.getIntExtra("step_s", 10)
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                KoveLog.add(
+                    "debug",
+                    "banco: $pans pans armados dentro de la app · empiezan en $delayS s · cada $stepS s · " +
+                        "el USB se cae con la pantalla, así que el banco no manda nada por adb durante la ventana",
+                )
+                for (i in 1..pans) {
+                    h.postDelayed(
+                        {
+                            val p = KoveRuntime.panel
+                            if (p == null) {
+                                KoveLog.add("debug", "pan armado sin panel: la TFT no está en modo pintura")
+                            } else {
+                                KoveLog.add("debug", "banco: pan $i de $pans (▼▼) con la pantalla dormida")
+                                p.panBy(2, 0)
+                            }
+                        },
+                        (delayS + (i - 1) * stepS) * 1000L,
+                    )
+                }
+            }
             ACTION_PAINT -> {
                 paintBench(context, KoveState.mapType.value, 0f, true)
             }
@@ -340,6 +372,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PROBE_AGAIN = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_AGAIN"
         const val ACTION_PROBE_SURFACE = "es.penlopjo.kovenav.DEBUG_TFT_PROBE_SURFACE"
         const val ACTION_PAN = "es.penlopjo.kovenav.DEBUG_TFT_PAN"
+        const val ACTION_PAN_ARM = "es.penlopjo.kovenav.DEBUG_TFT_PAN_ARM"
         const val ACTION_PAINT = "es.penlopjo.kovenav.DEBUG_TFT_PAINT"
         const val ACTION_PAINT_CLEAN = "es.penlopjo.kovenav.DEBUG_TFT_PAINT_CLEAN"
         const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"

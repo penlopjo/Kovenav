@@ -117,12 +117,35 @@ function Wake-Up($adb) {
 }
 
 function Wakefulness($adb) {
-    $out = & $adb shell dumpsys power 2>&1 | Select-String -Pattern 'mWakefulness=(\w+)' -AllMatches
-    if (-not $out) { return '?' }
-    foreach ($m in $out) {
-        foreach ($g in $m.Matches) { return $g.Groups[1].Value }
-    }
+    $out = & $adb shell dumpsys power 2>&1 | Out-String
+    # con la pantalla dormida el USB de este Xiaomi se cae: `adb` responde `device offline`, y eso **es**
+    # la prueba de la puerta, no un fallo de la herramienta
+    if ($out -match 'device offline|no devices/emulators') { return 'offline' }
+    $m = [regex]::Match($out, 'mWakefulness=(\w+)')
+    if ($m.Success) { return $m.Groups[1].Value }
     return '?'
+}
+
+# La ventana dormida la mide el propio Android: `mLastSleepTime` y `mLastWakeTime` son ms de
+# elapsedRealtime, y `mLastSleepReason` dice quien durmio (power_button, timeout, ...).
+function Sleep-Window($adb) {
+    $out = & $adb shell dumpsys power 2>&1 | Out-String
+    $s = [regex]::Match($out, 'mLastSleepTime=(\d+)')
+    $w = [regex]::Match($out, 'mLastWakeTime=(\d+)')
+    $r = [regex]::Match($out, 'mLastSleepReason=(\w+)')
+    if (-not $s.Success -or -not $w.Success) { return [pscustomobject]@{ reason = '?'; secs = -1 } }
+    $secs = ([int64]$w.Groups[1].Value - [int64]$s.Groups[1].Value) / 1000.0
+    $reason = if ($r.Success) { $r.Groups[1].Value } else { '?' }
+    return [pscustomobject]@{ reason = $reason; secs = [math]::Round($secs, 1) }
+}
+
+function Wait-Adb($adb, $max) {
+    for ($i = 0; $i -lt $max; $i++) {
+        & cmd /c "$adb get-state > NUL 2>&1"
+        if ($LASTEXITCODE -eq 0) { return $i }
+        Start-Sleep -Seconds 1
+    }
+    return -1
 }
 
 function Get-Setting($adb, $ns, $key) {
@@ -140,20 +163,26 @@ function Wait-Dozing($adb, $max) {
     $t0 = Get-Date
     for ($i = 0; $i -lt $max; $i++) {
         $w = Wakefulness $adb
-        if ($w -eq 'Dozing') { return [math]::Round(((Get-Date) - $t0).TotalSeconds, 1) }
+        # la pantalla apagada se llama `Dozing` en la transicion y `Asleep` en el reposo: en este Xiaomi
+        # `dumpsys power` reportaba `Asleep` durante toda la ventana, y el banco se quedaba esperando
+        # (`espera -1 s`) sin ver nunca la puerta abierta
+        if ($w -eq 'Dozing' -or $w -eq 'Asleep') { return [math]::Round(((Get-Date) - $t0).TotalSeconds, 1) }
+        if ($w -eq 'offline') { return -2 }
         Start-Sleep -Seconds 1
     }
     return -1
 }
 
 function Cache-Kb($adb) {
-    $out = & $adb shell du -sk $cachePath 2>&1 | Out-String
+    # el `2>/dev/null` va dentro del shell del teléfono: con la cache recién borrada (build nuevo), el `ls`
+    # responde `No such file or directory` y PowerShell convierte el stderr en NativeCommandError
+    $out = & $adb shell "du -sk $cachePath 2>/dev/null" 2>&1 | Out-String
     if ($out -match '^\s*(\d+)') { return [int]$Matches[1] }
     return 0
 }
 
 function Cache-Files($adb) {
-    $out = & $adb shell ls -1 $cachePath 2>&1 | Out-String
+    $out = & $adb shell "ls -1 $cachePath 2>/dev/null" 2>&1 | Out-String
     $n = ($out -split "`n" | Where-Object { $_ -and $_ -match '\.img' }).Count
     return $n
 }
@@ -220,23 +249,36 @@ if ($NoRoute) { $action = 'DEBUG_TFT_PAINT_CLEAN' }
 # 4. la puerta: los workers y la cola solo existen con la pantalla apagada
 $wake2 = $wake1
 $dozeSecs = -1
+$win = [pscustomobject]@{ reason = '?'; secs = -1 }
 if ($Asleep) {
+    # los pans se arman **dentro de la app** antes de dormir: con la pantalla apagada el USB de este Xiaomi
+    # se cae (`adb.exe: device offline`), así que ningún `adb` llega durante la ventana. El delay cubre el
+    # timeout de pantalla, y los pans caen sobre el loop de pintura del servicio.
+    $arm = [int][math]::Ceiling($DozeMs / 1000) + 4
+    & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_PAN_ARM --ei delay_s $arm --ei pans $Pans --ei step_s 10 > NUL" | Out-Null
+    "pans armados dentro de la app: arrancan en $arm s, $Pans pans cada 10 s"
     $dozeSecs = Wait-Dozing $adb $DozeMax
     $wake2 = Wakefulness $adb
-    "tras el timeout de $DozeMs ms: $wake2 (espera $dozeSecs s)"
-    if ($wake2 -ne 'Dozing') { 'aviso: el telefono no llego a Dozing; la A no entra, y el gate se queda en encendido' }
+    if ($dozeSecs -eq -2) { 'el USB se cayó con la pantalla dormida: el banco deja de tocar el teléfono' } else {
+        "tras el timeout de $DozeMs ms: $wake2 (espera $dozeSecs s)"
+    }
+    if ($wake2 -eq 'Awake') { 'aviso: el teléfono no llegó a Dozing; la A no entra, y el gate se queda en encendido' }
+    # la ventana: el loop del servicio compone, los pans armados caen, y ningún adb se toca
+    Start-Sleep -Seconds $Seconds
+} else {
+    # despierto, el pan llega por adb (la puerta encendida es la que se puede tocar)
+    for ($i = 1; $i -le $Pans; $i++) {
+        & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_PAN > NUL" | Out-Null
+        Start-Sleep -Seconds 1
+    }
+    Start-Sleep -Seconds $Seconds
 }
-
-# 5. los pans: cada uno pide las teselas que entran en pantalla
-for ($i = 1; $i -le $Pans; $i++) {
-    & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_PAN > NUL" | Out-Null
-    Start-Sleep -Seconds 1
-}
-Start-Sleep -Seconds $Seconds
 
 Wake-Up $adb
+$back = Wait-Adb $adb 40
 Start-Sleep -Seconds 3
 $wake3 = Wakefulness $adb
+$win = Sleep-Window $adb
 
 # los dos ajustes vuelven al valor que tenia el telefono: el banco no deja el telefono con un timeout de
 # 15 s ni con el USB dormido
@@ -272,8 +314,8 @@ foreach ($f in 'tft_frame.png', 'tft_service.png') {
 $awakeLine = ''      # la linea del receiver: la pantalla calentada con la puerta encendida
 $calentado = -1; $cached = -1; $cells = -1
 $redAwake = @(); $redAsleep = @(); $colaMax = 0; $pantalla = @(); $frame = @(); $paso = @()
-$gateAwake = 0; $gateAsleep = 0; $connAsleep = 0; $memMB = @()
-$pintadasNeed = 0; $fills = @()
+$gateAwake = 0; $gateAsleep = 0; $connAsleep = 0; $connDe = 0; $memMB = @()
+$pintadasNeed = 0; $fills = @(); $pintadasMin = 99; $panArmed = 0
 $fail = ''
 $modoPintado = 0; $modoEspejo = 0; $sinAcept = 0
 $descartes = @(); $bytes = @(); $videoOn = 0; $videoOff = 0
@@ -283,24 +325,31 @@ foreach ($l in $tail) {
     if ($l -match 'screena de teselas: (\d+) de (\d+)') { $cached = [int]$Matches[1]; $cells = [int]$Matches[2] }
     if ($l -match 'bench de capa') { $awakeLine = $l }
     if ($l -match 'conexiones (\d+) de (\d+) \(([^)]+)\)') {
-        $g = $Matches[3]
+        # los valores se capturan **antes** de los `if` de la puerta: el segundo `-match` pisa `$Matches`, y
+        # `$Matches[1]` quedaba vacio (`conexiones apagado: 0` con `gate apagado: 12`, medido en bank4)
+        $n = [int]$Matches[1]; $de = [int]$Matches[2]; $g = $Matches[3]
         if ($g -match 'encendido') { $gateAwake += 1; $colaAwake = 0 }
-        if ($g -match 'apagado') { $gateAsleep += 1; $connAsleep = [int]$Matches[1] }
+        if ($g -match 'apagado') { $gateAsleep += 1; $connAsleep = $n; $connDe = $de }
     }
     if ($l -match 'cola (\d+)') { $colaMax = [math]::Max($colaMax, [int]$Matches[1]) }
     if ($l -match 'pantalla (\d+)') { $pantalla += [int]$Matches[1] }
     if ($l -match 'red (\d+) ms') {
         $n = [int]$Matches[1]
-        # el latido svc es de la via pintada; la linea del receiver es la prueba de la puerta encendida
-        if ($l -match 'pintado:') { $redAsleep += $n } else { $redAwake += $n }
+        # la latencia se clasifica **por la puerta que dice la propia linea** (`movil encendido` /
+        # `movil apagado`), no por el tipo de linea: clasificar por `pintado:` deja una sola lectura en el
+        # lado apagado, y `red ms (apagado)` copiaba la p50 del lado encendido (medido en bank4c)
+        if ($l -match 'movil apagado|móvil apagado') { $redAsleep += $n } else { $redAwake += $n }
     }
     if ($l -match 'frame (\d+) ms') { $frame += [int]$Matches[1] }
     if ($l -match 'paso.frame (\d+) ms') { $paso += [int]$Matches[1] }
     if ($l -match 'memoria (\d+) MB') { $memMB += [int]$Matches[1] }
     # `pintadas N de M` es la linea periodica del latido (el estado de la pantalla); la linea del cambio
     # de rejilla dice `pintadas N` sin `de`, y es el instante en que la pantalla esta vacia por definicion
-    if ($l -match 'pintadas (\d+) de (\d+)') { $pintadas += [int]$Matches[1]; $pintadasNeed = [int]$Matches[2] }
+    if ($l -match 'pintadas (\d+) de (\d+)') { $pintadas += [int]$Matches[1]; $pintadasNeed = [int]$Matches[2]; if ([int]$Matches[1] -lt $pintadasMin) { $pintadasMin = [int]$Matches[1] } }
     if ($l -match 'pantalla entera en (\d+) ms') { $fills += [int]$Matches[1] }
+    # el pan armado dentro de la app: la linea del receiver es la prueba de que el pan cay con la pantalla
+    # dormida (el `adb` no puede mandar pans en la ventana: el USB se cae)
+    if ($l -match 'banco: pan (\d+) de (\d+)') { $panArmed += 1 }
     if ($l -match 'fallo: (.+)$') { $fail = $Matches[1] }
     if ($l -match 'modo pintado') { $modoPintado += 1 }
     if ($l -match 'modo espejo') { $modoEspejo += 1 }
@@ -328,7 +377,11 @@ if ($calentado -lt 0) { $fallas += 'el receiver no calento ninguna pantalla (¿e
 if ($cells -gt 0 -and $cached -lt $cells) { $fallas += "la pantalla quedo incompleta: $cached de $cells" }
 if ($calentado -gt 1500) { $fallas += "la pantalla tardo $calentado ms en llenarse (meta 1500)" }
 if ($Asleep -and $gateAsleep -eq 0) { $fallas += 'la puerta apagada no se lee en el log: los workers no entraron (la pantalla no se durmio, o el servicio murio al dormir)' }
-if ($Asleep -and $wake2 -ne 'Dozing') { $fallas += "el telefono no llego a Dozing (quedo $wake2): la A no se pudo medir" }
+# La puerta se abre con `Dozing`, y en este teléfono la caída del USB **es** la señal de `Dozing` (la
+# ventana la certifica `mLastSleepTime`/`mLastWakeTime` al despertar)
+$gateOpen = ($wake2 -eq 'Dozing') -or ($wake2 -eq 'Asleep') -or ($wake2 -eq 'offline')
+if ($Asleep -and -not $gateOpen) { $fallas += "el telefono no llego a Dozing (quedo $wake2): la A no se pudo medir" }
+if ($Asleep -and $gateOpen -and $win.secs -lt 5) { $fallas += "la ventana dormida fue de $($win.secs) s (meta >= 5: el gate no estuvo abierto durante la ventana)" }
 if (-not $Asleep -and $gateAwake -eq 0) { $fallas += 'la puerta encendida no se lee en el log' }
 if ($frame -and [int][math]::Ceiling(0.9 * (($frame | Sort-Object).Count - 1)) -ge 0) {
     $s = $frame | Sort-Object
@@ -350,6 +403,9 @@ if ($fills) {
 }
 if ($colaMax -gt 40) { $fallas += "cola max $colaMax (meta <= 40: la prefetch se sale del presupuesto)" }
 if ($Asleep -and $colaMax -eq 0) { $fallas += 'la cola nunca tuvo teselas con la pantalla apagada (la A no se uso)' }
+if ($Asleep -and $connAsleep -lt $connDe -and $connDe -gt 0) { $fallas += "con la pantalla apagada entraron $connAsleep conexiones de $connDe (meta: las 3 en paralelo)" }
+if ($Asleep -and $gateAsleep -eq 0) { $fallas += 'el latido nunca se leyó con la puerta apagada' }
+if ($Asleep -and $pintadasMin -eq 0) { 'aviso: tras el pan, la pantalla quedó sin pintar durante el latido (la red contestó despues del pan, normal con cache vacia)' }
 
 $filas = @()
 $filas += "sesion: $stamp-$slug"
@@ -357,12 +413,13 @@ $filas += "fecha:  $((Get-Date -Format 'yyyy-MM-dd HH:mm'))"
 $filas += "que midio: " + $(if ($Note) { $Note } else { '(rellena)' })
 $filas += 'orden: wake, START, capa ' + $Layer + ', ' + $(if ($Asleep) { 'POWER (apagado), ' } else { 'encendido, ' }) + "$Pans pans, $Seconds s, wake, pull, probe"
 $filas += ''
-$filas += "wakefulness: arranco $wake1 · tras el timeout $wake2 (espera $dozeSecs s, timeout puesto $DozeMs ms) · tras WAKEUP $wake3"
+$filas += "wakefulness: arranco $wake1 · puerta $wake2 (espera $dozeSecs s, timeout puesto $DozeMs ms, pans armados dentro de la app) · dormido $($win.reason) $($win.secs) s · tras WAKEUP $wake3 (adb volvió en $back s)"
 $filas += "ajustes: timeout $timeout0 -> $DozeMs · stay-on $stayon0 -> $(if ($Asleep) { 0 } else { $stayon0 }) (devueltos al final)"
 $filas += "modo pintado: $modoPintado lineas · modo espejo: $modoEspejo · espejo sin aceptacion: $sinAcept"
 $filas += "pantalla calentada (encendido): $calLine"
 $filas += "linea del receiver: $awakeLine"
-$filas += "gate encendido: $gateAwake lecturas · gate apagado: $gateAsleep · conexiones apagado: $connAsleep · cola max: $colaMax"
+$filas += "gate encendido: $gateAwake lecturas · gate apagado: $gateAsleep · conexiones apagado: $connAsleep de $connDe · cola max: $colaMax"
+$filas += "pans armados dentro de la app: $panArmed lines de pan con la pantalla dormida (se armaron $Pans)"
 $filas += "red ms (encendido): $(Stat $redAwake)"
 $filas += "red ms (apagado)  : $(Stat $redAsleep)"
 $filas += "pantalla (teselas pedidas): $(Stat $pantalla)"

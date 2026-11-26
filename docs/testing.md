@@ -45,7 +45,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
-| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, abre la puerta apagada con el **timeout de pantalla** (`stay_on_while_plugged_in 0` + `screen_off_timeout 15000`, y espera a `mWakefulness=Dozing` sin tocar el teléfono: `KEYCODE_POWER` duerme 1,7 s y MIUI lo despierta, y con el USB puesto `mStayOn` fuerza Awake — las dos sesiones del 2026-11-23 quedaron Awake y la letra `A` no se midió), panea con `am broadcast`, saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red`, `frame`, `pintadas` (leido del latido `pintadas N de M`) y `pantalla entera` (ms desde la petición, la meta `pantalla nueva <= 1,5 s` y `paneo <= 300 ms` con cache). Los dos ajustes se devuelven al final. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
+| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, abre la puerta apagada con el **timeout de pantalla** (`stay_on_while_plugged_in 0` + `screen_off_timeout 15000`, y espera sin tocar el teléfono: `KEYCODE_POWER` duerme 1,7 s y MIUI lo despierta, y con el USB puesto `mStayOn` fuerza Awake — las dos sesiones del 2026-11-23 quedaron Awake y la letra `A` no se midió). **La puerta se lee como `Dozing` o `Asleep`**: en Android 15 de este Xiaomi `dumpsys power` informa `Asleep` en el reposo, y `Dozing` sólo en la transición. **El USB se cae con la pantalla** (`adb.exe: device offline` toda la ventana), así que **los pans se arman dentro de la app** (`ACTION_PAN_ARM` con `--ei delay_s/pans/step_s`, `banco: pan N de M (▼▼) con la pantalla dormida`) y el banco **no toca el teléfono durante la ventana**; al despertar `adb` vuelve y la ventana la certifica el propio Android (`mLastSleepReason`, `mLastSleepTime`→`mLastWakeTime`, meta `dormido >= 5 s`). La cuenta de la cache se lee con `2>/dev/null` **dentro del shell del teléfono** (el `adb` manda el stderr a stdout y PowerShell lo convierte en `ErrorRecord`). Da `p50`/`p90` de `calentado`, `red` (**partida por la palabra de la puerta de la propia línea**, `móvil apagado` / `móvil encendido`, no por el tipo de línea), `frame`, `pintadas` (`pintadas N de M` del latido) y `pantalla entera` (ms desde la petición: `pantalla nueva <= 1,5 s`, `paneo <= 300 ms` con cache). Los dos ajustes se devuelven al final. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
 | `tools/kove-shape.ps1 -Png <png> -Color FFFF00` | la **forma** de un color, no su cuenta: clasifica cada fila y cada columna muestreada en `vacia`, `fina`, `rellena`. `filas: … rellenas 14` es un polígono; `filas: finas 16, rellenas 0` es una línea. Usa `GetPixel` (en PowerShell 5.1 no hay sobrecarga de 4 argumentos para `Marshal.Copy`, y `LockBits` se cae) | stdout |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
@@ -480,9 +480,21 @@ La meta, medida en la salida con la moto encendida y `Iniciar mirroring`:
 
 Comandos: `tools/bench.ps1 -Slug kove-tile-A -Clear -Grow -Seconds 30` mientras se panea, `tools/capture.ps1
 -Slug kove-tile-A -All` al parar, `tools/fps.ps1 -Log tmp/field/<sesión>/logs/kovenav.log`. Si la cola no
-llena en la Kove, se lee `última tesela` (la tesela nombrada es la que llegó) y `salida por datos del
+llena en la Kove, se lee `última tesela` (la tesela nombró es la que llegó) y `salida por datos del
 teléfono`; un `salida por WiFi` significa que las teselas están saliendo por la red de la moto, que no
 tiene internet.
+
+**La puerta apagada medida en el banco (2026-11-26, `tmp/bench/2026-11-26-bank4c`)**, con `bank4`
+(cache vacía) y `bank4b` (el banco esperaba `Dozing` y el Xiaomi reporta `Asleep`, `espera -1 s`):
+`puerta Asleep (espera 3,2 s, timeout 15000 ms) · dormido timeout 47,1 s`, `gate encendido 34 · gate apagado
+273 · conexiones 3 de 3 · cola max 50`, `calentado 301 ms` y `teselas 6 de 6` desde el disco, `red APAGADO
+min 3 | p50 199 | p90 590 | max 615 (n 273)`, `red DESPIERTO min 0 | p50 318 | p90 482 | max 2133 (n 2214)`,
+`pantalla entera min 0 | p50 40 | p90 79 | max 3592`, `pintadas min 0 | p50 6 | p90 12`, `frame p50 9 | p90 16`.
+Tres cosas quedaron medidas por primera vez: la `A` del pintado **entra con el móvil dormido**, la tesela del
+centro contesta en **199 ms** con esa puerta, y el relleno de la pantalla nueva se mide desde la petición.
+Tres cosas quedaron medidas como **falla de la app, no de la herramienta**: la cola llegó a **50** (el
+presupuesto del anillo es 40), `frame p90 16` (meta < 13), y el lado **encendido** — el que usa el rider en
+marcha, con una sola conexión — no baja de **318 ms** p50.
 
 ## Capturas y sondas sin hardware
 

@@ -218,12 +218,27 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
     `pintadas N de M` (el estado estable, lo que el banco tiene que muestrear). La herramienta saca
     `pantalla entera p50/p90`, falla con `p90 > 1500` (pantalla nueva), con `p90 > 300` con cache en el disco, y
     con `cola max > 40`.
-  - **La sesión `bank4` sigue pendiente**: el teléfono se cayó de `adb` (el USB se corta al bloquear la
-    pantalla). Correr `powershell -File tools/tft-bank.ps1 -Slug bank4 -Asleep -Pans 3 -ClearCache -Grow
-    -Seconds 45` con la pantalla desbloqueada, y la misma sin `-ClearCache` para el pan que rellena desde el
-    disco. Hay que leer `conexiones 3 de 3 (móvil apagado: en paralelo)`, `cola ≤ 40`, `calentado ≤ 1500 ms`,
-    `pintadas p50 ≥ 6`, `pantalla entera p90 ≤ 1500` (≤ 300 con cache), `frame p90 < 13` y `paso→frame`.
-- [ ] **C2 · El mapa del banco sale oscuro.** `tools/png-probe.py` de `tft_frame.png` (2026-11-23) dice
+  - **Las sesiones del 2026-11-26 (`bank4`, `bank4b`, `bank4c` en `tmp/bench/`) cerraron la puerta:**
+    `wakefulness: arranco Awake · puerta Asleep (espera 3,2 s, timeout puesto 15000 ms, pans armados dentro de
+    la app) · dormido timeout 47,1 s · tras WAKEUP Awake (adb volvió en 0 s)`. La puerta se lee como `Asleep`
+    (Android 15 de este Xiaomi informa el reposo así; `Dozing` sólo aparece en la transición, y `bank4b` se
+    quedó esperando con `espera -1 s` porque el banco sólo aceptaba `Dozing`).
+    **El USB se cae con la pantalla** (`adb.exe: device offline` toda la ventana), así que **los pans se arman
+    dentro de la app** (`ACTION_PAN_ARM` con `delay_s`/`pans`/`step_s`, y el log
+    `banco: pan 1 de 3 (▼▼) con la pantalla dormida`): el banco no toca el teléfono durante la ventana.
+    Números de `bank4c` (cache en disco, `red` partida por la palabra de la puerta de la propia línea, no por
+    el tipo de línea — el partido por `pintado:` dejaba una lectura en el lado apagado y copiaba la p50 del
+    encendido): `gate encendido 34 · gate apagado 273 · conexiones 3 de 3 · cola max 50`, `calentado 301 ms` y
+    `teselas 6 de 6` desde el disco, `red APAGADO min 3 | p50 199 | p90 590 | max 615 (n 273)`,
+    `pantalla entera min 0 | p50 40 | p90 79 | max 3592`, `pintadas min 0 | p50 6 | p90 12`.
+    Con la cache vacía (`bank4`): `calentado 3606 ms` (la primera pantalla, todo por red, meta 1500) y
+    `pantalla entera p90 53`.
+  - **Quedan tres fallas de la app, no de la herramienta, abiertas**: la cola llegó a **50** con el móvil
+    dormido (el presupuesto es `queue.size < 40`, `TftMapSource.fetchLoop`); `frame p90 16 ms` (meta < 13) con
+    el pintado calentando desde el disco; y el lado **encendido** — el que usa el rider en marcha, con una sola
+    conexión — **no baja de 318 ms p50** (meta 300, la tesela del centro). El `paso→frame` del banco da `0 ms`
+    porque la guía no publica pasos en la mesa.
+- [x] **C2 · El mapa del banco sale oscuro.** `tools/png-probe.py` de `tft_frame.png` (2026-11-23) dice
   **20,7 % de píxeles negros** en el área del mapa, 10,2 % en la columna de tejas y 11,1 % en el panel
   superior derecho, con `ruta pintada 0,63 %` y `chevrón 4,67 %`; `tft_service.png` sale 0,0 %. La meta es la
   misma que en la moto: **0 % de negro en las cinco bandas**.
@@ -232,8 +247,15 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   (15,6 % del área, 66-100 % de dark por celda); la rail de la línea de ruta (`x 290..320`, de `y 140` a `y 490`)
   y la columna de tejas / panel derecho (`x 500..590`) son oscuros **por diseño**. El lienzo pintado se rellena
   con `Color.rgb(20, 27, 34)` y una tesela que falta es ese fondo, **nunca negro**, así que el PNG de `bank2` y
-  `bank3` es **la pantalla del teléfono espejada**, no la vía pintada: la puerta `pintado` nunca abrió. C2
-  queda abierto hasta medir la rejilla y `pintadas N de M` sobre un frame `pintado` (la sesión `bank4` de C1).
+  `bank3` es **la pantalla del teléfono espejada**, no la vía pintada: la puerta `pintado` nunca abrió. **Cerrado
+  el 2026-11-26 sobre el frame pintado de `bank4c`** (`grid-bank4c.txt` en `tmp/bench/2026-11-26-dark-crop/`):
+  el área del mapa tiene **1,6 % de negros, y los 118 píxeles están todos en una columna de la rejilla
+  (columna 6 = `x 290..320`, de `y 140` a `y 455`, 40 % de dark por celda)**, que es la rail de la línea de ruta,
+  oscura por diseño como la columna de tejas y el panel derecho. Columna de tejas 0 %, banda de datos 0 %,
+  banda superior 0 %, panel superior derecho 2,4 %, media de la pantalla `(207, 206, 202)`: el lienzo
+  `Color.rgb(20, 27, 34)` rellena, y la tesela que falta es ese fondo, nunca negro. El bloque negro
+  `x 110..410, y 560..700` de `bank2` **no está en el frame pintado**. La Kove sigue siendo la prueba que
+  falta: lo que el banco mide es el lienzo del teléfono, no lo que se ve en la pantalla de la moto.
 - [ ] **C3 · La bomba con la carretera y la guía puestas.** `tools/kove-shape.ps1 -Png … -Color FFFF00`
   sobre el cuadro pintado, con ruta de dos paradas en híbrida y en satélite con rumbo 90°, y `tools/bench.ps1
   -From <log>` para los números de la meta sobre la captura guardada.
@@ -396,7 +418,7 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   la guía en el km 0 pone el disco del rider en la **fila de abajo** del raíl de la TFT, la `🏁` está en la
   **fila de arriba**, y al avanzar 2 km el disco tiene que estar **más arriba** que antes con el relleno
   cubriendo la fila del `⛽` que ha quedado por debajo. En el móvil se ve lo mismo. commit: `452e7a2` `linea: el rail corre de abajo hacia arriba` + `335e3b1` `linea: la carta deja de pintar el resumen de POIs debajo del rail`
-  **Pendiente: A12** (y el banco: C1, C2).
+  **Pendiente: A12** (el banco de C1 y C2 quedó cerrado el 2026-11-26).
 
 
 ## Pendientes y bugs que el código ya puede cerrar
@@ -568,7 +590,7 @@ La imagen en caché se partió en dos: `request()` (el hilo de `TftMapSource`, l
 El GPS del modo pintado lo pide el servicio (`startGpsFeed`, 1 s, `Priority.PRIORITY_HIGH_ACCURACY`) porque el listener de la actividad está pausado con la actividad en el bolsillo; por eso el manifest añade `ACCESS_BACKGROUND_LOCATION` (API 29+: un feed de posición en segundo plano necesita el permiso, y el servicio ya es `foregroundServiceType=location`).
 
 Medidas pendientes (el teléfono no estaba conectado esta sesión): en el banco, con `mWakefulness=Dozing`, `frames` debe subir y `pintado:` debe decir la imagen cacheada; en la moto, la pantalla con las tejas y el mapa, y `▲▼◀▶` moviéndolo. Ninguna de las dos sustituye la Kove real.
-**Pendiente: A4 y C1.**
+**Pendiente: A4** (la puerta apagada del banco quedó cerrada el 2026-11-26).
 2026-11-18 · [hardware] Banco en verde: la app pinta con el teléfono dormido, y el cuadro pintado se mide
 
 Medido en el teléfono, sin la moto, con `mWakefulness=Dozing` después de `KEYCODE_POWER`: `frames GL` subiendo `299 → 342 → 429 → 516 → 603 → 690 → 733`, `frames` del encoder `598 → 683 → 1205 → 1466`, `último pintado 5–6 ms`, `gl ok`, `mapa 600x1024`, `imagen cacheada … · última red 0 ms · sin fallos`, `la cámara la manda la TFT`. El log dice `frame pintado volcado (debug) en tft_paint_debug.png · frames=602 · pantalla del móvil APAGADA`, y `tools/png-probe.py` midió ese PNG con la pantalla negra: banda superior `(242,240,229)`, columna de tejas `(240,239,230)`, área del mapa `(237,238,234)`, banda de la moto `(238,235,227)`, panel superior derecho `(239,240,238)`, media de la pantalla `(239,238,231)` — **0 % de píxeles negros en las cinco bandas**, con la pantalla del teléfono apagada y sin display ni compositor en la cadena.
@@ -1082,7 +1104,7 @@ Por qué tardan: `TftMapSource` tiene **una sola conexión** para todas las tese
 la tesela vista en el teléfono **no** está en la cache de la TFT. Dos caches = dos motores. La
 condición que no se mueve: **el mapa debe verse en la TFT con la pantalla del teléfono apagada**, y
 eso sólo lo da la app pintando sus propias teselas.
-**Pendiente: A25, A26 y C1.**
+**Pendiente: A25 y A26** (la puerta apagada del banco quedó cerrada el 2026-11-26).
 
 - [ ] **P1 — `A`: teselas en paralelo, `A` entra sólo con la pantalla apagada** `[hardware]` —
   `TftMapSource`.
@@ -1103,7 +1125,7 @@ eso sólo lo da la app pintando sus propias teselas.
   - Con el cambio de la vía espejo, **la `A` vive sólo en el modo pintado**: encendido el pintado está
     cerrado (no hay cola, no hay workers, no hay teselas), así que la prueba física se hace con la
     pantalla **apagada** y el log de la línea `modo pintado`.
-  **Pendiente: A25 y C1.**
+  **Pendiente: A25** (la puerta apagada del banco quedó cerrada el 2026-11-26).
 - [ ] **P2 — pretraer la cola de la marcha** — **en código** (`core/MapPrefetch.kt`, 5 pruebas JVM `MapPrefetchTest`, cola al final de la `queue`, `budget 40`, `queue.size < 40`, **sólo con el móvil
   apagado** — despierto el dispatcher llena la pantalla en secuencia con una sola conexión y vacía la cola);
   `[hardware]` pendiente — `TftMapSource`. Pretraer el anillo de 8
