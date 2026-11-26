@@ -96,6 +96,22 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     @Volatile private var memBytes = 0L
     private var gridLogged = ""
 
+    /** The screen the fetcher owes right now: the cells it must answer, the instant the request was
+     *  taken, and the grid label the line prints. `markFilled` closes the debt **once**: the field meta
+     *  is `pantalla nueva entera < 1,5 s` and `paneo rellena 4 teselas < 300 ms`, and the only way to
+     *  measure that is the ms from the request to the last tile, not a count sampled at a random moment
+     *  (the old `pintadas` line was written at the grid change, when the screen is empty by definition,
+     *  so the bench read `pintadas 0` in half of its samples and the meta `p50 >= 6` was noise).
+     *  The camera is kept so `statusLine` can answer `pintadas N de M` in the periodic line, which is
+     *  the steady state the bench has to sample. */
+    @Volatile private var needCells: List<String> = emptyList()
+    @Volatile private var needT0 = 0L
+    @Volatile private var needGrid = ""
+    @Volatile private var lastCamLat = 0.0
+    @Volatile private var lastCamLng = 0.0
+    @Volatile private var lastBearing = 0f
+    @Volatile private var lastType = 0
+
     /** The camera the fetcher must answer. Coalesced: a pan at 10 Hz sets it 10 times a second, and the
      *  fetcher takes the newest, so one pan asks the tiles that enter the screen once. */
     @Volatile private var pending: DoubleArray? = null
@@ -204,9 +220,15 @@ class TftMapSource(context: Context, private val width: Int, private val height:
 
     /** The tile grid the fetcher must answer, **nearest to the screen centre first**: the centre fills
      *  and the rider sees the road under the marker, and the edges arrive after. */
-    private fun tilesNeeded(lat: Double, lng: Double, z: Int, t: String, bearing: Float): List<String> {
+    private fun tilesNeeded(
+        lat: Double,
+        lng: Double,
+        z: Int,
+        t: String,
+        bearing: Float,
+        box: IntArray,
+    ): List<String> {
         val g = MapProject.globalPx(lat, lng, z, tilePx)
-        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
         val cx = floor(g[0] / tilePx).toInt(); val cy = floor(g[1] / tilePx).toInt()
         val out = ArrayList<String>()
         for (ty in box[1]..box[3]) {
@@ -240,20 +262,33 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             lastZoom = z
             val t = MapLayers.tileLyrs(type)
             lastLayer = t
-            val need = tilesNeeded(lat, lng, z, t, bearing)
+            val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+            val need = tilesNeeded(lat, lng, z, t, bearing, box)
             lastCount = need.size   // las teselas que la pantalla pide: el log de la pintura
+            lastCamLat = lat; lastCamLng = lng; lastBearing = bearing; lastType = type
+            needGrid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
+            needCells = need
+            needT0 = SystemClock.elapsedRealtime()
             val asleep = !KoveState.phoneAwake.value
             if (!asleep) {
                 // El móvil encendido es la pantalla del móvil: la vía de siempre, una conexión, en
                 // secuencia, centro primero. La cola de prefetch se vacía: despierto no se pretrae.
                 queue.clear()
-                for (k in need) fetchVia(main, k)
+                for (k in need) {
+                    fetchVia(main, k)
+                    // La deuda se cierra en la secuencia: el último tile que entró en la pantalla es el
+                    // que llena, y el ms desde la petición es la meta `pantalla nueva entera < 1,5 s`.
+                    markFilled()
+                }
                 continue
             }
             for (k in need) {
                 if (synchronized(lock) { mem.containsKey(k) }) continue
                 queue.put(k)
             }
+            // Apagado, con la pantalla ya en memoria (un pan corto dentro de la misma manzana): los
+            // workers no tienen nada que pedir, y la deuda se cierra con 0 ms, no al final de la ventana.
+            markFilled()
             if (queue.size < 40) {
                 val plan = MapPrefetch.plan(
                     lat, lng, z, t, bearing, width, height,
@@ -330,6 +365,9 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                 memBytes -= mem.remove(old)?.byteCount ?: 0
             }
         }
+        // Apagado, los workers responden la cola: la pantalla se llena por tres vías a la vez, y la
+        // deuda se cierra en el tile que la termina, no en el latido del log.
+        markFilled()
     }
 
     /** `PARALLEL` workers, started once by the dispatcher. Daemon: they die with the process, and their
@@ -519,12 +557,32 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  `capa s` is satellite, `capa y` hybrid: the layer the rider picked on the phone is the layer the
      *  bike screen asks, and the field reads the letter, so `la TFT pinta carreteras` is no longer a
      *  hypothesis the log has to guess. */
-    fun statusLine(): String =
-        "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
-            "conexiones ${workers.size} de $PARALLEL (${if (KoveState.phoneAwake.value) "móvil encendido: 1 conexión" else "móvil apagado: en paralelo"}) · cola ${queue.size} · pantalla $lastCount · z $lastZoom · capa $lastLayer · " +
+    fun statusLine(): String {
+        val painted = countCached(lastCamLat, lastCamLng, lastZoom.toDouble(), lastType, lastBearing)
+        return "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
+            "conexiones ${workers.size} de $PARALLEL (${if (KoveState.phoneAwake.value) "móvil encendido: 1 conexión" else "móvil apagado: en paralelo"}) · cola ${queue.size} · pantalla $lastCount · pintadas $painted de $lastCount · z $lastZoom · capa $lastLayer · " +
             "última red ${netMs} ms · última tesela $lastTile · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
+    }
+
+    /** Closes the debt of the current screen **once**: when every cell the screen bought is in memory,
+     *  the ms from the request is the time the map took to arrive (`pantalla nueva entera < 1,5 s` en la
+     *  pantalla nueva, `< 300 ms` en el paneo que rellena desde el disco). The line is written one time
+     *  per request, so the bench has one number per pan, not a count sampled at a random beat. */
+    private fun markFilled() {
+        val need = needCells
+        if (need.isEmpty()) return
+        synchronized(lock) {
+            for (k in need) if (!mem.containsKey(k)) return
+        }
+        val ms = SystemClock.elapsedRealtime() - needT0
+        KoveLog.add(
+            "mapa",
+            "pantalla entera en $ms ms · pintadas ${need.size} de $lastCount · $needGrid · capa $lastLayer",
+        )
+        needCells = emptyList()
+    }
 
     /** Stops the tile engine: the dispatcher and the workers leave their loops, the queue is emptied,
      *  and the workers close their connections. Called by the mirror service when the ride ends. */

@@ -33,13 +33,38 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
 - Una lectura fallida cierra **esa** conexión, no las otras; `stopFetching()` las cierra al parar el
   mirroring o al cambiar de modo, y la línea del log lleva
   `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla N ·
-  última red N ms` para `tools/bench.ps1` / `tools/fps.ps1`.
+  pintadas N de N · última red N ms` para `tools/bench.ps1` / `tools/fps.ps1` / `tools/tft-bank.ps1`.
+- **La deuda de la pantalla se cierra una vez** (2026-11-26, C2): el motor guarda las teselas que la
+  pantalla compró, el instante de la petición y la rejilla, y cuando la última entra en memoria escribe
+  `mapa: pantalla entera en N ms · pintadas 10 de 10 · z16 tx208..211 ty133..136 · capa m`. Es el número
+  que desarrolla `pantalla nueva entera < 1,5 s` y `paneo rellena 4 teselas < 300 ms`. Se cierra en la
+  secuencia del encendido (tile a tile) y en cada worker del apagado, así que la vía medida es la que se
+  usa en la campo. El `pintadas` de la línea de cambio de rejilla se escribía cuando la pantalla era nueva
+  (vacía por definición), así que muestrearlo daba `pintadas 0` en la mitad de las lecturas y la meta
+  `p50 >= 6` era ruido: se lee del latido (`pintadas N de M`), que es el estado estable.
 - El coste de campo medido que la motivó: `última red 318 ms p50`, 482 ms p90, 2133 ms máximo,
   6–10 teselas por pantalla con **una sola conexión** → 2–4 s de mapa vacío al panear. Las metas
   (centro < 300 ms, pantalla nueva < 1,5 s, paneo rellena < 300 ms, teselas pintadas p50 ≥ 6,
   `frame ms` p90 < 13, KB/s entregados p50 ≥ 60) y los comandos de medida están en `docs/testing.md`.
 - **Prueba física requerida**: los números se cierran en la Kove con la moto encendida y
   `Iniciar mirroring`, no en el banco.
+
+## La puerta apagada se abre con el timeout de pantalla, no con `KEYCODE POWER`
+
+- En este Xiaomi `24117RN76E`, `KEYCODE POWER` duerme la pantalla 1,7 s y MIUI la despierta: `dumpsys power`
+  queda `mLastSleepReason=power_button` con `mWakefulness=Awake`. Y con el teléfono en el USB,
+  `mStayOn=true` (`settings global stay_on_while_plugged_in = 15`) **fuerza Awake**. Las dos sesiones del
+  2026-11-23 (`bank2`, `bank3`) terminaron Awake, así que `A=paralelo` y `cola > 0` nunca se midieron: la
+  letra `A` no estaba cerrada, y el veredicto `pintadas p50 < 6` de la herramienta era la puerta, no la moto.
+- `tools/tft-bank.ps1 -Asleep` (2026-11-26) pone `stay_on_while_plugged_in 0` y `screen_off_timeout 15000`, y
+  **espera a `mWakefulness=Dozing` sin tocar el teléfono**: un `input` es actividad de usuario y re-arranca el
+  timer de pantalla, así que la espera solo lee `dumpsys power`. Los pans se mandan por `am broadcast` (no
+  tocan la pantalla) y los dos ajustes se devuelven al final.
+- Con `Dozing`, el `ACTION_SCREEN_OFF` llega al receiver del servicio, `KoveState.phoneAwake` se pone a
+  `false`, y `startPintado()` abre la puerta de derecho: `seedCamera()` (la última posición, `z16,0`), los 3
+  workers, la cola y el prefijo. El banco mide la puerta real, no el receiver de banco.
+- El `bank4` ha de cerrar dos frases: `wakefulness: … tras el timeout Dozing` y `pintadas p50 >= 6` con
+  `cola > 0` y `conexiones 3 de 3`.
 
 ## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
 

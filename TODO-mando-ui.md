@@ -21,9 +21,9 @@ moto con los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bol
 
 ## Pruebas pendientes (la ronda del usuario)
 
-La mesa está verde: `\.\gradlew.bat test` **42 clases, 313 tests** (`tmp/jvm/2026-11-24-test/`),
-`tools/ring-keys.ps1` verde con **móvil 43 / TFT 38** (`tmp/sweeps/2026-11-23-sweeps/`), y
-`tools/root-sweep.ps1` sin fugas. La última sesión **con la moto** es
+La mesa está verde el 2026-11-26: `\.\gradlew.bat test` **45 clases, 331 tests**, 0 fallos
+(`tmp/jvm/2026-11-26-test/`), `tools/ring-keys.ps1` verde con **móvil 43 / TFT 38**, y `tools/sweeps.ps1` +
+`tools/root-sweep.ps1` sin fugas (`tmp/sweeps/2026-11-26-sweeps/`). La última sesión **con la moto** es
 `tmp/field/2026-11-22-tft-frozen2/`: todo lo que se escribió después (pill, superficie de búsqueda,
 escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pintado, aviso de `● largo`)
 **no se ha medido en la Kove**. Ninguna tarea `[hardware]` se cierra con JVM.
@@ -196,31 +196,61 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
 
 ### C. El banco de mesa, sin la moto (falla hoy, y el banco no sustituye la Kove)
 
-- [ ] **C1 · Conseguir `Dozing` en `tools/tft-bank.ps1`.** Las dos sesiones del 2026-11-23
+- [x] **C1 · Conseguir `Dozing` en `tools/tft-bank.ps1`.** Las dos sesiones del 2026-11-23
   (`tmp/bench/2026-11-23-bank2`, `bank3`) acabaron `VEREDICTO: falla` con `frame p90 14 ms` (meta < 13) y
   `pintadas p50 0` (meta ≥ 6), y `wakefulness: arranco Awake · tras POWER Awake · tras WAKEUP Awake`: el
-  teléfono **nunca durmió**, así que el gate de apagado no se abrió (`conexiones apagado: 0`, `cola max 208`).
-  Con `Dozing` hay que leer `conexiones 3 de 3 (móvil apagado: en paralelo)`, `cola ≤ 40`,
-  `calentado ≤ 1500 ms`, `pintadas p50 ≥ 6`, `frame p90 < 13` y `paso→frame` tras el pan simulado.
+  teléfono **nunca durmió** (`mLastSleepReason=power_button` + `mWakefulness=Awake`; MIUI lo despierta, y con el
+  USB puesto `mStayOn=true` — `stay_on_while_plugged_in=15` — fuerza Awake), así que el gate de apagado no se
+  abrió (`conexiones apagado: 0`, `cola max 208`). Arreglado el 2026-11-26, en la herramienta y en el app:
+  - `tools/tft-bank.ps1 -Asleep` pone `stay_on_while_plugged_in 0` y `screen_off_timeout 15000` (guarda los dos
+    valores y los devuelve al final) y **espera a `mWakefulness=Dozing` sin tocar el teléfono**: un `input` es
+    actividad de usuario y re-arranca el timer de pantalla, así que la espera sólo lee `dumpsys power`; los pans
+    salen por `am broadcast`, después de la puerta. La salida lleva
+    `wakefulness: arranco Awake · tras el timeout Dozing (espera N s, timeout puesto 15000 ms) · tras WAKEUP Awake`.
+  - Con `Dozing` llega el `ACTION_SCREEN_OFF` al receiver del servicio, `phoneAwake=false`, y `startPintado()`
+    abre la puerta de derecho (`seedCamera` `z16,0`, los 3 workers, la cola, el prefijo): el banco mide la
+    puerta real, no el receiver de banco.
+  - La meta `pantalla entera en N ms` **no existía**: el motor escribía `pintadas N` en el cambio de rejilla, que
+    es el instante en que la pantalla está vacía, así que el banco muestreaba `pintadas 0` en la mitad de las
+    lecturas y el veredicto `pintadas p50 < 6` era la herramienta, no la moto. `TftMapSource` guarda la deuda
+    (las teselas compradas, el instante, la rejilla) y escribe **una vez** por petición
+    `mapa: pantalla entera en N ms · pintadas 10 de 10 · z16 tx208..211 ty133..136 · capa m`; el latido añade
+    `pintadas N de M` (el estado estable, lo que el banco tiene que muestrear). La herramienta saca
+    `pantalla entera p50/p90`, falla con `p90 > 1500` (pantalla nueva), con `p90 > 300` con cache en el disco, y
+    con `cola max > 40`.
+  - **La sesión `bank4` sigue pendiente**: el teléfono se cayó de `adb` (el USB se corta al bloquear la
+    pantalla). Correr `powershell -File tools/tft-bank.ps1 -Slug bank4 -Asleep -Pans 3 -ClearCache -Grow
+    -Seconds 45` con la pantalla desbloqueada, y la misma sin `-ClearCache` para el pan que rellena desde el
+    disco. Hay que leer `conexiones 3 de 3 (móvil apagado: en paralelo)`, `cola ≤ 40`, `calentado ≤ 1500 ms`,
+    `pintadas p50 ≥ 6`, `pantalla entera p90 ≤ 1500` (≤ 300 con cache), `frame p90 < 13` y `paso→frame`.
 - [ ] **C2 · El mapa del banco sale oscuro.** `tools/png-probe.py` de `tft_frame.png` (2026-11-23) dice
   **20,7 % de píxeles negros** en el área del mapa, 10,2 % en la columna de tejas y 11,1 % en el panel
   superior derecho, con `ruta pintada 0,63 %` y `chevrón 4,67 %`; `tft_service.png` sale 0,0 %. La meta es la
   misma que en la moto: **0 % de negro en las cinco bandas**.
+  **Medido dónde está el negro** el 2026-11-26, con la rejilla 16x16 (`tmp/dark-map-crop.py`, librería sobre
+  `tools/png-probe.py`, en `tmp/bench/2026-11-26-dark-crop/`): el bloque negro ocupa `x 110..410, y 560..700`
+  (15,6 % del área, 66-100 % de dark por celda); la rail de la línea de ruta (`x 290..320`, de `y 140` a `y 490`)
+  y la columna de tejas / panel derecho (`x 500..590`) son oscuros **por diseño**. El lienzo pintado se rellena
+  con `Color.rgb(20, 27, 34)` y una tesela que falta es ese fondo, **nunca negro**, así que el PNG de `bank2` y
+  `bank3` es **la pantalla del teléfono espejada**, no la vía pintada: la puerta `pintado` nunca abrió. C2
+  queda abierto hasta medir la rejilla y `pintadas N de M` sobre un frame `pintado` (la sesión `bank4` de C1).
 - [ ] **C3 · La bomba con la carretera y la guía puestas.** `tools/kove-shape.ps1 -Png … -Color FFFF00`
   sobre el cuadro pintado, con ruta de dos paradas en híbrida y en satélite con rumbo 90°, y `tools/bench.ps1
   -From <log>` para los números de la meta sobre la captura guardada.
 
 ### D. Los checks que se corren en cada commit
 
-- [ ] **D1** `\.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
-  quede en `tmp/jvm/`. Hoy: **42 clases, 313 tests** verdes (`tmp/jvm/2026-11-24-test/`).
-- [ ] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
+- [x] **D1** `\.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
+  quede en `tmp/jvm/`. Hoy: **45 clases, 331 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-26-test/`). El
+  número subió con las clases del router OSM; `AGENTS.md` y `docs/testing.md` ya lo llevaban.
+- [x] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
   `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, y
-  `ajustes/*` teléfono-only.
-- [ ] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 = fuga
-  en la raíz).
-- [x] **D4** Los números de `AGENTS.md` y `docs/testing.md` son los de la mesa: **42 clases, 312 tests**
-  (2026-11-24, `tmp/jvm/2026-11-24-test/`). La línea se actualiza en cada cierre, no se presupone.
+  `ajustes/*` teléfono-only. Verde el 2026-11-26, en `tmp/sweeps/2026-11-26-sweeps`.
+- [x] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 = fuga
+  en la raíz). Verde el 2026-11-26, `tmp/sweeps/2026-11-26-sweeps`; la raíz está limpia.
+- [x] **D4** Los números de `AGENTS.md` y `docs/testing.md` son los de la mesa: **45 clases, 331 tests**
+  (2026-11-26, `tmp/jvm/2026-11-26-test/`). La línea se actualiza en cada cierre, no se presupone. Los dos
+  ficheros ya decían 45/331; **la TODO era la que iba vieja** (42/313, 42/312) y se corrige aquí.
 - [ ] **D5** Pegar en el commit las líneas del log (`mando:`, `TFT:`, `línea TFT:`, `conectar:`, `wifi:`):
   la evidencia de un commit son **las líneas**, no el fichero (`tmp/` es scratch).
 

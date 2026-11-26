@@ -15,16 +15,26 @@ Que hace, en orden:
   3. `am broadcast` DEBUG_TFT_PAINT / _HYBRID / _SATELLITE: el receiver compone el frame, calienta la
      pantalla de teselas y escribe `screena de teselas: N de M · calentado X ms`, que es la meta
      `pantalla nueva entera < 1,5 s` medida con los datos del telefono
-  4. con -Asleep manda KEYCODE_POWER, comprueba Dozing, y entonces manda los pans: la cola y los 3 workers
-     solo entran con la pantalla apagada, y el log dice `conexiones 3 de 3 (movil apagado: en paralelo)`
+  4. con -Asleep abre la puerta apagada con el timeout de pantalla: pone `stay_on_while_plugged_in 0` y
+     `screen_off_timeout 15000`, y espera a `mWakefulness=Dozing` sin tocar el telefono (`input` cuenta como
+     actividad del usuario y re-arranca el timer). KEYCODE_POWER no vale en este Xiaomi: `mLastSleepReason=
+     power_button` duerme el telefono 1,7 s, MIUI lo despierta, y con el USB puesto `mStayOn=true` fuerza Awake
+     (las dos sesiones del 2026-11-23 quedaron Awake y el gate nunca abrio). Los pans salen despues: la cola y
+     los 3 workers solo entran con la pantalla apagada, y el log dice `conexiones 3 de 3 (movil apagado: en paralelo)`
   5. -Pans pans de 2 teselas, que es el paneo del manillar; cada pan nuevo escribe `teselas en pantalla`
      y `pintadas N`, y el `svc:` de cada 5 s lleva `cola`, `pantalla`, `ultima red`, `frame` y el gate
-  6. despierta la pantalla, saca el log y los PNGs, pasa tools/png-probe.py, y saca p50/p90 (p50 es la
-     mediana, no la media)
+  6. despierta la pantalla, **devuelve los dos ajustes** (timeout y stay-on) al valor que tenia, saca el log
+     y los PNGs, pasa tools/png-probe.py, y saca p50/p90 (p50 es la mediana, no la media)
 
 Las metas que compara son las de docs/tft-tiles.md y docs/testing.md:
   calentado <= 1500 ms, cached == cells, red p50 <= 300 ms, frame p90 < 13 ms, pintadas p50 >= 6,
-  awake: `encendido` con cola 0, asleep: `apagado` con conexiones 3 y cola > 0
+  pantalla entera p90 <= 1500 ms (la pantalla nueva), <= 300 ms con la cache llena (el paneo rellena desde
+  el disco), cola <= 40, awake: `encendido` con cola 0, asleep: `apagado` con conexiones 3 y cola > 0
+
+El `pintadas` se lee en la linea periodica `pintadas N de M` (el latido svc), no en la linea del cambio de
+rejilla: esa se escribe cuando la pantalla es nueva, y muestrearla daba `pintadas 0` en la mitad de las
+lecturas (el veredicto `pintadas p50 < 6` de bank2 y bank3 era la herramienta, no la moto). La linea
+`pantalla entera en N ms` es la deuda cerrada por el motor de teselas: un numero por pan.
 
 Lo que el banco NO puede dar: los bytes del puerto de video (la moto no esta), y lo que se ve en la
 pantalla de la Kove. `bytes=0` y `frames descartados` son el precio de no tener moto, no un fallo.
@@ -44,7 +54,9 @@ param(
     [switch]$ClearCache,           # borra mapcache/tiles: la pantalla se llena de red, no de disco
     [switch]$Grow,                 # mide los KB de la cache antes y despues
     [switch]$Keep,                 # no para el servicio al final
-    [switch]$NoRoute,              # hoja sin ruta, sin guía y sin vigilancia: el panel solo, para medir la forma
+    [switch]$NoRoute,              # hoja sin ruta, sin guia y sin vigilancia: el panel solo, para medir la forma
+    [int]$DozeMs = 15000,          # el timeout de pantalla que el banco pone para llegar a Dozing
+    [int]$DozeMax = 45,            # segundos que el banco espera a Dozing antes de dar la puerta por cerrada
     [string]$Serial = ''
 )
 
@@ -113,6 +125,27 @@ function Wakefulness($adb) {
     return '?'
 }
 
+function Get-Setting($adb, $ns, $key) {
+    $out = & $adb shell settings get $ns $key 2>&1 | Out-String
+    return ($out -replace '[\r\n]', '')
+}
+
+function Set-Setting($adb, $ns, $key, $value) {
+    & $adb shell settings put $ns $key $value 2>&1 | Out-Null
+}
+
+# La puerta apagada: el telefono se duerme solo con el timeout. Ningun `input` durante la espera, porque
+# un keyevent es actividad de usuario y re-arranca el timer de pantalla.
+function Wait-Dozing($adb, $max) {
+    $t0 = Get-Date
+    for ($i = 0; $i -lt $max; $i++) {
+        $w = Wakefulness $adb
+        if ($w -eq 'Dozing') { return [math]::Round(((Get-Date) - $t0).TotalSeconds, 1) }
+        Start-Sleep -Seconds 1
+    }
+    return -1
+}
+
 function Cache-Kb($adb) {
     $out = & $adb shell du -sk $cachePath 2>&1 | Out-String
     if ($out -match '^\s*(\d+)') { return [int]$Matches[1] }
@@ -153,6 +186,16 @@ if ($ClearCache) {
     $kb0 = Cache-Kb $adb; $f0 = $f0b
 }
 
+# Los dos ajustes que mandan la puerta apagada se guardan, se cambian, y se devuelven al final.
+# `mStayOn=true` (USB puesto + `stay_on_while_plugged_in 15`) fuerza Awake: el banco no puede dormir el
+# telefono mientras esta en el cable, y las dos sesiones del 2026-11-23 acabaron Awake.
+$timeout0 = Get-Setting $adb system screen_off_timeout
+$stayon0 = Get-Setting $adb global stay_on_while_plugged_in
+if ($Asleep) {
+    Set-Setting $adb global stay_on_while_plugged_in 0
+    Set-Setting $adb system screen_off_timeout $DozeMs
+}
+
 $wake0 = Wakefulness $adb
 Wake-Up $adb
 Start-Sleep -Seconds 2
@@ -176,12 +219,12 @@ if ($NoRoute) { $action = 'DEBUG_TFT_PAINT_CLEAN' }
 
 # 4. la puerta: los workers y la cola solo existen con la pantalla apagada
 $wake2 = $wake1
+$dozeSecs = -1
 if ($Asleep) {
-    & $adb shell input keyevent KEYCODE_POWER 2>&1 | Out-Null
-    Start-Sleep -Seconds 3
+    $dozeSecs = Wait-Dozing $adb $DozeMax
     $wake2 = Wakefulness $adb
-    "tras POWER: $wake2"
-    if ($wake2 -eq 'Awake') { 'aviso: la pantalla no se durmio; la A no entra, y el gate se queda en encendido' }
+    "tras el timeout de $DozeMs ms: $wake2 (espera $dozeSecs s)"
+    if ($wake2 -ne 'Dozing') { 'aviso: el telefono no llego a Dozing; la A no entra, y el gate se queda en encendido' }
 }
 
 # 5. los pans: cada uno pide las teselas que entran en pantalla
@@ -194,6 +237,11 @@ Start-Sleep -Seconds $Seconds
 Wake-Up $adb
 Start-Sleep -Seconds 3
 $wake3 = Wakefulness $adb
+
+# los dos ajustes vuelven al valor que tenia el telefono: el banco no deja el telefono con un timeout de
+# 15 s ni con el USB dormido
+Set-Setting $adb system screen_off_timeout $timeout0
+Set-Setting $adb global stay_on_while_plugged_in $stayon0
 
 if (-not $Keep) {
     & cmd /c "$target shell am startservice -n $pkg/.mirror.MirrorService -a es.penlopjo.kovenav.action.STOP_MIRROR > NUL" | Out-Null
@@ -225,6 +273,7 @@ $awakeLine = ''      # la linea del receiver: la pantalla calentada con la puert
 $calentado = -1; $cached = -1; $cells = -1
 $redAwake = @(); $redAsleep = @(); $colaMax = 0; $pantalla = @(); $frame = @(); $paso = @()
 $gateAwake = 0; $gateAsleep = 0; $connAsleep = 0; $memMB = @()
+$pintadasNeed = 0; $fills = @()
 $fail = ''
 $modoPintado = 0; $modoEspejo = 0; $sinAcept = 0
 $descartes = @(); $bytes = @(); $videoOn = 0; $videoOff = 0
@@ -248,7 +297,10 @@ foreach ($l in $tail) {
     if ($l -match 'frame (\d+) ms') { $frame += [int]$Matches[1] }
     if ($l -match 'paso.frame (\d+) ms') { $paso += [int]$Matches[1] }
     if ($l -match 'memoria (\d+) MB') { $memMB += [int]$Matches[1] }
-    if ($l -match 'pintadas (\d+)') { $pintadas += [int]$Matches[1] }
+    # `pintadas N de M` es la linea periodica del latido (el estado de la pantalla); la linea del cambio
+    # de rejilla dice `pintadas N` sin `de`, y es el instante en que la pantalla esta vacia por definicion
+    if ($l -match 'pintadas (\d+) de (\d+)') { $pintadas += [int]$Matches[1]; $pintadasNeed = [int]$Matches[2] }
+    if ($l -match 'pantalla entera en (\d+) ms') { $fills += [int]$Matches[1] }
     if ($l -match 'fallo: (.+)$') { $fail = $Matches[1] }
     if ($l -match 'modo pintado') { $modoPintado += 1 }
     if ($l -match 'modo espejo') { $modoEspejo += 1 }
@@ -276,7 +328,7 @@ if ($calentado -lt 0) { $fallas += 'el receiver no calento ninguna pantalla (¿e
 if ($cells -gt 0 -and $cached -lt $cells) { $fallas += "la pantalla quedo incompleta: $cached de $cells" }
 if ($calentado -gt 1500) { $fallas += "la pantalla tardo $calentado ms en llenarse (meta 1500)" }
 if ($Asleep -and $gateAsleep -eq 0) { $fallas += 'la puerta apagada no se lee en el log: los workers no entraron (la pantalla no se durmio, o el servicio murio al dormir)' }
-if ($Asleep -and $wake2 -eq 'Awake') { $fallas += 'la pantalla siguió Awake tras POWER: la A no se pudo medir' }
+if ($Asleep -and $wake2 -ne 'Dozing') { $fallas += "el telefono no llego a Dozing (quedo $wake2): la A no se pudo medir" }
 if (-not $Asleep -and $gateAwake -eq 0) { $fallas += 'la puerta encendida no se lee en el log' }
 if ($frame -and [int][math]::Ceiling(0.9 * (($frame | Sort-Object).Count - 1)) -ge 0) {
     $s = $frame | Sort-Object
@@ -290,6 +342,13 @@ if ($pintadas) {
     $s = $pintadas | Sort-Object
     if ($s[[int][math]::Ceiling(0.5 * ($s.Count - 1))] -lt 6) { $fallas += 'pintadas p50 < 6 (la pantalla no se pinta entera)' }
 }
+if ($fills) {
+    $s = $fills | Sort-Object
+    $fp90 = $s[[int][math]::Ceiling(0.9 * ($s.Count - 1))]
+    if ($fp90 -gt 1500) { $fallas += "pantalla entera p90 $fp90 ms (meta <= 1500: la pantalla nueva tarda)" }
+    if (-not $ClearCache -and $fp90 -gt 300) { $fallas += "pantalla entera p90 $fp90 ms con la cache en el disco (meta del paneo <= 300)" }
+}
+if ($colaMax -gt 40) { $fallas += "cola max $colaMax (meta <= 40: la prefetch se sale del presupuesto)" }
 if ($Asleep -and $colaMax -eq 0) { $fallas += 'la cola nunca tuvo teselas con la pantalla apagada (la A no se uso)' }
 
 $filas = @()
@@ -298,7 +357,8 @@ $filas += "fecha:  $((Get-Date -Format 'yyyy-MM-dd HH:mm'))"
 $filas += "que midio: " + $(if ($Note) { $Note } else { '(rellena)' })
 $filas += 'orden: wake, START, capa ' + $Layer + ', ' + $(if ($Asleep) { 'POWER (apagado), ' } else { 'encendido, ' }) + "$Pans pans, $Seconds s, wake, pull, probe"
 $filas += ''
-$filas += "wakefulness: arranco $wake1 · tras POWER $wake2 · tras WAKEUP $wake3"
+$filas += "wakefulness: arranco $wake1 · tras el timeout $wake2 (espera $dozeSecs s, timeout puesto $DozeMs ms) · tras WAKEUP $wake3"
+$filas += "ajustes: timeout $timeout0 -> $DozeMs · stay-on $stayon0 -> $(if ($Asleep) { 0 } else { $stayon0 }) (devueltos al final)"
 $filas += "modo pintado: $modoPintado lineas · modo espejo: $modoEspejo · espejo sin aceptacion: $sinAcept"
 $filas += "pantalla calentada (encendido): $calLine"
 $filas += "linea del receiver: $awakeLine"
@@ -308,7 +368,8 @@ $filas += "red ms (apagado)  : $(Stat $redAsleep)"
 $filas += "pantalla (teselas pedidas): $(Stat $pantalla)"
 $filas += "frame ms        : $(Stat $frame)  (meta p90 < 13)"
 $filas += "paso->frame ms  : $(Stat $paso)"
-$filas += "pintadas        : $(Stat $pintadas)  (meta p50 >= 6)"
+$filas += "pintadas        : $(Stat $pintadas)  (de $pintadasNeed · meta p50 >= 6, leido del latido svc)"
+$filas += "pantalla entera : $(Stat $fills)  (ms desde la peticion; meta p90 <= 1500, <= 300 con cache)"
 $filas += "memoria MB      : $(Stat $memMB)"
 $filas += "cache de disco  : antes $kb0 KB / $f0 archivos · despues $kb1 KB / $f1 archivos"
 $filas += "ultimo fallo    : " + $(if ($fail) { $fail } else { 'sin fallos' })

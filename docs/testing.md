@@ -45,7 +45,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1` | benchmark de campo: logcat de un paseo y los números del frame | `tmp/bench/<fecha>-<slug>/` |
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
-| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, panea con `KEYCODE_POWER` + `-Asleep` (la cola y los 3 workers solo entran apagados), saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red` y `frame`. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
+| `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, abre la puerta apagada con el **timeout de pantalla** (`stay_on_while_plugged_in 0` + `screen_off_timeout 15000`, y espera a `mWakefulness=Dozing` sin tocar el teléfono: `KEYCODE_POWER` duerme 1,7 s y MIUI lo despierta, y con el USB puesto `mStayOn` fuerza Awake — las dos sesiones del 2026-11-23 quedaron Awake y la letra `A` no se midió), panea con `am broadcast`, saca log y PNGs, y da `p50`/`p90` de `calentado`, `ultima red`, `frame`, `pintadas` (leido del latido `pintadas N de M`) y `pantalla entera` (ms desde la petición, la meta `pantalla nueva <= 1,5 s` y `paneo <= 300 ms` con cache). Los dos ajustes se devuelven al final. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
 | `tools/kove-shape.ps1 -Png <png> -Color FFFF00` | la **forma** de un color, no su cuenta: clasifica cada fila y cada columna muestreada en `vacia`, `fina`, `rellena`. `filas: … rellenas 14` es un polígono; `filas: finas 16, rellenas 0` es una línea. Usa `GetPixel` (en PowerShell 5.1 no hay sobrecarga de 4 argumentos para `Marshal.Copy`, y `LockBits` se cae) | stdout |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
@@ -95,7 +95,13 @@ convierte en `C:/Program Files/Git/storage`, y hay que escribir `//storage/...`.
 
 Los PNG salen validos y con el lienzo que se espera: `tft_frame.png`, `tft_service.png` y
 `tft_paint_debug.png` son **600x1024** (el lienzo de la Kove), `phone.png` es **1080x2400**, y las
-teselas `roadmap` de `mapcache` **600x1024**. `capture.ps1` comprueba la firma PNG y saca la
+teselas `roadmap` de `mapcache` **600x1024**. `tmp/dark-map-crop.py` (herramienta de sesión, usa
+`tools/png-probe.py` como librería) saca la **rejilla** de `dark` del área del mapa (16x16 celdas) y el
+histograma de los colores dark, para saber **dónde** está el negro y no sólo cuánto: la primera rejilla
+(`tmp/bench/2026-11-26-dark-crop/`) puso el bloque negro del `bank2` en `x 110..410, y 560..700` (15,6 % del
+área) y dijo que el fondo pintado es `Color.rgb(20, 27, 34)` y nunca negro, así que el PNG medido era **el
+espejo del teléfono** (la puerta `pintado` nunca abrió). C2 sigue abierto hasta rejilla sobre un frame pintado.
+`capture.ps1` comprueba la firma PNG y saca la
 dimension en la lista: un fichero de 119 bytes que se llama `.png` es el texto del error de `run-as`,
 y el script lo borra. (Medido: la primera versión de `Pull-Cmd` escribió **199** de esos stubs; se
 borraron de la sesión.)
