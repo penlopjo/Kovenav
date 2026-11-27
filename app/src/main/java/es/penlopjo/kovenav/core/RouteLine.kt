@@ -236,6 +236,25 @@ object RouteLine {
     fun fillFrac(kmNow: Double?, totalKm: Double): Float =
         if (kmNow == null || totalKm <= 0.0) 0f else (kmNow / totalKm).toFloat().coerceIn(0f, 1f)
 
+    /** **La barra del raíl va del centro de la salida al centro de la llegada, ni antes ni después** (la
+     *  petición del rider del 2026-11-27). Pintar la barra de `0` a `railH` la hacía salir de las dos puntas:
+     *  por arriba de la `🏁` y por abajo de la salida. El borde de arriba es el **centro** de la fila de la
+     *  llegada (`y = 0`), el de abajo es el **centro** de la fila de la salida (`y = railH - rowH`). */
+    fun barTop(railH: Int, rowH: Int): Float = rowH / 2f
+
+    /** El borde de abajo de la barra: el centro de la fila de la salida. El llenado **arranca ahí**. */
+    fun barBottom(railH: Int, rowH: Int): Float = railH - rowH / 2f
+
+    /** La cabeza del llenado (la y donde vive la **flecha** del rider): arranca en el centro de la salida
+     *  (km 0) y sube hacia el centro de la llegada (`km = totalKm`). En el mismo unit del raíl (dp del móvil,
+     *  px de la TFT). */
+    fun fillHead(kmNow: Double?, totalKm: Double, railH: Int, rowH: Int): Float {
+        val f = fillFrac(kmNow, totalKm)
+        val top = barTop(railH, rowH)
+        val bottom = barBottom(railH, rowH)
+        return bottom - f * (bottom - top)
+    }
+
     /**
      * The labels, laid out **on the scale**, and the rail runs **bottom-to-top**: the start at the bottom
      * row, the destination at the top row, the road climbing away from the rider (the rider asked for the

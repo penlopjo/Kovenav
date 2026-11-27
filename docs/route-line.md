@@ -83,6 +83,13 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - **Las dos puntas no se cortan** (medido en campo el 2026-11-27: `no se ve la llegada`). El `take(MAX_MARKS)`
   puro cortaba por km, y la `🏁` (`km = totalKm`, la más lejana) era la **primera en caer**. El tope se queda
   con la llegada y con los `MAX_MARKS - 1` más cercanos al rider. `RouteLineTest` lo mide con 10 gasolineras.
+- **La barra del raíl va del centro de la salida al centro de la llegada, ni antes ni después** (la petición
+  del rider del 2026-11-27): `RouteLine.barTop = rowH / 2` (el centro de la fila de la `🏁`) y
+  `RouteLine.barBottom = railH - rowH / 2` (el centro de la fila de la salida). Pintar la barra de `0` a `railH`
+  la hacía **salir** por encima de la llegada y por debajo de la salida. El llenado arranca en el centro de la
+  salida (`RouteLine.fillHead`), y la **flecha** del rider vive en la cabeza del llenado: a km 0 la flecha está
+  en el centro de la salida, y a `km = totalKm` en el centro de la llegada. Las dos superficies pintan la misma
+  regla: `ui/PhoneRouteLine.kt` (dp) y `TftPanelSkin.LineView` (px de la Kove).
 - **La salida es el borde de abajo del raíl** (A33, la **A** que el rider eligió el 2026-11-27: al guiar la
   salida está detrás, `km > kmNow` la filtra, y la **línea de progreso** se quedaba sin su borde de abajo).
   `RouteLine.START` + `RouteLine.origin(kmNow, totalKm)` ponen el **origen del raíl**: `lay` **reserva la fila

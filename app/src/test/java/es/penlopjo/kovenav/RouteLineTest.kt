@@ -427,4 +427,25 @@ class RouteLineTest {
         assertEquals("wp", plan.first().kind)
         assertEquals(0.0, plan.first().kmAlong, 1e-6)
     }
+
+    /** **La barra del raíl va del centro de la salida al centro de la llegada, ni antes ni después** (la
+     *  petición del rider del 2026-11-27). El llenado arranca en el centro de la salida: a km 0 la flecha está
+     *  en ese centro, y a `km = totalKm` está en el centro de la llegada. Pintar la barra de `0` a `railH` la
+     *  hacía salir por encima de la `🏁` y por debajo de la salida. */
+    @Test
+    fun `the bar runs from the centre of the start to the centre of the arrival`() {
+        val railH = 640
+        val rowH = 64
+        assertEquals(32f, RouteLine.barTop(railH, rowH), 0.5f)
+        assertEquals(608f, RouteLine.barBottom(railH, rowH), 0.5f)
+        assertEquals(608f, RouteLine.fillHead(0.0, total2, railH, rowH), 0.5f)
+        assertEquals(32f, RouteLine.fillHead(total2, total2, railH, rowH), 0.5f)
+        // El centro de la fila de la salida (`y = railH - rowH`) y el de la de la llegada (`y = 0`) son los
+        // bordes: la barra no toca `0` ni `railH`.
+        assertTrue(RouteLine.barTop(railH, rowH) > 0f)
+        assertTrue(RouteLine.barBottom(railH, rowH) < railH.toFloat())
+        // A mitad de carretera, la cabeza del llenado está a mitad de la barra.
+        val mid = total2 / 2.0
+        assertEquals((608f + 32f) / 2f, RouteLine.fillHead(mid, total2, railH, rowH), 1f)
+    }
 }

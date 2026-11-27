@@ -288,17 +288,23 @@ internal class PanelSkin(val context: Context) {
             val h = height.toFloat()
             val cx = width / 2f
             val bar = dpf(KoveSize.BAR_H)
+            val rowH = dpf(KoveSize.BAR_ROW)
+            // **La barra va del centro de la salida al centro de la llegada** (la petición del rider del
+            // 2026-11-27): `RouteLine.barTop` / `barBottom`, en px de esta pantalla. La pista entera de `0` a
+            // `h` salía por encima de la `🏁` y por debajo de la salida.
+            val top = RouteLine.barTop(h.toInt(), rowH.toInt())
+            val bottom = RouteLine.barBottom(h.toInt(), rowH.toInt())
             val track = Paint().apply { isAntiAlias = true; color = p.soft }
-            canvas.drawRoundRect(cx - bar / 2, 0f, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
+            canvas.drawRoundRect(cx - bar / 2, top, cx + bar / 2, bottom, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
             val kmv = kmNow
             if (kmv != null && totalKm > 0.0) {
-                // el raíl corre **de abajo hacia arriba**: el relleno crece desde el borde de abajo y la
-                // **flecha** del rider queda en la cabeza de ese relleno (km 0 = abajo, `🏁` = arriba). La
-                // flecha es el chevron de [PositionArrow], escalado al cuadrado de la mesa (`KoveSize.ARROW`),
-                // el mismo que pinta el canvas del móvil, y apunta hacia arriba: la dirección que la ruta sube
-                val y = h * (1f - (kmv / totalKm).toFloat().coerceIn(0f, 1f))
+                // El llenado **arranca en el centro de la salida** (`RouteLine.fillHead`), y la **flecha** del
+                // rider vive en su cabeza: km 0 = el centro de la salida, `🏁` = el centro de la llegada. La
+                // flecha es el chevron de [PositionArrow] escalado al cuadrado de la mesa (`KoveSize.ARROW`),
+                // el mismo del canvas del móvil, y apunta hacia arriba: la dirección que la ruta sube.
+                val y = RouteLine.fillHead(kmv, totalKm, h.toInt(), rowH.toInt())
                 val fill = Paint().apply { isAntiAlias = true; color = p.accent }
-                canvas.drawRoundRect(cx - bar / 2, y, cx + bar / 2, h, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
+                canvas.drawRoundRect(cx - bar / 2, y, cx + bar / 2, bottom, dpf(KoveShape.BAR), dpf(KoveShape.BAR), fill)
                 val a = dpf(KoveSize.ARROW)
                 val pts = PositionArrow.scaled(cx, y, a)
                 val arrow = Path()

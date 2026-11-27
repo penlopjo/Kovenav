@@ -234,6 +234,19 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   (25) fija el borde (`y = railH - rowH`), la palabra, y que en planificación no hay origen aparte (la salida
   ya es la primera `●` en km 0). Prueba física: `Seguir` con una ruta larga, y leer `● X km andados` en el
   **borde de abajo** del raíl, con la llegada `🏁` en el de arriba. doc: `docs/route-line.md` § *raíl*.
+- [~] **A34 · La barra del raíl va del centro de la salida al centro de la llegada, y el llenado arranca en el
+  centro de la salida.** [hardware] **Petición del rider el 2026-11-27: `la barra vertical de la línea de
+  progreso debe ir desde la salida a la llegada, ni antes ni después. Y el centro de la flecha debe partir
+  desde el centro de la salida`.** El raíl pintaba su barra de `0` a `railH` y el llenado crecía desde el borde
+  de abajo: la barra **salía** por encima de la `🏁` y por debajo de la salida. **En código el 2026-11-27**
+  (norma dura 3, la regla en `core`): `RouteLine.barTop = rowH / 2` (el centro de la fila de la llegada),
+  `RouteLine.barBottom = railH - rowH / 2` (el centro de la fila de la salida), `RouteLine.fillHead` pone la
+  **flecha** en la cabeza del llenado, que arranca en el centro de la salida. Las dos superficies pintan la
+  misma regla: `ui/PhoneRouteLine.kt` (dp) y `TftPanelSkin.LineView` (px de la Kove). `RouteLineTest` (26) fija
+  `barTop 32`, `barBottom 608` con `railH 640` / `rowH 64`, `fillHead` en el centro de la salida a km 0, en el
+  centro de la llegada a `km = totalKm`, y a mitad de barra a mitad de carretera. Prueba física: `Seguir` con
+  la ruta larga, y leer que la barra **empieza y acaba** en los dos glifos, sin sobrar por arriba ni por abajo.
+  doc: `docs/route-line.md` § *la barra del raíl*.
 
 ## B. El teléfono, sin la bici
 

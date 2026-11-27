@@ -108,21 +108,26 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
                     val cx = size.width / 2f
                     val h = size.height
                     val bar = KoveSize.BAR_H.dp.toPx()
+                    // **La barra va del centro de la salida al centro de la llegada** (la petición del rider
+                    // del 2026-11-27): `RouteLine.barTop` / `barBottom`. Pintarla de `0` a `h` la hacía salir
+                    // por encima de la `🏁` y por debajo de la salida.
+                    val top = RouteLine.barTop(railH, rowH).dp.toPx()
+                    val bottom = RouteLine.barBottom(railH, rowH).dp.toPx()
                     drawLine(
                         pal.outline,
-                        Offset(cx, 0f),
-                        Offset(cx, h),
+                        Offset(cx, top),
+                        Offset(cx, bottom),
                         strokeWidth = bar,
                         cap = StrokeCap.Round,
                     )
                     if (fill > 0f) {
-                        // The rail runs **bottom-to-top**: the painted fill grows **up from the bottom**
-                        // edge, and the rider **arrow** sits at the head of the fill (km 0 = bottom,
-                        // `🏁` = top). The chevron points up the rail, the direction the ride climbs, so
-                        // the head of the fill says *where the rider is* **and** *where the line is going*
-                        // (the rider's request of 2026-11-29: the dot of the line, replaced by an arrow).
-                        val y = h * (1f - fill)
-                        drawLine(pal.accent, Offset(cx, h), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
+                        // El llenado **arranca en el centro de la salida** (`RouteLine.fillHead`), y la
+                        // **flecha** del rider vive en la cabeza de ese llenado: km 0 = el centro de la
+                        // salida, `🏁` = el centro de la llegada. La flecha apunta hacia arriba (la dirección
+                        // que la ruta sube), así que dice *dónde está el rider* **y** *hacia dónde va la línea*
+                        // (la petición del rider del 2026-11-29: el punto de la línea, sustituido por la flecha).
+                        val y = RouteLine.fillHead(kmNow, totalKm, railH, rowH).dp.toPx()
+                        drawLine(pal.accent, Offset(cx, bottom), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
                         val a = KoveSize.ARROW.dp.toPx()
                         val pts = PositionArrow.scaled(cx, y, a)
                         val arrow = Path().apply {
