@@ -296,12 +296,28 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   QUEUE_MAX = 40)` encola centro primero y topa en 40, y la caída escribe `mapa: cola topada en 40 · la
   pantalla pedía N · centro primero, los bordes caen y el pan siguiente los pide`; `QueueCapTest` (4
   pruebas) fija el presupuesto en la JVM, y la tanda lo tiene que medir en el teléfono.
-  doc: `docs/tft-tiles.md` § *cola de prefetch*.
+  **Medido el 2026-11-27, el tope no se ejercita** (`tmp/bench/2026-11-27-bank5/`): la pantalla pidió
+  siempre 6 teselas (`p50 6 · max 6`), la cola nunca pasó de 9, y `mapa: cola topada en 40` no aparece
+  en el log. A z16 la pantalla entra en 6 teselas. La tanda que lo ejercita es la que pide 40+:
+  **`Calcular` / `Enmarcar` una ruta larga** (el encuadre cae a z bajo) y el anillo de `MapPrefetch`
+  (`z = zoomInt+3`, que pide hasta 27 en la vecina — la fuente del `cola max 50` de `bank4c`). Se lee
+  `cola max`, la línea del tope y `pantalla entera p90`, sin moto y sin TFT, con Play Services.
+  doc: `docs/tft-tiles.md` § *cola de prefetch*. commit:
 - [ ] **C5 · La tanda de banco que mide el frame con la capa cacheada.** La misma ventana dormida, con
   la cache llena: meta **`frame p90 < 13 ms`** (`bank4c` dio `frame p90 16 ms`, con el pintado
   calentando desde el disco: la cámara está quieta entre pans y cada latido repintaba las mismas
   teselas). La capa de teselas se repinta **una vez** por clave `layerKeyOf(cámara, capa, rumbo,
   memVersion)` y la repetición es un blit; `TileLayerCacheTest` (3 pruebas) lo fija en la JVM.
+  **Medido el 2026-11-27: la meta de la capa se cumple, la del frame no**
+  (`tmp/bench/2026-11-27-bank5/`, `-Asleep -Pans 3 -Layer m -Grow`): `capa 1-3 ms` en todo el banco,
+  `pantalla entera p50 1 · p90 38`, y la cache no creció (1276 KB / 99 archivos antes y después: los
+  3 pans se resolvieron en disco, así que `pintando desde el disco` está arreglado). La meta del frame
+  **falla**: `frame p90 53 ms`, y el pico no es la capa ni las teselas — el peor latido es
+  `frame 53 ms (panel 46 · teselas 3 · ruta 1 · capa 2)`, el primer frame pintado al apagar la
+  pantalla. El pico es el `renderAll` + `measure` + `layout` + `draw` del **árbol entero** de la panel
+  (`TftFrameSource.buildFrame`, la rama `panel.takePanelDirty()`), que se paga al invalidarse el árbol.
+  **El arreglo es partir la panel en subcapas (tejas, anillo, cartas) y pagar sólo la subcapa que
+  cambió**; la medida es el mismo banco. commit:
   doc: `docs/tft-tiles.md` § *capa de teselas cacheada*.
 
 ## D. Los checks que se corren en cada commit

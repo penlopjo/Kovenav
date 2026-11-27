@@ -83,6 +83,12 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   (`markFilled`) sólo se cierra con la pantalla entera en memoria, así que la topada no marea la medida
   `pantalla nueva entera < 1,5 s`. El presupuesto queda fijado en la JVM (50→40, cached no consume
   presupuesto, cola llena no toma nada, room = 40 − cola).
+  **Medido el 2026-11-27, el tope no se ejercita a z16** (`tmp/bench/2026-11-27-bank5/`): la pantalla
+  pidió siempre 6 teselas (`p50 6 · max 6`), la cola nunca pasó de 9, y `mapa: cola topada en 40` no
+  aparece en el log. El tope se ejerce cuando la pantalla pide 40+: el **encuadre de una ruta larga**
+  (`Calcular` / `Enmarcar`, que cae a z bajo) y el anillo de `MapPrefetch` con `z = zoomInt+3` (hasta
+  27 en la vecina, la fuente del `cola max 50` de `bank4c`). La tanda se lee sin moto y sin TFT, con
+  Play Services, y es la que cierra **C4**.
 - **La capa de teselas se repinta una vez por cámara, y la repetición es un blit (2026-11-27,
   `TileLayerCacheTest`)**: el banco midió `frame p90 16 ms` (meta < 13) con `teselas p90 30 ms` — en la
   ventana dormida la cámara está quieta entre pans, y cada latido repintaba las mismas teselas
@@ -91,6 +97,16 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   sube `memVersion` (dentro del `lock` de `putCached`) y la capa se repinta. La capa cae con la marcha
   (`stopFetching` la vacía y la recicla). La JVM fija la regla de la clave (repetición, tile que
   aterriza, pan, zoom, capa, rumbo).
+  **Medido el 2026-11-27, la capa está arreglada** (`tmp/bench/2026-11-27-bank5/`, `-Asleep -Pans 3
+  -Layer m -Grow`): `capa 1-3 ms` en todo el banco, `pantalla entera p50 1 · p90 38` (antes `p90 16`
+  de frame con la cámara quieta), y la cache de disco no creció (1276 KB / 99 archivos antes y
+  después: los 3 pans se resolvieron en disco, así que el pintado ya no calienta desde el disco).
+  La meta **`frame p90 < 13` sigue abierta**, y el pico no es la capa ni las teselas: el peor latido es
+  `frame 53 ms (panel 46 · teselas 3 · ruta 1 · capa 2)`, el primer frame pintado al apagar la pantalla.
+  Ese `panel 46` es el `renderAll` + `measure` + `layout` + `draw` del **árbol entero** de la panel
+  (`TftFrameSource.buildFrame`, la rama `panel.takePanelDirty()`). El arreglo es partir la panel en
+  subcapas (tejas, anillo, cartas) y pagar sólo la subcapa que cambió; la medida es el mismo banco
+  (**C5**).
 
 ## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
 
