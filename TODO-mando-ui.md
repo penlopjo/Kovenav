@@ -332,6 +332,14 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   (`CLEAR`, no entera: borrar 600x1024 y pintar sólo el rect dejaría las cartas transparentes), y la línea
   nombra el área pagada (`clip 320x220`). La tanda que lo mide (`bank7`) está pendiente: el teléfono cayó
   del USB al bloquearse tras `bank6`.
+  **Seis tandas del mismo banco** (`tmp/bench/2026-11-27-bank5..bank16/`) dejan el cuadro: la capa de
+  teselas está arreglada y se mantiene (`pantalla entera p50 0`, cache que no crece); el `draw` recortado
+  quita el pico (`max` 65 en `bank7` → 28 en `bank8`) y los frames pequeños pagan `sin capa` (`panel 1 ms`)
+  o su rect (`barra clip …`). Lo que queda es el `draw` del árbol entero (12–18 ms) y la línea lo nombra:
+  `panel 18 ms ninguna clip 600x1024 quien raiz full gate`. Quedan dos puertas por recortar: la `gate` de
+  `TftRemoteUi` (acaba con `overlay.invalidate()`, el lienzo entero, y debe invalidar las secciones que el
+  gate cambia) y el anillo con su estallido (se pintan en la capa de la root, `dispatchDraw`, y deben
+  tener su propia capa de bitmap). **C5 sigue abierta**, meta `frame p90 < 13`.
   **La tanda que lo mide está pendiente** (el teléfono cayó del USB al terminar `bank5`):
   `tools/tft-bank.ps1 -Asleep -Pans 3 -Layer m -Grow`, leyendo `panel` y las secciones del frame, y la
   tanda con `●` para ver que el anillo conserva las claves de las secciones que no se reconstruyen.

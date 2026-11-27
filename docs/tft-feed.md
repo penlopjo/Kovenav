@@ -264,10 +264,13 @@ el rider camina con `●` mentiría. `beginSection(sección)` saca **las claves 
 esa sección**, y la reconstrucción las vuelve a registrar con el rect medido. `PanelRing.sectionOf(clave)`
 dice a qué sección pertenece una clave.
 
-**El log nombra lo que se pagó**: la línea de costes del pintado es
-`frame N ms (panel M ms (cartas·pill) · teselas T · ruta R · capa C)`, y el banco lo lee. El field
-compara el número con la sección: un `panel` alto que nombra `cartas` es una carta que cambió; un
-`panel` alto que nombra `ninguna` es una puerta que no escribe.
+**El log nombra lo que se pagó, quién lo trajo y la puerta que lo trajo**: la línea de costes del pintado
+es `frame N ms (panel M ms (cartas·pill) clip 320x220 quien barra full gate · teselas T · ruta R · capa C)`. El
+rect sucio se guarda **marcado con su quien** (la root se marca `raiz`; un hijo se identifica por el rect
+subido al lienzo, `PanelRing.sectionAt` del centro, porque `invalidateChild` es final en `ViewGroup`), y la
+frame toma rects y quien **en un solo tiro**: por separado el `quien` se perdía (381 de 440 frames sin
+nombre, `tmp/bench/2026-11-27-bank15/`). Las puertas de invalidación entera se nombran (`full gate`,
+`full focus`, `full mode`, `full ring-count`), porque una puerta sin línea no se puede medir en campo.
 
 **El `draw` de la capa se paga por rect, no por pantalla**: los rects que las vistas invalidan llegan al
 root por `invalidateChildInParent(location, dirty)`, se suben al lienzo de la overlay y se unen
