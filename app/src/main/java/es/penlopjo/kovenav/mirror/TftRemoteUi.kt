@@ -76,7 +76,7 @@ class TftRemoteUi(
                 )
             }
         }
-        overlay.invalidate()
+        overlay.invalidateTagged("gate")
     }
 
     fun start() {
@@ -93,8 +93,8 @@ class TftRemoteUi(
         scope.launch { KoveState.phoneAwake.collect { gate() } }
         scope.launch { KoveState.tftUiMirror.collect { gate() } }
         scope.launch { RemoteUiFocus.activeOwner.collect { gate() } }
-        scope.launch { RemoteUiFocus.focused.collect { overlay.invalidate() } }
-        scope.launch { RemoteControlManager.mode.collect { overlay.invalidate() } }
+        scope.launch { RemoteUiFocus.focused.collect { overlay.invalidateTagged("focus") } }
+        scope.launch { RemoteControlManager.mode.collect { overlay.invalidateTagged("mode") } }
         KoveLog.add("TFT", "RemoteUiScreen(\"tft\"): los controles de la TFT entran en el anillo")
     }
 

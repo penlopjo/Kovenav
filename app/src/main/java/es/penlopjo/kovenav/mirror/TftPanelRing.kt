@@ -59,7 +59,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  * callback ([rerender]) rebuilds the cards when ▲▼◀▶ moves a window.
  */
 internal class PanelRing(
-    private val root: FrameLayout,
+    private val root: TftPanelOverlay,
     private val skin: PanelSkin,
     private val topStrip: Int,
     private val bottomStrip: Int,
@@ -301,8 +301,49 @@ internal class PanelRing(
         }
         // The ring rects are the rects of this layout pass, and the ring is painted on this
         // canvas: when a chip moves (the rows wrap), the ring must follow it on the next frame.
-        root.invalidate()
+        // **La invalidación es el rect del anillo, no el lienzo entero**: la barra de datos se mueve a
+        // 1 Hz, pide layout, y la invalidación vieja hacía que cada frame pagara el `draw` de los
+        // 600x1024 (`panel 18 ms ninguna clip 600x1024` en `tmp/bench/2026-11-27-bank7/`). El anillo
+        // vive en la capa superior: un anillo que no se mueve no toca las cartas. Un anillo que gana o
+        // pierde claves es un cambio de geometría, y ese sí paga el lienzo entero.
+        val focusKey = RemoteUiFocus.focused.value
+        val rr = ringAll[focusKey]?.let { spec ->
+            visibleInOverlay(spec.view)?.let { vis -> ringPaintRect(vis, RemoteUiFocus.labelOf(focusKey!!)) }
+        }
+        val r = Rect()
+        if (rr != null) r.union(rr)
+        r.union(lastRingRect)
+        lastRingRect = r
+        if (ringAll.size != lastRingCount) {
+            root.invalidateTagged("ring-count")
+            lastRingCount = ringAll.size
+        } else if (!r.isEmpty) {
+            root.invalidate(r.left, r.top, r.right, r.bottom)
+        }
     }
+
+    /** **El rect que el pintado del anillo cubre**: el trazo del anillo por fuera de la teja, la palabra
+     *  del anillo arriba y la línea de página debajo. Es el rect que [syncRing] invalida. */
+    private fun ringPaintRect(vis: RemoteUiFocus.UiRect, label: String?): Rect {
+        val r = Rect(
+            vis.left.toInt(),
+            vis.top.toInt(),
+            vis.right.toInt(),
+            vis.bottom.toInt(),
+        )
+        r.inset(-skin.px(KoveStroke.ACCENT), -skin.px(KoveStroke.ACCENT))
+        val padY = (skin.sp(KoveSp.META) + skin.dpf(KoveSpace.XS)).toInt()
+        r.top -= padY
+        r.bottom += padY
+        val w = if (label.isNullOrEmpty()) 0 else ringLabel.measureText(label).toInt()
+        r.left -= w + skin.dpf(KoveSpace.MD).toInt()
+        r.right += w + skin.dpf(KoveSpace.MD).toInt()
+        r.intersect(0, 0, root.width, root.height)
+        return r
+    }
+
+    private var lastRingRect = Rect()
+    private var lastRingCount = 0
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = kovePalInt(KoveState.nightMode.value).ring
@@ -329,11 +370,22 @@ internal class PanelRing(
     private val burstTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val burstKeys = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private var lastBurstWords = ""
+    private val burstRect = Rect()
 
     internal fun paintModeBurst(canvas: Canvas) {
         val b = RemoteControlManager.modeBurst.value ?: return
         val now = System.currentTimeMillis()
-        if (!ModeBurstRules.visible(b, now)) return
+        if (!ModeBurstRules.visible(b, now)) {
+            // **El estallido se va con su rect**: la caja se pinta en la capa superior, y al morir hay que
+            // invalidar la caja que se ha ido, no el lienzo entero. Sin esto, la última frame del estallido
+            // deja las palabras pintadas sobre el mapa.
+            if (lastBurstWords.isNotEmpty()) {
+                lastBurstWords = ""
+                val br = burstRect
+                if (!br.isEmpty) root.invalidate(br.left, br.top, br.right, br.bottom)
+            }
+            return
+        }
         val p = skin.pal(KoveState.nightMode.value)
         val padX = skin.dpf(KoveSpace.PAD)
         val padY = skin.dpf(KoveSpace.SM)
@@ -369,6 +421,9 @@ internal class PanelRing(
         val words = "${b.title}|${b.keys}"
         if (words != lastBurstWords) {
             lastBurstWords = words
+            // El estallido entra por su rect, y la frame que lo pinta lo registra para poder salir por él.
+            burstRect.set(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+            root.invalidate(burstRect.left, burstRect.top, burstRect.right, burstRect.bottom)
             KoveLog.add(
                 "pintado",
                 "el aviso del modo pintado **encima** de la banda: \"${b.title}\" · \"${b.keys}\" · letra " +
@@ -481,6 +536,19 @@ internal class PanelRing(
     /** The page of every paginated section, and the sections drawn on this render. */
     internal val pages = HashMap<String, Int>()
     internal val sections = LinkedHashMap<String, SectionSpec>()
+
+    /** **La sección de un punto del lienzo**: el contenedor registrado que contiene el punto. Es el
+     *  `quien` de la línea de costes. El centro del rect sucio cae en el contenedor que se ha invalidado,
+     *  y el field compara el `quien` con el `clip`: un `clip 600x1024 quien raiz` es una invalidación de la
+     *  root, y un `clip 300x20 quien barra` es la barra. */
+    internal fun sectionAt(x: Int, y: Int): String? {
+        for ((k, s) in sections) {
+            val v = s.view
+            if (v.visibility != View.VISIBLE) continue
+            if (x in v.left..v.right && y in v.top..v.bottom) return k
+        }
+        return null
+    }
     private val sectionRegistered = HashSet<String>()
 
     /** The first row of the page window, clamped to the last page: a list that got shorter (a

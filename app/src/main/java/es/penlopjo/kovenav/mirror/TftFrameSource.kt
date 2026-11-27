@@ -96,6 +96,10 @@ class TftFrameSource(
     @Volatile private var lastDirty = emptySet<String>()
     /** El clip del último pintado de capa, en px del lienzo. */
     @Volatile private var lastClip: IntArray? = null
+    /** La última puerta que invalidó el lienzo entero (el anillo, el modo, la gate). */
+    @Volatile private var lastFull = ""
+    /** La vista que trajo el rect sucio más grande del frame. */
+    @Volatile private var lastWho = ""
 
     /** The last handlebar step (a pan, a zoom, a follow), stamped by the kick. The number the rider
      *  feels is not the frame cost alone: it is the time from the press to the frame that carries it. */
@@ -149,7 +153,9 @@ class TftFrameSource(
             // invalidaron desde el último frame ([TftPanelOverlay.invalidateChildInParent]) se unen, y el
             // lienzo se recorta a esa unión: la barra que se mueve a 1 Hz paga su rect, no los 600x1024
             // (`panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/`). Sin rects no hay pintado de capa.
-            val clip = PanelLayers.union(panel.takeDirtyRects())
+            val (rects, whoTag) = panel.takeDirty()
+            lastWho = whoTag
+            val clip = PanelLayers.union(rects)
                 // Una pasada que reconstruyó secciones es un cambio de árbol: el clip es el lienzo
                 // entero (la primera frame, una carta que abre, el modo noche). Sin secciones y sin rects
                 // no hay pintado de capa.
@@ -165,6 +171,7 @@ class TftFrameSource(
                 panel.draw(panelCanvas)
                 panelCanvas.restore()
             }
+            lastFull = panel.takeFullTag()
             panelMs = SystemClock.elapsedRealtime() - t1
             probePanelLayer()
         }
@@ -215,7 +222,7 @@ class TftFrameSource(
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
-        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
+        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)}${if (lastWho.isEmpty()) "" else " quien $lastWho"}${if (lastFull.isEmpty()) "" else " full $lastFull"} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
             "paso→frame ${stepLatMs} ms"
 
     /** TEMPORARY FIELD PROBE (`tft_panel_layer.png`), the reading of 2026-11-24: *no se muestra el

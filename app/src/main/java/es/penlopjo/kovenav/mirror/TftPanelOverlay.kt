@@ -107,21 +107,25 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  The frame source takes the flag once per frame. */
     @Volatile private var panelDirty = true
 
-    /** **Los rects que se han invalidado desde el último frame.** El banco lo dijo
-     *  (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de secciones no tenía nada que
-     *  reconstruir y la capa se repintaba entera, porque una vista se invalidó a sí misma (la barra
-     *  `lineView` a 1 Hz, el ripple del anillo, el foco de un chip). El `draw` de todo el árbol de
-     *  600x1024 son 13–17 ms; la barra que se mueve es un rect de pocos cientos de px, y el frame tiene
-     *  que pagar el rect, no la pantalla ([PanelLayers.union]). */
-    private val dirtyRects = ArrayList<Rect>()
+    /** **La puerta que invalidó el lienzo entero.** Una invalidación de la root cubre toda la panel, y el
+     *  `draw` paga los 600x1024. La línea de costes nombra la última puerta que lo hizo
+     *  (`full anillo`), porque una puerta sin línea no se puede medir en campo (norma dura 5). */
+    @Volatile private var lastFullTag = ""
+
+    fun invalidateTagged(tag: String) {
+        lastFullTag = tag
+        invalidate()
+    }
+
+    fun takeFullTag(): String = lastFullTag
 
     override fun invalidate() {
         panelDirty = true
-        dirtyRects.add(Rect(0, 0, width, height))
+        dirtyMarks.add(MarkedRect(Rect(0, 0, width, height), "raiz"))
         super.invalidate()
     }
 
-    /** La puerta estándar de Android: `invalidateChild` sube el rect sucio por la árbol y cada padre
+    /** La puerta estándar de Android: `invalidateChild` sube el rect sucio por el árbol y cada padre
      *  recibe la posición del hijo en su espacio (`location`) y el rect en el espacio del hijo (`dirty`).
      *  El rect se pasa al espacio de la overlay (offset de la posición, menos el scroll) y se recorta al
      *  lienzo. Un rect vacío no ensucia la capa. */
@@ -131,17 +135,34 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         r.intersect(0, 0, width, height)
         if (!r.isEmpty) {
             panelDirty = true
-            dirtyRects.add(r)
+            // **Quién trae el rect.** `invalidateChild` es final en ViewGroup, así que el hijo se identifica
+            // por el rect subido al lienzo: la sección cuyo contenedor contiene el centro del rect
+            // ([PanelRing.sectionAt]), o `hijo` si el centro no cae en ninguna sección.
+            dirtyMarks.add(MarkedRect(Rect(r), ring.sectionAt((r.left + r.right) / 2, (r.top + r.bottom) / 2) ?: "hijo"))
         }
         return super.invalidateChildInParent(location, dirty)
     }
 
-    /** Take the dirty rects of the last frames, as `[l, t, r, b]` of the panel canvas. Taken by the frame
-     *  source, which clips the `draw` of the cached layer to the union ([PanelLayers.union]). */
-    fun takeDirtyRects(): List<IntArray> {
-        val out = dirtyRects.map { intArrayOf(it.left, it.top, it.right, it.bottom) }
-        dirtyRects.clear()
-        return out
+    /** **Un rect sucio con el nombre de quien lo trajo.** La etiqueta vive dentro del rect, y la frame toma
+     *  los dos juntos: la lista de rects y el nombre del rect más grande. Por separado, el `quien` se
+     *  perdía (381 de 440 frames sin nombre, `tmp/bench/2026-11-27-bank15/`). */
+    private class MarkedRect(val r: Rect, val tag: String)
+    private val dirtyMarks = ArrayList<MarkedRect>()
+
+    /** Take the dirty rects of the last frames, as `[l, t, r, b]` of the panel canvas, and the tag of the
+     *  biggest rect. Taken by the frame source in one shot, and consumed here (the next frame abre ventana
+     *  nueva). */
+    fun takeDirty(): Pair<List<IntArray>, String> {
+        var best = -1L
+        var tag = ""
+        val rects = ArrayList<IntArray>(dirtyMarks.size)
+        for (m in dirtyMarks) {
+            rects.add(intArrayOf(m.r.left, m.r.top, m.r.right, m.r.bottom))
+            val a = (m.r.right - m.r.left).toLong() * (m.r.bottom - m.r.top).toLong()
+            if (a > best) { best = a; tag = m.tag }
+        }
+        dirtyMarks.clear()
+        return rects to tag
     }
 
     /** Take the flag: true when the cached layer must be painted again. Taken by the frame source when
