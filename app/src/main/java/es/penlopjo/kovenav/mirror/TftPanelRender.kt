@@ -20,6 +20,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.PanelLayers
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -54,6 +55,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
     // ------------------------------------------------- the quick chips row (the pill opens it)
     internal fun TftPanelOverlay.renderChips(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+        ring.beginSection(PanelLayers.CHIPS)
         // The gate is the shared state of [SearchRules]: the row is drawn only with an **empty** card,
         // exactly as the phone pill. With a loaded route the container is GONE, so its chip keys are not
         // in the ring (see [PanelRing.visibleInOverlay]) and `▲▼` never lands on a chip the rider cannot
@@ -98,6 +100,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
     // ------------------------------------------------------ the autocomplete rows
     internal fun TftPanelOverlay.renderResults(p: PanelSkin.Pal) {
+        ring.beginSection(PanelLayers.RESULTS)
         val q = KoveState.searchQuery.value
         val searching = q.isNotEmpty() || KoveState.searchChipQuery.value.isNotEmpty()
         val all = KoveRuntime.searchResults.value
@@ -183,6 +186,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      *  lives outside (the pill is its door).
      */
     internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+        ring.beginSection(PanelLayers.CARD)
         val route = KoveRuntime.route.value
         // Visible in **both** modes when the route card rule says so. `Seguir` closes the card
         // (the route is the map); `🛣` opens the routes block, and the card is painted when the rider
@@ -380,6 +384,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      *  are not drawn on the bike screen, so the card is GONE and its (read-only) rows are not on
      *  the screen. The tiles and the panels of the top slot are **not** gated by it. */
     internal fun TftPanelOverlay.renderRadar(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.RADAR)
         val ahead = KoveState.radarAhead.value
         val show = uiMirrored && KoveState.radarWatchOn.value && ahead != null
         radarCard.visibility = if (show) View.VISIBLE else View.GONE
@@ -420,6 +425,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
      */
     internal fun TftPanelOverlay.renderLine(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.BAR)
         val route = KoveRuntime.route.value
         val coords = RouteStore.coords.value
         val pts = route.mapNotNull { pt -> coords[pt.placeId] }
@@ -486,6 +492,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 
     // ---------------------------------------------------------- the layers panel
     internal fun TftPanelOverlay.renderLayers(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+        ring.beginSection(PanelLayers.LAYERS)
         layersCard.visibility = if (KoveState.layersOpen.value) View.VISIBLE else View.GONE
         if (layersCard.visibility != View.VISIBLE) return
         layersCard.removeAllViews()

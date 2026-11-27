@@ -1,0 +1,171 @@
+package es.penlopjo.kovenav.core
+
+/**
+ * The panel of the Kove is painted in **sections**, and a frame pays only the sections that changed.
+ *
+ * The bank measured why (`tmp/bench/2026-11-27-bank5/`): the panel layer cost `panel 46 ms` on the
+ * worst frame and 13–32 ms on most frames of the asleep window, because the render pass had **one
+ * signature for the whole tree** — 20 state values joined into a string. A GPS beat (the bar draws the
+ * km the rider has run), a radar that arrives, the route envelope that the SDK refreshes: any of them
+ * rebuilt **every** card, every chip row, the tile column, and the whole 600x1024 tree was measured,
+ * laid out and drawn again.
+ *
+ * The rule is the signature **per section**, with the state each section draws named in `core`, not in
+ * the paint layout (hard rule 3: state rules live in `KoveState`/core, because the phone and the
+ * painted Kove panel draw the same Flows):
+ *
+ * - `dirtySections(prev, now)` answers which sections must be rebuilt, and the answer is a **set of
+ *   names in a fixed order** so the frame log prints them.
+ * - The bar (`barra`) is the only section the GPS beat dirties: rounding the km is the panel's own
+ *   reading, so a jitter of 10 m must not repaint the cards.
+ * - `needsLayout` is the geometry gate: `measure` + `layout` of the tree is paid only when a section
+ *   that can change a height, a wrap or a margin changed. A text change (`pill`, `barra`) does not
+ *   need the layout pass.
+ * - The two global switches (`UI en TFT`, night) take the whole tree: mirroring flips which containers
+ *   are drawn and which keys are in the ring, and the palette of every card changes with night.
+ *
+ * The names are the words the rider reads in the log line, so the field reads `panel 6 ms (cartas ·
+ * pill)` and knows what got paid, not a millisecond number with no door behind it.
+ */
+object PanelLayers {
+
+    const val PILL = "pill"
+    const val CHIPS = "chips"
+    const val RESULTS = "resultados"
+    const val CARD = "carta"
+    const val RADAR = "radar"
+    const val LAYERS = "capas"
+    const val TILES = "tejas"
+    const val BAR = "barra"
+
+    /** The fixed order the render pass walks, and the order the log prints. */
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR)
+
+    /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
+     *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
+     *  is paid only when one of these is dirty. */
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES)
+
+    /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
+     *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
+    data class Sig(
+        val uiMirrored: Boolean,
+        val night: Boolean,
+        val nav: Boolean,
+        /** The search gate ([SearchRules]): the pill, the chips and the results are drawn only with
+         *  an empty card. */
+        val searchOpen: Boolean,
+        /** The chip query of the pill: the rider typed with the chips, not with the keyboard. */
+        val chipQuery: String,
+        val searchQuery: String,
+        val searchResults: Int,
+        val routeCardOpen: Boolean,
+        /** `Seguir` / `🛣`: the route card is painted when the rider left it open **or** the routes
+         *  block is open ([RouteCardRules]), so the block belongs to the card signature. */
+        val routesOpen: Boolean,
+        val routeStops: Int,
+        val routeType: String,
+        val layersOpen: Boolean,
+        val traffic: Boolean,
+        /** The Google Maps map type constant the panel draws. */
+        val mapType: Int,
+        val voice: Boolean,
+        val poisOpen: Boolean,
+        val roadPois: Int,
+        val roadCats: Int,
+        val radarWatch: Boolean,
+        val radarAhead: String?,
+        val radars: Int,
+        /** The radar census line the panel prints. */
+        val census: String,
+        val variants: Int,
+        val variantsBusy: Boolean,
+        /** The page window of every paginated section, as one word. */
+        val pages: String,
+        /** The bar draws the km the rider has run, rounded to the reading of the bar. */
+        val kmNow: Double,
+        val totalKm: Double,
+        /** Who commands the camera (the panel, the phone, the handlebar): the tile column reads it. */
+        val owner: Int,
+    )
+
+    /** Which sections must be rebuilt. The answer is in [ORDER], so the log is stable. */
+    fun dirtySections(prev: Sig?, now: Sig): Set<String> {
+        if (prev == null) return ORDER.toSet()
+        val d = LinkedHashSet<String>()
+        if (prev.uiMirrored != now.uiMirrored) d += ORDER
+        if (prev.night != now.night) d += ORDER
+        if (prev.nav != now.nav) {
+            // Guiding changes which surfaces are drawn: the planning column closes, the route card
+            // stays, the bar draws the km, the tile column loses `■`.
+            d += CHIPS; d += RESULTS; d += CARD; d += TILES; d += BAR
+        }
+        if (prev.searchOpen != now.searchOpen) {
+            d += PILL; d += CHIPS; d += RESULTS
+        }
+        if (prev.searchQuery != now.searchQuery) d += PILL
+        if (prev.chipQuery != now.chipQuery) { d += CHIPS; d += RESULTS }
+        if (prev.searchResults != now.searchResults) d += RESULTS
+        if (prev.routeCardOpen != now.routeCardOpen ||
+            prev.routesOpen != now.routesOpen ||
+            prev.routeStops != now.routeStops ||
+            prev.routeType != now.routeType
+        ) {
+            d += CARD
+        }
+        if (prev.layersOpen != now.layersOpen ||
+            prev.traffic != now.traffic ||
+            prev.mapType != now.mapType ||
+            prev.voice != now.voice
+        ) {
+            d += LAYERS
+        }
+        if (prev.radarWatch != now.radarWatch ||
+            prev.radarAhead != now.radarAhead ||
+            prev.radars != now.radars ||
+            prev.census != now.census
+        ) {
+            d += RADAR
+        }
+        if (prev.poisOpen != now.poisOpen ||
+            prev.roadPois != now.roadPois ||
+            prev.roadCats != now.roadCats ||
+            prev.variants != now.variants ||
+            prev.variantsBusy != now.variantsBusy
+        ) {
+            d += RESULTS
+        }
+        // A page window moves rows inside one section, and the section that moves is the section the
+        // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
+        if (prev.pages != now.pages) d += ORDER
+        if (prev.kmNow != now.kmNow) d += BAR
+        if (prev.totalKm != now.totalKm) d += BAR
+        if (prev.owner != now.owner) d += TILES
+        return ORDER.filter { it in d }.toSet()
+    }
+
+    /** The geometry gate: the layout pass is paid only when a section that can push the band changed. */
+    fun needsLayout(dirty: Set<String>): Boolean = dirty.any { it in GEOMETRY }
+
+    /** The frame cost line names what got paid. */
+    fun logOf(dirty: Set<String>): String =
+        if (dirty.isEmpty()) "ninguna" else ORDER.filter { it in dirty }.joinToString("·")
+
+    /** The frame log line: `panel 6 ms (cartas · pill)`. One line, the layers in the fixed order. */
+    fun frameLog(panelMs: Long, dirty: Set<String>): String =
+        "panel $panelMs ms (${logOf(dirty)})"
+
+    /** The km the bar can show: a jitter of 10 m is not a repaint. The reading of the bar is 0.1 km. */
+    fun kmReading(lat: Double, lng: Double, refLat: Double, refLng: Double): Double =
+        Math.round(haversineKm(lat, lng, refLat, refLng) * 10.0) / 10.0
+
+    private fun haversineKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLng = Math.toRadians(lng2 - lng1)
+        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2)
+        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+    }
+}

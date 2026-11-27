@@ -26,7 +26,9 @@ import kotlin.math.min
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.kove.HandlebarKey
@@ -370,6 +372,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  day/night palette, the cyan of `🗺`/`🛣` when the panel is open, the red of
      *  `■`, which lives only while guiding (the same rule the phone column has). */
     private fun renderTiles(p: PanelSkin.Pal, night: Boolean) {
+        ring.beginSection(PanelLayers.TILES)
         // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
         // own camera, `🗺 🛣` open the doors of the top slot, and `■` stops the guide. The `UI en TFT`
         // chip is inside the layers panel `🗺` opens, so a column that went out with the mirror off
@@ -659,10 +662,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // planning cards out of the screen and out of the ring, never the tiles (see the header).
         visibility = VISIBLE
         val uiMirrored = KoveState.tftUiMirror.value
-        // The chips are rebuilt on every render, so the keys of the ring are rebuilt with
-        // them: a chip that is not drawn is not in the ring. The tile column is static. The
-        // page windows are rebuilt too: a section that is not drawn has no viewport.
-        ring.clearDynamic()
+        // **The panel is painted in sections, and the frame pays the sections that changed**
+        // ([PanelLayers]). The old pass had one signature for the whole tree and cleared every dynamic
+        // key at the start, so a GPS beat (the bar draws the km run) rebuilt every card, every chip row
+        // and the tile column, and the bank measured the price: `panel 46 ms` en el peor latido
+        // (`tmp/bench/2026-11-27-bank5/`). Each section clears **its own** keys with
+        // [PanelRing.beginSection] when it is rebuilt, so a section that is not rebuilt keeps its keys
+        // in the ring (hard rule 2: un control, una clave).
 
         val night = KoveState.nightMode.value
         val p = skin.pal(night)
@@ -678,81 +684,113 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         val cardInner =
             skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.GAP.toInt()) * 2
 
-        val sig = listOf(
-            // The mirror state itself: flipping `UI en TFT` changes which containers are drawn, so
-            // the tiles and the cards must be repainted on that press.
-            uiMirrored,
-            night, nav, KoveState.poisOpen.value, KoveState.layersOpen.value, KoveState.routesOpen.value,
-            KoveState.routeCardOpen.value,
-            KoveState.radarWatchOn.value, KoveState.mirrorOn.value, KoveState.voiceGuidance.value,
-            KoveState.mapType.value, KoveState.trafficEnabled.value,
-            KoveState.routeType.value,
-            KoveState.searchQuery.value, KoveState.searchChipQuery.value,
-            KoveRuntime.searchResults.value.hashCode(), KoveRuntime.route.value.hashCode(),
-            KoveRuntime.roadPois.value.hashCode(), KoveRuntime.roadPoiCats.value.hashCode(),
-            KoveRuntime.radars.value.hashCode(), RadarStore.census.value,
-            CameraMirror.owner.value, KoveState.radarAhead.value?.hashCode(),
-            // The routes the SDK computed for this destination and the SDK's own
-            // alternate-lines switch: the list lands row by row as the probe sweep answers,
-            // so the panel must be rebuilt on each answer.
-            KoveState.routeVariants.value.hashCode(),
-            KoveState.variantsBusy.value,
-            // The page of every paginated section: ▲▼◀▶ at the edge of a section moves its
-            // window, and the card has to be rebuilt for the rows of the new page to be drawn.
-            ring.pages.toSortedMap().toString(),
-            // The bar draws the km the rider has run, so the position belongs to the signature: the
-            // panel layer is cached, and a layer that does not know the GPS moved shows a bar that is
-            // stale for the whole ride. The number is rounded: a jitter of 10 m is not a repaint.
-            KoveState.position.value?.let { "%.4f-%.4f".format(it.latitude, it.longitude) },
-        ).joinToString("|")
-        if (sig != lastLists) {
-            // The tree changed, so the cached layer of the paint mode must be painted again.
-            panelDirty = true
-            val uiWas = lastUiMirrored
-            lastLists = sig
-            lastUiMirrored = uiMirrored
-            // The planning UI lives **only while planning**: while guiding, Google Maps shows
-            // the map and the SDK's own cards, and two turn cards stacked read as a bug.
-            // **Two are the exceptions**: the pill is drawn in guiding too (it is the door of the chips
-            // row, `●` on the pill, the finger tap on the bar), and the **route card** is painted in
-            // both modes — it is the only route surface, anchored bottom-left, so `🛣` has the same
-            // home guiding as planning (`renderRouteCard` hides it only when the route is empty).
-            // The **search gate** is the state rule of [SearchRules]: the pill, the chips and the results
-            // are drawn only with an **empty** card, so with a loaded route (and in guiding, where the
-            // card is loaded by definition) the three containers are `GONE` and their keys are out of the
-            // ring. The column stays VISIBLE: the route card lives in it and is the surface the rider reads
-            // riding.
-            // `UI en TFT` off closes the column: the phone's cards are not mirrored, so their
-            // rows are not on the bike screen and not in the ring (a GONE container draws
-            // nothing, see [PanelRing.visibleInOverlay]).
-            planColumn.visibility = if (uiMirrored) VISIBLE else GONE
-            renderPill(p)
-            renderChips(p, night, availW)
-            renderResults(p)
-            renderRouteCard(p, night, availW)
-            renderRadar(p, uiMirrored)
-            renderLayers(p, night, cardInner)
-            renderTiles(p, night)
-            // The layers card is at the top band, so the tile column and the pill pay its measured
-            // height **on this pass**: the offsets are the band rule, not a budget.
-            applyBandOffsets()
-            // The ring rects are the rects measured on **this** layout pass: the chips wrap and
-            // the rows are measured after they are added, so the keys are registered after
-            // layout, not while the views are being built.
-            ring.postSync()
-            if (uiWas != uiMirrored) {
-                // Field diagnosis, one line per press of the switch: what the rider sees is a map
-                // with tiles, and the door back is inside `🗺`.
-                KoveLog.add(
-                    "TFT",
-                    "espejo de UI ${if (uiMirrored) "activado" else "apagado"} · los tiles N ◎ + − 🗺 🛣 siguen en la TFT: 🗺 abre capas y el chip UI en TFT vive dentro, la puerta de los chips de paradas es la pill P",
-                )
-            }
+        // La barra lee los km que el rider ha corrido sobre la misma carretera que el SDK publicó, y
+        // la firma de la barra es la lectura de la barra: el mismo `RouteRoad`/`RouteLine` de la línea
+        // del teléfono. La posición cruda no entra en la firma: un temblor de 10 m no es repintado.
+        val pos = KoveState.position.value
+        val pts = KoveRuntime.route.value.mapNotNull { pt -> RouteStore.coords.value[pt.placeId] }
+        val barRoad = RouteRoad.of(pts, KoveState.routeEnvelope.value)
+        val barPair = RouteLine.progress(
+            barRoad, nav, KoveState.tbt.value.totalMeters, KoveState.tbt.value.remainingMeters,
+            pos?.latitude, pos?.longitude,
+        )
+        val sig = PanelLayers.Sig(
+            uiMirrored = uiMirrored,
+            night = night,
+            nav = nav,
+            searchOpen = KoveState.searchSurfaceAllowed(),
+            chipQuery = KoveState.searchChipQuery.value,
+            searchQuery = KoveState.searchQuery.value,
+            searchResults = KoveRuntime.searchResults.value.size,
+            routeCardOpen = KoveState.routeCardOpen.value,
+            routesOpen = KoveState.routesOpen.value,
+            routeStops = KoveRuntime.route.value.size,
+            routeType = KoveState.routeType.value.name,
+            layersOpen = KoveState.layersOpen.value,
+            traffic = KoveState.trafficEnabled.value,
+            mapType = KoveState.mapType.value,
+            voice = KoveState.voiceGuidance.value,
+            poisOpen = KoveState.poisOpen.value,
+            roadPois = KoveRuntime.roadPois.value.size,
+            roadCats = KoveRuntime.roadPoiCats.value.size,
+            radarWatch = KoveState.radarWatchOn.value,
+            radarAhead = KoveState.radarAhead.value?.toString(),
+            radars = KoveRuntime.radars.value.size,
+            census = RadarStore.census.value,
+            variants = KoveState.routeVariants.value.size,
+            variantsBusy = KoveState.variantsBusy.value,
+            pages = ring.pages.toSortedMap().toString(),
+            kmNow = barPair.first?.let { Math.round(it * 10) / 10.0 } ?: -1.0,
+            totalKm = Math.round(barPair.second * 10) / 10.0,
+            owner = CameraMirror.owner.value,
+        )
+        // **La firma es por sección**: la respuesta es el conjunto de secciones que cambiaron, y el
+        // pintado paga sólo esas. `panel 46 ms` del banco era la firma única que reconstruía todo.
+        val dirty = PanelLayers.dirtySections(lastSig, sig)
+        lastSig = sig
+        if (dirty.isEmpty()) return
+        // The tree changed, so the cached layer of the paint mode must be painted again.
+        panelDirty = true
+        dirtySections = dirty
+        val uiWas = lastUiMirrored
+        lastUiMirrored = uiMirrored
+        // The planning UI lives **only while planning**: while guiding, Google Maps shows
+        // the map and the SDK's own cards, and two turn cards stacked read as a bug.
+        // **Two are the exceptions**: the pill is drawn in guiding too (it is the door of the chips
+        // row, `●` on the pill, the finger tap on the bar), and the **route card** is painted in
+        // both modes — it is the only route surface, anchored bottom-left, so `🛣` has the same
+        // home guiding as planning (`renderRouteCard` hides it only when the route is empty).
+        // The **search gate** is the state rule of [SearchRules]: the pill, the chips and the results
+        // are drawn only with an **empty** card, so with a loaded route (and in guiding, where the
+        // card is loaded by definition) the three containers are `GONE` and their keys are out of the
+        // ring. The column stays VISIBLE: the route card lives in it and is the surface the rider reads
+        // riding. `UI en TFT` off closes the column: la panel pintada no tiene las cartas del teléfono
+        // ni sus claves (una contenedor `GONE` no pinta nada, [PanelRing.visibleInOverlay]).
+        planColumn.visibility = if (uiMirrored) VISIBLE else GONE
+        if (PanelLayers.PILL in dirty) renderPill(p)
+        if (PanelLayers.CHIPS in dirty) renderChips(p, night, availW)
+        if (PanelLayers.RESULTS in dirty) renderResults(p)
+        if (PanelLayers.CARD in dirty) renderRouteCard(p, night, availW)
+        if (PanelLayers.RADAR in dirty) renderRadar(p, uiMirrored)
+        if (PanelLayers.LAYERS in dirty) renderLayers(p, night, cardInner)
+        if (PanelLayers.TILES in dirty) renderTiles(p, night)
+        if (PanelLayers.BAR in dirty) renderLine(p, uiMirrored)
+        // The stack of the top-left is shared by the radar card and the line card: the stack is the
+        // gate, so it is recomputed when **either** of the two sections was painted.
+        if (PanelLayers.RADAR in dirty || PanelLayers.BAR in dirty) {
+            radarStack.visibility =
+                if (uiMirrored && (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))
+                    VISIBLE
+                else GONE
         }
-        renderLine(p, uiMirrored)
+        // The layers card is at the top band, so the tile column and the pill pay its measured
+        // height: the offsets are the band rule, not a budget, and the `measure` + `layout` pass
+        // se paga sólo cuando una sección que puede empujar la banda cambió ([PanelLayers.needsLayout]).
+        if (PanelLayers.needsLayout(dirty)) applyBandOffsets()
+        // The ring rects are the rects measured on **this** pass, so the keys are registered after
+        // layout, not while the views are being built.
+        ring.postSync()
+        if (uiWas != uiMirrored) {
+            // Field diagnosis, one line per press of the switch: what the rider sees is a map
+            // with tiles, and the door back is inside `🗺`.
+            KoveLog.add(
+                "TFT",
+                "espejo de UI ${if (uiMirrored) "activado" else "apagado"} · los tiles N ◎ + − 🗺 🛣 siguen en la TFT: 🗺 abre capas y el chip UI en TFT vive dentro, la puerta de los chips de paradas es la pill P",
+            )
+        }
     }
-    /** What the lists are drawn from: only a change here re-builds the card views. */
-    private var lastLists = ""
+    /** What the lists are drawn from: la firma de la sección, no del árbol entero. */
+    private var lastSig: PanelLayers.Sig? = null
+    /** The sections painted on the last pass, for the frame cost line (`panel 6 ms (cartas·pill)`). */
+    private var dirtySections = emptySet<String>()
+
+    /** Take the sections painted on the last pass. The frame source prints them in the cost line, so
+     *  the field reads **what got paid**, not a millisecond number with no door behind it. */
+    fun takeDirtySections(): Set<String> {
+        val d = dirtySections
+        dirtySections = emptySet()
+        return d
+    }
     /** The last mirror state painted, so the switch is logged once per press. */
     private var lastUiMirrored = true
     /** Last measured height of the tile column: the y range the tiles occupy is logged when it

@@ -232,6 +232,51 @@ visible debajo, con `■` por encima de la tira de datos. El `tools/png-probe.py
 y `🛣` abiertos no debe ver la banda del mapa tapada por cartas montadas, y con la carta cargada no debe
 ver píldora ni fila de chips en la pantalla.
 
+## La panel se pinta por secciones, y el frame paga sólo la sección que cambió (`core/PanelLayers.kt`)
+
+El banco lo midió (`tmp/bench/2026-11-27-bank5/`): el peor latido de la ventana dormida era
+`frame 53 ms (panel 46 · teselas 3 · ruta 1 · capa 2)`, y el `panel 46` era el `renderAll` + `measure` +
+`layout` + `draw` **del árbol entero** de 600x1024. La causa era la firma: el paso de pintado tenía **una
+sola firma** (`lastLists`) con 20 valores del estado, así que un latido de GPS (la barra pinta los km
+corridos), un radar que llega o el envelope que renueva el SDK reconstruían **todas** las cartas, todas
+las filas de chips y la columna de tejas, y pagaban el layout y el draw completos. La firma era la
+puerta, y la puerta estaba mal: la barra se paga sola.
+
+La regla vive en `core/PanelLayers` (no en el layout de la panel, porque la panel pintada y el teléfono
+leen los mismos Flows):
+
+- **Ocho secciones**: `pill`, `chips`, `resultados`, `carta`, `radar`, `capas`, `tejas`, `barra`.
+  `dirtySections(prev, now)` responde el conjunto de secciones que cambiaron, en orden fijo.
+- **La firma de la barra es la lectura de la barra** (`kmNow`, `totalKm` redondeados a 0,1 km, del mismo
+  `RouteRoad`/`RouteLine` de la línea del teléfono). Un temblor de GPS de 10 m no repinta la barra, y
+  la barra no repinta las cartas.
+- **`needsLayout` es la puerta de la geometría**: `measure` + `layout` del árbol se paga sólo cuando
+  cambió una sección que puede empujar la banda (`chips`, `resultados`, `carta`, `radar`, `capas`,
+  `tejas`). Un cambio de texto (`pill`, `barra`) no paga el layout.
+- **Las dos interruptores globales son las únicas que toman todo el árbol**: `UI en TFT` cambia qué
+  contenedores se pintan y qué claves entran en el anillo, y el modo noche cambia la paleta de todas
+  las cartas.
+
+**El anillo se registra por sección** (`PanelRing.beginSection`), y eso es la norma dura 2: la
+pasada vieja llamaba a `ring.clearDynamic()` al principio de cada render, así que un render que
+reconstruía una sección sacaba del anillo las claves de las secciones que no reconstruyó. El anillo que
+el rider camina con `●` mentiría. `beginSection(sección)` saca **las claves y las ventanas de página de
+esa sección**, y la reconstrucción las vuelve a registrar con el rect medido. `PanelRing.sectionOf(clave)`
+dice a qué sección pertenece una clave.
+
+**El log nombra lo que se pagó**: la línea de costes del pintado es
+`frame N ms (panel M ms (cartas·pill) · teselas T · ruta R · capa C)`, y el banco lo lee. El field
+compara el número con la sección: un `panel` alto que nombra `cartas` es una carta que cambió; un
+`panel` alto que nombra `ninguna` es una puerta que no escribe.
+
+`PanelLayersTest` (9) fija la regla en la JVM: el primer frame paga todo; nada cambió no paga nada; un
+latido de GPS ensucia sólo `barra` y no paga layout; abrir la carta de capas es geometría; los dos
+interruptores globales toman el árbol; la guía no ensucia el radar; la puerta de búsqueda cierra `pill`,
+`chips` y `resultados` juntos; la línea del frame nombra las secciones en el orden fijo; y el orden es
+el conjunto completo de secciones. **Physical test required**: la tanda de banco (C5) con la cache en
+disco, mirando `panel` y las secciones del frame, y la tanda con `●` en la Kove para ver que el anillo
+sigue registrando las claves de las secciones que no se han reconstruido.
+
 ## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 
 Los tres avisos del campo son del mismo mando:

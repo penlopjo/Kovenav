@@ -102,14 +102,51 @@ internal class PanelRing(
      *  is a static view tree repainted on every render. */
     internal val ringDynamic = LinkedHashMap<String, RingSpec>()
     internal val ringStatic = LinkedHashMap<String, RingSpec>()
+
+    /** **The section the render pass is building**, and the section each dynamic key and each page
+     *  window belongs to. The panel is painted in sections ([PanelLayers]), and a frame rebuilds only
+     *  the section whose state changed. The old pass cleared **all** dynamic keys at the start of every
+     *  render, so a render that rebuilt one section took the keys of the sections it did not rebuild out
+     *  of the ring — the ring that the rider walks with `●` would lie (hard rule 2: one control, one key).
+     *  Registering by section is the door: `beginSection` takes out the keys of the section that is being
+     *  rebuilt, and the rebuild puts them back with the measured rect. */
+    private var currentSection = ""
+    private val dynamicSection = HashMap<String, String>()
+    private val viewportSection = HashMap<String, String>()
+
+    /** Start the render pass of one section: its keys and its page windows go out of the ring, and the
+     *  rows built by the pass register them again. */
+    internal fun beginSection(section: String) {
+        currentSection = section
+        ringDynamic.keys.filter { dynamicSection[it] == section }.forEach {
+            ringDynamic.remove(it)
+            dynamicSection.remove(it)
+        }
+        sections.keys.filter { viewportSection[it] == section }.forEach {
+            sections.remove(it)
+            viewportSection.remove(it)
+        }
+    }
+
+    /** The section of the key, for the log and for the JVM rule. */
+    internal fun sectionOf(key: String): String = dynamicSection[key] ?: ""
+
+    internal fun ringSpec(
+        key: String,
+        label: String,
+        v: View,
+        action: () -> Unit,
+        static: Boolean = false,
+    ) {
+        val spec = RingSpec(key, label, v, action)
+        if (static) ringStatic[key] = spec else {
+            ringDynamic[key] = spec
+            dynamicSection[key] = currentSection
+        }
+    }
     /** The two maps merged, so `paintRing` does not build a map on every frame. */
     internal val ringAll = LinkedHashMap<String, RingSpec>()
     private val ringRegistered = HashSet<String>()
-
-    internal fun ringSpec(key: String, label: String, v: View, action: () -> Unit, static: Boolean = false) {
-        val spec = RingSpec(key, label, v, action)
-        if (static) ringStatic[key] = spec else ringDynamic[key] = spec
-    }
 
     /** A glyph of a row that `●` can press on the panel (`🏁`, `▲`, `▼`, `✕`). */
     internal fun glyph(v: TextView, key: String, label: String, action: () -> Unit): TextView {
@@ -469,9 +506,11 @@ internal class PanelRing(
     ) {
         if (total <= perPage) {
             sections.remove(key)
+            viewportSection.remove(key)
             return
         }
         sections[key] = SectionSpec(key, label, v, total, perPage, vertical, rowsOf)
+        viewportSection[key] = currentSection
     }
 
     /** Moves the page window of a section one page in the pressed direction. The ring stays on
@@ -489,10 +528,13 @@ internal class PanelRing(
     }
 
     /** The chips rebuilt on this render and the sections drawn on it: their keys and
-     *  page windows go out of the ring until the next [syncRing]. */
+     *  page windows go out of the ring until the next [syncRing]. **The whole-tree version** is
+     *  only for a pass that rebuilds every section (the mirror switch, night). */
     internal fun clearDynamic() {
         ringDynamic.clear()
+        dynamicSection.clear()
         sections.clear()
+        viewportSection.clear()
     }
 
     /** The keys are registered **after layout**; the overlay asks for the post at the end

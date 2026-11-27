@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ModeBurstRules
+import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.kove.RemoteControlManager
 
@@ -90,6 +91,8 @@ class TftFrameSource(
     @Volatile private var routeMs = 0L
     @Volatile private var blitMs = 0L
     @Volatile private var frameMs = 0L
+    /** The sections the panel painted on the last pass, printed in the cost line. */
+    @Volatile private var lastDirty = emptySet<String>()
 
     /** The last handlebar step (a pan, a zoom, a follow), stamped by the kick. The number the rider
      *  feels is not the frame cost alone: it is the time from the press to the frame that carries it. */
@@ -122,15 +125,22 @@ class TftFrameSource(
         if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
         // The panel layer is repainted only when the tree invalidated: `renderAll` + layout + draw of
         // the whole tree is the expensive part of a frame, and the tree changes on presses, not on
-        // every frame tick.
+        // every frame tick. **El banco midió el precio del paso de todo el árbol**: `panel 46 ms` en el
+        // peor latido (`tmp/bench/2026-11-27-bank5/`), porque la firma era única y un latido de GPS
+        // reconstruía cada carta. El paso es por sección ([PanelLayers]), y el `measure` + `layout` del
+        // árbol se paga sólo cuando cambió una sección que puede empujar la banda.
         if (panel.takePanelDirty()) {
             val t1 = SystemClock.elapsedRealtime()
             panel.renderAll()
-            panel.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-            )
-            panel.layout(0, 0, width, height)
+            val dirty = panel.takeDirtySections()
+            lastDirty = dirty
+            if (PanelLayers.needsLayout(dirty)) {
+                panel.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                )
+                panel.layout(0, 0, width, height)
+            }
             panelBmp.eraseColor(Color.TRANSPARENT)
             panel.draw(panelCanvas)
             panelMs = SystemClock.elapsedRealtime() - t1
@@ -183,7 +193,7 @@ class TftFrameSource(
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
-        "frame ${frameMs} ms (panel ${panelMs} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
+        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
             "paso→frame ${stepLatMs} ms"
 
     /** TEMPORARY FIELD PROBE (`tft_panel_layer.png`), the reading of 2026-11-24: *no se muestra el

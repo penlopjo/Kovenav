@@ -1,0 +1,139 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.PanelLayers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The panel of the Kove is painted in sections, and the frame pays only the sections that changed
+ * (`tmp/bench/2026-11-27-bank5/`: `panel 46 ms` — una firma para todo el árbol reconstruía cada
+ * carta en cada latido de GPS). Estas pruebas fijan la regla de la firma por sección, que es la
+ * regla del pintado y del log, y viven en la JVM porque la norma la comparten el teléfono y la panel
+ * pintada.
+ */
+class PanelLayersTest {
+
+    private val base = PanelLayers.Sig(
+        uiMirrored = true,
+        night = false,
+        nav = false,
+        searchOpen = true,
+        chipQuery = "",
+        searchQuery = "",
+        searchResults = 0,
+        routeCardOpen = false,
+        routesOpen = false,
+        routeStops = 0,
+        routeType = "Fastest",
+        layersOpen = false,
+        traffic = false,
+        mapType = 1,
+        voice = true,
+        poisOpen = false,
+        roadPois = 0,
+        roadCats = 0,
+        radarWatch = false,
+        radarAhead = null,
+        radars = 0,
+        census = "0 radares",
+        variants = 0,
+        variantsBusy = false,
+        pages = "",
+        kmNow = 0.0,
+        totalKm = 0.0,
+        owner = 1,
+    )
+
+    @Test
+    fun `the first frame paints every section`() {
+        assertEquals(PanelLayers.ORDER.toSet(), PanelLayers.dirtySections(null, base))
+    }
+
+    @Test
+    fun `nothing changed pays no section`() {
+        assertEquals(emptySet<String>(), PanelLayers.dirtySections(base, base))
+        assertEquals("ninguna", PanelLayers.logOf(emptySet()))
+    }
+
+    /** The rule the bank needs: the GPS beat moves the bar, and the cards stay painted. A jitter of
+     *  10 m is not a repaint, and the layout pass is not paid by a text change. */
+    @Test
+    fun `a gps beat dirties only the bar and pays no layout`() {
+        val moved = base.copy(kmNow = 1.2)
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, moved))
+        assertFalse(PanelLayers.needsLayout(PanelLayers.dirtySections(base, moved)))
+        assertEquals(
+            emptySet<String>(),
+            PanelLayers.dirtySections(moved, moved.copy(kmNow = 1.2)),
+        )
+    }
+
+    /** The reading of the bar is 0.1 km: a GPS jitter of 10 m must not repaint the bar, and the bar
+     *  moves at 1 km de la guiada. */
+    @Test
+    fun `the bar rounds the km so a jitter of ten meters is not a repaint`() {
+        assertEquals(0.0, PanelLayers.kmReading(51.6, 5.5, 51.6001, 5.5), 1e-9)
+        assertEquals(0.2, PanelLayers.kmReading(51.6, 5.5, 51.602, 5.5), 1e-9)
+    }
+
+    /** The layers card is the band rule: it pushes the tile column and the pill, so opening it is a
+     *  geometry change and the layout pass is paid. */
+    @Test
+    fun `opening the layers card is a geometry change`() {
+        val open = base.copy(layersOpen = true)
+        val dirty = PanelLayers.dirtySections(base, open)
+        assertEquals(setOf(PanelLayers.LAYERS), dirty)
+        assertTrue(PanelLayers.needsLayout(dirty))
+    }
+
+    /** The two global switches are the only changes that take the whole tree: mirroring flips which
+     *  containers are drawn and which keys are in the ring, and the palette of every card is night. */
+    @Test
+    fun `the mirror switch and night take the whole tree`() {
+        val off = base.copy(uiMirrored = false)
+        assertEquals(PanelLayers.ORDER.toSet(), PanelLayers.dirtySections(base, off))
+        val night = base.copy(night = true)
+        assertEquals(PanelLayers.ORDER.toSet(), PanelLayers.dirtySections(base, night))
+    }
+
+    /** Guiding closes the planning column and keeps the route card, so the sections that change are
+     *  the planning sections, the tile column (guiding loses `■`) and the bar. */
+    @Test
+    fun `guiding repaints the planning sections, not the radar`() {
+        val guiding = base.copy(nav = true)
+        val dirty = PanelLayers.dirtySections(base, guiding)
+        assertTrue(dirty.contains(PanelLayers.CARD))
+        assertTrue(dirty.contains(PanelLayers.TILES))
+        assertTrue(dirty.contains(PanelLayers.BAR))
+        assertFalse(dirty.contains(PanelLayers.RADAR))
+    }
+
+    /** The search gate is the shared state rule: closing the pill with a loaded route takes the pill,
+     *  the chips and the results out of the screen and out of the ring. */
+    @Test
+    fun `the search gate closes the pill, the chips and the results together`() {
+        val loaded = base.copy(searchOpen = false)
+        assertEquals(
+            setOf(PanelLayers.PILL, PanelLayers.CHIPS, PanelLayers.RESULTS),
+            PanelLayers.dirtySections(base, loaded),
+        )
+    }
+
+    /** The log names what got paid, in the fixed order, so the field reads the door, not a number. */
+    @Test
+    fun `the frame line names the sections in the fixed order`() {
+        val dirty = setOf(PanelLayers.PILL, PanelLayers.CARD, PanelLayers.TILES)
+        assertEquals("pill·carta·tejas", PanelLayers.logOf(dirty))
+        assertEquals("panel 6 ms (pill·carta·tejas)", PanelLayers.frameLog(6, dirty))
+    }
+
+    /** A section the panel does not know is not a section: the order is the whole set. */
+    @Test
+    fun `the order is the whole set of sections`() {
+        assertEquals(8, PanelLayers.ORDER.size)
+        assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
+        assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
+    }
+}
