@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -124,6 +125,16 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     /** The tile queue: **center-first**, pulled by `PARALLEL` workers. A `LinkedBlockingQueue` keeps the
      *  order the dispatcher inserted, so the three workers answer tiles 0, 1, 2 (the centre) at once. */
     private val queue = java.util.concurrent.LinkedBlockingQueue<String>()
+
+    /** The tile layer, painted once per camera key and blitted on the repeats. Medido en el banco
+     *  (`bank4c`): el raíl de los 273 latidos dormidos repintaba las mismas teselas con la cámara
+     *  quieta — `frame p90 16 ms` (meta < 13), `teselas p90 30 ms`. La capa se repinta sólo
+     *  cuando cambia la cámara, la capa, el rumbo o la memoria (`memVersion`), y la repetición es un
+     *  blit. La reutilización se probó en la JVM con `TileLayerCacheTest` (`layerKeyOf`). */
+    private var layerBmp: Bitmap? = null
+    private var layerKey = ""
+    private var layerDrawn = 0
+    @Volatile private var memVersion = 0
     private val workers = ArrayList<Thread>()
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -162,21 +173,37 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         val z = zoom.toInt().coerceIn(3, 21)
         val t = MapLayers.tileLyrs(mapType)
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        val key = layerKeyOf(lat, lng, z, t, bearing.toInt(), synchronized(lock) { memVersion })
+        val cachedLayer = layerBmp
+        if (layerKey == key && cachedLayer != null) {
+            canvas.drawBitmap(cachedLayer, 0f, 0f, null)
+            return layerDrawn
+        }
+        var layer = cachedLayer
+        if (layer == null) {
+            layer = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            layerBmp = layer
+        }
+        layer.eraseColor(Color.TRANSPARENT)
+        val lc = Canvas(layer)
         var drawn = 0
         // The tile layer is turned by `-bearing` around the camera, so the road the rider drives is up.
         // The panel layer is painted outside this transform (see `TftFrameSource`): the HUD, the cards
         // and the ring do not turn around the rider.
-        MapProject.tilesTransform(canvas, lat, lng, z, width, height, bearing, tilePx)
+        MapProject.tilesTransform(lc, lat, lng, z, width, height, bearing, tilePx)
         synchronized(lock) {
             for (ty in box[1]..box[3]) {
                 for (tx in box[0]..box[2]) {
                     val b = mem[key(z, tx, ty, t)] ?: continue
-                    canvas.drawBitmap(b, (tx * tilePx).toFloat(), (ty * tilePx).toFloat(), null)
+                    lc.drawBitmap(b, (tx * tilePx).toFloat(), (ty * tilePx).toFloat(), null)
                     drawn++
                 }
             }
         }
-        canvas.restore()
+        lc.restore()
+        canvas.drawBitmap(layer, 0f, 0f, null)
+        layerKey = key
+        layerDrawn = drawn
         val grid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
         if (grid != gridLogged) {
             gridLogged = grid
@@ -364,6 +391,7 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         synchronized(lock) {
             mem[k] = b
             memBytes += b.byteCount
+            memVersion++
             // LRU: the oldest entry of an access-order map is the tile the screen stopped
             // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
             for (old in mem.keys.toList()) {
@@ -595,6 +623,12 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     fun stopFetching() {
         stop = true
         queue.clear()
+        // La capa de teselas se cae con la marcha: la memoria de teselas se vacía, y la capa pintada
+        // de la marcha anterior no puede volver en la siguiente.
+        layerKey = ""
+        layerBmp?.recycle()
+        layerBmp = null
+        layerDrawn = 0
     }
 
     private companion object {
@@ -625,3 +659,11 @@ internal fun cappedQueue(need: List<String>, cached: Set<String>, existing: Int,
     val room = (max - existing).coerceAtLeast(0)
     return need.filter { !cached.contains(it) }.take(room)
 }
+
+/**
+ * The key of the painted tile layer: the camera (centre, zoom, capa, rumbo) and the stamp of the tile
+ * memory. Pure so the JVM can pin the rule: a repeat frame blits, and the layers change when the
+ * camera, the layer, the bearing, the zoom, or the tiles that landed change.
+ */
+internal fun layerKeyOf(lat: Double, lng: Double, z: Int, t: String, bearing: Int, version: Int): String =
+    "$lat-$lng-$z-$t-$bearing-v$version"

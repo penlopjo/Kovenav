@@ -263,10 +263,13 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
     encola centro primero y topa en 40, la caída escribe `mapa: cola topada en 40 · la pantalla pedía N ·
     centro primero, los bordes caen y el pan siguiente los pide`, y `QueueCapTest` (4 pruebas) fija el
     presupuesto en la JVM. Falta la tanda de banco que lo mida (`cola max < 40`).
-    **Quedan dos abiertas**: `frame p90 16 ms` (meta < 13) con
-    el pintado calentando desde el disco; y el lado **encendido** — el que usa el rider en marcha, con una sola
-    conexión — **no baja de 318 ms p50** (meta 300, la tesela del centro). El `paso→frame` del banco da `0 ms`
-    porque la guía no publica pasos en la mesa.
+    `frame p90 16 ms` (meta < 13), con el pintado calentando desde el disco — **arreglado en código el
+    2026-11-27**: la capa de teselas se repinta una vez por clave `layerKeyOf(cámara, capa, rumbo,
+    memVersion)` y la repetición es un blit (`TileLayerCacheTest`, 3 pruebas; la capa cae con la
+    marcha). Falta la tanda de banco que mida `frame p90 < 13`. **Queda una falla abierta**: el lado
+    **encendido** — el que usa el rider en marcha, con una sola conexión — **no baja de 318 ms p50**
+    (meta 300, la tesela del centro). El `paso→frame` del banco da `0 ms` porque la guía no publica
+    pasos en la mesa.
 - [x] **C2 · El mapa del banco sale oscuro.** `tools/png-probe.py` de `tft_frame.png` (2026-11-23) dice
   **20,7 % de píxeles negros** en el área del mapa, 10,2 % en la columna de tejas y 11,1 % en el panel
   superior derecho, con `ruta pintada 0,63 %` y `chevrón 4,67 %`; `tft_service.png` sale 0,0 %. La meta es la

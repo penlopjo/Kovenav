@@ -83,6 +83,14 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   (`markFilled`) sólo se cierra con la pantalla entera en memoria, así que la topada no marea la medida
   `pantalla nueva entera < 1,5 s`. El presupuesto queda fijado en la JVM (50→40, cached no consume
   presupuesto, cola llena no toma nada, room = 40 − cola).
+- **La capa de teselas se repinta una vez por cámara, y la repetición es un blit (2026-11-27,
+  `TileLayerCacheTest`)**: el banco midió `frame p90 16 ms` (meta < 13) con `teselas p90 30 ms` — en la
+  ventana dormida la cámara está quieta entre pans, y cada latido repintaba las mismas teselas
+  en el lienzo de software. `drawTiles` pinta la capa en un bitmap aparte, con la clave
+  `layerKeyOf(lat, lng, z, capa, rumbo, memVersion)`: la misma clave es un blit; un tile que aterriza
+  sube `memVersion` (dentro del `lock` de `putCached`) y la capa se repinta. La capa cae con la marcha
+  (`stopFetching` la vacía y la recicla). La JVM fija la regla de la clave (repetición, tile que
+  aterriza, pan, zoom, capa, rumbo).
 
 ## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
 
