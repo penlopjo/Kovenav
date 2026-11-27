@@ -143,7 +143,7 @@ día: la carta es **compacta** (`KoveSize.TELEMETRY_W` = 96 dp, letra `KoveSp.ME
 `KoveSp.CAPTION`) y cuelga del **borde de abajo a la derecha**; la **carta de ruta** sigue abajo a la izquierda.
 
 - **La regla vive en `core/Telemetry.kt`** (norma dura 3): `Telemetry.ROWS` es el orden del rider,
-  `Telemetry.rows(flags)` responde las filas, `Telemetry.rowLine` escribe `Bat 87 %`, `Telemetry.pctLabel`,
+  `Telemetry.rows(flags)` responde las filas, `Telemetry.valuesOf` indexa las lecturas por la palabra del rider, `Telemetry.rowLine` escribe `Bat 87 %`, `Telemetry.pctLabel`,
   `Telemetry.rangeLabel` (`142 km`, `8,5 km`), `Telemetry.fuelLabel` (`2,3 l`), `Telemetry.stateLine` es la
   línea de la puerta de Ajustes, y `Telemetry.paintLine` la del pintado. La carta del teléfono
   (`ui/PhoneMapScreen.kt`, `TelemetryCard`, `koveCard` + `KoveType.meta`) y la **panel pintado**
@@ -167,3 +167,10 @@ día: la carta es **compacta** (`KoveSize.TELEMETRY_W` = 96 dp, letra `KoveSp.ME
 - **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la
   última entrega *sticky*, y publicar solo en el `onReceive` dejaba la carta en `-` hasta el primer cambio de
   batería. `core/BatteryReader.kt` publica **la entrega del registro** y mantiene el `onReceive` vivo.
+- **El crash del 23:13 del 2026-11-27** (dos veces en la misma sesión, leído en
+  `tmp/device/2026-11-27-log-telem/kovenav.log`): `java.util.NoSuchElementException: Key Bat is missing in the
+  map` en `TelemetryCard`. La carta pedía `values["Bat"]` a un mapa indexado por la **bandera interna**
+  `battery`. La mesa de lecturas es `Telemetry.valuesOf(battery, range, fuel)` (`core`, norma dura 3),
+  **indexada por la palabra que el rider lee**, y la leen las dos superficies (`PhoneMapScreen`,
+  `TftPanelRender.renderTelemetry`). `TelemetryTest` (5) fija que cada fila que la carta pinta tiene su valor en
+  la mesa, y que la fila entera sale sin pedir la bandera.

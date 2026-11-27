@@ -600,10 +600,12 @@ fun PhoneMapScreen(
         // **panel pintado** de la Kove. Sin dato, la fila pinta `sin dato`: la carta no se oculta.
         val telemetryFlags = KoveState.telemetryFlags.collectAsState().value
         val telemetryRows = Telemetry.rows(telemetryFlags)
-        val telemetryValues = mapOf(
-            Telemetry.BATTERY to Telemetry.pctLabel(KoveState.batteryPct.collectAsState().value),
-            Telemetry.RANGE to Telemetry.rangeLabel(KoveState.bikeRangeKm.collectAsState().value),
-            Telemetry.FUEL to Telemetry.fuelLabel(KoveState.bikeFuelL.collectAsState().value),
+        // **Las lecturas indexadas por la palabra que el rider lee** (`valuesOf`, `core`): la mesa es la misma
+        // que lee la **panel pintado**, y la carta no pide nunca una bandera interna (el crash del 2026-11-27).
+        val telemetryValues = Telemetry.valuesOf(
+            KoveState.batteryPct.collectAsState().value,
+            KoveState.bikeRangeKm.collectAsState().value,
+            KoveState.bikeFuelL.collectAsState().value,
         )
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
         val railRoomHdp = with(density) {

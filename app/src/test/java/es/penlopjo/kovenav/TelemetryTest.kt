@@ -38,6 +38,24 @@ class TelemetryTest {
         assertEquals("Comb - l", Telemetry.rowLine("Comb", Telemetry.fuelLabel(null)))
     }
 
+    /** **El crash del 2026-11-27, fijado en la JVM**: la carta del teléfono pedía `values["Bat"]` a un mapa
+     *  indexado por la bandera interna `battery`, y `getValue` reventó con `NoSuchElementException` en el
+     *  `TelemetryCard`. Las lecturas van indexadas por **la palabra que el rider lee**, y cada fila que la carta
+     *  pinta tiene su valor en la mesa. */
+    @Test
+    fun `the values are keyed by the word the rider reads`() {
+        val values = Telemetry.valuesOf(87, null, 2.3)
+        assertEquals(setOf("Bat", "Aut", "Comb"), values.keys)
+        assertEquals("87 %", values["Bat"])
+        assertEquals("- km", values["Aut"])
+        assertEquals("2,3 l", values["Comb"])
+        // Cada fila que la carta pinta tiene su valor, y la fila entera sale sin pedir la bandera interna.
+        Telemetry.rows(setOf("battery", "range", "fuel")).forEach {
+            assertEquals(it + " " + values.getValue(it), Telemetry.rowLine(it, values.getValue(it)))
+        }
+        assertEquals("Aut - km", Telemetry.rowLine("Aut", values.getValue("Aut")))
+    }
+
     @Test
     fun `the doors print the words the rider reads`() {
         assertEquals(

@@ -278,8 +278,11 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   manillar, y `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD, así que las dos filas pintan
   `- km` / `- l` y la carta **no se oculta**. **La caza** es el sondeo del puerto de control:
   `tools/tft-telemetry-probe.ps1 -Ip <hotspot> -Seconds 20` (hex crudo a `tmp/device/<fecha>-telemetry/`), y la
-  lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (4) y `PanelLayersTest` (12)
-  fijan la regla en la JVM. **Prueba física**: `Bat` con el teléfono (se ve en la carta, en el mapa y en la Kove
+  lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (5) y `PanelLayersTest` (12)
+  fijan la regla en la JVM. **El log del 23:13 del 2026-11-27 reventó dos veces** con
+  `NoSuchElementException: Key Bat is missing in the map` en `TelemetryCard`: la carta pedía la palabra del
+  rider a un mapa indexado por la bandera interna. La mesa es `Telemetry.valuesOf` (`core`), indexada por
+  `Bat`/`Aut`/`Comb`, y la leen las dos superficies. **Prueba física**: `Bat` con el teléfono (se ve en la carta, en el mapa y en la Kove
   con `UI en TFT`), la banda de abajo empujando la carta de ruta y el centro de la **flecha**, y el sondeo de
   la cabecera para llenar `Aut`/`Comb`. doc: `docs/map-ui.md` § *la carta de telemetría*,
   `docs/tft-feed.md` § *la carta de telemetría pintada*.

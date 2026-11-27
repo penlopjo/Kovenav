@@ -45,6 +45,20 @@ object Telemetry {
     /** La fila entera que pinta la superficie: `Bat 87 %`, `Aut - km`, `Comb - l`. */
     fun rowLine(label: String, value: String): String = "$label $value"
 
+    /** **Las lecturas indexadas por la palabra que el rider lee** (`Bat`, `Aut`, `Comb`), no por el nombre
+     *  interno de la fila. **El crash del 2026-11-27** fue una carta del teléfono que pedía `values["Bat"]` a un
+     *  mapa indexado por `battery`, y `getValue` de Kotlin reventó con `NoSuchElementException` (la letra es de
+     *  la carta, la bandera es de Ajustes: **una mesa, y la mesa es la del rider**). La mesa vive en `core`
+     *  (norma dura 3), y las dos superficies la leen. */
+    fun valuesOf(battery: Int?, range: Double?, fuel: Double?): Map<String, String> =
+        ROWS.associate { (flag, label) ->
+            label to when (flag) {
+                BATTERY -> pctLabel(battery)
+                RANGE -> rangeLabel(range)
+                else -> fuelLabel(fuel)
+            }
+        }
+
     /** La batería del teléfono: un entero 0..100, `87 %`; sin lectura `- %`. */
     fun pctLabel(pct: Int?): String = if (pct == null) "$NO_DATA %" else "$pct %"
 

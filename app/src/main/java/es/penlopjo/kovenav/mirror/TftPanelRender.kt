@@ -513,10 +513,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         telemetryTitle.text = KoveType.head("Telemetría")
         // las filas se reconstruyen dentro de la sección: la carta entera es la sección pagada
         while (telemetryCard.childCount > 1) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
-        val values = mapOf(
-            Telemetry.BATTERY to Telemetry.pctLabel(KoveState.batteryPct.value),
-            Telemetry.RANGE to Telemetry.rangeLabel(KoveState.bikeRangeKm.value),
-            Telemetry.FUEL to Telemetry.fuelLabel(KoveState.bikeFuelL.value),
+        val values = Telemetry.valuesOf(
+            KoveState.batteryPct.value,
+            KoveState.bikeRangeKm.value,
+            KoveState.bikeFuelL.value,
         )
         rows.forEach { label ->
             val lp = skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
