@@ -195,6 +195,30 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   viejos**: la palabra del anillo tiene que desaparecer cuando el anillo se va, y la carta tiene que
   quedar intacta fuera del rect. Se compara `pulls/tft_frame.png` antes y después. El banco no lo puede
   ver: sin moto, `bytes=0KB vídeo=false`. doc: `docs/tft-feed.md` § *la panel se pinta por secciones*.
+- [ ] **A30 · El inicio de la línea de ruta queda por debajo del marco.** [hardware] **Medido en campo el
+  2026-11-27: “no se muestra el inicio de la línea de ruta, cae por debajo del marco”.** La causa está en
+  código: `MapRouteOverlay.frame` encuadra con `PADDING_PX = 260` (un **presupuesto**, igual por los cuatro
+  lados), y la banda de abajo — la barra del rider + el footer del SDK — es más alta, así que el primer
+  punto de la ruta cae bajo la banda. Norma dura 4: el encuadre usa las **bandas medidas**
+  (`MapCentre.topPaddingPx` / `bottomPaddingPx` / `leftPaddingPx`, con `MapTopBand`, `MapBottomBand`,
+  `MapLeftBand`). Prueba: `Calcular` + `Enmarcar` de una ruta de 5 paradas, y leer que el primer punto está
+  **por encima** de la barra. doc: `docs/route-line.md` § *encuadre*, `docs/map-ui.md` § *bandas*.
+- [ ] **A31 · La carta de aviso de radar no se muestra.** [hardware] **Medido en campo el 2026-11-27.** La
+  carta tiene **tres puertas** (`TftPanelOverlay.renderRadar`): `UI en TFT` encendido, `radarWatchOn`
+  encendido, y `KoveState.radarAhead != null`. El log de la sesión dice `TFT: espejo de UI apagado`
+  (17:36:14): con el espejo apagado, la carta de radar **y** la línea de progreso se cierran en la pantalla
+  de la bici, y sus claves salen del anillo (así es el diseño: `UI en TFT` off cierra las cartas del
+  teléfono, norma dura 3). Prueba: `UI en TFT` + `radarWatchOn` + una ruta con un radar en la lista → la
+  carta pinta `Radar · 950 m` con el límite en la bola, y `●` acciona su clave. doc: `docs/tft-feed.md`,
+  `docs/route-card.md`.
+- [ ] **A32 · POIs de la línea que no están en la vía real.** [hardware] **Medido en campo el 2026-11-27:
+  “hay POIs que se muestran en la línea de navegación, pero luego no están en la vía real”.** El presupuesto
+  es la causa: `RouteLine.marks` admite un POI a **1,0 km** de la carretera (`RouteLine.MAX_OFF_KM`), y el
+  mark se pinta en el km **proyectado** sobre el raíl, así que el rider lee `⛽ 3,2 km` de una gasolinera que
+  está en una carretera paralela. Los radares ya tienen cota de 50 m (`RADAR_MAX_OFF_KM`). La cota del rider
+  es la de un POI que se ve desde la carretera (**100-200 m**, a medir en campo), y se fija en `RouteLine` +
+  `RouteLineTest` (norma dura 3: la regla vive en `core`). doc: `docs/route-line.md` § *raíl y POIs*,
+  `docs/osm-routes.md`.
 
 ## B. El teléfono, sin la bici
 
