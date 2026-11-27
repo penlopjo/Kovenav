@@ -25,14 +25,33 @@ object RouteRecalcUi {
         val log: String,
     )
 
+    /** **The state of the two route surfaces, in words.** Every internal recalculation line carries
+     *  it, because the field question is not "was the card open" (the old line said `la carta no
+     *  estaba abierta` in all three cases that do not hide, so the rider could not tell a planning
+     *  probe that left the card open from a ride with no card at all, and that is the measurement
+     *  B1 needs: does the `Calcular` sweep leave the SDK guiding?). */
+    fun stateOf(guiding: Boolean, cardOpen: Boolean, routesOpen: Boolean): String =
+        (if (guiding) "guiando" else "sin guiar") +
+            " · carta " + (if (cardOpen) "abierta" else "cerrada") +
+            " · bloque " + (if (routesOpen) "abierto" else "cerrado")
+
     /** The rule is pure: guiding is the only state where the old card can be stale. */
     fun decide(reason: String, guiding: Boolean, cardOpen: Boolean, routesOpen: Boolean): Decision {
         val hide = guiding && (cardOpen || routesOpen)
-        val log =
-            if (hide)
-                "$reason: la carta de ruta se oculta, la línea de ruta se renueva con la nueva carretera"
-            else
-                "$reason: la carta no estaba abierta; la línea sigue pintando la carretera"
-        return Decision(hideCard = hide, lineVisible = true, publishEnvelope = guiding, log = log)
+        val state = stateOf(guiding, cardOpen, routesOpen)
+        val why =
+            if (hide) {
+                "la carta de ruta se oculta, la línea de ruta se renueva con la nueva carretera"
+            } else if (!guiding) {
+                "la carta no se oculta: la petición no arranca la guía"
+            } else {
+                "la carta no se oculta: no había carta ni bloque en pantalla"
+            }
+        return Decision(
+            hideCard = hide,
+            lineVisible = true,
+            publishEnvelope = guiding,
+            log = "$reason: $why · $state",
+        )
     }
 }

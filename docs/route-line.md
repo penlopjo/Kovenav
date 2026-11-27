@@ -132,14 +132,24 @@ Las puertas internas:
   carretera, y solo entonces aplica la regla de la carta.
 - Una sonda de planificación pedida por el rider no es un recálculo interno: no cierra la carta.
 
+**La línea dice el estado literal, no sólo el motivo** (`stateOf`): `guiando · carta abierta ·
+bloque cerrado`. La razón es la medida de B1 (`tmp/field/2026-11-27-b1-calc-tandas/`): la 2a tanda de
+`Calcular` cayó en `la tanda de rutas ya está en curso`, y el log terminaba con `el SDK ha cambiado la
+ruta: la carta no estaba abierta`, que el cuaderno leyó como «la tanda cerró la carta y el SDK arrancó
+guidance». Con `guiding=false` la frase era **la misma** para la carta abierta, la carta cerrada y la
+guía parada, así que la medida no se puede cerrar sobre ella. Hoy la línea dice
+`la carta no se oculta: la petición no arranca la guía · sin guiar · carta abierta · bloque abierto`,
+y `sin guiar` es la prueba de que la sonda no arrancó la guía.
+
 `TftPanelOverlay` añade los collectores de `routeEnvelope` y `osmPlan`, así que el pintado de la
 Kove repinta la línea cuando la carretera interna cambia, no solo cuando el rider se mueve.
 La carta pintada de la Kove usa `RouteCardRules.visible(...)`; al ocultarse la carta, `renderLine`
 sigue pintando si hay marcas, total y sala. La línea no tiene clave de anillo, y no es una puerta.
 
-`RouteRecalcUiTest` (5) fija la regla sin Android: SDK interno guiando oculta carta y publica
+`RouteRecalcUiTest` (8) fija la regla sin Android: SDK interno guiando oculta carta y publica
 envelope; planning no oculta; router interno igual que SDK; carta ya cerrada no escribe log de
-ocultación. **Physical test required**: arrancar la guía, salirse de la carretera, ver que la carta
+ocultación; y **el estado literal de las dos superficies en la línea** (los tres estados que la frase
+vieja mezclaban son tres líneas distintas, y `sin guiar` es la palabra que B1 necesita). **Physical test required**: arrancar la guía, salirse de la carretera, ver que la carta
 desaparece y la línea sigue pintando la nueva carretera con la flecha movida sobre la nueva línea.
 
 ## El par (kmNow, totalKm) es de una sola boca

@@ -108,12 +108,14 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`.\gradlew.bat test` son 45 clases y 331 tests (2026-11-24, todos verdes). El informe vive en
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **47 clases y 342 tests** (2026-11-27, todos verdes), con `QueueCapTest` (4),
+`TileLayerCacheTest` (3) y las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea).
+El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 45 clases
+powershell -File tools/test-jvm.ps1                                    # las 47 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -155,11 +157,13 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `MapPrefetchTest` — la cola de la vecina: el rect crecido, la capa `z-1`, el corredor de la ruta, la
   clave `z_x_y_layer` de la cache, y el `z <= 2` que no pide nada.
 - `MapProjectTest` — la proyección única lat/lng → px, y el mapa que gira con el rumbo.
-- `RouteRecalcUiTest` (5): the SDK internal recalculation hides the route card while guiding and
-  keeps the route line visible; planning user probes do not close the card; the router recalculation
-  publishes the new road. The Kove paint path collects `routeEnvelope` and `osmPlan` so the painted
-  line follows the new road, not stale TBT. Field check: guide, leave the route, the route card
-  disappears, the line stays and moves on the new road.
+- `RouteRecalcUiTest` (8): la regla del recálculo interno — el SDK y el router ocultan la carta de ruta
+  **sólo guiando**, y mantienen la línea visible; las sondas de planificación del rider no cierran la
+  carta; `publishEnvelope` renueva la carretera sólo guiando; y **la línea lleva el estado literal de
+  las dos superficies** (`guiando / sin guiar · carta abierta/cerrada · bloque abierto/cerrado`), porque
+  la frase vieja (`la carta no estaba abierta`) era la misma en los tres casos que no ocultan, y B1 no se
+  puede cerrar sobre ella. Prueba de campo: guiar, salirse de la ruta, la carta desaparece y la línea
+  sigue pintando la carretera nueva (**A23**).
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding, incluida la columna de guiado (`SLOT_GUIDANCE`) con la
   carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta,
@@ -242,6 +246,16 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   orden de la sonda y el orden que se lee.
 - `StopInsertionTest` — el slot de `●` sobre un resultado (`RouteOps.insertStopInRoute`): el km en el que
   se inserta la parada.
+- `QueueCapTest` (4) — el presupuesto de la cola de teselas (`cappedQueue(need, cached, existing, max)`,
+  `QUEUE_MAX = 40`): una pantalla que pide 50 queda en 40; lo que ya está en cache no consume
+  presupuesto; una cola llena no toma nada; y el room es `40 - cola`. Como `need` viene ordenado centro
+  primero, las teselas que caen son los bordes lejanos, y el pan siguiente los pide de nuevo. La caída
+  escribe `mapa: cola topada en 40 · la pantalla pedía N · centro primero, los bordes caen y el pan
+  siguiente los pide`. El banco lo tiene que medir (`cola max < 40`, **C4**).
+- `TileLayerCacheTest` (3) — la clave de la capa de teselas pintada, `layerKeyOf(lat, lng, z, capa, rumbo,
+  memVersion)`: la misma clave es un blit de la capa cacheada; un tile que aterriza sube `memVersion` y la
+  capa se repinta; el pan, el zoom, la capa y el rumbo cambian la clave. Es el arreglo de `frame p90 16 ms`
+  de `bank4c` (la cámara quieta entre pans repintaba las mismas teselas), y la tanda que lo mide es **C5**.
 - `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
   no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
   y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
