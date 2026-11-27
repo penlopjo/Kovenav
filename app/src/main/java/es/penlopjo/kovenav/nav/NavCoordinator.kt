@@ -628,6 +628,18 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("nav", "Route status: $status")
             if (status == Navigator.RouteStatus.OK) {
                 if (!nav.isGuidanceRunning) nav.startGuidance()
+                // `navRunning` se re-afirma con el OK. El SDK contesta `ROUTE_CANCELED` en cada
+                // re-ruteo suyo (un `Calcular` guiando, un `🛣` que pide variantes), y esa rama pone
+                // `navRunning` a false; el `OK` que viene detrás es la ruta guiada de nuevo, y sin esta
+                // línea el teléfono se quedó guiando con `navRunning` false: medido el 2026-11-27, la carta
+                // del SDK pintada, la carta de giros y `■` **fuera** de la columna, el anillo sin clave `■`
+                // (`banco del anillo: claves del dueño en frente: N ◎ + − 🗺 🛣`) y el panel pintado
+                // `ruta: planificando` mientras la guía corría. La línea escribe el cambio, que es la
+                // puerta que el rider ve volver a aparecer.
+                if (!KoveState.navRunning.value) {
+                    KoveLog.add("guía", "la guía sigue: el SDK dijo OK tras el re-ruteo, así que `navRunning` vuelve a true y `■` está en la columna")
+                }
+                KoveState.navRunning.value = true
                 // The guided route's road is published too, so `Ver ruta` frames the route the rider
                 // is on by its geometry, and the corridor of radars can follow it.
                 publishEnvelope(nav, "ruta guiada")

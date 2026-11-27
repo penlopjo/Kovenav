@@ -49,3 +49,32 @@ tiempo/llegada empieza en **2064 px**, y el raíl de la línea de ruta entre las
   `docs/route-line.md`; la comprobación de campo, en `docs/testing.md`.
 - `tools/palette-audit.ps1` es la herramienta que midió estos números (colores top N, zona de un
   color, recortes, sin PIL).
+
+## El re-ruteo del SDK y `navRunning` (medido 2026-11-27)
+
+`Route status:` se registra **tal cual** (`NavCoordinator`), y el SDK la emite en cada
+re-ruteo suyo: `ROUTE_CANCELED` y detrás `OK`. La rama de cancelación pone `navRunning` a false
+(la guía se paró) y la rama de `OK` arranca la guía si no corría. El SDK re-rutea solo
+(un `Calcular` guiando, un `🛣` que pide variantes, una parada añadida), y si el `OK` no
+re-afirma `navRunning`, la app se queda guiando con la bandera false.
+
+Medido en `pbf6aeyp5p4dxss4` el 2026-11-27 con 1 parada y la guía en marcha
+(`tmp/field/2026-11-27-b2-guiando/`): 00:41:28 y 00:49:18 dan `ROUTE_CANCELED` + `OK`, y la
+columna del teléfono quedó con **6 tejas** (sin `■`), `Parar la guía` no estaba en el árbol, la
+carta de giros no se pintó, `banco del anillo` (`DEBUG_TFT_RING` con `-n`) mostró
+`claves del dueño en frente: N ◎ + − 🗺 🛣 card-start card-clear card/calc way-del::…`
+— **sin `■`** — y el panel pintado decía `pintado: ruta: planificando` mientras la guía corría.
+
+La rama `OK` re-afirma `navRunning` y escribe el cambio, en las palabras del rider:
+`guía: la guía sigue: el SDK dijo OK tras el re-ruteo, así que `navRunning` vuelve a true y
+`■` está en la columna`. Con el arreglo, la columna vuelve a 7 tejas, `■` queda en el slot 6
+en rojo (124,110,105 en `screens/phone.png`), `banco del anillo` lee
+`N ◎ + − 🗺 🛣 ■`, y el panel pintado dice `pintado: ruta: guiando`
+(`tmp/field/2026-11-27-b2-guiando-fijo/notes.txt`).
+
+`Calcular` **no** arranca la guía: la tanda son 4 sondas, cada sonda es un `setDestinations`
+del SDK, y `sweepStep` termina con `computeRoute` sólo `if (KoveState.navRunning.value)`.
+La carta de la app se cierra al arrancar la guía, así que una tanda que arranca guidance
+cierra la carta; eso es lo que midió `tmp/field/2026-11-27-b1-calc-tandas/notes.txt`
+(2a tanda: `la tanda de rutas ya está en curso`, `Panel de rutas off`, `Calcular` fuera del árbol),
+y por eso B1 no está cerrada.

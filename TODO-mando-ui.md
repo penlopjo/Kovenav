@@ -444,6 +444,16 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   deja pintar la línea. Comprobación física: guiando, salirse de la ruta; la carta desaparece, la línea
   se renueva sobre la nueva carretera, y el disco no se queda en la meta vieja. **Pendiente: A23.**
 
+- **2026-11-27 · `Calcular` en tandas cierra la carta (B1 no cerrado).** Medido en el teléfono
+  (`tmp/field/2026-11-27-b1-calc-tandas/notes.txt`): la 1a tanda abre el bloque (`openRoutesBlock`),
+  y la 2a cae en `la tanda de rutas ya está en curso`; con la 1a tanda, `setDestinations` del SDK
+  arranca guidance, la carta se cierra por la regla de `Seguir`, y `Calcular` sale del árbol
+  (`Panel de rutas off`). La regla de B1 es que la tanda abra la lista y la segunda **no** la cierre.
+  La puerta que lo arregla es la de `Seguir`: la tanda de `sweepStep` no tiene que dejar al SDK
+  guiando, y `variantsBusy` tiene que permitir la 2a tanda cuando la primera terminó
+  (`4 rutas pedidas, 4 con ruta` a las 01:27:58, y el bloque cerrado a las 01:27:59).
+  **Pendiente: B1**, y la JVM fija `RouteCardRules` / `CalcVariantsActiveTest`, no el SDK guiando.
+
 - **2026-11-23 · [hardware] «Conectar moto» con la WiFi de la moto guardada: una sola pulsación, sin
   pantalla de elegir red.** La regla está escrita una sola vez (`WifiProbe.connectStepOf`, 6 pruebas JVM en
   `WifiConnectRuleTest`): la SSID que está en `hotspot_ssid` se **conecta** (se pide unirse a Android sin

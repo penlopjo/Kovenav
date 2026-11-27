@@ -706,3 +706,22 @@ pueden borrar sin perder la evidencia.
 4. Rellenar `notes.txt` de la sesión con el resultado, y pegar la línea de campo en el commit.
 5. Marcar `[x]` solo si el log de la sesión está en `tmp/` y la tarea no era `[hardware]` sin
    medida en la Kove real.
+
+## La UI del teléfono: tocar por etiqueta, no por coordenadas (2026-11-27)
+
+`tmp/ui-tap.py` es la sonda de sesión (no vive en `tools/`): `dump` saca el árbol de
+`uiautomator` y `tap "<etiqueta>"` toca la caja de ese `text`/`content-desc`. Se lanza la app con
+`adb shell monkey -p es.penlopjo.kovenav -c android.intent.category.LAUNCHER 1`, se comprueba el foco con
+`adb shell dumpsys window | grep -m1 mCurrentFocus` (`MapPreviewActivity` es la pantalla del mapa), y el
+`KEYCODE_BACK` vuelve al launcher. La sonda lee el `SDK` de `local.properties` (con `\:` escapado
+en el `.properties` de Java) y `parse_bounds` parte `[x0,y0][x1,y1]` por el corchete. `dump all`
+imprime `clickable=true`, que es lo que distingue una teja de un texto.
+
+Para B2, la llave que el anillo registra es la prueba, no la foto:
+`adb shell am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_RING`
+escribe `debug: banco del anillo: … claves del dueño en frente: …`. Con la guía en marcha debe leer
+`N ◎ + − 🗺 🛣 ■` (la teja `■` está pintada, su `content-desc` es `Parar la guía`, y el píxel de su caja
+es rojo: 124,110,105). Con 6 tejas y `■` fuera de la lista, la guía corre con `navRunning` false.
+
+`tools/ring-keys.ps1` es la comprobación de la mesa (conjunto de llaves de la TFT subconjunto del
+del móvil, sin literales), y `tmp/ui-tap.py` es la que mide la pantalla de un paseo.
