@@ -41,7 +41,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
-import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -509,10 +508,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val flags = KoveState.telemetryFlags.value
         val rows = Telemetry.rows(flags)
         telemetryCard.paint(p)
-        telemetryTitle.setTextColor(p.ink)
-        telemetryTitle.text = KoveType.head("Telemetría")
-        // las filas se reconstruyen dentro de la sección: la carta entera es la sección pagada
-        while (telemetryCard.childCount > 1) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
+        // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las tres filas son la carta, y
+        // la carta entera es la sección pagada, así que las filas se reconstruyen todas.
+        while (telemetryCard.childCount > 0) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
         val values = Telemetry.valuesOf(
             KoveState.batteryPct.value,
             KoveState.bikeRangeKm.value,

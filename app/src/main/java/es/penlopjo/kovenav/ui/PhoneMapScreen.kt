@@ -980,8 +980,9 @@ private fun Modifier.bottomBandSlot(slot: String): Modifier {
 /**
  * **La carta de telemetría del teléfono** (A35): `Bat`, `Aut`, `Comb`, **compacta** y pegada al **borde de
  * abajo a la derecha** (la corrección del rider del 2026-11-27), con la **carta de ruta** abajo a la izquierda.
- * Entra por la puerta compartida `koveCard` (norma dura 1: la forma está en `ui/KoveStyle.kt`, no escrita a
- * mano), y la **banda de abajo** la mide (`MapBottomBand.SLOT_TELEMETRY`). Es **superficie de solo lectura**: no
+ * **Sin rótulo** (la regla del rider del 2026-11-27: la carta son las tres filas, y la palabra `TELEMETRÍA` no
+ * se pinta). Entra por la puerta compartida `koveCard` (norma dura 1: la forma está en `ui/KoveStyle.kt`, no
+ * escrita a mano), y la **banda de abajo** la mide (`MapBottomBand.SLOT_TELEMETRY`). Es **superficie de solo lectura**: no
  * registra clave de anillo (norma dura 2, la **línea de progreso** es el precedente), y `tools/ring-keys.ps1` no
  * ve clave nueva.
  *
@@ -997,13 +998,6 @@ internal fun TelemetryCard(rows: List<String>, values: Map<String, String>, modi
         modifier = modifier.koveCard().padding(KoveSpace.XS.dp),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
     ) {
-        Text(
-            KoveType.head("Telemetría"),
-            style = KoveType.metaBold,
-            color = pal.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
         rows.forEach { label ->
             Text(
                 Telemetry.rowLine(label, values.getValue(label)),

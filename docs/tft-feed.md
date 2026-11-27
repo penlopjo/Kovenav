@@ -494,8 +494,7 @@ línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Aju
 ## La carta de telemetría pintada, y la caza de los datos de la moto (A35)
 
 La carta nueva del rider (2026-11-27) se pinta **compacta y pegada al borde de abajo a la derecha** de la Kove
-(`KoveSize.TELEMETRY_W` = 96 dp, letra `skin.sp(KoveSp.META)`, rótulo `KoveSp.CAPTION`, `Gravity.BOTTOM |
-Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
+(`KoveSize.TELEMETRY_W` = 80 dp, letra `skin.sp(KoveSp.META)`, **sin rótulo**, `Gravity.BOTTOM | Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
 `core/Telemetry.kt` (norma dura 3: la pintan el teléfono y la panel con los mismos Flows), y el pintado es la
 sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida de la carta es la banda de abajo).
 

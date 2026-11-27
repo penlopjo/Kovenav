@@ -255,8 +255,8 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 - [~] **A35 · La carta de telemetría: `Bat`, `Aut`, `Comb`, compacta y pegada al borde de abajo a la derecha.**
   [hardware] **Petición del rider el 2026-11-27**: un panel nuevo en la vista de mapa y en la Kove, con tres
   filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**), en el orden `Bat - Aut - Comb`,
-  **sin glifos**, y **solo lectura**. **La corrección del rider el mismo día: la carta es compacta y va a la
-  derecha, y la fila sin dato pinta la unidad con `-` (`Bat - %`, `Aut - km`, `Comb - l`).** **En código el 2026-11-27** (norma dura 3, la regla en `core`):
+  **sin glifos**, y **solo lectura**. **La corrección del rider el mismo día: la carta es compacta, va a la
+  derecha, se pinta sin rótulo, y la fila sin dato pinta la unidad con `-` (`Bat - %`, `Aut - km`, `Comb - l`).** **En código el 2026-11-27** (norma dura 3, la regla en `core`):
   `core/Telemetry.kt` (`ROWS`, `rows`, `rowLine`, `pctLabel`, `rangeLabel`, `fuelLabel`, `stateLine`,
   `paintLine`, `NO_DATA = "-"` con la unidad que se queda), `KoveState.telemetryFlags` (prefs `telemetry_flags`, sobrevive al kill), el grupo **Telemetría**
   de Ajustes (`ui/PhoneUi.kt`, `ajustes/telemetry::<flag>`, clave de teléfono, la carta **no registra clave de
@@ -265,8 +265,8 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   publicando
   `MapBottomBand.SLOT_TELEMETRY`, y la carta pintada (`TftPanelOverlay.telemetryCard` +
   `TftPanelRender.renderTelemetry`, sección `PanelLayers.TELEMETRY`, en `ORDER` y `GEOMETRY`, letra
-  `skin.sp(KoveSp.META)` y rótulo `KoveSp.CAPTION`) colgando del `Gravity.BOTTOM | END` con la mesa nueva
-  `KoveSize.TELEMETRY_W` (96 dp). La **banda de abajo se mide**
+  `skin.sp(KoveSp.META)`, **sin rótulo**) colgando del `Gravity.BOTTOM | END` con la mesa nueva
+  `KoveSize.TELEMETRY_W` (80 dp). La **banda de abajo se mide**
   (`bottomBandPx()`, `applyBandOffsets` pone el `bottomMargin` de la carta de ruta a la altura medida), y el
   **centro pintado** la lee, así que la **flecha** sube con la carta. Puertas audibles: `Ajustes: telemetría ·
   Bat ON, Aut ON, Comb ON`, `telemetría: batería 87 %`, `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
