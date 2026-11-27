@@ -442,7 +442,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         ).take(RouteLine.MAX_PANEL_MARKS)
         val railHpx = if (lineView.height > 0) lineView.height else skin.dp(railHdp.toInt())
         val rowHpx = skin.dp(KoveSize.BAR_ROW.toInt())
-        val placed = RouteLine.lay(marks, total, railHpx, rowHpx)
+        val placed = RouteLine.lay(marks, total, railHpx, rowHpx, RouteLine.origin(km, total))
         lineCard.visibility = if (uiMirrored && total > 0.0 && placed.isNotEmpty()) View.VISIBLE else View.GONE
         // el stack del top-left: la carta de radar y la línea de la ruta; la barra horizontal pintada ya
         // no existe, así que la línea es la única carta de progreso del panel

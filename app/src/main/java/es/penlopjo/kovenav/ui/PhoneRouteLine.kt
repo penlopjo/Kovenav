@@ -101,7 +101,7 @@ internal fun PhoneRouteLine(marks: List<LineMark>, totalKm: Double, kmNow: Doubl
             // the Kove panel (whose rail is shorter).
             val railH = maxHeight.value.toInt()
             val rowH = KoveSize.BAR_ROW.toInt()
-            val placed = RouteLine.lay(marks, totalKm, railH, rowH)
+            val placed = RouteLine.lay(marks, totalKm, railH, rowH, RouteLine.origin(kmNow, totalKm))
             val railW = KoveSize.MARK_R.dp * 2f
             Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
                 Canvas(modifier = Modifier.width(railW).fillMaxHeight()) {

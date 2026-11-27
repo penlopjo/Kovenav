@@ -223,6 +223,17 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   es la de un POI que se ve desde la carretera (**100-200 m**, a medir en campo), y se fija en `RouteLine` +
   `RouteLineTest` (norma dura 3: la regla vive en `core`). doc: `docs/route-line.md` § *raíl y POIs*,
   `docs/osm-routes.md`.
+- [~] **A33 · La salida es el borde de abajo del raíl.** [hardware] **Medido en campo el 2026-11-27: la
+  llegada se ve, `no se ve la salida`.** Al guiar, la salida está **detrás** del rider (`km > kmNow`), así que
+  no entraba como marca y la **línea de progreso** se quedaba sin su borde de abajo. El rider eligió la **A**:
+  la salida pasa a ser el **origen del raíl** — un glifo fijo en la fila de abajo, con el km **andado** (`●
+  5,0 km andados`), no una marca de delante. **En código el 2026-11-27**: `RouteLine.START`,
+  `RouteLine.origin(kmNow, totalKm)`, `lay` reserva la fila de abajo para el origen **antes** de repartir las
+  marcas, `rankOf(START) = 0`, y `tag` escribe el km andado. Las dos superficies leen la misma regla:
+  `ui/PhoneRouteLine.kt` y `TftPanelRender.renderLine` pasan `RouteLine.origin(km, total)`. `RouteLineTest`
+  (25) fija el borde (`y = railH - rowH`), la palabra, y que en planificación no hay origen aparte (la salida
+  ya es la primera `●` en km 0). Prueba física: `Seguir` con una ruta larga, y leer `● X km andados` en el
+  **borde de abajo** del raíl, con la llegada `🏁` en el de arriba. doc: `docs/route-line.md` § *raíl*.
 
 ## B. El teléfono, sin la bici
 

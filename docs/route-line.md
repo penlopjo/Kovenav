@@ -80,6 +80,17 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   (`y = railH - rowH - kmAlong / total * (railH - rowH)`, `RouteLine.slotOf`). En la TFT, el raíl usa la
   altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue mandando cuántas marcas
   se pintan.
+- **Las dos puntas no se cortan** (medido en campo el 2026-11-27: `no se ve la llegada`). El `take(MAX_MARKS)`
+  puro cortaba por km, y la `🏁` (`km = totalKm`, la más lejana) era la **primera en caer**. El tope se queda
+  con la llegada y con los `MAX_MARKS - 1` más cercanos al rider. `RouteLineTest` lo mide con 10 gasolineras.
+- **La salida es el borde de abajo del raíl** (A33, la **A** que el rider eligió el 2026-11-27: al guiar la
+  salida está detrás, `km > kmNow` la filtra, y la **línea de progreso** se quedaba sin su borde de abajo).
+  `RouteLine.START` + `RouteLine.origin(kmNow, totalKm)` ponen el **origen del raíl**: `lay` **reserva la fila
+  de abajo antes de repartir las marcas**, `rankOf(START) = 0`, y `tag` escribe el km **andado** (`● 5,0 km
+  andados`), no el km de delante. En planificación (`kmNow == null`) no hay origen aparte: la salida ya es la
+  primera `●` en km 0. Las dos superficies leen la misma regla: `ui/PhoneRouteLine.kt` y
+  `TftPanelRender.renderLine` pasan `RouteLine.origin(km, total)`. doc: `docs/design-tokens.md` § *la línea de
+  progreso*.
 - **El `lay` es la escala, y no empuja nada** (la regla que el rider pidió el 2026-11-23: una
   gasolinera a 10 km y un radar a 11 km deben estar donde les toca, y si varios elementos se solapan
   **no se ponen todos**). El fix viejo empujaba la segunda marca una fila hacia abajo: la letra del km

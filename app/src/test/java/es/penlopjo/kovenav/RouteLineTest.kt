@@ -408,4 +408,23 @@ class RouteLineTest {
         assertEquals("dest", guide.last().kind)
         assertTrue(guide.none { it.kmAlong <= 5.0 })
     }
+
+    /** **La salida es el borde de abajo del raíl** (A33, la A que el rider eligió el 2026-11-27: al guiar la
+     *  salida está detrás, y la línea de progreso se quedaba sin su borde de abajo). La salida no es una marca
+     *  de delante: es el origen del raíl, con el km **andado**, y la fila de abajo está reservada para ella. */
+    @Test
+    fun `the start owns the bottom row while guiding`() {
+        val road = route2.mapNotNull { coords[it.placeId] }
+        val origin = RouteLine.origin(5.0, total2)!!
+        val marks = RouteLine.marks(route2, coords, emptyList(), emptyList(), emptySet(), 5.0, total2, road)
+        val placed = RouteLine.lay(marks, total2, 640, 64, origin)
+        val o = placed.first { it.mark.kind == RouteLine.START }
+        assertEquals(640 - 64, o.y)
+        assertEquals("● 5,0 km andados", RouteLine.tag(o.mark))
+        // En planificación la salida ya es la primera marca `●` en km 0, y no hay origen aparte.
+        assertTrue(RouteLine.origin(null, total2) == null)
+        val plan = RouteLine.marks(route2, coords, emptyList(), emptyList(), emptySet(), null, total2, road)
+        assertEquals("wp", plan.first().kind)
+        assertEquals(0.0, plan.first().kmAlong, 1e-6)
+    }
 }

@@ -53,6 +53,11 @@ object RouteLine {
     /** The kinds the line paints, with the `RoadPois.CATS` keys, plus the route's own two. */
     const val WP = "wp"
     const val DEST = "dest"
+    /** **La salida del raíl** (decidida por el rider el 2026-11-27, A33): al guiar, la salida está **detrás**
+     *  del rider, así que no entra como marca de delante (`km > kmNow`), y el raíl se quedaba sin su borde de
+     *  abajo (``en la línea de progreso no se ve la salida``). La salida pasa a ser el **origen del raíl**: un
+     *  glifo fijo en la fila de abajo, con el km **andado**, no una marca de delante. */
+    const val START = "start"
 
     /** A POI of the corridor is painted only if it lies within this many km of the asphalt. The
      *  Places corridor is searched at 1,5 km, so a POI in the list can be 1,5 km off a side road,
@@ -213,7 +218,17 @@ object RouteLine {
      * lives in the radar card of the top-left (`LIMIT_CIRCLE`). A wider label buys letters and takes
      * map, and the map is what the rider rides by.
      */
-    fun tag(mark: LineMark): String = "${mark.icon} ${aheadLabel(mark.kmAhead)}"
+    fun tag(mark: LineMark): String =
+        if (mark.kind == START) "● ${aheadLabel(-mark.kmAhead)} andados"
+        else "${mark.icon} ${aheadLabel(mark.kmAhead)}"
+
+    /** **La marca de la salida** (A33, la A del rider): al guiar va en el **borde de abajo** del raíl, y su
+     *  palabra es el km **andado**, no el km de delante. En planificación (`kmNow == null`) no hace falta: la
+     *  salida ya es la primera marca `●` del raíl en km 0. */
+    fun origin(kmNow: Double?, totalKm: Double): LineMark? {
+        if (kmNow == null || totalKm <= 0.0) return null
+        return LineMark(START, "●", "Salida", 0.0, -kmNow, 0.0)
+    }
 
     /** The fill of the rail: 0 at the start, 1 at the destination. No fix, no fill. The rail runs
      *  **bottom-to-top**, so the fill **grows from the bottom**: the painted fraction is `fill` of the
@@ -245,10 +260,17 @@ object RouteLine {
      * the count of the drops goes to the field log (`N caída(s)`), and the mark itself keeps living in the
      * map pin and in the chips row. See [dropped].
      */
-    fun lay(marks: List<LineMark>, totalKm: Double, railH: Int, rowH: Int): List<LinePlaced> {
+    fun lay(marks: List<LineMark>, totalKm: Double, railH: Int, rowH: Int, origin: LineMark? = null): List<LinePlaced> {
         if (totalKm <= 0.0 || railH <= 0 || rowH <= 0) return emptyList()
         val taken = mutableListOf<IntRange>()
         val accepted = mutableListOf<LinePlaced>()
+        // **El borde de abajo es de la salida** (A33): la fila de abajo se reserva antes de repartir las
+        // marcas, así que una marca en km 0 no puede quedarse con el borde cuando el raíl ya dice la salida.
+        if (origin != null) {
+            val y0 = railH - rowH
+            taken.add(y0 until y0 + rowH)
+            accepted.add(LinePlaced(origin, y0))
+        }
         for (m in marks.sortedWith(compareBy({ rankOf(it.kind) }, { it.kmAlong }))) {
             val y = slotOf(m.kmAlong, totalKm, railH, rowH)
             // Two labels overlap when their **rows** cross, not only when one slot is inside the other:
@@ -273,6 +295,7 @@ object RouteLine {
      *  warning, then the corridor. A camera is a risk of fine; a gas station is a comfort. */
     fun rankOf(kind: String): Int = when (kind) {
         DEST -> 0
+        START -> 0
         WP -> 1
         "radar" -> 2
         else -> 3

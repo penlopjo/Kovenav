@@ -108,8 +108,9 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 355 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
-`TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea) y la
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 357 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
+`TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 2
+nuevas de `RouteLineTest` (**las dos puntas del raíl** y **la salida como borde de abajo**) y la
 prueba nueva de `MapCentreTest` (**el centro del área que el rider ve**, con las bandas medidas, y la cámara
 pintada allí).
 El informe vive en
