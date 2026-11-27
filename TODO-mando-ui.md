@@ -22,7 +22,7 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 
 ## La mesa, verde hoy (2026-11-27)
 
-- `.\gradlew.bat test`: **48 clases, 353 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-27-test/`).
+- `.\gradlew.bat test`: **48 clases, 354 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-27-test/`).
 - `tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves `routes`, sin claves de
   radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, `ajustes/*`
   teléfono-only.
@@ -374,17 +374,18 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 ## D. Los checks que se corren en cada commit
 
 - [x] **D1** `.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
-  quede en `tmp/jvm/`. Hoy: **48 clases, 353 tests**, 0 fallos, 0 errores
+  quede en `tmp/jvm/`. Hoy: **48 clases, 354 tests**, 0 fallos, 0 errores
   (`tmp/jvm/2026-11-27-test/`). La línea sube con cada cierre: `QueueCapTest` (4) y
   `TileLayerCacheTest` (3) la llevaron de 45/331 a 47/339, y **B7** (3 pruebas de
-  `RouteRecalcUiTest`) la llevaron a 342, y `PanelLayersTest` (10) la lleva a 48 clases y 353 tests.
+  `RouteRecalcUiTest`) la llevaron a 342, `PanelLayersTest` (10) la llevó a 353, y la prueba del prefetcho
+  topado en `QueueCapTest` (5) la lleva a 48 clases y 354 tests.
 - [x] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
   `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de
   móvil, y `ajustes/*` teléfono-only.
 - [x] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 =
   fuga en la raíz). Verde el 2026-11-26, `tmp/sweeps/2026-11-26-sweeps`; la raíz está limpia.
 - [x] **D4** Los números de `AGENTS.md` y `docs/testing.md` son los de la mesa. Hoy: **47 clases,
-  353 tests** (`tmp/jvm/2026-11-27-test/`). La línea se actualiza en cada cierre, no se presupone,
+  354 tests** (`tmp/jvm/2026-11-27-test/`). La línea se actualiza en cada cierre, no se presupone,
   y los dos ficheros iban viejos (45/331, 2026-11-24).
 - [ ] **D5** Pegar en el commit las líneas del log (`mando:`, `TFT:`, `línea TFT:`, `conectar:`,
   `wifi:`): la evidencia de un commit son **las líneas**, no el fichero (`tmp/` es scratch).

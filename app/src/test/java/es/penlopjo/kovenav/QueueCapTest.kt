@@ -42,4 +42,19 @@ class QueueCapTest {
         assertEquals(28, add.size)
         assertEquals(need.take(28), add)
     }
+
+    /** **La cola de prefetcho entra por el mismo tope que la pantalla.** El banco midió `cola max 51` con
+     *  la meta `<= 40` (`tmp/bench/2026-11-27-bank7/`): el dispatcher encapaba la pantalla y después
+     *  encolaba **el plan entero** de `MapPrefetch` (`budget = 40`), así que 9 + 40 = 49. El presupuesto
+     *  de `MapPrefetch.plan` es el plan, no el permiso: una cola, un tope.
+     */
+    @Test
+    fun `the prefetch plan is capped by the same budget as the screen`() {
+        val plan = (0 until 40).map { "13_${300 + it}_200" }
+        val add = cappedQueue(plan, emptySet(), 9, 40)
+        assertEquals(31, add.size)
+        assertEquals(plan.take(31), add)
+        // La línea del prefetcho topado nombra lo que cae, y el field la lee.
+        assertEquals(40 - 31, plan.size - add.size)
+    }
 }

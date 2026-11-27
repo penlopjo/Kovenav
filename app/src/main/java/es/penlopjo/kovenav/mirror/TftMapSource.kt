@@ -328,7 +328,18 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                     env = KoveState.routeEnvelope.value, tilePx = tilePx, budget = 40,
                     cached = synchronized(lock) { mem.keys.toSet() } + queue.toSet(),
                 )
-                for (k in plan) queue.put(k)
+                // **El prefetcho entra por el mismo tope que la pantalla.** `budget = 40` es el plan, no el
+                // permiso: encolar el plan entero sobre una cola de 9 da 49, y el banco lo leyó
+                // (`cola max 51` en `tmp/bench/2026-11-27-bank7/`, meta `cola max <= 40`). La cola es una
+                // sola, y el tope es una sola.
+                val prefetch = cappedQueue(plan, emptySet(), queue.size, QUEUE_MAX)
+                for (k in prefetch) queue.put(k)
+                if (prefetch.size < plan.size) {
+                    KoveLog.add(
+                        "mapa",
+                        "prefetcho topado en $QUEUE_MAX · el plan pedía ${plan.size} · la cola ya tenía ${queue.size - prefetch.size} · los bordes de la marcha caen",
+                    )
+                }
             }
         }
         main.drop()

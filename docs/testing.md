@@ -108,7 +108,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 353 tests** (2026-11-27, todos verdes), con `QueueCapTest` (4),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 354 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3) y las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea).
 El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso

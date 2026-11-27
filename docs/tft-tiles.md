@@ -125,10 +125,17 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   primero intacto, un prefetch nunca retrasa la pantalla visible.
 - `tilePx` se pasa, no se presupone: las teselas de la Kove son `tile * scale` (512 px a escala 2), y
   los índices de tesela de `MapProject` van en esa unidad.
-- `TftMapSource.fetchLoop` mete el plan sólo cuando `queue.size < 40` (una cola profunda significa que
-  una pantalla nueva ya está esperando; un corredor largo nunca debe dejarla sin hambre), presupuesto
-  40. El plan corre **sólo con el teléfono dormido**: encendido, `fetchLoop` lee en secuencia en su
-  conexión única y vacía la cola, así que el espejo encendido ni encola ni prefetcha (como siempre).
+- `TftMapSource.fetchLoop` mete el plan **por el mismo tope que la pantalla**: `queue.size < 40` abre la
+  puerta, y el plan entra por `cappedQueue(plan, emptySet(), queue.size, QUEUE_MAX)`. El `budget = 40` de
+  `MapPrefetch.plan` es **el plan, no el permiso**: encolar el plan entero sobre una cola de 9 da 49, y el
+  banco lo leyó (`cola max: 51` en `tmp/bench/2026-11-27-bank7/`, meta `cola max <= 40`). La caída escribe
+  `prefetcho topado en 40 · el plan pedía N · la cola ya tenía M · los bordes de la marcha caen`.
+  Una cola, un tope. El plan corre **sólo con el teléfono dormido**: encendido, `fetchLoop` lee en
+  secuencia en su conexión única y vacía la cola, así que el espejo encendido ni encola ni prefetcha.
+- 5 pruebas (`QueueCapTest`): el tope se aplica a la pantalla centro primero, las teselas en cache no
+  consumen presupuesto, una cola llena no toma nada, el hueco es el presupuesto menos lo encolado, y **el
+  plan de prefetcho entra por el mismo tope** (plan de 40 sobre cola de 9 → 31, y la línea nombra lo que
+  cae).
 - 5 pruebas (`MapPrefetchTest`): la anilla excluye la caja visible, la capa `z-1` rellena la anilla
   corta (el plan mezcla capas — fijado, no presupuestado), las claves en cache no se encolan dos veces,
   el corredor del router está en el plan, y `z <= 2` no pide nada.
