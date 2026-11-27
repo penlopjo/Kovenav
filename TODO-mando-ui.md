@@ -182,6 +182,19 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   (300x512, ratio 600x1024) pinta teselas y paneles, **no** un cuadrado negro, y la línea dice
   `conexiones 3 de 3 (móvil apagado: en paralelo) · cola N · pantalla N`. Con la preview cerrada, el
   latido no compone copia. doc: `docs/tft-feed.md` § *el teléfono puede enseñar el frame*.
+- [ ] **A28 · El anillo por secciones, con `●` en la Kove.** [hardware] Con la guía arrancada y la carta de
+  ruta abierta, `●` tiene que accionar **las claves de las secciones que no se han reconstruido** (la
+  firma por sección, `core/PanelLayers.kt`): mover el anillo de la fila de chips a la carta, `●` en la
+  carta, `▲▼` al borde de la lista de paradas, `● doble` (la escalera de escape). Si `●` no acciona una
+  clave que el rider ve en la pantalla, el anillo está mintiendo (norma dura 2) y `PanelRing.beginSection`
+  ha sacado claves de secciones que no se han renderizado. Se lee `ring-keys` antes y después de la tanda
+  (hoy **movil 43 / TFT 38**). doc: `docs/tft-feed.md` § *la panel se pinta por secciones*.
+- [ ] **A29 · El `draw` recortado, con el anillo moviéndose sobre una carta.** [hardware] Con la
+  pantalla dormida y el anillo en la fila de chips, `▲▼` hasta la carta: el `draw` de la capa se paga por
+  rect (`PanelLayers.union` + `CLEAR` dentro del rect), así que la prueba es que **no queden píxeles
+  viejos**: la palabra del anillo tiene que desaparecer cuando el anillo se va, y la carta tiene que
+  quedar intacta fuera del rect. Se compara `pulls/tft_frame.png` antes y después. El banco no lo puede
+  ver: sin moto, `bytes=0KB vídeo=false`. doc: `docs/tft-feed.md` § *la panel se pinta por secciones*.
 
 ## B. El teléfono, sin la bici
 
@@ -302,7 +315,13 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   **`Calcular` / `Enmarcar` una ruta larga** (el encuadre cae a z bajo) y el anillo de `MapPrefetch`
   (`z = zoomInt+3`, que pide hasta 27 en la vecina — la fuente del `cola max 50` de `bank4c`). Se lee
   `cola max`, la línea del tope y `pantalla entera p90`, sin moto y sin TFT, con Play Services.
-  doc: `docs/tft-tiles.md` § *cola de prefetch*. commit:
+  **Media mitad medida el 2026-11-27 en `tmp/bench/2026-11-27-bank7/`**: el tope **sí se ejercita y escribe
+  su línea** — `mapa: cola topada en 40 · la pantalla pedía 9 · centro primero, los bordes caen y el pan
+  siguiente los pide` — y la puerta del cap es correcta. Lo que falla es el **presupuesto**: `cola max 51`
+  (meta `≤ 40`), y el excedente entra por la anilla de `MapPrefetch`, no por la pantalla. La tanda que
+  falta es `Calcular` + `Enmarcar` de una ruta larga para llenar la cola de teselas en disco y leer
+  `pantalla entera p90` con la cache caliente. commit:
+  doc: `docs/tft-tiles.md` § *cola de prefetch*.
 - [ ] **C5 · La tanda de banco que mide el frame con la capa cacheada.** La misma ventana dormida, con
   la cache llena: meta **`frame p90 < 13 ms`** (`bank4c` dio `frame p90 16 ms`, con el pintado
   calentando desde el disco: la cámara está quieta entre pans y cada latido repintaba las mismas
@@ -336,15 +355,21 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   teselas está arreglada y se mantiene (`pantalla entera p50 0`, cache que no crece); el `draw` recortado
   quita el pico (`max` 65 en `bank7` → 28 en `bank8`) y los frames pequeños pagan `sin capa` (`panel 1 ms`)
   o su rect (`barra clip …`). Lo que queda es el `draw` del árbol entero (12–18 ms) y la línea lo nombra:
-  `panel 18 ms ninguna clip 600x1024 quien raiz full gate`. Quedan dos puertas por recortar: la `gate` de
-  `TftRemoteUi` (acaba con `overlay.invalidate()`, el lienzo entero, y debe invalidar las secciones que el
-  gate cambia) y el anillo con su estallido (se pintan en la capa de la root, `dispatchDraw`, y deben
-  tener su propia capa de bitmap). **C5 sigue abierta**, meta `frame p90 < 13`.
-  **La tanda que lo mide está pendiente** (el teléfono cayó del USB al terminar `bank5`):
-  `tools/tft-bank.ps1 -Asleep -Pans 3 -Layer m -Grow`, leyendo `panel` y las secciones del frame, y la
-  tanda con `●` para ver que el anillo conserva las claves de las secciones que no se reconstruyen.
+  `panel 18 ms ninguna clip 600x1024 quien raiz full gate`. La primera puerta está recortada (**commit
+  `3da82e1`**: la `gate` pinta el **rect del anillo** cuando cambia el dueño de la cámara, y la panel
+  entera sólo cuando cambia `UI en TFT` o el anillo gana/pierde claves). **La tanda que lo mide (`bank17`)
+  está pendiente** (el USB cae cuando el banco apaga la pantalla con PIN): la misma tanda
+  `-Asleep -Pans 3 -Layer m -Grow -Seconds 60`, leyendo `panel`, `clip`, `quien` y `full`. Queda la segunda
+  puerta: **C6**.
   commit: `pintado: la panel se pinta por secciones, y el frame paga sólo la sección que cambió`
   doc: `docs/tft-tiles.md` § *capa de teselas cacheada*.
+- [ ] **C6 · La capa del anillo y del estallido.** [hardware para la medida] El anillo, su palabra, su
+  página y el estallido de `● largo` se pintan **en la capa de la raíz** (`TftPanelOverlay.dispatchDraw`
+  → `ring.paintRing`), así que cualquier cambio del anillo paga el `draw` de los 600x1024, aunque el rect
+  invalidado sea pequeño. El arreglo es una **capa de bitmap propia** para el anillo y el estallido, y el
+  `draw` de la panel la blit en su rect. Meta: `panel` con `clip` del rect del anillo (≈320x220) y no
+  600x1024. Antes de codificar hay que medir `bank17`: si la `gate` recortada baja el `panel`, la capa del
+  anillo puede no hacer falta. doc: `docs/tft-feed.md` § *la panel se pinta por secciones*.
 
 ## D. Los checks que se corren en cada commit
 
