@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.RouteStore
@@ -158,5 +159,24 @@ class MapCentreTest {
         val next2 = RouteStore.insertUnique(route, mid, i2)
         assertEquals("coord:40.00000,-1.50000", next2[2].placeId)
         assertEquals("d", next2.last().primary)
+    }
+
+    /** **El centro del área que el rider ve, no el centro del lienzo** (A30, medido en campo el
+     *  2026-11-27: `la flecha sigue saliendo por debajo del marco` y `no se muestra la bandera de
+     *  llegada`). Las bandas de la Kove son opacas y tapan el mapa: la flecha de giro arriba (128 px), los
+     *  datos de la bici abajo (256 px), la columna de tejas a la derecha. La cámara, la flecha del rider y la
+     *  bandera de llegada se pintan en el centro de la banda, y `MapProject` projection se centra ahí. */
+    @Test
+    fun visibleCentreIsTheBandCentreAndTheCameraLandsThere() {
+        val c = MapCentre.visibleCentre(topPx = 128, bottomPx = 256, leftPx = 0, rightPx = 60, w = 600, h = 1024)
+        assertEquals(270, c[0])
+        assertEquals(448, c[1])
+        // El centro del lienzo cae 64 px por debajo del centro de la banda: pintar allí mete la flecha bajo
+        // la banda de datos, y el marco del `Enmarcar` sale por arriba y por abajo.
+        assertTrue(512 > c[1])
+        // La cámara se pinta **en el centro de la banda**, con la teja y con la rotación de la marcha.
+        val p = MapProject.screenPx(40.0, -3.0, 15, 40.0, -3.0, 600, 1024, 316f, MapProject.TILE_PX, c[0].toFloat(), c[1].toFloat())
+        assertEquals(270f, p[0], 0.5f)
+        assertEquals(448f, p[1], 0.5f)
     }
 }

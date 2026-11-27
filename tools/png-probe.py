@@ -150,6 +150,14 @@ def share_of_white(rows, ch, x0, y0, x1, y1, step=2):
 
 def main():
     path = sys.argv[1]
+    # **El centro del área que el rider ve** sale de la línea de coste de la app (`centro cx,cy`), no de
+    # `w/2, h/2`: el banco lo lee del log y lo pasa, así que la flecha se mide donde la app la pinta.
+    centro = None
+    for a in sys.argv[2:]:
+        if a.startswith("--centro") and "," in a:
+            pair = a.split("=")[-1]
+            cx, cy = pair.split(",")
+            centro = (int(cx), int(cy))
     w, h, ch, rows = decode(path)
     print(f"{path}: {w}x{h}")
     bands = {
@@ -173,11 +181,17 @@ def main():
     mx0, my0, mx1, my1 = 110, 140, min(w - 10, w), min(700, h)
     if mx1 > mx0 and my1 > my0:
         print(f"ruta pintada (azul de Google en el area del mapa): {share_of_route(rows, ch, mx0, my0, mx1, my1)} %")
-    # The rider is painted at the centre of the screen (heading-up puts the road under it).
-    cx, cy = w // 2, h // 2
+    # The rider is painted at the centre of the **visible band** (the app's `centro`), not the canvas
+    # centre: the Kove strips are opaque and cover the map, so the canvas centre is under the bike-data band.
+    cx, cy = centro if centro else (w // 2, h // 2)
     if cx > 30 and cy > 30:
         rider = share_of_white(rows, ch, cx - 30, cy - 30, cx + 30, cy + 30)
-        print(f"chevron del rider (blanco en el centro 60x60): {rider} %")
+        print(f"chevron del rider (blanco en el centro de la banda {cx},{cy}, 60x60): {rider} %")
+        # El centro viejo (el del lienzo) se mide aparte: si allí hay blanco, la flecha está cayendo por
+        # debajo del marco, que es la lectura de campo del 2026-11-27.
+        ocx, ocy = w // 2, h // 2
+        old = share_of_white(rows, ch, ocx - 30, ocy - 30, ocx + 30, ocy + 30)
+        print(f"blanco en el centro del lienzo {ocx},{ocy}: {old} % (la flecha no debe estar aquí)")
     total = band(rows, ch, 0, 0, w, h)
     print(f"media de toda la pantalla: {total}")
 

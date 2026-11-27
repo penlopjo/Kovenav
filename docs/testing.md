@@ -108,8 +108,10 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 354 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
-`TileLayerCacheTest` (3) y las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea).
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 355 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
+`TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea) y la
+prueba nueva de `MapCentreTest` (**el centro del área que el rider ve**, con las bandas medidas, y la cámara
+pintada allí).
 El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.

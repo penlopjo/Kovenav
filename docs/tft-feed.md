@@ -306,6 +306,31 @@ salir, y la `gate` de `TftRemoteUi` — que acaba con `overlay.invalidate()` en 
 que cambia es `UI en TFT` (ahí sí se van contenedores de la pantalla de la bici). La raíz se paga entera
 cuando el anillo gana o pierde claves: eso es geometría.
 
+## El centro del pintado es el centro de la banda, no el centro del lienzo
+La lectura de campo del 2026-11-27 (`A30`): **`la flecha sigue saliendo por debajo del marco`** y **`no se
+muestra la bandera de llegada`**. La causa es una constante: `MapProject` centraba la proyección en
+`(w/2, h/2)`, y las bandas de la Kove son **opacas y tapan el mapa** — la flecha de giro arriba (128 px),
+los datos de la bici abajo (256 px), la columna de tejas a la derecha. Pintar la cámara en el centro del
+lienzo deja al rider la flecha **bajo** la banda de datos y la bandera fuera del marco.
+
+La regla es norma dura 4 (**bands are measured, never budgeted**): `MapCentre.visibleCentre(topPx,
+bottomPx, leftPx, rightPx, w, h)` da el centro del área que el rider ve, `TftPanelOverlay.visibleCentre()`
+lo lee de sus bandas medidas (`bandTop`, `bottomStrip`, el ancho medido de `tilesBox`), y `MapProject`,
+`TftMapSource.drawTiles` y `TftRoutePaint` proyectan **en ese centro**: la cámara, la flecha del rider y las
+banderas de salida y llegada. El raíl de la línea de ruta vive **dentro** de la banda, así que no quita
+sitio. En la Kove de 600x1024 con la columna de tejas de 72 px el centro medido es `264,448` (el centro del
+lienzo, 300,512, cae 64 px por debajo de la banda).
+
+La línea de coste lo dice: `capa 3 · centro 264,448`. El banco lo mide: `tools/png-probe.py` recibe
+`--centro` **del log de la app** (no de una constante del banco), y printa
+`chevron del rider (blanco en el centro de la banda cx,cy, 60x60)` y
+`blanco en el centro del lienzo ... (la flecha no debe estar aquí)`. `MapCentreTest` (6) fija la geometría:
+el centro de la banda es `270,448` con la columna de 60 px, y la cámara se pinta exactamente ahí.
+
+**Falta la prueba física con guía**: el chevron solo se pinta `guiando`, y el banco no guía. La senda es
+`ACTION_PAINT` del receiver de banco (que pone `navRunning` y una ruta) o `Seguir` en el manillar, y luego
+el probe con el centro del log. doc: `docs/route-line.md` § *encuadre*, `A30`.
+
 ## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 Los tres avisos del campo son del mismo mando:
 

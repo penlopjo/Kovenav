@@ -374,9 +374,17 @@ $kb1 = 0; $f1 = 0
 if ($Grow -or $ClearCache) { $kb1 = Cache-Kb $adb; $f1 = Cache-Files $adb }
 
 $probe = @()
+# **El centro del área que el rider ve** sale de la línea de coste de la app (`centro cx,cy`), y el probe lo
+# usa para medir la flecha: una sola medida, la que la app pinta, no la constante del banco.
+$centroArg = ""
+$centroLine = ($lineas | Where-Object { $_ -match 'centro ([0-9]+),([0-9]+)' } | Select-Object -Last 1)
+if ($centroLine) {
+    $m = [regex]::Match($centroLine, 'centro ([0-9]+),([0-9]+)')
+    $centroArg = " --centro=" + $m.Groups[1].Value + "," + $m.Groups[2].Value
+}
 foreach ($p in ($ficheros | ForEach-Object { ($_ -split '  ')[0] })) {
     $path = Join-Path $dir $p
-    $out = & cmd /c "python tools/png-probe.py `"$path`"" 2>&1 | Out-String
+    $out = & cmd /c "python tools/png-probe.py `"$path`"$centroArg" 2>&1 | Out-String
     $probe += ($out -split "`n" | Where-Object { $_ })
 }
 

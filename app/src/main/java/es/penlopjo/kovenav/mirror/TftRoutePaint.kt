@@ -83,7 +83,7 @@ object TftRoutePaint {
      */
     private var lastSig = ""
 
-    private fun measureLine(w: Int, h: Int, road: List<LatLng>, trail: List<LatLng>, z: Int, cam: CamSnap, dpPx: Float, mode: String) {
+    private fun measureLine(w: Int, h: Int, road: List<LatLng>, trail: List<LatLng>, z: Int, cam: CamSnap, dpPx: Float, mode: String, cx: Float, cy: Float) {
         val sig = "$z:${cam.bearing}:${road.size}:${trail.size}:$mode"
         if (sig == lastSig) return
         lastSig = sig
@@ -96,7 +96,7 @@ object TftRoutePaint {
         var y0 = Float.MAX_VALUE
         var y1 = -Float.MAX_VALUE
         road.forEach { ll ->
-            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing)
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
             x0 = minOf(x0, p[0]); x1 = maxOf(x1, p[0]); y0 = minOf(y0, p[1]); y1 = maxOf(y1, p[1])
         }
         val box = if (road.isEmpty()) "caja -" else "caja [${x0.toInt()},${y0.toInt()}][${x1.toInt()},${y1.toInt()}] (${(x1 - x0).toInt()} x ${(y1 - y0).toInt()} px)"
@@ -113,20 +113,20 @@ object TftRoutePaint {
      * 320 dpi, so a token of 11 dp is 22 px on the bike screen, and the same token is 11 dp on the
      * phone's `GoogleMap` line): the widths come from [KoveStroke], so both surfaces pay one table.
      */
-    fun draw(canvas: Canvas, cam: CamSnap, w: Int, h: Int, dpPx: Float) {
+    fun draw(canvas: Canvas, cam: CamSnap, w: Int, h: Int, dpPx: Float, cx: Float = w / 2f, cy: Float = h / 2f) {
         val z = cam.zoom.toInt().coerceIn(3, 21)
         val road = KoveState.routeEnvelope.value
         val trail = KoveState.traveledRoute.value
         val stops = RouteStore.pointsOf(KoveRuntime.route.value).map { LatLng(it.first, it.second) }
         val mode = if (KoveState.navRunning.value) "guiando" else "planificando"
-        measureLine(w, h, road.drop(1), trail, z, cam, dpPx, mode)
+        measureLine(w, h, road.drop(1), trail, z, cam, dpPx, mode, cx, cy)
 
         // The road paint enters every beat as a stroke: the pin loop must not leave it as a fill for
         // the next beat (the yellow polygon the rider read), so the style is written here, not inherited.
         line.style = Paint.Style.STROKE
 
         // The lines live in the tile layer's rotation, together with the tiles.
-        MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing)
+        MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
         if (trail.size >= 2) {
             line.color = TrailGray.toArgb()
             line.strokeWidth = KoveStroke.TRAIL * dpPx
@@ -146,7 +146,7 @@ object TftRoutePaint {
         // The pins and the rider are painted in screen space: the letters do not rotate.
         val pinR = KoveSize.TILE * dpPx / 2f
         stops.forEachIndexed { i, ll ->
-            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing)
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
             val isStart = stops.size > 1 && i == 0
             val isEnd = i == stops.size - 1
             fill.color = if (isStart) CartCyan.toArgb() else if (isEnd) CartBrownDark.toArgb() else RouteYellow.toArgb()
@@ -173,12 +173,12 @@ object TftRoutePaint {
             // The rider is CartoDroid's position marker: the accent cyan of `colorAccent`.
             fill.color = CartCyan.toArgb()
             val chevron = Path()
-            chevron.moveTo(w / 2f, h / 2f - r)
-            chevron.lineTo(w / 2f + r * 0.72f, h / 2f + r)
-            chevron.lineTo(w / 2f, h / 2f + r * 0.45f)
-            chevron.lineTo(w / 2f - r * 0.72f, h / 2f + r)
+            chevron.moveTo(cx, cy - r)
+            chevron.lineTo(cx + r * 0.72f, cy + r)
+            chevron.lineTo(cx, cy + r * 0.45f)
+            chevron.lineTo(cx - r * 0.72f, cy + r)
             chevron.close()
-            canvas.drawCircle(w / 2f, h / 2f, r * 1.15f, whiteRing())
+            canvas.drawCircle(cx, cy, r * 1.15f, whiteRing())
             canvas.drawPath(chevron, fill)
         }
     }

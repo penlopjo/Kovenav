@@ -154,6 +154,17 @@ object MapCentre {
     fun visibleCenterX(leftPx: Int, rightPx: Int, widthPx: Int): Int =
         leftPx + (widthPx - leftPx - rightPx) / 2
 
+    /** **El centro del área que el rider ve, en px del lienzo.** Las bandas son medidas (norma dura 4): la de
+     *  arriba `topPx`, la de abajo `bottomPx`, la columna de tejas `rightPx`, el raíl `leftPx`. La cámara,
+     *  la flecha del rider y la bandera de llegada se pintan **en ese centro**, no en `(w/2, h/2)`: pintar
+     *  en el centro del lienzo mete la flecha bajo la banda de datos y saca la bandera del marco (medido en
+     *  campo el 2026-11-27: `la flecha sigue saliendo por debajo del marco` y `no se muestra la bandera de
+     *  llegada`). */
+    fun visibleCentre(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
+        val cy = topPx + (h - topPx - bottomPx) / 2
+        return intArrayOf(visibleCenterX(leftPx, rightPx, w), cy)
+    }
+
     /**
      * The height the left rail gets, in px: the room **between** the two measured walls — the bottom
      * of the top band ([topBandPx]) and the top edge of the bottom band ([bottomTopPx]) — with a gap

@@ -98,6 +98,9 @@ class TftFrameSource(
     @Volatile private var lastClip: IntArray? = null
     /** La última puerta que invalidó el lienzo entero (el anillo, el modo, la gate). */
     @Volatile private var lastFull = ""
+    /** El centro del área que el rider ve (las bandas medidas), en px del lienzo. Se lee en la línea de
+     *  coste, y el campo lo compara con la flecha y la bandera de llegada. */
+    @Volatile private var lastCentre = intArrayOf(0, 0)
     /** La vista que trajo el rect sucio más grande del frame. */
     @Volatile private var lastWho = ""
 
@@ -179,12 +182,16 @@ class TftFrameSource(
         val t2 = SystemClock.elapsedRealtime()
         canvas.drawColor(Color.rgb(20, 27, 34))
         var drawn = 0
+        // **El centro del área que el rider ve** (las bandas medidas, `MapCentre.visibleCentre`). La cámara,
+        // la flecha del rider y la bandera de llegada se pintan aquí, no en `(w/2, h/2)`.
+        val centre = panel.visibleCentre()
+        lastCentre = centre
         if (cam != null) {
             // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
             // fill as the fetcher thread answers. A missing tile is the base background, never a black
             // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
             // and the route line is drawn with the same projection, inside the same transform.
-            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
+            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
         }
         tilesMs = SystemClock.elapsedRealtime() - t2
         val tR = SystemClock.elapsedRealtime()
@@ -192,7 +199,7 @@ class TftFrameSource(
             // The route the SDK published, the trail the rider drove, the pins of the stops and the
             // rider's chevron. Paint mode has no `GoogleMap`, so the app draws the road itself
             // (`TftRoutePaint`), from `KoveState.routeEnvelope`.
-            TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density)
+            TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density, centre[0].toFloat(), centre[1].toFloat())
         }
         routeMs = SystemClock.elapsedRealtime() - tR
         val t3 = SystemClock.elapsedRealtime()
@@ -224,7 +231,7 @@ class TftFrameSource(
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
-        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)}${if (lastWho.isEmpty()) "" else " quien $lastWho"}${if (lastFull.isEmpty()) "" else " full $lastFull"} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
+        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)}${if (lastWho.isEmpty()) "" else " quien $lastWho"}${if (lastFull.isEmpty()) "" else " full $lastFull"} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs} · centro ${lastCentre[0]},${lastCentre[1]}) · " +
             "paso→frame ${stepLatMs} ms · ${frameWindowLine()}"
 
     /** **La ventana de frames, no la última muestra.** El banco (`tools/tft-bank.ps1`) cogía `frame N ms` del

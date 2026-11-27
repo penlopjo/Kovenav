@@ -67,6 +67,8 @@ object MapProject {
         h: Int,
         bearing: Float,
         tilePx: Int = TILE_PX,
+        cx: Float = w / 2f,
+        cy: Float = h / 2f,
     ): IntArray {
         val c = globalPx(lat, lng, z, tilePx)
         val rad = Math.toRadians(bearing.toDouble())
@@ -78,8 +80,8 @@ object MapProject {
         var maxTy = Int.MIN_VALUE
         for (sx in intArrayOf(0, w)) {
             for (sy in intArrayOf(0, h)) {
-                val dx = sx - w / 2.0
-                val dy = sy - h / 2.0
+                val dx = sx - cx
+                val dy = sy - cy
                 val gx = c[0] + dx * cos - dy * sin
                 val gy = c[1] + dx * sin + dy * cos
                 val tx = floor(gx / tilePx).toInt()
@@ -106,6 +108,13 @@ object MapProject {
         h: Int,
         bearing: Float,
         tilePx: Int = TILE_PX,
+        /** **El centro del área que el rider ve**, no el centro del lienzo. Las bandas de la Kove (la
+         *  flecha de giro arriba, los datos de la bici abajo) son opacas y tapan el mapa, así que pintar la
+         *  cámara en `h/2` deja la flecha y la bandera de llegada **por debajo del marco** (medido en campo
+         *  el 2026-11-27, A30). La centro sale de las bandas medidas, no de un presupuesto.
+         */
+        cx: Float = w / 2f,
+        cy: Float = h / 2f,
     ): FloatArray {
         val g = globalPx(lat, lng, z, tilePx)
         val c = globalPx(camLat, camLng, z, tilePx)
@@ -115,8 +124,8 @@ object MapProject {
         val cos = cos(rad)
         val sin = sin(rad)
         return floatArrayOf(
-            (w / 2.0 + dx * cos - dy * sin).toFloat(),
-            (h / 2.0 + dx * sin + dy * cos).toFloat(),
+            (cx + dx * cos - dy * sin).toFloat(),
+            (cy + dx * sin + dy * cos).toFloat(),
         )
     }
 
@@ -130,10 +139,10 @@ object MapProject {
      * line and the trail are painted inside this state; the panel layer, the pins, the chevron and the
      * ring are painted outside it, so the HUD never turns.
      */
-    fun tilesTransform(canvas: Canvas, camLat: Double, camLng: Double, z: Int, w: Int, h: Int, bearing: Float, tilePx: Int = TILE_PX) {
+    fun tilesTransform(canvas: Canvas, camLat: Double, camLng: Double, z: Int, w: Int, h: Int, bearing: Float, tilePx: Int = TILE_PX, cx: Float = w / 2f, cy: Float = h / 2f) {
         val c = globalPx(camLat, camLng, z, tilePx)
         canvas.save()
-        canvas.translate(w / 2f, h / 2f)
+        canvas.translate(cx, cy)
         canvas.rotate(-bearing)
         canvas.translate(-c[0].toFloat(), -c[1].toFloat())
     }

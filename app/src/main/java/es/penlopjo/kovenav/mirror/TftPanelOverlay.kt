@@ -22,6 +22,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import kotlin.math.min
@@ -286,6 +287,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     private val strip = bandBottom - bandTop
     internal val ring = PanelRing(this, skin, bandTop, bottomStrip, { post { renderAll() } })
+
+    /** **El centro del área que el rider ve**, en px del lienzo de la Kove. Las bandas son medidas: `bandTop`
+     *  (la flecha de giro, opaca), la banda de datos de abajo (opaca), y el ancho medido de la columna de
+     *  tejas. La cámara, la flecha del rider y la bandera de llegada se pintan **aquí**, no en `(w/2, h/2)`:
+     *  pintar en el centro del lienzo mete la flecha bajo la banda de datos y saca la bandera del marco
+     *  (medido en campo el 2026-11-27, A30). El raíl de la línea de ruta vive **dentro** de la banda, así que
+     *  no quita sitio al centro. */
+    fun visibleCentre(): IntArray = MapCentre.visibleCentre(
+        bandTop, bottomStrip, 0, tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
+    )
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         // The ring rect is the **measured** rect: the chips wrap and the rows are measured on

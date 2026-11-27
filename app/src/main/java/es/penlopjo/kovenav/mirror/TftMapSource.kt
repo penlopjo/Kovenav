@@ -169,10 +169,10 @@ class TftMapSource(context: Context, private val width: Int, private val height:
     /** The tiles the frame can paint right now, drawn so the **camera** lands in the middle of the
      *  screen. Memory only (no disk, no network): safe on the main thread at 10 Hz. Tiles that have not
      *  arrived are left as the base background, so the frame is ready and fills as tiles land. */
-    fun drawTiles(canvas: Canvas, lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float): Int {
+    fun drawTiles(canvas: Canvas, lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float, cx: Float, cy: Float): Int {
         val z = zoom.toInt().coerceIn(3, 21)
         val t = MapLayers.tileLyrs(mapType)
-        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
         val key = layerKeyOf(lat, lng, z, t, bearing.toInt(), synchronized(lock) { memVersion })
         val cachedLayer = layerBmp
         if (layerKey == key && cachedLayer != null) {
@@ -190,7 +190,7 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         // The tile layer is turned by `-bearing` around the camera, so the road the rider drives is up.
         // The panel layer is painted outside this transform (see `TftFrameSource`): the HUD, the cards
         // and the ring do not turn around the rider.
-        MapProject.tilesTransform(lc, lat, lng, z, width, height, bearing, tilePx)
+        MapProject.tilesTransform(lc, lat, lng, z, width, height, bearing, tilePx, cx, cy)
         synchronized(lock) {
             for (ty in box[1]..box[3]) {
                 for (tx in box[0]..box[2]) {

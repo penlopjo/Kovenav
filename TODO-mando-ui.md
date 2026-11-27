@@ -195,14 +195,18 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   viejos**: la palabra del anillo tiene que desaparecer cuando el anillo se va, y la carta tiene que
   quedar intacta fuera del rect. Se compara `pulls/tft_frame.png` antes y después. El banco no lo puede
   ver: sin moto, `bytes=0KB vídeo=false`. doc: `docs/tft-feed.md` § *la panel se pinta por secciones*.
-- [ ] **A30 · El inicio de la línea de ruta queda por debajo del marco.** [hardware] **Medido en campo el
-  2026-11-27: “no se muestra el inicio de la línea de ruta, cae por debajo del marco”.** La causa está en
-  código: `MapRouteOverlay.frame` encuadra con `PADDING_PX = 260` (un **presupuesto**, igual por los cuatro
-  lados), y la banda de abajo — la barra del rider + el footer del SDK — es más alta, así que el primer
-  punto de la ruta cae bajo la banda. Norma dura 4: el encuadre usa las **bandas medidas**
-  (`MapCentre.topPaddingPx` / `bottomPaddingPx` / `leftPaddingPx`, con `MapTopBand`, `MapBottomBand`,
-  `MapLeftBand`). Prueba: `Calcular` + `Enmarcar` de una ruta de 5 paradas, y leer que el primer punto está
-  **por encima** de la barra. doc: `docs/route-line.md` § *encuadre*, `docs/map-ui.md` § *bandas*.
+- [~] **A30 · El inicio de la línea de ruta queda por debajo del marco.** [hardware] **Medido en campo el
+  2026-11-27: “no se muestra el inicio de la línea de ruta, cae por debajo del marco”, “la flecha sigue
+  saliendo por debajo del marco”, “no se muestra la bandera de llegada”.** La causa era una constante:
+  `MapProject` centraba la proyección en `(w/2, h/2)`, y las bandas de la Kove son opacas y tapan el mapa.
+  **Arreglado en código el 2026-11-27**: `MapCentre.visibleCentre` + `TftPanelOverlay.visibleCentre()` dan el
+  centro de la banda medida, `MapProject` / `drawTiles` / `TftRoutePaint` proyectan ahí, la línea de coste
+  escribe `centro`, y `png-probe.py` recibe el centro **del log** (`--centro`). Medido en `bank28`: el centro
+  en vigor es `264,448` en todos los frames, y `MapCentreTest` (6) fija la geometría. **Falta la prueba
+  física con guía** (`Seguir` en el manillar, o `ACTION_PAINT` del receiver, que ya pone `navRunning` y la
+  ruta): la flecha y la bandera tienen que caer dentro de la banda, y el probe tiene que leer el blanco en el
+  centro de la banda, no en el del lienzo. doc: `docs/tft-feed.md` § *el centro del pintado*,
+  `docs/route-line.md` § *encuadre*, `docs/map-ui.md` § *bandas*.
 - [ ] **A31 · La carta de aviso de radar no se muestra.** [hardware] **Medido en campo el 2026-11-27.** La
   carta tiene **tres puertas** (`TftPanelOverlay.renderRadar`): `UI en TFT` encendido, `radarWatchOn`
   encendido, y `KoveState.radarAhead != null`. El log de la sesión dice `TFT: espejo de UI apagado`
