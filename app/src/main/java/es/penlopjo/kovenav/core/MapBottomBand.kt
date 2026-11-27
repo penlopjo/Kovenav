@@ -44,6 +44,10 @@ import kotlinx.coroutines.flow.StateFlow
 object MapBottomBand {
 
     const val SLOT_ROUTE_CARD = "route-card"
+    /** **La carta de telemetría** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`, pegada al
+     *  borde de abajo a la izquierda, y la carta de ruta **apilada encima**. Las dos cuelgan del borde, así que
+     *  la banda es el **min** de los dos slots, y el padding de la cámara paga la franja entera. */
+    const val SLOT_TELEMETRY = "telemetry"
     /** la carta de tiempo / llegada del SDK: su borde de arriba medido, en px de la raíz. */
     const val SLOT_SDK = "sdk"
 

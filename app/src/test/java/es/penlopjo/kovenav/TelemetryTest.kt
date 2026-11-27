@@ -1,0 +1,55 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.Telemetry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * **La carta de telemetría** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`, pegada al
+ * **borde de abajo a la izquierda** del mapa y de la **panel pintado**, con la carta de ruta apilada encima, y
+ * tres interruptores en el grupo nuevo de Ajustes (**Telemetría**). La regla vive en `core/Telemetry.kt`
+ * (norma dura 3: las dos superficies pintan la misma regla), y esta prueba la fija.
+ */
+class TelemetryTest {
+
+    @Test
+    fun `the rows are Bat Aut Comb in the order the rider chose`() {
+        assertEquals(listOf("Bat", "Aut", "Comb"), Telemetry.rows(setOf("battery", "range", "fuel")))
+        assertEquals(listOf("Bat", "Comb"), Telemetry.rows(setOf("battery", "fuel")))
+        assertEquals(listOf("Aut"), Telemetry.rows(setOf("range")))
+        assertEquals(emptyList<String>(), Telemetry.rows(emptySet()))
+    }
+
+    @Test
+    fun `the rows print the reading with no glyph`() {
+        assertEquals("Bat 87 %", Telemetry.rowLine("Bat", Telemetry.pctLabel(87)))
+        assertEquals("Aut 142 km", Telemetry.rowLine("Aut", Telemetry.rangeLabel(142.0)))
+        assertEquals("Aut 8,5 km", Telemetry.rowLine("Aut", Telemetry.rangeLabel(8.5)))
+        assertEquals("Comb 2,3 l", Telemetry.rowLine("Comb", Telemetry.fuelLabel(2.3)))
+    }
+
+    /** **La fila sin dato se pinta, no se oculta**: el rider ve que el interruptor está ON y que la cabecera no
+     *  manda el dato (A35, la caza de la telemetría de la moto). */
+    @Test
+    fun `a row with no data prints sin dato`() {
+        assertEquals("Aut sin dato", Telemetry.rowLine("Aut", Telemetry.rangeLabel(null)))
+        assertEquals("Comb sin dato", Telemetry.rowLine("Comb", Telemetry.fuelLabel(null)))
+        assertEquals("Bat sin dato", Telemetry.rowLine("Bat", Telemetry.pctLabel(null)))
+    }
+
+    @Test
+    fun `the doors print the words the rider reads`() {
+        assertEquals(
+            "telemetría · Bat ON, Aut ON, Comb ON",
+            Telemetry.stateLine(setOf("battery", "range", "fuel")),
+        )
+        assertEquals(
+            "telemetría · Bat ON, Aut OFF, Comb ON",
+            Telemetry.stateLine(setOf("battery", "fuel")),
+        )
+        assertEquals("pintado: telemetría · 3 fila(s)", Telemetry.paintLine(setOf("battery", "range", "fuel")))
+        assertEquals("pintado: telemetría · 1 fila(s)", Telemetry.paintLine(setOf("battery")))
+        assertTrue(Telemetry.paintLine(emptySet()).contains("0 fila(s)"))
+    }
+}

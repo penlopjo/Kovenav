@@ -37,14 +37,18 @@ object PanelLayers {
     const val LAYERS = "capas"
     const val TILES = "tejas"
     const val BAR = "barra"
+    /** **La carta de telemetría** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`. Es
+     *  superficie de **solo lectura**, así que no registra clave de anillo (norma dura 2), y su altura medida
+     *  es la banda de abajo de la Kove. */
+    const val TELEMETRY = "telemetría"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -87,6 +91,13 @@ object PanelLayers {
         val totalKm: Double,
         /** Who commands the camera (the panel, the phone, the handlebar): the tile column reads it. */
         val owner: Int,
+        /** **Telemetría** (A35): las banderas del grupo de Ajustes, como una palabra ordenada, y las lecturas.
+         *  La fila sin dato entra en la firma como `sin dato`, porque la carta pinta `Bat sin dato` y el marco
+         *  de la carta cambia de altura. */
+        val telemetryFlags: String,
+        val battery: String,
+        val range: String,
+        val fuel: String,
     )
 
     /** Which sections must be rebuilt. The answer is in [ORDER], so the log is stable. */
@@ -134,6 +145,16 @@ object PanelLayers {
             prev.variantsBusy != now.variantsBusy
         ) {
             d += RESULTS
+        }
+        // **La carta de telemetría paga su propia sección** (A35): una bandera de Ajustes, una lectura nueva
+        // de la batería, o una fila que pasa a `sin dato` cambian la carta y su altura (la banda de abajo). El
+        // temblor de la batería (1 %) no es repintado: la firma es la lectura que la carta imprime.
+        if (prev.telemetryFlags != now.telemetryFlags ||
+            prev.battery != now.battery ||
+            prev.range != now.range ||
+            prev.fuel != now.fuel
+        ) {
+            d += TELEMETRY
         }
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.

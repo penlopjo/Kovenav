@@ -85,6 +85,8 @@ import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
@@ -591,6 +593,16 @@ fun PhoneMapScreen(
         // The density, the top band and the band px are read **above** (the camera padding pays the same
         // measured walls), so the line pays the same numbers the panels drew.
         val bottomTopPx = MapBottomBand.topPx.collectAsState().value
+        // **La carta de telemetría** (A35): las banderas del grupo **Telemetría** de Ajustes y los datos. La
+        // regla de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3), y la misma regla la pinta la
+        // **panel pintado** de la Kove. Sin dato, la fila pinta `sin dato`: la carta no se oculta.
+        val telemetryFlags = KoveState.telemetryFlags.collectAsState().value
+        val telemetryRows = Telemetry.rows(telemetryFlags)
+        val telemetryValues = mapOf(
+            Telemetry.BATTERY to Telemetry.pctLabel(KoveState.batteryPct.collectAsState().value),
+            Telemetry.RANGE to Telemetry.rangeLabel(KoveState.bikeRangeKm.collectAsState().value),
+            Telemetry.FUEL to Telemetry.fuelLabel(KoveState.bikeFuelL.collectAsState().value),
+        )
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
         val railRoomHdp = with(density) {
             MapCentre.railHeightPx(
@@ -762,16 +774,27 @@ fun PhoneMapScreen(
             //
             // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 ■` paint over it, as the
             // panel does, and the card never hides a tile.
-            if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
-                Box(
+            if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRows.isNotEmpty()) {
+                // **Las dos cartas cuelgan del borde de abajo a la izquierda, en una Column** (A35, la
+                // petición del rider del 2026-11-27): la de **telemetría** (`Bat`, `Aut`, `Comb`) va pegada al
+                // borde, y la carta de ruta queda **apilada encima**. Cada carta publica **su** top medido en
+                // `MapBottomBand`, y la banda es el **min** de los dos: la cámara paga la franja entera (norma
+                // dura 4, bandas medidas, nunca presupuestadas).
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .fillMaxWidth(0.78f)
-                        .heightIn(max = cardH)
-                        .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
-                        .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
+                        .fillMaxWidth(0.78f),
+                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
                 ) {
+                    if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = cardH)
+                                .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
+                                .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
+                        ) {
                     RouteCard(
                         route,
                         night,
@@ -796,6 +819,18 @@ fun PhoneMapScreen(
                         selectedRow,
                         onPickRow,
                     )
+                        }
+                    }
+                    if (telemetryRows.isNotEmpty()) {
+                        TelemetryCard(
+                            telemetryRows,
+                            telemetryValues,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
+                                .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
+                        )
+                    }
                 }
             }
 
@@ -948,5 +983,31 @@ private fun Modifier.bottomBandSlot(slot: String): Modifier {
     }
     return this.onGloballyPositioned { coords ->
         MapBottomBand.setSlot(slot, coords.boundsInRoot().top.toInt())
+    }
+}
+
+/**
+ * **La carta de telemetría del teléfono** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
+ * pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Va por la puerta compartida
+ * `KoveSectionCard` (norma dura 1: una forma, una vez, en `ui/KoveStyle.kt`), y la **banda de abajo** la mide
+ * (`MapBottomBand.SLOT_TELEMETRY`). Es **superficie de solo lectura**: no registra clave de anillo (norma dura
+ * 2, la línea de progreso es el precedente), y `tools/ring-keys.ps1` no ve clave nueva.
+ *
+ * Las filas vienen de `Telemetry.rows` (`core`), no de aquí. La fila sin dato pinta `sin dato` — la carta no
+ * se oculta: el rider ve que el interruptor está ON y que la cabecera no manda el dato (A35).
+ */
+@Composable
+internal fun TelemetryCard(rows: List<String>, values: Map<String, String?>, modifier: Modifier = Modifier) {
+    val pal = kovePalNow()
+    KoveSectionCard("Telemetría", modifier = modifier) {
+        rows.forEach { label ->
+            Text(
+                Telemetry.rowLine(label, values[label]),
+                fontSize = KoveSp.CARD.sp,
+                color = pal.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

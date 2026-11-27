@@ -252,6 +252,31 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   **Cerrado el 2026-11-27 con la lectura del rider en el teléfono: `parece que va bien`** — la barra arranca en
   el centro de la salida, acaba en el de la llegada, y la flecha sale del centro de la salida. Queda la lectura
   en la pantalla de la bici (`UI en TFT`). doc: `docs/route-line.md` § *la barra del raíl*.
+- [~] **A35 · La carta de telemetría: `Bat`, `Aut`, `Comb`, pegada al borde de abajo a la izquierda.**
+  [hardware] **Petición del rider el 2026-11-27**: un panel nuevo en la vista de mapa y en la Kove, con tres
+  filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**), en el orden `Bat - Aut - Comb`,
+  **sin glifos**, y **solo lectura**. **En código el 2026-11-27** (norma dura 3, la regla en `core`):
+  `core/Telemetry.kt` (`ROWS`, `rows`, `rowLine`, `pctLabel`, `rangeLabel`, `fuelLabel`, `stateLine`,
+  `paintLine`), `KoveState.telemetryFlags` (prefs `telemetry_flags`, sobrevive al kill), el grupo **Telemetría**
+  de Ajustes (`ui/PhoneUi.kt`, `ajustes/telemetry::<flag>`, clave de teléfono, la carta **no registra clave de
+  anillo**: norma dura 2, el precedente es la **línea de progreso**), la carta del teléfono
+  (`ui/PhoneMapScreen.kt`, `TelemetryCard`, por la puerta compartida `KoveSectionCard`) publicando
+  `MapBottomBand.SLOT_TELEMETRY`, y la carta pintada (`TftPanelOverlay.telemetryCard` +
+  `TftPanelRender.renderTelemetry`, sección `PanelLayers.TELEMETRY`, en `ORDER` y `GEOMETRY`) colgando del
+  `Gravity.BOTTOM | START` con la carta de ruta apilada encima. La **banda de abajo se mide**
+  (`bottomBandPx()`, `applyBandOffsets` pone el `bottomMargin` de la carta de ruta a la altura medida), y el
+  **centro pintado** la lee, así que la **flecha** sube con la carta. Puertas audibles: `Ajustes: telemetría ·
+  Bat ON, Aut ON, Comb ON`, `telemetría: batería 87 %`, `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
+  **La batería del teléfono tiene fuente** (`core/BatteryReader.kt`, `ACTION_BATTERY_CHANGED` sin permiso).
+  **`Aut` y `Comb` no la tienen** (medido en el código el 2026-11-27): `BleClient` solo trae las teclas del
+  manillar, y `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD, así que las dos filas pintan
+  `sin dato` y la carta **no se oculta**. **La caza** es el sondeo del puerto de control:
+  `tools/tft-telemetry-probe.ps1 -Ip <hotspot> -Seconds 20` (hex crudo a `tmp/device/<fecha>-telemetry/`), y la
+  lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (4) y `PanelLayersTest` (12)
+  fijan la regla en la JVM. **Prueba física**: `Bat` con el teléfono (se ve en la carta, en el mapa y en la Kove
+  con `UI en TFT`), la banda de abajo empujando la carta de ruta y el centro de la **flecha**, y el sondeo de
+  la cabecera para llenar `Aut`/`Comb`. doc: `docs/map-ui.md` § *la carta de telemetría*,
+  `docs/tft-feed.md` § *la carta de telemetría pintada*.
 
 ## B. El teléfono, sin la bici
 
@@ -392,7 +417,7 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   `frame 53 ms (panel 46 · teselas 3 · ruta 1 · capa 2)`, el primer frame pintado al apagar la
   pantalla. El pico es el `renderAll` + `measure` + `layout` + `draw` del **árbol entero** de la panel
   (`TftFrameSource.buildFrame`, la rama `panel.takePanelDirty()`), que se paga al invalidarse el árbol.
-  **El arreglo está codificado el 2026-11-27** (`core/PanelLayers.kt`, `PanelLayersTest` 9,
+  **El arreglo está codificado el 2026-11-27** (`core/PanelLayers.kt`, `PanelLayersTest` 12,
   `docs/tft-feed.md` § *La panel se pinta por secciones*): **firma por sección** (8 secciones — `pill`,
   `chips`, `resultados`, `carta`, `radar`, `capas`, `tejas`, `barra`), `measure` + `layout` del árbol se
   paga sólo cuando cambió una sección de geometría, el anillo se registra **por sección**

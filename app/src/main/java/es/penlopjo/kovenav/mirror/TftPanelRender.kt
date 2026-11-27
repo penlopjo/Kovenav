@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.PanelLayers
+import es.penlopjo.kovenav.core.Telemetry
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -487,6 +488,44 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 "pintado",
                 "línea TFT: $rows fila(s) en ${railHpx}px de rail · $fallen caída(s) · ${RouteLine.kindsLabel(kinds)}",
             )
+        }
+    }
+
+    // ---------------------------------------------------------- the telemetry card
+    /**
+     * **La carta de telemetría pintada** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
+     *  pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Las filas vienen de
+     *  `Telemetry.rows` (`core`) — la misma regla que el teléfono pinta (norma dura 3) — y los rótulos salen de
+     *  `Telemetry.rowLine`: `Bat 87 %`, `Aut sin dato`, `Comb sin dato`.
+     *
+     * **Superficie de solo lectura**: `beginSection` limpia su viewport, y la carta no registra ninguna clave
+     *  (norma dura 2: el precedente es la **línea de progreso**). La altura medida de la carta es la banda de
+     *  abajo (`bottomBandPx`), y el **centro pintado** la lee, así que la **flecha** sube con la carta.
+     */
+    internal fun TftPanelOverlay.renderTelemetry(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.TELEMETRY)
+        val flags = KoveState.telemetryFlags.value
+        val rows = Telemetry.rows(flags)
+        telemetryCard.paint(p)
+        telemetryTitle.setTextColor(p.ink)
+        telemetryTitle.text = "Telemetría"
+        // las filas se reconstruyen dentro de la sección: la carta entera es la sección pagada
+        while (telemetryCard.childCount > 1) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
+        val values = mapOf(
+            Telemetry.BATTERY to Telemetry.pctLabel(KoveState.batteryPct.value),
+            Telemetry.RANGE to Telemetry.rangeLabel(KoveState.bikeRangeKm.value),
+            Telemetry.FUEL to Telemetry.fuelLabel(KoveState.bikeFuelL.value),
+        )
+        rows.forEach { label ->
+            val lp = skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = skin.dp(KoveSpace.XS.toInt())
+            telemetryCard.addView(skin.tv(Telemetry.rowLine(label, values[label]), KoveSp.CARD, p.ink), lp)
+        }
+        telemetryCard.visibility = if (uiMirrored && rows.isNotEmpty()) View.VISIBLE else View.GONE
+        // la puerta es audible, y dice la altura que la banda paga (norma dura 5)
+        if (lastTelemetryRows != rows.size) {
+            lastTelemetryRows = rows.size
+            KoveLog.add("pintado", "${Telemetry.paintLine(flags)} · banda de abajo ${bottomBandPx()}px")
         }
     }
 

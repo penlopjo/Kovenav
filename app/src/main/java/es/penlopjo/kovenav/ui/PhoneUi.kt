@@ -64,6 +64,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -173,6 +174,9 @@ fun PhoneUi(
      *  (`ajustes/line-poi::<key>`): la forma Ajustes no se espeja, y `tools/ring-keys.ps1` no escanea
      *  `ui/PhoneUi.kt`, como `ajustes/route-type::…`. */
     onLinePoi: (String, Boolean) -> Unit,
+    /** **El grupo Telemetría de Ajustes** (A35): una bandera por fila de la carta (`Bat`, `Aut`, `Comb`), y el
+     *  único Flow `KoveState.telemetryFlags` que pintan las dos superficies. */
+    onTelemetry: (String, Boolean) -> Unit,
     onTftPreview: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
@@ -1272,6 +1276,47 @@ fun PhoneUi(
                     Text(
                         if (typesEnabled) "tocar una opción la pone, y la ruta se calcula con ella"
                         else "opciones desactivadas: ${RouteFamily.reasonDisabled(legalPaths)}",
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Section("Telemetría") {
+                    // **La carta de telemetría** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
+                    // pegada al **borde de abajo a la izquierda** del mapa, y la carta de ruta apilada encima. La
+                    // regla de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3), y la pintan las dos
+                    // superficies. La carta es **superficie de solo lectura**: no registra clave de anillo (norma
+                    // dura 2, el precedente es la **línea de progreso**). La forma Ajustes no se espeja, así que la
+                    // clave es de teléfono, y `tools/ring-keys.ps1` no escanea este archivo.
+                    val flags = KoveState.telemetryFlags.collectAsState().value
+                    Telemetry.ROWS.forEach { (flag, label) ->
+                        val key = RemoteUiKeys.settingsTelemetry(flag)
+                        val on = flag in flags
+                        Row(
+                            modifier = Modifier
+                                .remoteUiTarget(key, label, { onTelemetry(flag, !on) })
+                                .fillMaxWidth()
+                                .remoteUiRing(key, KoveShape.ACTION.dp)
+                                .clickable { onTelemetry(flag, !on) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                label,
+                                fontSize = KoveSp.BODY.sp,
+                                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(if (on) "✓" else "", fontSize = KoveSp.BODY.sp)
+                        }
+                    }
+                    Text(
+                        Telemetry.stateLine(flags),
+                        fontSize = KoveSp.META.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "la batería la da Android sin permiso; autonomía y litros no tienen fuente en la cabecera " +
+                            "hoy: la fila pinta sin dato hasta A35",
                         fontSize = KoveSp.META.sp,
                         fontFamily = FontFamily.Monospace,
                     )

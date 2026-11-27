@@ -550,6 +550,22 @@ object KoveState {
     /** The radar ahead of the rider (the card on the phone map, mirrored to the TFT). */
     val radarAhead = MutableStateFlow<RadarAhead?>(null)
 
+    /** **Telemetría** (la petición del rider del 2026-11-27): los tres interruptores del grupo nuevo de
+     *  Ajustes, uno por fila de la carta (`Bat`, `Aut`, `Comb`). Un solo Flow de banderas para **las dos
+     *  superficies**: la carta del teléfono y la **panel pintado** pintan las mismas filas, así que la regla de
+     *  qué se pinta no puede vivir en un layout (norma dura 3). La carta es **superficie de solo lectura**: no
+     *  registra clave de anillo (norma dura 2). doc: `docs/design-tokens.md`, `docs/map-ui.md`. */
+    val telemetryFlags = MutableStateFlow(setOf(Telemetry.BATTERY, Telemetry.RANGE, Telemetry.FUEL))
+
+    /** La batería del teléfono (0..100), leída por `BatteryReader` sin permiso. `null` = sin lectura. */
+    val batteryPct = MutableStateFlow<Int?>(null)
+
+    /** La autonomía de la moto en km. `null` = la cabecera no la manda (A35, `docs/tft-feed.md`). */
+    val bikeRangeKm = MutableStateFlow<Double?>(null)
+
+    /** Los litros de combustible. `null` = la cabecera no los manda (A35). */
+    val bikeFuelL = MutableStateFlow<Double?>(null)
+
     /** The last radar alert fired, with the band crossed. */
     val radarAlert = MutableStateFlow<RadarAlert?>(null)
 

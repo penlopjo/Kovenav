@@ -25,6 +25,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.Telemetry
 import kotlin.math.min
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -295,7 +296,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  (medido en campo el 2026-11-27, A30). El raíl de la línea de ruta vive **dentro** de la banda, así que
      *  no quita sitio al centro. */
     fun visibleCentre(): IntArray = MapCentre.visibleCentre(
-        bandTop, bottomStrip, 0, tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
+        bandTop, bottomBandPx(), 0, tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
     )
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
@@ -437,6 +438,26 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  presupuesto: si la fila de la TFT sale del strip, `tools/tft-bank.ps1` lo mide. */
     internal val lineCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.LINE_PAD.toInt())
     internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
+
+    /** **La carta de telemetría de la Kove** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
+     *  pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Las filas vienen de
+     *  `Telemetry.rows` (`core`), no de aquí (norma dura 3), y la carta es **superficie de solo lectura**: no
+     *  registra clave de anillo (norma dura 2; el precedente es la **línea de progreso**). La altura **medida**
+     *  de la carta es la que la banda de abajo paga, y la carta de ruta cuelga **encima** de ella. */
+    internal val telemetryCard = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.PAD.toInt())
+    internal val telemetryTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
+    /** La altura medida de la carta, en px del lienzo. `applyBandOffsets` la lee después del layout. */
+    internal var telemetryHpx = 0
+
+    /** **La banda de abajo medida de la Kove**, en px: la franja que las cartas colgadas del borde de abajo
+     *  ocupan (la telemetría, y la carta de ruta apilada encima). `bottomStrip` solo es el fallback de la
+     *  primera pasada, antes de medir; una banda pintada con presupuesto saca la **flecha** del área que el
+     *  rider ve (norma dura 4, y el centro pintado lo lee: [visibleCentre]). */
+    fun bottomBandPx(): Int {
+        val tel = if (telemetryCard.visibility == VISIBLE) telemetryHpx + skin.dp(KoveSpace.PAD.toInt()) else 0
+        val rc = if (routeCard.visibility == VISIBLE && routeCard.top > 0) MirrorService.TFT_HEIGHT - routeCard.top else 0
+        return tel.coerceAtLeast(rc).takeIf { it > 0 } ?: bottomStrip
+    }
     internal val lineView = skin.LineView()
     internal val lineLabels = FrameLayout(context)
     /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
@@ -452,6 +473,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  pays the phone number, not the band. */
     private val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
     internal var lastLineRows = -1
+    /** La fila de telemetría pintada la última vez, para dedupicar la línea de log (A35). */
+    internal var lastTelemetryRows = -1
     /** Marks the rail dropped (the rows that overlap, see `RouteLine.lay`); the log line says them, so the
      *  field log shows what the bike screen hides. */
     internal var lastLineFallen = -1
@@ -623,6 +646,21 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 bottomMargin = skin.dp(KoveSpace.PAD.toInt())
             },
         )
+        // **La carta de telemetría cuelga del borde de abajo a la izquierda** (A35), la misma ancla del
+        // teléfono: `Gravity.BOTTOM | START`. La carta de ruta cuelga encima: su `bottomMargin` pasa a ser la
+        // altura **medida** de esta carta (`applyBandOffsets`).
+        telemetryCard.addView(telemetryTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(
+            telemetryCard,
+            skin.fl(
+                skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
+            ).apply {
+                marginStart = skin.dp(KoveSpace.PAD.toInt())
+                bottomMargin = skin.dp(KoveSpace.PAD.toInt())
+            },
+        )
         addView(radarStack, skin.fl(
             skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -770,6 +808,17 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             pillLp.topMargin = pillTop
             pill.layoutParams = pillLp
         }
+        // **La carta de telemetría es la banda de abajo, medida** (A35): la carta cuelga del borde, y la carta
+        // de ruta queda apilada **encima**, así que su `bottomMargin` es la altura medida de la telemetría más
+        // el PAD. La altura se lee después del layout, y el offset converge en la siguiente pasada de geometría
+        // (`TELEMETRY` está en `PanelLayers.GEOMETRY`, así que `applyBandOffsets` se paga cuando la carta cambia).
+        telemetryHpx = if (telemetryCard.visibility == VISIBLE) telemetryCard.measuredHeight else 0
+        val rcLp = routeCard.layoutParams as FrameLayout.LayoutParams
+        val rcBottom = telemetryHpx + skin.dp(KoveSpace.PAD.toInt())
+        if (rcLp.bottomMargin != rcBottom) {
+            rcLp.bottomMargin = rcBottom
+            routeCard.layoutParams = rcLp
+        }
     }
 
     fun renderAll() {
@@ -838,6 +887,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             kmNow = barPair.first?.let { Math.round(it * 10) / 10.0 } ?: -1.0,
             totalKm = Math.round(barPair.second * 10) / 10.0,
             owner = CameraMirror.owner.value,
+            // **La firma de la carta de telemetría** (A35): la palabra de las banderas y las tres lecturas, en
+            // la forma que la carta imprime. Un temblor de batería no repinta: la firma es la lectura pintada.
+            telemetryFlags = Telemetry.rows(KoveState.telemetryFlags.value).joinToString(" "),
+            battery = Telemetry.pctLabel(KoveState.batteryPct.value) ?: "sin dato",
+            range = Telemetry.rangeLabel(KoveState.bikeRangeKm.value) ?: "sin dato",
+            fuel = Telemetry.fuelLabel(KoveState.bikeFuelL.value) ?: "sin dato",
         )
         // **La firma es por sección**: la respuesta es el conjunto de secciones que cambiaron, y el
         // pintado paga sólo esas. `panel 46 ms` del banco era la firma única que reconstruía todo.
@@ -870,6 +925,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         if (PanelLayers.LAYERS in dirty) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in dirty) renderTiles(p, night)
         if (PanelLayers.BAR in dirty) renderLine(p, uiMirrored)
+        if (PanelLayers.TELEMETRY in dirty) renderTelemetry(p, uiMirrored)
         // The stack of the top-left is shared by the radar card and the line card: the stack is the
         // gate, so it is recomputed when **either** of the two sections was painted.
         if (PanelLayers.RADAR in dirty || PanelLayers.BAR in dirty) {

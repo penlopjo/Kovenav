@@ -259,6 +259,11 @@ object RemoteUiKeys {
      */
     fun settingsLinePoi(kind: String) = "ajustes/line-poi::$kind"
 
+    /** **Telemetría** (A35, la petición del rider del 2026-11-27): la bandera de una fila de la carta (`Bat`,
+     *  `Aut`, `Comb`). La carta es **superficie de solo lectura** (norma dura 2: no registra clave de anillo), y
+     *  la forma Ajustes **no** se espeja, así que esta clave es de teléfono, como `ajustes/line-poi::…`. */
+    fun settingsTelemetry(flag: String) = "ajustes/telemetry::$flag"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route. The row is drawn **only with an
      *  empty card** ([SearchRules]), so the press is the append of the card the rider is filling, and

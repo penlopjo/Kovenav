@@ -107,7 +107,7 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   (`TftFrameSource.buildFrame`, la rama `panel.takePanelDirty()`). El arreglo es partir la panel en
   subcapas (tejas, anillo, cartas) y pagar sólo la subcapa que cambió; la medida es el mismo banco
   (**C5**).
-  **El arreglo está codificado el 2026-11-27** (`core/PanelLayers.kt`, `PanelLayersTest` 9,
+  **El arreglo está codificado el 2026-11-27** (`core/PanelLayers.kt`, `PanelLayersTest` 12,
   `docs/tft-feed.md` § *La panel se pinta por secciones*): el paso de pintado tiene **firma por
   sección**, `measure` + `layout` se paga sólo cuando cambió una sección de geometría, el anillo se
   registra **por sección** (`PanelRing.beginSection`) y la línea de costes nombra las secciones pagadas.

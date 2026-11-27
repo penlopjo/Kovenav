@@ -46,6 +46,7 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 | `tools/bench.ps1 -From <log>` | releer una captura guardada, sin teléfono | `stats.txt` junto al log |
 | `tools/fps.ps1 -Log <log>` | los fps que computa el teléfono y los **KB/s entregados** a la TFT (`bytes=` del latido `svc:`); exit 1 si no llegó nada | `fps.txt` junto al log |
 | `tools/tft-bank.ps1` | banco de la TFT **sin la moto**: arranca `MirrorService` por `DEBUG_TFT` **con componente explícito** (`am broadcast -n es.penlopjo.kovenav/.debug.TftDebugReceiver -a …`; con `targetSdk` 26+ un receiver del manifest **no** recibe broadcasts implícitos, así que el `am broadcast -a` solo llegaba con `result=0` y el receiver no corría), calienta la pantalla de teselas, abre la puerta apagada con el **timeout de pantalla** (`stay_on_while_plugged_in 0` + `screen_off_timeout 15000`, y espera sin tocar el teléfono: `KEYCODE_POWER` duerme 1,7 s y MIUI lo despierta, y con el USB puesto `mStayOn` fuerza Awake — las dos sesiones del 2026-11-23 quedaron Awake y la letra `A` no se midió). **La puerta se lee como `Dozing` o `Asleep`**: en Android 15 de este Xiaomi `dumpsys power` informa `Asleep` en el reposo, y `Dozing` sólo en la transición. **El USB se cae con la pantalla** (`adb.exe: device offline` toda la ventana), así que **los pans se arman dentro de la app** (`ACTION_PAN_ARM` con `--ei delay_s/pans/step_s`, `banco: pan N de M (▼▼) con la pantalla dormida`) y el banco **no toca el teléfono durante la ventana**; al despertar `adb` vuelve y la ventana la certifica el propio Android (`mLastSleepReason`, `mLastSleepTime`→`mLastWakeTime`, meta `dormido >= 5 s`). La cuenta de la cache se lee con `2>/dev/null` **dentro del shell del teléfono** (el `adb` manda el stderr a stdout y PowerShell lo convierte en `ErrorRecord`). Da `p50`/`p90` de `calentado`, `red` (**partida por la palabra de la puerta de la propia línea**, `móvil apagado` / `móvil encendido`, no por el tipo de línea), `frame`, `pintadas` (`pintadas N de M` del latido) y `pantalla entera` (ms desde la petición: `pantalla nueva <= 1,5 s`, `paneo <= 300 ms` con cache). Los dos ajustes se devuelven al final. `-NoRoute` manda `DEBUG_TFT_PAINT_CLEAN`: la hoja **sin carretera, sin guía y sin vigilancia de radares**, para medir qué amarillo es pintura del panel | `tmp/bench/<fecha>-<slug>/` |
+| `tools/tft-telemetry-probe.ps1` | **A35, la caza de la telemetría de la cabecera**: abre el puerto de control `17818` de la moto (`-Ip` del hotspot), escribe los paquetes del handshake que la app ya conoce (`HEARTBEAT_PACKET`, `pingPacket`, `-Send` hex opcional), y vuelca la respuesta en hex crudo **sin decodificar** durante `-Seconds`. La lectura (qué campo es autonomía/litros/batería) se escribe en `notes.txt`, no sobre la evidencia. Salida ASCII (PowerShell 5.1 lee el `.ps1` en la página ANSI). Si sale una trama `EE FD` + JSON, el parser entra en `core/KoveProtocol.kt` + `KoveState.bikeRangeKm` / `KoveState.bikeFuelL`, y la fila `Aut`/`Comb` deja de pintarse `sin dato` | `tmp/device/<fecha>-telemetry/probe.log` |
 | `tools/kove-shape.ps1 -Png <png> -Color FFFF00` | la **forma** de un color, no su cuenta: clasifica cada fila y cada columna muestreada en `vacia`, `fina`, `rellena`. `filas: … rellenas 14` es un polígono; `filas: finas 16, rellenas 0` es una línea. Usa `GetPixel` (en PowerShell 5.1 no hay sobrecarga de 4 argumentos para `Marshal.Copy`, y `LockBits` se cae) | stdout |
 
 Los scripts escriben ASCII: Windows PowerShell 5.1 lee el `.ps1` en la página de código del
@@ -108,10 +109,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 358 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 363 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
-raíl entre los centros de la salida y la llegada**) y la
+raíl entre los centros de la salida y la llegada**), la
+prueba nueva de `TelemetryTest` (4) (**Bat, Aut, Comb** en el orden del rider, la fila `sin dato`, y la línea
+de la puerta) y la
 prueba nueva de `MapCentreTest` (**el centro del área que el rider ve**, con las bandas medidas, y la cámara
 pintada allí).
 El informe vive en
@@ -194,7 +197,7 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (10) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (12) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol

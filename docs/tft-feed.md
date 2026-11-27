@@ -294,7 +294,7 @@ muestra del latido (el último frame del segundo, que es el de la puerta): `fram
 `peor frame 149 ms` (el primer frame pintado al apagar la pantalla). El regex del banco va en **ASCII**: el
 `·` en el regex llegaba como mojibake y no matcheaba (medido en `bank22`).
 
-`PanelLayersTest` (10) fija la regla en la JVM: la unión de los rects es el clip, una lista vacía no paga
+`PanelLayersTest` (12) fija la regla en la JVM: la unión de los rects es el clip, una lista vacía no paga
 pintado, un rect vacío no ensucia la capa, y el clip se nombra en la línea (`clip 320x220`). **Physical test required**: la tanda de banco (C5) con la cache en
 disco, mirando `panel` y las secciones del frame, y la tanda con `●` en la Kove para ver que el anillo
 sigue registrando las claves de las secciones que no se han reconstruido.
@@ -490,3 +490,26 @@ se lee `conectar: conexión armada a CQKY_…`, `wifi: Sugerencia de unirse a CQ
 y `wifi: Entraste en el hotspot CQKY_…: el móvil pide aceptar el espejo` (encendido) o
 `el mirroring arranca solo (conexión armada)` (en el bolsillo). Si a los 25 s el teléfono no entró, la
 línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Ajustes WiFi.
+
+## La carta de telemetría pintada, y la caza de los datos de la moto (A35)
+
+La carta nueva del rider (2026-11-27) se pinta **pegada al borde de abajo a la izquierda** de la Kove, con la
+carta de ruta apilada encima: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
+`core/Telemetry.kt` (norma dura 3: la pintan el teléfono y la panel con los mismos Flows), y el pintado es la
+sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida de la carta es la banda de abajo).
+
+- `TftPanelOverlay.telemetryCard` cuelga del borde (`Gravity.BOTTOM | START`), y `applyBandOffsets` pone el
+  `bottomMargin` de la carta de ruta a la altura **medida** de la telemetría más el PAD. La franja la publica
+  `bottomBandPx()`, y `visibleCentre()` la lee, así que la **flecha** y la **bandera de llegada** suben con la
+  carta (la banda se mide, nunca se presupuesta: `bottomStrip` solo es el fallback antes de medir).
+- `TftPanelRender.renderTelemetry` reconstruye las filas de la sección, `ring.beginSection(TELEMETRY)` limpia
+  su viewport, y **no registra ninguna clave**: superficie de solo lectura (norma dura 2, el precedente es la
+  **línea de progreso**). La línea audible es `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
+- `PanelLayersTest` (12) fija que una lectura nueva de batería, una bandera de Ajustes, o una fila que pasa a
+  `sin dato` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`.
+- **La caza (A35, `[hardware]`)**: la app no recibe telemetría de la moto hoy. El sondeo es
+  `tools/tft-telemetry-probe.ps1 -Ip <IP del hotspot> -Seconds 20`, que abre el puerto de control `17818`,
+  escribe los paquetes del handshake (`HEARTBEAT_PACKET`, `pingPacket`) y vuelca la respuesta en hex a
+  `tmp/device/<fecha>-telemetry/probe.log`. Si sale una trama `EE FD` + JSON con autonomía/litros, el parser
+  entra en `core/KoveProtocol.kt` + `KoveState.bikeRangeKm` / `KoveState.bikeFuelL`, y la fila deja de pintarse
+  `sin dato`. Si no sale nada, `Aut` y `Comb` siguen `sin dato`, y la carta se queda con la fila pintada.

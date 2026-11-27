@@ -24,6 +24,8 @@ import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.BatteryReader
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -189,6 +191,10 @@ class MainActivity : ComponentActivity() {
         // panel window drawing costs a Compose composition at 600x1024) gets it off after
         // a restart, not back on by itself.
         KoveState.tftUiMirror.value = prefs.getBoolean(KEY_TFT_UI, true)
+        // **Las banderas de telemetría sobreviven al kill** (A35): la carta que el rider parametriza en Ajustes
+        // es la misma tras el arranque, y la misma en las dos superficies (la regla vive en `core/Telemetry.kt`).
+        KoveState.telemetryFlags.value = prefs.getString(KEY_TELEMETRY, "battery range fuel")
+            .orEmpty().split(" ").filter { it.isNotEmpty() }.toSet()
         // Which POIs the rider wants along the route also survives the kill: the corridor
         // is re-searched at startup with the restored route, so the list comes back.
         KoveRuntime.roadPoiCats.value = prefs.getString(KEY_POI_CATS, "").orEmpty()
@@ -196,6 +202,9 @@ class MainActivity : ComponentActivity() {
             .filter { it.isNotEmpty() }
             .toSet()
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
+        // **La batería del teléfono** (A35): Android la publica sin permiso en el sticky `ACTION_BATTERY_CHANGED`.
+        // La lectura alimenta `KoveState.batteryPct`, y las dos superficies la pintan en la fila `Bat`.
+        BatteryReader.start(this)
         // La red guardada entra en el Flow al arrancar: el proceso se mata en el bolsillo, y la
         // respuesta de «está guardada» tiene que ser la misma tras el arranque que antes.
         WifiProbe.loadSavedSsid(this)
@@ -296,6 +305,16 @@ class MainActivity : ComponentActivity() {
                         "línea de ruta ${if (on) "activada" else "apagada"}: ${cat?.label ?: key} · " +
                             RouteLine.kindsLabel(next),
                     )
+                },
+                // **El grupo Telemetría de Ajustes** (A35, la petición del rider del 2026-11-27): una bandera
+                // por fila de la carta (`Bat`, `Aut`, `Comb`). Las dos superficies leen el mismo Flow, y la regla
+                // de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3). La carta es **superficie de
+                // solo lectura**: no registra clave de anillo (norma dura 2).
+                onTelemetry = { key, on ->
+                    val next = if (on) KoveState.telemetryFlags.value + key else KoveState.telemetryFlags.value - key
+                    KoveState.telemetryFlags.value = next
+                    prefs.edit().putString(KEY_TELEMETRY, next.joinToString(" ")).apply()
+                    KoveLog.add("ajustes", Telemetry.stateLine(next))
                 },
                 // El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
                 // el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está
@@ -646,6 +665,9 @@ class MainActivity : ComponentActivity() {
         const val KEY_MODE = "remote_mode"
         /** The UI mirror: the planning UI painted on the Kove panel window. */
         const val KEY_TFT_UI = "tft_ui_mirror"
+        /** **Telemetría** (A35, la petición del rider del 2026-11-27): las tres banderas del grupo nuevo de
+         *  Ajustes, una por fila de la carta (`Bat`, `Aut`, `Comb`). sobreviven al kill, como el espejo de UI. */
+        const val KEY_TELEMETRY = "telemetry_flags"
         /** The SDK's alternate-lines switch (`AlternateRoutesStrategy.SHOW_ALL`): the gray
          *  Google Maps lines of the other routes of the same destination. */
         const val KEY_SHOW_ALT = "show_alt_routes"

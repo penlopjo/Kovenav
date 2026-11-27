@@ -44,6 +44,10 @@ class PanelLayersTest {
         kmNow = 0.0,
         totalKm = 0.0,
         owner = 1,
+        telemetryFlags = "Bat Aut Comb",
+        battery = "87 %",
+        range = "sin dato",
+        fuel = "sin dato",
     )
 
     @Test
@@ -132,9 +136,26 @@ class PanelLayersTest {
     /** A section the panel does not know is not a section: the order is the whole set. */
     @Test
     fun `the order is the whole set of sections`() {
-        assertEquals(8, PanelLayers.ORDER.size)
+        assertEquals(9, PanelLayers.ORDER.size)
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
+    }
+
+    /** **La carta de telemetría paga su propia sección** (A35): una lectura nueva de la batería, una bandera de
+     *  Ajustes, o una fila que pasa a `sin dato` repintan la carta y su altura (la banda de abajo), y **sólo**
+     *  esa sección. */
+    @Test
+    fun `the telemetry card pays its own section`() {
+        val batteryUp = base.copy(battery = "86 %")
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(base, batteryUp))
+        val flagOff = base.copy(telemetryFlags = "Bat Comb")
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(base, flagOff))
+        val rangeArrives = base.copy(range = "142 km")
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(base, rangeArrives))
+        // La carta es geometría: su altura medida es la banda de abajo, así que la panel paga measure + layout.
+        assertTrue(PanelLayers.TELEMETRY in PanelLayers.GEOMETRY)
+        // Un temblor que no cambia la lectura pintada no repinta.
+        assertEquals(emptySet<String>(), PanelLayers.dirtySections(base, base.copy(battery = "87 %")))
     }
 
     /** **La segunda mitad del coste** (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de
