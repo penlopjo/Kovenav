@@ -197,7 +197,15 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
 - [ ] **B4 · Transparencia en el teléfono.** `Transparencia de las cartas` al 0 %: píldora, carta de ruta y
   chips **opacos** (el mapa no se ve a través), medido por `tools/palette-audit.ps1` en la zona de la carta;
   al 56 % de día la carta es la `#70` de CartoDroid; `●` da pasos de 10, y al techo (80) vuelve a 0.
-  `capture.ps1 -Slug panel-alpha -Screen`.
+  `capture.ps1 -Slug panel-alpha -Screen`. **Medido el 2026-11-27 en el móvil**
+  (`tmp/field/2026-11-27-panel-alpha-0`, `tmp/field/2026-11-27-panel-alpha-80-map`): al 0 % la zona de la
+  carta es `#000000` al 60,2 % y el mapa no se ve a través; el slider del móvil cae en pasos de 10 exactos
+  (10…70, techo 80), cada cambio escribe la línea de la puerta (`carta: la transparencia de las cartas
+  queda en N % (0 es la carta opaca; 80 deja la carretera casi entera detrás)`); al 80 % el dominante es
+  `#C4C0B7` = `#F5F0E5` · 0,8 = el alfa 51 de `panelFill(CardLight, 80)`, y el acento `#00BEF3` no
+  desvanece. La mesa fija el paso de `●` (`KovePanelAlpha.stepUp`: 0→10, 70→80, 80→0) y el 56 % = `#70`.
+  **Queda**: la zona de la píldora y los chips al 0 % (el móvil se durmió y el adb cayó), y el paso de `●`
+  con el manillar real `[hardware]`.
 - [ ] **B5 · Familia de rutas.** Con la fila **off**, `Calcular` barre las variantes del SDK y `Seguir` guía
   con el SDK; con la fila **on**, `Calcular` pregunta a Valhalla y la carta pinta
   `camino del router (N km de camino)`. La línea de familia (`ruta: Ajustes pone Rutas solo por caminos legales

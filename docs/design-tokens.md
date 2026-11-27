@@ -50,6 +50,16 @@ una vez**, y las dos superficies no pueden llevarse mal.
 - **Sólo el relleno de la carta desvanece**: la tinta, la hairline, el anillo y los acentos
   conservan su cuerpo. `PanelAlphaTest` fija la mesa en **bytes de alfa** (255, 230, 51, 112,
   204), la unidad con la que pintan el canvas y Compose.
+- El paso de `●` es la puerta de **un paso** y vive en la mesa: `KovePanelAlpha.stepUp` sube 10 y
+  en el techo 80 vuelve a 0. El `remoteUiTarget` del slider llama a `stepUp`, así que el móvil, el
+  anillo de la TFT y la JVM leen la misma regla (`PanelAlphaTest`: 0→10, 30→40, 70→80, 80→0).
+- **Medido en el teléfono (2026-11-27, 1080x2400, `tmp/field/2026-11-27-panel-alpha-0`,
+  `tmp/field/2026-11-27-panel-alpha-80-map`)**: el slider del móvil cae en pasos de 10 exactos
+  (10, 20, …, 70, y el techo 80 en el centro del riel derecho); cada cambio escribe la línea de la
+  puerta (`carta: la transparencia de las cartas queda en N % (0 es la carta opaca; 80 deja la
+  carretera casi entera detrás)`). Al 0 % la zona de la carta es `#000000` al 60,2 % (el mapa no se
+  ve a través, solo las esquinas redondeadas). Al 80 % el dominante es `#C4C0B7` = `#F5F0E5` · 0,8,
+  o sea el alfa 51/255 de `panelFill(CardLight, 80)`. El acento `#00BEF3` (1,6 %) no desvanece.
 - La comprobación de mesa (sin bici) está en `docs/testing.md`.
 
 ## El anillo de foco es el amarillo de flash de CartoDroid

@@ -317,7 +317,13 @@ class MainActivity : ComponentActivity() {
                 // que aquí solo se persiste lo que la mesa ya escribió.
                 onPanelAlpha = { t ->
                     val v = t.coerceIn(0, KovePanelAlpha.MAX)
-                    KoveState.panelTransparency.value = v
+                    if (v != KoveState.panelTransparency.value) {
+                        KoveState.panelTransparency.value = v
+                        KoveLog.add(
+                            "carta",
+                            "la transparencia de las cartas queda en $v % (0 es la carta opaca; 80 deja la carretera casi entera detrás)",
+                        )
+                    }
                     prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()
                 },
                 // The radar census and its refresh live in this form now, not in the

@@ -87,6 +87,20 @@ class PanelAlphaTest {
     }
 
     @Test
+    fun `the knob step is ten, and the ceiling wraps back to the opaque card`() {
+        // `●` no arrastra: es la puerta de un paso, así que la regla del paso y del techo vive en la mesa
+        // (`KovePanelAlpha.stepUp`), y el slider del móvil y el anillo de la TFT llaman a la misma puerta.
+        assertEquals(10, KovePanelAlpha.stepUp(0))
+        assertEquals(40, KovePanelAlpha.stepUp(30))
+        assertEquals(80, KovePanelAlpha.stepUp(70))
+        assertEquals(0, KovePanelAlpha.stepUp(80))
+        // Con el cuerpo que `stepUp` deja, la carta pinta el byte de la mesa: 10 % quita 25, el techo 80
+        // deja carta, y el 0 % es la opaca que el rider pidió.
+        assertEquals(230, alphaByte(panelFill(CardLight, KovePanelAlpha.stepUp(0))))
+        assertEquals(255, alphaByte(panelFill(CardLight, KovePanelAlpha.stepUp(80))))
+    }
+
+    @Test
     fun `the two CartoDroid cards are positions of the slider, not the state 0`() {
         // La carta de día `#7000` es el byte 112 (44 % de cuerpo), así que vive en 56 % de transparencia;
         // la de noche `#222222` al 80 % es el byte 204, y vive en 20. Que el slider llegue a las dos

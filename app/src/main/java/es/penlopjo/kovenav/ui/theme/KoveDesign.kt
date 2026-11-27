@@ -193,6 +193,11 @@ object KovePanelAlpha {
      *  no el default: `DEFAULT = 0` es la carta opaca que el rider pidió. */
     const val CRTDRD_DAY = 56
     const val CRTDRD_NIGHT = 20
+
+    /** El paso de `●`: una pulsación sube **10 %**, y en el techo 80 la pulsación vuelve a **0** (el
+     *  rider barre la carretera y quiere la carta opaca al terminar). La regla vive en la mesa, no en el
+     *  layout del slider, así que el móvil, el anillo de la TFT y la prueba JVM leen la misma puerta. */
+    fun stepUp(t: Int): Int = if (t >= MAX) 0 else (t + STEP).coerceAtMost(MAX)
 }
 
 /** The height a scroll section reserves: a section with a scroll is drawn at a fixed height, and

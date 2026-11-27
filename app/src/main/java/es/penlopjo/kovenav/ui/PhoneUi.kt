@@ -1489,7 +1489,7 @@ fun PhoneUi(
                             .remoteUiTarget(
                                 alphaKey,
                                 "Transparencia $alpha %",
-                                { onPanelAlpha(if (alpha >= KovePanelAlpha.MAX) 0 else alpha + KovePanelAlpha.STEP) },
+                                { onPanelAlpha(KovePanelAlpha.stepUp(alpha)) },
                             )
                             .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
                     )
