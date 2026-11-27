@@ -34,7 +34,12 @@ object BatteryReader {
             override fun onReceive(c: Context, intent: Intent) = publish(intent)
         }
         runCatching {
-            context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            // **`ACTION_BATTERY_CHANGED` es un sticky broadcast, y `registerReceiver` devuelve la última
+            // entrega**: si solo se publica en el `onReceive`, la carta entra en `Bat - %` y la batería solo
+            // aparece cuando el valor cambia (medido por el rider el 2026-11-27: todas las filas salían sin
+            // dato). La lectura se publica **en el registro**, y el `onReceive` mantiene la fila viva.
+            val sticky = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            if (sticky != null) publish(sticky)
         }
     }
 

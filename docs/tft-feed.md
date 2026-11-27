@@ -493,8 +493,9 @@ línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Aju
 
 ## La carta de telemetría pintada, y la caza de los datos de la moto (A35)
 
-La carta nueva del rider (2026-11-27) se pinta **pegada al borde de abajo a la izquierda** de la Kove, con la
-carta de ruta apilada encima: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
+La carta nueva del rider (2026-11-27) se pinta **compacta y pegada al borde de abajo a la derecha** de la Kove
+(`KoveSize.TELEMETRY_W` = 96 dp, letra `skin.sp(KoveSp.META)`, rótulo `KoveSp.CAPTION`, `Gravity.BOTTOM |
+Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
 `core/Telemetry.kt` (norma dura 3: la pintan el teléfono y la panel con los mismos Flows), y el pintado es la
 sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida de la carta es la banda de abajo).
 
@@ -506,10 +507,13 @@ sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida d
   su viewport, y **no registra ninguna clave**: superficie de solo lectura (norma dura 2, el precedente es la
   **línea de progreso**). La línea audible es `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
 - `PanelLayersTest` (12) fija que una lectura nueva de batería, una bandera de Ajustes, o una fila que pasa a
-  `sin dato` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`.
+  `-` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`.
 - **La caza (A35, `[hardware]`)**: la app no recibe telemetría de la moto hoy. El sondeo es
   `tools/tft-telemetry-probe.ps1 -Ip <IP del hotspot> -Seconds 20`, que abre el puerto de control `17818`,
   escribe los paquetes del handshake (`HEARTBEAT_PACKET`, `pingPacket`) y vuelca la respuesta en hex a
   `tmp/device/<fecha>-telemetry/probe.log`. Si sale una trama `EE FD` + JSON con autonomía/litros, el parser
   entra en `core/KoveProtocol.kt` + `KoveState.bikeRangeKm` / `KoveState.bikeFuelL`, y la fila deja de pintarse
-  `sin dato`. Si no sale nada, `Aut` y `Comb` siguen `sin dato`, y la carta se queda con la fila pintada.
+  con `-`. Si no sale nada, `Aut` y `Comb` siguen con `-`, y la carta se queda con la fila pintada.
+- **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
+  entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba `KoveState.batteryPct`
+  en `null` hasta el primer cambio de batería. `core/BatteryReader.kt` publica la entrega del registro.

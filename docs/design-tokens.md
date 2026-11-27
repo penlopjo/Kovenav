@@ -75,10 +75,12 @@ una vez**, y las dos superficies no pueden llevarse mal.
   `KoveStatusChip`, `KovePillField` (todas en `ui/KoveStyle.kt`). Un panel, teja o chip nuevo
   **tiene que pasar por estas puertas**, no por un `.background(..., RoundedCornerShape(14.dp))`
   escrito a mano.
-- **La carta de telemetría** (A35, `Bat`/`Aut`/`Comb`, el borde de abajo a la izquierda) entra por la misma
-  puerta: `TelemetryCard` del teléfono es `KoveSectionCard`, y la carta pintada es `skin.Card(KoveShape.CARD,
-  KoveStroke.HAIR, KoveSpace.PAD)` de `TftPanelSkin`, con las filas en `KoveSp.CARD` y la tinta `p.ink`. No hay
-  literal de radio, de tamaño ni de color (`tools/palette-audit.ps1`, `tools/token-sweep.py`).
+- **La carta de telemetría** (A35, `Bat`/`Aut`/`Comb`, **compacta** y en el **borde de abajo a la derecha**)
+  entra por la misma puerta: `TelemetryCard` del teléfono es `Modifier.koveCard()` + `KoveType.meta`
+  monoespaciado, y la carta pintada es `skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.PAD)` de
+  `TftPanelSkin`, con las filas en `KoveSp.META` y el rótulo en `KoveSp.CAPTION`. Su ancho es la mesa nueva
+  `KoveSize.TELEMETRY_W` (96 dp, medida de la fila más larga que la carta pinta: `TELEMETRÍA` a `META` + `PAD`
+  dos veces). No hay literal de radio, de tamaño ni de color (`tools/palette-audit.ps1`, `tools/token-sweep.py`).
 
 ## La flecha del rider en la línea es la mesa, no un disco pintado
 

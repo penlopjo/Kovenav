@@ -134,21 +134,22 @@ porque el panel de la moto para la guía desde la teja compartida `TILE_STOP`).
 320 dpi), sus filas se plegan dentro, y la línea amarilla no tiene que pasar por detrás. Las
 comprobaciones de mesa (`capture.ps1`, volcado de vista) están en `docs/testing.md`.
 
-## La carta de telemetría: `Bat`, `Aut`, `Comb`, pegada al borde de abajo a la izquierda
+## La carta de telemetría: `Bat`, `Aut`, `Comb`, compacta y pegada al borde de abajo a la derecha
 
 **La petición del rider del 2026-11-27 (A35)**: una carta nueva en la vista de mapa y en la Kove, con tres
 filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**): `Bat` (batería del teléfono), `Aut`
-(autonomía de la moto), `Comb` (litros de combustible), **sin glifos** y en ese orden. La carta va pegada al
-**borde de abajo a la izquierda**, y la **carta de ruta** queda **apilada encima**.
+(autonomía de la moto), `Comb` (litros de combustible), **sin glifos** y en ese orden. La corrección del mismo
+día: la carta es **compacta** (`KoveSize.TELEMETRY_W` = 96 dp, letra `KoveSp.META` monoespaciada, rótulo a
+`KoveSp.CAPTION`) y cuelga del **borde de abajo a la derecha**; la **carta de ruta** sigue abajo a la izquierda.
 
 - **La regla vive en `core/Telemetry.kt`** (norma dura 3): `Telemetry.ROWS` es el orden del rider,
   `Telemetry.rows(flags)` responde las filas, `Telemetry.rowLine` escribe `Bat 87 %`, `Telemetry.pctLabel`,
   `Telemetry.rangeLabel` (`142 km`, `8,5 km`), `Telemetry.fuelLabel` (`2,3 l`), `Telemetry.stateLine` es la
   línea de la puerta de Ajustes, y `Telemetry.paintLine` la del pintado. La carta del teléfono
-  (`ui/PhoneMapScreen.kt`, `TelemetryCard`) y la **panel pintado** (`TftPanelRender.renderTelemetry`) pintan la
-  misma regla: no hay un segundo Flow.
-- **Banda de abajo, medida** (norma dura 4): la carta publica su top en `MapBottomBand.SLOT_TELEMETRY`, y la
-  carta de ruta publica `SLOT_ROUTE_CARD`. La banda es el **min** de los dos, y la cámara paga la franja entera
+  (`ui/PhoneMapScreen.kt`, `TelemetryCard`, `koveCard` + `KoveType.meta`) y la **panel pintado**
+  (`TftPanelRender.renderTelemetry`, `skin.sp(KoveSp.META)`) pintan la misma regla: no hay un segundo Flow.
+- **Banda de abajo, medida** (norma dura 4): la carta publica su top en `MapBottomBand.SLOT_TELEMETRY` desde el
+  `Alignment.BottomEnd`, y la carta de ruta publica `SLOT_ROUTE_CARD` desde el `Alignment.BottomStart`. La banda es el **min** de los dos, y la cámara paga la franja entera
   (`applyMapPadding`, `MapCentre.*PaddingPx`). En la Kove la franja la mide `TftPanelOverlay.bottomBandPx()`
   (`telemetryHpx` + PAD, o el top medido de la carta de ruta), y el **centro pintado** lo lee
   (`visibleCentre`), así que la **flecha** sube cuando la carta crece. El `bottomStrip` de 256 px es el
@@ -160,7 +161,9 @@ filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**): `Ba
   `telemetría: batería 87 %` por lectura, y `pintado: telemetría · N fila(s) · banda de abajo Xpx` por pintado.
 - **La fuente de `Aut` y `Comb` no existe hoy** (medido en el código el 2026-11-27): `BleClient` solo trae las
   teclas del manillar, y el puerto `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD. Las dos
-  filas se pintan `sin dato`, y la carta **no se oculta**: el rider ve que el interruptor está ON y que la
-  cabecera no manda el dato. La caza es **A35**, con `tools/tft-telemetry-probe.ps1 -Ip <hotspot>`
+  filas se pintan `Aut - km` / `Comb - l`, y la carta **no se oculta**: el rider ve que el interruptor está ON
+  y que la cabecera no manda el dato. La caza es **A35**, con `tools/tft-telemetry-probe.ps1 -Ip <hotspot>`
   (`docs/tft-feed.md` § *La carta de telemetría pintada*).
-- `TelemetryTest` (4) fija el orden, los formatos, la fila `sin dato` y las palabras de la puerta.
+- **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la
+  última entrega *sticky*, y publicar solo en el `onReceive` dejaba la carta en `-` hasta el primer cambio de
+  batería. `core/BatteryReader.kt` publica **la entrega del registro** y mantiene el `onReceive` vivo.

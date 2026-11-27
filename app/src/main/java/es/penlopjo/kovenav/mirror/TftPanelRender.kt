@@ -41,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -494,9 +495,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     // ---------------------------------------------------------- the telemetry card
     /**
      * **La carta de telemetría pintada** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
-     *  pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Las filas vienen de
-     *  `Telemetry.rows` (`core`) — la misma regla que el teléfono pinta (norma dura 3) — y los rótulos salen de
-     *  `Telemetry.rowLine`: `Bat 87 %`, `Aut sin dato`, `Comb sin dato`.
+     *  pegada al **borde de abajo a la derecha**, **compacta** (`KoveSize.TELEMETRY_W`, letra `KoveSp.META`),
+     *  y la carta de ruta cuelga a la izquierda. Las filas vienen de `Telemetry.rows` (`core`) — la misma regla
+     *  que el teléfono pinta (norma dura 3) — y los rótulos salen de `Telemetry.rowLine`: `Bat 87 %`, `Aut - km`,
+     *  `Comb - l` (el valor que falta es `-`, y la unidad se queda).
      *
      * **Superficie de solo lectura**: `beginSection` limpia su viewport, y la carta no registra ninguna clave
      *  (norma dura 2: el precedente es la **línea de progreso**). La altura medida de la carta es la banda de
@@ -508,7 +510,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val rows = Telemetry.rows(flags)
         telemetryCard.paint(p)
         telemetryTitle.setTextColor(p.ink)
-        telemetryTitle.text = "Telemetría"
+        telemetryTitle.text = KoveType.head("Telemetría")
         // las filas se reconstruyen dentro de la sección: la carta entera es la sección pagada
         while (telemetryCard.childCount > 1) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
         val values = mapOf(
@@ -519,7 +521,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         rows.forEach { label ->
             val lp = skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = skin.dp(KoveSpace.XS.toInt())
-            telemetryCard.addView(skin.tv(Telemetry.rowLine(label, values[label]), KoveSp.CARD, p.ink), lp)
+            telemetryCard.addView(skin.tv(Telemetry.rowLine(label, values.getValue(label)), KoveSp.META, p.ink), lp)
         }
         telemetryCard.visibility = if (uiMirrored && rows.isNotEmpty()) View.VISIBLE else View.GONE
         // la puerta es audible, y dice la altura que la banda paga (norma dura 5)

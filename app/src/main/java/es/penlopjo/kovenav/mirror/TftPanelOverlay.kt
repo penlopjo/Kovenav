@@ -445,7 +445,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  registra clave de anillo (norma dura 2; el precedente es la **línea de progreso**). La altura **medida**
      *  de la carta es la que la banda de abajo paga, y la carta de ruta cuelga **encima** de ella. */
     internal val telemetryCard = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.PAD.toInt())
-    internal val telemetryTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
+    internal val telemetryTitle = skin.tv("", KoveSp.CAPTION, 0, bold = true)
     /** La altura medida de la carta, en px del lienzo. `applyBandOffsets` la lee después del layout. */
     internal var telemetryHpx = 0
 
@@ -646,18 +646,19 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 bottomMargin = skin.dp(KoveSpace.PAD.toInt())
             },
         )
-        // **La carta de telemetría cuelga del borde de abajo a la izquierda** (A35), la misma ancla del
-        // teléfono: `Gravity.BOTTOM | START`. La carta de ruta cuelga encima: su `bottomMargin` pasa a ser la
-        // altura **medida** de esta carta (`applyBandOffsets`).
+        // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del rider del
+        // 2026-11-27: **más pequeña**, `KoveSize.TELEMETRY_W`, y **a la derecha**), la misma ancla del teléfono
+        // (`Gravity.BOTTOM | END`). La carta de ruta cuelga a la izquierda: su `bottomMargin` pasa a ser la
+        // altura **medida** de esta carta (`applyBandOffsets`), así que la banda de abajo la sigue pagando la carta.
         telemetryCard.addView(telemetryTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(
             telemetryCard,
             skin.fl(
-                skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
+                skin.dpf(KoveSize.TELEMETRY_W).toInt(),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.START,
+                Gravity.BOTTOM or Gravity.END,
             ).apply {
-                marginStart = skin.dp(KoveSpace.PAD.toInt())
+                marginEnd = skin.dp(KoveSpace.PAD.toInt())
                 bottomMargin = skin.dp(KoveSpace.PAD.toInt())
             },
         )

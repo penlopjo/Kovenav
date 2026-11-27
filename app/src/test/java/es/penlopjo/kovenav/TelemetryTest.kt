@@ -29,13 +29,13 @@ class TelemetryTest {
         assertEquals("Comb 2,3 l", Telemetry.rowLine("Comb", Telemetry.fuelLabel(2.3)))
     }
 
-    /** **La fila sin dato se pinta, no se oculta**: el rider ve que el interruptor está ON y que la cabecera no
-     *  manda el dato (A35, la caza de la telemetría de la moto). */
+    /** **La fila sin dato se pinta, no se oculta, y la unidad se queda** (la regla del rider del 2026-11-27):
+     *  el valor que falta es `-`, así que la fila no cambia de sitio cuando el dato llega. */
     @Test
-    fun `a row with no data prints sin dato`() {
-        assertEquals("Aut sin dato", Telemetry.rowLine("Aut", Telemetry.rangeLabel(null)))
-        assertEquals("Comb sin dato", Telemetry.rowLine("Comb", Telemetry.fuelLabel(null)))
-        assertEquals("Bat sin dato", Telemetry.rowLine("Bat", Telemetry.pctLabel(null)))
+    fun `a row with no data prints the unit with a dash`() {
+        assertEquals("Bat - %", Telemetry.rowLine("Bat", Telemetry.pctLabel(null)))
+        assertEquals("Aut - km", Telemetry.rowLine("Aut", Telemetry.rangeLabel(null)))
+        assertEquals("Comb - l", Telemetry.rowLine("Comb", Telemetry.fuelLabel(null)))
     }
 
     @Test

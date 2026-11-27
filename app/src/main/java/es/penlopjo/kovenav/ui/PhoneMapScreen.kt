@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +87,7 @@ import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.kovePalNow
 
@@ -775,61 +777,48 @@ fun PhoneMapScreen(
             // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 ■` paint over it, as the
             // panel does, and the card never hides a tile.
             if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRows.isNotEmpty()) {
-                // **Las dos cartas cuelgan del borde de abajo a la izquierda, en una Column** (A35, la
-                // petición del rider del 2026-11-27): la de **telemetría** (`Bat`, `Aut`, `Comb`) va pegada al
-                // borde, y la carta de ruta queda **apilada encima**. Cada carta publica **su** top medido en
-                // `MapBottomBand`, y la banda es el **min** de los dos: la cámara paga la franja entera (norma
-                // dura 4, bandas medidas, nunca presupuestadas).
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .fillMaxWidth(0.78f),
-                    verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-                ) {
-                    if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = cardH)
-                                .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
-                                .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
-                        ) {
-                    RouteCard(
-                        route,
-                        night,
-                        // `🛣` is the door of the routes block **inside** the card: the rows of the
-                        // 4 types. `Calcular` is in the card head, so the tile opens the list without
-                        // moving the action row, and the chips row stays outside the card. The radar is
-                        // **not** in the card: the `📷` tile of this layers panel is its door, the radar
-                        // card at top-left is the list the rider reads guiding, and the `Radar` category
-                        // of the chips row answers the census rows.
-                        routesOpen,
-
-                        onStartNav,
-                        onClearRoute,
-                        onRemove,
-                        onMove,
-                        onOverview,
-                        routeVariants,
-                        variantsBusy,
-                        onCalcVariants,
-                        legalPathsOnly,
-                        osmPlan,
-                        selectedRow,
-                        onPickRow,
-                    )
-                        }
-                    }
-                    if (telemetryRows.isNotEmpty()) {
-                        TelemetryCard(
-                            telemetryRows,
-                            telemetryValues,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp, bottom = KoveSpace.MD.dp)
-                                .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
+                // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del
+                // rider del 2026-11-27: **más pequeña** y **a la derecha**), y la **carta de ruta** sigue abajo a
+                // la izquierda. Cada carta publica **su** top medido en `MapBottomBand`, y la banda es el **min**
+                // de los dos: la cámara paga la franja entera (norma dura 4, bandas medidas, nunca presupuestadas).
+                if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.78f)
+                            .align(Alignment.BottomStart)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .heightIn(max = cardH)
+                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
+                            .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
+                    ) {
+                        RouteCard(
+                            route,
+                            night,
+                            routesOpen,
+                            onStartNav,
+                            onClearRoute,
+                            onRemove,
+                            onMove,
+                            onOverview,
+                            routeVariants,
+                            variantsBusy,
+                            onCalcVariants,
+                            legalPathsOnly,
+                            osmPlan,
+                            selectedRow,
+                            onPickRow,
                         )
+                    }
+                }
+                if (telemetryRows.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(start = KoveSpace.SM.dp, end = KoveSpace.MD.dp, bottom = KoveSpace.MD.dp)
+                            .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
+                    ) {
+                        TelemetryCard(telemetryRows, telemetryValues)
                     }
                 }
             }
@@ -987,26 +976,39 @@ private fun Modifier.bottomBandSlot(slot: String): Modifier {
 }
 
 /**
- * **La carta de telemetría del teléfono** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
- * pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Va por la puerta compartida
- * `KoveSectionCard` (norma dura 1: una forma, una vez, en `ui/KoveStyle.kt`), y la **banda de abajo** la mide
- * (`MapBottomBand.SLOT_TELEMETRY`). Es **superficie de solo lectura**: no registra clave de anillo (norma dura
- * 2, la línea de progreso es el precedente), y `tools/ring-keys.ps1` no ve clave nueva.
+ * **La carta de telemetría del teléfono** (A35): `Bat`, `Aut`, `Comb`, **compacta** y pegada al **borde de
+ * abajo a la derecha** (la corrección del rider del 2026-11-27), con la **carta de ruta** abajo a la izquierda.
+ * Entra por la puerta compartida `koveCard` (norma dura 1: la forma está en `ui/KoveStyle.kt`, no escrita a
+ * mano), y la **banda de abajo** la mide (`MapBottomBand.SLOT_TELEMETRY`). Es **superficie de solo lectura**: no
+ * registra clave de anillo (norma dura 2, la **línea de progreso** es el precedente), y `tools/ring-keys.ps1` no
+ * ve clave nueva.
  *
- * Las filas vienen de `Telemetry.rows` (`core`), no de aquí. La fila sin dato pinta `sin dato` — la carta no
- * se oculta: el rider ve que el interruptor está ON y que la cabecera no manda el dato (A35).
+ * Las filas vienen de `Telemetry.rows` (`core`), y la letra es la del escalón `META` de la tabla
+ * (`KoveSp.META`), la misma que lee la **panel pintado** (`skin.sp(KoveSp.META)`). La fila sin dato pinta la
+ * unidad con `-` (`Bat - %`), y la carta no se oculta: el rider ve que el interruptor está ON y que la cabecera
+ * no manda el dato.
  */
 @Composable
-internal fun TelemetryCard(rows: List<String>, values: Map<String, String?>, modifier: Modifier = Modifier) {
+internal fun TelemetryCard(rows: List<String>, values: Map<String, String>, modifier: Modifier = Modifier) {
     val pal = kovePalNow()
-    KoveSectionCard("Telemetría", modifier = modifier) {
+    Column(
+        modifier = modifier.koveCard().padding(KoveSpace.XS.dp),
+        verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+    ) {
+        Text(
+            KoveType.head("Telemetría"),
+            style = KoveType.metaBold,
+            color = pal.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         rows.forEach { label ->
             Text(
-                Telemetry.rowLine(label, values[label]),
-                fontSize = KoveSp.CARD.sp,
+                Telemetry.rowLine(label, values.getValue(label)),
+                style = KoveType.meta,
+                fontFamily = FontFamily.Monospace,
                 color = pal.ink,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

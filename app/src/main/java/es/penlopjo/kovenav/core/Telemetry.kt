@@ -38,21 +38,23 @@ object Telemetry {
     /** Las filas que se pintan, en el orden de [ROWS], según los interruptores de Ajustes. */
     fun rows(flags: Set<String>): List<String> = ROWS.filter { flags.contains(it.first) }.map { it.second }
 
-    /** La fila entera que pinta la superficie: `Bat 87 %`. La fila sin dato pinta `Bat sin dato` (la carta no
-     *  se oculta: el rider ve que la fila está encendida y que la moto no la manda). */
-    fun rowLine(label: String, value: String?): String =
-        if (value == null) "$label sin dato" else "$label $value"
+    /** **La fila sin dato** (la regla del rider del 2026-11-27): el valor que falta es `-`, y la **unidad se
+     *  queda**, así que la fila no cambia de sitio cuando el dato llega y la carta no se oculta. */
+    const val NO_DATA = "-"
 
-    /** La batería del teléfono: un entero 0..100, `87 %`. */
-    fun pctLabel(pct: Int?): String? = pct?.let { "$it %" }
+    /** La fila entera que pinta la superficie: `Bat 87 %`, `Aut - km`, `Comb - l`. */
+    fun rowLine(label: String, value: String): String = "$label $value"
 
-    /** La autonomía de la moto: km con 1 decimal por debajo de 10, entero por encima (`142 km`, `8,5 km`). */
-    fun rangeLabel(km: Double?): String? = km?.let {
-        if (it < 10.0) "${"%.1f".format(it)} km" else "${it.toInt()} km"
-    }
+    /** La batería del teléfono: un entero 0..100, `87 %`; sin lectura `- %`. */
+    fun pctLabel(pct: Int?): String = if (pct == null) "$NO_DATA %" else "$pct %"
 
-    /** Los litros: 1 decimal (`2,3 l`). */
-    fun fuelLabel(litres: Double?): String? = litres?.let { "${"%.1f".format(it)} l" }
+    /** La autonomía de la moto: km con 1 decimal por debajo de 10, entero por encima (`142 km`, `8,5 km`);
+     *  sin lectura `- km` (la fuente es A35, la caza de la telemetría de la cabecera). */
+    fun rangeLabel(km: Double?): String = if (km == null) "$NO_DATA km"
+        else if (km < 10.0) "${"%.1f".format(km)} km" else "${km.toInt()} km"
+
+    /** Los litros: 1 decimal (`2,3 l`); sin lectura `- l` (la fuente es A35). */
+    fun fuelLabel(litres: Double?): String = if (litres == null) "$NO_DATA l" else "${"%.1f".format(litres)} l"
 
     /** La línea de Ajustes, en las palabras que el rider lee (norma dura 5: una puerta sin línea no se puede
      *  comprobar en campo). */

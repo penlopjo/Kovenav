@@ -252,25 +252,31 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   **Cerrado el 2026-11-27 con la lectura del rider en el teléfono: `parece que va bien`** — la barra arranca en
   el centro de la salida, acaba en el de la llegada, y la flecha sale del centro de la salida. Queda la lectura
   en la pantalla de la bici (`UI en TFT`). doc: `docs/route-line.md` § *la barra del raíl*.
-- [~] **A35 · La carta de telemetría: `Bat`, `Aut`, `Comb`, pegada al borde de abajo a la izquierda.**
+- [~] **A35 · La carta de telemetría: `Bat`, `Aut`, `Comb`, compacta y pegada al borde de abajo a la derecha.**
   [hardware] **Petición del rider el 2026-11-27**: un panel nuevo en la vista de mapa y en la Kove, con tres
   filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**), en el orden `Bat - Aut - Comb`,
-  **sin glifos**, y **solo lectura**. **En código el 2026-11-27** (norma dura 3, la regla en `core`):
+  **sin glifos**, y **solo lectura**. **La corrección del rider el mismo día: la carta es compacta y va a la
+  derecha, y la fila sin dato pinta la unidad con `-` (`Bat - %`, `Aut - km`, `Comb - l`).** **En código el 2026-11-27** (norma dura 3, la regla en `core`):
   `core/Telemetry.kt` (`ROWS`, `rows`, `rowLine`, `pctLabel`, `rangeLabel`, `fuelLabel`, `stateLine`,
-  `paintLine`), `KoveState.telemetryFlags` (prefs `telemetry_flags`, sobrevive al kill), el grupo **Telemetría**
+  `paintLine`, `NO_DATA = "-"` con la unidad que se queda), `KoveState.telemetryFlags` (prefs `telemetry_flags`, sobrevive al kill), el grupo **Telemetría**
   de Ajustes (`ui/PhoneUi.kt`, `ajustes/telemetry::<flag>`, clave de teléfono, la carta **no registra clave de
   anillo**: norma dura 2, el precedente es la **línea de progreso**), la carta del teléfono
-  (`ui/PhoneMapScreen.kt`, `TelemetryCard`, por la puerta compartida `KoveSectionCard`) publicando
+  (`ui/PhoneMapScreen.kt`, `TelemetryCard`, `koveCard` + `KoveType.meta` monoespaciado, `Alignment.BottomEnd`)
+  publicando
   `MapBottomBand.SLOT_TELEMETRY`, y la carta pintada (`TftPanelOverlay.telemetryCard` +
-  `TftPanelRender.renderTelemetry`, sección `PanelLayers.TELEMETRY`, en `ORDER` y `GEOMETRY`) colgando del
-  `Gravity.BOTTOM | START` con la carta de ruta apilada encima. La **banda de abajo se mide**
+  `TftPanelRender.renderTelemetry`, sección `PanelLayers.TELEMETRY`, en `ORDER` y `GEOMETRY`, letra
+  `skin.sp(KoveSp.META)` y rótulo `KoveSp.CAPTION`) colgando del `Gravity.BOTTOM | END` con la mesa nueva
+  `KoveSize.TELEMETRY_W` (96 dp). La **banda de abajo se mide**
   (`bottomBandPx()`, `applyBandOffsets` pone el `bottomMargin` de la carta de ruta a la altura medida), y el
   **centro pintado** la lee, así que la **flecha** sube con la carta. Puertas audibles: `Ajustes: telemetría ·
   Bat ON, Aut ON, Comb ON`, `telemetría: batería 87 %`, `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
   **La batería del teléfono tiene fuente** (`core/BatteryReader.kt`, `ACTION_BATTERY_CHANGED` sin permiso).
-  **`Aut` y `Comb` no la tienen** (medido en el código el 2026-11-27): `BleClient` solo trae las teclas del
+  **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
+  entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba la carta en `-` hasta el
+  primer cambio de batería — `BatteryReader.start` publica la entrega del registro. **`Aut` y `Comb` no la tienen**
+  (medido en el código el 2026-11-27): `BleClient` solo trae las teclas del
   manillar, y `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD, así que las dos filas pintan
-  `sin dato` y la carta **no se oculta**. **La caza** es el sondeo del puerto de control:
+  `- km` / `- l` y la carta **no se oculta**. **La caza** es el sondeo del puerto de control:
   `tools/tft-telemetry-probe.ps1 -Ip <hotspot> -Seconds 20` (hex crudo a `tmp/device/<fecha>-telemetry/`), y la
   lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (4) y `PanelLayersTest` (12)
   fijan la regla en la JVM. **Prueba física**: `Bat` con el teléfono (se ve en la carta, en el mapa y en la Kove
