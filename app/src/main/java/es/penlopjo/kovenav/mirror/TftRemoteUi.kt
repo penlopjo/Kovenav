@@ -64,7 +64,7 @@ class TftRemoteUi(
      * [TftPanelOverlay.renderTiles]), so the rider with the phone in the pocket keeps doors to walk,
      * and `🗺` is the door of this very chip.
      */
-    private fun gate(quiet: Boolean = true) {
+    private fun gate(quiet: Boolean = true, full: Boolean = true) {
         val awake = KoveState.phoneAwake.value
         if (!awake && RemoteUiFocus.activeOwner.value != owner) {
             RemoteUiFocus.activeOwner.value = owner
@@ -76,7 +76,10 @@ class TftRemoteUi(
                 )
             }
         }
-        overlay.invalidateTagged("gate")
+        // **La puerta pinta el anillo, no la panel entera.** Cambiar el dueño mueve el anillo y su palabra:
+        // el rect del anillo ([PanelRing.invalidateRingRect]). La panel entera se paga cuando el espejo de
+        // la UI cambia (`UI en TFT`), porque ahí sí se van contenedores de la pantalla de la bici.
+        if (full) overlay.invalidateTagged("gate") else overlay.ring.invalidateRingRect()
     }
 
     fun start() {
@@ -92,7 +95,7 @@ class TftRemoteUi(
         RemoteUiFocus.registerEscape(owner) { KoveState.escapePanels("la TFT") }
         scope.launch { KoveState.phoneAwake.collect { gate() } }
         scope.launch { KoveState.tftUiMirror.collect { gate() } }
-        scope.launch { RemoteUiFocus.activeOwner.collect { gate() } }
+        scope.launch { RemoteUiFocus.activeOwner.collect { gate(full = false) } }
         scope.launch { RemoteUiFocus.focused.collect { overlay.invalidateTagged("focus") } }
         scope.launch { RemoteControlManager.mode.collect { overlay.invalidateTagged("mode") } }
         KoveLog.add("TFT", "RemoteUiScreen(\"tft\"): los controles de la TFT entran en el anillo")

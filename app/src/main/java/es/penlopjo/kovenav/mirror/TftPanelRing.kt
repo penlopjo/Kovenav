@@ -344,6 +344,26 @@ internal class PanelRing(
 
     private var lastRingRect = Rect()
     private var lastRingCount = 0
+
+    /** **La invalidación del anillo, por rect.** El dueño del anillo cambia (la pantalla que manda la
+     *  cámara, el foco que se normaliza) y lo que se repinta es el anillo con su palabra y su página: el
+     *  rect del anillo, no el lienzo entero (`panel 18 ms ninguna clip 600x1024` en
+     *  `tmp/bench/2026-11-27-bank16/`). La raíz se invalida entera sólo cuando el anillo gana o pierde
+     *  claves, porque entonces es la geometría la que cambia. */
+    internal fun invalidateRingRect() {
+        val key = RemoteUiFocus.focused.value ?: run {
+            root.invalidateTagged("ring-empty")
+            return
+        }
+        val spec = ringAll[key] ?: return
+        val vis = visibleInOverlay(spec.view) ?: return
+        val r = ringPaintRect(vis, RemoteUiFocus.labelOf(key))
+        val prev = lastRingRect
+        val out = Rect(r)
+        out.union(prev)
+        lastRingRect = out
+        if (!out.isEmpty) root.invalidate(out.left, out.top, out.right, out.bottom)
+    }
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = kovePalInt(KoveState.nightMode.value).ring

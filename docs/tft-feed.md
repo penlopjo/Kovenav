@@ -286,8 +286,14 @@ pintado, un rect vacío no ensucia la capa, y el clip se nombra en la línea (`c
 disco, mirando `panel` y las secciones del frame, y la tanda con `●` en la Kove para ver que el anillo
 sigue registrando las claves de las secciones que no se han reconstruido.
 
-## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
+**Las puertas de invalidación pintan su rect**: `syncRing` invalida el rect del anillo (el anillo + su
+palabra + su página, unido con el rect del anillo anterior), el estallido invalida su caja al entrar y al
+salir, y la `gate` de `TftRemoteUi` — que acaba con `overlay.invalidate()` en `tmp/bench/2026-11-27-bank16/`
+— pinta el **rect del anillo** cuando lo que cambia es el dueño de la cámara, y la panel entera cuando lo
+que cambia es `UI en TFT` (ahí sí se van contenedores de la pantalla de la bici). La raíz se paga entera
+cuando el anillo gana o pierde claves: eso es geometría.
 
+## El estallido del modo: `● largo` pinta sus palabras **encima** de la banda, y se van solos
 Los tres avisos del campo son del mismo mando:
 
 - 2026-11-23: **los avisos de cambio de modo del mando no se muestran en la TFT**. La línea del modo
