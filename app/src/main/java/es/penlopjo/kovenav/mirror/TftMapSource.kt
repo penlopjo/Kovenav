@@ -282,14 +282,20 @@ class TftMapSource(context: Context, private val width: Int, private val height:
                 }
                 continue
             }
-            for (k in need) {
-                if (synchronized(lock) { mem.containsKey(k) }) continue
-                queue.put(k)
+            val cachedKeys = synchronized(lock) { mem.keys.toSet() }
+            val add = cappedQueue(need, cachedKeys, queue.size, QUEUE_MAX)
+            for (k in add) queue.put(k)
+            val asked = need.count { !cachedKeys.contains(it) }
+            if (add.size < asked) {
+                KoveLog.add(
+                    "mapa",
+                    "cola topada en $QUEUE_MAX · la pantalla pedía $asked · centro primero, los bordes caen y el pan siguiente los pide",
+                )
             }
             // Apagado, con la pantalla ya en memoria (un pan corto dentro de la misma manzana): los
             // workers no tienen nada que pedir, y la deuda se cierra con 0 ms, no al final de la ventana.
             markFilled()
-            if (queue.size < 40) {
+            if (queue.size < QUEUE_MAX) {
                 val plan = MapPrefetch.plan(
                     lat, lng, z, t, bearing, width, height,
                     env = KoveState.routeEnvelope.value, tilePx = tilePx, budget = 40,
@@ -601,5 +607,21 @@ class TftMapSource(context: Context, private val width: Int, private val height:
          *  servidor (el que usan las apps de Maps, y los navegadores abren 6) llenan la pantalla en
          *  una tanda, centro primero. */
         const val PARALLEL = 3
+        /** The queue budget. Medido en el banco (`bank4c`): una pantalla entera a z alto pide 50
+         *  teselas, y la cola llegó a 50 — por encima del presupuesto que la app prometía (`cola < 40`).
+         *  La cola topa en 40, **centro primero**: las teselas que caen son los bordes lejanos, y los
+         *  panes siguientes los piden de nuevo. La deuda `pintadas N de M` sólo se cierra cuando la
+         *  pantalla entera está en memoria, así que la medida no se marea con la cola topada. */
+        const val QUEUE_MAX = 40
     }
+}
+
+/**
+ * The queue cap, center-first: of the tiles the screen asks for, take the ones not cached and not
+ * already queued, at most `max - existing`. Pure (no Android) so the JVM can pin the budget — the
+ * bank measured `cola max 50` against a promise of `< 40`.
+ */
+internal fun cappedQueue(need: List<String>, cached: Set<String>, existing: Int, max: Int): List<String> {
+    val room = (max - existing).coerceAtLeast(0)
+    return need.filter { !cached.contains(it) }.take(room)
 }

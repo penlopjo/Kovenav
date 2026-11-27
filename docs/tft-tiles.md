@@ -75,6 +75,14 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   `pantalla entera p50 40 ms` con la cache del banco anterior en el disco, `pintadas` que pasan de `0 de 6`
   (justo tras el pan) a `6 de 6`. Y quedó una falla de la app: la cola llegó a **50** cuando
   `TftMapSource.fetchLoop` sólo encola con `queue.size < 40` — el prefijo no respeta el presupuesto.
+- **La cola topa en 40, centro primero (2026-11-27, `QueueCapTest`)**: la pantalla entera a z alto pide
+  50 teselas, y el dispatcher encola `cappedQueue(need, cached, queue.size, QUEUE_MAX = 40)` — las
+  teselas que caen son los **bordes lejanos** (la lista `need` ya viene ordenada centro primero), y el
+  pan siguiente los pide de nuevo. La caída escribe la línea: `mapa: cola topada en 40 · la pantalla
+  pedía N · centro primero, los bordes caen y el pan siguiente los pide`. La deuda `pintadas N de M`
+  (`markFilled`) sólo se cierra con la pantalla entera en memoria, así que la topada no marea la medida
+  `pantalla nueva entera < 1,5 s`. El presupuesto queda fijado en la JVM (50→40, cached no consume
+  presupuesto, cola llena no toma nada, room = 40 − cola).
 
 ## La cola de prefetch (`core/MapPrefetch.kt`), en la cola detrás de la pantalla visible
 

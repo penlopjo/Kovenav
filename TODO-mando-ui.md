@@ -258,8 +258,12 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
     `pantalla entera min 0 | p50 40 | p90 79 | max 3592`, `pintadas min 0 | p50 6 | p90 12`.
     Con la cache vacía (`bank4`): `calentado 3606 ms` (la primera pantalla, todo por red, meta 1500) y
     `pantalla entera p90 53`.
-  - **Quedan tres fallas de la app, no de la herramienta, abiertas**: la cola llegó a **50** con el móvil
-    dormido (el presupuesto es `queue.size < 40`, `TftMapSource.fetchLoop`); `frame p90 16 ms` (meta < 13) con
+  - **Quedan tres fallas de la app, no de la herramienta**: la cola llegó a **50** con el móvil
+    dormido — **arreglada en código el 2026-11-27**: `cappedQueue(need, cached, queue.size, QUEUE_MAX = 40)`
+    encola centro primero y topa en 40, la caída escribe `mapa: cola topada en 40 · la pantalla pedía N ·
+    centro primero, los bordes caen y el pan siguiente los pide`, y `QueueCapTest` (4 pruebas) fija el
+    presupuesto en la JVM. Falta la tanda de banco que lo mida (`cola max < 40`).
+    **Quedan dos abiertas**: `frame p90 16 ms` (meta < 13) con
     el pintado calentando desde el disco; y el lado **encendido** — el que usa el rider en marcha, con una sola
     conexión — **no baja de 318 ms p50** (meta 300, la tesela del centro). El `paso→frame` del banco da `0 ms`
     porque la guía no publica pasos en la mesa.
