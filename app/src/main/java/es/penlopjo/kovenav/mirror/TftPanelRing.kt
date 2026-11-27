@@ -131,6 +131,24 @@ internal class PanelRing(
     /** The section of the key, for the log and for the JVM rule. */
     internal fun sectionOf(key: String): String = dynamicSection[key] ?: ""
 
+    /** **El rect de una sección.** La unión de las vistas que la sección pinta (su viewport y sus claves
+     *  dinámicas), en el espacio del lienzo de la panel. Es **el área que la sección paga**: la frame recorta
+     *  el `draw` a la unión de los rects de las secciones que cambió, y no a los rects que sube el sistema de
+     *  vistas (la raíz se invalida entera a 1 Hz sin cambio de contenido, `quien raiz` en
+     *  `tmp/bench/2026-11-27-bank19/`). Una sección con todas sus vistas `GONE` no paga nada. */
+    internal fun sectionRect(section: String): IntArray? {
+        var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = -1; var b = -1
+        fun add(v: View) {
+            val vis = visibleInOverlay(v) ?: return
+            l = minOf(l, vis.left.toInt()); t = minOf(t, vis.top.toInt())
+            r = maxOf(r, vis.right.toInt()); b = maxOf(b, vis.bottom.toInt())
+        }
+        sections.keys.filter { viewportSection[it] == section }.forEach { sections[it]?.view?.let(::add) }
+        ringAll.keys.filter { dynamicSection[it] == section }.forEach { ringAll[it]?.view?.let(::add) }
+        if (r < 0 || b < 0) return null
+        return intArrayOf(l, t, r, b)
+    }
+
     internal fun ringSpec(
         key: String,
         label: String,
@@ -314,9 +332,23 @@ internal class PanelRing(
         if (rr != null) r.union(rr)
         r.union(lastRingRect)
         lastRingRect = r
-        if (ringAll.size != lastRingCount) {
-            root.invalidateTagged("ring-count")
-            lastRingCount = ringAll.size
+        // **La geometría paga el rect de la sección que cambió, no el lienzo entero.** El censo de claves por
+        // sección es el estado: si una sección ganó o perdió una clave, es su rect el que se repinta
+        // (`panel 9 ms ninguna clip 600x1024` en los 1654 frames de `tmp/bench/2026-11-27-bank23/`; la
+        // puerta `ring-count` pagaba los 600x1024 por una sola fila de la carta). La raíz entera la pagan
+        // las puertas de la panel (el espejo `UI en TFT`, el modo noche).
+        val counts = HashMap<String, Int>()
+        for ((k, _) in ringAll) {
+            val s = dynamicSection[k] ?: viewportSection[k] ?: continue
+            counts[s] = (counts[s] ?: 0) + 1
+        }
+        val changed = counts.filter { lastSectionCounts[it.key] != it.value }.keys.toList()
+        lastSectionCounts = counts
+        if (changed.isNotEmpty()) {
+            for (s in changed) {
+                val sr = sectionRect(s) ?: continue
+                root.invalidateTaggedRect("ring-$s", sr)
+            }
         } else if (!r.isEmpty) {
             root.invalidate(r.left, r.top, r.right, r.bottom)
         }
@@ -344,6 +376,8 @@ internal class PanelRing(
 
     private var lastRingRect = Rect()
     private var lastRingCount = 0
+    /** Censo de claves por sección: la geometría cambia cuando una sección gana o pierde una clave. */
+    private var lastSectionCounts = HashMap<String, Int>()
 
     /** **La invalidación del anillo, por rect.** El dueño del anillo cambia (la pantalla que manda la
      *  cámara, el foco que se normaliza) y lo que se repinta es el anillo con su palabra y su página: el
@@ -362,7 +396,7 @@ internal class PanelRing(
         val out = Rect(r)
         out.union(prev)
         lastRingRect = out
-        if (!out.isEmpty) root.invalidate(out.left, out.top, out.right, out.bottom)
+        if (!out.isEmpty) root.invalidateTaggedRect("focus-anillo", intArrayOf(out.left, out.top, out.right, out.bottom))
     }
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

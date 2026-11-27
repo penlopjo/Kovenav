@@ -76,11 +76,24 @@ class TftRemoteUi(
                 )
             }
         }
+        // **La puerta se oye, y se cuenta.** El banco contaba `full gate` en 1523 frames
+        // (`tmp/bench/2026-11-27-bank25/`) por la etiqueta persistente, y no sabía cuántas veces se disparaba
+        // la gate. La línea va con el contador, dedupe de 1 s.
+        gateRuns++
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastGateLogAt > 1000L) {
+            lastGateLogAt = now
+            KoveLog.add("pintado", "gate · full=$full · $gateRuns disparos en el ultimo segundo")
+            gateRuns = 0
+        }
         // **La puerta pinta el anillo, no la panel entera.** Cambiar el dueño mueve el anillo y su palabra:
         // el rect del anillo ([PanelRing.invalidateRingRect]). La panel entera se paga cuando el espejo de
         // la UI cambia (`UI en TFT`), porque ahí sí se van contenedores de la pantalla de la bici.
         if (full) overlay.invalidateTagged("gate") else overlay.ring.invalidateRingRect()
     }
+
+    private var gateRuns = 0
+    private var lastGateLogAt = 0L
 
     fun start() {
         ctx.registerReceiver(screen, IntentFilter().apply {
@@ -96,7 +109,10 @@ class TftRemoteUi(
         scope.launch { KoveState.phoneAwake.collect { gate() } }
         scope.launch { KoveState.tftUiMirror.collect { gate() } }
         scope.launch { RemoteUiFocus.activeOwner.collect { gate(full = false) } }
-        scope.launch { RemoteUiFocus.focused.collect { overlay.invalidateTagged("focus") } }
+        // **El foco mueve el anillo, no la panel entera.** `focused` cambia cuando el anillo pasa de fila o
+        // se normaliza a una clave viva; lo que se repinta es el anillo con su palabra y su página
+        // ([PanelRing.invalidateRingRect]), y la línea lo nombra `focus-anillo`.
+        scope.launch { RemoteUiFocus.focused.collect { overlay.ring.invalidateRingRect() } }
         scope.launch { RemoteControlManager.mode.collect { overlay.invalidateTagged("mode") } }
         KoveLog.add("TFT", "RemoteUiScreen(\"tft\"): los controles de la TFT entran en el anillo")
     }

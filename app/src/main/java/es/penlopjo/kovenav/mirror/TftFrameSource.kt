@@ -148,25 +148,26 @@ class TftFrameSource(
                 )
                 panel.layout(0, 0, width, height)
             }
-            panelBmp.eraseColor(Color.TRANSPARENT)
             // **El `draw` de la capa se paga por rect, no por pantalla.** Los rects que las vistas
             // invalidaron desde el último frame ([TftPanelOverlay.invalidateChildInParent]) se unen, y el
             // lienzo se recorta a esa unión: la barra que se mueve a 1 Hz paga su rect, no los 600x1024
             // (`panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/`). Sin rects no hay pintado de capa.
             val (rects, whoTag) = panel.takeDirty()
             lastWho = whoTag
-            val clip = PanelLayers.union(rects)
-                // Una pasada que reconstruyó secciones es un cambio de árbol: el clip es el lienzo
-                // entero (la primera frame, una carta que abre, el modo noche). Sin secciones y sin rects
-                // no hay pintado de capa.
-                ?: if (dirty.isNotEmpty()) intArrayOf(0, 0, width, height) else null
+            // **El área pagada es el rect de las secciones que cambió la firma**, no los rects que sube el
+            // sistema de vistas: la raíz se invalida entera a cada trazado sin cambio de contenido, y el
+            // `draw` pagaba los 600x1024 a 1 Hz (`quien raiz` en los 1051 frames de
+            // `tmp/bench/2026-11-27-bank19/`). Las secciones dan su rect desde `PanelRing.sectionRect`.
+            val sectionsRect = PanelLayers.union(panel.sectionRects(dirty))
+            val clip = if (panel.takeFullDoor()) intArrayOf(0, 0, width, height) else sectionsRect
             lastClip = clip
             if (clip != null) {
                 panelCanvas.save()
                 panelCanvas.clipRect(clip[0], clip[1], clip[2], clip[3])
-                // La capa se borra **dentro del rect sucio** (CLEAR), no entera: borrar los 600x1024 y
-                // pintar sólo el rect dejaría las cartas fuera del rect transparentes, y el rider vería
-                // la carta desaparecer con la barra moviéndose.
+                // La capa se borra **dentro del rect sucio** (CLEAR). La `eraseColor` de la bitmap entera
+                // estaba justo antes de este bloque, y vaciaba la capa **fuera** del rect: las cartas del
+                // rider desaparecían y el árbol tenía que repintarse entero para volver a llenarlas
+                // (`quien raiz` en los 749 frames de `tmp/bench/2026-11-27-bank17/`).
                 panelCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                 panel.draw(panelCanvas)
                 panelCanvas.restore()
@@ -201,6 +202,7 @@ class TftFrameSource(
         lastRouteKey = rk
         lastDrawn = drawn
         frameMs = SystemClock.elapsedRealtime() - t0
+        frameWindow.add(frameMs.toInt())
         if (key != keyOf(cam) && lastStepAt > 0) stepLatMs = SystemClock.elapsedRealtime() - lastStepAt
         return bitmap
     }
@@ -223,7 +225,25 @@ class TftFrameSource(
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
         "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)}${if (lastWho.isEmpty()) "" else " quien $lastWho"}${if (lastFull.isEmpty()) "" else " full $lastFull"} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
-            "paso→frame ${stepLatMs} ms"
+            "paso→frame ${stepLatMs} ms · ${frameWindowLine()}"
+
+    /** **La ventana de frames, no la última muestra.** El banco (`tools/tft-bank.ps1`) cogía `frame N ms` del
+     *  latido: una muestra por segundo, y la muestra caía en el frame de la puerta (`frame p50 16 · p90 22`
+     *  idéntico en cinco builds, `tmp/bench/2026-11-27-bank17..bank21/`). La meta `frame p90 < 13 ms` se
+     *  mide sobre **todos** los frames de la ventana: los ms de cada frame se acumulan aquí, y el latido
+     *  escribe los percentiles. La ventana se vacía al escribir.
+     */
+    private val frameWindow = ArrayList<Int>()
+
+    private fun frameWindowLine(): String {
+        if (frameWindow.isEmpty()) return "frame ms en 0 frames"
+        val s = frameWindow.sorted()
+        val p50 = s[(s.size * 50) / 100]
+        val p90 = s[((s.size - 1) * 90 + 99) / 100]
+        val out = "frame ms en ${s.size} frames · p50 $p50 · p90 $p90 · max ${s.last()}"
+        frameWindow.clear()
+        return out
+    }
 
     /** TEMPORARY FIELD PROBE (`tft_panel_layer.png`), the reading of 2026-11-24: *no se muestra el
      *  aviso del modo y no se marcan los iconos activos en modo UI*. The ring canvas (the ring, the key

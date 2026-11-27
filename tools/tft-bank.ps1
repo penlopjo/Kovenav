@@ -314,6 +314,11 @@ foreach ($f in 'tft_frame.png', 'tft_service.png') {
 $awakeLine = ''      # la linea del receiver: la pantalla calentada con la puerta encendida
 $calentado = -1; $cached = -1; $cells = -1
 $redAwake = @(); $redAsleep = @(); $colaMax = 0; $pantalla = @(); $frame = @(); $paso = @()
+# **El frame se mide sobre todos los frames de la ventana**, no sobre la muestra del latido (el latido
+# enseña el último frame del segundo, que es el de la puerta: `frame p50 16 · p90 22` idéntico en cinco
+# builds, tmp/bench/2026-11-27-bank17..bank21/). El servicio escribe
+# `frame ms en N frames · p50 A · p90 B · max C` por latido.
+$frameP50 = @(); $frameP90 = @(); $frameMax = @(); $framesTot = 0
 $gateAwake = 0; $gateAsleep = 0; $connAsleep = 0; $connDe = 0; $memMB = @()
 $pintadasNeed = 0; $fills = @(); $pintadasMin = 99; $panArmed = 0
 $fail = ''
@@ -339,6 +344,9 @@ foreach ($l in $tail) {
         # `movil apagado`), no por el tipo de linea: clasificar por `pintado:` deja una sola lectura en el
         # lado apagado, y `red ms (apagado)` copiaba la p50 del lado encendido (medido en bank4c)
         if ($l -match 'movil apagado|móvil apagado') { $redAsleep += $n } else { $redAwake += $n }
+    }
+    if ($l -match 'frame ms en (\d+) frames .* p50 (\d+) .* p90 (\d+) .* max (\d+)') {
+        $framesTot += [int]$Matches[1]; $frameP50 += [int]$Matches[2]; $frameP90 += [int]$Matches[3]; $frameMax += [int]$Matches[4]
     }
     if ($l -match 'frame (\d+) ms') { $frame += [int]$Matches[1] }
     if ($l -match 'paso.frame (\d+) ms') { $paso += [int]$Matches[1] }
@@ -383,6 +391,11 @@ $gateOpen = ($wake2 -eq 'Dozing') -or ($wake2 -eq 'Asleep') -or ($wake2 -eq 'off
 if ($Asleep -and -not $gateOpen) { $fallas += "el telefono no llego a Dozing (quedo $wake2): la A no se pudo medir" }
 if ($Asleep -and $gateOpen -and $win.secs -lt 5) { $fallas += "la ventana dormida fue de $($win.secs) s (meta >= 5: el gate no estuvo abierto durante la ventana)" }
 if (-not $Asleep -and $gateAwake -eq 0) { $fallas += 'la puerta encendida no se lee en el log' }
+if ($frameP90) {
+    # La meta se mide sobre el peor p90 de las ventanas: ninguna ventana puede pasar de 13 ms.
+    $peor = ($frameP90 | Sort-Object)[-1]
+    if ($peor -ge 13) { $fallas += 'frame p90 >= 13 ms' }
+}
 if ($frame -and [int][math]::Ceiling(0.9 * (($frame | Sort-Object).Count - 1)) -ge 0) {
     $s = $frame | Sort-Object
     if ($s[[int][math]::Ceiling(0.9 * ($s.Count - 1))] -ge 13) { $fallas += 'frame p90 >= 13 ms' }
@@ -423,7 +436,11 @@ $filas += "pans armados dentro de la app: $panArmed lines de pan con la pantalla
 $filas += "red ms (encendido): $(Stat $redAwake)"
 $filas += "red ms (apagado)  : $(Stat $redAsleep)"
 $filas += "pantalla (teselas pedidas): $(Stat $pantalla)"
-$filas += "frame ms        : $(Stat $frame)  (meta p90 < 13)"
+if ($frameP50) {
+    $filas += "frame ms (todos los frames, $framesTot frames) : p50 $(Stat $frameP50) | p90 $(Stat $frameP90) | peor frame $(($frameMax | Sort-Object)[-1])  (meta p90 < 13)"
+} else {
+    $filas += "frame ms        : $(Stat $frame)  (meta p90 < 13, muestra del latido)"
+}
 $filas += "paso->frame ms  : $(Stat $paso)"
 $filas += "pintadas        : $(Stat $pintadas)  (de $pintadasNeed · meta p50 >= 6, leido del latido svc)"
 $filas += "pantalla entera : $(Stat $fills)  (ms desde la peticion; meta p90 <= 1500, <= 300 con cache)"

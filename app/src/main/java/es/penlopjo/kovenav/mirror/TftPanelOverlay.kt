@@ -20,6 +20,7 @@ import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
+import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
@@ -111,17 +112,66 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  `draw` paga los 600x1024. La línea de costes nombra la última puerta que lo hizo
      *  (`full anillo`), porque una puerta sin línea no se puede medir en campo (norma dura 5). */
     @Volatile private var lastFullTag = ""
+    @Volatile private var fullPending = false
+    private var lastDoorLogAt = 0L
+    /** La puerta que pidió la invalidación entera, y que el `invalidate()` del sistema debe consumir. */
+    @Volatile private var pendingDoor: String? = null
 
-    fun invalidateTagged(tag: String) {
+    /** **La puerta de un rect.** La misma línea de diagnóstico que la puerta entera, pero el área pagada es
+     *  el rect: la sección que ganó o perdió una clave repinta su rect, no los 600x1024. */
+    fun invalidateTaggedRect(tag: String, rect: IntArray) {
         lastFullTag = tag
-        invalidate()
+        panelDirty = true
+        dirtyMarks.add(MarkedRect(Rect(rect[0], rect[1], rect[2], rect[3]), tag))
+        super.invalidate(rect[0], rect[1], rect[2], rect[3])
     }
 
     fun takeFullTag(): String = lastFullTag
 
-    override fun invalidate() {
+    /** **La puerta consumida.** La frame pregunta una vez por latido: si una puerta pidió la invalidación
+     *  entera en este latido, el `draw` paga el lienzo; si no, paga el rect de las secciones que cambió. El
+     *  nombre se queda para la línea (`full gate`), y la puerta se consume aquí para que no la pague el
+     *  latido siguiente. */
+    fun takeFullDoor(): Boolean {
+        val door = fullPending
+        fullPending = false
+        return door
+    }
+
+    /** Los rects de las secciones que cambió la firma, en el espacio del lienzo. */
+    fun sectionRects(dirty: Set<String>): List<IntArray> =
+        dirty.mapNotNull { ring.sectionRect(it) }
+
+    /** **La puerta nombrada.** Una invalidación entera sólo se paga si una puerta la pidió: la `gate` de
+     *  `TftRemoteUi`, el foco, el modo, el anillo que gana claves. La marca `raiz` lleva el nombre de la
+     *  puerta, y la frame lo escribe (`full gate`). */
+    fun invalidateTagged(tag: String) {
+        lastFullTag = tag
+        pendingDoor = tag
+        fullPending = true
         panelDirty = true
         dirtyMarks.add(MarkedRect(Rect(0, 0, width, height), "raiz"))
+        // **La puerta se oye.** Una puerta que paga el lienzo entero sin línea no se puede medir en campo
+        // (norma dura 5), y el banco la contaba por etiquetas repetidas. Dedupe de 1 s por puerta: el banco
+        // lee la rafa, no el ruido de cada frame.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDoorLogAt > 1000L) {
+            lastDoorLogAt = now
+            KoveLog.add("pintado", "puerta $tag · la capa paga el lienzo entero 600x1024")
+        }
+        super.invalidate()
+    }
+
+    /** **La invalidación entera de la raíz sólo la marcan las puertas.** `ViewRootImpl` invalida la raíz tras
+     *  cada trazado (limpia su estado de dibujado), y eso **no** es un cambio de contenido: los 1001 frames
+     *  de `tmp/bench/2026-11-27-bank18/` pagaron `clip 600x1024 quien raiz` a 1 Hz sin que el rider viera
+     *  nada nuevo. Un `invalidate()` sin puerta no marca rect: la capa se queda como está, y el frame blit
+     *  la bitmap sin repintar el árbol. */
+    override fun invalidate() {
+        val door = pendingDoor
+        pendingDoor = null
+        panelDirty = true
+        if (door != null) dirtyMarks.add(MarkedRect(Rect(0, 0, width, height), "raiz"))
         super.invalidate()
     }
 
