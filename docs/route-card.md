@@ -14,8 +14,21 @@ cambia el comportamiento de la carta.
 - La carta vacía pinta `la carta está vacía: un destino en la pill`, y `Calcular`, `Seguir`,
   `Vaciar`, las filas de paradas y las filas de rutas están mandadas por la cuenta de paradas
   **dentro de la carta pintada** (`calcEnabled`, `startEnabled`, `clearEnabled`), pintadas apagadas
-  cuando no hay parada. `RouteCardRulesTest` fija la visibilidad con 0 paradas, y
+  cuando no hay parada. **La puerta vacía es tappable**: `calcEnabled` y `clearEnabled` son `true` y la
+  letra sale suave, porque la pulsación tiene que escribir el motivo (`RouteOps.calcVariants` dice
+  `no hay destino para calcular rutas`, `RouteOps.clearRoute` dice `no hay paradas que vaciar`). Medido el
+  2026-11-26 en el teléfono: con `clearEnabled = routeSize > 0` la puerta desactivada se tragaba el motivo y
+  el log del teléfono entero no tenía ni una línea `no hay paradas que vaciar`. `Seguir` **sí** exige parada
+  (`startEnabled`): la regla del producto es `Seguir` activo sólo con ruta elegida.
+  `RouteCardRulesTest` fija la visibilidad con 0 paradas (`the empty card keeps the three doors of the
+  head`, `empty card leaves the letters soft, and the doors answer`), y
   `CalcVariantsActiveTest` fija la carta vacía pintada y `Calcular` dejando el bloque cerrado.
+  Medido el 2026-11-27 en `pbf6aeyp5p4dxss4` (`tmp/field/2026-11-27-carta-unica/`,
+  `tmp/field/2026-11-27-b1-calc-tandas/notes.txt`): `Vaciar` con la carta vacía escribe
+  `ruta: la carta: la carta está vacía: no hay paradas que vaciar`, `Calcular` con la carta vacía
+  escribe `ruta: la carta está vacía: no hay destino para calcular rutas`, y con una parada
+  `Calcular` pinta la línea de ruta (`map: línea de ruta: 7 marca(s), … -> pintada`) y `Seguir`
+  arranca la guía.
 - `ui/PhoneRoutesPanel.kt` está **borrado**, y `RemoteUiKeys.PREFIX_ROUTES` / `SECTION_ROUTES` se
   han ido: con dos superficies, el mismo `Calcular` y las mismas 4 filas tenían dos claves cada una
   (`card/calc` vs `routes/calc`), dos anillos, dos cartas pintadas, y `●` pulsaba la copia que el

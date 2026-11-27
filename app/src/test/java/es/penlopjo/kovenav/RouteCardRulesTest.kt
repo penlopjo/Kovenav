@@ -42,12 +42,14 @@ class RouteCardRulesTest {
         KoveRuntime.route.value = emptyList()
         KoveRuntime.nav = null
         KoveState.navRunning.value = false
-        // La carta vacía pinta `Calcular`, `Seguir` y `Vaciar` desactivados (`clearEnabled` es la regla
-        // de la carta, y la carta es la que no llama a la puerta), y `Calcular` responde con el motivo
-        // en el log: la carta vacía es la superficie que da la respuesta.
-        assertEquals(false, RouteCardRules.calcEnabled(0))
+        // La carta vacía pinta la letra suave, y **las puertas son tappables**: `Calcular` y `Vaciar`
+        // responden con el motivo en el log (`RouteOps.calcVariants` / `RouteOps.clearRoute`), y `Seguir`
+        // sigue desactivado porque la regla de `Seguir` es "ruta elegida". Medido el 2026-11-26 en el
+        // teléfono: `Vaciar` desactivado se tragaba el motivo (`no hay paradas que vaciar` no existía en
+        // el log del teléfono entero), así que la regla de la puerta vacía es tappable + letra suave.
+        assertEquals(true, RouteCardRules.calcEnabled(0))
         assertEquals(false, RouteCardRules.startEnabled(0))
-        assertEquals(false, RouteCardRules.clearEnabled(0))
+        assertEquals(true, RouteCardRules.clearEnabled(0))
         assertEquals(false, RouteOps.calcVariants("la carta vacía"))
         assertEquals(false, RouteOps.guide("la carta vacía"))
         assertEquals(true, KoveLog.dump().contains("la carta está vacía: no hay destino para calcular rutas"))
@@ -63,14 +65,15 @@ class RouteCardRulesTest {
     }
 
     @Test
-    fun `empty card disables Calcular, Seguir and Vaciar`() {
+    fun `empty card leaves the letters soft, and the doors answer`() {
         KoveRuntime.route.value = emptyList()
         KoveRuntime.nav = null
         KoveState.navRunning.value = false
 
-        assertEquals(false, RouteCardRules.calcEnabled(0))
+        // la carta vacía: `Calcular` y `Vaciar` se pintan suaves y son tappables, `Seguir` no
+        assertEquals(true, RouteCardRules.calcEnabled(0))
         assertEquals(false, RouteCardRules.startEnabled(0))
-        assertEquals(false, RouteCardRules.clearEnabled(0))
+        assertEquals(true, RouteCardRules.clearEnabled(0))
         assertEquals(false, RouteOps.calcVariants("la carta vacía"))
         assertEquals(false, RouteOps.guide("la carta vacía"))
     }

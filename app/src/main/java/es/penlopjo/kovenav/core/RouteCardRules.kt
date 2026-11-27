@@ -32,17 +32,20 @@ object RouteCardRules {
     fun visible(routeSize: Int, routeCardOpen: Boolean, routesOpen: Boolean): Boolean =
         routeCardOpen || routesOpen
 
-    /** `Calcular` is tappable when the card has at least one stop; `busy` only pauses the row
-     *  while the SDK sweep is running. A press with 0 stops is legal: `RouteOps.calcVariants`
-     *  writes the reason in the log, which is the diagnosis the rider cannot read on a hidden card. */
-    fun calcEnabled(routeSize: Int): Boolean = routeSize > 0
+    /** `Calcular` es siempre tappable: con la carta vacía se pinta suave y la pulsación escribe el
+     *  motivo (`RouteOps.calcVariants`), que es la respuesta que el rider no puede leer en dos letras.
+     *  La letra suave dice "no hay nada que calcular", y la línea de log dice por qué. */
+    fun calcEnabled(routeSize: Int): Boolean = true
 
     /** `Seguir` is tappable when the card has a route. It is the door that starts guidance. */
     fun startEnabled(routeSize: Int): Boolean = routeSize > 0
 
-    /** `Vaciar` is tappable when the card has stops. With 0 stops the press is a no-op and
-     *  `RouteOps.clearRoute` logs `la carta está vacía`, so a `Vaciar` that cannot be seen is not a door. */
-    fun clearEnabled(routeSize: Int): Boolean = routeSize > 0
+    /** `Vaciar` es siempre tappable: con la carta vacía se pinta suave, y la pulsación escribe
+     *  `la carta está vacía: no hay paradas que vaciar` (`RouteOps.clearRoute`). Medido el 2026-11-26
+     *  con el teléfono en la mesa: la puerta desactivada (`routeSize > 0`) se tragaba el motivo, y el log
+     *  del teléfono entero no tenía ni una línea `no hay paradas que vaciar`. Una puerta sin línea de log
+     *  no se puede comprobar en el campo, así que la regla es tappable y el color suave. */
+    fun clearEnabled(routeSize: Int): Boolean = true
 
     /** `🛣` opens/closes the routes block inside the card. It is a visibility rule, not a route
      *  action, so the next state of the block is simply its inverse. */

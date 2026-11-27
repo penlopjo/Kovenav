@@ -169,9 +169,26 @@ escala y dirección del raíl, token del espejo, WiFi guardada, bandas del pinta
   quita carta, overlay amarillo, coordenadas del envelope y gráfico del SDK; y con la carta vacía `🛣` pinta
   la carta con la cabecera del motivo y cada puerta escribe su motivo (`no hay ruta`, `no hay destino para
   calcular rutas`, `no hay paradas que vaciar`). `capture.ps1 -Slug carta-unica -Dump -Screen`.
-- [ ] **B2 · La carta de guiado y `■`.** Tras `Seguir` se ve la carta de giro arriba-izquierda y `■` está
-  rojo; el log dice `la guía arranca: navRunning es true, así que ■ está en la columna`.
-  `capture.ps1 -Slug guia-turn-card -Dump -Screen`.
+  **Medida la primera mitad el 2026-11-27** (`tmp/field/2026-11-27-carta-unica/`,
+  `tmp/field/2026-11-27-b1-calc-tandas/notes.txt`): la carta vacía pinta la cabecera del motivo,
+  `Vaciar` escribe `ruta: la carta: la carta está vacía: no hay paradas que vaciar`, `Calcular`
+  escribe `ruta: la carta está vacía: no hay destino para calcular rutas`, `Calcular` es visible en la
+  cabecera con 1 parada sin abrir `🛣`, y la 1a tanda abre el bloque. **La 2a tanda no cierra el
+  bloque: eso no pasa.** La segunda tanda cae en `la tanda de rutas ya está en curso`, y el SDK
+  arranca guidance con `setDestinations`, así que la carta se cierra por la regla de `Seguir` y
+  `Calcular` sale del árbol (`Panel de rutas off`). B1 queda abierta hasta que la tanda del SDK
+  no arranque guidance y la 2a tanda deje de cerrar la carta.
+- [x] **B2 · La carta de guiado y `■`** — **medido el 2026-11-27 en el teléfono**
+  (`tmp/field/2026-11-27-b2-guiando/`, `tmp/field/2026-11-27-b2-guiando-fijo/notes.txt`, teléfono
+  1080x2400, 1 parada, guía en marcha): `■` está en la columna y su caja es roja
+  (124,110,105), el log dice `guía: la guía arranca: navRunning es true, así que ■ está en la
+  columna`, y `banco del anillo` lee `N ◎ + − 🗺 🛣 ■`. **Se encontró y se arregló una falla**:
+  el `Route status: ROUTE_CANCELED` del re-ruteo del SDK dejaba `navRunning` false con la guía
+  corriendo, la columna perdía `■`, y el panel pintaba `ruta: planificando` (la medida y el
+  arreglo, en `docs/nav-sdk.md`). La carta de giro de la app **no** se pinta en el banco quieto
+  (`GuidanceCard.visible` exige un paso real del SDK, y el teléfono no se movía); la carta amarilla
+  del SDK sí se midió (215,207,50). **`■` en la TFT y la carta pintada de la Kove son
+  [hardware]** (A11, A15, A26).
 - [ ] **B3 · El radar sale de la carta.** Con una ruta en la carta, la carta **no** tiene lista
   `Radares del camino`, línea del censo, filas de radares, teja `Avisos` ni línea 1 km / 500 m / 200 m;
   `Calcular`, `Seguir`, `Vaciar`, los waypoints y las filas `🛣` siguen pintados. La teja `📷` del panel `🗺`
