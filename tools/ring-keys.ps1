@@ -34,10 +34,14 @@
 # Exit code 1 = drift. The JVM unit test (`app/src/test/.../RemoteUiRingTest.kt`) covers the
 # builders and the uniqueness of the constants; this script covers the call sites.
 #
-# `ui/PhoneUi.kt` is **not** checked: its keys are the titles of the main-screen tiles and the
-# keys of the menu's search screen (owner `main`, see `RemoteUiKeys`), and the panel never draws
-# the main screen, so there is no parity to keep. Its coverage gap (the switches, permissions and
-# permission rows of Tracks / Conexión / Ajustes) lives in `TODO-mando-ui.md` (P4).
+# `ui/PhoneUi*.kt` is **not** checked: the menu was split into one file per screen (AGENTS.md,
+# hard rule 9: `PhoneUi.kt` + `PhoneUiMain.kt` + `PhoneUiSearch.kt` + `PhoneUiTracks.kt` +
+# `PhoneUiConnection.kt` + `PhoneUiSettings.kt` + `PhoneUiSettingsRoutes.kt` + `PhoneUiWidgets.kt`),
+# and its keys are the titles of the main-screen tiles and the keys of the menu's search screen
+# (owner `main`, see `RemoteUiKeys`), so there is no parity to keep: the panel never draws the menu.
+# The list above is **by name**, so the new menu files stay out by the same rule. The coverage gap
+# (the switches, permissions and permission rows of Tracks / Conexión / Ajustes) lives in
+# `TODO-mando-ui.md` (P4).
 
 param(
     # The two source files, overridable so the check can be run against a mutated copy (the

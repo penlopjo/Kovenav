@@ -59,8 +59,8 @@ Package: `es.penlopjo.kovenav`
   root leak, and it is the last step of a closing chain.
 - **Read `docs/testing.md` before running any session**: it owns the rules, the scripts
   (`capture.ps1`, `bench.ps1`, `fps.ps1`, `tft-bank.ps1`, `kove-shape.ps1`, `palette-audit.ps1`,
-  `test-jvm.ps1`, `sweeps.ps1`), the retention, the reference benchmark numbers, the JVM class coverage
-  and the field protocol.
+  `test-jvm.ps1`, `sweeps.ps1`, `size-check.ps1`), the retention, the reference benchmark numbers, the
+  JVM class coverage and the field protocol.
 
 ## Hard rules (the ones that regress the app when forgotten)
 
@@ -95,6 +95,18 @@ Package: `es.penlopjo.kovenav`
    tiles: the app measures them and paints between them.
 8. **Scripts print ASCII only** (PowerShell 5.1 reads a `.ps1` in the system ANSI codepage, so accents
    arrive as mojibake). Spanish lives in the docs.
+9. **No file of the app passes 600 lines.** `powershell -File tools/size-check.ps1` is the check
+   (exit 1 = a file over the limit; it runs in the closing chain next to `root-sweep.ps1`). A file that
+   long is where a rule gets lost, so it is split **by surface, not by line count**: one phone screen =
+   one file (`ui/PhoneUiMain.kt`, `ui/PhoneUiSearch.kt`, …, one per `Screen`), one painted family = one
+   file (`mirror/TftPanelCards.kt`, …), a service goes its lifecycle, its paint loop and its probes
+   apart, and the shared widgets go to the file that owns the shape (`ui/KoveStyle.kt`). The rule
+   comments travel **with** the code they describe: a rule comment left in the old file is a rule
+   nobody reads. Splitting is **moving**, never rewriting: the keys, the log lines, the band names and
+   the field words stay word for word, the public doors (`PhoneUi`, `MirrorService`, the activities) keep
+   their signature, and private helpers become `internal` in their new file. `tools/ring-keys.ps1` lists
+   the files it scans by name, so a new ring file enters the list the same day it is born; the
+   phone-menu files (`ui/PhoneUi*.kt`) stay out of it (the panel never draws the menu).
 
 ## Docs index (read only when the task touches that area)
 

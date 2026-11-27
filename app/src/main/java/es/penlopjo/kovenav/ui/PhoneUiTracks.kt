@@ -1,0 +1,231 @@
+package es.penlopjo.kovenav.ui
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveScroll
+import es.penlopjo.kovenav.core.TbtInfo
+
+/**
+ * **Gestión de tracks**: los waypoints del track, `Navegar` / `Parar` / `Vaciar`, el GPX, la
+ * simulación y la lectura de los pasos del SDK. Sale de `PhoneUi.kt` (regla dura 9). Cada botón se
+ * registra **sólo cuando está habilitado**: un anillo sobre un botón disabled es una pulsación que
+ * no responde, y el rider lee el anillo.
+ */
+@Composable
+internal fun PhoneUiTracksScreen(
+    form: PhoneUiForm,
+    act: PhoneUiActions,
+    route: List<Prediction>,
+    navRunning: Boolean,
+    navStatus: String,
+    tbt: TbtInfo,
+    stepsKeys: List<String>,
+    night: Boolean,
+) {
+    var screen by form.screen
+    var simulate by form.simulate
+    var speed by form.speed
+    // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
+    // los escribió, así que el código de la pantalla es el de antes, palabra por palabra.
+    val onAcceptTerms = act.onAcceptTerms
+    val onClearRoute = act.onClearRoute
+    val onExportGpx = act.onExportGpx
+    val onImportRoute = act.onImportRoute
+    val onRemoveFromRoute = act.onRemoveFromRoute
+    val onShowMap = act.onShowMap
+    val onStartNav = act.onStartNav
+    val onStopNav = act.onStopNav
+    TopBar("Gestión de tracks", { screen = PhoneUiScreen.Main })
+
+    Section("Waypoints del track") {
+        if (route.isEmpty()) {
+            Text("Track vacío: usa la búsqueda para añadir lugares.")
+        }
+        // The same lazy rule as «Buscar destino»: inside the screen's
+        // `verticalScroll` a plain `forEach` composes **every** waypoint, so the ring
+        // walked rows below the fold the rider cannot see, and `●` quit a stop nobody
+        // was looking at. This screen draws only `Quitar` (the order of a saved track
+        // is edited in the search screen), so the door knows `rowsOfWayDel`.
+        val wayState = rememberLazyListState()
+        RemoteUiLazyColumn(
+            RemoteUiKeys.SECTION_WAYPOINTS,
+            "waypoints del track",
+            wayState,
+            rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = KoveScroll.PAGE.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+        ) {
+            itemsIndexed(route) { i, p ->
+                val delKey = RemoteUiKeys.wayDel(p.placeId)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = { onRemoveFromRoute(p) },
+                        modifier = Modifier
+                            .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
+                            .remoteUiRing(delKey, KoveShape.FIELD.dp),
+                    ) { Text("Quitar") }
+                }
+            }
+        }
+        RemoteUiScrollHint(wayState, night, "waypoints")
+    }
+
+    Section("Acciones del track") {
+        // Every button registers **only when it is enabled**: a ring sitting on a
+        // disabled button is a press that answers nothing, and the rider reads the
+        // ring, so the ring has to be on what can be pressed.
+        val canNav = route.isNotEmpty()
+        val navAction: () -> Unit = { onStartNav(simulate, speed) }
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            Button(
+                onClick = navAction,
+                enabled = canNav,
+                // `Navegar` is the start of the guide, the same control as `Seguir
+                // ruta` in the card, so the same key (`card-start`).
+                modifier = Modifier.then(
+                    if (canNav) {
+                        Modifier
+                            .remoteUiTarget(RemoteUiKeys.CARD_START, "Navegar", navAction)
+                            .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
+                    } else Modifier,
+                ),
+            ) {
+                Text("Navegar")
+            }
+            OutlinedButton(
+                onClick = onStopNav,
+                enabled = navRunning,
+                // `Parar` is the stop of the guide, the same key as the `■` tile.
+                modifier = Modifier.then(
+                    if (navRunning) {
+                        Modifier
+                            .remoteUiTarget(RemoteUiKeys.TILE_STOP, "Parar la guía", onStopNav)
+                            .remoteUiRing(RemoteUiKeys.TILE_STOP, KoveShape.FIELD.dp)
+                    } else Modifier,
+                ),
+            ) { Text("Parar") }
+            OutlinedButton(
+                onClick = onClearRoute,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar track", onClearRoute)
+                    .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.FIELD.dp),
+            ) { Text("Vaciar") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            OutlinedButton(
+                onClick = onShowMap,
+                modifier = Modifier
+                    .weight(1f)
+                    .remoteUiTarget(RemoteUiKeys.MAIN_SHOW_MAP, "Ver mapa en el teléfono", onShowMap)
+                    .remoteUiRing(RemoteUiKeys.MAIN_SHOW_MAP, KoveShape.FIELD.dp),
+            ) {
+                Text("Ver mapa en el teléfono", maxLines = 1)
+            }
+        }
+        // `Exportar GPX` + `Importar GPX/KML` eat ≈330 dp of the ≈304 dp the card
+        // leaves: on one line the last button was measured with the little width
+        // that remained and its letters went down the screen one by one (the same
+        // overflow of the log row). Two rows, each button in its own line.
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            OutlinedButton(
+                onClick = onExportGpx,
+                enabled = canNav,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (canNav) {
+                            Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_EXPORT_GPX, "Exportar GPX", onExportGpx)
+                                .remoteUiRing(RemoteUiKeys.MAIN_EXPORT_GPX, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ),
+            ) {
+                Text("Exportar GPX", maxLines = 1)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            OutlinedButton(
+                onClick = onImportRoute,
+                modifier = Modifier
+                    .weight(1f)
+                    .remoteUiTarget(RemoteUiKeys.MAIN_IMPORT_GPX, "Importar GPX/KML", onImportRoute)
+                    .remoteUiRing(RemoteUiKeys.MAIN_IMPORT_GPX, KoveShape.FIELD.dp),
+            ) { Text("Importar GPX/KML", maxLines = 1) }
+        }
+        // A switch is a **toggle**: `●` writes the opposite of the value being
+        // drawn, so the log line is the press the rider sees, not the value the
+        // lambda captured when the row was composed.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = simulate,
+                onCheckedChange = { simulate = it },
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.MAIN_SIMULATE, "Simular", { simulate = !simulate })
+                    .remoteUiRing(RemoteUiKeys.MAIN_SIMULATE, KoveShape.FIELD.dp),
+            )
+            Text("Simular (prueba sin mover la moto)", fontSize = KoveSp.BODY.sp)
+        }
+        if (simulate) {
+            // A `Slider` cannot be dragged with the remote, so the ring on it is a
+            // **step**: `●` sube 10 km/h and volta a empezar en el techo. The label
+            // names the value being set, so the log says the speed the rider chose.
+            Slider(
+                value = speed,
+                onValueChange = { speed = it },
+                valueRange = 10f..120f,
+                onValueChangeFinished = {},
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.MAIN_SPEED, "Simular a ${speed.toInt()} km/h", {
+                        speed = if (speed + 10f > 120f) 10f else speed + 10f
+                    })
+                    .remoteUiRing(RemoteUiKeys.MAIN_SPEED, KoveShape.FIELD.dp),
+            )
+            Text(
+                "Velocidad simulada: ${speed.toInt()} km/h · ● sube 10 km/h y volta a empezar",
+                fontSize = KoveSp.BODY.sp,
+            )
+        }
+        OutlinedButton(
+            onClick = onAcceptTerms,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.MAIN_ACCEPT_TERMS, "Aceptar términos del SDK", onAcceptTerms)
+                .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, KoveShape.FIELD.dp),
+        ) { Text("Aceptar términos Navigation SDK") }
+    }
+
+    Section("Indicaciones") {
+        Text(navStatus, fontWeight = FontWeight.Bold)
+        Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
+        if (stepsKeys.isNotEmpty()) {
+            Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = KoveSp.META.sp)
+        }
+    }
+}
