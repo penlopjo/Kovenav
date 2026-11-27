@@ -196,7 +196,14 @@ object RouteLine {
                 }
             }
         }
-        return out.sortedBy { it.kmAlong }.take(MAX_MARKS)
+        val sorted = out.sortedBy { it.kmAlong }
+        if (sorted.size <= MAX_MARKS) return sorted
+        // **Las dos puntas no son negociables** (medido en campo el 2026-11-27: `en la linea de progreso no
+        // se ve ni la salida ni la llegada, parece que se sale de los bordes`). El `take` puro cortaba por
+        // km, y la llegada (`km = totalKm`, la más lejana) era la primera en caer. El tope se queda con la
+        // llegada y con los más cercanos al rider; `lay` ya pone la llegada en la fila de arriba
+        // (`rankOf(DEST) = 0`) y la salida en la de abajo, así que el raíl se queda con sus dos bordes.
+        return (sorted.take(MAX_MARKS - 1) + sorted.last()).distinct().sortedBy { it.kmAlong }
     }
 
     /**

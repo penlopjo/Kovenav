@@ -385,4 +385,27 @@ class RouteLineTest {
         assertEquals(50.0, RouteRoad.lengthKm(one), 0.1)
         assertEquals(0.0, RouteRoad.lengthKm(listOf(40.0 to 0.0)), 0.1)
     }
+
+    /** **Las dos puntas del raíl no se cortan** (medido en campo el 2026-11-27: `en la línea de progreso
+     *  no se ve ni la salida ni la llegada, parece que se sale de los bordes`). El `take(MAX_MARKS)` puro
+     *  cortaba por km, y la llegada (`km = totalKm`) era la primera en caer. Con 10 gasolineras, el raíl
+     *  tiene que conservar la salida y la llegada, y `lay` pone la llegada en la fila de arriba y la salida
+     *  en la de abajo. */
+    @Test
+    fun `the cap keeps the two ends of the rail`() {
+        val road = route2.mapNotNull { coords[it.placeId] }
+        val pois = (1..10).map { gas("G$it", 40.0 + it * 0.036, 0.0) }
+        val plan = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2, road)
+        assertTrue(plan.size <= RouteLine.MAX_MARKS)
+        assertEquals("wp", plan.first().kind)
+        assertEquals("dest", plan.last().kind)
+        // El raíl coloca la salida en la fila de abajo y la llegada en la de arriba: ninguna sale del borde.
+        val placed = RouteLine.lay(plan, total2, 640, 64)
+        assertTrue(placed.any { it.mark.kind == "dest" && it.y == 0 })
+        assertTrue(placed.any { it.mark.kind == "wp" && it.y == 640 - 64 })
+        // Guiando, la salida queda **detrás** del rider (así es), y la llegada sigue en el raíl.
+        val guide = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), 5.0, total2, road)
+        assertEquals("dest", guide.last().kind)
+        assertTrue(guide.none { it.kmAlong <= 5.0 })
+    }
 }
