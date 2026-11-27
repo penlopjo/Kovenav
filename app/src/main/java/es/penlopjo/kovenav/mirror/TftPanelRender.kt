@@ -511,11 +511,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las tres filas son la carta, y
         // la carta entera es la sección pagada, así que las filas se reconstruyen todas.
         while (telemetryCard.childCount > 0) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
-        val values = Telemetry.valuesOf(
-            KoveState.batteryPct.value,
-            KoveState.bikeRangeKm.value,
-            KoveState.bikeFuelL.value,
-        )
+        val values = Telemetry.valuesOf(KoveState.batteryPct.value, KoveState.bike.value)
         rows.forEach { label ->
             val lp = skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = skin.dp(KoveSpace.XS.toInt())

@@ -5,10 +5,15 @@ param(
     [string[]]$Send = @()        # paquetes hex a escribir, en orden (sin espacios)
 )
 
-# **A35: la caza de la telemetria de la cabecera** (docs/tft-feed.md). La app no recibe datos de la moto hoy:
-# BleClient solo trae las teclas del manillar, y el puerto de control 17818 solo se usa para espejo y HUD. Esta
-# sondeo abre el puerto de control, escribe los paquetes del handshake que la app ya conoce, y vuelca la
-# respuesta en hex para ver si la cabecera manda autonomia, litros, bateria o cualquier frame de datos.
+# **A35: la caza de la telemetria de la cabecera** (docs/tft-feed.md). La telemetria de la moto esta documentada
+# en nakturk/kovemirror (Protocol.md): la consulta CAR_INFO
+#   {"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}
+# responde {"msg_id":10,"item":3,"tire_pressure":..,"remaining_oil":..,"endurance":..}. KoveNav **ya la manda** en
+# el handshake de BLE (BleClient) y **ya la parsea** (BleClient.parseTelemetry, item 3 -> KoveState.bike). La carta
+# de telemetria lee KoveState.bike, y el centinela -1 se pinta '-' con la unidad.
+# Este sondeo abre el puerto de control 17818, escribe el handshake y el CAR_INFO enmarcado (EE FD + longitud BE +
+# JSON + FF), y vuelca la respuesta en hex crudo: sirve para ver si la cabecera empuja el frame de item 3 por TCP
+# ademas del BLE.
 #
 # El log va a tmp/device/<fecha>-telemetry/ (regla de tmp/). La salida es ASCII: PowerShell 5.1 lee el .ps1 en
 # la pagina ANSI del sistema, y los acentos llegan como mojibake.
@@ -27,9 +32,19 @@ function Hex([byte[]]$b) { ($b | ForEach-Object { $_.ToString("X2") }) -join "" 
 
 # Los paquetes del handshake que la app ya conoce (KoveProtocol.kt), por defecto en este orden.
 if ($Send.Count -eq 0) {
+    # El CAR_INFO enmarcado: EE FD + longitud big-endian (0x00 00 00 34 = 52) + JSON + FF.
+    $carInfo = '{"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}'
+    $json = [System.Text.Encoding]::UTF8.GetBytes($carInfo)
+    $frame = New-Object byte[] ($json.Length + 7)
+    $frame[0] = 0xEE; $frame[1] = 0xFD
+    $frame[2] = 0; $frame[3] = 0
+    $frame[4] = [byte][math]::Floor($json.Length / 256); $frame[5] = [byte]($json.Length % 256)
+    for ($i = 0; $i -lt $json.Length; $i++) { $frame[6 + $i] = $json[$i] }
+    $frame[$json.Length + 6] = 0xFF
     $Send = @(
         "020100000000",   # HEARTBEAT_PACKET
         "010100000000",   # pingPacket
+        ((($frame | ForEach-Object { $_.ToString('X2') }) -join '')).ToUpper()
     )
 }
 

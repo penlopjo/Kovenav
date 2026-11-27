@@ -604,8 +604,7 @@ fun PhoneMapScreen(
         // que lee la **panel pintado**, y la carta no pide nunca una bandera interna (el crash del 2026-11-27).
         val telemetryValues = Telemetry.valuesOf(
             KoveState.batteryPct.collectAsState().value,
-            KoveState.bikeRangeKm.collectAsState().value,
-            KoveState.bikeFuelL.collectAsState().value,
+            KoveState.bike.collectAsState().value,
         )
         val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
         val railRoomHdp = with(density) {

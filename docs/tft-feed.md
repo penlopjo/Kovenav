@@ -507,12 +507,24 @@ sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida d
   **línea de progreso**). La línea audible es `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
 - `PanelLayersTest` (12) fija que una lectura nueva de batería, una bandera de Ajustes, o una fila que pasa a
   `-` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`.
-- **La caza (A35, `[hardware]`)**: la app no recibe telemetría de la moto hoy. El sondeo es
+- **La telemetría de la moto está en el BLE, y la app ya la pide** (el hallazgo del rider del 2026-11-27,
+  verificado contra `nakturk/kovemirror` y su `Protocol.md`): el handshake de BLE (`BleClient`) manda
+  `{"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}`, y la cabecera responde
+  `{"msg_id":10,"item":3,"tire_pressure":..,"remaining_oil":..,"endurance":..}`. `BleClient.parseTelemetry`
+  **ya parsea** `msg_id` 10: `item` 1 trip, `item` 2 odómetro, `item` 3 presión/litros/autonomía, `item` 6
+  firmware, `item` 11 capacidades. La mesa de la carta es `KoveState.bike`, y el **centinela es -1** (el campo no
+  ha llegado): `Telemetry.rangeOf` / `Telemetry.fuelOf` lo traducen a `-` con la unidad.
+  **El bug de las dos fuentes** (la causa de `Aut`/`Comb` siempre `-`): la carta leía `KoveState.bikeRangeKm` y
+  `KoveState.bikeFuelL`, dos Flows que **nadie escribía**, mientras el parser escribía `KoveState.bike`. Los dos
+  Flows fuera, y la carta lee la mesa (norma dura 3). La puerta audible es
+  `telemetría: cabecera: Aut 142 km · Comb 6,0 l · presión 0`, en `BleClient.parseTelemetry`.
+- **La caza (A35, `[hardware]`)**: el log de las sesiones del 2026-11-27 **no tiene ninguna línea `BLE <-`**, así
+  que el teléfono no estaba conectado al BLE de la moto (la moto apagada, en el garage). Con la moto encendida y
+  el BLE emparejado, la carta se llena sola: no hay que tocar nada más. El sondeo es
   `tools/tft-telemetry-probe.ps1 -Ip <IP del hotspot> -Seconds 20`, que abre el puerto de control `17818`,
   escribe los paquetes del handshake (`HEARTBEAT_PACKET`, `pingPacket`) y vuelca la respuesta en hex a
   `tmp/device/<fecha>-telemetry/probe.log`. Si sale una trama `EE FD` + JSON con autonomía/litros, el parser
-  entra en `core/KoveProtocol.kt` + `KoveState.bikeRangeKm` / `KoveState.bikeFuelL`, y la fila deja de pintarse
-  con `-`. Si no sale nada, `Aut` y `Comb` siguen con `-`, y la carta se queda con la fila pintada.
+  entra en `core/KoveProtocol.kt`, y la fila deja de pintarse con `-`. Si no sale nada, `Aut` y `Comb` siguen con `-`, y la carta se queda con la fila pintada.
 - **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
   entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba `KoveState.batteryPct`
   en `null` hasta el primer cambio de batería. `core/BatteryReader.kt` publica la entrega del registro.

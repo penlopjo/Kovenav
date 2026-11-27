@@ -889,9 +889,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             // **La firma de la carta de telemetría** (A35): la palabra de las banderas y las tres lecturas, en
             // la forma que la carta imprime. Un temblor de batería no repinta: la firma es la lectura pintada.
             telemetryFlags = Telemetry.rows(KoveState.telemetryFlags.value).joinToString(" "),
-            battery = Telemetry.pctLabel(KoveState.batteryPct.value) ?: "sin dato",
-            range = Telemetry.rangeLabel(KoveState.bikeRangeKm.value) ?: "sin dato",
-            fuel = Telemetry.fuelLabel(KoveState.bikeFuelL.value) ?: "sin dato",
+            battery = Telemetry.pctLabel(KoveState.batteryPct.value),
+            range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
+            fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
         )
         // **La firma es por sección**: la respuesta es el conjunto de secciones que cambiaron, y el
         // pintado paga sólo esas. `panel 46 ms` del banco era la firma única que reconstruía todo.

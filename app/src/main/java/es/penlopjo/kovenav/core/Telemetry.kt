@@ -45,17 +45,27 @@ object Telemetry {
     /** La fila entera que pinta la superficie: `Bat 87 %`, `Aut - km`, `Comb - l`. */
     fun rowLine(label: String, value: String): String = "$label $value"
 
+    /** **La mesa de la carta es `KoveState.bike`** (la lectura de la cabecera, `docs/tft-feed.md` § *la carta de
+     *  telemetría pintada*): `endurance` son km de autonomía, `remaining_oil` son litros. **El -1 es el centinela
+     *  de `BikeInfo`** (la cabecera no ha mandado el campo), y se traduce a `null` aquí, en la única puerta que
+     *  convierte la lectura de la moto en la palabra que el rider lee. Antes había **dos fuentes para una fila**:
+     *  el parser de BLE escribía `KoveState.bike`, y la carta leía `KoveState.bikeRangeKm` / `bikeFuelL`, dos Flows
+     *  que nadie escribía nunca — por eso `Aut` y `Comb` salían `-` con la moto encendida. */
+    fun rangeOf(bike: BikeInfo): Double? = if (bike.endurance < 0) null else bike.endurance.toDouble()
+
+    fun fuelOf(bike: BikeInfo): Double? = if (bike.remainingOil < 0) null else bike.remainingOil.toDouble()
+
     /** **Las lecturas indexadas por la palabra que el rider lee** (`Bat`, `Aut`, `Comb`), no por el nombre
      *  interno de la fila. **El crash del 2026-11-27** fue una carta del teléfono que pedía `values["Bat"]` a un
      *  mapa indexado por `battery`, y `getValue` de Kotlin reventó con `NoSuchElementException` (la letra es de
      *  la carta, la bandera es de Ajustes: **una mesa, y la mesa es la del rider**). La mesa vive en `core`
      *  (norma dura 3), y las dos superficies la leen. */
-    fun valuesOf(battery: Int?, range: Double?, fuel: Double?): Map<String, String> =
+    fun valuesOf(battery: Int?, bike: BikeInfo): Map<String, String> =
         ROWS.associate { (flag, label) ->
             label to when (flag) {
                 BATTERY -> pctLabel(battery)
-                RANGE -> rangeLabel(range)
-                else -> fuelLabel(fuel)
+                RANGE -> rangeLabel(rangeOf(bike))
+                else -> fuelLabel(fuelOf(bike))
             }
         }
 

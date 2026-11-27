@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.BikeInfo
 import es.penlopjo.kovenav.core.Telemetry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,16 +45,35 @@ class TelemetryTest {
      *  pinta tiene su valor en la mesa. */
     @Test
     fun `the values are keyed by the word the rider reads`() {
-        val values = Telemetry.valuesOf(87, null, 2.3)
+        val values = Telemetry.valuesOf(87, BikeInfo(remainingOil = 2, endurance = 142))
         assertEquals(setOf("Bat", "Aut", "Comb"), values.keys)
         assertEquals("87 %", values["Bat"])
-        assertEquals("- km", values["Aut"])
-        assertEquals("2,3 l", values["Comb"])
+        assertEquals("142 km", values["Aut"])
+        assertEquals("2,0 l", values["Comb"])
         // Cada fila que la carta pinta tiene su valor, y la fila entera sale sin pedir la bandera interna.
         Telemetry.rows(setOf("battery", "range", "fuel")).forEach {
             assertEquals(it + " " + values.getValue(it), Telemetry.rowLine(it, values.getValue(it)))
         }
+        assertEquals("Aut 142 km", Telemetry.rowLine("Aut", values.getValue("Aut")))
+    }
+
+    /** **La fuente de `Aut` y `Comb` es la cabecera, y la mesa es una** (la lectura del rider del 2026-11-27:
+     *  `Aut` y `Comb` no salían). El parser de BLE escribe `KoveState.bike` (`msg_id` 10 `item` 3, `endurance` km
+     *  y `remaining_oil` litros), y el **centinela de `BikeInfo` es -1** (el campo no ha llegado). La carta lee la
+     *  mesa, y el -1 se traduce a `-` con la unidad. */
+    @Test
+    fun `the bike reading fills Aut and Comb, and the sentinel prints the dash`() {
+        assertEquals(142.0, Telemetry.rangeOf(BikeInfo(endurance = 142)))
+        assertEquals(2.0, Telemetry.fuelOf(BikeInfo(remainingOil = 2)))
+        assertEquals(null, Telemetry.rangeOf(BikeInfo()))
+        assertEquals(null, Telemetry.fuelOf(BikeInfo()))
+        val values = Telemetry.valuesOf(null, BikeInfo())
         assertEquals("Aut - km", Telemetry.rowLine("Aut", values.getValue("Aut")))
+        assertEquals("Comb - l", Telemetry.rowLine("Comb", values.getValue("Comb")))
+        val bike = Telemetry.valuesOf(67, BikeInfo(remainingOil = 6, endurance = 160))
+        assertEquals("Bat 67 %", Telemetry.rowLine("Bat", bike.getValue("Bat")))
+        assertEquals("Aut 160 km", Telemetry.rowLine("Aut", bike.getValue("Aut")))
+        assertEquals("Comb 6,0 l", Telemetry.rowLine("Comb", bike.getValue("Comb")))
     }
 
     @Test

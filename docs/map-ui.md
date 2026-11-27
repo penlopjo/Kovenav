@@ -160,10 +160,12 @@ rótulo** (`TELEMETRÍA` no se pinta, la carta son las tres filas) y cuelga del 
   es clave de teléfono, y `tools/ring-keys.ps1` sigue verde (movil 43, TFT 38, sin clave nueva en la Kove).
 - **Puertas audibles** (norma dura 5): `Ajustes: telemetría · Bat ON, Aut ON, Comb ON` por cambio de bandera,
   `telemetría: batería 87 %` por lectura, y `pintado: telemetría · N fila(s) · banda de abajo Xpx` por pintado.
-- **La fuente de `Aut` y `Comb` no existe hoy** (medido en el código el 2026-11-27): `BleClient` solo trae las
-  teclas del manillar, y el puerto `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD. Las dos
-  filas se pintan `Aut - km` / `Comb - l`, y la carta **no se oculta**: el rider ve que el interruptor está ON
-  y que la cabecera no manda el dato. La caza es **A35**, con `tools/tft-telemetry-probe.ps1 -Ip <hotspot>`
+- **La fuente de `Aut` y `Comb` es el BLE de la cabecera** (el hallazgo del rider del 2026-11-27, verificado
+  contra `nakturk/kovemirror`): `BleClient` manda `CAR_INFO` en el handshake, la cabecera responde
+  `msg_id` 10 `item` 3 con `remaining_oil` (litros) y `endurance` (km), y `BleClient.parseTelemetry` la escribe
+  en `KoveState.bike`. **La carta lee la mesa, no un Flow suyo** (el bug de las dos fuentes está en
+  `docs/tft-feed.md` § *la carta de telemetría pintada*). La carta **no se oculta**: con la moto apagada el rider
+  ve `Aut - km` / `Comb - l` y el interruptor ON. La caza es **A35**, con `tools/tft-telemetry-probe.ps1 -Ip <hotspot>`
   (`docs/tft-feed.md` § *La carta de telemetría pintada*).
 - **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la
   última entrega *sticky*, y publicar solo en el `onReceive` dejaba la carta en `-` hasta el primer cambio de

@@ -109,11 +109,11 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 364 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 365 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), la
-prueba nueva de `TelemetryTest` (5) (**Bat, Aut, Comb** en el orden del rider, la fila `-` con la unidad,
+prueba nueva de `TelemetryTest` (6) (**Bat, Aut, Comb** en el orden del rider, la fila `-` con la unidad,
 la línea de la puerta, y la mesa de lecturas indexada por la palabra del rider (el crash `Key Bat is missing in
 the map` del 2026-11-27)) y la
 prueba nueva de `MapCentreTest` (**el centro del área que el rider ve**, con las bandas medidas, y la cámara

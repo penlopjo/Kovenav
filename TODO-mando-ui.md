@@ -274,11 +274,15 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
   entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba la carta en `-` hasta el
   primer cambio de batería — `BatteryReader.start` publica la entrega del registro. **`Aut` y `Comb` no la tienen**
-  (medido en el código el 2026-11-27): `BleClient` solo trae las teclas del
-  manillar, y `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD, así que las dos filas pintan
-  `- km` / `- l` y la carta **no se oculta**. **La caza** es el sondeo del puerto de control:
+  (el hallazgo del rider del 2026-11-27, verificado contra `nakturk/kovemirror` y
+  su `Protocol.md`): el handshake de BLE (`BleClient`) manda `{"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}`,
+  la cabecera responde `{"msg_id":10,"item":3,"tire_pressure":..,"remaining_oil":..,"endurance":..}`, y
+  `BleClient.parseTelemetry` **ya lo escribía** en `KoveState.bike`. La carta leía `KoveState.bikeRangeKm` /
+  `KoveState.bikeFuelL`, dos Flows que **nadie escribía nunca**. **Los dos Flows fuera**: la mesa
+  `Telemetry.valuesOf(battery, bike)` lee `KoveState.bike`, y `rangeOf` / `fuelOf` traducen el **centinela -1** a
+  `-` con la unidad. Puerta audible nueva: `telemetría: cabecera: Aut 142 km · Comb 6,0 l · presión 0`. **La caza** es el sondeo del puerto de control:
   `tools/tft-telemetry-probe.ps1 -Ip <hotspot> -Seconds 20` (hex crudo a `tmp/device/<fecha>-telemetry/`), y la
-  lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (5) y `PanelLayersTest` (12)
+  lectura de qué campo es autonomía/litros se anota en `notes.txt`. `TelemetryTest` (6) y `PanelLayersTest` (12)
   fijan la regla en la JVM. **El log del 23:13 del 2026-11-27 reventó dos veces** con
   `NoSuchElementException: Key Bat is missing in the map` en `TelemetryCard`: la carta pedía la palabra del
   rider a un mapa indexado por la bandera interna. La mesa es `Telemetry.valuesOf` (`core`), indexada por

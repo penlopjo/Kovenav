@@ -17,6 +17,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.Telemetry
 import java.util.LinkedList
 import java.util.UUID
 import org.json.JSONObject
@@ -398,6 +399,19 @@ class BleClient(private val context: Context) {
             6 -> bike.copy(version = json.optString("version", bike.version))
             11 -> bike.copy(wifiFeature = json.optInt("wifi", bike.wifiFeature))
             else -> bike
+        }
+        // **La puerta es audible** (norma dura 5): la lectura de la cabecera que la carta pinta se nombra en la
+        // lengua de la carta, así que en campo se ve si `Aut`/`Comb` entraron y cuándo. Solo `item` 3 (autonomía y
+        // litros), y solo cuando la lectura pinta cambia.
+        if (json.optInt("item", -1) == 3) {
+            val now = KoveState.bike.value
+            if (now.endurance != bike.endurance || now.remainingOil != bike.remainingOil) {
+                KoveLog.add(
+                    "telemetría",
+                    "cabecera: Aut ${Telemetry.rangeLabel(Telemetry.rangeOf(now))} · Comb " +
+                        "${Telemetry.fuelLabel(Telemetry.fuelOf(now))} · presión ${now.tirePressure}",
+                )
+            }
         }
     }
 

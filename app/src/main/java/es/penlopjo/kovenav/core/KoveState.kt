@@ -560,11 +560,9 @@ object KoveState {
     /** La batería del teléfono (0..100), leída por `BatteryReader` sin permiso. `null` = sin lectura. */
     val batteryPct = MutableStateFlow<Int?>(null)
 
-    /** La autonomía de la moto en km. `null` = la cabecera no la manda (A35, `docs/tft-feed.md`). */
-    val bikeRangeKm = MutableStateFlow<Double?>(null)
-
-    /** Los litros de combustible. `null` = la cabecera no los manda (A35). */
-    val bikeFuelL = MutableStateFlow<Double?>(null)
+    // **La autonomía y los litros de la moto no tienen Flow propio**: la fuente es `KoveState.bike`, que escribe
+    // el parser de la cabecera (`BleClient.parseTelemetry`, `msg_id` 10 `item` 3 → `endurance` km y
+    // `remaining_oil` litros), y la carta los lee por `Telemetry.valuesOf` (norma dura 3, una fuente y una mesa).
 
     /** The last radar alert fired, with the band crossed. */
     val radarAlert = MutableStateFlow<RadarAlert?>(null)
