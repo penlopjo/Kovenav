@@ -155,6 +155,35 @@ object PanelLayers {
     fun frameLog(panelMs: Long, dirty: Set<String>): String =
         "panel $panelMs ms (${logOf(dirty)})"
 
+    /** **The union of the dirty rects of one frame**, in canvas px, as `[l, t, r, b]`.
+     *
+     *  The bank of 2026-11-27 (`tmp/bench/2026-11-27-bank6/`) showed the second half of the cost:
+     *  `panel 17 ms ninguna` — the section pass had nothing to rebuild (no state changed), and the panel
+     *  layer was repainted **whole** anyway because a view invalidated itself (the bar's `lineView`, the
+     *  ring ripple, a chip focus). A whole-tree draw of 600x1024 is 13–17 ms; the bar that moves at 1 Hz
+     *  is a rect of a few hundred px, and the frame must pay the rect, not the screen.
+     *
+     *  The union is the clip, and an empty list is nothing to draw: `null` means the frame does not pay a
+     *  panel draw at all. A rect that touches the whole canvas keeps the union, so the honest number is
+     *  the union, not a budget. */
+    fun union(rects: List<IntArray>): IntArray? {
+        if (rects.isEmpty()) return null
+        var l = Int.MAX_VALUE
+        var t = Int.MAX_VALUE
+        var r = Int.MIN_VALUE
+        var b = Int.MIN_VALUE
+        for (x in rects) {
+            if (x[2] <= x[0] || x[3] <= x[1]) continue
+            l = minOf(l, x[0]); t = minOf(t, x[1]); r = maxOf(r, x[2]); b = maxOf(b, x[3])
+        }
+        if (r <= l || b <= t) return null
+        return intArrayOf(l, t, r, b)
+    }
+
+    /** The clip is named in the cost line, so the field reads the area paid, not just the time. */
+    fun clipLog(clip: IntArray?): String =
+        if (clip == null) "sin capa" else "clip ${clip[2] - clip[0]}x${clip[3] - clip[1]}"
+
     /** The km the bar can show: a jitter of 10 m is not a repaint. The reading of the bar is 0.1 km. */
     fun kmReading(lat: Double, lng: Double, refLat: Double, refLng: Double): Double =
         Math.round(haversineKm(lat, lng, refLat, refLng) * 10.0) / 10.0

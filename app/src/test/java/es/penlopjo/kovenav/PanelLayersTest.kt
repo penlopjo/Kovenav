@@ -136,4 +136,27 @@ class PanelLayersTest {
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
     }
+
+    /** **La segunda mitad del coste** (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de
+     *  secciones no tenía nada que reconstruir y la capa se repintaba entera porque una vista se
+     *  invalidó a sí misma (la barra, el ripple del anillo, el foco de un chip). La unión de los rects
+     *  sucios es el clip del pintado, y una lista vacía no paga pintado.
+     */
+    @Test
+    fun `the union of dirty rects is the clip, and nothing dirty pays no draw`() {
+        // IntArray se compara por contenido (una lista), no por identidad de la array.
+        assertEquals(null, PanelLayers.union(emptyList()))
+        assertEquals(listOf(10, 20, 40, 30), PanelLayers.union(listOf(intArrayOf(10, 20, 40, 30)))?.toList())
+        val bar = intArrayOf(0, 700, 300, 720)
+        val ring = intArrayOf(280, 500, 320, 540)
+        val u = PanelLayers.union(listOf(bar, ring))
+        assertEquals(listOf(0, 500, 320, 720), u?.toList())
+        assertEquals("clip 320x220", PanelLayers.clipLog(u))
+        assertEquals("sin capa", PanelLayers.clipLog(null))
+        // Un rect vacio (un child que se ha ido) no ensucia la capa.
+        assertEquals(
+            listOf(0, 700, 300, 720),
+            PanelLayers.union(listOf(bar, intArrayOf(5, 5, 5, 5)))?.toList(),
+        )
+    }
 }

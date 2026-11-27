@@ -108,7 +108,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 352 tests** (2026-11-27, todos verdes), con `QueueCapTest` (4),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 353 tests** (2026-11-27, todos verdes), con `QueueCapTest` (4),
 `TileLayerCacheTest` (3) y las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea).
 El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
@@ -190,7 +190,7 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (9) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (10) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol

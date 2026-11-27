@@ -22,7 +22,7 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 
 ## La mesa, verde hoy (2026-11-27)
 
-- `.\gradlew.bat test`: **48 clases, 352 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-27-test/`).
+- `.\gradlew.bat test`: **48 clases, 353 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-27-test/`).
 - `tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves `routes`, sin claves de
   radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, `ajustes/*`
   teléfono-only.
@@ -323,6 +323,15 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   (`PanelRing.beginSection`, norma dura 2: la pasada vieja vaciaba **todas** las claves dinámicas en cada
   render), y la línea de costes nombra lo que se pagó (`panel M ms (cartas·pill)`). La barra lee los km
   redondeados a 0,1 km, así que un latido de GPS no reconstruye las cartas.
+  **Medido el 2026-11-27 en `tmp/bench/2026-11-27-bank6/`**: la meta de la capa sigue cumpliéndose, y el
+  frame baja de `p90 53` a **`p90 14`** (`p50 8`, `min 2`), así que la meta `p90 < 13` **todavía falla**. El
+  log explica la mitad que queda: `panel 17 ms ninguna` — la pasada de secciones no tenía nada que
+  reconstruir y la capa se repintaba **entera** porque una vista se invalidó a sí misma (la barra, el
+  ripple del anillo, el foco de un chip). **Codificado**: `invalidateChildInParent` acumula los rects
+  sucios, el `draw` se recorta a la unión (`PanelLayers.union`) y la capa se borra **dentro del rect**
+  (`CLEAR`, no entera: borrar 600x1024 y pintar sólo el rect dejaría las cartas transparentes), y la línea
+  nombra el área pagada (`clip 320x220`). La tanda que lo mide (`bank7`) está pendiente: el teléfono cayó
+  del USB al bloquearse tras `bank6`.
   **La tanda que lo mide está pendiente** (el teléfono cayó del USB al terminar `bank5`):
   `tools/tft-bank.ps1 -Asleep -Pans 3 -Layer m -Grow`, leyendo `panel` y las secciones del frame, y la
   tanda con `●` para ver que el anillo conserva las claves de las secciones que no se reconstruyen.
@@ -332,17 +341,17 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 ## D. Los checks que se corren en cada commit
 
 - [x] **D1** `.\gradlew.bat test` en verde, y `powershell -File tools/test-jvm.ps1` para que el informe
-  quede en `tmp/jvm/`. Hoy: **48 clases, 352 tests**, 0 fallos, 0 errores
+  quede en `tmp/jvm/`. Hoy: **48 clases, 353 tests**, 0 fallos, 0 errores
   (`tmp/jvm/2026-11-27-test/`). La línea sube con cada cierre: `QueueCapTest` (4) y
   `TileLayerCacheTest` (3) la llevaron de 45/331 a 47/339, y **B7** (3 pruebas de
-  `RouteRecalcUiTest`) la llevaron a 342, y `PanelLayersTest` (9) la lleva a 48 clases y 352 tests.
+  `RouteRecalcUiTest`) la llevaron a 342, y `PanelLayersTest` (10) la lleva a 48 clases y 353 tests.
 - [x] **D2** `powershell -File tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves
   `routes` y sin claves de radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de
   móvil, y `ajustes/*` teléfono-only.
 - [x] **D3** `powershell -File tools/sweeps.ps1` y `powershell -File tools/root-sweep.ps1` (exit 1 =
   fuga en la raíz). Verde el 2026-11-26, `tmp/sweeps/2026-11-26-sweeps`; la raíz está limpia.
 - [x] **D4** Los números de `AGENTS.md` y `docs/testing.md` son los de la mesa. Hoy: **47 clases,
-  352 tests** (`tmp/jvm/2026-11-27-test/`). La línea se actualiza en cada cierre, no se presupone,
+  353 tests** (`tmp/jvm/2026-11-27-test/`). La línea se actualiza en cada cierre, no se presupone,
   y los dos ficheros iban viejos (45/331, 2026-11-24).
 - [ ] **D5** Pegar en el commit las líneas del log (`mando:`, `TFT:`, `línea TFT:`, `conectar:`,
   `wifi:`): la evidencia de un commit son **las líneas**, no el fichero (`tmp/` es scratch).

@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.os.SystemClock
 import android.view.View
 import es.penlopjo.kovenav.core.CamSnap
@@ -93,6 +94,8 @@ class TftFrameSource(
     @Volatile private var frameMs = 0L
     /** The sections the panel painted on the last pass, printed in the cost line. */
     @Volatile private var lastDirty = emptySet<String>()
+    /** El clip del último pintado de capa, en px del lienzo. */
+    @Volatile private var lastClip: IntArray? = null
 
     /** The last handlebar step (a pan, a zoom, a follow), stamped by the kick. The number the rider
      *  feels is not the frame cost alone: it is the time from the press to the frame that carries it. */
@@ -142,7 +145,26 @@ class TftFrameSource(
                 panel.layout(0, 0, width, height)
             }
             panelBmp.eraseColor(Color.TRANSPARENT)
-            panel.draw(panelCanvas)
+            // **El `draw` de la capa se paga por rect, no por pantalla.** Los rects que las vistas
+            // invalidaron desde el último frame ([TftPanelOverlay.invalidateChildInParent]) se unen, y el
+            // lienzo se recorta a esa unión: la barra que se mueve a 1 Hz paga su rect, no los 600x1024
+            // (`panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/`). Sin rects no hay pintado de capa.
+            val clip = PanelLayers.union(panel.takeDirtyRects())
+                // Una pasada que reconstruyó secciones es un cambio de árbol: el clip es el lienzo
+                // entero (la primera frame, una carta que abre, el modo noche). Sin secciones y sin rects
+                // no hay pintado de capa.
+                ?: if (dirty.isNotEmpty()) intArrayOf(0, 0, width, height) else null
+            lastClip = clip
+            if (clip != null) {
+                panelCanvas.save()
+                panelCanvas.clipRect(clip[0], clip[1], clip[2], clip[3])
+                // La capa se borra **dentro del rect sucio** (CLEAR), no entera: borrar los 600x1024 y
+                // pintar sólo el rect dejaría las cartas fuera del rect transparentes, y el rider vería
+                // la carta desaparecer con la barra moviéndose.
+                panelCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                panel.draw(panelCanvas)
+                panelCanvas.restore()
+            }
             panelMs = SystemClock.elapsedRealtime() - t1
             probePanelLayer()
         }
@@ -193,7 +215,7 @@ class TftFrameSource(
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */
     fun costLine(): String =
-        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
+        "frame ${frameMs} ms (panel ${panelMs} ms ${PanelLayers.logOf(lastDirty)} ${PanelLayers.clipLog(lastClip)} · teselas ${tilesMs} · ruta ${routeMs} · capa ${blitMs}) · " +
             "paso→frame ${stepLatMs} ms"
 
     /** TEMPORARY FIELD PROBE (`tft_panel_layer.png`), the reading of 2026-11-24: *no se muestra el

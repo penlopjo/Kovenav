@@ -269,11 +269,17 @@ dice a qué sección pertenece una clave.
 compara el número con la sección: un `panel` alto que nombra `cartas` es una carta que cambió; un
 `panel` alto que nombra `ninguna` es una puerta que no escribe.
 
-`PanelLayersTest` (9) fija la regla en la JVM: el primer frame paga todo; nada cambió no paga nada; un
-latido de GPS ensucia sólo `barra` y no paga layout; abrir la carta de capas es geometría; los dos
-interruptores globales toman el árbol; la guía no ensucia el radar; la puerta de búsqueda cierra `pill`,
-`chips` y `resultados` juntos; la línea del frame nombra las secciones en el orden fijo; y el orden es
-el conjunto completo de secciones. **Physical test required**: la tanda de banco (C5) con la cache en
+**El `draw` de la capa se paga por rect, no por pantalla**: los rects que las vistas invalidan llegan al
+root por `invalidateChildInParent(location, dirty)`, se suben al lienzo de la overlay y se unen
+(`PanelLayers.union`). El lienzo del `draw` se recorta a la unión, y la capa se borra **dentro del rect**
+(`CLEAR`), no entera: borrar los 600x1024 y pintar sólo el rect dejaría las cartas fuera del rect
+transparentes, y el rider vería la carta desaparecer con la barra moviéndose. Una pasada que reconstruyó
+secciones es un cambio de árbol: el clip es el lienzo entero. Sin secciones y sin rects no hay pintado de
+capa. `panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/` es la firma de esta causa: la pasada de
+secciones no tenía nada y la capa se repintaba entera por la invalidación de una vista.
+
+`PanelLayersTest` (10) fija la regla en la JVM: la unión de los rects es el clip, una lista vacía no paga
+pintado, un rect vacío no ensucia la capa, y el clip se nombra en la línea (`clip 320x220`). **Physical test required**: la tanda de banco (C5) con la cache en
 disco, mirando `panel` y las secciones del frame, y la tanda con `●` en la Kove para ver que el anillo
 sigue registrando las claves de las secciones que no se han reconstruido.
 

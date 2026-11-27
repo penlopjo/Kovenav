@@ -11,6 +11,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -106,9 +107,41 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  The frame source takes the flag once per frame. */
     @Volatile private var panelDirty = true
 
+    /** **Los rects que se han invalidado desde el último frame.** El banco lo dijo
+     *  (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de secciones no tenía nada que
+     *  reconstruir y la capa se repintaba entera, porque una vista se invalidó a sí misma (la barra
+     *  `lineView` a 1 Hz, el ripple del anillo, el foco de un chip). El `draw` de todo el árbol de
+     *  600x1024 son 13–17 ms; la barra que se mueve es un rect de pocos cientos de px, y el frame tiene
+     *  que pagar el rect, no la pantalla ([PanelLayers.union]). */
+    private val dirtyRects = ArrayList<Rect>()
+
     override fun invalidate() {
         panelDirty = true
+        dirtyRects.add(Rect(0, 0, width, height))
         super.invalidate()
+    }
+
+    /** La puerta estándar de Android: `invalidateChild` sube el rect sucio por la árbol y cada padre
+     *  recibe la posición del hijo en su espacio (`location`) y el rect en el espacio del hijo (`dirty`).
+     *  El rect se pasa al espacio de la overlay (offset de la posición, menos el scroll) y se recorta al
+     *  lienzo. Un rect vacío no ensucia la capa. */
+    override fun invalidateChildInParent(location: IntArray, dirty: Rect): ViewParent? {
+        val r = Rect(dirty)
+        r.offset(location[0] - scrollX, location[1] - scrollY)
+        r.intersect(0, 0, width, height)
+        if (!r.isEmpty) {
+            panelDirty = true
+            dirtyRects.add(r)
+        }
+        return super.invalidateChildInParent(location, dirty)
+    }
+
+    /** Take the dirty rects of the last frames, as `[l, t, r, b]` of the panel canvas. Taken by the frame
+     *  source, which clips the `draw` of the cached layer to the union ([PanelLayers.union]). */
+    fun takeDirtyRects(): List<IntArray> {
+        val out = dirtyRects.map { intArrayOf(it.left, it.top, it.right, it.bottom) }
+        dirtyRects.clear()
+        return out
     }
 
     /** Take the flag: true when the cached layer must be painted again. Taken by the frame source when
