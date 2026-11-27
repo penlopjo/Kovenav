@@ -357,11 +357,18 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   o su rect (`barra clip …`). Lo que queda es el `draw` del árbol entero (12–18 ms) y la línea lo nombra:
   `panel 18 ms ninguna clip 600x1024 quien raiz full gate`. La primera puerta está recortada (**commit
   `3da82e1`**: la `gate` pinta el **rect del anillo** cuando cambia el dueño de la cámara, y la panel
-  entera sólo cuando cambia `UI en TFT` o el anillo gana/pierde claves). **La tanda que lo mide (`bank17`)
-  está pendiente** (el USB cae cuando el banco apaga la pantalla con PIN): la misma tanda
-  `-Asleep -Pans 3 -Layer m -Grow -Seconds 60`, leyendo `panel`, `clip`, `quien` y `full`. Queda la segunda
-  puerta: **C6**.
-  commit: `pintado: la panel se pinta por secciones, y el frame paga sólo la sección que cambió`
+  entera sólo cuando cambia `UI en TFT` o el anillo gana/pierde claves).
+  **El banco medía mal** (`tmp/bench/2026-11-27-bank17..bank21/`): `frame p50 16 · p90 22 · max 82`
+  **idéntico en cinco builds**, porque el banco cogía la muestra del latido (el último frame del segundo, el
+  de la puerta). **Arreglado el banco** (`commit 667be94`): el servicio escribe `frame ms en N frames · p50 A
+  · p90 B · max C` de **todos** los frames de la ventana, y la meta va sobre el peor p90. Medido honesto
+  (`bank24..bank26`): **`p50 10-11 ms`, `p90 18 ms`, `peor frame 149 ms`** (el primer frame pintado al apagar
+  la pantalla). La meta `p90 < 13` **sigue abierta**, y el `panel` típico es 9-18 ms.
+  Puertas contadas (`bank26`): la `gate` corre **1-3 veces por segundo** (la puerta se oye: `gate · full=…
+  · N disparos`); el anillo que gana/pierde una clave paga el **rect de su sección**, y el foco paga el
+  **rect del anillo** (`focus-anillo`). Las puertas de lienzo entero quedan para `UI en TFT` y el modo noche.
+  **C5 sigue abierta**: el `draw` del árbol (9-18 ms) es el que paga. La puerta que queda es **C6**.
+  commit: `pintado: el frame se mide sobre todos los frames, y las puertas pagan su rect`
   doc: `docs/tft-tiles.md` § *capa de teselas cacheada*.
 - [ ] **C6 · La capa del anillo y del estallido.** [hardware para la medida] El anillo, su palabra, su
   página y el estallido de `● largo` se pintan **en la capa de la raíz** (`TftPanelOverlay.dispatchDraw`

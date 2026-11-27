@@ -269,17 +269,30 @@ es `frame N ms (panel M ms (cartas·pill) clip 320x220 quien barra full gate · 
 rect sucio se guarda **marcado con su quien** (la root se marca `raiz`; un hijo se identifica por el rect
 subido al lienzo, `PanelRing.sectionAt` del centro, porque `invalidateChild` es final en `ViewGroup`), y la
 frame toma rects y quien **en un solo tiro**: por separado el `quien` se perdía (381 de 440 frames sin
-nombre, `tmp/bench/2026-11-27-bank15/`). Las puertas de invalidación entera se nombran (`full gate`,
-`full focus`, `full mode`, `full ring-count`), porque una puerta sin línea no se puede medir en campo.
+nombre, `tmp/bench/2026-11-27-bank15/`). Las puertas se **oyen y se cuentan**: `pintado: puerta X · la capa
+paga el lienzo entero`, y `pintado: gate · full=… · N disparos en el último segundo`. Contadas en
+`tmp/bench/2026-11-27-bank26/`: la gate corre **1–3 veces por segundo**. Las puertas de invalidación entera
+son `UI en TFT` y el modo noche; el resto paga su rect: **el anillo que gana/pierde una clave paga el rect
+de su sección** (el censo de claves por sección), y **el foco paga el rect del anillo** (`focus-anillo`).
 
-**El `draw` de la capa se paga por rect, no por pantalla**: los rects que las vistas invalidan llegan al
-root por `invalidateChildInParent(location, dirty)`, se suben al lienzo de la overlay y se unen
-(`PanelLayers.union`). El lienzo del `draw` se recorta a la unión, y la capa se borra **dentro del rect**
-(`CLEAR`), no entera: borrar los 600x1024 y pintar sólo el rect dejaría las cartas fuera del rect
-transparentes, y el rider vería la carta desaparecer con la barra moviéndose. Una pasada que reconstruyó
-secciones es un cambio de árbol: el clip es el lienzo entero. Sin secciones y sin rects no hay pintado de
-capa. `panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/` es la firma de esta causa: la pasada de
-secciones no tenía nada y la capa se repintaba entera por la invalidación de una vista.
+**El área pagada es el rect de las secciones que cambió la firma, no los rects que sube el sistema de
+vistas.** `ViewRootImpl` invalida la raíz tras cada trazado, y eso no es cambio de contenido: los 1322
+frames de `tmp/bench/2026-11-27-bank25/` pagaron `clip 600x1024 quien raiz` a 1 Hz sin que el rider viera
+nada nuevo. `PanelRing.sectionRect(sección)` da la unión de las vistas de la sección, y la frame recorta el
+`draw` a esa unión; la `eraseColor` de la bitmap entera salió del camino (vaciaba la capa fuera del rect y
+el árbol tenía que repintarse entero). Un `invalidate()` sin puerta no marca rect.
+
+**El `draw` de la capa se paga por rect, no por pantalla**: la capa se borra **dentro del rect**
+(`CLEAR`). Sin secciones y sin puerta no hay pintado de capa (`sin capa`). `panel 17 ms ninguna` en
+`tmp/bench/2026-11-27-bank6/` es la firma de la causa antigua.
+
+**La meta del frame se mide sobre todos los frames de la ventana, no sobre la muestra del latido.** El
+servicio acumula los ms de cada frame y el latido escribe `frame ms en N frames · p50 A · p90 B · max C`;
+`tools/tft-bank.ps1` agrega las ventanas y la meta va sobre el **peor p90** de la ventana. El banco medía la
+muestra del latido (el último frame del segundo, que es el de la puerta): `frame p50 16 · p90 22 · max 82`
+**idéntico en cinco builds** (`bank17..bank21`). Medido honesto el 2026-11-27: `p50 10-11 ms`, `p90 18 ms`,
+`peor frame 149 ms` (el primer frame pintado al apagar la pantalla). El regex del banco va en **ASCII**: el
+`·` en el regex llegaba como mojibake y no matcheaba (medido en `bank22`).
 
 `PanelLayersTest` (10) fija la regla en la JVM: la unión de los rects es el clip, una lista vacía no paga
 pintado, un rect vacío no ensucia la capa, y el clip se nombra en la línea (`clip 320x220`). **Physical test required**: la tanda de banco (C5) con la cache en
