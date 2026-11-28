@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.wifi.WifiNetwork
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

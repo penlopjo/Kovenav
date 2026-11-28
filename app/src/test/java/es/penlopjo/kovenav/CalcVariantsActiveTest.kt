@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.core.toggleRoutes
 import es.penlopjo.kovenav.ui.Prediction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

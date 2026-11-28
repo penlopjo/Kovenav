@@ -5,6 +5,12 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.SearchRules
 import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.core.searchTakesPanelSlot
+import es.penlopjo.kovenav.core.closeSearchForRoute
+import es.penlopjo.kovenav.core.escapePanels
+import es.penlopjo.kovenav.core.toggleLayers
+import es.penlopjo.kovenav.core.togglePois
+import es.penlopjo.kovenav.core.toggleRoutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

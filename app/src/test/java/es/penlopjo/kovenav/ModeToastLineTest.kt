@@ -8,6 +8,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.kove.modeToast
+import es.penlopjo.kovenav.kove.modeCardLines
+import es.penlopjo.kovenav.kove.expireBurst
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
