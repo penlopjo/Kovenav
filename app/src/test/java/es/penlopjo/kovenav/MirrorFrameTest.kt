@@ -4,6 +4,7 @@ import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MirrorFrameTest {
@@ -77,6 +78,52 @@ class MirrorFrameTest {
             MirrorFrame.encajeOf(MirrorFrame.FIT, 1080, 2400),
             MirrorFrame.encajeOf("recorta", 1080, 2400),
         )
+    }
+
+    @Test
+    fun adjustable_margins_expand_the_picture_and_use_gl_bottom_coordinates() {
+        val margins = MirrorFrame.Margins(top = 64, bottom = 128)
+        val fit = MirrorFrame.encajeOf(MirrorFrame.FIT, 1080, 2400, margins)
+        assertEquals(MirrorFrame.Encaje(113, 128, 374, 832), fit)
+        assertFullTexture(fit)
+        assertEquals(
+            MirrorFrame.Encaje(0, 128, 600, 832),
+            MirrorFrame.encajeOf(MirrorFrame.STRETCH, 1080, 2400, margins),
+        )
+    }
+
+    @Test
+    fun every_margin_step_keeps_the_complete_image_inside_the_chosen_band() {
+        for (top in 0..MirrorFrame.MARGIN_MAX step MirrorFrame.MARGIN_STEP) {
+            for (bottom in 0..MirrorFrame.MARGIN_MAX step MirrorFrame.MARGIN_STEP) {
+                for (mode in MirrorFrame.modes) {
+                    for ((w, h) in listOf(1080 to 2400, 2400 to 1080, 0 to 0)) {
+                        val e = MirrorFrame.encajeOf(mode, w, h, MirrorFrame.Margins(top, bottom))
+                        assertTrue(e.y >= bottom)
+                        assertTrue(e.y + e.h <= MirrorFrame.PANEL_H - top)
+                        assertTrue(e.w > 0 && e.h > 0 && e.x >= 0 && e.x + e.w <= MirrorFrame.PANEL_W)
+                        assertFullTexture(e)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun margins_are_bounded_snapped_and_remote_steps_wrap() {
+        assertEquals(MirrorFrame.Margins(0, 384), MirrorFrame.Margins(-10, 999).normalized())
+        assertEquals(128, MirrorFrame.marginOf(130))
+        assertEquals(144, MirrorFrame.nextMargin(128))
+        assertEquals(0, MirrorFrame.nextMargin(384))
+        assertEquals(MirrorFrame.Margins(128, 256), MirrorFrame.Margins())
+    }
+
+    @Test
+    fun changed_margins_redraw_the_last_frame_even_when_capture_is_idle() {
+        assertTrue(MirrorFrame.needsRedraw(newFrame = false, hasFrame = true, changed = true))
+        assertTrue(MirrorFrame.needsRedraw(newFrame = true, hasFrame = false, changed = false))
+        assertFalse(MirrorFrame.needsRedraw(newFrame = false, hasFrame = false, changed = true))
+        assertFalse(MirrorFrame.needsRedraw(newFrame = false, hasFrame = true, changed = false))
     }
 
     private fun assertFullTexture(e: MirrorFrame.Encaje) {

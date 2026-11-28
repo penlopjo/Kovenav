@@ -142,6 +142,7 @@ fun PhoneUi(
      *  viajan las puertas de la forma, y la mesa vive en `core/MirrorFrame.kt`. El **camino** (pintado /
      *  espejo) no es puerta de la forma: lo da la puerta de entrar en el mirroring. */
     onMirrorMode: (String) -> Unit,
+    onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     onPerms: (List<String>) -> Unit,
     /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
      *  registered below). */
@@ -192,6 +193,7 @@ fun PhoneUi(
         onTftPreview = onTftPreview,
         onPanelAlpha = onPanelAlpha,
         onMirrorMode = onMirrorMode,
+        onMirrorMargins = onMirrorMargins,
         onPerms = onPerms,
         onBack = onBack,
     )

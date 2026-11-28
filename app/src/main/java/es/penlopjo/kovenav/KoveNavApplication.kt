@@ -7,6 +7,7 @@ import com.google.android.libraries.places.api.Places
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteFamily
@@ -67,6 +68,10 @@ class KoveNavApplication : Application() {
         // (see `RemoteControlManager.switchMode`), so the menu opens as the ring and the mode
         // comes back the moment the mapa opens.
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        KoveState.mirrorMargins.value = MirrorFrame.Margins(
+            prefs.getInt(MainActivity.KEY_MIRROR_TOP, MirrorFrame.TOP_RESERVED),
+            prefs.getInt(MainActivity.KEY_MIRROR_BOTTOM, MirrorFrame.BOTTOM_RESERVED),
+        ).normalized()
         RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }
         // The mode read at launch is logged here, not toasted: the toast belongs to the press (see
         // the door above), and the line of the mode read is the launch diagnosis the rider reads

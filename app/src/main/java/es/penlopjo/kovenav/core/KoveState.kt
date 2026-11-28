@@ -95,6 +95,7 @@ object KoveState {
 
     /** El espejo muestra la pantalla entera, con bandas o estirada. Persistido. */
     val mirrorMode = MutableStateFlow(MirrorFrame.FIT)
+    val mirrorMargins = MutableStateFlow(MirrorFrame.Margins())
 
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */

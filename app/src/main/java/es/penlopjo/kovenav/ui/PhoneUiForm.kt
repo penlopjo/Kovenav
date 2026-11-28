@@ -88,6 +88,7 @@ internal data class PhoneUiActions(
      *  El **camino** (pintado / espejo) no es una fila de Ajustes: el camino lo da la puerta de entrar
      *  (`Iniciar mirroring` con la pantalla encendida, y el pintado cuando la pantalla duerne). */
     val onMirrorMode: (String) -> Unit,
+    val onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onBack: () -> Unit,
 )

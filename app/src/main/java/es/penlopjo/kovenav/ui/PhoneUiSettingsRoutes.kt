@@ -360,6 +360,7 @@ internal fun PhoneUiSettingsRoutesScreen(
         }
         RemoteUiScrollHint(modeState, night, "modo de encajar")
         Text(MirrorPathGate.modeLine(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
+        MirrorMarginControls(act.onMirrorMargins)
     }
     Section("Preview de la TFT") {
         // El bolsillo no puede ver el frame que entra al encoder: con el móvil encendido la Kove

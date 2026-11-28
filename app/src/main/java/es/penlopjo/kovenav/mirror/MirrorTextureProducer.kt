@@ -177,6 +177,8 @@ class MirrorTextureProducer(
      *  productor se quedaba congelado: la mesa midió `cuadros 1527` sin moverse mientras la pantalla cambiaba.
      *  Con la bandera, el bucle de cadencia es el único que entra en GL, y el looper siempre vuelve. */
     private val pending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var lastFit: Pair<String, MirrorFrame.Margins>? = null
+    private var lastPresentationNs = 0L
 
     /** La cadencia del pintado del espejo: el mismo ritmo que el códec ([MirrorService.TFT_FPS]), para que
      *  el productor no le meta cuadros más rápido de lo que el códec los consume. */
@@ -185,7 +187,11 @@ class MirrorTextureProducer(
     private val tick = object : Runnable {
         override fun run() {
             val s = st ?: return
-            if (pending.compareAndSet(true, false)) drawFrame(s)
+            val newFrame = pending.compareAndSet(true, false)
+            val fit = KoveState.mirrorMode.value to KoveState.mirrorMargins.value
+            if (MirrorFrame.needsRedraw(newFrame, framesMirrored > 0, fit != lastFit)) {
+                drawFrame(s, newFrame, fit)
+            }
             glHandler?.postDelayed(this, cadenceMs)
         }
     }
@@ -235,13 +241,15 @@ class MirrorTextureProducer(
     }
 
     /** Un cuadro espejado: la textura del sistema, encajada en la panel por el viewport de la mesa. */
-    private fun drawFrame(s: SurfaceTexture) {
+    private fun drawFrame(s: SurfaceTexture, newFrame: Boolean, fit: Pair<String, MirrorFrame.Margins>) {
         if (eglSurface == EGL14.EGL_NO_SURFACE) return
         val t0 = SystemClock.elapsedRealtime()
         try {
             EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
-            s.updateTexImage()
-            s.getTransformMatrix(stMatrix)
+            if (newFrame) {
+                s.updateTexImage()
+                s.getTransformMatrix(stMatrix)
+            }
             val transformLine =
                 "matriz de textura ${stMatrix[0]},${stMatrix[4]},${stMatrix[12]} / " +
                     "${stMatrix[1]},${stMatrix[5]},${stMatrix[13]} · matriz de Android"
@@ -249,10 +257,11 @@ class MirrorTextureProducer(
                 lastTextureTransform = transformLine
                 KoveLog.add("espejo", transformLine)
             }
-            val mode = KoveState.mirrorMode.value
+            val (mode, margins) = fit
             val (displayW, displayH) = captureSize
-            val e = MirrorFrame.encajeOf(mode, displayW, displayH)
-            val line = e.line(mode, displayW, displayH)
+            val e = MirrorFrame.encajeOf(mode, displayW, displayH, margins)
+            val line = e.line(mode, displayW, displayH) +
+                " · cabecera ${margins.top} px · pie ${margins.bottom} px"
             if (line != lastEncaje) {
                 lastEncaje = line
                 KoveLog.add("espejo", line)
@@ -283,8 +292,11 @@ class MirrorTextureProducer(
             GLES20.glDisableVertexAttribArray(aTex)
             // La marca de tiempo de la display: con `eglPresentationTimeANDROID` el códec pone el cuadro en
             // el tiempo del sistema, y el stream no se descoloca cuando el teléfono manda cuadros rápido.
-            EGLExt.eglPresentationTimeANDROID(display, eglSurface, s.timestamp)
-            EGL14.eglSwapBuffers(display, eglSurface)
+            val timestamp = maxOf(lastPresentationNs + 1, if (newFrame) s.timestamp else System.nanoTime())
+            EGLExt.eglPresentationTimeANDROID(display, eglSurface, timestamp)
+            check(EGL14.eglSwapBuffers(display, eglSurface)) { "eglSwapBuffers falló" }
+            lastPresentationNs = timestamp
+            lastFit = fit
             framesMirrored += 1
             lastFrameMs = SystemClock.elapsedRealtime() - t0
             lastError = ""
@@ -298,8 +310,10 @@ class MirrorTextureProducer(
                         "el productor paga la cadencia de $cadenceMs ms",
                 )
             }
-        } catch (_: Exception) {
-            lastError = "el productor del espejo no pudo pintar el cuadro"
+        } catch (e: Exception) {
+            val error = "el productor del espejo no pudo pintar el cuadro: ${e.javaClass.simpleName}: ${e.message}"
+            if (lastError != error) KoveLog.add("espejo", error)
+            lastError = error
         }
     }
 

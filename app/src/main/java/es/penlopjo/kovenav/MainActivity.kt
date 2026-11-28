@@ -364,6 +364,7 @@ class MainActivity : ComponentActivity() {
                 // (pintado / espejo) no tiene puerta de
                 // forma: lo da la puerta de entrar (`Conexión con la moto` -> `Iniciar mirroring`).
                 onMirrorMode = { m -> mirrorModeDoor(m) },
+                onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so
@@ -553,6 +554,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_MIRROR = "mirror_camera"
         /** El modo de encajar el teléfono en la TFT ([MirrorFrame.FIT] / [MirrorFrame.STRETCH]). */
         const val KEY_MIRROR_MODE = "mirror_mode"
+        const val KEY_MIRROR_TOP = "mirror_margin_top"
+        const val KEY_MIRROR_BOTTOM = "mirror_margin_bottom"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
          *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
          *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch

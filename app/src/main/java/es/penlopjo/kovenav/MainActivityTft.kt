@@ -37,6 +37,15 @@ internal fun MainActivity.mirrorModeDoor(m: String) {
     KoveLog.add("espejo", "modo de encajar: $m · ${MirrorPathGate.modeLine(m)}")
 }
 
+internal fun MainActivity.mirrorMarginsDoor(margins: MirrorFrame.Margins) {
+    val value = margins.normalized()
+    if (value == KoveState.mirrorMargins.value) return
+    KoveState.mirrorMargins.value = value
+    prefs.edit().putInt(MainActivity.KEY_MIRROR_TOP, value.top)
+        .putInt(MainActivity.KEY_MIRROR_BOTTOM, value.bottom).apply()
+    KoveLog.add("espejo", "márgenes del espejo: cabecera ${value.top} px · pie ${value.bottom} px")
+}
+
 /** **La puerta de banco del espejo** (`es.penlopjo.kovenav.DEBUG_TFT_MIRROR`): lanza el diálogo de capturar con
  *  la misma ruta que el dedo del rider (`projectionLauncher` → `KoveRuntime.startMirror` con el resultado).
  *  La puerta del rider (`Iniciar mirroring`) pasa antes por `connectBike`, que pide la red del hotspot de la

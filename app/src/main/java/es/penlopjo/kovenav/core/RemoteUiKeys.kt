@@ -245,6 +245,8 @@ object RemoteUiKeys {
      *  pintada de la moto llevan el mismo. La forma Ajustes **no** se espeja, y `tools/ring-keys.ps1`
      *  no escanea `ui/PhoneUi.kt`, así que esta clave es teléfono. */
     const val SETTINGS_PANEL_ALPHA = "ajustes/panel-alpha"
+    const val SETTINGS_MIRROR_TOP = "ajustes/mirror-top"
+    const val SETTINGS_MIRROR_BOTTOM = "ajustes/mirror-bottom"
 
     /**
      * Las filas de **POI en la línea de ruta** de Ajustes: el tick de una categoría

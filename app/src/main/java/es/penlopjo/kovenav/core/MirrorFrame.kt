@@ -9,6 +9,8 @@ object MirrorFrame {
     const val TOP_RESERVED = PANEL_H / 8
     const val BOTTOM_RESERVED = PANEL_H / 4
     const val VISIBLE_H = PANEL_H - TOP_RESERVED - BOTTOM_RESERVED
+    const val MARGIN_MAX = 384
+    const val MARGIN_STEP = 16
     const val FIT = "encaja"
     const val STRETCH = "estira"
 
@@ -22,13 +24,29 @@ object MirrorFrame {
         return PANEL_W to (PANEL_W.toDouble() * phoneH / phoneW).roundToInt().coerceAtLeast(1)
     }
 
-    fun encajeOf(mode: String, phoneW: Int, phoneH: Int): Encaje {
+    data class Margins(val top: Int = TOP_RESERVED, val bottom: Int = BOTTOM_RESERVED) {
+        fun normalized() = Margins(marginOf(top), marginOf(bottom))
+    }
+
+    fun marginOf(value: Int): Int =
+        ((value.coerceIn(0, MARGIN_MAX) + MARGIN_STEP / 2) / MARGIN_STEP * MARGIN_STEP)
+            .coerceAtMost(MARGIN_MAX)
+
+    fun nextMargin(value: Int): Int =
+        if (marginOf(value) >= MARGIN_MAX) 0 else marginOf(value) + MARGIN_STEP
+
+    fun needsRedraw(newFrame: Boolean, hasFrame: Boolean, changed: Boolean): Boolean =
+        newFrame || (hasFrame && changed)
+
+    fun encajeOf(mode: String, phoneW: Int, phoneH: Int, margins: Margins = Margins()): Encaje {
+        val (top, bottom) = margins.normalized()
+        val visibleHeight = PANEL_H - top - bottom
         val (dw, dh) = displayOf(phoneW, phoneH)
-        if (modeOf(mode) == STRETCH) return Encaje(0, BOTTOM_RESERVED, PANEL_W, VISIBLE_H)
-        val scale = minOf(PANEL_W.toFloat() / dw, VISIBLE_H.toFloat() / dh)
+        if (modeOf(mode) == STRETCH) return Encaje(0, bottom, PANEL_W, visibleHeight)
+        val scale = minOf(PANEL_W.toFloat() / dw, visibleHeight.toFloat() / dh)
         val w = (dw * scale).roundToInt().coerceAtLeast(1)
         val h = (dh * scale).roundToInt().coerceAtLeast(1)
-        return Encaje((PANEL_W - w) / 2, BOTTOM_RESERVED + (VISIBLE_H - h) / 2, w, h)
+        return Encaje((PANEL_W - w) / 2, bottom + (visibleHeight - h) / 2, w, h)
     }
 
     data class Encaje(val x: Int, val y: Int, val w: Int, val h: Int) {
