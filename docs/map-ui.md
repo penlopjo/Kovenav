@@ -147,7 +147,7 @@ rótulo** (`TELEMETRÍA` no se pinta, la carta son las tres filas) y cuelga del 
   `Telemetry.rows(flags)` responde las filas, `Telemetry.valuesOf` indexa las lecturas por la palabra del rider, `Telemetry.rowLine` escribe `Bat 87 %`, `Telemetry.pctLabel`,
   `Telemetry.rangeLabel` (`142 km`, `8,5 km`), `Telemetry.fuelLabel` (`2,3 l`), `Telemetry.stateLine` es la
   línea de la puerta de Ajustes, y `Telemetry.paintLine` la del pintado. La carta del teléfono
-  (`ui/PhoneMapScreen.kt`, `TelemetryCard`, `koveCard` + `KoveType.meta`) y la **panel pintado** (sin rótulo)
+  (`ui/PhoneMapBands.kt`, `TelemetryCard`, `koveCard` + `KoveType.meta`) y la **panel pintado** (sin rótulo)
   (`TftPanelRender.renderTelemetry`, `skin.sp(KoveSp.META)`) pintan la misma regla: no hay un segundo Flow.
 - **Banda de abajo, medida** (norma dura 4): la carta publica su top en `MapBottomBand.SLOT_TELEMETRY` desde el
   `Alignment.BottomEnd`, y la carta de ruta publica `SLOT_ROUTE_CARD` desde el `Alignment.BottomStart`. La banda es el **min** de los dos, y la cámara paga la franja entera

@@ -12,9 +12,11 @@ Package: `es.penlopjo.kovenav`
 - `.../kove/` — BLE client, bonds, handlebar key, accessibility/notification services
 - `.../mirror/` — TFT window/display launcher, map route overlay, paint panel + encoder, CPU wake lock
 - `.../nav/` — navigation steps services
-- `.../ui/` — Compose UI + theme; `ui/PhoneMapScreen.kt` is the phone map overlay (search pill, quick
-  bike-stop chips, turn card, route card) and `MapPreviewActivity` hosts the Navigation SDK
-  `NavigationView` under it
+- `.../ui/` — Compose UI + theme; `ui/PhoneMapScreen.kt` is the phone map overlay, split by surface
+  (hard rule 9): `PhoneSearchPlanning` (pill + chips + results), `PhoneMapGuidanceStack` (turn + radar),
+  `PhoneMapRail` (left line), `PhoneMapPanelSlot` (layers), `PhoneMapBottomCards` (route card + telemetry),
+  `PhoneMapTiles` (right column), `PhoneMapBands` (measured bands). `MapPreviewActivity` hosts the
+  Navigation SDK `NavigationView` under it
 - Activities: `MapPreviewActivity` (phone map = NavView). There is **no `TftActivity`** in the
   manifest: the Kove screen is painted by `MirrorService` (`espejo` awake, `pintado` asleep), and the
   bench that drives the paint path without the bike is `tools/tft-bank.ps1`.

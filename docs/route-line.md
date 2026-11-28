@@ -17,7 +17,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   glifo y lo que falta (`RouteLine.tag`), **sin resumen de POIs debajo del raíl**. Publica su borde
   derecho por `onGloballyPositioned` en
   la ranura `line` de `MapLeftBand`. **El raíl corre de abajo hacia arriba** (`RouteLine.slotOf`).
-- `ui/PhoneMapScreen.kt` — la coloca debajo de la banda de arriba, anclada `TopStart`, con la
+- `ui/PhoneMapRail.kt` (split de `ui/PhoneMapScreen.kt`, regla dura 9) — la coloca debajo de la banda de
+  arriba, anclada `TopStart`, con la
   altura del raíl medida entre las dos paredes (la banda de arriba y el borde de arriba de la
   carta de ruta), y sin franja horizontal encima.
 - `mirror/TftPanelSkin.kt` — `LineView`: el raíl vertical pintado en el árbol de vistas del panel.
