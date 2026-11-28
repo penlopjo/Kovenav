@@ -56,6 +56,22 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   entran, **la más lejos que entra** y **la más cerca que se queda fuera**: esas dos distancias son las que
   ajustan la banda sobre el manillar (si el rider ve la que entró, la cota está bien; si ve una de las que
   quedaron fuera, es corta; si no ve la que entró, es larga).
+- **La medida se escribe en el log de las dos superficies, y las dos palabras de vacío no son la misma
+  cosa**: `cutWords` dice `ningún tipo tickado` **sólo** cuando los ticks están vacíos, y
+  `el corredor no tiene POI de los tipos tickados (N en el corredor)` cuando los ticks están y el corredor es de
+  otro tipo. Medido en el teléfono el 2026-11-28: la línea pintada decía `☕ Café 📷 Radar` y `ningún tipo
+  tickado` en la misma línea, y en el corredor estaban los `⛽` de la búsqueda anterior. El campo habría ido a
+  mirar los ticks (que estaban bien) cuando lo que falla es el corredor, así que la línea dice la causa.
+- **El `if/else` de la palabra del raíl del teléfono va entre paréntesis** (`ui/PhoneMapRail.kt`): sin él,
+  `if (c) "pintada" else "no pintada" + " · cota"` se parsea como `else ("no pintada" + " · cota")`, y la medida
+  de la cota salía **sólo cuando la línea no se pintaba** — el caso que el rider no usa. Medido en el teléfono el
+  2026-11-28 (`⛽` tickado, ruta Manresa 633,1 km): `línea de ruta: 7 marca(s), … -> pintada`, sin cota, con el
+  corredor lleno. Con el paréntesis la misma puerta escribe `… -> pintada · cota 150 m · 2/17 dentro (la más lejos
+  121 m) · 15 fuera (la más cerca 369 m)`, y la Kove pinta la misma medida: `línea TFT: 2 fila(s) en 182px de rail
+  · 4 caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · 0/9 dentro (ninguna dentro) · 9 fuera (la más cerca 224 m)`.
+  La lectura de la mesa **no es la lectura de la carretera**: el raíl de la mesa pintó 2 filas de 5 y la cota se
+  midió en las dos superficies, pero la banda de lo que se ve a 60 km/h sigue sin estar fijada por los ojos del
+  rider (A32 sigue abierta).
 - **El corredor de `RoadPois` admite ≤ 1,0 km, y NO es la cota del raíl**: la fila de la pill y de los chips
   es la **parada que el rider puede insertar** (una gasolinera a 800 m por un camino lateral es una parada
   válida), y el raíl es lo que el rider ve desde el sillín. Las dos tijeras **no se igualan**: con la cota del
@@ -291,9 +307,13 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 - El color es la misma mesa semántica que el teléfono: `⛽` y las demás paradas `pal.accent`, `●`
   del camino `pal.ink`, `🏁` y el radar `pal.warn`. Las dos superficies pintan la misma mesa
   (`ui/theme/KoveDesign.kt`), y ningún literal entra en la carta.
-- La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · N caída(s) · ⛽ Gasolinera 📷 Radar`,
-  escrita cuando cambia el número de filas **o** el número de marcas que el raíl se ha comido (las
-  solapadas, `RouteLine.dropped`).
+- La línea de diagnóstico: `línea TFT: N fila(s) en Npx de rail · N caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m ·
+  K/N dentro (la más lejos X m) · M fuera (la más cerca Y m)`, escrita cuando cambia el número de filas **o** el
+  número de marcas que el raíl se ha comido (las solapadas, `RouteLine.dropped`) **o** el tamaño del corredor. El
+  dedup y la carta cerrada viven en `mirror/TftPanelLineLog.kt`: **la carta cerrada escribe su razón una vez**
+  (`línea TFT: carta cerrada: UI en TFT apagado` / `sin carretera medida` / `el raíl no tiene filas`), porque
+  medido en el banco del 2026-11-28 la sesión entera no escribió ni una `línea TFT` y la única pista era `espejo
+  de UI apagado`: la carta estaba cerrada y el log no lo decía.
 - **La carretera pintada entra siempre como trazo** (`mirror/TftRoutePaint.kt`). El bug medido en el banco:
   el bucle de pins viraba el `line` compartido a `FILL` y no lo devolvía, así que el siguiente beat pintaba
   **rellenos** el trail, la caja negra y la carretera amarilla · `drawPath(roadPath, paint)` con `FILL`
@@ -324,11 +344,13 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 25: paradas y destino, tipos tickados, lo que falta, **la cota de lo que se ve desde el
+- `RouteLineTest` — 28: paradas y destino, tipos tickados, lo que falta, **la cota de lo que se ve desde el
   manillar** (`the_poi_cut_is_the_band_the_rider_set`: la cota está en la banda del rider, 100-200 m, y es más
   estrecha que la del corredor de paradas, 1,0 km; `the_cut_words_measure_the_band_in_the_field`: el log escribe
   `cota 150 m`, `2/4 dentro`, `2 fuera`, **la más lejos que entra** (121 m) y **la más cerca que se queda fuera**
-  (299 m), y solo cuenta el tipo tickado; `a_poi_off_the_asphalt_is_not_painted`: una gasolinera a ~122 m entra,
+  (299 m), y solo cuenta el tipo tickado; **las dos palabras de vacío**: `ningún tipo tickado` con los ticks
+  vacíos y `el corredor no tiene POI de los tipos tickados (1 en el corredor)` con los ticks llenos y el corredor
+  de otro tipo; `a_poi_off_the_asphalt_is_not_painted`: una gasolinera a ~122 m entra,
   una de la carretera paralela a ~300 m no, y una a ~1,9 km tampoco — la perpendicular de `RoadPois.project`,
   nunca el `distRiderM` de la búsqueda: el offset del test es en **longitud**, porque la carretera del test corre
   por el meridiano 0 y un offset en latitud deja el POI encima de la poligonal, `off = 0`), lo de
@@ -430,5 +452,13 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    del mapa. El log de la línea (la del raíl del teléfono y la `línea TFT:` del pintado) escribe la medida: `cota
    150 m · 2/4 dentro (la más lejos 121 m) · 2 fuera (la más cerca 299 m)`. Esa lectura fija la banda: si el rider
    **ve** una de las que quedaron fuera, la cota es corta (subir dentro de 100-200 m); si el rider **no ve** la que
-   entró, es larga (bajar). La cota se cambia en `RouteLine.MAX_OFF_KM` y se fija en `RouteLineTest`; `tools/ring-keys.ps1`
-   no gana clave, y la fila de Ajustes escribe los metros en vigor.
+   entró, es larga (bajar). La cota se cambia en `RouteLine.MAX_OFF_KM` y se fija en `RouteLineTest`;
+   `tools/ring-keys.ps1`
+   no gana clave, y la fila de Ajustes escribe los metros en vigor. En la mesa (telón sin bici) se midió la
+   **puerta**, no la carretera: `línea de ruta: 7 marca(s), banda arriba 0px, carta arriba 1427px, sala 491dp,
+   raíl 491dp -> pintada · cota 150 m · 2/17 dentro (la más lejos 121 m) · 15 fuera (la más cerca 369 m)` y
+   `línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · 0/9 dentro (ninguna
+   dentro) · 9 fuera (la más cerca 224 m)`. Las dos puertas que la mesa arregló: el `if/else` sin paréntesis
+   (la cota salía sólo en `no pintada`) y la `línea TFT: carta cerrada: UI en TFT apagado` (con la carta cerrada
+   el log callaba). En la mesa la cota de 150 m pintó **2 filas** de las 5 que caben, así que la banda de 100-200 m
+   **sigue sin estar fijada por los ojos del rider**: hay que rodar.

@@ -175,8 +175,13 @@ LaunchedEffect(lineSig) {
             "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
                 "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
                 "raíl ${railHdp.value.toInt()}dp -> " +
-                if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada" +
-                " · ${RouteLine.cutWords(roadPois, roadPts, poiCats)}",
+                // el paréntesis es parte de la puerta: `if (c) "pintada" else "no pintada" + " · cota"` se
+                // parsea como `if (c) "pintada" else ("no pintada" + " · cota")`, así que la **medida de la cota
+                // sólo salía cuando la línea NO se pintaba** (medido en el teléfono el 2026-11-28: la línea
+                // `línea de ruta: 7 marca(s) -> pintada` no llevaba la cota). La medida de A32 es la lectura que
+                // se fija en carretera, y se perdía justo en el caso que el rider usa.
+                (if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp)
+                    "pintada" else "no pintada") + " · ${RouteLine.cutWords(roadPois, roadPts, poiCats)}",
         )
     }
 }

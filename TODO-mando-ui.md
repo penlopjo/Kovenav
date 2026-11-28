@@ -228,7 +228,17 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   superficies (`RouteLine.cutMeters()` + `RouteLine.cutWords`): `cota 150 m · 2/4 dentro (la más lejos 121 m) ·
   2 fuera (la más cerca 299 m)`, y Ajustes escribe los metros en vigor. `RouteLineTest` (28) fija la banda
   (100-200 m), que entra la gasolinera de la vera (122 m) y no entran la de la carretera paralela (300 m) ni la
-  del camino (1,9 km), y las palabras que el campo lee. **Falta la lectura de campo con la moto**: `⛽`/`☕` tickados,
+  del camino (1,9 km), y las palabras que el campo lee. **Medido con el teléfono en la mesa el 2026-11-28**
+  (`tmp/field/2026-11-28-a32-rail-cut` y `tmp/bench/2026-11-28-a32-tft-*`, ruta Manresa 633,1 km): el teléfono
+  escribe `línea de ruta: 7 marca(s), banda arriba 0px, carta arriba 1427px, sala 491dp, raíl 491dp -> pintada ·
+  cota 150 m · 2/17 dentro (la más lejos 121 m) · 15 fuera (la más cerca 369 m)` y la Kove pinta la misma medida
+  (`línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · 0/9 dentro · 9 fuera
+  (la más cerca 224 m)`). La mesa **arregló tres puertas y no midió la carretera**: (1) el `if/else` de la palabra
+  sin paréntesis se parseaba como `else ("no pintada" + " · cota")` y la cota salía **sólo en `no pintada`**;
+  (2) con la carta de la Kove cerrada el log callaba, y `mirror/TftPanelLineLog.kt` escribe ahora
+  `línea TFT: carta cerrada: UI en TFT apagado`; (3) `ningún tipo tickado` se escribía con los ticks llenos (el
+  `⛽` de la búsqueda anterior no es `☕`), así que la línea dice ahora `el corredor no tiene POI de los tipos
+  tickados (N en el corredor)`. **Falta la lectura de campo con la moto**: `⛽`/`☕` tickados,
   ruta larga, `Calcular`, y leer la línea **en la carretera** comparando con la medida del log. Si el rider **ve**
   una de las que quedaron fuera, la cota sube dentro de la banda; si **no ve** la que entró, baja. La línea de
   la Kove se lee con `UI en TFT` encendido (la senda de A1). doc: `docs/route-line.md` § *raíl y POIs*,

@@ -409,14 +409,6 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     // ------------------------------------------------------- the progress strip
     /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
      *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
-
-    // Dedup de la línea de log del raíl: el pintado corre a 30 fps, y la línea se escribe solo cuando cambia
-    // algo que el campo lee. Las tres lecturas son las de la línea de log: las filas, las caídas de `lay`, y el
-    // tamaño del corredor — la **cota de lo que se ve desde el manillar** (A32) va escrita en esa línea, y una
-    // re-busca que no mueve filas ni caídas sí mueve la medida, así que el corredor entra en el sig.
-    internal var lastLineRows = -1
-    internal var lastLineFallen = -1
-    internal var lastLineCorridor = -1
     /**
      * La **línea de la izquierda** en la TFT: la misma carta, la misma [RouteLine] y el mismo color
      * semántico que `ui/PhoneRouteLine.kt`. La barra horizontal de arriba **ya no existe**: la
@@ -456,7 +448,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // el stack del top-left: la carta de radar y la línea de la ruta; la barra horizontal pintada ya
         // no existe, así que la línea es la única carta de progreso del panel
         radarStack.visibility = if (uiMirrored && (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
-        if (lineCard.visibility != View.VISIBLE) return
+        if (lineCard.visibility != View.VISIBLE) {
+            // la **razón de la carta cerrada** se escribe una vez (norma dura 5): sin `UI en TFT`, sin carretera
+            // medida o sin filas, la carta no se pinta, y medido en el banco del 2026-11-28 la sesión entera no
+            // escribió `línea TFT` — la puerta estaba cerrada y el log no lo decía. La puerta de la Kove se
+            // comprueba en la carretera, y la razón tiene que estar en el log.
+            val gate = lineGateLog(uiMirrored, road.size, placed.size)
+            if (gate != null) KoveLog.add("pintado", "línea TFT: $gate")
+            return
+        }
         lineCard.paint(p, p.accent)
         lineTitle.text =
             if (km != null) "${"%.1f".format(km)} km de ${"%.1f".format(total)}"
@@ -492,17 +492,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val corridor = KoveRuntime.roadPois.value.size
         // la **cota de lo que se ve desde el manillar** se escribe en el log de las dos superficies, con la
         // medida (la más lejos que entra, la más cerca que se queda fuera): es la línea que fija la banda de
-        // 100-200 m en campo (A32, `hay POIs en la línea que no están en la vía real`)
-        val cut = RouteLine.cutWords(KoveRuntime.roadPois.value, road, kinds)
-        if (rows != lastLineRows || fallen != lastLineFallen || corridor != lastLineCorridor) {
-            lastLineRows = rows
-            lastLineFallen = fallen
-            lastLineCorridor = corridor
-            KoveLog.add(
-                "pintado",
-                "línea TFT: $rows fila(s) en ${railHpx}px de rail · $fallen caída(s) · ${RouteLine.kindsLabel(kinds)} · $cut",
-            )
-        }
+        // 100-200 m en campo (A32, `hay POIs en la línea que no están en la vía real`). El dedup y la carta
+        // cerrada viven en `TftPanelLineLog.kt`.
+        val line = linePaintLog(railHpx, rows, fallen, corridor, KoveRuntime.roadPois.value, road, kinds)
+        if (line != null) KoveLog.add("pintado", line)
     }
 
     // ---------------------------------------------------------- the telemetry card

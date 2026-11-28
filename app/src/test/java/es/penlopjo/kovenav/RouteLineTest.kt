@@ -164,6 +164,13 @@ class RouteLineTest {
         // sin carretera medida no hay cota que aplicar, y sin tipos tickados tampoco
         assertTrue(RouteLine.cutWords(pois, listOf(40.0 to 0.0), setOf("gas")).contains("sin carretera"))
         assertTrue(RouteLine.cutWords(pois, road, emptySet()).contains("ningún tipo"))
+        // **el tipo tickado y el corredor no son la misma cosa** (medido en el teléfono el 2026-11-28: la
+        // línea pintada decía `☕ Café 📷 Radar` y `ningún tipo tickado` en la misma línea, con el corredor
+        // de `⛽` lleno): la línea tiene que decir la causa, no la conclusión
+        val cafeOnly = RouteLine.cutWords(listOf(gasAt("Vera", 40.1, 122.0)), road, setOf("cafe"))
+        assertTrue("el log dice que el corredor no tiene el tipo tickado: $cafeOnly",
+            cafeOnly.contains("el corredor no tiene POI de los tipos tickados"))
+        assertTrue("y dice cuántos POI hay en el corredor: $cafeOnly", cafeOnly.contains("1 en el corredor"))
         // y el raíl pinta exactamente las que la cota dejó dentro
         val marks = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2, road)
         assertEquals(listOf("wp", "gas", "cafe", "dest"), marks.map { it.kind })

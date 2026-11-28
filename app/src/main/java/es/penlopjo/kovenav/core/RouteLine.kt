@@ -360,11 +360,20 @@ object RouteLine {
      *
      * Pure: `RoadPois.project` sobre la carretera, y `MAX_OFF_KM`. El corte de los radares (`RADAR_MAX_OFF_KM`,
      * 50 m) es otro filtro y se dice en su propia línea, no aquí.
+     *
+     * **Las dos palabras de vacío no son la misma cosa** (medido en el teléfono el 2026-11-28): el log pintaba
+     * `☕ Café 📷 Radar` y, en la misma línea, `ningún tipo tickado`. Los tipos **sí** estaban tickados, y el
+     * corredor tenía POIs, ninguno del tipo tickado: el `⛽` de la búsqueda anterior no es `☕`. Decirlo con
+     * `ningún tipo tickado` manda al campo a mirar los ticks cuando lo que falla es el corredor, así que
+     * la línea dice la causa, no la conclusión.
      */
     fun cutWords(pois: List<RoadPoi>, road: List<Pair<Double, Double>>, kinds: Set<String>): String {
         val cut = cutMeters()
         val ticked = pois.filter { kinds.contains(it.kind) }
-        if (ticked.isEmpty()) return "cota $cut m · ningún tipo tickado"
+        if (ticked.isEmpty()) {
+            if (kinds.isEmpty()) return "cota $cut m · ningún tipo tickado"
+            return "cota $cut m · el corredor no tiene POI de los tipos tickados (${pois.size} en el corredor)"
+        }
         if (road.size < 2) return "cota $cut m · sin carretera medida: la cota no se aplica"
         val offs = ticked.map { (RoadPois.project(road, it.lat, it.lng).second * 1000).toInt() }.sorted()
         val inside = offs.filter { it <= cut }

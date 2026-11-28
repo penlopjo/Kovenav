@@ -232,9 +232,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   un `draw` vacío), que es lo que quita el gráfico anterior del mapa.
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
-- `RouteLineTest` — la línea de la izquierda (25): paradas y destino, tipos tickados, la etiqueta es la carretera
+- `RouteLineTest` — la línea de la izquierda (28): paradas y destino, tipos tickados, la etiqueta es la carretera
   **por delante** (`kmAhead`, redondeada a un decimal), **la cota de lo que se ve desde el manillar** (`the_poi_cut_is_the_band_the_rider_set`: 100-200 m, y más
-  estrecha que la del corredor de paradas, 1,0 km; `the_cut_words_measure_the_band_in_the_field`: `cota 150 m`, `2/4 dentro`, `2 fuera`, la más lejos que entra y la más cerca que se queda fuera; `a_poi_off_the_asphalt_is_not_painted`: entra la de la vera (122 m) y no entran la de la carretera paralela (300 m) ni la del camino (1,9 km)), el corte de 50 m para radar,
+  estrecha que la del corredor de paradas, 1,0 km; `the_cut_words_measure_the_band_in_the_field`: `cota 150 m`, `2/4 dentro`, `2 fuera`, la más lejos que entra y la más cerca que se queda fuera, y **las dos palabras de vacío no son la misma cosa**: `ningún tipo tickado` (los ticks vacíos) frente a `el corredor no tiene POI de los tipos tickados (N en el corredor)` (los ticks están, el corredor es de otro tipo — medido en el teléfono el 2026-11-28, la línea pintada decía `☕ Café 📷 Radar` y `ningún tipo tickado` en la misma línea); `a_poi_off_the_asphalt_is_not_painted`: entra la de la vera (122 m) y no entran la de la carretera paralela (300 m) ni la del camino (1,9 km)), el corte de 50 m para radar,
   lo de detrás no se pinta, el raíl acaba en la última parada, el radar solo si la fila está on, la cámara mira
   y cae dentro de 50 m, el tope de 7 del móvil, **la dirección del raíl** (`the_rail_runs_bottom_to_top`: el km 0
   es la fila de abajo `railH - rowH`, la `🏁` es la fila de arriba `y = 0`, la mitad de la carretera es la mitad del
@@ -658,7 +658,12 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   (A32: la banda de lo que se ve desde el manillar se fija con esa lectura en campo), y el `LaunchedEffect` que lo
   escribe **no va dentro del `if` del sig** (el `if` quitaba el nodo de la recomposición y el log no corría: la
   puerta se medía en el dump y no en el log). El sig lleva el tamaño del corredor: una re-busca que no mueve las
-  marcas sí mueve la medida de la cota.
+  marcas sí mueve la medida de la cota. **El `if/else` de la palabra va entre paréntesis**: sin él
+  `if (c) "pintada" else "no pintada" + " · cota"` se parsea como `else ("no pintada" + " · cota")`, y la cota
+  salía **sólo cuando la línea no se pintaba** — medido en el teléfono el 2026-11-28 (`línea de ruta: 7 marca(s) ->
+  pintada`, sin cota, con `⛽` tickado y el corredor lleno). Medido después del arreglo, ruta Manresa (633,1 km,
+  `⛽` + `📷` tickados): `línea de ruta: 7 marca(s), banda arriba 0px, carta arriba 1427px, sala 491dp, raíl 491dp
+  -> pintada · cota 150 m · 2/17 dentro (la más lejos 121 m) · 15 fuera (la más cerca 369 m)`.
 - **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
   `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar, con `weight = 1f`, y el raíl
   en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el
@@ -668,7 +673,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `línea TFT: N fila(s) en Npx de rail · N caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · K/N dentro (la más
   lejos X m) · M fuera (la más cerca Y m)` cuando cambia el número de filas, el de caídas **o** el tamaño del
   corredor. La misma medida de la cota que el raíl del teléfono: la banda de lo que se ve desde el manillar (A32)
-  se lee en las dos superficies. La carta entra en la
+  se lee en las dos superficies. El dedup y la carta cerrada viven en `mirror/TftPanelLineLog.kt`: la **carta
+  cerrada escribe su razón una vez** (`línea TFT: carta cerrada: UI en TFT apagado` / `sin carretera medida` / `el
+  raíl no tiene filas`), porque medido en el banco del 2026-11-28 la sesión entera no escribió ni una `línea TFT`
+  y la única pista era `espejo de UI apagado` — la carta estaba cerrada y el log no lo decía. Medido en el banco
+  (el mismo estado que el teléfono): `línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · ☕ Café 📷 Radar · cota
+  150 m · 0/9 dentro (ninguna dentro) · 9 fuera (la más cerca 224 m)`, y con `UI en TFT` apagado
+  `pintado: línea TFT: carta cerrada: UI en TFT apagado`. La carta entra en la
   cuenta de `pantalla 80 %` de `tools/tft-bank.ps1` con la carta de radar, y `p50`/`p90` de `calentado`,
   `ultima red` y `frame` no deben subir respecto a la sesión anterior; `tools/fps.ps1` mide los `bytes=` (KB/s
   entregados) con la carta pintada, y la meta p50 ≥ 60 KB/s se mantiene. El tope de marcas de la TFT son 5 (`MAX_PANEL_MARKS`); el raíl usa la altura **medida** de `lineView`, y la
@@ -736,6 +747,8 @@ pueden borrar sin perder la evidencia.
 | `tmp/field/2026-11-18-kove-check` | primera extracción completa: log 1.7 MB, captura, `ui.xml`, los tres PNG del app, `fps.txt` con **0 KB/s entregados** y 103800 frames descartados; diagnóstico de la puerta TFT: teléfono en `MOVISTAR_7E60` (casa), no en `MOVISTAR_PLUS_7E60` (moto), `vídeo=false`, `control=false`, `display=-1`, `sin ventana`, sesión lanzada desde el receiver de banco |
 | `tmp/field/2026-11-18-kove-tiles` | teselas `11_*_roadmap.png` sacadas de `mapcache` con `-RemoteDir` |
 | `tmp/bench/2026-11-18-kove-bench` | la cadena de `bench.ps1` medida en el teléfono: `frame p50 12.3 \| p90 15` |
+| `tmp/field/2026-11-28-a32-rail-cut` + `tmp/bench/2026-11-28-a32-tft-*` | la **medida de la cota de A32 en las dos superficies, con el teléfono en la mesa** (ruta Manresa 633,1 km): el teléfono `línea de ruta: 7 marca(s) -> pintada · cota 150 m · 2/17 dentro (la más lejos 121 m) · 15 fuera (la más cerca 369 m)`, la Kove `línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · … · cota 150 m · 0/9 dentro · 9 fuera (la más cerca 224 m)` y la carta cerrada `carta cerrada: UI en TFT apagado`. Los tres fallos que midió la tanda: el `if/else` sin paréntesis (la cota sólo salía en `no pintada`), la palabra `ningún tipo tickado` con los ticks llenos (el corredor era de otro tipo), y `tools/size-check.ps1` diciendo **OK** con un fichero de 603 líneas |
+| `tmp/jvm/2026-11-28-a32-poi-cut` y `tmp/jvm/2026-11-28-a32-phone-lines` | la cota en `core` y las palabras del log (49 clases, 367 tests verdes, `RouteLineTest` 28) |
 
 ## Checklist de cierre de una tarea (`TODO-mando-ui.md`)
 
