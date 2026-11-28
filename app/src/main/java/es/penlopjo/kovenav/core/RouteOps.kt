@@ -3,6 +3,11 @@ package es.penlopjo.kovenav.core
 import android.content.Context
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.clearPreviewRoute
+import es.penlopjo.kovenav.nav.invalidateVariants
+import es.penlopjo.kovenav.nav.navigate
+import es.penlopjo.kovenav.nav.previewVariant
+import es.penlopjo.kovenav.nav.sweepVariants
 import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.PlacesSearch

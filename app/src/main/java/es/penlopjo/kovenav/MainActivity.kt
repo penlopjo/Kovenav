@@ -38,6 +38,7 @@ import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.navigate
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.GpxKml

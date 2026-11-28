@@ -48,6 +48,8 @@ import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.invalidateVariants
+import es.penlopjo.kovenav.nav.navigate
 import es.penlopjo.kovenav.nav.OsmNav
 import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.ui.PhoneMapScreen
