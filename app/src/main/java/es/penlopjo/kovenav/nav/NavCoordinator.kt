@@ -268,8 +268,8 @@ class NavCoordinator(private val app: Application) {
         nav.addRemainingTimeOrDistanceChangedListener(100, 300) {
             val t = nav.getCurrentTimeAndDistance()
             KoveState.tbt.value = KoveState.tbt.value.copy(
-                remainingMeters = t?.meters?.toInt() ?: 0,
-                remainingSeconds = t?.seconds?.toInt() ?: 0,
+                remainingMeters = t?.meters?.toInt() ?: -1,
+                remainingSeconds = t?.seconds?.toInt() ?: -1,
             )
         }
         nav.addNavigationSessionListener {

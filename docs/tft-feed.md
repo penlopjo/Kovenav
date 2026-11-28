@@ -323,7 +323,13 @@ la llegada antes de distribuir las marcas. Ahora ocupa el hueco medido completo,
 de capas y ruta, y usa las mismas marcas del móvil; los puntos del raíl usan los mismos colores y tamaño
 relativo. La telemetría se ajusta al ancho real de sus filas, con letra monoespaciada y padding `XS`
 como el móvil, para que se lean `Aut 393 km` y `Comb 0,0 l`. La cabecera amarilla del SDK sigue
-desactivada en la ventana TFT para no duplicar el indicador propio de la moto. **Pendiente prueba física**.
+desactivada en la ventana TFT. Durante el guiado, la app dibuja cabecera de maniobra y pie de llegada
+propios en la ventana y en el pintado, con los datos compartidos de `TbtInfo`; los datos ausentes se
+marcan con `–`. La ETA del SDK también se desactiva en la ventana para no duplicar el pie. Las dos
+cartas ocupan las bandas interior superior e inferior y sus alturas medidas desplazan las demás
+superficies. Las tejas usan las filas completas que caben entre ambas y el mando pagina en los bordes
+sin crear nuevas claves. El mirroring sigue capturando el móvil, no añade estas cartas. **Pendiente
+prueba física** de las reservas de la moto, la legibilidad y el mando.
 
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
 `lineCardPx` inicial = el raíl (`BAR_ROW × INITIAL_RAIL_ROWS`) + **una** fila `KoveSp.META` (el título: la carta no

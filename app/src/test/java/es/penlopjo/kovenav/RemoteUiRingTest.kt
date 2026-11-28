@@ -100,6 +100,27 @@ class RemoteUiRingTest {
     }
 
     @Test
+    fun tftTilesPageBeforeMovingToAnotherControlBelow() {
+        val owner = RemoteUiFocus.OWNER_TFT
+        RemoteUiFocus.activeOwner.value = owner
+        chip(owner, "first", 500f, 130f, 550f, 180f)
+        chip(owner, "last", 500f, 190f, 550f, 240f)
+        chip(owner, "other", 100f, 300f, 150f, 350f)
+        var page = 0
+        val rows = listOf(listOf("first"), listOf("last"), listOf("stop"))
+        RemoteUiFocus.registerViewport(RemoteUiFocus.Viewport(
+            owner, RemoteUiKeys.SECTION_TFT_TILES, "tejas", 500f, 130f, 550f, 240f,
+            onScroll = { row, _ -> if (row > 0 && page == 0) { page++; true } else false },
+            keyAt = { key, row, _ -> RemoteUiFocus.keyUnderRing(rows, key, row) },
+        ))
+        RemoteUiFocus.moveDown()
+        assertEquals("last", focused())
+        RemoteUiFocus.moveDown()
+        assertEquals(1, page)
+        assertEquals("stop", focused())
+    }
+
+    @Test
     fun leftRightWalkTheRowTheRiderIsOn() {
         fixtureRow()
         RemoteUiFocus.moveDown() // lands on the chip row

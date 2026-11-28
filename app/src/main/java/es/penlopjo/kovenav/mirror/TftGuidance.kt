@@ -1,0 +1,69 @@
+package es.penlopjo.kovenav.mirror
+
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import es.penlopjo.kovenav.core.GuidanceArrow
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.kove.KoveProtocol
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveStroke
+import java.text.DateFormat
+import java.util.Date
+
+/** Read-only navigation surfaces for both TFT rendering paths. */
+internal class TftGuidance(private val panel: TftPanelOverlay) {
+    private val skin = panel.skin
+    val header = skin.Card(KoveShape.CARD, KoveStroke.NONE, KoveSpace.SM.toInt(), horizontal = true)
+    val footer = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.SM.toInt())
+    private val arrow = skin.tv("", KoveSp.TITLE, 0, bold = true)
+    private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
+    private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
+    private var lastVisible: Boolean? = null
+
+    init {
+        arrow.gravity = Gravity.CENTER
+        header.addView(arrow, skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
+        header.addView(turn, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        footer.addView(arrival, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        header.visibility = View.GONE
+        footer.visibility = View.GONE
+    }
+
+    fun render() {
+        val visible = KoveState.navRunning.value
+        val tbt = KoveState.tbt.value
+        val pal = skin.pal(KoveState.nightMode.value)
+        val icon = if (KoveState.osmRiding.value) {
+            KoveState.osmGuidance.value?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
+        } else KoveProtocol.koveIcon(tbt.maneuver)
+        val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
+        arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
+        arrow.setTextColor(pal.onWarn)
+        val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
+        val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
+        turn.text = "$distance · $instruction"
+        turn.setTextColor(pal.onWarn)
+        header.bg.setColor(pal.warn)
+        val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
+        val duration = if (tbt.remainingSeconds >= 0) "${(tbt.remainingSeconds + 59) / 60} min" else "–"
+        val eta = if (tbt.remainingSeconds >= 0) {
+            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + tbt.remainingSeconds * 1000L))
+        } else "–"
+        arrival.text = "$duration · $remaining · $eta"
+        arrival.setTextColor(pal.ink)
+        footer.paint(pal)
+        header.visibility = if (visible) View.VISIBLE else View.GONE
+        footer.visibility = if (visible) View.VISIBLE else View.GONE
+        if (lastVisible != visible) {
+            lastVisible = visible
+            KoveLog.add("TFT", "cabecera y llegada ${if (visible) "visibles" else "cerradas"}")
+        }
+        panel.invalidateTagged("guía-TFT")
+    }
+}

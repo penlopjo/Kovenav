@@ -161,11 +161,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val topStrip = es.penlopjo.kovenav.core.MirrorFrame.TOP_RESERVED
     internal val bottomStrip = es.penlopjo.kovenav.core.MirrorFrame.BOTTOM_RESERVED
     /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
-    internal val bandTop = topStrip
-    internal val bandBottom = MirrorService.TFT_HEIGHT - bottomStrip
+    internal val guidance = TftGuidance(this)
+    internal val bandTop: Int get() = topStrip + if (guidance.header.visibility == VISIBLE) guidance.header.measuredHeight else 0
+    internal val bandBottom: Int get() = MirrorService.TFT_HEIGHT - bottomStrip - if (guidance.footer.visibility == VISIBLE) guidance.footer.measuredHeight else 0
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
-    internal val strip = bandBottom - bandTop
-    internal val ring = PanelRing(this, skin, bandTop, bottomStrip, { post { renderAll() } })
+    internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)
+    internal val ring = PanelRing(this, skin, topStrip, bottomStrip, { post { renderAll() } })
 
     /** **El centro del área que el rider ve**, en px del lienzo de la Kove. Las bandas son medidas: `bandTop`
      *  (la flecha de giro, opaca), la banda de datos de abajo (opaca), y el ancho medido de la columna de
@@ -236,6 +237,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal var pillRowsMax = 1
     internal var pendingResultsLayout = false
     internal var pendingLineLayout = false
+    internal var pendingTilesLayout = false
+    internal var tileRowsMax = 7
     internal var bandLayoutPending = false
     internal var lastMeasuredRailHeight = 0
 
@@ -372,6 +375,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         buildSearchColumn()
         attachPanelCards()
         buildTileColumn()
+        attachGuidance()
         registerPillKeys()
     }
     /**
@@ -528,8 +532,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         scope.launch { KoveRuntime.route.collect { renderAll() } }
         scope.launch { KoveState.radarAhead.collect { renderAll() } }
         scope.launch { KoveState.radarWatchOn.collect { renderAll() } }
-        scope.launch { KoveState.navRunning.collect { renderAll() } }
-        scope.launch { KoveState.nightMode.collect { renderAll() } }
+        scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
+        scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
+        scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }
         // La transparencia de las cartas es una carta nueva: el fill de la píldora, la carta de ruta y
         // el chip se escribe al dibujar el árbol, así que un slider movido en Ajustes tiene que
         // repintar la capa de la TFT (el móvil y la moto leen la misma mesa, y la moto solo cambia

@@ -63,7 +63,7 @@ internal class PanelRing(
     private val skin: PanelSkin,
     internal val topStrip: Int,
     internal val bottomStrip: Int,
-    private val rerender: () -> Unit,
+    internal val rerender: () -> Unit,
 ) {
     // ---------------------------------------------------------- the ring of the remote
     //
@@ -110,7 +110,7 @@ internal class PanelRing(
      *  of the ring — the ring that the rider walks with `●` would lie (hard rule 2: one control, one key).
      *  Registering by section is the door: `beginSection` takes out the keys of the section that is being
      *  rebuilt, and the rebuild puts them back with the measured rect. */
-    private var currentSection = ""
+    internal var currentSection = ""
     internal val dynamicSection = HashMap<String, String>()
     internal val viewportSection = HashMap<String, String>()
 
@@ -148,6 +148,7 @@ internal class PanelRing(
     /** The two maps merged, so `paintRing` does not build a map on every frame. */
     internal val ringAll = LinkedHashMap<String, RingSpec>()
     private val ringRegistered = HashSet<String>()
+    internal var pendingTileFocus: String? = null
 
     /** A glyph of a row that `●` can press on the panel (`🏁`, `▲`, `▼`, `✕`). */
     internal fun glyph(v: TextView, key: String, label: String, action: () -> Unit): TextView {
@@ -174,13 +175,6 @@ internal class PanelRing(
             sectionRegistered.forEach { RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it) }
             sectionRegistered.clear()
             return
-        }
-        ringRegistered.filter { k ->
-            val spec = ringAll[k]
-            spec == null || !mounted(spec.view) || visibleInOverlay(spec.view) == null
-        }.forEach {
-            RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
-            ringRegistered.remove(it)
         }
         // The sections whose window is not drawn go out of the viewport list: a list that
         // closed (a search with no results) cannot be scrolled, and the ring that was in it has
@@ -213,6 +207,22 @@ internal class PanelRing(
                 ),
             )
             ringRegistered.add(key)
+        }
+        // Register the new page before removing the old one: unregister normalizes focus.
+        ringRegistered.filter { k ->
+            val spec = ringAll[k]
+            spec == null || !mounted(spec.view) || visibleInOverlay(spec.view) == null
+        }.forEach {
+            RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
+            ringRegistered.remove(it)
+        }
+        pendingTileFocus?.let { key ->
+            if (RemoteUiFocus.activeOwner.value == RemoteUiFocus.OWNER_TFT &&
+                RemoteUiFocus.activeTargets().any { it.key == key }
+            ) {
+                RemoteUiFocus.focused.value = key
+                pendingTileFocus = null
+            }
         }
         // The page windows, registered with their **measured** rect: the window of a section is
         // the viewport the ring is in, and ▲▼◀▶ at its edge moves the page (see `scrollPage`).
@@ -530,50 +540,6 @@ internal class PanelRing(
         return null
     }
     private val sectionRegistered = HashSet<String>()
-
-    /** The first row of the page window, clamped to the last page: a list that got shorter (a
-     *  search with fewer results) cannot leave the window pointing at rows that do not exist. */
-    internal fun pageStart(key: String, total: Int, perPage: Int): Int {
-        val lastPage = maxOf(0, (total - 1) / perPage)
-        val page = (pages[key] ?: 0).coerceIn(0, lastPage)
-        pages[key] = page
-        return page * perPage
-    }
-
-    /** Registers the page window of a section. A section that fits in its window has no rows
-     *  outside, so it registers nothing: the log line at its edge is then the honest `no hay
-     *  nada más en esa dirección` and not a silent press. */
-    internal fun sectionViewport(
-        key: String,
-        label: String,
-        v: View,
-        total: Int,
-        perPage: Int,
-        vertical: Boolean,
-        rowsOf: () -> List<List<String>>,
-    ) {
-        if (total <= perPage) {
-            sections.remove(key)
-            viewportSection.remove(key)
-            return
-        }
-        sections[key] = SectionSpec(key, label, v, total, perPage, vertical, rowsOf)
-        viewportSection[key] = currentSection
-    }
-
-    /** Moves the page window of a section one page in the pressed direction. The ring stays on
-     *  its key (see [RemoteUiFocus.keyUnderRing]): the rows shift by one, so the row that arrives
-     *  at the ring's screen position is the row the rider wants to read. */
-    private fun scrollPage(s: SectionSpec, dRow: Int, dCol: Int): Boolean {
-        val d = if (s.vertical) dRow else dCol
-        if (d == 0) return false
-        val lastPage = (s.total - 1) / s.perPage
-        val next = (pages[s.key] ?: 0) + d
-        if (next < 0 || next > lastPage) return false
-        pages[s.key] = next
-        rerender()
-        return true
-    }
 
     /** The chips rebuilt on this render and the sections drawn on it: their keys and
      *  page windows go out of the ring until the next [syncRing]. **The whole-tree version** is

@@ -437,13 +437,16 @@ object RemoteUiFocus {
                 if (dCol > 0) t.left >= cur.right else t.right <= cur.left
             }
         }
-        if (cand.isEmpty()) {
+        val viewport = viewportOf(cur)
+        val tilePageEdge = viewport?.key == RemoteUiKeys.SECTION_TFT_TILES && dRow != 0 &&
+            cand.none { viewportOf(it)?.key == RemoteUiKeys.SECTION_TFT_TILES }
+        if (cand.isEmpty() || tilePageEdge) {
             // The ring is at the edge of its section: the rows outside the viewport are not
             // composed, so they are not candidates, and the press is a request to bring them
             // in. The section that scrolls is the one that contains the ringed control, and the
             // ring stays on its key: the row that arrives under the ring is the row the rider
             // wants to read, and its bounds re-register when it moves.
-            val v = viewportOf(cur)
+            val v = viewport
             if (v != null && v.onScroll(dRow, dCol)) {
                 // The section moved: the ringed screen position now shows the row that was
                 // outside, so the ring lands on it. A viewport that cannot say which key
@@ -467,8 +470,10 @@ object RemoteUiFocus {
                 }
                 return
             }
-            KoveLog.add("mando", "modo UI: no hay nada más en esa dirección")
-            return
+            if (cand.isEmpty()) {
+                KoveLog.add("mando", "modo UI: no hay nada más en esa dirección")
+                return
+            }
         }
         val next = cand.minByOrNull { t ->
             if (dRow != 0) {

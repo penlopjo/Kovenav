@@ -304,11 +304,11 @@ internal fun NavCoordinator.computeRoute(
             // is on by its geometry, and the corridor of radars can follow it.
             publishEnvelope(nav, "ruta guiada")
             val t = nav.getCurrentTimeAndDistance()
-            val meters = t?.meters?.toInt() ?: 0
+            val meters = t?.meters?.toInt() ?: -1
             KoveState.tbt.value = KoveState.tbt.value.copy(
                 totalMeters = meters,
                 remainingMeters = meters,
-                remainingSeconds = t?.seconds?.toInt() ?: 0,
+                remainingSeconds = t?.seconds?.toInt() ?: -1,
             )
             KoveState.navStatus.value = "Guiding · ${waypoints.size} stop(s)"
             startTbtLoop()
@@ -318,4 +318,3 @@ internal fun NavCoordinator.computeRoute(
         }
     }
 }
-

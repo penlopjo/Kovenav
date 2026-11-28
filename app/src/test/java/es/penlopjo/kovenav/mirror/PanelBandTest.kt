@@ -140,6 +140,17 @@ class PanelBandTest {
     }
 
     @Test
+    fun `tiles use only complete rows between measured guidance and arrival cards`() {
+        val tile = PanelBand.px(density, scale, KoveSize.TILE).toInt()
+        val gap = PanelBand.px(density, scale, KoveSpace.GAP).toInt()
+        for (height in listOf(180, 300, 400, 640)) {
+            val rows = PanelBand.resultRows(height, tile, gap, 7)
+            assertTrue(rows * tile + (rows - 1) * gap <= height)
+            if (rows < 7) assertTrue((rows + 1) * tile + rows * gap > height)
+        }
+    }
+
+    @Test
     fun `the burst of the mode announcement pays no band slot`() {
         // The rider's reading of 2026-11-24, after the first fix: *what I see on the TFT is a fixed
         // panel, not a toast; the announcement has to sit over the rest of the elements and last a small

@@ -4,11 +4,14 @@ import android.view.View
 import android.view.Gravity
 import android.util.TypedValue
 import android.widget.TextView
+import android.widget.LinearLayout
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
@@ -49,6 +52,13 @@ internal fun TftPanelOverlay.renderTiles(p: PanelSkin.Pal, night: Boolean) {
     //   and its key is not in the ring.
     // The stop tile is red in the phone and in the panel: it is a stop square, not an action tile.
     tilesBox.visibility = View.VISIBLE
+    val keys = (0 until tilesBox.childCount).map { (tilesBox.getChildAt(it) as TextView).text.toString() }
+        .filter { it != RemoteUiKeys.TILE_STOP || KoveState.navRunning.value }
+    val section = RemoteUiKeys.SECTION_TFT_TILES
+    val start = ring.pageStart(section, keys.size, tileRowsMax)
+    val visible = keys.drop(start).take(tileRowsMax).toSet()
+    ring.sectionViewport(section, "tejas", tilesBox, keys.size, tileRowsMax, vertical = true,
+        rowsOf = { keys.map { listOf(it) } })
     for (i in 0 until tilesBox.childCount) {
         val v = tilesBox.getChildAt(i) as? TextView ?: continue
         val g = v.text.toString()
@@ -57,9 +67,12 @@ internal fun TftPanelOverlay.renderTiles(p: PanelSkin.Pal, night: Boolean) {
             "🛣" -> KoveState.routesOpen.value
             else -> false
         }
-        v.visibility = when (g) {
-            "■" -> if (KoveState.navRunning.value) View.VISIBLE else View.GONE
-            else -> View.VISIBLE
+        v.visibility = if (g in visible) View.VISIBLE else View.GONE
+        val lp = v.layoutParams as LinearLayout.LayoutParams
+        val margin = if (g == keys.getOrNull(start)) 0 else skin.dp(KoveSpace.GAP.toInt())
+        if (lp.topMargin != margin) {
+            lp.topMargin = margin
+            v.layoutParams = lp
         }
         v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
         v.setTextColor(if (g == "■") p.danger else if (sel) p.accent else p.ink)

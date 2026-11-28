@@ -84,6 +84,7 @@ object RemoteUiKeys {
     // has no ✥ of its own — the ✥ tile was measured as one more button in a column that already
     // had eight.
     const val TILE_NORTH = "N"
+    const val SECTION_TFT_TILES = "tft-tiles"
     const val TILE_CENTER = "◎"
     const val TILE_ZOOM_IN = "+"
     const val TILE_ZOOM_OUT = "−"

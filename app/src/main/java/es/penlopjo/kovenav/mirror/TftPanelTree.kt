@@ -195,6 +195,7 @@ internal fun TftPanelOverlay.buildTileColumn() {
         if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())
         tilesBox.addView(t, lp)
     }
+
     addView(
         tilesBox,
         skin.fl(tilesW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
@@ -204,6 +205,15 @@ internal fun TftPanelOverlay.buildTileColumn() {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
         },
     )
+}
+
+internal fun TftPanelOverlay.attachGuidance() {
+    addView(guidance.header, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        topMargin = topStrip
+    })
+    addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+        bottomMargin = bottomStrip
+    })
 }
 
 /** Las dos puertas estáticas de la píldora: la píldora abre la fila de chips, el `✕` borra la búsqueda.

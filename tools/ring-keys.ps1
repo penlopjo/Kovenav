@@ -80,7 +80,7 @@ $mirrorDir = "app/src/main/java/es/penlopjo/kovenav/mirror"
 $panelFiles = if ($PanelFile) {
     @($PanelFile)
 } else {
-    @('TftPanelOverlay.kt', 'TftPanelTree.kt', 'TftPanelRender.kt', 'TftPanelRing.kt') |
+    @('TftPanelOverlay.kt', 'TftPanelTree.kt', 'TftPanelRender.kt', 'TftPanelRing.kt', 'TftPanelPages.kt') |
         ForEach-Object { Join-Path $root "$mirrorDir\$_" }
 }
 
@@ -151,6 +151,8 @@ $phoneOnlyAllowed = @('PILL_VOICE', 'PILL_FIELD', 'resCard', 'CHIP_RADAR_LIST', 
 # (the pill opens the row) and the
 # the strip marks.
 $sectionPhoneOnly = @('SECTION_LAYERS')
+# The tile column needs pages only on the smaller TFT; this is a viewport id, not a rider key.
+$sectionPanelOnly = @('SECTION_TFT_TILES')
 
 # A builder that maps a **label** to a key is not a key: the panel calling `catKey` is the panel
 # using the phone's key for the `Radar` category (the panel shows the short word, the phone the
@@ -163,7 +165,10 @@ $missingOnPanel = $phone | Where-Object {
     -not $panel.Contains($_) -and $phoneOnlyAllowed -notcontains $_ -and
     -not ($_ -like 'SECTION_*' -and $sectionPhoneOnly -contains $_)
 }
-$missingOnPhone = $panel | Where-Object { -not $phone.Contains($_) -and $knownBuilders -notcontains $_ }
+$missingOnPhone = $panel | Where-Object {
+    -not $phone.Contains($_) -and $knownBuilders -notcontains $_ -and
+    -not ($_ -like 'SECTION_*' -and $sectionPanelOnly -contains $_)
+}
 $phoneOnly = $phone | Where-Object {
     -not $panel.Contains($_) -and ($phoneOnlyAllowed -contains $_) -or
     ($_ -like 'SECTION_*' -and $sectionPhoneOnly -contains $_)
