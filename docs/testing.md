@@ -308,8 +308,6 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   entera sin deformarla y añade bandas, `estira` asigna sus cuatro esquinas a las de la TFT, y la antigua
   preferencia `recorta` se migra a `encaja`. Las dos filas de Ajustes consumen la mesa y escriben su línea;
   `mirror/MirrorTextureProducer.kt` aplica el viewport. **La prueba en la moto sigue pendiente** (`[hardware]`).
-- `MirrorTextureTransformTest` (3) — la prueba de muestrear el buffer completo conserva la inversión y el
-  giro de la matriz de Android y rechaza matrices inválidas. Los bordes reales requieren prueba en la moto.
 - `WifiConnectRuleTest` (10) — la regla de «Conectar moto», escrita una sola vez en
   `WifiProbe.connectStepOf`, en `WifiProbe.selectGateOf` y en `WifiProbe.scanStateOf`: dentro del hotspot sólo
   queda la ventana de capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app**

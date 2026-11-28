@@ -108,9 +108,8 @@ internal fun MirrorService.startEspejo() {
         projSpent = true
         KoveLog.add(
             "espejo",
-            "la display del espejo no se pudo crear (${it::class.java.simpleName}: el token de la captura sólo " +
-                "sirve una vez): el pintado sigue con teselas, y la pantalla del móvil se espeja volviendo a "
-                + "Iniciar mirroring",
+            "la display del espejo no se pudo crear (${it::class.java.simpleName}: ${it.message}): " +
+                "se intenta el pintado con teselas; vuelve a Iniciar mirroring para aceptar la captura",
         )
         null
     }

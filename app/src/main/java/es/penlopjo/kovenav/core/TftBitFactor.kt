@@ -29,11 +29,11 @@ object TftBitFactor {
      *  (DMD2, Google Maps, OsmAnd), y una fotografía a 2 bits/px codifica borrosa. kovemirror usa
      *  `width * height * 3` en sus dos codificadores. El cuadro del espejo cambia entero (una app ajena
      *  repinta su interfaz), así que el intervalo de cuadro clave es **1**: lo que el campo midió parpadeando
-     *  es un P-frame de un stream que el decoder perdió, y un keyframe por cuadro lo recupera. */
+     *  es un P-frame de un stream que el decoder perdió, y un keyframe lo recupera. */
     const val MIRROR = PHOTO
     const val MIRROR_KEYFRAMES = 1
 
-    /** El pintado paga por capa ([of]) y cada 5 cuadros: la app pinta un mapa de colores planos que
+    /** El pintado paga por capa ([of]) y un cuadro clave cada 5 segundos: la app pinta un mapa de colores planos que
      *  cambia poco, y el cable del hotspot de la Kove aguantó 2 bits con P-frames (~2 KB por cuadro a
      *  30 fps) en la mesa. */
     const val PAINT_KEYFRAMES = 5
@@ -48,4 +48,7 @@ object TftBitFactor {
     /** A factor change is a codec reconfigure; the same factor is not a restart. The paint loop asks this
      *  every beat, so the function must answer false for a layer that pays the same. */
     fun needsRestart(currentBits: Int, newBits: Int): Boolean = currentBits != newBits
+
+    fun needsRestart(currentBits: Int, currentKeyframes: Int, newBits: Int, newKeyframes: Int): Boolean =
+        currentBits != newBits || currentKeyframes != newKeyframes
 }

@@ -81,7 +81,7 @@ class PresentationEncoder(
     /** Los cuadros que la display del sistema puso en la superficie: la comparación con `mirrorFrames` dice
      *  si el productor se quedó bloqueado o si la pantalla está simplemente quieta. */
     val mirrorAvailable: Int get() = mirrorProducer?.framesAvailable ?: -1
-    private var loop: Thread? = null
+    @Volatile private var loop: Thread? = null
 
     @Volatile private var streaming = false
     private var drops = 0
@@ -206,7 +206,9 @@ class PresentationEncoder(
     }
 
     private fun startPump() {
-        loop = Thread(::pumpLoop, "kove-encoder").also { it.isDaemon = true; it.start() }
+        val thread = Thread(::pumpLoop, "kove-encoder").also { it.isDaemon = true }
+        loop = thread
+        thread.start()
     }
 
     /**
@@ -220,29 +222,33 @@ class PresentationEncoder(
      * «siempre es una pantalla recortada»: `AUTO_MIRROR` vuelca la pantalla del teléfono (relación 0,450) en
      * una display de aspect de panel, y el cuadro llega desproporcionado. Con la display del aspect del
      * teléfono el cuadro llega proporcional, y los dos modos de la mesa deciden el
-     * viewport. kovemirror hace lo mismo (`ProjectionEncoder.calculateVirtualDisplaySize`).
+     * viewport. El modo CENTER_CROP de kovemirror también crea una display con el aspect del teléfono.
      *
      * El códec **no** se para: `ensureCodec` lo monta la primera vez, y cambiar de camino cambia el
      * productor. El espejo muere con la pantalla: al dormir el móvil el sistema deja de volcar contenido, y
      * la línea lo dice.
      */
-    fun startScreenMirror(projection: MediaProjection): String {
+    fun startScreenMirror(projection: MediaProjection): String? {
         if (mirrorProducer != null) return "productor del espejo ya montado"
-        if (!ensureCodec()) return "el códec no se configuró"
+        if (!ensureCodec()) return null
         // **El espejo paga su mesa** (3 bits/píxel, clave cada 1). Si el códec quedó con el factor del
         // pintado, se reconfigura **una vez, en la puerta del espejo**, y el productor se monta sobre la
         // superficie nueva. Lo que no se toca es el sumidero: la puerta del espejo no cierra el socket de vídeo.
-        if (TftBitFactor.needsRestart(bitFactor, TftBitFactor.MIRROR)) {
+        if (TftBitFactor.needsRestart(bitFactor, keyframes, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)) {
             if (!reconfigureCodec(TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)) {
-                return "el códec no se reconfiguró para el espejo"
+                return null
             }
         }
-        val surf = inputSurface ?: return "sin superficie de encoder"
+        val surf = inputSurface ?: run {
+            KoveLog.add("espejo", "sin superficie de encoder: el espejo no arranca")
+            return null
+        }
         val (dw, dh) = MirrorFrame.displayOf(phoneW, phoneH)
         val prod = MirrorTextureProducer(surf, width, height, dw, dh)
         if (!prod.init()) {
             prod.release()
-            return "el productor de textura del espejo no abrió GL"
+            KoveLog.add("espejo", "el productor de textura del espejo no abrió GL")
+            return null
         }
         mirrorProducer = prod
         // **La flag que mantiene la display encendida cuando el móvil entra en idle.** Android pone en `OFF`
@@ -263,7 +269,8 @@ class PresentationEncoder(
             "KoveNavMirror", dw, dh, dpi, flags, prod.vdSurface, null, null,
         ) ?: run {
             detachMirror()
-            return "la display del espejo no se creó (MediaProjection rechazó la superficie)"
+            KoveLog.add("espejo", "la display del espejo no se creó (MediaProjection rechazó la superficie)")
+            return null
         }
         virtualDisplay = vd
         displayId = vd.display.displayId
@@ -489,7 +496,7 @@ class PresentationEncoder(
         val c = codec ?: return
         val info = MediaCodec.BufferInfo()
         try {
-        while (streaming) {
+        while (streaming && loop === Thread.currentThread()) {
             val index = c.dequeueOutputBuffer(info, 10_000L)
             if (index >= 0) {
                 val buffer = c.getOutputBuffer(index)
@@ -555,7 +562,7 @@ class PresentationEncoder(
             // "Desconectar" closed the app.
             KoveLog.add("Mirror: el bombeo del códec murió: ${e.javaClass.simpleName}: ${e.message}")
         }
-        streaming = false
+        if (loop === Thread.currentThread()) streaming = false
     }
 
     fun stop() {

@@ -42,6 +42,13 @@ class TftBitFactorTest {
     }
 
     @Test
+    fun mirror_reconfigures_when_only_the_keyframe_interval_differs() {
+        assertTrue(TftBitFactor.needsRestart(3, 5, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES))
+        assertTrue(TftBitFactor.needsRestart(2, 1, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES))
+        assertFalse(TftBitFactor.needsRestart(3, 1, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES))
+    }
+
+    @Test
     fun the_photo_factor_is_the_number_the_bitrate_is_built_with() {
         // The bitrate is `width * height * bitFactor`: the photo is 1.5× the wire of the road, and the
         // field check reads `KB/s entregados` with `tools/fps.ps1` (the photo must not go under the wire

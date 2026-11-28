@@ -36,10 +36,14 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   redimensiona la display existente y la textura al aspecto del contenido capturado, sin reutilizar el
   consentimiento ni reiniciar el códec. El encaje usa ese tamaño actualizado. El log escribe la medida
   comunicada y la display solicitada. El rider comprobó que esta prueba no eliminó el recorte.
-- **Prueba alternativa de la textura**: el productor conserva el giro y la inversión de la matriz de
-  `SurfaceTexture`, pero amplía su área de muestreo al buffer completo en ambos modos. El log escribe
-  la matriz original. Es una prueba: muestrear fuera del recorte indicado por Android puede mostrar bordes
-  no válidos, y queda pendiente comprobar el resultado en la TFT física.
+- **Matriz de la textura**: como KoveMirror, el productor aplica sin modificar la matriz que Android entrega
+  con cada `SurfaceTexture`. La prueba anterior ampliaba el muestreo fuera del área válida y podía mostrar
+  bordes inválidos. El log escribe la matriz; queda pendiente comprobar el resultado en la TFT física.
+- La captura, la textura OES, H.264 y el flujo TCP siguen el mismo esquema que KoveMirror; se conservan
+  los modos de encaje de KoveNav y la cadencia limitada que evitó congelaciones en la mesa. El códec del
+  espejo usa 3 bits/píxel y un intervalo de cuadro clave de 1 segundo, también cuando el pintado anterior
+  ya usaba 3 bits pero un intervalo distinto. Si no abre el códec, la textura o la display, se registra el
+  error y se intenta volver al pintado en vez de anunciar un espejo sin productor.
 
 ## Un códec, dos productores: la superficie la escribe el productor, el códec no se para
 
@@ -102,8 +106,8 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 
 ## La puerta de entrar da el camino: `startEspejo` con el móvil encendido
 
-- `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, y la superficie
-  de la display virtual **es** la superficie del encoder. La display lleva **el contenido de la
+- `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`: la display vuelca
+  en una textura OES que escribe la superficie del encoder. La display lleva **el contenido de la
   pantalla del teléfono**, no una ventana de la app: mover el mapa del teléfono mueve la TFT, y la
   app **no** pide teselas. Esto es lo que pidió el rider (`funcione en modo mirror`); la vía encendida
   anterior (un panel `TftWindow` en una display `PRESENTATION`) era un segundo mapa que no seguía al
@@ -138,7 +142,7 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 - La pantalla del teléfono **es** la preview de la vía encendida, porque la Kove espeja el teléfono.
 - **El espejo paga su mesa** (`TftBitFactor.MIRROR` = 3 bits/píxel, cuadro clave cada 1) y la paga en la puerta
   del espejo: si el códec quedó con el factor del pintado, `startScreenMirror` lo reconfigura **una vez**, y el
-  productor se monta sobre la superficie nueva. El keyframe cada cuadro es la mesa de kovemirror: una app ajena
+  productor se monta sobre la superficie nueva. El keyframe cada segundo es la mesa de kovemirror: una app ajena
   repinta su interfaz entera, y el decoder tiene poder resincronarse en un cuadro.
 
 ## El pintado `startPintado`: el cuadro lo compone la app, con el móvil encendido o dormido

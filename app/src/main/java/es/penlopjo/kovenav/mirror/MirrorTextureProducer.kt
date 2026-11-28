@@ -14,7 +14,6 @@ import android.view.Surface
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
-import es.penlopjo.kovenav.core.MirrorTextureTransform
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -65,7 +64,6 @@ class MirrorTextureProducer(
     private var uST = 0
     private var uTex = 0
     private val stMatrix = FloatArray(16)
-    private val fullMatrix = FloatArray(16)
     private var lastTextureTransform = ""
     private val vertexBuf: java.nio.FloatBuffer =
         ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -244,11 +242,9 @@ class MirrorTextureProducer(
             EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
             s.updateTexImage()
             s.getTransformMatrix(stMatrix)
-            val expanded = MirrorTextureTransform.expand(stMatrix, fullMatrix)
             val transformLine =
                 "matriz de textura ${stMatrix[0]},${stMatrix[4]},${stMatrix[12]} / " +
-                    "${stMatrix[1]},${stMatrix[5]},${stMatrix[13]} · " +
-                    if (expanded) "muestreo de buffer completo" else "matriz inválida; se conserva la de Android"
+                    "${stMatrix[1]},${stMatrix[5]},${stMatrix[13]} · matriz de Android"
             if (transformLine != lastTextureTransform) {
                 lastTextureTransform = transformLine
                 KoveLog.add("espejo", transformLine)
@@ -278,7 +274,7 @@ class MirrorTextureProducer(
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, vertexBuf)
             GLES20.glEnableVertexAttribArray(aTex)
             GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, texBuf)
-            GLES20.glUniformMatrix4fv(uST, 1, false, if (expanded) fullMatrix else stMatrix, 0)
+            GLES20.glUniformMatrix4fv(uST, 1, false, stMatrix, 0)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
             GLES20.glUniform1i(uTex, 0)
