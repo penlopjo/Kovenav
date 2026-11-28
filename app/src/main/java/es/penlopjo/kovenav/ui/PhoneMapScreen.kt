@@ -65,6 +65,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.escapePanels
+import es.penlopjo.kovenav.core.searchTakesPanelSlot
+import es.penlopjo.kovenav.core.toggleLayers
+import es.penlopjo.kovenav.core.togglePois
+import es.penlopjo.kovenav.core.toggleRoutes
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys

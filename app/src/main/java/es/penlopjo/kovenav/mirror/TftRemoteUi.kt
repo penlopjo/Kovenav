@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import kotlinx.coroutines.CoroutineScope
