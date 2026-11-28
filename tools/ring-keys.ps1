@@ -55,7 +55,8 @@ $root = Split-Path -Parent $PSScriptRoot
 
 $keysFile = Join-Path $root "app/src/main/java/es/penlopjo/kovenav/core/RemoteUiKeys.kt"
 # The phone screen is **not one file**: it was split (`PhoneMapScreen` + `PhoneMapControls` +
-# `PhoneRouteCard` + `PhoneLayersPanel` + `PhoneGuidanceCards`), the pill lives in `PhoneMapControls`,
+# `PhoneRouteCard` + `PhoneLayersPanel` + `PhoneGuidanceCards` + `PhoneMapTiles` + `PhoneSearchSurfaces`),
+# the pill lives in `PhoneSearchSurfaces`,
 # and the top-left guidance stack lives in `PhoneGuidanceCards`, so scanning only `PhoneMapScreen`
 # reported drift on a clean tree (`PILL`, `PILL_CLEAR` as keys the phone registers and the script never
 # looked at). The phone side is the whole ring package, and `ui/PhoneUi.kt` stays out for the rule
@@ -67,7 +68,7 @@ $phoneFiles = if ($PhoneFile) {
     # The routes block is **not** a file of its own: `🛣` opens `Calcular` and the rows inside the route
     # card, so the card file is the whole ring package of the routes (the routes panel that carried a
     # second prefix is gone).
-    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt', 'PhoneGuidanceCards.kt') |
+    @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt', 'PhoneGuidanceCards.kt', 'PhoneMapTiles.kt', 'PhoneSearchSurfaces.kt') |
         ForEach-Object { Join-Path $root "$uiDir\$_" }
 }
 # The panel is **not one file** either (`TftPanelOverlay` = the window and the tree, `TftPanelTree` =
