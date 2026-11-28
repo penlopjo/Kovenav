@@ -68,9 +68,9 @@ import kotlin.math.floor
  * The cache lives in the phone's own files dir, so a ride that repeats a road asks nothing, and the
  * panel paints the map from disk.
  */
-class TftMapSource(context: Context, private val width: Int, private val height: Int) {
+class TftMapSource(context: Context, val width: Int, val height: Int) {
 
-    private val cacheDir = File(context.getExternalFilesDir(null), "mapcache/tiles").also { it.mkdirs() }
+    internal val cacheDir = File(context.getExternalFilesDir(null), "mapcache/tiles").also { it.mkdirs() }
 
     /** The tile bitmaps. Guarded by `synchronized(mem)`: the fetcher writes, the composition (main
      *  thread, 30 Hz) reads. A `LinkedHashMap` is not thread-safe.
@@ -80,22 +80,22 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  pan left behind, not the tiles the rider is reading. A satellite tile decodes to ~1 MB
      *  (512x512x4), so the cap is **bytes**, not tiles: 24 MB holds the screen plus the ring of tiles a
      *  pan needs, and the rest of the ride comes from disk. */
-    private val mem = java.util.LinkedHashMap<String, Bitmap>(16, 0.75f, true)
-    private val lock = Any()
+    internal val mem = java.util.LinkedHashMap<String, Bitmap>(16, 0.75f, true)
+    internal val lock = Any()
 
-    @Volatile private var lastFail = ""
-    @Volatile private var netMs = 0L
-    @Volatile private var lastZoom = 0
-    @Volatile private var lastLayer = "m"
+    @Volatile internal var lastFail = ""
+    @Volatile internal var netMs = 0L
+    @Volatile internal var lastZoom = 0
+    @Volatile internal var lastLayer = "m"
     /** The last tile the fetcher put in memory, and where it came from: the log has to answer "the
      *  screen is empty" with the tile that arrived, the one the server refused, or the fetcher not
      *  running at all. `última red 0 ms` with no tile name is the fetcher not running. */
-    @Volatile private var lastTile = "ninguna"
+    @Volatile internal var lastTile = "ninguna"
     /** The tile count the dispatcher queued for the last screen: the paint log says `teselas de la
      *  pantalla N`, and `pantalla 0` means the screen had every tile in memory (nothing to fetch). */
-    @Volatile private var lastCount = 0
-    @Volatile private var memBytes = 0L
-    private var gridLogged = ""
+    @Volatile internal var lastCount = 0
+    @Volatile internal var memBytes = 0L
+    internal var gridLogged = ""
 
     /** The screen the fetcher owes right now: the cells it must answer, the instant the request was
      *  taken, and the grid label the line prints. `markFilled` closes the debt **once**: the field meta
@@ -105,41 +105,41 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  so the bench read `pintadas 0` in half of its samples and the meta `p50 >= 6` was noise).
      *  The camera is kept so `statusLine` can answer `pintadas N de M` in the periodic line, which is
      *  the steady state the bench has to sample. */
-    @Volatile private var needCells: List<String> = emptyList()
-    @Volatile private var needT0 = 0L
-    @Volatile private var needGrid = ""
-    @Volatile private var lastCamLat = 0.0
-    @Volatile private var lastCamLng = 0.0
-    @Volatile private var lastBearing = 0f
-    @Volatile private var lastType = 0
+    @Volatile internal var needCells: List<String> = emptyList()
+    @Volatile internal var needT0 = 0L
+    @Volatile internal var needGrid = ""
+    @Volatile internal var lastCamLat = 0.0
+    @Volatile internal var lastCamLng = 0.0
+    @Volatile internal var lastBearing = 0f
+    @Volatile internal var lastType = 0
 
     /** The camera the fetcher must answer. Coalesced: a pan at 10 Hz sets it 10 times a second, and the
      *  fetcher takes the newest, so one pan asks the tiles that enter the screen once. */
-    @Volatile private var pending: DoubleArray? = null
-    private var fetcher: Thread? = null
+    @Volatile internal var pending: DoubleArray? = null
+    internal var fetcher: Thread? = null
     /** The mirror stopped: the dispatcher and the workers leave their loops, and each worker closes
      *  **its own** connection. A stopped mirror that leaves sockets open keeps the WiFi radio busy for
      *  nothing, and the tile count keeps growing in the log with no rider. */
-    @Volatile private var stop = false
+    @Volatile internal var stop = false
 
     /** The tile queue: **center-first**, pulled by `PARALLEL` workers. A `LinkedBlockingQueue` keeps the
      *  order the dispatcher inserted, so the three workers answer tiles 0, 1, 2 (the centre) at once. */
-    private val queue = java.util.concurrent.LinkedBlockingQueue<String>()
+    internal val queue = java.util.concurrent.LinkedBlockingQueue<String>()
 
     /** The tile layer, painted once per camera key and blitted on the repeats. Medido en el banco
      *  (`bank4c`): el raíl de los 273 latidos dormidos repintaba las mismas teselas con la cámara
      *  quieta — `frame p90 16 ms` (meta < 13), `teselas p90 30 ms`. La capa se repinta sólo
      *  cuando cambia la cámara, la capa, el rumbo o la memoria (`memVersion`), y la repetición es un
      *  blit. La reutilización se probó en la JVM con `TileLayerCacheTest` (`layerKeyOf`). */
-    private var layerBmp: Bitmap? = null
-    private var layerKey = ""
-    private var layerDrawn = 0
-    @Volatile private var memVersion = 0
-    private val workers = ArrayList<Thread>()
+    internal var layerBmp: Bitmap? = null
+    internal var layerKey = ""
+    internal var layerDrawn = 0
+    @Volatile internal var memVersion = 0
+    internal val workers = ArrayList<Thread>()
 
-    private val cm = context.getSystemService(ConnectivityManager::class.java)
-    @Volatile private var dataNet: Network? = null
-    private val netCb = object : ConnectivityManager.NetworkCallback() {
+    internal val cm = context.getSystemService(ConnectivityManager::class.java)
+    @Volatile internal var dataNet: Network? = null
+    internal val netCb = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
             dataNet = n
             KoveLog.add(
@@ -153,9 +153,9 @@ class TftMapSource(context: Context, private val width: Int, private val height:
 
     /** The drawn tile: 256 px, asked at `scale=2` so one tile is 512 px on the bike screen
      *  (`MapProject.TILE_PX`, the same number the projection is written with). */
-    private val tile = 256
-    private val scale = 2
-    private val tilePx = tile * scale
+    internal val tile = 256
+    internal val scale = 2
+    internal val tilePx = tile * scale
 
     /** Ask for the tiles around a camera, **without** touching the network here: the frame source
      *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench. */
@@ -243,11 +243,11 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
     }
 
-    private fun key(z: Int, x: Int, y: Int, t: String) = "${z}_${x}_${y}_$t"
+    internal fun key(z: Int, x: Int, y: Int, t: String) = "${z}_${x}_${y}_$t"
 
     /** The tile grid the fetcher must answer, **nearest to the screen centre first**: the centre fills
      *  and the rider sees the road under the marker, and the edges arrive after. */
-    private fun tilesNeeded(
+    internal fun tilesNeeded(
         lat: Double,
         lng: Double,
         z: Int,
@@ -267,184 +267,6 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         return out
     }
 
-    /** The dispatcher. **Despierto**: la pantalla se llena por la vía de siempre — una sola conexión
-     *  (`main`), centro primero, secuencia directa, **sin cola ni sondeo**: el espejo normal del móvil
-     *  encendido funciona exactamente como antes de la `A`.
-     *
-     *  **Apagado**: la cámara se convierte en la cola (centro primero) que responden los workers, y la
-     *  cola de la marcha (P2) se añade al **final**: el vecino que el paneo asoma (la caja crece **en el
-     *  rumbo**, `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el
-     *  corredor de la ruta. La pantalla visible se llena primero y la prefetch nunca la adelanta.
-     *
-     *  El dispatcher no hace red ni decode en el caso apagado: los workers responden. */
-    private fun fetchLoop() {
-        ensureNet()
-        ensureWorkers()
-        val main = Conn()   // la conexión del espejo normal: la única cuando el móvil está encendido
-        while (!stop) {
-            val p = pending ?: run { Thread.sleep(150); continue }
-            pending = null
-            val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt(); val bearing = p[4].toFloat()
-            val z = zoom.toInt().coerceIn(3, 21)
-            lastZoom = z
-            val t = MapLayers.tileLyrs(type)
-            lastLayer = t
-            val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
-            val need = tilesNeeded(lat, lng, z, t, bearing, box)
-            lastCount = need.size   // las teselas que la pantalla pide: el log de la pintura
-            lastCamLat = lat; lastCamLng = lng; lastBearing = bearing; lastType = type
-            needGrid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
-            needCells = need
-            needT0 = SystemClock.elapsedRealtime()
-            val asleep = !KoveState.phoneAwake.value
-            if (!asleep) {
-                // El móvil encendido es la pantalla del móvil: la vía de siempre, una conexión, en
-                // secuencia, centro primero. La cola de prefetch se vacía: despierto no se pretrae.
-                queue.clear()
-                for (k in need) {
-                    fetchVia(main, k)
-                    // La deuda se cierra en la secuencia: el último tile que entró en la pantalla es el
-                    // que llena, y el ms desde la petición es la meta `pantalla nueva entera < 1,5 s`.
-                    markFilled()
-                }
-                continue
-            }
-            val cachedKeys = synchronized(lock) { mem.keys.toSet() }
-            val add = cappedQueue(need, cachedKeys, queue.size, QUEUE_MAX)
-            for (k in add) queue.put(k)
-            val asked = need.count { !cachedKeys.contains(it) }
-            if (add.size < asked) {
-                KoveLog.add(
-                    "mapa",
-                    "cola topada en $QUEUE_MAX · la pantalla pedía $asked · centro primero, los bordes caen y el pan siguiente los pide",
-                )
-            }
-            // Apagado, con la pantalla ya en memoria (un pan corto dentro de la misma manzana): los
-            // workers no tienen nada que pedir, y la deuda se cierra con 0 ms, no al final de la ventana.
-            markFilled()
-            if (queue.size < QUEUE_MAX) {
-                val plan = MapPrefetch.plan(
-                    lat, lng, z, t, bearing, width, height,
-                    env = KoveState.routeEnvelope.value, tilePx = tilePx, budget = 40,
-                    cached = synchronized(lock) { mem.keys.toSet() } + queue.toSet(),
-                )
-                // **El prefetcho entra por el mismo tope que la pantalla.** `budget = 40` es el plan, no el
-                // permiso: encolar el plan entero sobre una cola de 9 da 49, y el banco lo leyó
-                // (`cola max 51` en `tmp/bench/2026-11-27-bank7/`, meta `cola max <= 40`). La cola es una
-                // sola, y el tope es una sola.
-                val prefetch = cappedQueue(plan, emptySet(), queue.size, QUEUE_MAX)
-                for (k in prefetch) queue.put(k)
-                if (prefetch.size < plan.size) {
-                    KoveLog.add(
-                        "mapa",
-                        "prefetcho topado en $QUEUE_MAX · el plan pedía ${plan.size} · la cola ya tenía ${queue.size - prefetch.size} · los bordes de la marcha caen",
-                    )
-                }
-            }
-        }
-        main.drop()
-    }
-
-    /** One tile answered on a given connection: disk first (a ride that repeats a road asks nothing),
-     *  then the server, then memory. A tile another worker already brought is dropped without asking.
-     *  Shared by the workers (asleep) and by the dispatcher's own connection (awake). */
-    private fun fetchVia(conn: Conn, k: String) {
-        if (synchronized(lock) { mem.containsKey(k) }) return
-        val parts = k.split("_")
-        val z = parts[0].toInt()
-        val f = File(cacheDir, "$k.img")
-        val disk = if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
-        if (disk != null) { putCached(k, disk, "disco", f.length().toInt()); return }
-        val t0 = SystemClock.elapsedRealtime()
-        // The **raw bytes the server sent** go to disk, not a re-encoded PNG: satellite
-        // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
-        // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
-        // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
-        val raw = conn.fetch(parts[1].toInt(), parts[2].toInt(), z, parts[3])
-        netMs = SystemClock.elapsedRealtime() - t0
-        if (raw == null) return    // `Conn.fetch` logged the reason once, and closed its socket
-        runCatching {
-            java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
-        }
-        val b = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return
-        putCached(k, b, "red", raw.size)
-    }
-
-    /** One worker: it owns one connection, pulls the next tile of the queue, and answers it with
-     *  `fetchVia` (disk first, then its own connection).
-     *
-     *  **`A` entra sólo con la pantalla del teléfono apagada**: los `PARALLEL` workers responden cuando
-     *  el móvil duerme, así las teselas del centro de una pantalla nueva se contestan a la vez por los
-     *  datos del teléfono (el caso de la ruta que era lento: `última red 318 ms p50` serializaba 6–10
-     *  teselas en 2–4 s de mapa en blanco). **Encendido los workers están parados**: la pantalla la llena
-     *  el dispatcher con su única conexión, la vía de siempre, y el espejo normal del móvil encendido no
-     *  cambia de comportamiento (la cola se vacía, no se pretrae). */
-    private fun workerLoop(id: Int) {
-        val conn = Conn()
-        while (!stop) {
-            // **Solo con la pantalla apagada**: despierto los workers están parados y la pantalla la
-            // llena el dispatcher con su única conexión (la vía de siempre).
-            if (!KoveState.phoneAwake.value) {
-                val k = queue.poll()
-                if (k != null) fetchVia(conn, k) else Thread.sleep(60)
-            } else {
-                Thread.sleep(120)
-            }
-        }
-        conn.drop()   // the mirror stopped: the worker's socket is closed, not left in the phone
-    }
-
-    /** The tile that landed, in memory and counted in the cap. `from` is `red` or `disco`: the field log
-     *  answers "the screen is empty" with the tile that arrived, the one the server refused, or the
-     *  worker not running at all. */
-    private fun putCached(k: String, b: Bitmap, from: String, bytes: Int) {
-        lastTile = "$k · $from $bytes B"
-        synchronized(lock) {
-            mem[k] = b
-            memBytes += b.byteCount
-            memVersion++
-            // LRU: the oldest entry of an access-order map is the tile the screen stopped
-            // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
-            for (old in mem.keys.toList()) {
-                if (memBytes <= MAX_MEM_BYTES) break
-                memBytes -= mem.remove(old)?.byteCount ?: 0
-            }
-        }
-        // Apagado, los workers responden la cola: la pantalla se llena por tres vías a la vez, y la
-        // deuda se cierra en el tile que la termina, no en el latido del log.
-        markFilled()
-    }
-
-    /** `PARALLEL` workers, started once by the dispatcher. Daemon: they die with the process, and their
-     *  sockets die with them. **A** answers asleep; awake, **all** workers are parked: the dispatcher
-     *  fills the screen with its single connection (the normal mirror, la vía de siempre). The line is
-     *  written once, so the field can read the parallelism. */
-    private fun ensureWorkers() {
-        if (workers.isNotEmpty()) return
-        for (i in 0 until PARALLEL) {
-            workers.add(Thread { workerLoop(i) }.apply { isDaemon = true; name = "tft-tile-$i"; start() })
-        }
-        KoveLog.add(
-            "mapa",
-            "los workers de teselas: $PARALLEL conexiones, centro primero — A entra con la pantalla " +
-                "apagada, despierto responde una sola conexión (espejo normal)",
-        )
-    }
-
-    /** Ask the phone's data network once. The callback answers async, so the first request of a ride may
-     *  go unbound; the fetcher loop asks again on the next pan. */
-    private fun ensureNet() {
-        if (dataNet != null) return
-        runCatching {
-            val req = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                .build()
-            cm.requestNetwork(req, netCb)
-        }.onFailure { e ->
-            KoveLog.add("mapa", "el teléfono no pudo pedir su red de datos: ${e.javaClass.simpleName} ${e.message}")
-        }
-    }
 
     /** One connection **per worker**, kept open for the whole tile stream. A handshake per tile measured
      *  as the cost of filling a screen: 15 tiles, each with a connect and a handshake, fill the screen in
@@ -452,17 +274,17 @@ class TftMapSource(context: Context, private val width: Int, private val height:
      *  socket answers every tile that worker asks. **`PARALLEL` sockets fill the screen in parallel**: the
      *  field measured `última red 318 ms p50` and 6–10 tiles per screen, so one connection serialized 2–4 s
      *  for a new screen, and that is the `las tiles tardan mucho` the rider reads. */
-    private val tileHost = "mt1.google.com"
+    internal val tileHost = "mt1.google.com"
 
     /** The tile server answers **403 without a `User-Agent`** (measured: the same tile at `z16/31904/24400`
      *  gave 403 with no UA, and 200 + 16,5 KB with a browser UA). A raw HTTP request written by hand
      *  sends no UA, so the UA is part of the request line block. */
-    private val ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
+    internal val ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
 
     /** A worker's own connection. A half-read body poisons **this** socket only, so the other workers
      *  keep answering, and the screen keeps filling. */
-    private inner class Conn {
-        private var sock: javax.net.ssl.SSLSocket? = null
+    internal inner class Conn {
+        internal var sock: javax.net.ssl.SSLSocket? = null
 
         /** The connection, bound to the phone's data **before** connecting, so `getaddrinfo` uses that
          *  netId (the hotspot with no gateway answers `Unable to resolve host`), TLS runs with SNI on the
@@ -547,56 +369,6 @@ class TftMapSource(context: Context, private val width: Int, private val height:
         }
     }
 
-    /** The body of one answer, leaving the socket clean for the **next** request on the same connection.
-     *  The tile server answers **chunked** (measured: `Content-Length` absent, and reading only the head
-     *  left the tile PNG in the socket, so the next request read a PNG as its status line), so both
-     *  chunked and `Content-Length` are read, and an unknown length reads to the close. */
-    private fun readBody(input: java.io.InputStream, head: String): ByteArray {
-        if (head.lowercase().contains("transfer-encoding: chunked")) {
-            val out = ByteArrayOutputStream()
-            while (true) {
-                val sizeLine = readLine(input)
-                val size = sizeLine.split(";").firstOrNull()?.trim()?.toIntOrNull(16)
-                if (size == null) break
-                if (size == 0) {
-                    readLine(input)   // the trailing CRLF of the last chunk
-                    break
-                }
-                val buf = ByteArray(size)
-                var got = 0
-                while (got < size) {
-                    val r = input.read(buf, got, size - got)
-                    if (r == -1) break
-                    got += r
-                }
-                out.write(buf, 0, got)
-                readLine(input)       // the CRLF after each chunk
-            }
-            return out.toByteArray()
-        }
-        val len = Regex("(?i)content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()
-        if (len == null) throw IllegalStateException("la respuesta no dijo su longitud")
-        val body = ByteArray(len)
-        var got = 0
-        while (got < len) {
-            val r = input.read(body, got, len - got)
-            if (r == -1) break
-            got += r
-        }
-        return body
-    }
-
-    /** One line of bytes up to the line feed, read one byte at a time: the head and the chunk sizes are
-     *  short, and reading a line must never eat the next byte of the body. */
-    private fun readLine(input: java.io.InputStream): String {
-        val sb = StringBuilder()
-        while (true) {
-            val c = input.read()
-            if (c == -1 || c == '\n'.code) break
-            if (c != '\r'.code) sb.append(c.toChar())
-        }
-        return sb.toString()
-    }
 
     /** The line the field log reads: what the tiles cost, and which layer they are being asked for.
      *  `capa s` is satellite, `capa y` hybrid: the layer the rider picked on the phone is the layer the
@@ -611,38 +383,8 @@ class TftMapSource(context: Context, private val width: Int, private val height:
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")
     }
 
-    /** Closes the debt of the current screen **once**: when every cell the screen bought is in memory,
-     *  the ms from the request is the time the map took to arrive (`pantalla nueva entera < 1,5 s` en la
-     *  pantalla nueva, `< 300 ms` en el paneo que rellena desde el disco). The line is written one time
-     *  per request, so the bench has one number per pan, not a count sampled at a random beat. */
-    private fun markFilled() {
-        val need = needCells
-        if (need.isEmpty()) return
-        synchronized(lock) {
-            for (k in need) if (!mem.containsKey(k)) return
-        }
-        val ms = SystemClock.elapsedRealtime() - needT0
-        KoveLog.add(
-            "mapa",
-            "pantalla entera en $ms ms · pintadas ${need.size} de $lastCount · $needGrid · capa $lastLayer",
-        )
-        needCells = emptyList()
-    }
 
-    /** Stops the tile engine: the dispatcher and the workers leave their loops, the queue is emptied,
-     *  and the workers close their connections. Called by the mirror service when the ride ends. */
-    fun stopFetching() {
-        stop = true
-        queue.clear()
-        // La capa de teselas se cae con la marcha: la memoria de teselas se vacía, y la capa pintada
-        // de la marcha anterior no puede volver en la siguiente.
-        layerKey = ""
-        layerBmp?.recycle()
-        layerBmp = null
-        layerDrawn = 0
-    }
-
-    private companion object {
+    internal companion object {
         /** The memory cap of the tile cache, in bytes. A satellite tile decodes to ~1 MB, a roads tile
          *  to ~350 KB, so the cap has to count bytes: 96 tiles of satellite would be 96 MB of the
          *  phone's RAM for a screen that shows 10. */
