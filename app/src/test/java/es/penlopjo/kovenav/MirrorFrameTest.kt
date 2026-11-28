@@ -41,6 +41,15 @@ class MirrorFrameTest {
     }
 
     @Test
+    fun fit_uses_resized_capture_aspect() {
+        val (w, h) = MirrorFrame.displayOf(1080, 1920)
+        assertEquals(600 to 1067, w to h)
+        val e = MirrorFrame.encajeOf(MirrorFrame.FIT, w, h)
+        assertEquals(MirrorFrame.Encaje(12, 0, 576, 1024), e)
+        assertFullTexture(e)
+    }
+
+    @Test
     fun stretch_maps_all_four_corners_to_panel_corners() {
         for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
             val e = MirrorFrame.encajeOf(MirrorFrame.STRETCH, w, h)

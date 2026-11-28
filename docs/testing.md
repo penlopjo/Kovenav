@@ -304,7 +304,7 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   `frames=0`, porque el servicio escribió `mode = espejo` antes de llamar a la puerta), y el anillo se pinta
   sólo en el pintado (en el espejo la pantalla es de otra app). Es la puerta que dejó la
   Kove en `Starting full screen nav...` con `frames=0 … sin escritor GL` el 2026-11-24.
-- `MirrorFrameTest` (6) — la display virtual sigue el **aspect del teléfono**; `encaja` conserva la pantalla
+- `MirrorFrameTest` (7) — la display virtual sigue el **aspect de la captura**; `encaja` conserva la pantalla
   entera sin deformarla y añade bandas, `estira` asigna sus cuatro esquinas a las de la TFT, y la antigua
   preferencia `recorta` se migra a `encaja`. Las dos filas de Ajustes consumen la mesa y escriben su línea;
   `mirror/MirrorTextureProducer.kt` aplica el viewport. **La prueba en la moto sigue pendiente** (`[hardware]`).

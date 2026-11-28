@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.graphics.SurfaceTexture
+import android.hardware.display.VirtualDisplay
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLExt
@@ -40,12 +41,10 @@ class MirrorTextureProducer(
     private val panelW: Int,
     private val panelH: Int,
     /** La display virtual: el aspect del teléfono, la que el sistema espeja. */
-    private val displayW: Int,
-    private val displayH: Int,
-    /** La medida del teléfono, la raíz de la mesa. */
-    private val phoneW: Int,
-    private val phoneH: Int,
+    displayW: Int,
+    displayH: Int,
 ) {
+    @Volatile private var captureSize = displayW to displayH
     private var glThread: HandlerThread? = null
     private var glHandler: Handler? = null
     private var display = EGL14.EGL_NO_DISPLAY
@@ -194,7 +193,8 @@ class MirrorTextureProducer(
         val s = SurfaceTexture(texture)
         // La superficie del espejo es la display, no la panel: su tamaño es el aspect del teléfono, y el
         // encaje a la panel lo pone el viewport.
-        s.setDefaultBufferSize(displayW, displayH)
+        val (width, height) = captureSize
+        s.setDefaultBufferSize(width, height)
         val h = glHandler!!
         s.setOnFrameAvailableListener({ _ ->
             framesAvailable += 1
@@ -203,6 +203,34 @@ class MirrorTextureProducer(
         st = s
         vdSurface = Surface(s)
         h.post(tick)
+    }
+
+    /** Update the buffer and its virtual display on the same thread that draws the texture. */
+    fun resizeCapture(width: Int, height: Int, virtualDisplay: VirtualDisplay, dpi: Int) {
+        val h = glHandler
+        if (h == null || !h.post {
+            val surfaceTexture = st
+            if (surfaceTexture == null) {
+                KoveLog.add("espejo", "no se pudo cambiar la captura: textura cerrada")
+            } else if (captureSize != (width to height)) {
+                val oldSize = captureSize
+                try {
+                    surfaceTexture.setDefaultBufferSize(width, height)
+                    virtualDisplay.resize(width, height, dpi)
+                    captureSize = width to height
+                    KoveLog.add("espejo", "display de captura cambiada a ${width}x$height")
+                } catch (e: RuntimeException) {
+                    KoveLog.add("espejo", "no se pudo cambiar la captura: ${e.javaClass.simpleName}: ${e.message}")
+                    try {
+                        surfaceTexture.setDefaultBufferSize(oldSize.first, oldSize.second)
+                    } catch (restore: RuntimeException) {
+                        KoveLog.add("espejo", "no se pudo restaurar la textura: ${restore.javaClass.simpleName}: ${restore.message}")
+                    }
+                }
+            }
+        }) {
+            KoveLog.add("espejo", "no se pudo cambiar la captura: hilo GL cerrado")
+        }
     }
 
     /** Un cuadro espejado: la textura del sistema, encajada en la panel por el viewport de la mesa. */
@@ -214,7 +242,8 @@ class MirrorTextureProducer(
             s.updateTexImage()
             s.getTransformMatrix(stMatrix)
             val mode = KoveState.mirrorMode.value
-            val e = MirrorFrame.encajeOf(mode, phoneW, phoneH)
+            val (displayW, displayH) = captureSize
+            val e = MirrorFrame.encajeOf(mode, displayW, displayH)
             val line = e.line(mode, displayW, displayH)
             if (line != lastEncaje) {
                 lastEncaje = line
@@ -267,10 +296,12 @@ class MirrorTextureProducer(
     }
 
     /** La línea que el log de campo lee: cuadros espejados, el último encaje y su coste. */
-    fun statusLine(): String =
-        "productor de textura OES ${displayW}x$displayH · display encajada a ${panelW}x$panelH · " +
+    fun statusLine(): String {
+        val (displayW, displayH) = captureSize
+        return "productor de textura OES ${displayW}x$displayH · display encajada a ${panelW}x$panelH · " +
             "cuadros $framesMirrored de $framesAvailable mandados · último $lastFrameMs ms · $lastEncaje · " +
             (if (lastError.isEmpty()) "gl ok" else lastError)
+    }
 
     fun release() {
         val h = glHandler ?: return

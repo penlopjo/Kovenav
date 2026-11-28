@@ -32,6 +32,10 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   recibe 600x1024. El fondo se limpia a negro y el productor escribe una línea cuando cambia el encaje.
   `MirrorFrameTest` fija la geometría, los dos modos y la migración. **Pendiente prueba física** con la
   moto: comprobar las cuatro esquinas y las bandas de ambos modos en la TFT real.
+- **Prueba del tamaño comunicado por Android**: `MediaProjection.Callback.onCapturedContentResize`
+  redimensiona la display existente y la textura al aspecto del contenido capturado, sin reutilizar el
+  consentimiento ni reiniciar el códec. El encaje usa ese tamaño actualizado. El log escribe la medida
+  comunicada y la display solicitada; todavía hay que comprobar en la moto si esto elimina el recorte.
 
 ## Un códec, dos productores: la superficie la escribe el productor, el códec no se para
 

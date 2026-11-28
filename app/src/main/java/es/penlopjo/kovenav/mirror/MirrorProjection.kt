@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.PowerManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 
 /**
@@ -32,6 +33,29 @@ internal fun MirrorService.ensureProjection(): MediaProjection? {
     val p = runCatching { mgr.getMediaProjection(projCode, d) }.getOrNull() ?: return null
     projection = p
     val cb = object : MediaProjection.Callback() {
+        override fun onCapturedContentResize(width: Int, height: Int) {
+            if (projection !== p) return
+            encoder?.resizeMirrorCapture(width, height)
+                ?: KoveLog.add("espejo", "cambió la captura a ${width}x$height, pero no hay codificador")
+        }
+
+        /** Resize the existing projection; MediaProjection consent cannot create a second display. */
+        internal fun PresentationEncoder.resizeMirrorCapture(captureWidth: Int, captureHeight: Int) {
+            if (captureWidth <= 0 || captureHeight <= 0) {
+                KoveLog.add("espejo", "tamaño de captura inválido ${captureWidth}x$captureHeight")
+                return
+            }
+            val vd = virtualDisplay
+            val producer = mirrorProducer
+            if (vd == null || producer == null) {
+                KoveLog.add("espejo", "captura ${captureWidth}x$captureHeight sin display o productor")
+                return
+            }
+            val (w, h) = MirrorFrame.displayOf(captureWidth, captureHeight)
+            KoveLog.add("espejo", "captura Android ${captureWidth}x$captureHeight · display solicitada ${w}x$h")
+            producer.resizeCapture(w, h, vd, dpi)
+        }
+
         override fun onStop() {
             runCatching { p.unregisterCallback(this) }
             if (projection === p) projection = null
@@ -66,9 +90,7 @@ internal fun MirrorService.releaseProjection() {
  *  panel + anillo) y lo entrega al GL; es el único camino que sigue pintando con el teléfono en el
  *  bolsillo. La cola de teselas y la prefetch (`A`/`P2`) viven aquí: con la pantalla apagada, el
  *  centro de una pantalla nueva se contesta en paralelo por los datos del teléfono. */
-/** La medida del teléfono para la mesa del encaje: los px de la raíz (`currentWindowMetrics`, la pantalla
- *  entera, no el área de la app) y la densidad **medida** (`wm density`), la que convierte el pad que el rider
- *  pide en mm de SU pantalla. La tanda del 2026-11-28 midió `1080x2400` y `450` en el Xiaomi del bolsillo. */
+/** Medida inicial de la pantalla; Android puede comunicar después el tamaño real de la captura. */
 internal fun MirrorService.phoneMetrics(): Triple<Int, Int, Int> {
     val b = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
     return Triple(b.width(), b.height(), resources.displayMetrics.densityDpi)
@@ -93,4 +115,3 @@ internal fun MirrorService.screenDoor(on: Boolean) {
  *  receiver stamps in [KoveState.phoneAwake]). */
 internal fun MirrorService.phoneIsAwake(): Boolean =
     (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-

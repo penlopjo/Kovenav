@@ -44,7 +44,7 @@ class PresentationEncoder(
     /** La panel de la Kove, la superficie del encoder: la resolución que el códec codifica siempre. */
     val width: Int,
     val height: Int,
-    private val dpi: Int,
+    internal val dpi: Int,
     private val fps: Int,
     /** Bits per pixel of the encoder. Roads is 2 (the measured value that kept the bike wire happy
      *  with P-frames). A satellite/hybrid screen is a **photograph**, and the same bitrate makes a photo
@@ -65,10 +65,10 @@ class PresentationEncoder(
     val currentKeyframes: Int get() = keyframes
     private var codec: MediaCodec? = null
     private var inputSurface: Surface? = null
-    private var virtualDisplay: VirtualDisplay? = null
+    internal var virtualDisplay: VirtualDisplay? = null
     private var glWriter: GlFrameWriter? = null
     /** El productor del espejo: la superficie de la display virtual y el encaje a la panel. */
-    private var mirrorProducer: MirrorTextureProducer? = null
+    internal var mirrorProducer: MirrorTextureProducer? = null
     /** **La marca de «el productor está vivo» es el productor, no la cadena `mode`**: las dos puertas del
      *  camino (`MirrorPathGate.mirrorDoorOpen` / `MirrorPathGate.paintStartAllowed`) miran el productor, y el
      *  servicio escribe `mode` antes de llamar a la puerta. La medción del 2026-11-28: el servicio fijó
@@ -239,7 +239,7 @@ class PresentationEncoder(
         }
         val surf = inputSurface ?: return "sin superficie de encoder"
         val (dw, dh) = MirrorFrame.displayOf(phoneW, phoneH)
-        val prod = MirrorTextureProducer(surf, width, height, dw, dh, phoneW, phoneH)
+        val prod = MirrorTextureProducer(surf, width, height, dw, dh)
         if (!prod.init()) {
             prod.release()
             return "el productor de textura del espejo no abrió GL"
