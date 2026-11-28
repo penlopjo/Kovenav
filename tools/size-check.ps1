@@ -41,7 +41,11 @@ $rows = Get-ChildItem -Path $src -Recurse -Filter *.kt |
         }
     } | Sort-Object -Descending lines
 
-$over = $rows | Where-Object { $_.lines -gt $Limit }
+# The forced array is part of the rule: with `$over` as a single object (one file over the limit),
+# `$over.Count` is empty, `"" -gt 0` es falso, and the guard printed **OK** on the file that was over
+# (medido: TftPanelOverlay.kt llegó a 603 y el script dijo OK). A guard that says OK on the case it
+# exists to catch is the door without a log line (norma dura 5).
+$over = @($rows | Where-Object { $_.lines -gt $Limit })
 
 if ($Top -gt 0) {
     Write-Host "ranking de ficheros (limite $Limit):"

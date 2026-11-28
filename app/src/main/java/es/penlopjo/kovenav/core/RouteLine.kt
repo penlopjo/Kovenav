@@ -59,10 +59,23 @@ object RouteLine {
      *  glifo fijo en la fila de abajo, con el km **andado**, no una marca de delante. */
     const val START = "start"
 
-    /** A POI of the corridor is painted only if it lies within this many km of the asphalt. The
-     *  Places corridor is searched at 1,5 km, so a POI in the list can be 1,5 km off a side road,
-     *  and a mark 1,0 km off the road is not a thing the rider will see from the handlebar. */
-    const val MAX_OFF_KM = 1.0
+    /**
+     * A POI of the corridor is painted on the rail only if it lies within this many km of the asphalt.
+     *
+     * **La cota es lo que el rider ve desde el manillar** (A32, medido en campo el 2026-11-27:
+     * `hay POIs que se muestran en la línea de navegación, pero luego no están en la vía real`). Con la
+     * cota vieja de **1,0 km**, una gasolinera de una carretera paralela entraba como marca pintada en el
+     * km **proyectado** sobre el raíl, y el rider leía `⛽ 3,2 km` de una gasolinera a la que nunca llega
+     * desde esta carretera: la línea mentía sobre la vía real. La cota del rider es la anchura de lo que se
+     * ve desde el manillar a 60 km/h, **100-200 m**, y el valor en vigor lo fija la lectura de campo
+     * ([cutWords] es la línea que lo mide en el log).
+     *
+     * Es **más estrecha** que los 1,0 km del corredor de `RoadPois`, y a posta: el corredor es la **lista de
+     * paradas que el rider puede insertar** (una gasolinera a 800 m por un camino lateral es una parada
+     * válida), el raíl es **lo que el rider ve desde el sillín**. Dos filtros, dos significados, y ninguna de
+     * las dos superficies pinta lo que la otra filtra.
+     */
+    const val MAX_OFF_KM = 0.15
 
     /** A speed camera is not a POI: it is a roadside object. A radar 1 km off the asphalt is a
      *  camera on a parallel service road, not a risk on this ride, so the radar cut is 50 m.
@@ -329,6 +342,37 @@ object RouteLine {
 
     /** The words under a mark: the road **ahead** of the rider (`850 m`, `2,4 km`). */
     fun aheadLabel(kmAhead: Double): String = RoadPois.distLabel((kmAhead * 1000).toInt())
+
+    /** La cota de la línea, en metros: la palabra que Ajustes y el log escriben (150 m, dentro de la banda
+     *  de 100-200 m del rider, A32). */
+    fun cutMeters(): Int = (MAX_OFF_KM * 1000).toInt()
+
+    /**
+     * Las palabras de la cota, **para que el campo la pueda medir** (A32, norma dura 5: una puerta sin log
+     * no se puede comprobar).
+     *
+     * La cota no se puede ajustar desde el escritorio: lo que se necesita en campo es saber cuántos POI
+     * tickados caen dentro, cuántos caen fuera, **la más lejos que entra** y **la más cerca que se queda
+     * fuera**. Esas dos distancias son la banda: si el rider ve la marca más lejos que entra, la cota está
+     * bien; si el rider ve una de las que quedaron fuera, la cota es corta, y si el rider no ve la que entró,
+     * es larga. La línea se escribe con el log de la línea de las dos superficies (el raíl del teléfono y el
+     * raíl pintado de la Kove), así que la misma lectura vale para las dos.
+     *
+     * Pure: `RoadPois.project` sobre la carretera, y `MAX_OFF_KM`. El corte de los radares (`RADAR_MAX_OFF_KM`,
+     * 50 m) es otro filtro y se dice en su propia línea, no aquí.
+     */
+    fun cutWords(pois: List<RoadPoi>, road: List<Pair<Double, Double>>, kinds: Set<String>): String {
+        val cut = cutMeters()
+        val ticked = pois.filter { kinds.contains(it.kind) }
+        if (ticked.isEmpty()) return "cota $cut m · ningún tipo tickado"
+        if (road.size < 2) return "cota $cut m · sin carretera medida: la cota no se aplica"
+        val offs = ticked.map { (RoadPois.project(road, it.lat, it.lng).second * 1000).toInt() }.sorted()
+        val inside = offs.filter { it <= cut }
+        val outside = offs.filter { it > cut }
+        val inW = if (inside.isEmpty()) "ninguna dentro" else "la más lejos ${inside.last()} m"
+        val outW = if (outside.isEmpty()) "ninguna fuera" else "la más cerca ${outside.first()} m"
+        return "cota $cut m · ${inside.size}/${ticked.size} dentro ($inW) · ${outside.size} fuera ($outW)"
+    }
 
     /** The words Ajustes prints under the ticks: which kinds are on, and the cut the rail applies. */
     fun kindsLabel(kinds: Set<String>): String {

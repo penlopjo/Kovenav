@@ -164,7 +164,9 @@ val railHdp = railRoomHdp
 // colgaba de la banda del SDK medida (el dump lo muestra) y el log no decía la medida. La puerta
 // sin log es la puerta que no se puede comprobar en el campo.
 var lineLog by remember { mutableStateOf("") }
-val lineSig = "${lineMarks.size}:${topBandPx}:${bottomTopPx}:${railHdp.value.toInt()}"
+// El tamaño del corredor entra en el sig: una re-busca que no cambia el número de marcas sí cambia
+// **la medida de la cota**, y esa medida es la que el campo lee para ajustar la banda (A32).
+val lineSig = "${lineMarks.size}:${roadPois.size}:${topBandPx}:${bottomTopPx}:${railHdp.value.toInt()}"
 LaunchedEffect(lineSig) {
     if (lineSig != lineLog) {
         lineLog = lineSig
@@ -173,7 +175,8 @@ LaunchedEffect(lineSig) {
             "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
                 "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
                 "raíl ${railHdp.value.toInt()}dp -> " +
-                if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada",
+                if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada" +
+                " · ${RouteLine.cutWords(roadPois, roadPts, poiCats)}",
         )
     }
 }

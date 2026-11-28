@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,11 @@ import org.junit.Test
  * side road that Google Maps shows and the app painted as if it were on the route. The search
  * shape is `SearchNearby` with **circles** along the polyline, starting on the rider, and the
  * corridor filter is tight: only POIs within 1,0 km of the polyline are kept. So:
+ *
+ * **La cota de esta lista (1,0 km) es la de la parada que se puede insertar, y NO es la cota del raíl.**
+ * La línea pinta sólo lo que se ve desde el manillar (`RouteLine.MAX_OFF_KM`, banda 100-200 m, A32), así que
+ * un POI de la lista puede estar en el corredor y **no** pintarse en la línea. `RouteLineTest` fija la cota
+ * del raíl; estas pruebas fijan la cobertura de los círculos y el filtro de la lista.
  *
  * - the rider is always the first circle (the closest POI is always searched);
  * - the circles walk **forward** from the rider, not from the start of the route, so the
@@ -71,12 +77,16 @@ class PoiSamplingTest {
     @Test
     fun stationBesideTheRoadIsOnTheWay() {
         val pts = route()
-        // 0,8 km off the line, at km 9: the station the rider can reach from the road. It is
-        // inside the 1,0 km filter, so it is kept, and the km it reports is where it joins.
+        // 0,8 km off the line, at km 9: the station the rider can **reach** from the road, so it is a stop
+        // of the list. It is inside the 1,0 km filter of the corridor, so it is kept, and the km it reports
+        // is where it joins.
         val station = 40.0 + 0.8 / 111.19 to (-3.0 + 6 * 0.0176)
         val (km, off) = RoadPois.project(pts, station.first, station.second)
         assertTrue("a 0,8 km de la línea está en el corredor, off=$off", off in 0.5..1.0)
         assertEquals("cae a la altura del km 9", 9.0, km, 1.0)
+        // **Y no se pinta en la línea**: el raíl corta en lo que se ve desde el manillar (150 m, A32), y una
+        // estación a 800 m no entra en la escala. La lista la admite como parada, el raíl no la pinta.
+        assertTrue("0,8 km no es lo que se ve desde el sillín: el raíl no la pinta, off=$off", off > RouteLine.MAX_OFF_KM)
         // 2 km off is not the road the rider will take: it is dropped.
         val far = 40.0 + 2.0 / 111.19 to (-3.0 + 6 * 0.0176)
         val (km2, off2) = RoadPois.project(pts, far.first, far.second)

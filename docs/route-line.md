@@ -46,18 +46,29 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - **Delante** (`kmAlong > kmNow`): lo que queda detrás no se pinta, porque el raíl es la carretera
   que queda por delante. La última parada del camino **sí** se pinta: el raíl acaba en la última
   parada, con `●` en su sitio y la flecha del rider en el ratio.
-- **Los POI normales son ≤ 1,0 km de la carretera** (`RouteLine.MAX_OFF_KM`): el corredor de
-  `RoadPois` se busca en círculos de 1,5 km, camina cada 1,5 km y tira el POI si cae a más de
-  1,0 km de la poligonal. Así una gasolinera de la carretera de al lado puede entrar en el
-  Search, pero no se pinta en la línea. La línea pinta lo que el rider ve desde el manillar.
+- **La cota del raíl es lo que se ve desde el manillar: ≤ 150 m** (`RouteLine.MAX_OFF_KM`, A32, medido en
+  campo el 2026-11-27: `hay POIs que se muestran en la línea de navegación, pero luego no están en la vía
+  real`). Con la cota vieja de **1,0 km**, el mark se pintaba en el km **proyectado** sobre el raíl, y el rider
+  leía `⛽ 3,2 km` de una gasolinera de una carretera paralela a la que nunca llega desde esta carretera: la
+  línea mentía sobre la vía real. La banda es la anchura de la vista desde el sillín a 60 km/h (**100-200 m**),
+  y el valor en vigor lo fija la lectura de campo. `RouteLine.cutMeters()` da la palabra en metros (Ajustes la
+  escribe), y `RouteLine.cutWords` escribe en el log de **las dos superficies** la cota, cuántos POI tickados
+  entran, **la más lejos que entra** y **la más cerca que se queda fuera**: esas dos distancias son las que
+  ajustan la banda sobre el manillar (si el rider ve la que entró, la cota está bien; si ve una de las que
+  quedaron fuera, es corta; si no ve la que entró, es larga).
+- **El corredor de `RoadPois` admite ≤ 1,0 km, y NO es la cota del raíl**: la fila de la pill y de los chips
+  es la **parada que el rider puede insertar** (una gasolinera a 800 m por un camino lateral es una parada
+  válida), y el raíl es lo que el rider ve desde el sillín. Las dos tijeras **no se igualan**: con la cota del
+  raíl en el corredor, la fila de chips pierde la parada que el rider sí puede elegir. `PoiSamplingTest` fija
+  la cobertura de los círculos y el filtro de la lista; `RouteLineTest` fija la cota del raíl.
 - **El radar es ≤ 50 m de la carretera** (`RouteLine.RADAR_MAX_OFF_KM`): `RadarStore` filtra el censo
   con `0,05 km`, y `RouteLine` pinta el `📷` solo si su proyección está dentro de 50 m. Un radar en
   una carretera paralela no entra en la línea, aunque esté a 1 km. El radar solo se pinta si la
   fila está on, la cámara mira a la carretera (`facing`) y cae dentro de los 50 m.
 - **La carta de la línea no pinta resumen de POIs debajo del raíl** (el rider lo sacó el 2026-11-23): la
-  carta tiene el título (`N km de total`), el raíl y las filas de las marcas, y **ningún pie**. Las dos
-  tijeras del censo (`MAX_OFF_KM` 1,0 km, `RADAR_MAX_OFF_KM` 50 m) siguen siendo la regla, y se leen en
-  el log y en Ajustes, no pintadas en la carta.
+  carta tiene el título (`N km de total`), el raíl y las filas de las marcas, y **ningún pie**. Las tijeras
+  (`MAX_OFF_KM` **150 m** — lo que se ve desde el manillar, A32 —, `RADAR_MAX_OFF_KM` 50 m, y el filtro del
+  corredor de paradas 1,0 km) siguen siendo la regla, y se leen en el log y en Ajustes, no pintadas en la carta.
 - **La marca del rider es una flecha, no un disco** (la petición del rider del 2026-11-29): el chevron de
   `core/PositionArrow.kt` se pinta con la **punta en la cabeza del relleno** y el cuerpo colgando hacia abajo,
   así que sube por el raíl con la ruta y dice *hacia dónde* la línea avanza (el raíl corre de abajo hacia arriba).
@@ -313,7 +324,14 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
 
 ## Pruebas
 
-- `RouteLineTest` — 23: paradas y destino, tipos tickados, lo que falta, el corte de 1 km, lo de
+- `RouteLineTest` — 25: paradas y destino, tipos tickados, lo que falta, **la cota de lo que se ve desde el
+  manillar** (`the_poi_cut_is_the_band_the_rider_set`: la cota está en la banda del rider, 100-200 m, y es más
+  estrecha que la del corredor de paradas, 1,0 km; `the_cut_words_measure_the_band_in_the_field`: el log escribe
+  `cota 150 m`, `2/4 dentro`, `2 fuera`, **la más lejos que entra** (121 m) y **la más cerca que se queda fuera**
+  (299 m), y solo cuenta el tipo tickado; `a_poi_off_the_asphalt_is_not_painted`: una gasolinera a ~122 m entra,
+  una de la carretera paralela a ~300 m no, y una a ~1,9 km tampoco — la perpendicular de `RoadPois.project`,
+  nunca el `distRiderM` de la búsqueda: el offset del test es en **longitud**, porque la carretera del test corre
+  por el meridiano 0 y un offset en latitud deja el POI encima de la poligonal, `off = 0`), lo de
   detrás no se pinta, el radar solo si mira, **el corte del radar a 50 m** (`the_radar_mark_is_cut_at_50m`:
   un radar a 200 m no entra en el raíl, uno a 40 m sí), el tope del móvil, la **escala del `lay`**
   (`the_lay_keeps_the_true_slot_and_drops_the_mark_that_overlaps`: dos gasolineras a 200 m, la cercana
@@ -406,3 +424,11 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
 8. **Radar de 50 m**: un `📷` de una carretera paralela a 1 km **no** se pinta en la línea; un radar a
    la vera de la carretera, mirando a la ruta, sí aparece. `tools/ring-keys.ps1` no gana clave con
    `Café` ni con el radar.
+9. **La cota de lo que se ve desde el manillar** (A32, la causa de que el raíl pinte una gasolinera que no está
+   en la vía real): ruta larga con `⛽` y `☕` tickados, `Calcular`, y leer la línea **en la carretera**. La gasolinera
+   de la vera tiene que pintarse; la de la carretera paralela **no**, aunque esté en la fila de chips y en el pin
+   del mapa. El log de la línea (la del raíl del teléfono y la `línea TFT:` del pintado) escribe la medida: `cota
+   150 m · 2/4 dentro (la más lejos 121 m) · 2 fuera (la más cerca 299 m)`. Esa lectura fija la banda: si el rider
+   **ve** una de las que quedaron fuera, la cota es corta (subir dentro de 100-200 m); si el rider **no ve** la que
+   entró, es larga (bajar). La cota se cambia en `RouteLine.MAX_OFF_KM` y se fija en `RouteLineTest`; `tools/ring-keys.ps1`
+   no gana clave, y la fila de Ajustes escribe los metros en vigor.

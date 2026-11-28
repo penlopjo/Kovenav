@@ -342,12 +342,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  rider's report of 2026-11-23 says the panels of the TFT look big and cover each other. The card
      *  pays the phone number, not the band. */
     internal val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
-    internal var lastLineRows = -1
     /** La fila de telemetría pintada la última vez, para dedupicar la línea de log (A35). */
     internal var lastTelemetryRows = -1
-    /** Marks the rail dropped (the rows that overlap, see `RouteLine.lay`); the log line says them, so the
-     *  field log shows what the bike screen hides. */
-    internal var lastLineFallen = -1
 
     // ----------------------------------------------------- the layers panel (bottom)
     internal val layersCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.GAP.toInt())

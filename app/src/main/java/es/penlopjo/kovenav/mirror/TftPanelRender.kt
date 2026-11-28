@@ -409,6 +409,14 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     // ------------------------------------------------------- the progress strip
     /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
      *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
+
+    // Dedup de la línea de log del raíl: el pintado corre a 30 fps, y la línea se escribe solo cuando cambia
+    // algo que el campo lee. Las tres lecturas son las de la línea de log: las filas, las caídas de `lay`, y el
+    // tamaño del corredor — la **cota de lo que se ve desde el manillar** (A32) va escrita en esa línea, y una
+    // re-busca que no mueve filas ni caídas sí mueve la medida, así que el corredor entra en el sig.
+    internal var lastLineRows = -1
+    internal var lastLineFallen = -1
+    internal var lastLineCorridor = -1
     /**
      * La **línea de la izquierda** en la TFT: la misma carta, la misma [RouteLine] y el mismo color
      * semántico que `ui/PhoneRouteLine.kt`. La barra horizontal de arriba **ya no existe**: la
@@ -481,12 +489,18 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // el raíl es la escala, y lo que la escala se come se dice en el log de pintado, no en la carta
         val rows = placed.size
         val fallen = RouteLine.dropped(marks, placed).size
-        if (rows != lastLineRows || fallen != lastLineFallen) {
+        val corridor = KoveRuntime.roadPois.value.size
+        // la **cota de lo que se ve desde el manillar** se escribe en el log de las dos superficies, con la
+        // medida (la más lejos que entra, la más cerca que se queda fuera): es la línea que fija la banda de
+        // 100-200 m en campo (A32, `hay POIs en la línea que no están en la vía real`)
+        val cut = RouteLine.cutWords(KoveRuntime.roadPois.value, road, kinds)
+        if (rows != lastLineRows || fallen != lastLineFallen || corridor != lastLineCorridor) {
             lastLineRows = rows
             lastLineFallen = fallen
+            lastLineCorridor = corridor
             KoveLog.add(
                 "pintado",
-                "línea TFT: $rows fila(s) en ${railHpx}px de rail · $fallen caída(s) · ${RouteLine.kindsLabel(kinds)}",
+                "línea TFT: $rows fila(s) en ${railHpx}px de rail · $fallen caída(s) · ${RouteLine.kindsLabel(kinds)} · $cut",
             )
         }
     }

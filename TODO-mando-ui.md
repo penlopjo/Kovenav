@@ -215,14 +215,24 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
   teléfono, norma dura 3). Prueba: `UI en TFT` + `radarWatchOn` + una ruta con un radar en la lista → la
   carta pinta `Radar · 950 m` con el límite en la bola, y `●` acciona su clave. doc: `docs/tft-feed.md`,
   `docs/route-card.md`.
-- [ ] **A32 · POIs de la línea que no están en la vía real.** [hardware] **Medido en campo el 2026-11-27:
+- [~] **A32 · POIs de la línea que no están en la vía real.** [hardware] **Medido en campo el 2026-11-27:
   “hay POIs que se muestran en la línea de navegación, pero luego no están en la vía real”.** El presupuesto
-  es la causa: `RouteLine.marks` admite un POI a **1,0 km** de la carretera (`RouteLine.MAX_OFF_KM`), y el
+  era la causa: `RouteLine.marks` admitía un POI a **1,0 km** de la carretera (`RouteLine.MAX_OFF_KM`), y el
   mark se pinta en el km **proyectado** sobre el raíl, así que el rider lee `⛽ 3,2 km` de una gasolinera que
   está en una carretera paralela. Los radares ya tienen cota de 50 m (`RADAR_MAX_OFF_KM`). La cota del rider
-  es la de un POI que se ve desde la carretera (**100-200 m**, a medir en campo), y se fija en `RouteLine` +
-  `RouteLineTest` (norma dura 3: la regla vive en `core`). doc: `docs/route-line.md` § *raíl y POIs*,
-  `docs/osm-routes.md`.
+  es la de un POI que se ve desde la carretera (**100-200 m**).
+  **En código el 2026-11-28** (norma dura 3, la regla en `core`): la cota del raíl pasa a ser lo que se ve desde
+  el manillar — `RouteLine.MAX_OFF_KM = 0,15` —, y la del corredor de paradas (`RoadPois`, 1,0 km) sigue siendo
+  **más ancha a posta**: la fila de chips es la parada que el rider puede insertar por un camino lateral, el raíl
+  es lo que se ve desde el sillín; las dos tijeras **no** se igualan. La cota se **mide** en el log de las dos
+  superficies (`RouteLine.cutMeters()` + `RouteLine.cutWords`): `cota 150 m · 2/4 dentro (la más lejos 121 m) ·
+  2 fuera (la más cerca 299 m)`, y Ajustes escribe los metros en vigor. `RouteLineTest` (28) fija la banda
+  (100-200 m), que entra la gasolinera de la vera (122 m) y no entran la de la carretera paralela (300 m) ni la
+  del camino (1,9 km), y las palabras que el campo lee. **Falta la lectura de campo con la moto**: `⛽`/`☕` tickados,
+  ruta larga, `Calcular`, y leer la línea **en la carretera** comparando con la medida del log. Si el rider **ve**
+  una de las que quedaron fuera, la cota sube dentro de la banda; si **no ve** la que entró, baja. La línea de
+  la Kove se lee con `UI en TFT` encendido (la senda de A1). doc: `docs/route-line.md` § *raíl y POIs*,
+  `docs/testing.md` § *la línea de la izquierda*.
 - [x] **A33 · La salida es el borde de abajo del raíl.** [hardware] **Medido en campo el 2026-11-27: la
   llegada se ve, `no se ve la salida`.** Al guiar, la salida está **detrás** del rider (`km > kmNow`), así que
   no entraba como marca y la **línea de progreso** se quedaba sin su borde de abajo. El rider eligió la **A**:

@@ -41,6 +41,27 @@ class RouteLineTest {
     private fun gas(name: String, lat: Double, lng: Double) =
         RoadPoi(name, name, lat, lng, "gas", "⛽", 0.0, 100)
 
+    /**
+     * Un POI a `m` metros **de la carretera**: la carretera del test corre de norte a sur por el
+     * meridiano 0, así que la distancia **perpendicular** a la poligonal es la **longitud**, y un grado de
+     * longitud en latitud 40 mide `111,19 km · cos(40º)` = 85,2 km. Poner el offset en la latitud dejaría al
+     * POI **encima** de la poligonal (`off = 0`), y la cota de A32 no se podría medir: el `off` que corta la
+     * línea es la perpendicular de `RoadPois.project`.
+     */
+    private fun offRoad(lat: Double, meters: Double): Pair<Double, Double> =
+        lat to meters / (111190.0 * Math.cos(Math.toRadians(40.0)))
+
+    private fun gasAt(name: String, lat: Double, meters: Double): RoadPoi {
+        val p = offRoad(lat, meters)
+        return gas(name, p.first, p.second)
+    }
+
+    /** Un POI de otro tipo, a `m` metros de la carretera. */
+    private fun poiAt(name: String, kind: String, icon: String, lat: Double, meters: Double): RoadPoi {
+        val p = offRoad(lat, meters)
+        return RoadPoi(name, name, p.first, p.second, kind, icon, 0.0, 100)
+    }
+
     @Test
     fun `stops_and_the_flag_are_painted_with_no_kind_ticked`() {
         val m = RouteLine.marks(route3, coords, emptyList(), emptyList(), emptySet(), null, total3, route3.mapNotNull { coords[it.placeId] })
@@ -54,10 +75,12 @@ class RouteLineTest {
     }
 
     /** The kinds the rider ticks in Ajustes are the only POIs the rail paints: a `☕` row of the
-     *  corridor is not painted while `cafe` is off, and it is painted the second the row is ticked. */
+     *  corridor is not painted while `cafe` is off, and it is painted the second the row is ticked. Las dos
+     *  están a ~120 m de la carretera, **dentro** de la cota de la línea (A32), así que lo que se prueba aquí
+     *  es el tick, no la cota. */
     @Test
     fun `a_poi_is_painted_only_if_its_kind_is_ticked`() {
-        val pois = listOf(gas("Reppsa", 40.1, 0.002), RoadPoi("x", "Café", 40.1, 0.002, "cafe", "☕", 0.0, 100))
+        val pois = listOf(gasAt("Reppsa", 40.10, 120.0), poiAt("Café", "cafe", "☕", 40.20, 120.0))
         val off = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(listOf("wp", "gas", "dest"), off.map { it.kind })
         val on = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2, route2.mapNotNull { coords[it.placeId] })
@@ -76,21 +99,74 @@ class RouteLineTest {
         assertEquals("11,1 km", RouteLine.aheadLabel(g.kmAhead))
     }
 
-    /** The corridor is searched at 3 km, so a POI in the list can be off a side road. A mark 1,6 km
-     *  off the asphalt is not a thing the rider sees from the handlebar, so it is not painted: the
-     *  cut is the **fresh** projection, never the `distRiderM` of the search. */
+    /** **La cota es lo que se ve desde el manillar** (A32, medido en campo el 2026-11-27: `hay POIs que se
+     *  muestran en la línea de navegación, pero luego no están en la vía real`). Con la cota vieja de **1,0 km**,
+     *  una gasolinera de la carretera paralela se pintaba en el km **proyectado** sobre el raíl, y el rider leía
+     *  `⛽ 3,2 km` de una estación a la que nunca llega desde esta carretera. La banda es la anchura de la vista
+     *  desde el sillín (**100-200 m**): una gasolinera a ~122 m entra, una a ~300 m de la carretera paralela no,
+     *  y una a ~1,9 km tampoco. El corte es la proyección **fresca** sobre la carretera, nunca el `distRiderM` de
+     *  la búsqueda. */
     @Test
     fun `a_poi_off_the_asphalt_is_not_painted`() {
-        val near = gas("Junto", 40.1, 0.0)
-        val far = gas("De camino de hierba", 40.1, 0.017)
-        // la de la carretera se pinta, la del camino de hierba no
-        val m = RouteLine.marks(route2, coords, listOf(near, far), emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
-        assertEquals(listOf("wp", "gas", "dest"), m.map { it.kind })
-        assertEquals("Junto", m[1].label)
-        val offFar = RoadPois.project(listOf(40.0 to 0.0, 40.4 to 0.0), far.lat, far.lng).second
-        val offNear = RoadPois.project(listOf(40.0 to 0.0, 40.4 to 0.0), near.lat, near.lng).second
-        assertTrue("la del camino está a $offFar km: no se pinta", offFar > RouteLine.MAX_OFF_KM)
-        assertTrue("la de la carretera está a $offNear km", offNear <= RouteLine.MAX_OFF_KM)
+        val road = listOf(40.0 to 0.0, 40.4 to 0.0)
+        val near = gasAt("Junto a la carretera", 40.1, 122.0)      // ~122 m: se ve desde el manillar
+        val parallel = gasAt("De la carretera paralela", 40.1, 300.0)  // ~300 m: el caso del rider
+        val grass = gasAt("De camino de hierba", 40.1, 1900.0)      // ~1,9 km
+        val m = RouteLine.marks(route2, coords, listOf(near, parallel, grass), emptyList(), setOf("gas"),
+            null, total2, road)
+        assertEquals("la gasolinera de la carretera paralela no pinta en el raíl", listOf("wp", "gas", "dest"), m.map { it.kind })
+        assertEquals("Junto a la carretera", m[1].label)
+        val offNear = RoadPois.project(road, near.lat, near.lng).second
+        val offParallel = RoadPois.project(road, parallel.lat, parallel.lng).second
+        val offGrass = RoadPois.project(road, grass.lat, grass.lng).second
+        assertTrue("la de la vera está a $offNear km: entra", offNear <= RouteLine.MAX_OFF_KM)
+        assertTrue("la de la carretera paralela está a $offParallel km: no entra", offParallel > RouteLine.MAX_OFF_KM)
+        assertTrue("la del camino está a $offGrass km: no entra", offGrass > RouteLine.MAX_OFF_KM)
+    }
+
+    /** **La banda la puso el rider, y vive en `core`** (A32, norma dura 3): la cota de la línea está dentro de
+     *  la banda de lo que se ve desde el manillar (100-200 m), y es **más estrecha** que la del corredor de
+     *  `RoadPois` (1,0 km), que es la lista de paradas que el rider puede insertar. Los dos cortes no se
+     *  igualan: con la cota del raíl en el corredor, la fila de chips pierde la parada que el rider sí elige. */
+    @Test
+    fun `the_poi_cut_is_the_band_the_rider_set`() {
+        val cut = RouteLine.cutMeters()
+        assertTrue("la cota tiene que estar en la banda del rider (100-200 m), era $cut m", cut in 100..200)
+        assertTrue("la cota de la línea es más estrecha que la del corredor de paradas (1000 m), era $cut m",
+            cut < 1000)
+        assertEquals(50.0, RouteLine.RADAR_MAX_OFF_KM * 1000, 1.0)
+    }
+
+    /** **Las palabras que el campo mide** (A32, norma dura 5: una puerta sin log no se puede comprobar en
+     *  campo). El log de la línea de **las dos superficies** escribe la cota, cuántos POI tickados entran,
+     *  **la más lejos que entra** y **la más cerca que se queda fuera**: esas dos distancias son las que fijan
+     *  la banda sobre el manillar, y el raíl las escribe igual en el teléfono y en la Kove. */
+    @Test
+    fun `the_cut_words_measure_the_band_in_the_field`() {
+        val road = listOf(40.0 to 0.0, 40.4 to 0.0)
+        val pois = listOf(
+            gasAt("Vera", 40.1, 122.0),                              // ~122 m: entra
+            gasAt("Paralela", 40.1, 300.0),                          // ~300 m: fuera
+            poiAt("Café de la vera", "cafe", "☕", 40.2, 56.0),
+            poiAt("Café del polígono", "cafe", "☕", 40.2, 445.0),
+        )
+        val words = RouteLine.cutWords(pois, road, setOf("gas", "cafe"))
+        assertTrue("el log dice la cota en metros: $words", words.contains("cota 150 m"))
+        assertTrue("el log dice cuántas entran: $words", words.contains("2/4 dentro"))
+        assertTrue("el log dice cuántas se quedan fuera: $words", words.contains("2 fuera"))
+        val farIn = Regex("la más lejos (\\d+) m").find(words)!!.groupValues[1].toInt()
+        val nearOut = Regex("la más cerca (\\d+) m").find(words)!!.groupValues[1].toInt()
+        assertTrue("la más lejos que entra cae en la banda: $farIn m", farIn in 100..150)
+        assertTrue("la más cerca que se queda fuera pasa de la banda: $nearOut m", nearOut > 150)
+        // solo cuenta el tipo tickado: con `gas` sola, el café no entra en la medida
+        val onlyGas = RouteLine.cutWords(pois, road, setOf("gas"))
+        assertTrue("solo el tipo tickado se mide: $onlyGas", onlyGas.contains("1/2 dentro"))
+        // sin carretera medida no hay cota que aplicar, y sin tipos tickados tampoco
+        assertTrue(RouteLine.cutWords(pois, listOf(40.0 to 0.0), setOf("gas")).contains("sin carretera"))
+        assertTrue(RouteLine.cutWords(pois, road, emptySet()).contains("ningún tipo"))
+        // y el raíl pinta exactamente las que la cota dejó dentro
+        val marks = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas", "cafe"), null, total2, road)
+        assertEquals(listOf("wp", "gas", "cafe", "dest"), marks.map { it.kind })
     }
 
     /** The rider only reads what is **ahead**: at km 20, the stop at km 11 and the gas at km 4 are

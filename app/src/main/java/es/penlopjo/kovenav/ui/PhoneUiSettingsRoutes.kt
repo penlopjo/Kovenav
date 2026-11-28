@@ -246,8 +246,10 @@ internal fun PhoneUiSettingsRoutesScreen(
             fontFamily = FontFamily.Monospace,
         )
         Text(
-            "la línea pinta lo que queda por delante, a ≤ ${"%.1f".format(RouteLine.MAX_OFF_KM)} km de la " +
-                "carretera: tope ${RouteLine.MAX_MARKS} en el móvil, ${RouteLine.MAX_PANEL_MARKS} en la TFT (no hay scroll)",
+            "la línea pinta lo que queda por delante, a ≤ ${RouteLine.cutMeters()} m de la carretera " +
+                "(lo que se ve desde el manillar, banda 100-200 m, a medir en campo, A32): tope " +
+                "${RouteLine.MAX_MARKS} en el móvil, ${RouteLine.MAX_PANEL_MARKS} en la TFT (no hay scroll). " +
+                "El corredor admite paradas a ≤ 1000 m: la lista de paradas y el raíl no son el mismo filtro",
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )

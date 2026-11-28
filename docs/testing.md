@@ -109,10 +109,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **48 clases y 365 tests** (2026-11-27, todos verdes), con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **49 clases y 367 tests** (2026-11-28, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
-raíl entre los centros de la salida y la llegada**), la
+raíl entre los centros de la salida y la llegada**), las 2
+nuevas de `RouteLineTest` de **la cota de lo que se ve desde el manillar** (A32: la banda 100-200 m en `core`, y
+las palabras del log que la miden en campo), la
 prueba nueva de `TelemetryTest` (6) (**Bat, Aut, Comb** en el orden del rider, la fila `-` con la unidad,
 la línea de la puerta, y la mesa de lecturas indexada por la palabra del rider (el crash `Key Bat is missing in
 the map` del 2026-11-27)) y la
@@ -208,7 +210,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura
-  de los círculos, no el km recorrido.
+  de los círculos, no el km recorrido. **El filtro de la lista (1,0 km) es la parada que el rider puede insertar,
+  y no es la cota del raíl**: la prueba fija que un POI a 0,8 km está en el corredor y **no** se pinta en la
+  línea (`RouteLine.MAX_OFF_KM`, 150 m, A32).
 - `CalcVariantsActiveTest` — `Calcular` de la carta: la carta con un stop es activa, la carta vacía
   dice que no hay destino, y la petición al router usa la coordenada del pin y salta la parada sin
   coordenadas; la carta vacía **no abre** el bloque de filas. La tanda de `Calcular` **abre** el bloque de
@@ -228,8 +232,9 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   un `draw` vacío), que es lo que quita el gráfico anterior del mapa.
 - `RouteFrameTest` — el encuadre de la ruta entera en la parte visible del mapa.
 - `RouteOrderTest` — dos paradas iguales pegadas se rechazan, el orden de las paradas.
-- `RouteLineTest` — la línea de la izquierda (23): paradas y destino, tipos tickados, la etiqueta es la carretera
-  **por delante** (`kmAhead`, redondeada a un decimal), el corte de 1,0 km para POI, el corte de 50 m para radar,
+- `RouteLineTest` — la línea de la izquierda (25): paradas y destino, tipos tickados, la etiqueta es la carretera
+  **por delante** (`kmAhead`, redondeada a un decimal), **la cota de lo que se ve desde el manillar** (`the_poi_cut_is_the_band_the_rider_set`: 100-200 m, y más
+  estrecha que la del corredor de paradas, 1,0 km; `the_cut_words_measure_the_band_in_the_field`: `cota 150 m`, `2/4 dentro`, `2 fuera`, la más lejos que entra y la más cerca que se queda fuera; `a_poi_off_the_asphalt_is_not_painted`: entra la de la vera (122 m) y no entran la de la carretera paralela (300 m) ni la del camino (1,9 km)), el corte de 50 m para radar,
   lo de detrás no se pinta, el raíl acaba en la última parada, el radar solo si la fila está on, la cámara mira
   y cae dentro de 50 m, el tope de 7 del móvil, **la dirección del raíl** (`the_rail_runs_bottom_to_top`: el km 0
   es la fila de abajo `railH - rowH`, la `🏁` es la fila de arriba `y = 0`, la mitad de la carretera es la mitad del
@@ -647,17 +652,23 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   (`wireSdkBandWatcher`); la sonda una sola vez por guía escribe `sonda del panel SDK: panel <clase> h=N vis=N ·
   eta <clase> h=N vis=N`. La app pinta su carta, la de radar y la línea **entre** las dos paredes; el log escribe
   `el panel de indicaciones del SDK ocupa Npx de arriba`, `la carta de tiempo/llegada del SDK empieza en Npx`, y
-  `línea de ruta: N marca(s), banda arriba Npx, carta arriba Npx, sala Ndp, raíl Ndp -> pintada`. El diagnóstico de la
-  puerta es una línea por cambio de estado: las marcas, las paredes, la sala y el raíl, y el `LaunchedEffect` que lo
+  `línea de ruta: N marca(s), banda arriba Npx, carta arriba Npx, sala Ndp, raíl Ndp -> pintada · cota 150 m ·
+  K/N dentro (la más lejos X m) · M fuera (la más cerca Y m)`. El diagnóstico de la
+  puerta es una línea por cambio de estado: las marcas, las paredes, la sala, el raíl, y la **medida de la cota**
+  (A32: la banda de lo que se ve desde el manillar se fija con esa lectura en campo), y el `LaunchedEffect` que lo
   escribe **no va dentro del `if` del sig** (el `if` quitaba el nodo de la recomposición y el log no corría: la
-  puerta se medía en el dump y no en el log).
+  puerta se medía en el dump y no en el log). El sig lleva el tamaño del corredor: una re-busca que no mueve las
+  marcas sí mueve la medida de la cota.
 - **La línea de la izquierda entra en la Kove (comprobación en la bici, `[hardware]`)**: con el teléfono dormido, la
   `lineCard` se pinta en el `radarStack` (top-left), debajo de la carta de radar, con `weight = 1f`, y el raíl
   en px de la pantalla (`skin.dp`), el disco `KoveSize.MARK_R`, el glifo `KoveSp.META`, y las letras colgadas en el
   **mismo `y`** que el disco, así que la columna de letras y la columna de discos no se pisan. El relleno, `⛽`, `📷`,
   `●` y `🏁` salen de la misma regla que el teléfono (`RouteLine`), y el color es la misma mesa (accent para las
   paradas, ink para el `●`, warn para `🏁` y el radar). El log de pintado escribe
-  `línea TFT: N fila(s) en Npx de rail · ⛽ Gasolinera 📷 Radar` cuando cambia el número de filas. La carta entra en la
+  `línea TFT: N fila(s) en Npx de rail · N caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · K/N dentro (la más
+  lejos X m) · M fuera (la más cerca Y m)` cuando cambia el número de filas, el de caídas **o** el tamaño del
+  corredor. La misma medida de la cota que el raíl del teléfono: la banda de lo que se ve desde el manillar (A32)
+  se lee en las dos superficies. La carta entra en la
   cuenta de `pantalla 80 %` de `tools/tft-bank.ps1` con la carta de radar, y `p50`/`p90` de `calentado`,
   `ultima red` y `frame` no deben subir respecto a la sesión anterior; `tools/fps.ps1` mide los `bytes=` (KB/s
   entregados) con la carta pintada, y la meta p50 ≥ 60 KB/s se mantiene. El tope de marcas de la TFT son 5 (`MAX_PANEL_MARKS`); el raíl usa la altura **medida** de `lineView`, y la

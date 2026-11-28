@@ -285,8 +285,14 @@ object RoadPois {
     private const val STEP_KM = 1.5
     /** `SearchNearby` requests per refresh, split across the ticked categories. */
     private const val MAX_CIRCLES = 12
-    /** Farther off the line than this, the POI is not on the road the rider will take. It is
-     *  tighter than [RADIUS_KM]: a POI found in a 1,5 km circle on a service road is not close
-     *  enough to be painted as a mark the rider will see from the handlebar. */
+    /**
+     * Farther off the line than this, the POI is not in the **list of stops the rider can insert**: it is
+     * tighter than [RADIUS_KM], so a POI found in a 1,5 km circle on a service road 2 km away is not a stop
+     * of this ride.
+     *
+     * It is **wider** than the cut of the rail (`RouteLine.MAX_OFF_KM`, lo que se ve desde el manillar, A32),
+     * y a posta: la lista de paradas admite una gasolinera a la que se llega por un camino lateral, y el raíl
+     * sólo pinta lo que el rider ve desde la carretera. **No** igualar los dos cortes: con la cota del raíl en
+     * el corredor, la fila de chips pierde la parada que el rider sí puede elegir. */
     private const val MAX_OFF_KM = 1.0
 }
