@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.MirrorFrame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +20,13 @@ import org.junit.Test
  * dpi de la panel (320), y el pad se pide en mm de la pantalla del teléfono, cuya densidad medida es 450.
  * `23.0 mm` salía como `290 px de display`; con la densidad del teléfono y la escala de la display
  * (600/1080) son 407 px del teléfono y 226 px de la display. Los tests fijan las dos conversiones.
+ *
+ * **El pad se SUMA a la banda medida, y no compite con ella** (la palabra del rider de la tarde del 2026-11-28:
+ * `siguen cortando la pantalla en el mismo sitio como que no tuviese en cuenta ese parámetro`). Con `max`, la
+ * banda de la tanda (161 px de display arriba, 227 abajo) tapaba los pads que arrastró el rider (0..13 mm =
+ * 0..128 px), `max` devolvía la banda y el viewport no se movía. Los tests fijan la suma y el suelo, y fijan
+ * que los pads sólo cortan en `recorta` (la tanda entera se hizo en `estira`, y en la pantalla entera un pad no
+ * puede recortar nada).
  */
 class MirrorFrameTest {
 
@@ -94,11 +102,57 @@ class MirrorFrameTest {
         // `290 px` con la dpi de la panel. Lo correcto: 23 mm = 407 px del teléfono = 226 px de display.
         assertEquals(407, MirrorFrame.mmToPhonePx(23f, phoneDpi))
         assertEquals(226, MirrorFrame.phonePxToDisplayPx(407, phoneH, 1333))
-        // Un pad de 60 mm (1063 px del teléfono, 590 de display) pasa por encima de la banda medida de 472,
-        // y un pad de 10 mm (177 px del teléfono, 98 de display) queda por debajo de la banda.
+        // El pad se suma a la banda de 472 px: un pad de 10 mm (177 px del teléfono, 98 de display) da 570, y
+        // un pad de 13 mm (230 px del teléfono, 128 de display) da 600. Con `max` los dos quedaban debajo de la
+        // banda y el corte no se movía.
+        assertEquals(177, MirrorFrame.mmToPhonePx(10f, phoneDpi))
+        assertEquals(98, MirrorFrame.phonePxToDisplayPx(177, phoneH, 1333))
+        assertEquals(570, MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, -1, 10f, 0f).topPx)
+        assertEquals(600, MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, -1, 13f, 0f).topPx)
+        // Un pad de 60 mm (1063 px del teléfono, 590 de display) se suma a la banda (472 + 590 = 1062), y el
+        // suelo de la letra corta el pad: el corte máximo es la display menos el suelo (1333 - 277 = 1056).
         assertEquals(1063, MirrorFrame.mmToPhonePx(60f, phoneDpi))
-        assertEquals(590, MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, -1, 60f, 0f).topPx)
-        assertEquals(472, MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, -1, 10f, 0f).topPx)
+        assertEquals(1056, MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, -1, 60f, 0f).topPx)
+    }
+
+    @Test
+    fun el_pad_de_la_tanda_del_campo_mueve_el_corte() {
+        // Las bandas medidas de la tarde del 2026-11-28, en px de la raíz del teléfono: `banda arriba 290px`,
+        // `carta arriba 1992px` (la línea de la línea de ruta del log). Con el factor 1333/2400 = 0,555 salen
+        // 161 px de display arriba, y (2400-1992)=408 -> 227 px de display abajo.
+        val sinPad = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 290, 1992, 0f, 0f)
+        assertEquals(161, sinPad.topPx)
+        assertEquals(227, sinPad.bottomPx)
+        // El pad de 8 mm que arrastró el rider (142 px del teléfono, 79 de display) **mueve** el corte: con `max`
+        // se quedaba en 161 y la franja no tocaba sitio.
+        val padArriba = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 290, 1992, 8f, 0f)
+        assertEquals(240, padArriba.topPx)
+        assertEquals(227, padArriba.bottomPx)
+        assertTrue(padArriba.stripH(1333) < sinPad.stripH(1333))
+        // El pad de abajo de 13 mm (230 px del teléfono, 128 de display) mueve el corte de abajo y deja el de arriba.
+        val padAbajo = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 290, 1992, 0f, 13f)
+        assertEquals(161, padAbajo.topPx)
+        assertEquals(355, padAbajo.bottomPx)
+        // El pad del techo (30 mm = 295 px de display) sumado a las dos bandas deja franja, por encima del suelo.
+        val techo = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 290, 1992, 30f, 30f)
+        assertEquals(456, techo.topPx)
+        assertEquals(522, techo.bottomPx)
+        assertTrue(techo.stripH(1333) > MirrorFrame.stripFloorPx(tftDpi))
+    }
+
+    @Test
+    fun los_pads_solo_cortan_en_recorta() {
+        // `estira` y `encaja` pintan la pantalla **entera**, así que un pad no puede recortar lo que se pinta
+        // entero: la tanda entera de la tarde del 2026-11-28 (752 líneas `encaje`) fue en `estira`, y el rider
+        // arrastró los dos pads sin efecto. La carta de Ajustes lo dice con la palabra de la mesa.
+        assertTrue(MirrorFrame.padApplies(MirrorFrame.CROP))
+        assertFalse(MirrorFrame.padApplies(MirrorFrame.STRETCH))
+        assertFalse(MirrorFrame.padApplies(MirrorFrame.FIT))
+        assertEquals(0, MirrorFrame.cropOf(MirrorFrame.STRETCH, phoneW, phoneH, phoneDpi, tftDpi, 850, 1900, 25f, 25f).topPx)
+        assertEquals(0, MirrorFrame.cropOf(MirrorFrame.FIT, phoneW, phoneH, phoneDpi, tftDpi, 850, 1900, 25f, 25f).bottomPx)
+        assertTrue(MirrorFrame.padHint(MirrorFrame.STRETCH).contains("solo cortan en `recorta`"))
+        assertTrue(MirrorFrame.padHint(MirrorFrame.STRETCH).contains("estira"))
+        assertTrue(MirrorFrame.padHint(MirrorFrame.CROP).contains("banda medida + pad pedido"))
     }
 
     @Test

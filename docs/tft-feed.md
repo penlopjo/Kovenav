@@ -31,6 +31,18 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   no usa se limpia a negro, así que la TFT no recibe basura del cuadro anterior. **Pendiente la prueba
   física**: la mesa la fijan `MirrorFrameTest`, y lo que la Kove recibe lo decide la tanda con la moto
   encendida (`screencap -d <displayId>` + `tools/png-probe.py`).
+- **El pad se SUMA a la banda medida, y no compite con ella** (la palabra del rider de la tarde del 2026-11-28,
+  `tmp/field/2026-11-28-pads-mismo-corte`: «los he cambiado, pero siguen cortando la pantalla en el mismo sitio
+  como que no tuviese en cuenta ese parámetro»). Con `max` el pad era invisible: la tanda midió la banda de
+  arriba en **161 px** de display y la de abajo en **227**, y los pads que arrastró el rider (0..13 mm =
+  0..128 px) quedaron por debajo, así que `max` devolvía la banda y el `glViewport` no cambió. El corte es
+  **banda + pad**, y la franja se detiene en el suelo de la letra (corte máximo = display - 277).
+- **Los pads sólo cortan en `recorta`** (`MirrorFrame.padApplies` / `padHint`): `estira` y `encaja` pintan la
+  pantalla **entera**, y un pad no puede recortar lo que se pinta entero. La tanda entera de la tarde (752 líneas
+  `encaje` en el log) fue en `estira`, y la carta de Ajustes lo dice con la palabra de la mesa, porque el rider
+  que arrastra en `estira` ve una fila que no hace nada. La carta lee la **línea de estado**
+  (`MirrorFrame.stateLine`), que estaba **comentada**: sin ella el rider arrastra los dos sliders sin ver el
+  modo, las bandas ni el corte.
 - **La línea del encaje se escribe cuando el viewport cambia** (`MirrorTextureProducer`), con el modo, el
   rectángulo de la panel y las coordenadas de textura, para poder leer la mesa desde el log de la moto.
 - **El pad se convierte con la densidad del teléfono, no con la dpi de la panel** (la medción del campo):
@@ -40,9 +52,15 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   (`pad de recorte arriba 23.0 mm · 407 px del teléfono · 226 px de display · densidad del teléfono 450`).
   El **suelo de la letra** sí se mira en mm de la **panel** de la Kove: 22 mm a 320 = 277 px de display
   (`MirrorFrame.stripFloorPx`).
-- **El pad llega redondeado a décimas**: el slider arrastra flotantes, y el campo leyó
-  `pad de recorte arriba 23.999998 mm`. La puerta guarda décimas y lee redondeado (`roundPadMm`), y la
-  preferencia vive en `KEY_MIRROR_PAD_TOP` / `KEY_MIRROR_PAD_BOTTOM`.
+- **El pad llega redondeado a décimas, y el redondeado está en la puerta que escribe**: el slider arrastra
+  flotantes, y el campo leyó `pad de recorte arriba 23.999998 mm` (mañana) y `13.000001 mm` / `2.0000002 mm`
+  (tarde). Redondear sólo al leer las prefs dejaba el ruido de flotante en el Flow que el productor de textura
+  consume en el hilo GL. La preferencia vive en `KEY_MIRROR_PAD_TOP` / `KEY_MIRROR_PAD_BOTTOM`.
+- **La línea de la puerta del pad dice el corte que la mesa saca**, no sólo el pad que el rider pidió: la banda
+  medida, el pad sumado en px de display, el modo, `corte top+bottom px` y `franja px`, para poder leer desde el
+  log de la moto que el pad **entra** en el corte (`pad de recorte abajo 13.0 mm · 230 px del teléfono · +128 px
+  de display · modo recorta · corte 161+355 px · franja 817 px · densidad del teléfono 450 · suelo de la letra
+  277 px de display`). La línea del `encaje` la escribe el productor cuando el viewport cambia.
 - Las líneas de las dos puertas siguen escribiéndose (norma dura 5), y los números de la mesa los fijan
   `MirrorFrameTest` (la display del aspect, las tres bandas, las dos conversiones del pad, el suelo de la
   letra) y `MirrorPathGateTest` (el camino que da la pantalla y el anillo que pinta).

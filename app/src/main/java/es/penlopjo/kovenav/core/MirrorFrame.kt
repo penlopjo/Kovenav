@@ -95,6 +95,20 @@ object MirrorFrame {
      *  que fija el número. */
     const val PHONE_DPI = 450
 
+    /** Los dos pads sólo cortan en `recorta`: `estira` y `encaja` pintan la pantalla **entera**, y un pad no
+     *  puede recortar lo que se pinta entero. La tanda entera de la tarde del 2026-11-28 se hizo en `estira`,
+     *  y el rider arrastró los dos pads sin que la franja se moviese. La palabra es de la mesa, y la carta de
+     *  Ajustes la lee igual que el log. */
+    fun padApplies(mode: String) = mode == CROP
+
+    /** La línea que la carta de Ajustes pone encima de los dos sliders del pad: dice el modo, si el pad corta,
+     *  y cómo se compone el corte, con las mismas palabras que `stateLine` escribe en el log. */
+    fun padHint(mode: String): String =
+        if (padApplies(mode))
+            "el corte = banda medida + pad pedido · la franja se detiene en el suelo de la letra"
+        else
+            "los pads solo cortan en `recorta` · el modo es $mode (la pantalla entera no se recorta)"
+
     /** Un corte nunca deja una franja por debajo de la letra: la franja mínima es la altura de la
      *  carta de letras (`KoveSp` + `KoveSpace` de la mesa, medida en mm, aquí en px de la display). */
     fun stripFloorPx(dpi: Int): Int = mmToDisplayPx(LETTER_FLOOR_MM, dpi)
@@ -113,10 +127,13 @@ object MirrorFrame {
 
     /** El corte de la franja, en px de la display, desde el borde de arriba y el de abajo.
      *  `topBandPx` es `MapTopBand.bandPx`, `bottomTopPx` es `MapBottomBand.topPx` (-1 = nada colgado),
-     *  en px de la raíz del teléfono. El corte es el **max** de la banda medida y del pad del rider: la
-     *  banda dice lo que las cartas ocupan, el pad lo que el rider pide, y la franja no puede quedar
-     *  debajo de la letra. La franja nunca se corta por debajo del suelo, y nunca corta más de lo que
-     *  hay: si la pantalla entera es la franja, el corte es 0.
+     *  en px de la raíz del teléfono. El corte es la banda medida **más** el pad del rider: la banda dice lo
+     *  que las cartas ocupan, y el pad es el **hueco extra** que el rider pide encima de las cartas.
+     *  **Con `max` el pad era invisible** (la palabra del rider del 2026-11-28, tarde:
+     *  `siguen cortando la pantalla en el mismo sitio como que no tuviese en cuenta ese parámetro`): con la
+     *  banda medida de 161 px arriba y 226 px abajo, los pads de 0..13 mm (0..128 px de display) quedaban
+     *  por debajo de la banda, `max` devolvía la banda y el viewport no cambiaba. La franja no puede quedar
+     *  debajo de la letra, y nunca corta más de lo que hay: si la pantalla entera es la franja, el corte es 0.
      *  `phoneDpi` es la densidad medida del teléfono (el pad se pide en mm de SU pantalla) y `tftDpi` la dpi
      *  de la panel, la que fija el suelo de la letra. */
     fun cropOf(
@@ -138,9 +155,11 @@ object MirrorFrame {
         val bandBottom =
             if (bottomTopPx < 0) 0
             else ((phoneH - bottomTopPx).coerceAtLeast(0) * dh.toDouble() / phoneH).roundToInt()
-        // El pad del rider: mm de la pantalla del teléfono -> px del teléfono -> px de la display.
-        val top = maxOf(bandTop, phonePxToDisplayPx(mmToPhonePx(padTopMm, phoneDpi), phoneH, dh))
-        val bottom = maxOf(bandBottom, phonePxToDisplayPx(mmToPhonePx(padBottomMm, phoneDpi), phoneH, dh))
+        // El pad del rider: mm de la pantalla del teléfono -> px del teléfono -> px de la display, **sumado**
+        // a la banda medida. El pad no compite con la banda: si compite, un pad por debajo de la banda no se
+        // ve nunca en la TFT, y el rider arrastra una fila que no hace nada.
+        val top = bandTop + phonePxToDisplayPx(mmToPhonePx(padTopMm, phoneDpi), phoneH, dh)
+        val bottom = bandBottom + phonePxToDisplayPx(mmToPhonePx(padBottomMm, phoneDpi), phoneH, dh)
         // La franja no puede quedar por debajo del suelo de la letra, y el corte no puede pasar de la
         // pantalla: el hueco de corte es la display entera menos la franja mínima.
         val room = dh - stripFloorPx(tftDpi)

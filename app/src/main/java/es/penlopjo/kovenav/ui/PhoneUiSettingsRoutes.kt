@@ -352,6 +352,9 @@ internal fun PhoneUiSettingsRoutesScreen(
         val dm = LocalContext.current.resources.displayMetrics
         val phoneW = dm.widthPixels
         val phoneH = dm.heightPixels
+        // La display del aspect del teléfono, la que crea el productor: la escala al display es `dh/phoneH`, y
+        // la carta dice los px de la display que el pad añade, no sólo los mm que el rider pidió.
+        val dh = MirrorFrame.displayOf(phoneW, phoneH).second
         // El modo de encajar la pantalla del teléfono en la TFT. La mesa es `MirrorFrame`: la display hace el
         // aspect del teléfono, y la franja recortada por las **bandas medidas** llena la panel. `estira` es lo que
         // el campo midió estirado (la display de aspect de panel de kovemirror).
@@ -387,22 +390,39 @@ internal fun PhoneUiSettingsRoutesScreen(
         }
         RemoteUiScrollHint(modeState, night, "modo de encajar")
         Text(MirrorPathGate.modeLine(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
-        // Los dos pads de recorte, en **mm de la pantalla del teléfono**: el corte es el max de la banda medida
-        // y del pad pedido, y la franja se detiene en el suelo de la letra. El mando no arrastra, así que `●` es
-        // la puerta de **un paso** (1 mm, y al techo vuelve a 0), la misma regla del slider de transparencia.
+        // Los dos pads de recorte, en **mm de la pantalla del teléfono**: el corte es la banda medida **más** el
+        // pad pedido, y la franja se detiene en el suelo de la letra. Con `max` el pad era invisible: la tanda de
+        // la tarde del 2026-11-28 midió la banda de arriba en 161 px de display y la de abajo en 226, y los pads
+        // que arrastró el rider (0..13 mm = 0..128 px) quedaron por debajo, así que el viewport no se movió y el
+        // rider leyó `siguen cortando la pantalla en el mismo sitio`. La fila dice los px de la display que el
+        // pad añade, y la línea de estado dice el corte entero, para poder comprobarlo desde el log.
+        // El mando no arrastra, así que `●` es la puerta de **un paso** (1 mm, y al techo vuelve a 0), la misma
+        // regla del slider de transparencia.
         val cut = MirrorFrame.cropOf(
             mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, topBand, bottomBand, padTop, padBottom
         )
+        // **Los pads sólo cortan en `recorta`**, y la carta lo dice con la palabra de la mesa: la tanda entera de
+        // la tarde se hizo en `estira` (752 líneas `encaje estira` en el log), y en la pantalla entera un pad no
+        // puede recortar nada. El rider que arrastra en `estira` ve una fila que no hace nada, y la fila tiene
+        // que decir por qué.
+        Text(MirrorFrame.padHint(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
         listOf(true, false).forEach { top ->
             val pad = if (top) padTop else padBottom
             val padKey = if (top) RemoteUiKeys.SETTINGS_MIRROR_PAD_TOP else RemoteUiKeys.SETTINGS_MIRROR_PAD_BOTTOM
+            val padDisplayPx = MirrorFrame.phonePxToDisplayPx(
+                MirrorFrame.mmToPhonePx(pad, dm.densityDpi), phoneH, dh
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Pad de recorte ${if (top) "arriba" else "abajo"}",
                     fontSize = KoveSp.BODY.sp,
                     modifier = Modifier.weight(1f),
                 )
-                Text("$pad mm", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
+                Text(
+                    "$pad mm · +$padDisplayPx px de display",
+                    fontSize = KoveSp.BODY.sp,
+                    color = kovePalNow().accent,
+                )
             }
             Slider(
                 value = pad,
@@ -418,6 +438,8 @@ internal fun PhoneUiSettingsRoutesScreen(
                     .remoteUiRing(padKey, KoveShape.FIELD.dp),
             )
         }
+        // **La línea de estado está en la carta**, no comentada: es la cadena que lee el log de campo, y sin ella
+        // el rider arrastra los dos sliders sin ver ni el modo, ni las bandas, ni el corte que la mesa saca.
         Text(
             MirrorFrame.stateLine(mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, cut, padTop, padBottom),
             fontSize = KoveSp.META.sp,

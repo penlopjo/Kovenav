@@ -3,9 +3,12 @@ package es.penlopjo.kovenav
 import android.media.projection.MediaProjectionManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapBottomBand
+import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.mirror.MirrorService
+import kotlin.math.roundToInt
 
 /**
  * Las puertas del **encaje del espejo** (A36, la lectura del rider del 2026-11-28): el modo de meter la
@@ -39,7 +42,10 @@ internal fun MainActivity.loadMirrorFit() {
 }
 
 /** El pad guardado en décimas de mm vuelve a un valor limpio: el slider arrastra flotantes, y el campo leyó
- *  `pad de recorte arriba 23.999998 mm` (2026-11-28). */
+ *  `pad de recorte arriba 23.999998 mm` (2026-11-28) y, con la tanda de la tarde, `13.000001 mm` y
+ *  `2.0000002 mm`. El redondeado está **en la puerta de escribir**, no sólo en la lectura del arrancar: el Flow
+ *  lo consume el productor de textura del espejo en el hilo GL, y un Flow con ruido de flotante entra en la
+ *  cuenta de px de la mesa. El pad vive en décimas de mm, y la palabra del rider es un número limpio. */
 private fun roundPadMm(tenths: Int): Float = (tenths / 10f).toInt().toFloat()
 
 /** La puerta del modo de encajar (`recorta` / `encaja` / `estira`): la mesa `MirrorFrame` decide la franja, y
@@ -50,13 +56,19 @@ internal fun MainActivity.mirrorModeDoor(m: String) {
     KoveLog.add("espejo", "modo de encajar: $m · ${MirrorPathGate.modeLine(m)}")
 }
 
-/** La puerta de los dos pads de recorte, en mm de la pantalla del teléfono. El corte es el **max** de la banda
- *  medida y del pad pedido, y la franja se detiene en el suelo de la letra ([MirrorFrame.LETTER_FLOOR_MM]):
- *  una franja cortada por debajo de la carta es una carta que el rider no lee a 60 km/h. El mando no arrastra,
- *  así que `●` es la puerta de un paso ([MirrorFrame.stepUpMm]). */
+/** La puerta de los dos pads de recorte, en mm de la pantalla del teléfono. El corte es la banda medida **más**
+ *  el pad pedido, y la franja se detiene en el suelo de la letra ([MirrorFrame.LETTER_FLOOR_MM]): una franja
+ *  cortada por debajo de la carta es una carta que el rider no lee a 60 km/h. El mando no arrastra, así que `●`
+ *  es la puerta de un paso ([MirrorFrame.stepUpMm]), y los pads sólo cortan en `recorta`
+ *  ([MirrorFrame.padApplies]).
+ *
+ *  **La línea dice el corte que la mesa saca, no sólo el pad que el rider pidió** (norma dura 5, y la medción
+ *  de la tarde del 2026-11-28): con la línea de antes (`pad de recorte abajo 13.000001 mm · 128 px de display`)
+ *  el log no decía si la franja se movía, y en el campo hay que poder leer desde la línea que el pad **entra**
+ *  en el corte: la banda medida, el pad sumado, y el corte de la display que sale de `MirrorFrame.cropOf`. */
 internal fun MainActivity.mirrorPadDoor(top: Boolean, mm: Float) {
     val phoneDpi = resources.displayMetrics.densityDpi
-    val v = mm.coerceIn(MirrorFrame.PAD_MIN_MM, MirrorFrame.PAD_MAX_MM)
+    val v = roundPadMm((mm * 10f).roundToInt()).coerceIn(MirrorFrame.PAD_MIN_MM, MirrorFrame.PAD_MAX_MM)
     val cur = if (top) KoveState.mirrorPadTopMm.value else KoveState.mirrorPadBottomMm.value
     if (v != cur) {
         if (top) KoveState.mirrorPadTopMm.value = v else KoveState.mirrorPadBottomMm.value = v
@@ -64,12 +76,19 @@ internal fun MainActivity.mirrorPadDoor(top: Boolean, mm: Float) {
             .putInt(if (top) MainActivity.KEY_MIRROR_PAD_TOP else MainActivity.KEY_MIRROR_PAD_BOTTOM, (v * 10).toInt())
             .apply()
         val phonePx = MirrorFrame.mmToPhonePx(v, phoneDpi)
-        val dh = MirrorFrame.displayOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels).second
-        val displayPx = MirrorFrame.phonePxToDisplayPx(phonePx, resources.displayMetrics.heightPixels, dh)
+        val dm = resources.displayMetrics
+        val dh = MirrorFrame.displayOf(dm.widthPixels, dm.heightPixels).second
+        val displayPx = MirrorFrame.phonePxToDisplayPx(phonePx, dm.heightPixels, dh)
+        val cut = MirrorFrame.cropOf(
+            KoveState.mirrorMode.value, dm.widthPixels, dm.heightPixels, phoneDpi, MirrorService.TFT_DPI,
+            MapTopBand.bandPx.value, MapBottomBand.topPx.value,
+            KoveState.mirrorPadTopMm.value, KoveState.mirrorPadBottomMm.value,
+        )
         KoveLog.add(
             "espejo",
-            "pad de recorte ${if (top) "arriba" else "abajo"} $v mm · $phonePx px del teléfono · $displayPx px de " +
-                "display · densidad del teléfono $phoneDpi · suelo de la letra " +
+            "pad de recorte ${if (top) "arriba" else "abajo"} $v mm · $phonePx px del teléfono · +$displayPx px " +
+                "de display · modo ${KoveState.mirrorMode.value} · corte ${cut.topPx}+${cut.bottomPx} px · franja " +
+                "${cut.stripH(dh)} px · densidad del teléfono $phoneDpi · suelo de la letra " +
                 "${MirrorFrame.stripFloorPx(MirrorService.TFT_DPI)} px de display",
         )
     }
