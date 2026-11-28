@@ -1,0 +1,113 @@
+package es.penlopjo.kovenav
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.speech.RecognizerIntent
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.preference.PreferenceManager
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.BatteryReader
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RouteType
+import es.penlopjo.kovenav.nav.OsmRouter
+import es.penlopjo.kovenav.core.TftPreview
+import es.penlopjo.kovenav.kove.BleBonds
+import es.penlopjo.kovenav.kove.QxsMediaBrowserService
+import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.nav.NavDestination
+import es.penlopjo.kovenav.nav.navigate
+import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.GpxKml
+import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.ui.PhoneUi
+import es.penlopjo.kovenav.ui.RemoteUiScreen
+import es.penlopjo.kovenav.ui.Prediction
+import es.penlopjo.kovenav.ui.coordPin
+import es.penlopjo.kovenav.ui.isManualPin
+import es.penlopjo.kovenav.ui.theme.KoveNavTheme
+import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
+import es.penlopjo.kovenav.wifi.WifiProbe
+import es.penlopjo.kovenav.wifi.armBikeConnect
+import es.penlopjo.kovenav.wifi.clearJoinLanded
+import es.penlopjo.kovenav.wifi.isAutoMirror
+import es.penlopjo.kovenav.wifi.openWifiSettings
+import es.penlopjo.kovenav.wifi.selectSavedBike
+import es.penlopjo.kovenav.wifi.setAutoMirror
+import es.penlopjo.kovenav.wifi.start
+import es.penlopjo.kovenav.wifi.stop
+import es.penlopjo.kovenav.wifi.suggestJoin
+
+/**
+ * Phone UI: find the bike hotspot, search destinations, build the route, start /
+ * stop mirroring to the Kove TFT and watch the link status. The heavy work lives in
+ * [es.penlopjo.kovenav.mirror.MirrorService] and the Navigation SDK controller;
+ * this activity only drives them.
+ */
+
+/**
+ * **Los permisos, solos.** Sale de `MainActivity.kt` por la regla dura 9 de AGENTS.md: la puerta de los
+ * permisos (ubicación, notificaciones, overlay) y su refresco escriben la palabra que el rider lee en
+ * Ajustes, y la actividad queda para el ciclo de vida.
+ */
+internal fun MainActivity.requestPermissions() {
+    val wanted = mutableListOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.BLUETOOTH_CONNECT,
+        Manifest.permission.BLUETOOTH_SCAN,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        wanted += Manifest.permission.POST_NOTIFICATIONS
+        wanted += Manifest.permission.NEARBY_WIFI_DEVICES
+    }
+    grantMissing(wanted)
+}
+
+/** Settings screen rows call this with the permission list of each row. */
+internal fun MainActivity.grantMissing(perms: List<String>) {
+    val missing = perms.filter {
+        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+    }
+    refreshPerms()
+    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+}
+
+/** Snapshot of the runtime permissions the settings screen shows. */
+internal fun MainActivity.refreshPerms() {
+    KoveState.permsLoc.value = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+    KoveState.permsBle.value =
+        isGranted(Manifest.permission.BLUETOOTH_CONNECT) && isGranted(Manifest.permission.BLUETOOTH_SCAN)
+    KoveState.permsNotif.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        isGranted(Manifest.permission.POST_NOTIFICATIONS) &&
+            isGranted(Manifest.permission.NEARBY_WIFI_DEVICES)
+    } else {
+        true
+    }
+}
+
+internal fun MainActivity.isGranted(perm: String) =
+    ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED

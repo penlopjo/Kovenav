@@ -69,10 +69,10 @@ import es.penlopjo.kovenav.wifi.suggestJoin
  */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var prefs: SharedPreferences
-    private var lastLocation: LatLng? = null
+    internal lateinit var prefs: SharedPreferences
+    internal var lastLocation: LatLng? = null
 
-    private val permissionLauncher = registerForActivityResult(
+    internal val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         grants.forEach { (perm, granted) ->
@@ -111,9 +111,9 @@ class MainActivity : ComponentActivity() {
      *
      *  Only an activity can launch the capture dialog, so the button `Iniciar mirroring` goes through
      *  here once, before the service starts. */
-    private var pendingMac = ""
-    private var pendingSsid = ""
-    private val projectionLauncher = registerForActivityResult(
+    internal var pendingMac = ""
+    internal var pendingSsid = ""
+    internal val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK && res.data != null) {
@@ -513,95 +513,6 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /**
-     * The «Conectar moto» / «Iniciar mirroring» action, shared by both screens so
-     * they cannot drift: the bike hotspot first, because Android only joins a network
-     * through a suggestion the rider has approved, then the mirroring service, which needs
-     * the phone inside `CQKY_…` for the TFT to reach the TCP ports. Starting the service
-     * outside the hotspot only produces a log line saying the TFT never opened port 17818.
-     *
-     * The four steps are the rule of `WifiProbe.connectStepOf`, written in core. The rider's
-     * point is the middle one: with the bike WiFi **saved** and in range, the **app selects the
-     * network itself** (`WifiProbe.selectSavedBike`) and connects, so the rider never goes back
-     * to the WiFi picker, which asks for a password the phone already has. The press arms the
-     * mirroring, so landing inside starts the service and the rider presses **once**, not twice.
-     */
-    private fun connectBike(mac: String, ssid: String) {
-        val m = mac.trim()
-        val s = ssid.trim()
-        prefs.edit().putString(KEY_MAC, m).apply()
-        // The SSID has one writer (`WifiProbe.saveBikeSsid`), so the Flow, the prefs and the
-        // log line cannot drift.
-        if (s.isNotEmpty()) WifiProbe.saveBikeSsid(this, s)
-        val bike = WifiProbe.networks.value.firstOrNull { it.connected && it.bikeHotspot }
-        val saved = WifiProbe.savedSsid.value
-        val target = s.ifEmpty { saved }
-        // The cache of this phone is often empty (`El sistema no deja escanear desde la app`), y eso
-        // **no** es "la moto está fuera de rango": `UNKNOWN` deja que la app pida la red guardada.
-        val scan = WifiProbe.scanStateOf(target, WifiProbe.networks.value)
-        when (WifiProbe.connectStepOf(bike?.ssid.orEmpty(), saved, s, scan)) {
-            WifiProbe.ConnectStep.MIRROR -> {
-                KoveLog.add("conectar", "dentro del hotspot ${bike?.ssid} · IP ${bike?.phoneIp}: mirroring")
-                // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the
-                // activity; the service builds the projection with the result it gets back.
-                pendingMac = m
-                pendingSsid = bike?.ssid.orEmpty()
-                val mgr = getSystemService(MediaProjectionManager::class.java)
-                projectionLauncher.launch(mgr.createScreenCaptureIntent())
-            }
-            WifiProbe.ConnectStep.JOIN_SAVED -> {
-                // The press may type nothing (the root button uses what the app knows): the SSID to join is
-                // the saved one, and the app **picks it itself** (`selectSavedBike`): suggestion without
-                // asking + the current network dropped, so Android associates to the bike. Ajustes WiFi is
-                // never opened for a network the phone has the password of.
-                KoveLog.add(
-                    "conectar",
-                    "$target está guardada y a la vista: la app la selecciona desde la propia app y conecta, " +
-                        "sin abrir Ajustes WiFi, y el mirroring arranca al entrar (una sola pulsación)",
-                )
-                WifiProbe.armBikeConnect(m, target)
-                WifiProbe.selectSavedBike(this, target)
-                WifiProbe.refresh(this)
-            }
-            WifiProbe.ConnectStep.NOT_IN_RANGE -> {
-                // Saved, not seen: the app does not drop the current WiFi, because nothing to join means
-                // the phone offline in the middle of a route. The door is the TBox on, then the same press.
-                KoveLog.add(
-                    "conectar",
-                    "$target está guardada pero no está al alcance: la app no cambia de WiFi, enciende la " +
-                        "TBox y pulsa Conectar; Ajustes WiFi es la última puerta",
-                )
-                WifiProbe.openWifiSettings(this)
-                WifiProbe.refresh(this)
-            }
-            WifiProbe.ConnectStep.PICK_NETWORK -> {
-                KoveLog.add(
-                    "conectar",
-                    "no hay WiFi guardado para $s: se manda la sugerencia y se abre Ajustes WiFi " +
-                        "(elige la red y escribe la contraseña), y al estar dentro vuelve a pulsar",
-                )
-                if (s.isNotEmpty()) WifiProbe.suggestJoin(this, s, autoJoin = false)
-                WifiProbe.openWifiSettings(this)
-                WifiProbe.refresh(this)
-            }
-        }
-    }
-
-    private fun fetchLastLocation() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        LocationServices.getFusedLocationProviderClient(this)
-            .lastLocation
-            .addOnSuccessListener { loc ->
-                if (loc != null) {
-                    lastLocation = LatLng(loc.latitude, loc.longitude)
-                    KoveLog.add("loc", "Last location ${loc.latitude} ${loc.longitude}")
-                }
-            }
-    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -609,44 +520,6 @@ class MainActivity : ComponentActivity() {
         if (intent.action == MirrorService.ACTION_SHARE) KoveLog.share(this)
     }
 
-    private fun requestPermissions() {
-        val wanted = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.BLUETOOTH_SCAN,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            wanted += Manifest.permission.POST_NOTIFICATIONS
-            wanted += Manifest.permission.NEARBY_WIFI_DEVICES
-        }
-        grantMissing(wanted)
-    }
-
-    /** Settings screen rows call this with the permission list of each row. */
-    private fun grantMissing(perms: List<String>) {
-        val missing = perms.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        refreshPerms()
-        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
-    }
-
-    /** Snapshot of the runtime permissions the settings screen shows. */
-    private fun refreshPerms() {
-        KoveState.permsLoc.value = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
-        KoveState.permsBle.value =
-            isGranted(Manifest.permission.BLUETOOTH_CONNECT) && isGranted(Manifest.permission.BLUETOOTH_SCAN)
-        KoveState.permsNotif.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            isGranted(Manifest.permission.POST_NOTIFICATIONS) &&
-                isGranted(Manifest.permission.NEARBY_WIFI_DEVICES)
-        } else {
-            true
-        }
-    }
-
-    private fun isGranted(perm: String) =
-        ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
 
     companion object {
         const val KEY_MAC = "ble_mac"
