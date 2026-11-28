@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,9 +36,14 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.core.MapBottomBand
+import es.penlopjo.kovenav.core.MirrorFrame
+import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.RouteType
+import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
@@ -72,6 +78,9 @@ internal fun PhoneUiSettingsRoutesScreen(
     val onShowAlt = act.onShowAlt
     val onTelemetry = act.onTelemetry
     val onTftPreview = act.onTftPreview
+    val onTftPath = act.onTftPath
+    val onMirrorMode = act.onMirrorMode
+    val onMirrorPad = act.onMirrorPad
     Section("Tipo de ruta") {
         // El bloque de una sola opción: las 4 rutas excluyentes del SDK (ver [RouteType]),
         // que sustituyen a los chips `Moto`, `Sin autovías`, `Sin peajes` y `Alternativas`
@@ -317,6 +326,138 @@ internal fun PhoneUiSettingsRoutesScreen(
         )
         Text(
             "router: $osmHost",
+            fontSize = KoveSp.META.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+    }
+    Section("Camino de la TFT") {
+        // **Los dos caminos de la TFT** (A36, la petición del rider del 2026-11-28, y lo que el campo midió el
+        // 2026-11-24: `pantalla TFT OFF` y el espejo **estirado**). `Pintado` = la app compone su cuadro Kove
+        // (teselas, cartas, anillo y ruta) y lo mete en la superficie del encoder, que **es** la TFT virtual.
+        // `Espejo` = la pantalla del teléfono tal cual, con la app que el rider abre (DMD2, OsmAnd, Maps): esa
+        // app gestiona su propio mando, así que **el anillo de la Kove no se pinta sobre ella** (norma dura 2,
+        // una superficie una llave). La mesa del camino vive en `core/MirrorPathGate.kt` y la leen el servicio y
+        // la panel pintada, así que la elección no puede vivir en un layout (norma dura 3). La forma Ajustes **no**
+        // se espeja, así que las claves son de teléfono (`ring-keys.ps1` no escanea este fichero).
+        //
+        // Las filas van en `RemoteUiLazyColumn`: la forma Ajustes es un `Column` con `verticalScroll`, y un
+        // `Column` compone filas fuera del pliegue que entrarían en el anillo sin estar dibujadas.
+        val path by KoveState.tftPath.collectAsState()
+        val mode by KoveState.mirrorMode.collectAsState()
+        val padTop by KoveState.mirrorPadTopMm.collectAsState()
+        val padBottom by KoveState.mirrorPadBottomMm.collectAsState()
+        val topBand by MapTopBand.bandPx.collectAsState()
+        val bottomBand by MapBottomBand.topPx.collectAsState()
+        // La medida del teléfono, no un número inventado (norma dura 4): el ancho y el alto reales del
+        // dispositivo dan el aspect, y la display virtual se crea con ese aspect, como hace kovemirror.
+        val dm = LocalContext.current.resources.displayMetrics
+        val phoneW = dm.widthPixels
+        val phoneH = dm.heightPixels
+        val pathState = rememberLazyListState()
+        RemoteUiLazyColumn(
+            RemoteUiKeys.SECTION_TFT_PATH,
+            "camino de la TFT",
+            pathState,
+            rowsOf = { RemoteUiKeys.rowsOfTftPath() },
+            modifier = Modifier.heightIn(max = KoveScroll.PAGE.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+        ) {
+            items(listOf(MirrorPathGate.PINTADO, MirrorPathGate.ESPEJO)) { p ->
+                val key = RemoteUiKeys.settingsTftPath(p)
+                Row(
+                    modifier = Modifier
+                        .remoteUiTarget(key, MirrorPathGate.pathLabel(p), { onTftPath(p) })
+                        .fillMaxWidth()
+                        .remoteUiRing(key, KoveShape.ACTION.dp)
+                        .clickable { onTftPath(p) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        MirrorPathGate.pathLabel(p),
+                        fontSize = KoveSp.BODY.sp,
+                        fontWeight = if (p == path) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(if (p == path) "✓" else "", fontSize = KoveSp.BODY.sp)
+                }
+            }
+        }
+        RemoteUiScrollHint(pathState, night, "camino de la TFT")
+        Text(MirrorPathGate.pathLine(path), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
+        // El modo de encajar la pantalla del teléfono en la TFT. La mesa es `MirrorFrame`: la display hace el
+        // aspect del teléfono, y la franja recortada por las **bandas medidas** llena la panel. `estira` es lo que
+        // el campo midió estirado (la display de aspect de panel de kovemirror).
+        val modeState = rememberLazyListState()
+        RemoteUiLazyColumn(
+            RemoteUiKeys.SECTION_MIRROR_MODE,
+            "modo de encajar",
+            modeState,
+            rowsOf = { RemoteUiKeys.rowsOfMirrorMode() },
+            modifier = Modifier.heightIn(max = KoveScroll.PAGE.dp),
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+        ) {
+            items(MirrorFrame.modes) { m ->
+                val key = RemoteUiKeys.settingsMirrorMode(m)
+                Row(
+                    modifier = Modifier
+                        .remoteUiTarget(key, MirrorFrame.labelOf(m), { onMirrorMode(m) })
+                        .fillMaxWidth()
+                        .remoteUiRing(key, KoveShape.ACTION.dp)
+                        .clickable { onMirrorMode(m) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        MirrorFrame.labelOf(m),
+                        fontSize = KoveSp.BODY.sp,
+                        fontWeight = if (m == mode) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(if (m == mode) "✓" else "", fontSize = KoveSp.BODY.sp)
+                }
+            }
+        }
+        RemoteUiScrollHint(modeState, night, "modo de encajar")
+        Text(MirrorPathGate.modeLine(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
+        // Los dos pads de recorte, en **mm de la pantalla del teléfono**: el corte es el max de la banda medida
+        // y del pad pedido, y la franja se detiene en el suelo de la letra. El mando no arrastra, así que `●` es
+        // la puerta de **un paso** (1 mm, y al techo vuelve a 0), la misma regla del slider de transparencia.
+        val cut = MirrorFrame.cropOf(mode, phoneW, phoneH, MirrorService.TFT_DPI, topBand, bottomBand, padTop, padBottom)
+        listOf(true, false).forEach { top ->
+            val pad = if (top) padTop else padBottom
+            val padKey = if (top) RemoteUiKeys.SETTINGS_MIRROR_PAD_TOP else RemoteUiKeys.SETTINGS_MIRROR_PAD_BOTTOM
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Pad de recorte ${if (top) "arriba" else "abajo"}",
+                    fontSize = KoveSp.BODY.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("$pad mm", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
+            }
+            Slider(
+                value = pad,
+                onValueChange = { onMirrorPad(top, it) },
+                valueRange = MirrorFrame.PAD_MIN_MM..MirrorFrame.PAD_MAX_MM,
+                steps = (MirrorFrame.PAD_MAX_MM / MirrorFrame.PAD_STEP_MM).toInt() - 1,
+                modifier = Modifier
+                    .remoteUiTarget(
+                        padKey,
+                        "Pad ${if (top) "arriba" else "abajo"} $pad mm",
+                        { onMirrorPad(top, MirrorFrame.stepUpMm(pad)) },
+                    )
+                    .remoteUiRing(padKey, KoveShape.FIELD.dp),
+            )
+        }
+        Text(
+            MirrorFrame.stateLine(mode, phoneW, phoneH, MirrorService.TFT_DPI, cut),
+            fontSize = KoveSp.META.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+        Text(
+            "la banda medida de arriba es ${topBand} px y la de abajo ${bottomBand} px, en px de la raíz " +
+                "del teléfono (el panel de capas, la píldora, la carta de giros del SDK, la carta de ruta y el " +
+                "footer del SDK)",
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )

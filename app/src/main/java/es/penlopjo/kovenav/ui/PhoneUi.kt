@@ -137,6 +137,11 @@ fun PhoneUi(
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
      *  pantalla pintada de la moto (`kovePalInt`). */
     onPanelAlpha: (Int) -> Unit,
+    /** **El camino de la TFT** (A36): la fila `Pintado` / `Espejo` de Ajustes. Viaja como viajan las puertas
+     *  de la forma, y la mesa del camino vive en `core/MirrorPathGate.kt`. */
+    onTftPath: (String) -> Unit,
+    onMirrorMode: (String) -> Unit,
+    onMirrorPad: (top: Boolean, mm: Float) -> Unit,
     onPerms: (List<String>) -> Unit,
     /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
      *  registered below). */
@@ -184,6 +189,9 @@ fun PhoneUi(
         onTelemetry = onTelemetry,
         onTftPreview = onTftPreview,
         onPanelAlpha = onPanelAlpha,
+        onTftPath = onTftPath,
+        onMirrorMode = onMirrorMode,
+        onMirrorPad = onMirrorPad,
         onPerms = onPerms,
         onBack = onBack,
     )

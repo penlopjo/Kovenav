@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.MirrorPathGate
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,5 +58,57 @@ class MirrorPathGateTest {
         assertTrue(MirrorPathGate.openMirrorOnConsent(consentJustArrived = true, socketsAlive = true))
         assertFalse(MirrorPathGate.openMirrorOnConsent(consentJustArrived = false, socketsAlive = true))
         assertFalse(MirrorPathGate.openMirrorOnConsent(consentJustArrived = true, socketsAlive = false))
+    }
+
+    @Test
+    fun la_pantalla_no_cambia_el_camino() {
+        // Lo que el campo midió el 2026-11-24: la pantalla mandaba el camino, y cada cambio paraba y
+        // reconfiguraba el códec, así que el socket de vídeo de la Kove se cerraba y el decoder perdía el
+        // stream (la lluvia de parpadeos del bolsillo, `frames=0`). El camino es el ajuste del rider.
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathAfterScreen(MirrorPathGate.PINTADO, true))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathAfterScreen(MirrorPathGate.PINTADO, false))
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathAfterScreen(MirrorPathGate.ESPEJO, true))
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathAfterScreen(MirrorPathGate.ESPEJO, false))
+    }
+
+    @Test
+    fun una_clave_perdida_cae_al_pintado_y_el_espejo_no_se_pone_solo() {
+        // El espejo es la elección del rider, y la app no la toma por él: una prefs sin valor da el camino
+        // que no pide consentimiento y no toca la pantalla del teléfono.
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf(""))
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOf("espejo"))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf("pintado"))
+        // Un valor que no es camino cae al pintado.
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf("nada"))
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOf(MirrorPathGate.ESPEJO))
+    }
+
+    @Test
+    fun el_pintado_corre_con_el_telefono_encendido_y_dormido() {
+        // La superficie del encoder es la TFT virtual, y el cuadro lo escribe la app: encendido o apagado,
+        // el pintado pinta igual. La única esclusa es que el camino ya esté vivo.
+        assertTrue(MirrorPathGate.paintShouldRun(MirrorPathGate.PINTADO, paintPathAlive = false))
+        assertFalse(MirrorPathGate.paintShouldRun(MirrorPathGate.PINTADO, paintPathAlive = true))
+        assertFalse(MirrorPathGate.paintShouldRun(MirrorPathGate.ESPEJO, paintPathAlive = false))
+    }
+
+    @Test
+    fun el_espejo_necesita_consentimiento_y_pantalla_encendida() {
+        assertTrue(MirrorPathGate.mirrorShouldRun(MirrorPathGate.ESPEJO, true, false, true))
+        assertFalse(MirrorPathGate.mirrorShouldRun(MirrorPathGate.ESPEJO, false, false, true))
+        assertFalse(MirrorPathGate.mirrorShouldRun(MirrorPathGate.ESPEJO, true, true, true))
+        // AUTO_MIRROR copia la pantalla: una pantalla apagada no tiene nada que copiar, y el camino
+        // **sigue** siendo espejo (la app espejada deja de mandar cuadro, y la línea lo dice).
+        assertFalse(MirrorPathGate.mirrorShouldRun(MirrorPathGate.ESPEJO, true, false, false))
+        assertFalse(MirrorPathGate.mirrorShouldRun(MirrorPathGate.PINTADO, true, false, true))
+    }
+
+    @Test
+    fun el_anillo_se_pinta_solo_en_pintado() {
+        // Norma dura 2: un anillo, una superficie, una llave. El espejo es la pantalla de otra app (DMD2,
+        // OsmAnd, Google Maps), y esa app gestiona su propio mando: pintar llaves propias sobre la
+        // superficie ajena es el bug de `●` copiando lo que el rider no miraba.
+        assertTrue(MirrorPathGate.ringPainted(MirrorPathGate.PINTADO))
+        assertFalse(MirrorPathGate.ringPainted(MirrorPathGate.ESPEJO))
     }
 }

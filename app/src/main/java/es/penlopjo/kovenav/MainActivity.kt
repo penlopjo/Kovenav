@@ -201,6 +201,9 @@ class MainActivity : ComponentActivity() {
         // panel window drawing costs a Compose composition at 600x1024) gets it off after
         // a restart, not back on by itself.
         KoveState.tftUiMirror.value = prefs.getBoolean(KEY_TFT_UI, true)
+        // **El camino de la TFT, el modo de encajar y los dos pads sobreviven al kill del proceso MIUI** (A36):
+        // la lectura vive en `MainActivityTft.kt`, y la regla del camino es `core/MirrorPathGate.kt`.
+        loadTftPath()
         // **Las banderas de telemetría sobreviven al kill** (A35): la carta que el rider parametriza en Ajustes
         // es la misma tras el arranque, y la misma en las dos superficies (la regla vive en `core/Telemetry.kt`).
         KoveState.telemetryFlags.value = prefs.getString(KEY_TELEMETRY, "battery range fuel")
@@ -355,6 +358,12 @@ class MainActivity : ComponentActivity() {
                     }
                     prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()
                 },
+                // **Las tres puertas del camino de la TFT** (A36): la puerta de la TFT es una superficie, así que
+                // vive en `MainActivityTft.kt` (regla dura 9). El Flow `KoveState.tftPath` y la clave de prefs son
+                // los únicos, y la línea la escribe la puerta.
+                onTftPath = { p -> tftPathDoor(p) },
+                onMirrorMode = { m -> mirrorModeDoor(m) },
+                onMirrorPad = { top, mm -> mirrorPadDoor(top, mm) },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so
@@ -535,6 +544,15 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
+        /** **El camino de la TFT** (A36): `pintado` (la Kove pinta su cuadro) o `espejo` (la pantalla del
+         *  teléfono). El valor escrito es el nombre de la mesa ([MirrorPathGate.PINTADO] /
+         *  [MirrorPathGate.ESPEJO]), y una clave perdida cae al pintado ([MirrorPathGate.pathOf]). */
+        const val KEY_TFT_PATH = "tft_path"
+        /** El modo de encajar el teléfono en la TFT ([MirrorFrame.CROP] / [MirrorFrame.FIT] /
+         *  [MirrorFrame.STRETCH]), y los dos pads de recorte en **décimas de mm** (las prefs guardan Int). */
+        const val KEY_MIRROR_MODE = "mirror_mode"
+        const val KEY_MIRROR_PAD_TOP = "mirror_pad_top_mm"
+        const val KEY_MIRROR_PAD_BOTTOM = "mirror_pad_bottom_mm"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
          *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
          *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch

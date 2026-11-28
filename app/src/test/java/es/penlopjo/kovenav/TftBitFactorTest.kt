@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import com.google.android.gms.maps.GoogleMap
+import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,5 +50,37 @@ class TftBitFactorTest {
         val h = 1024
         assertEquals(w * h * TftBitFactor.ROAD, w * h * TftBitFactor.of(GoogleMap.MAP_TYPE_NORMAL))
         assertEquals(3.0 / 2.0, (w * h * TftBitFactor.PHOTO) / (w * h * TftBitFactor.ROAD).toDouble(), 0.0001)
+    }
+
+    @Test
+    fun la_via_espejo_paga_fotografia_y_keyframe_cada_uno() {
+        // La pantalla del teléfono es la app que el rider espeja (DMD2, Google Maps, OsmAnd): una
+        // fotografía a 2 bits/px codifica borrosa, y una app ajena repinta su interfaz entera, así que el
+        // decoder tiene que poder resincronarse en un cuadro. kovemirror paga `width * height * 3` en sus
+        // dos codificadores, y el campo lo midió bien.
+        assertEquals(TftBitFactor.PHOTO, TftBitFactor.ofPath(MirrorPathGate.ESPEJO, GoogleMap.MAP_TYPE_NORMAL))
+        assertEquals(TftBitFactor.PHOTO, TftBitFactor.ofPath(MirrorPathGate.ESPEJO, GoogleMap.MAP_TYPE_HYBRID))
+        assertEquals(1, TftBitFactor.keyframesOfPath(MirrorPathGate.ESPEJO))
+    }
+
+    @Test
+    fun la_via_pintada_paga_por_capa_y_keyframe_cada_cinco() {
+        // El pintado es un mapa de colores planos que cambia poco: el cable del hotspot aguantó 2 bits con
+        // P-frames (~2 KB por cuadro a 30 fps) en la mesa, y un keyframe cada 5 deja sitio para los P-frames.
+        assertEquals(TftBitFactor.ROAD, TftBitFactor.ofPath(MirrorPathGate.PINTADO, GoogleMap.MAP_TYPE_NORMAL))
+        assertEquals(TftBitFactor.PHOTO, TftBitFactor.ofPath(MirrorPathGate.PINTADO, GoogleMap.MAP_TYPE_SATELLITE))
+        assertEquals(5, TftBitFactor.keyframesOfPath(MirrorPathGate.PINTADO))
+    }
+
+    @Test
+    fun cambiar_de_camino_no_cambia_la_superficie_del_codex() {
+        // Los dos caminos escriben la misma superficie de 600x1024, así que cambiar de camino cambia el
+        // productor, no el códec: stop() + configure() cierra el socket de vídeo de la Kove (la lluvia de
+        // parpadeos del bolsillo, `frames=0 bytes=0KB`). La mesa de bits por camino deja la misma
+        // anchura y la misma altura en los dos caminos.
+        val w = 600
+        val h = 1024
+        assertEquals(w * h * TftBitFactor.PHOTO, w * h * TftBitFactor.ofPath(MirrorPathGate.ESPEJO, 0))
+        assertEquals(w * h * TftBitFactor.ROAD, w * h * TftBitFactor.ofPath(MirrorPathGate.PINTADO, GoogleMap.MAP_TYPE_NORMAL))
     }
 }
