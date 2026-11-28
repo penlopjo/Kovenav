@@ -1,0 +1,68 @@
+package es.penlopjo.kovenav.mirror
+
+import es.penlopjo.kovenav.BuildConfig
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.TftBitFactor
+import es.penlopjo.kovenav.core.TftPreview
+import android.os.SystemClock
+
+/**
+ * **El latido del pintado, solo.** Sale de `MirrorService.kt` por la regla dura 9 de AGENTS.md: el latido
+ * es la superficie que habla con el encoder, y su lectura de campo (el factor de bits, el frame que cambia,
+ * el PNG del banco) vive con ella. El bucle `Runnable` queda en el servicio, porque es el `handler` el que
+ * lo re-postea; aquí vive lo que se hace en cada latido.
+ *
+ * **La regla que se conserva:** ~10 Hz en el **mismo hilo** del árbol de vistas, y un frame sólo cuando algo
+ * cambió (la cámara se movió, la panel invalidó, las teselas llegaron). El codec se reconfigura en el mismo
+ * hilo del pintado, antes de pintar, así ningún frame se pinta mientras el codec se reconfigura.
+ */
+internal fun MirrorService.paintTick() {
+    val enc = encoder
+    val src = frameSource
+    if (enc == null || src == null) return
+    // La capa que el rider cambió (chip `Foto` / `Híbrida` / `Carretera` en el panel de la moto, o
+    // la carta del teléfono) manda los bits por píxel: la foto paga 3, la carretera paga 2, y el
+    // factor se lee al configurar el codec. Aquí se decide el reinicio en el **mismo hilo del
+    // pintado**, antes de pintar, así ningún frame se pinta mientras el codec se reconfigura.
+    val wantBits = TftBitFactor.of(KoveState.mapType.value)
+    if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits)) {
+        enc.restartForBitFactor(wantBits)
+    }
+    // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
+    // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
+    // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
+    if (src.needsPaint()) {
+        // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
+        // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
+        val bmp = runCatching { src.compose() }.getOrNull()
+        if (bmp != null) {
+            runCatching { enc.paintFrame(bmp) }
+                .onFailure { e ->
+                    KoveLog.add(
+                        "TFT",
+                        "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
+                    )
+                }
+            // El preview del teléfono: con la preview cerrada el bolsillo no paga copia, y con la
+            // preview abierta la copia es a media resolución y cada 10 frames (`TftPreview.publish`
+            // es la regla, y la regla es el coste). Se publica **después** de pintar.
+            if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
+                runCatching {
+                    KoveState.tftPreview.value = TftPreview.copyForUi(bmp)
+                    KoveState.tftStatusLine.value = src.statusLine()
+                }
+            }
+        }
+    }
+    if (BuildConfig.DEBUG && SystemClock.elapsedRealtime() - lastDump > 30_000L) {
+        // The bench check: the composed frame is dumped to PNG so `tools/png-probe.py` can
+        // measure the bands of the painted picture, not just the state flags of the ticker.
+        // The path is the app's **external** files dir: the internal `filesDir` is not pullable
+        // with adb, and the field bench is a pull.
+        lastDump = SystemClock.elapsedRealtime()
+        val out = getExternalFilesDir(null)?.resolve("tft_service.png")
+        if (out != null) KoveLog.add("pintado", src.dumpPng(out.absolutePath))
+    }
+}
