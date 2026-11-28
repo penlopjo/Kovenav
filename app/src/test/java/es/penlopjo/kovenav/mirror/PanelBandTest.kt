@@ -16,7 +16,7 @@ import org.junit.Test
  * - the route card had no share cap.
  *
  * The panel band: `bandTop = 128`, `bandBottom = 768`, band height 640 px, panel density 2.0, panel
- * factor 0.7 (the letters floor: the 1.5 mm reading limit measured in `TftPanelOverlay.PANEL_SCALE`,
+ * factor 0.7 (the letters floor: the 1.5 mm reading limit measured in `TftPanelScale.PANEL_SCALE`,
  * with the head unit pixel pitch 0.1 mm).
  */
 class PanelBandTest {

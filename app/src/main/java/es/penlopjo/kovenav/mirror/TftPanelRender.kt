@@ -77,8 +77,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // page: it is the door that closes, and with the phone in the pocket it is the only way
         // to leave the chips.
         val all = PlacesSearch.QUICK_CHIPS
-        val start = ring.pageStart(RemoteUiKeys.SECTION_CHIPS, all.size, TftPanelOverlay.CHIPS_PAGE)
-        val chips = all.slice(start until min(all.size, start + TftPanelOverlay.CHIPS_PAGE)).map {
+        val start = ring.pageStart(RemoteUiKeys.SECTION_CHIPS, all.size, TftPanelScale.CHIPS_PAGE)
+        val chips = all.slice(start until min(all.size, start + TftPanelScale.CHIPS_PAGE)).map {
             (label, q) ->
             chip(label, active == q, p, night, key = label, action = { ops.chip(label, q) })
         }
@@ -93,7 +93,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             "chips de paradas",
             chipsBox,
             all.size,
-            TftPanelOverlay.CHIPS_PAGE,
+            TftPanelScale.CHIPS_PAGE,
             vertical = false,
             rowsOf = { RemoteUiKeys.rowsOfChips(all.map { it.first }) },
         )
@@ -169,7 +169,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             "resultados",
             resultsBox,
             all.size,
-            TftPanelOverlay.RESULTS_PAGE,
+            TftPanelScale.RESULTS_PAGE,
             vertical = true,
             // The panel rows have no title link (paint), so `▲▼` walk `resRow` only; on the phone the
             // title carries `resCard` and the walk is one key longer. The route actions `＋`/`🏁` are out:
@@ -261,9 +261,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // ▲ on the first row of the window / ▼ on the last moves the window, and the ring keeps
         // the **same glyph** of the row that arrives (`▲` stays `▲`).
         if (route.isNotEmpty()) {
-        val wayStart = ring.pageStart(RemoteUiKeys.SECTION_WAYPOINTS, route.size, TftPanelOverlay.WAY_PAGE)
+        val wayStart = ring.pageStart(RemoteUiKeys.SECTION_WAYPOINTS, route.size, TftPanelScale.WAY_PAGE)
         skin.addBox(routeCard, wayBox)
-        route.slice(wayStart until min(route.size, wayStart + TftPanelOverlay.WAY_PAGE)).forEachIndexed { i, pt ->
+        route.slice(wayStart until min(route.size, wayStart + TftPanelScale.WAY_PAGE)).forEachIndexed { i, pt ->
             val n = wayStart + i
             val last = n == route.lastIndex
             val row = skin.addRow(wayBox)
@@ -287,7 +287,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             "paradas de la ruta",
             wayBox,
             route.size,
-            TftPanelOverlay.WAY_PAGE,
+            TftPanelScale.WAY_PAGE,
             vertical = true,
             rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
         )
@@ -322,10 +322,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             val varStart = ring.pageStart(
                 RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
                 rows.size,
-                TftPanelOverlay.VARIANTS_PAGE,
+                TftPanelScale.VARIANTS_PAGE,
             )
             skin.addBox(routeCard, varBox)
-            rows.slice(varStart until min(rows.size, varStart + TftPanelOverlay.VARIANTS_PAGE)).forEach { r ->
+            rows.slice(varStart until min(rows.size, varStart + TftPanelScale.VARIANTS_PAGE)).forEach { r ->
                 val row = skin.addRow(varBox)
                 // The row is the press: `●` escoge la fila, la misma puerta del teléfono
                 // (`RouteOps.pickRow`). La fila **nunca** arranca la guía: `Seguir` es la puerta.
@@ -355,7 +355,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 "filas de ruta",
                 varBox,
                 rows.size,
-                TftPanelOverlay.VARIANTS_PAGE,
+                TftPanelScale.VARIANTS_PAGE,
                 vertical = true,
                 rowsOf = { RemoteUiKeys.rowsOfAlts(RemoteUiKeys.PREFIX_CARD, rows) },
             )

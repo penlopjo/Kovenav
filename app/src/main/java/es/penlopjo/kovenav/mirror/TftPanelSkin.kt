@@ -55,14 +55,14 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  *
  * It is the view-tree version of the Compose theme and shapes: one source of colour
  * (`es.penlopjo.kovenav.ui.theme`), converted with `toArgb()`, and the same corner radii,
- * strokes and paddings the phone cards use, scaled by [TftPanelOverlay.PANEL_SCALE].
+ * strokes and paddings the phone cards use, scaled by [TftPanelScale.PANEL_SCALE].
  */
 internal class PanelSkin(val context: Context) {
     /**
      * The panel density: the virtual display is created at 320 dpi ([MirrorService.TFT_DPI]),
      * so its density is 2.0. dp/sp at a fixed density land at a fixed **physical** size, and
      * that is not what the rider compares: what is compared is the size of the dialog on the
-     * screen it is on, so the sizes are scaled by [TftPanelOverlay.PANEL_SCALE] (see the field reading there).
+     * screen it is on, so the sizes are scaled by [TftPanelScale.PANEL_SCALE] (see the field reading there).
      *
      * The guard is the field case: a window context that reports density 1.0 (the display
      * metrics not applied to the window context) drew every card at half its size. If the
@@ -74,7 +74,7 @@ internal class PanelSkin(val context: Context) {
             ?: (MirrorService.TFT_DPI / 160f)
 
     /** Every dp/sp of the overlay goes through this factor. */
-    internal val scale: Float = TftPanelOverlay.PANEL_SCALE
+    internal val scale: Float = TftPanelScale.PANEL_SCALE
 
     internal fun dp(v: Int) = (v * density * scale).toInt()
     internal fun dpf(v: Float) = v * density * scale

@@ -1,0 +1,69 @@
+package es.penlopjo.kovenav.mirror
+
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.PanelLayers
+import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteRoad
+import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.core.Telemetry
+
+/**
+ * **La firma de la panel pintada, sección por sección.** Sale de `TftPanelOverlay.kt` por la regla dura 9
+ * de AGENTS.md: la firma es la lectura que el pintado paga, y su forma vive sola. La respuesta de
+ * [PanelLayers.dirtySections] es el conjunto de secciones que cambiaron, y el pintado paga sólo esas
+ * (`panel 46 ms` del banco era la firma única que reconstría todo).
+ *
+ * **La regla que se conserva:** la firma es la lectura pintada, no el estado crudo. La posición cruda no
+ * entra (un temblor de 10 m no es repintado), y un temblor de batería tampoco.
+ */
+internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: Boolean): PanelLayers.Sig {
+    // La barra lee los km que el rider ha corrido sobre la misma carretera que el SDK publicó, y
+    // la firma de la barra es la lectura de la barra: el mismo `RouteRoad`/`RouteLine` de la línea
+    // del teléfono. La posición cruda no entra en la firma: un temblor de 10 m no es repintado.
+    val pos = KoveState.position.value
+    val pts = KoveRuntime.route.value.mapNotNull { pt -> RouteStore.coords.value[pt.placeId] }
+    val barRoad = RouteRoad.of(pts, KoveState.routeEnvelope.value)
+    val barPair = RouteLine.progress(
+        barRoad, nav, KoveState.tbt.value.totalMeters, KoveState.tbt.value.remainingMeters,
+        pos?.latitude, pos?.longitude,
+    )
+    return PanelLayers.Sig(
+        uiMirrored = uiMirrored,
+        night = night,
+        nav = nav,
+        searchOpen = KoveState.searchSurfaceAllowed(),
+        chipQuery = KoveState.searchChipQuery.value,
+        searchQuery = KoveState.searchQuery.value,
+        searchResults = KoveRuntime.searchResults.value.size,
+        routeCardOpen = KoveState.routeCardOpen.value,
+        routesOpen = KoveState.routesOpen.value,
+        routeStops = KoveRuntime.route.value.size,
+        routeType = KoveState.routeType.value.name,
+        layersOpen = KoveState.layersOpen.value,
+        traffic = KoveState.trafficEnabled.value,
+        mapType = KoveState.mapType.value,
+        voice = KoveState.voiceGuidance.value,
+        poisOpen = KoveState.poisOpen.value,
+        roadPois = KoveRuntime.roadPois.value.size,
+        roadCats = KoveRuntime.roadPoiCats.value.size,
+        radarWatch = KoveState.radarWatchOn.value,
+        radarAhead = KoveState.radarAhead.value?.toString(),
+        radars = KoveRuntime.radars.value.size,
+        census = RadarStore.census.value,
+        variants = KoveState.routeVariants.value.size,
+        variantsBusy = KoveState.variantsBusy.value,
+        pages = ring.pages.toSortedMap().toString(),
+        kmNow = barPair.first?.let { Math.round(it * 10) / 10.0 } ?: -1.0,
+        totalKm = Math.round(barPair.second * 10) / 10.0,
+        owner = CameraMirror.owner.value,
+        // **La firma de la carta de telemetría** (A35): la palabra de las banderas y las tres lecturas, en
+        // la forma que la carta imprime. Un temblor de batería no repinta: la firma es la lectura pintada.
+        telemetryFlags = Telemetry.rows(KoveState.telemetryFlags.value).joinToString(" "),
+        battery = Telemetry.pctLabel(KoveState.batteryPct.value),
+        range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
+        fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
+    )
+}

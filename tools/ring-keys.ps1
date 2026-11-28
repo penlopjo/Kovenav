@@ -6,7 +6,8 @@
 # against each other: the phone registers and rings in Compose (`ui/PhoneMapScreen.kt`,
 # `ui/PhoneMapControls.kt`, `ui/PhoneRouteCard.kt`, `ui/PhoneLayersPanel.kt`, split out of one
 # file when the screen passed 1000 lines), and the panel registers and rings in its view tree
-# (`mirror/TftPanelOverlay.kt`, `mirror/TftPanelRender.kt`, `mirror/TftPanelRing.kt`). When the
+# (`mirror/TftPanelOverlay.kt`, `mirror/TftPanelTree.kt`, `mirror/TftPanelRender.kt`,
+# `mirror/TftPanelRing.kt`). When the
 # panel rings a key the phone does not draw, the ring the rider reads on the bike screen is a
 # lie, and when the phone rings a key the panel labels differently (the historic `Seguir ruta` case:
 # key `card-start` on the phone, key `Seguir ruta` on the panel, which is fixed: the **label** is
@@ -69,14 +70,16 @@ $phoneFiles = if ($PhoneFile) {
     @('PhoneMapScreen.kt', 'PhoneMapControls.kt', 'PhoneRouteCard.kt', 'PhoneLayersPanel.kt', 'PhoneGuidanceCards.kt') |
         ForEach-Object { Join-Path $root "$uiDir\$_" }
 }
-# The panel is **not one file** either (`TftPanelOverlay` = the window and the tile column,
-# `TftPanelRender` = the cards, chips and rows), and the cards live in `TftPanelRender`, so
-# scanning only the overlay reported drift on a clean tree (`PILL`, `PILL_CLEAR`).
+# The panel is **not one file** either (`TftPanelOverlay` = the window and the tree, `TftPanelTree` =
+# the columns that hang the keys, `TftPanelRender` = the cards, chips and rows), and the cards live in
+# `TftPanelRender`, so scanning only the overlay reported drift on a clean tree (`PILL`, `PILL_CLEAR`).
+# After the split of AGENTS.md rule 9 the keys live in `TftPanelTree.kt` (the tile column and the two
+# pill doors), so the panel side is the **set of panel files that paint keys**, by name.
 $mirrorDir = "app/src/main/java/es/penlopjo/kovenav/mirror"
 $panelFiles = if ($PanelFile) {
     @($PanelFile)
 } else {
-    @('TftPanelOverlay.kt', 'TftPanelRender.kt', 'TftPanelRing.kt') |
+    @('TftPanelOverlay.kt', 'TftPanelTree.kt', 'TftPanelRender.kt', 'TftPanelRing.kt') |
         ForEach-Object { Join-Path $root "$mirrorDir\$_" }
 }
 

@@ -103,190 +103,69 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val skin = PanelSkin(context)
 
-    /** The paint mode draws the tree into a cached layer, and the layer is repainted **only** when the
-     *  tree asked to be drawn: a child invalidation (the ring focus, a chip row, a card opening) goes
-     *  through `invalidateChild`, and the root's own repaint through `invalidate`. A frame that changes
-     *  nothing in the panel then costs a bitmap blit, not a layout plus a draw of the whole tree.
-     *  The frame source takes the flag once per frame. */
-    @Volatile private var panelDirty = true
+    // **La contabilidad de los rect sucios vive en [TftDirtyMarks]** (regla dura 9 de AGENTS.md: la
+    // contabilidad de lo que paga cada frame es una sola responsabilidad, y el banco la lee línea a
+    // línea). La overlay es la vista que Android invalida, así que las tres puertas son `super` de la
+    // vista y se pasan al helper: la contabilidad marca, la vista llama.
+    private fun superInvalidate() { super.invalidate() }
+    private fun superInvalidateBox(l: Int, t: Int, r: Int, b: Int) { super.invalidate(l, t, r, b) }
+    private fun superChild(loc: IntArray, d: Rect): ViewParent? = super.invalidateChildInParent(loc, d)
 
-    /** **La puerta que invalidó el lienzo entero.** Una invalidación de la root cubre toda la panel, y el
-     *  `draw` paga los 600x1024. La línea de costes nombra la última puerta que lo hizo
-     *  (`full anillo`), porque una puerta sin línea no se puede medir en campo (norma dura 5). */
-    @Volatile private var lastFullTag = ""
-    @Volatile private var fullPending = false
-    private var lastDoorLogAt = 0L
-    /** La puerta que pidió la invalidación entera, y que el `invalidate()` del sistema debe consumir. */
-    @Volatile private var pendingDoor: String? = null
+    private val dirty = TftDirtyMarks(
+        boxW = { width },
+        boxH = { height },
+        scrollX = { scrollX },
+        scrollY = { scrollY },
+        sectionAt = { x, y -> ring.sectionAt(x, y) },
+        superInvalidate = ::superInvalidate,
+        superInvalidateBox = ::superInvalidateBox,
+        superChild = ::superChild,
+    )
 
-    /** **La puerta de un rect.** La misma línea de diagnóstico que la puerta entera, pero el área pagada es
-     *  el rect: la sección que ganó o perdió una clave repinta su rect, no los 600x1024. */
-    fun invalidateTaggedRect(tag: String, rect: IntArray) {
-        lastFullTag = tag
-        panelDirty = true
-        dirtyMarks.add(MarkedRect(Rect(rect[0], rect[1], rect[2], rect[3]), tag))
-        super.invalidate(rect[0], rect[1], rect[2], rect[3])
-    }
+    /** **La puerta de un rect:** la sección que ganó o perdió una clave repinta su rect, no los 600x1024. */
+    fun invalidateTaggedRect(tag: String, rect: IntArray) = dirty.invalidateTaggedRect(tag, rect)
 
-    fun takeFullTag(): String = lastFullTag
+    fun takeFullTag(): String = dirty.takeFullTag()
 
-    /** **La puerta consumida.** La frame pregunta una vez por latido: si una puerta pidió la invalidación
-     *  entera en este latido, el `draw` paga el lienzo; si no, paga el rect de las secciones que cambió. El
-     *  nombre se queda para la línea (`full gate`), y la puerta se consume aquí para que no la pague el
-     *  latido siguiente. */
-    fun takeFullDoor(): Boolean {
-        val door = fullPending
-        fullPending = false
-        return door
-    }
+    /** **La puerta consumida:** la frame pregunta una vez por latido, y la puerta se consume aquí para que
+     *  no la pague el latido siguiente. */
+    fun takeFullDoor(): Boolean = dirty.takeFullDoor()
+
+    /** **La puerta nombrada:** una invalidación entera sólo se paga si una puerta la pidió (la `gate` de
+     *  `TftRemoteUi`, el foco, el modo, el anillo que gana claves). */
+    fun invalidateTagged(tag: String) = dirty.invalidateTagged(tag)
+
+    /** Los rects sucios del último latido y la etiqueta del más grande, en una sola toma. */
+    fun takeDirty(): Pair<List<IntArray>, String> = dirty.takeDirty()
+
+    /** Take the flag: la capa pintada se repinta sólo si la árbol lo pidió. */
+    fun takePanelDirty(): Boolean = dirty.takePanelDirty()
+
+    /** Peek the flag: the dirty check asks, and the frame source takes. */
+    fun peekPanelDirty(): Boolean = dirty.peekPanelDirty()
+
+    override fun invalidate() = dirty.invalidate()
+
+    /** La puerta estándar de Android: el rect subido por el árbol se pasa al espacio de la overlay. */
+    override fun invalidateChildInParent(location: IntArray, dirtyRect: Rect): ViewParent? =
+        dirty.invalidateChildInParent(location, dirtyRect)
 
     /** Los rects de las secciones que cambió la firma, en el espacio del lienzo. */
     fun sectionRects(dirty: Set<String>): List<IntArray> =
         dirty.mapNotNull { ring.sectionRect(it) }
 
-    /** **La puerta nombrada.** Una invalidación entera sólo se paga si una puerta la pidió: la `gate` de
-     *  `TftRemoteUi`, el foco, el modo, el anillo que gana claves. La marca `raiz` lleva el nombre de la
-     *  puerta, y la frame lo escribe (`full gate`). */
-    fun invalidateTagged(tag: String) {
-        lastFullTag = tag
-        pendingDoor = tag
-        fullPending = true
-        panelDirty = true
-        dirtyMarks.add(MarkedRect(Rect(0, 0, width, height), "raiz"))
-        // **La puerta se oye.** Una puerta que paga el lienzo entero sin línea no se puede medir en campo
-        // (norma dura 5), y el banco la contaba por etiquetas repetidas. Dedupe de 1 s por puerta: el banco
-        // lee la rafa, no el ruido de cada frame.
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastDoorLogAt > 1000L) {
-            lastDoorLogAt = now
-            KoveLog.add("pintado", "puerta $tag · la capa paga el lienzo entero 600x1024")
-        }
-        super.invalidate()
-    }
 
-    /** **La invalidación entera de la raíz sólo la marcan las puertas.** `ViewRootImpl` invalida la raíz tras
-     *  cada trazado (limpia su estado de dibujado), y eso **no** es un cambio de contenido: los 1001 frames
-     *  de `tmp/bench/2026-11-27-bank18/` pagaron `clip 600x1024 quien raiz` a 1 Hz sin que el rider viera
-     *  nada nuevo. Un `invalidate()` sin puerta no marca rect: la capa se queda como está, y el frame blit
-     *  la bitmap sin repintar el árbol. */
-    override fun invalidate() {
-        val door = pendingDoor
-        pendingDoor = null
-        panelDirty = true
-        if (door != null) dirtyMarks.add(MarkedRect(Rect(0, 0, width, height), "raiz"))
-        super.invalidate()
-    }
-
-    /** La puerta estándar de Android: `invalidateChild` sube el rect sucio por el árbol y cada padre
-     *  recibe la posición del hijo en su espacio (`location`) y el rect en el espacio del hijo (`dirty`).
-     *  El rect se pasa al espacio de la overlay (offset de la posición, menos el scroll) y se recorta al
-     *  lienzo. Un rect vacío no ensucia la capa. */
-    override fun invalidateChildInParent(location: IntArray, dirty: Rect): ViewParent? {
-        val r = Rect(dirty)
-        r.offset(location[0] - scrollX, location[1] - scrollY)
-        r.intersect(0, 0, width, height)
-        if (!r.isEmpty) {
-            panelDirty = true
-            // **Quién trae el rect.** `invalidateChild` es final en ViewGroup, así que el hijo se identifica
-            // por el rect subido al lienzo: la sección cuyo contenedor contiene el centro del rect
-            // ([PanelRing.sectionAt]), o `hijo` si el centro no cae en ninguna sección.
-            dirtyMarks.add(MarkedRect(Rect(r), ring.sectionAt((r.left + r.right) / 2, (r.top + r.bottom) / 2) ?: "hijo"))
-        }
-        return super.invalidateChildInParent(location, dirty)
-    }
-
-    /** **Un rect sucio con el nombre de quien lo trajo.** La etiqueta vive dentro del rect, y la frame toma
-     *  los dos juntos: la lista de rects y el nombre del rect más grande. Por separado, el `quien` se
-     *  perdía (381 de 440 frames sin nombre, `tmp/bench/2026-11-27-bank15/`). */
-    private class MarkedRect(val r: Rect, val tag: String)
-    private val dirtyMarks = ArrayList<MarkedRect>()
-
-    /** Take the dirty rects of the last frames, as `[l, t, r, b]` of the panel canvas, and the tag of the
-     *  biggest rect. Taken by the frame source in one shot, and consumed here (the next frame abre ventana
-     *  nueva). */
-    fun takeDirty(): Pair<List<IntArray>, String> {
-        var best = -1L
-        var tag = ""
-        val rects = ArrayList<IntArray>(dirtyMarks.size)
-        for (m in dirtyMarks) {
-            rects.add(intArrayOf(m.r.left, m.r.top, m.r.right, m.r.bottom))
-            val a = (m.r.right - m.r.left).toLong() * (m.r.bottom - m.r.top).toLong()
-            if (a > best) { best = a; tag = m.tag }
-        }
-        dirtyMarks.clear()
-        return rects to tag
-    }
-
-    /** Take the flag: true when the cached layer must be painted again. Taken by the frame source when
-     *  the layer is painted, never by the dirty check (a check that consumes the flag would drop the
-     *  repaint on a tick that skipped the frame). */
-    fun takePanelDirty(): Boolean {
-        val d = panelDirty
-        panelDirty = false
-        return d
-    }
-
-    /** Peek the flag: the dirty check asks, and the frame source takes. */
-    fun peekPanelDirty(): Boolean = panelDirty
-
-    companion object {
-        /**
-         * The panel size scale, the knob the field calibration turns.
-         *
-         * The phone is ≈1080 px wide at density 2.75 (440 dpi); the panel canvas is 600 px
-         * wide at density 2.0. A 15 sp card letter is 41 px on the phone (3.8 % of its
-         * canvas) and 30 px on the panel (5 % of its canvas), and the Kove head unit screen
-         * is physically smaller than the phone screen, so on the bike every card, chip and
-         * button came out **twice the size** of the same dialog on the phone, and the strip
-         * of 640 px the rider can see only held a pill and two rows.
-         *
-         * One factor multiplies every dp/sp of the overlay (widths, paddings, corner radii,
-         * strokes, chips, text), so the panel keeps the phone shapes at the relative size the
-         * rider reads as the same app. The Kove HUD strips (turn arrow, bike data) are window
-         * geometry, so they are **not** scaled. Calibrate by eye on the real screen: the log
-         * prints the factor in force, and the rider says if it is big or small.
-         *
-         * 0.5 bought rows and **cost readability**: at 320 dpi a 15 sp letter is 15 px = 1.2 mm and
-         * a 44 dp tile is 44 px = 3.5 mm, **half the physical size the same control has on the phone
-         * at 440 dpi** (2.4 mm, 7 mm). A rider at arm's length over a moving bike reads letters above
-         * 1.5 mm, so the panel became a map with invisible words on it — the exact thing the rider
-         * reported ("no veo ningún control"), with the tiles painted and the words under the reading
-         * limit. 0.7 is the factor that keeps both jobs:
-         *
-         * - a card letter is 21 px = 1.67 mm (70 % of the phone's), a tile 61 px = 4.8 mm;
-         * - **the 8 tiles of guiding fit the visible strip**: 8·61 + 7·11 px of gaps = 565 px, from
-         *   y 152 to 717, above the bike-data strip that starts at 768. At 0.75 the tile is 66 px →
-         *   640 px, so `■` lands **under** the strip, off the screen, and the ring refuses it (a tile
-         *   the rider cannot see is not a tile).
-         */
-        const val PANEL_SCALE = 0.7f
-
-        /**
-         * Rows per page of each paginated section. They are the truncation the panel already
-         * measured on the real screen (`results.take(4)`, `route.take(6)`, `roadPois.take(4)`,
-         * `variants.take(4)`, two rows of chips): the page window draws the same rows the rider
-         * was reading, and the rows that were dropped are the rows ▲▼ bring in, so no page is
-         * taller than the 320 dp strip the Kove HUD leaves free. The radar rows are not
-         * paginated: they draw no key, so the ring is never inside that section.
-         */
-        const val CHIPS_PAGE = 6
-        const val RESULTS_PAGE = 4
-        const val WAY_PAGE = 6
-        const val POIS_PAGE = 4
-        const val VARIANTS_PAGE = 4
-        const val CATS_PAGE = 6
-    }
     // The Kove HUD strips are **window geometry**: the head unit paints the turn arrow and the bike data
     // over the video, and the panel window is the whole display (600 x 1024 px), so the strips enter the
     // layout as px of the window. `skin.dpf(dp)` is px of the same window, so the tiles, the pill and the
     // panels are measured against the edge the rider really sees, in one unit.
-    private val topStrip = MirrorService.TFT_HEIGHT / 8     // 128 px, the turn arrow
-    private val bottomStrip = MirrorService.TFT_HEIGHT / 4  // 256 px, the bike data
+    internal val topStrip = MirrorService.TFT_HEIGHT / 8     // 128 px, the turn arrow
+    internal val bottomStrip = MirrorService.TFT_HEIGHT / 4  // 256 px, the bike data
     /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
-    private val bandTop = topStrip
-    private val bandBottom = MirrorService.TFT_HEIGHT - bottomStrip
+    internal val bandTop = topStrip
+    internal val bandBottom = MirrorService.TFT_HEIGHT - bottomStrip
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
-    private val strip = bandBottom - bandTop
+    internal val strip = bandBottom - bandTop
     internal val ring = PanelRing(this, skin, bandTop, bottomStrip, { post { renderAll() } })
 
     /** **El centro del área que el rider ve**, en px del lienzo de la Kove. Las bandas son medidas: `bandTop`
@@ -348,7 +227,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  the door of the chips row, and it is painted **only with an empty card** ([SearchRules], see
      *  [renderPill]): with a route loaded, or guiding, the pill is `GONE` and its `P` key is out of the
      *  ring, so the margin the column pays is the margin of a column that has no pill under it. */
-    private val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
+    internal val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
     /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**:
      *  at 0.7 the band leaves ~446 px, so **2 rows** of 140 px. A row that crosses the strip is not on the
      *  bike screen, so the page window must not ask for it. */
@@ -376,22 +255,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val radarBox = vBox()
 
     // The pill: `🔍` + the text the rider is typing + `✕` (when there is text) + `🎤`.
-    private val pill = skin.Card(KoveShape.PILL, KoveStroke.HAIR, 0.toInt())
-    private val pillRow = LinearLayout(context).apply {
+    internal val pill = skin.Card(KoveShape.PILL, KoveStroke.HAIR, 0.toInt())
+    internal val pillRow = LinearLayout(context).apply {
         orientation = skin.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(skin.dpf(KoveSpace.MD).toInt(), 0, skin.dpf(KoveSpace.MD).toInt(), 0)
     }
-    private val pillLens = skin.tv("🔍", KoveSp.SECTION, 0)
-    private val pillText = skin.tv("", KoveSp.CARD, 0)
-    private val pillClear = skin.tv("✕", KoveSp.SECTION, 0)
-    private val pillMic = skin.tv("🎤", KoveSp.SECTION, 0)
+    internal val pillLens = skin.tv("🔍", KoveSp.SECTION, 0)
+    internal val pillText = skin.tv("", KoveSp.CARD, 0)
+    internal val pillClear = skin.tv("✕", KoveSp.SECTION, 0)
+    internal val pillMic = skin.tv("🎤", KoveSp.SECTION, 0)
 
     internal val routeCard = skin.Card(KoveShape.PANEL, KoveStroke.HAIR, KoveSpace.PAD.toInt())
     /** The phone share of the route card: `heightIn(max = cardH)` with `cardH = maxHeight * 0.35`.
      *  On the panel the band is the screen the card has, so the card pays the same share of the band
      *  and cannot grow to cover the guidance cards above it. The number lives in [PanelBand]. */
-    private val routeCardMaxPx = PanelBand.routeCardPx(strip).toInt()
+    internal val routeCardMaxPx = PanelBand.routeCardPx(strip).toInt()
 
     // ----------------------------------------------------- the mode announcement (the burst)
     //
@@ -448,15 +327,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** La altura medida de la carta, en px del lienzo. `applyBandOffsets` la lee después del layout. */
     internal var telemetryHpx = 0
 
-    /** **La banda de abajo medida de la Kove**, en px: la franja que las cartas colgadas del borde de abajo
-     *  ocupan (la telemetría, y la carta de ruta apilada encima). `bottomStrip` solo es el fallback de la
-     *  primera pasada, antes de medir; una banda pintada con presupuesto saca la **flecha** del área que el
-     *  rider ve (norma dura 4, y el centro pintado lo lee: [visibleCentre]). */
-    fun bottomBandPx(): Int {
-        val tel = if (telemetryCard.visibility == VISIBLE) telemetryHpx + skin.dp(KoveSpace.PAD.toInt()) else 0
-        val rc = if (routeCard.visibility == VISIBLE && routeCard.top > 0) MirrorService.TFT_HEIGHT - routeCard.top else 0
-        return tel.coerceAtLeast(rc).takeIf { it > 0 } ?: bottomStrip
-    }
     internal val lineView = skin.LineView()
     internal val lineLabels = FrameLayout(context)
     /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
@@ -470,7 +340,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  filled the whole band, so the line card painted **over** the route card at bottom-left: the
      *  rider's report of 2026-11-23 says the panels of the TFT look big and cover each other. The card
      *  pays the phone number, not the band. */
-    private val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
+    internal val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
     internal var lastLineRows = -1
     /** La fila de telemetría pintada la última vez, para dedupicar la línea de log (A35). */
     internal var lastTelemetryRows = -1
@@ -497,7 +367,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     /** `MapBtn` of the phone: the 44 dp square tile with the glyph, repainted on every render
      *  by [renderTiles], registered with the key the phone tile carries. */
-    private fun tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
+    internal fun tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
         TextView(context).apply {
             text = glyph
             setTextSize(TypedValue.COMPLEX_UNIT_SP, KoveSize.TILE * KoveSize.GLYPH * skin.scale)
@@ -505,68 +375,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
             ring.ringSpec(key, label, this, action, static = true)
         }
 
-    /** The tiles are a static view tree, so they are **repainted** on every render: the
-     *  day/night palette, the cyan of `🗺`/`🛣` when the panel is open, the red of
-     *  `■`, which lives only while guiding (the same rule the phone column has). */
-    private fun renderTiles(p: PanelSkin.Pal, night: Boolean) {
-        ring.beginSection(PanelLayers.TILES)
-        // The tile column lives on the panel map in **both** UI states: `N ◎ + −` move the panel's
-        // own camera, `🗺 🛣` open the doors of the top slot, and `■` stops the guide. The `UI en TFT`
-        // chip is inside the layers panel `🗺` opens, so a column that went out with the mirror off
-        // left the switch with no way back (the rider read a bare map).
-        //
-        // A tile is drawn **only when it opens something that is on the screen**: a drawn tile is a
-        // door `▲▼` walks and `●` presses, and a door with nothing behind is the dead button of P2
-        // (see `PanelRing.visibleInOverlay`).
-        //
-        // - `■` is drawn **guiding** only: there is no guide to stop while planning.
-        // - No `📍` tile: the chips row has **one** key, the pill `P` of this column (rule 2, one
-        //   surface one key), and the pill is the door the rider sees when the search surface is drawn
-        //   (empty card, [SearchRules]), so the door is never behind a tile. `▲▼` walks the pill first,
-        //   `●` opens the row, `✕` (the last chip) closes it, and with the card loaded the pill is `GONE`
-        //   and its key is not in the ring.
-        // The stop tile is red in the phone and in the panel: it is a stop square, not an action tile.
-        tilesBox.visibility = VISIBLE
-        for (i in 0 until tilesBox.childCount) {
-            val v = tilesBox.getChildAt(i) as? TextView ?: continue
-            val g = v.text.toString()
-            val sel = when (g) {
-                "🗺" -> KoveState.layersOpen.value
-                "🛣" -> KoveState.routesOpen.value
-                else -> false
-            }
-            v.visibility = when (g) {
-                "■" -> if (KoveState.navRunning.value) VISIBLE else GONE
-                else -> VISIBLE
-            }
-            v.background = skin.rounded(KoveShape.TILE, p.fill, KoveStroke.HAIR, p.border)
-            v.setTextColor(if (g == "■") p.danger else if (sel) p.accent else p.ink)
-        }
-        // The field reading of the column: the tiles must stay **inside the band the rider can see**, so
-        // the log prints the y range the column occupies and the **top of the bike-data strip** in the same
-        // unit (window px). A tile painted under the strip is not on the screen (the ring refuses it), and
-        // this is the line to read when the rider says "no veo las tejas": the factor in force, the tiles
-        // painted, the px left above the strip and the rows of results that fit the band.
-        post {
-            val h = tilesBox.measuredHeight
-            if (h > 0 && lastTilesBar != h) {
-                lastTilesBar = h
-                val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).visibility == VISIBLE }
-                val vis = on.joinToString(" ") { (tilesBox.getChildAt(it) as TextView).text.toString() }
-                val top = tilesBox.top
-                val bottom = top + h
-                KoveLog.add(
-                    "TFT",
-                    "columna de tejas: $vis (${on.size} tejas visibles) de y $top a $bottom · teja " +
-                        "${skin.dpf(KoveSize.TILE).toInt()} px · escala ${skin.scale} · espejo UI " +
-                        "${if (KoveState.tftUiMirror.value) "on" else "off"} · la banda visible acaba en $bandBottom (la tira " +
-                        "de datos de la bici empieza ahí) · quedan ${bandBottom - bottom} px por encima · " +
-                        "el aviso del modo es un estallido pintado encima de la banda: " + burstEdgesLog() + " · " +
-                        "filas de resultados que caben: $pillRowsMax",
-                )
-            }
-        }
-    }
 
     init {
         // Field diagnosis: the card sizes depend on the density of the panel, so the log
@@ -577,172 +385,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
                 "tarjeta 15 sp = ${skin.sp(KoveSp.CARD)} px, radar ${KoveSize.GUIDE_CARD_W} dp = ${skin.dpf(KoveSize.GUIDE_CARD_W).toInt()} px, píldora ${KoveSize.PHOTO_WIDE} dp = " +
                 "${skin.dpf(KoveSize.PHOTO_WIDE).toInt()} px)",
         )
-        pillRow.addView(pillLens, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        pillRow.addView(pillText, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val clearLp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        clearLp.marginStart = skin.dp(KoveSpace.XS.toInt())
-        clearLp.marginEnd = skin.dp(KoveSpace.XS.toInt())
-        pillRow.addView(pillClear, clearLp)
-        pillRow.addView(pillMic, skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        pill.addView(pillRow, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        val circleLp = skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), skin.dpf(KoveSize.CONTROL_CIRCLE).toInt())
-        circleLp.gravity = Gravity.CENTER
-        radarCircle.gravity = Gravity.CENTER
-        circleLp.marginEnd = skin.dp(KoveSpace.GAP.toInt())
-        radarCard.addView(radarCircle, circleLp)
-        val radarCol = LinearLayout(context).apply { orientation = skin.VERTICAL }
-        radarCol.addView(radarTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        radarCol.addView(radarLabel, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dpf(KoveSpace.XS).toInt() })
-        radarCol.addView(radarMode, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dpf(KoveSpace.XS).toInt() })
-        radarCard.addView(radarCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-
-        radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
-        // y las letras a la derecha, colgadas a la y del `lay` de la TFT. La carta pesa 1: ocupa todo el
-        // hueco que deja la carta de radar, así que el raíl entra lo más largo que el strip permite.
-        radarStack.addView(
-            lineCard,
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, lineCardHpx).apply {
-                topMargin = skin.dp(KoveSpace.SM.toInt())
-                bottomMargin = skin.dp(KoveSpace.SM.toInt())
-            },
-        )
-        lineCard.addView(lineTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val lineRow = skin.addRow(lineCard)
-        lineRow.layoutParams = (lineRow.layoutParams as LinearLayout.LayoutParams).apply {
-            height = 0
-            weight = 1f
-        }
-        lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), 0, 1f))
-        lineRow.addView(lineLabels, skin.lin(0, 0, 1f))
-
-        planColumn.addView(
-            pill,
-            skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, skin.dpf(KoveSize.PILL_H).toInt())
-                .apply { topMargin = pillTopMarginPx.toInt() },
-        )
-        planColumn.addView(chipsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        planColumn.addView(resultsBox, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // The weight spacer keeps the search column bottom-anchored in the band; the route card is
-        // **not** in this column: it is the only route surface, painted in planning **and** guiding
-        // (`renderRouteCard`), while the search column is hidden guiding, so a card inside the
-        // column would disappear on the ride. It hangs **bottom-left** of the band, the same anchor
-        // the phone card has (see [PhoneMapScreen]), so the rider reads the routes in the same place
-        // on the phone and on the bike screen.
-        planColumn.addView(View(context), skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = bandTop })
-        planClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        planClip.addView(
-            routeCard,
-            skin.fl(
-                skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(),
-                routeCardMaxPx,
-                Gravity.BOTTOM or Gravity.START,
-            ).apply {
-                marginStart = skin.dp(KoveSpace.PAD.toInt())
-                bottomMargin = skin.dp(KoveSpace.PAD.toInt())
-            },
-        )
-        // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del rider del
-        // 2026-11-27: **más pequeña**, `KoveSize.TELEMETRY_W`, **a la derecha** y **sin rótulo**), la misma ancla
-        // del teléfono (`Gravity.BOTTOM | END`). La carta de ruta cuelga a la izquierda: su `bottomMargin` pasa a ser la
-        // altura **medida** de esta carta (`applyBandOffsets`), así que la banda de abajo la sigue pagando la carta.
-        addView(
-            telemetryCard,
-            skin.fl(
-                skin.dpf(KoveSize.TELEMETRY_W).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.END,
-            ).apply {
-                marginEnd = skin.dp(KoveSpace.PAD.toInt())
-                bottomMargin = skin.dp(KoveSpace.PAD.toInt())
-            },
-        )
-        addView(radarStack, skin.fl(
-            skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START,
-        ).apply {
-            topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
-            // la columna de la izquierda cuelga **pegada** al borde del panel (`LINE_EDGE`), la misma
-            // medida que la carta del teléfono: el raíl es una escala, no una carta flotante
-            marginStart = skin.dp(KoveSpace.LINE_EDGE.toInt())
-        })
-        // The layers panel is 300 dp wide on the phone; on the panel the 12 dp margins eat
-        // into that, so the card is measured with the width the strip leaves, and its chip rows
-        // wrap inside it. The **bottom** anchor is the physical strip top, not the screen bottom:
-        // the bike-data strip is painted over the video, so a card that reaches the screen bottom is
-        // a card the rider cannot read.
-        // The card cannot eat the whole band: the tile column and the pill pay the **measured** card
-        // (see [applyBandOffsets]), and this fixed height is the cap that keeps the card inside the
-        // band the rider sees (the phone uses `heightIn`, the window view tree uses the fixed slot).
-        addView(
-            layersCard,
-            skin.fl(
-                MirrorService.TFT_WIDTH - skin.dp(KoveSpace.SM.toInt()) * 2,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.END,
-            ).apply {
-                // The phone anchors the layers panel at the **top-end** with 12 dp of margins, so the
-                // Kove card has the same anchor. The old bottom-end anchor landed the card on top of
-                // the route card (the two cards pay `PANEL_W - PANEL_INSET` of width, and the band is
-                // 600 px wide): that is the cover the rider reads.
-                //
-                // The card is WRAP (the phone budget is `heightIn` + measured `MapTopBand.SLOT_PANEL`),
-                // and the tile column and the pill pay its **measured** height through
-                // [applyBandOffsets]. With `🗺` open on the panel band (640 px), 7 tiles + the measured
-                // card do not fit: the last tile lands under the bike-data strip, the ring refuses it
-                // (a tile the rider cannot see is not a tile), and closing `🗺` brings the column back.
-                // This is the measured band rule, not a budget.
-                topMargin = bandTop
-                marginEnd = skin.dp(KoveSpace.SM.toInt())
-            },
-        )
-        // The routes are **not** a second card: `🛣` opens the routes block inside `routeCard` (see
-        // `renderRouteCard`), so the panel has one route surface, the same one the phone draws, and
-        // the layers card lives at the top band, exactly where the phone puts its sheet.
-        // The tile column, at the right edge under the top strip: the phone's column, so the
-        // ring reaches the camera and the two panels with the phone asleep in the pocket. The
-        // keys are the **glyphs** the phone tiles ring by, so the ring on the phone tile and
-        // the ring on the panel tile are one ring.
-        listOf(
-            tile(RemoteUiKeys.TILE_NORTH, RemoteUiKeys.TILE_NORTH, "Norte (subir la cámara al norte)") { ops.north() },
-            tile(RemoteUiKeys.TILE_CENTER, RemoteUiKeys.TILE_CENTER, "Centrar en el rider") { ops.center() },
-            tile(RemoteUiKeys.TILE_ZOOM_IN, RemoteUiKeys.TILE_ZOOM_IN, "Zoom más") { ops.zoomIn() },
-            tile(RemoteUiKeys.TILE_ZOOM_OUT, RemoteUiKeys.TILE_ZOOM_OUT, "Zoom menos") { ops.zoomOut() },
-            tile(RemoteUiKeys.TILE_LAYERS, RemoteUiKeys.TILE_LAYERS, "Panel de capas") { ops.layers() },
-            // `🛣` of the phone's column: the routes panel, the second door of the top-right slot.
-            // It is drawn in the two modes, because swapping a route mid-ride is the point of the
-            // panel (the route card of the panel is hidden while guiding). No `📍` tile: the chips row
-            // has one key, the pill (`P`), as the phone column has.
-            tile(RemoteUiKeys.TILE_ROUTES, RemoteUiKeys.TILE_ROUTES, "Panel de rutas") { ops.routes() },
-            tile(RemoteUiKeys.TILE_STOP, RemoteUiKeys.TILE_STOP, "Parar la guía") { ops.stopNav() },
-        ).forEach { t ->
-            val lp = skin.lin(skin.dpf(KoveSize.TILE).toInt(), skin.dpf(KoveSize.TILE).toInt())
-            // The column: tiles pay a gap **between** them along y, so 8 tiles + 7 gaps must fit the band.
-            if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())
-            tilesBox.addView(t, lp)
-        }
-        addView(
-            tilesBox,
-            skin.fl(tilesW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-                // The band top **is** the inset (the turn arrow occupies y 0..128), so the column pays no
-                // extra inset: with PAD the 8 tiles at 0.7 ended at y 784.8, under the strip.
-                topMargin = bandTop
-                marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            },
-        )
-        // The pill is a **door**, not a keyboard: pressing the ringed pill opens the chip row,
-        // because a rider with gloves cannot type on the bike screen. Its `✕` clears the query.
-        // The two keys are static (the views of the pill live the whole session), and `✕` goes
-        // out of the ring when the pill is empty, because its view is GONE. The pill key answers the
-        // same gate the phone answers: with the card loaded [renderPill] puts the pill `GONE`, and
-        // `PanelRing.visibleInOverlay` refuses a key whose container is not drawn, so `▲▼` cannot stop
-        // on a pill the rider is not looking at.
-        ring.ringSpec(RemoteUiKeys.PILL, "Buscar lugar", pill, { ops.openChips() }, static = true)
-        ring.ringSpec(RemoteUiKeys.PILL_CLEAR, "Borrar búsqueda", pillClear, { ops.clearQuery() }, static = true)
+        buildPillRow()
+        buildRadarStackTree()
+        buildSearchColumn()
+        attachPanelCards()
+        buildTileColumn()
+        registerPillKeys()
     }
     /**
      * Every flow event repaints the overlay from the **current** values, so no combinator
@@ -771,54 +419,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      * on every event, because those two *are* the 1 Hz state (metres to the camera, km
      * ridden).
      */
-    /** The px the layers card really occupies at the top band when it is open, plus the gap. The tile
-     *  column and the pill pay it, so a card that opens does not paint over the tiles: the phone
-     *  measures the panel bottom (`MapTopBand.SLOT_PANEL`) and the tiles start below it; the panel
-     *  window reads the card's measured height, which is the same rule with the phone asleep.
-     *     Measured, never budgeted: 0 when the card is GONE, `layersCard.height` when it is drawn. */
-    internal fun layersBlockPx(): Int =
-        if (layersCard.visibility == VISIBLE) layersCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0
-
-    /** The band offsets of the open layers card: the tiles go down, the pill goes down. Applied on the
-     *  render pass, after the card content is built; the layout pass measures the card, and the next
-     *  render pass refines the margin with the measured height. */
-    internal fun applyBandOffsets() {
-        // The burst of the mode announcement is not here: it pays no slot. The offsets are the measured
-        // layers card only, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`.
-        val layersLp = layersCard.layoutParams as FrameLayout.LayoutParams
-        if (layersLp.topMargin != bandTop) {
-            layersLp.topMargin = bandTop
-            layersCard.layoutParams = layersLp
-        }
-        val radarLp = radarStack.layoutParams as FrameLayout.LayoutParams
-        if (radarLp.topMargin != bandTop) {
-            radarLp.topMargin = bandTop
-            radarStack.layoutParams = radarLp
-        }
-        val tilesLp = tilesBox.layoutParams as FrameLayout.LayoutParams
-        val tilesTop = bandTop + layersBlockPx()
-        if (tilesLp.topMargin != tilesTop) {
-            tilesLp.topMargin = tilesTop
-            tilesBox.layoutParams = tilesLp
-        }
-        val pillLp = pill.layoutParams as LinearLayout.LayoutParams
-        val pillTop = (pillTopMarginPx + layersBlockPx()).toInt()
-        if (pillLp.topMargin != pillTop) {
-            pillLp.topMargin = pillTop
-            pill.layoutParams = pillLp
-        }
-        // **La carta de telemetría es la banda de abajo, medida** (A35): la carta cuelga del borde, y la carta
-        // de ruta queda apilada **encima**, así que su `bottomMargin` es la altura medida de la telemetría más
-        // el PAD. La altura se lee después del layout, y el offset converge en la siguiente pasada de geometría
-        // (`TELEMETRY` está en `PanelLayers.GEOMETRY`, así que `applyBandOffsets` se paga cuando la carta cambia).
-        telemetryHpx = if (telemetryCard.visibility == VISIBLE) telemetryCard.measuredHeight else 0
-        val rcLp = routeCard.layoutParams as FrameLayout.LayoutParams
-        val rcBottom = telemetryHpx + skin.dp(KoveSpace.PAD.toInt())
-        if (rcLp.bottomMargin != rcBottom) {
-            rcLp.bottomMargin = rcBottom
-            routeCard.layoutParams = rcLp
-        }
-    }
 
     fun renderAll() {
         // The overlay window is the bike screen: always drawn. `UI en TFT` off takes the phone's
@@ -846,61 +446,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // of a row hang outside the card border: the rider read the layers panel as desajustado.
         val cardInner =
             skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.GAP.toInt()) * 2
-
-        // La barra lee los km que el rider ha corrido sobre la misma carretera que el SDK publicó, y
-        // la firma de la barra es la lectura de la barra: el mismo `RouteRoad`/`RouteLine` de la línea
-        // del teléfono. La posición cruda no entra en la firma: un temblor de 10 m no es repintado.
-        val pos = KoveState.position.value
-        val pts = KoveRuntime.route.value.mapNotNull { pt -> RouteStore.coords.value[pt.placeId] }
-        val barRoad = RouteRoad.of(pts, KoveState.routeEnvelope.value)
-        val barPair = RouteLine.progress(
-            barRoad, nav, KoveState.tbt.value.totalMeters, KoveState.tbt.value.remainingMeters,
-            pos?.latitude, pos?.longitude,
-        )
-        val sig = PanelLayers.Sig(
-            uiMirrored = uiMirrored,
-            night = night,
-            nav = nav,
-            searchOpen = KoveState.searchSurfaceAllowed(),
-            chipQuery = KoveState.searchChipQuery.value,
-            searchQuery = KoveState.searchQuery.value,
-            searchResults = KoveRuntime.searchResults.value.size,
-            routeCardOpen = KoveState.routeCardOpen.value,
-            routesOpen = KoveState.routesOpen.value,
-            routeStops = KoveRuntime.route.value.size,
-            routeType = KoveState.routeType.value.name,
-            layersOpen = KoveState.layersOpen.value,
-            traffic = KoveState.trafficEnabled.value,
-            mapType = KoveState.mapType.value,
-            voice = KoveState.voiceGuidance.value,
-            poisOpen = KoveState.poisOpen.value,
-            roadPois = KoveRuntime.roadPois.value.size,
-            roadCats = KoveRuntime.roadPoiCats.value.size,
-            radarWatch = KoveState.radarWatchOn.value,
-            radarAhead = KoveState.radarAhead.value?.toString(),
-            radars = KoveRuntime.radars.value.size,
-            census = RadarStore.census.value,
-            variants = KoveState.routeVariants.value.size,
-            variantsBusy = KoveState.variantsBusy.value,
-            pages = ring.pages.toSortedMap().toString(),
-            kmNow = barPair.first?.let { Math.round(it * 10) / 10.0 } ?: -1.0,
-            totalKm = Math.round(barPair.second * 10) / 10.0,
-            owner = CameraMirror.owner.value,
-            // **La firma de la carta de telemetría** (A35): la palabra de las banderas y las tres lecturas, en
-            // la forma que la carta imprime. Un temblor de batería no repinta: la firma es la lectura pintada.
-            telemetryFlags = Telemetry.rows(KoveState.telemetryFlags.value).joinToString(" "),
-            battery = Telemetry.pctLabel(KoveState.batteryPct.value),
-            range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
-            fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
-        )
+        val sig = panelSig(uiMirrored, night, nav)
+        // La firma se construye en [TftPanelSig], y la respuesta es el conjunto de secciones que cambió.
         // **La firma es por sección**: la respuesta es el conjunto de secciones que cambiaron, y el
         // pintado paga sólo esas. `panel 46 ms` del banco era la firma única que reconstruía todo.
-        val dirty = PanelLayers.dirtySections(lastSig, sig)
+        val changed = PanelLayers.dirtySections(lastSig, sig)
         lastSig = sig
-        if (dirty.isEmpty()) return
+        if (changed.isEmpty()) return
         // The tree changed, so the cached layer of the paint mode must be painted again.
-        panelDirty = true
-        dirtySections = dirty
+        dirty.panelDirty = true
+        dirtySections = changed
         val uiWas = lastUiMirrored
         lastUiMirrored = uiMirrored
         // The planning UI lives **only while planning**: while guiding, Google Maps shows
@@ -916,18 +471,18 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // riding. `UI en TFT` off closes the column: la panel pintada no tiene las cartas del teléfono
         // ni sus claves (una contenedor `GONE` no pinta nada, [PanelRing.visibleInOverlay]).
         planColumn.visibility = if (uiMirrored) VISIBLE else GONE
-        if (PanelLayers.PILL in dirty) renderPill(p)
-        if (PanelLayers.CHIPS in dirty) renderChips(p, night, availW)
-        if (PanelLayers.RESULTS in dirty) renderResults(p)
-        if (PanelLayers.CARD in dirty) renderRouteCard(p, night, availW)
-        if (PanelLayers.RADAR in dirty) renderRadar(p, uiMirrored)
-        if (PanelLayers.LAYERS in dirty) renderLayers(p, night, cardInner)
-        if (PanelLayers.TILES in dirty) renderTiles(p, night)
-        if (PanelLayers.BAR in dirty) renderLine(p, uiMirrored)
-        if (PanelLayers.TELEMETRY in dirty) renderTelemetry(p, uiMirrored)
+        if (PanelLayers.PILL in changed) renderPill(p)
+        if (PanelLayers.CHIPS in changed) renderChips(p, night, availW)
+        if (PanelLayers.RESULTS in changed) renderResults(p)
+        if (PanelLayers.CARD in changed) renderRouteCard(p, night, availW)
+        if (PanelLayers.RADAR in changed) renderRadar(p, uiMirrored)
+        if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
+        if (PanelLayers.TILES in changed) renderTiles(p, night)
+        if (PanelLayers.BAR in changed) renderLine(p, uiMirrored)
+        if (PanelLayers.TELEMETRY in changed) renderTelemetry(p, uiMirrored)
         // The stack of the top-left is shared by the radar card and the line card: the stack is the
         // gate, so it is recomputed when **either** of the two sections was painted.
-        if (PanelLayers.RADAR in dirty || PanelLayers.BAR in dirty) {
+        if (PanelLayers.RADAR in changed || PanelLayers.BAR in changed) {
             radarStack.visibility =
                 if (uiMirrored && (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))
                     VISIBLE
@@ -936,7 +491,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The layers card is at the top band, so the tile column and the pill pay its measured
         // height: the offsets are the band rule, not a budget, and the `measure` + `layout` pass
         // se paga sólo cuando una sección que puede empujar la banda cambió ([PanelLayers.needsLayout]).
-        if (PanelLayers.needsLayout(dirty)) applyBandOffsets()
+        if (PanelLayers.needsLayout(changed)) applyBandOffsets()
         // The ring rects are the rects measured on **this** pass, so the keys are registered after
         // layout, not while the views are being built.
         ring.postSync()
@@ -967,28 +522,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  changes (the scale, the 7/8 tiles of planning/guiding, the `■` that goes out), so "no veo
      *  las tejas" is read in the log as a column that left the visible strip. The overlay renders
      *  and lays out on the main thread, so a plain var is the state. */
-    private var lastTilesBar = -1
+    internal var lastTilesBar = -1
 
-    // ------------------------------------------------------------- the pill
-    private fun renderPill(p: PanelSkin.Pal) {
-        // The pill is drawn **only with an empty card** ([SearchRules], the rider's rule of 2026-11-23:
-        // *con la ruta cargada la búsqueda no debe aparecer*), and `UI en TFT` off takes the pill out of
-        // the bike screen with the planning cards. The gate is the shared state, so the phone hides the
-        // pill and the panel hides it at the same press, and `pill` GONE puts the `P` key out of the ring
-        // (an ancestor is GONE, see [PanelRing.visibleInOverlay]): a key with nothing behind it is the
-        // dead button of P2, and the ring must refuse it.
-        val drawn = KoveState.tftUiMirror.value && KoveState.searchSurfaceAllowed()
-        pill.visibility = if (drawn) VISIBLE else GONE
-        if (!drawn) return
-        pill.paint(p)
-        pillLens.setTextColor(p.ink)
-        val q = KoveState.searchQuery.value
-        pillText.text = if (q.isEmpty()) "Buscar lugar…" else q
-        pillText.setTextColor(if (q.isEmpty()) p.soft else p.ink)
-        pillClear.visibility = if (q.isEmpty()) GONE else VISIBLE
-        pillClear.setTextColor(p.accent)
-        pillMic.setTextColor(p.accent)
-    }
 
     /** The band centre, in px, where the burst of the mode announcement is hung, and the height of its
      *  box: the tiles log prints them, because the burst pays **no slot** and the field has to know the
@@ -1043,9 +578,6 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // the panel (it is a form switch of the phone), so there is no collector for it here.
         scope.launch { KoveState.routeVariants.collect { renderAll() } }
         scope.launch { KoveState.variantsBusy.collect { renderAll() } }
-        // The ring is painted on this canvas, so it repaints when the ring moves, when the
-        // mode changes, and when the screen that is in front changes (the phone asleep, the
-        // phone awake).
         scope.launch { RemoteUiFocus.focused.collect { invalidate() } }
         scope.launch { RemoteUiFocus.activeOwner.collect { invalidate() } }
         scope.launch { RemoteControlManager.mode.collect { invalidate() } }

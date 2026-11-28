@@ -23,7 +23,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has,
  *   and the pill (with the whole search surface) is painted **only with an empty card** ([SearchRules]).
  *
- * The letters floor is the field reading of [TftPanelOverlay.PANEL_SCALE] (a card letter must stay
+ * The letters floor is the field reading of [TftPanelScale.PANEL_SCALE] (a card letter must stay
  * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it. The burst
  * of the mode announcement is **not** a band slot: it is drawn over the band, and the slots are checked
  * against the band without it.
@@ -86,6 +86,6 @@ object PanelBand {
     }
 
     /** The mm a panel letter of [sp] paints at the head-unit pitch (0,1 mm/px, the field reading that
-     *  fixed [TftPanelOverlay.PANEL_SCALE]). The type scale is checked against the 1,5 mm floor. */
+     *  fixed [TftPanelScale.PANEL_SCALE]). The type scale is checked against the 1,5 mm floor. */
     fun lettersMm(density: Float, scale: Float, sp: Float): Float = px(density, scale, sp) * 0.1f
 }
