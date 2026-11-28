@@ -426,6 +426,11 @@ object KoveRuntime {
     var ble: BleClient? = null
     var tcp: KoveTcpServer? = null
     var display: PresentationEncoder? = null
+
+    /** **Sólo una actividad puede lanzar el diálogo de capturar del espejo**, así que la puerta de banco
+     *  (`DEBUG_TFT_MIRROR`) necesita la actividad viva: la puerta del rider (`Iniciar mirroring`) pasa antes
+     *  por `connectBike`, y sin el hotspot de la moto en la mesa la aceptación nunca llega. */
+    var activity: es.penlopjo.kovenav.MainActivity? = null
     var nav: NavCoordinator? = null
     var search: PlacesSearch? = null
     var wifiNetwork: Network? = null

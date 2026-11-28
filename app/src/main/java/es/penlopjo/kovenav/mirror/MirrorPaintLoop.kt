@@ -19,6 +19,10 @@ import android.os.SystemClock
  * cambió (la cámara se movió, la panel invalidó, las teselas llegaron). El codec se reconfigura en el mismo
  * hilo del pintado, antes de pintar, así ningún frame se pinta mientras el codec se reconfigura.
  */
+internal var lastMirrorFrames = -1
+internal var lastMirrorAvail = -1
+internal var lastMirrorBeats = 0
+
 internal fun MirrorService.paintTick() {
     val enc = encoder
     val src = frameSource
@@ -63,6 +67,33 @@ internal fun MirrorService.paintTick() {
                 }
             }
         }
+    }
+    // **El congelador del espejo se escribe en el log** (norma dura 5): el productor vive, la pantalla cambia,
+    // y `cuadros` no sube es la puerta que la mesa midió el 2026-11-28. El latido compara el contador con el
+    // del latido anterior; a los 3 s sin cuadro se escribe una vez, y la línea se borra cuando el contador vuelve.
+    if (enc.mirrorPathAlive) {
+        val f = enc.mirrorFrames
+        val a = enc.mirrorAvailable
+        // La display manda (el contador del listener sube) y el productor no pinta: el bucle está bloqueado
+        // en el swap. La pantalla quieta es reposo, no fallo, y no escribe línea.
+        if (a > lastMirrorAvail && f == lastMirrorFrames) {
+            lastMirrorBeats += 1
+            if (lastMirrorBeats == 30) {
+                KoveLog.add(
+                    "espejo",
+                    "la display manda cuadros y el productor no pinta: se bloqueó en el swap · " +
+                        "mandados $a · pintados $f · el códec sacó ${KoveState.frames.value} frames",
+                )
+            }
+        } else if (f != lastMirrorFrames) {
+            lastMirrorBeats = 0
+        }
+        lastMirrorFrames = f
+        lastMirrorAvail = a
+    } else {
+        lastMirrorFrames = -1
+        lastMirrorAvail = -1
+        lastMirrorBeats = 0
     }
     if (BuildConfig.DEBUG && SystemClock.elapsedRealtime() - lastDump > 30_000L) {
         // The bench check: the composed frame is dumped to PNG so `tools/png-probe.py` can

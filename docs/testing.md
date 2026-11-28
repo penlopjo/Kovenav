@@ -581,6 +581,22 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   — **sonda temporal**, se quita cuando la lectura de la moto está en `tmp/field/`. Los PNG se leen sin mirarlos:
   `tmp/tools/ring-rect-probe.py` (píxeles de color anillo y su caja) y `tmp/tools/burst-box2.py` (las clases de la
   caja del estallido). Es la mesa que midió la regla de `RingMount`: 0 píxeles de anillo antes, 1313 después.
+- **El banco del espejo sin moto (la puerta del consentimiento y la display virtual, medido 2026-11-28)**:
+  la puerta de banco es `DEBUG_TFT_MIRROR` (`am broadcast -a es.penlopjo.kovenav.DEBUG_TFT_MIRROR -n
+  es.penlopjo.kovenav/.debug.TftDebugReceiver`), que lanza la ventana de capturar desde la activity en
+  primer plano. **`Rango` es un `Spinner`**: tocar el texto no selecciona (el `selected=` del dump sigue en
+  `false`); hay que tocar el Spinner (clase `android.widget.Spinner`, bounds `[393,1452][956,1610]`), y en el
+  dropdown elegir **`Compartir toda la pantalla`** (674,1531 abre, 702,1800 elige), y aceptar con
+  `Compartir pantalla` (762,2083). Tocar `Siguiente` dos veces abre el selector por app (`Elige la
+  aplicacion que quieres compartir`), que espeja **una app**, no el teléfono: no es la puerta del espejo.
+  La display virtual se captura con el **id largo de SurfaceFlinger**, no con el `displayId` de `dumpsys
+  display`: `dumpsys SurfaceFlinger --display-id` da `Display 11529215047675027081 (Virtual display):
+  displayName="KoveNavMirror"`, y `screencap -d <id largo> -p /sdcard/mirror-display.png` + **`adb pull`**
+  (el `adb shell cat` hacia el PC corrompe el PNG). `tools/png-probe.py` mide la imagen.
+  **El log de 200 lineas (`Ver todo`) empuja `Encaje del espejo en la TFT` fuera del alcance del dedo**: cada
+  swipe grande mueve ~15 filas de log, y las filas `modo de encajar` y los pads no se llegan a tocar; con
+  `Ver menos` (24 filas) la pagina vuelve a pasar por encima. El banco toca `Ver menos` antes de medir el
+  encaje.
 - **La transparencia al 0 % es opaca (comprobación sólo del móvil, sin bici)**: Ajustes →
   **Transparencia de las cartas** al 0 %, `capture.ps1 -Slug panel-alpha -Screen`, y
   `tools/palette-audit.ps1` mide la zona de la carta: la píldora, la carta de ruta y los chips **no**

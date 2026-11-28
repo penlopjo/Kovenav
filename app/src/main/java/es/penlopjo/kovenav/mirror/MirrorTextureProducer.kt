@@ -91,6 +91,8 @@ class MirrorTextureProducer(
         private set
     @Volatile var lastError = ""
         private set
+    /** El peor swap que ya se escribió en el log: la línea de la puerta se escribe una sola vez por salto. */
+    @Volatile private var stallLogged = 0L
 
     init {
         // El quad de la pantalla entera: la posición no cambia nunca, y la franja la ponen las coordenadas
@@ -177,15 +179,43 @@ class MirrorTextureProducer(
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
     }
 
+    /** Los cuadros que **el sistema** puso en la superficie, contados en el listener. Con `framesMirrored`
+     *  forman el congelador: si la display manda cuadros y el productor no pinta, el bucle está bloqueado en
+     *  el swap; si la display no manda (pantalla quieta), el productor no pinta y eso es reposo, no fallo. */
+    @Volatile var framesAvailable = 0
+        private set
+
+    /** La bandera de cuadro pendiente: el listener del sistema **sólo** la pone, nunca pinta. Si el listener
+     *  pintaba, un `eglSwapBuffers` bloqueado (la cola de entrada del códec llena) cerraba el looper y el
+     *  productor se quedaba congelado: la mesa midió `cuadros 1527` sin moverse mientras la pantalla cambiaba.
+     *  Con la bandera, el bucle de cadencia es el único que entra en GL, y el looper siempre vuelve. */
+    private val pending = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** La cadencia del pintado del espejo: el mismo ritmo que el códec ([MirrorService.TFT_FPS]), para que
+     *  el productor no le meta cuadros más rápido de lo que el códec los consume. */
+    private val cadenceMs = 1000L / 30
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val s = st ?: return
+            if (pending.compareAndSet(true, false)) drawFrame(s)
+            glHandler?.postDelayed(this, cadenceMs)
+        }
+    }
+
     private fun initSurfaceTexture() {
         val s = SurfaceTexture(texture)
         // La superficie del espejo es la display, no la panel: su tamaño es el aspect del teléfono, y el
         // encaje a la panel lo pone el viewport.
         s.setDefaultBufferSize(displayW, displayH)
         val h = glHandler!!
-        s.setOnFrameAvailableListener({ st -> h.post { drawFrame(st) } }, h)
+        s.setOnFrameAvailableListener({ _ ->
+            framesAvailable += 1
+            pending.set(true)
+        }, h)
         st = s
         vdSurface = Surface(s)
+        h.post(tick)
     }
 
     /** La mesa del cuadro, leída en el hilo GL: el modo y los pads que el rider escribió en Ajustes, y las
@@ -247,6 +277,16 @@ class MirrorTextureProducer(
             framesMirrored += 1
             lastFrameMs = SystemClock.elapsedRealtime() - t0
             lastError = ""
+            // El swap bloqueado es la señal de que la display manda más rápido que el códec: se escribe una
+            // vez, no en cada cuadro, y la cadencia ya lo corta (norma dura 5, la puerta se ve en el log).
+            if (lastFrameMs > cadenceMs * 4 && lastFrameMs > stallLogged) {
+                stallLogged = lastFrameMs
+                KoveLog.add(
+                    "espejo",
+                    "el swap del espejo tardó $lastFrameMs ms · la display manda más rápido que el códec · " +
+                        "el productor paga la cadencia de $cadenceMs ms",
+                )
+            }
         } catch (_: Exception) {
             lastError = "el productor del espejo no pudo pintar el cuadro"
         }
@@ -255,7 +295,7 @@ class MirrorTextureProducer(
     /** La línea que el log de campo lee: cuadros espejados, el último encaje y su coste. */
     fun statusLine(): String =
         "productor de textura OES ${displayW}x$displayH · display encajada a ${panelW}x$panelH · " +
-            "cuadros $framesMirrored · último $lastFrameMs ms · $lastEncaje · " +
+            "cuadros $framesMirrored de $framesAvailable mandados · último $lastFrameMs ms · $lastEncaje · " +
             (if (lastError.isEmpty()) "gl ok" else lastError)
 
     fun release() {

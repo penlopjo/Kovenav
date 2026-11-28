@@ -343,6 +343,12 @@ class MirrorService : Service() {
     }
     internal var lastDump = 0L
 
+    /** El congelador del espejo: los cuadros que el productor tenía en el latido anterior, y los latidos que
+     *  lleva sin moverse. La mesa del 2026-11-28 midió `cuadros 1527` quieto mientras la pantalla cambiaba, y
+     *  sin línea no se podía saber en el campo. */
+    internal var mirrorFramesSeen = -1
+    internal var mirrorStallBeats = 0
+
     /**
      * Keeps the stream flowing: the encoder only emits output when the virtual
      * display renders new content, so a static map (nav not running, no animation)

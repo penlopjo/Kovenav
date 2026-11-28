@@ -628,3 +628,27 @@ sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida d
 - **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
   entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba `KoveState.batteryPct`
   en `null` hasta el primer cambio de batería. `core/BatteryReader.kt` publica la entrega del registro.
+
+## El productor del espejo paga una cadencia, y el congelador se escribe en la línea (2026-11-28, la mesa)
+
+La mesa midió el congelador: con el `OnFrameAvailableListener` pintando, la cola de entrada del códec se
+llenó, `eglSwapBuffers` se bloqueó dentro del looper del hilo GL, y el productor se quedó quieto
+(`cuadros 1527` sin moverse durante 40 s mientras la pantalla cambiaba). Un listener que pinta es un looper
+que puede cerrarse.
+
+La regla es ahora **el listener sólo manda la bandera, y el bucle de cadencia pinta**: `MirrorTextureProducer`
+lleva `pending` (la bandera), `cadenceMs = 1000/30` (la cadencia del códec, `TFT_FPS`), y un `Runnable` que
+sólo entra en GL cuando hay cuadro pendiente. Medido después del arreglo: `cuadros 11 de 11 mandados`,
+`6 de 6 mandados`, el contador sube al unísono con la pantalla, y el coste del último cuadro es 2-13 ms.
+
+**Los dos contadores son la puerta** (norma dura 5): `framesAvailable` (lo que la display del sistema puso en
+la superficie) y `framesMirrored` (lo que el productor pintó), y la línea del latido los escribe juntos,
+`cuadros N de M mandados`. La diferencia manda: si la display manda y el productor no pinta, el bucle está
+bloqueado, y el latido escribe `la display manda cuadros y el productor no pinta · mandados A · pintados B`.
+Si la pantalla está quieta, los dos contadores están quietos y la línea no se escribe: **el reposo no es
+fallo, y la línea no lo finge**.
+
+El bombeo del códec también escribe su muerte: `Mirror: el bombeo del códec murió:
+IllegalStateException: Pending dequeue output buffer request cancelled` (el `stop()` de la reconfiguración
+cancela el `dequeueOutputBuffer` pendiente). Medido: la línea sale, el codificador se reconfigura con
+`2 bits/píxel y clave cada 5 s`, y el pintado sigue pintando.

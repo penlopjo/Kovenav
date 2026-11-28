@@ -6,6 +6,7 @@ import android.content.Intent
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.BuildConfig
+import es.penlopjo.kovenav.benchMirrorDoor
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.CamSnap
@@ -52,6 +53,22 @@ class TftDebugReceiver : BroadcastReceiver() {
                         "(los puertos TFT quedan sin cliente, las frames se descartan)",
                 )
                 KoveRuntime.startMirror(context.applicationContext, "", "")
+            }
+            ACTION_MIRROR_DOOR -> {
+                // **La puerta del espejo en la mesa**: el diálogo de capturar entra por la misma ruta que el
+                // dedo del rider, y sin hotspot de la moto la puerta del rider (`Iniciar mirroring`) se queda
+                // en `connectBike` y cae a `Ajustes WiFi` del sistema. La app tiene que estar en primer plano.
+                val a = KoveRuntime.activity
+                if (a == null) {
+                    KoveLog.add("debug", "banco: la puerta del espejo necesita la actividad en primer plano")
+                    return
+                }
+                KoveLog.add(
+                    "debug",
+                    "banco: la puerta del espejo abre el diálogo de capturar sin el hotspot de la moto " +
+                        "(la display del aspect del teléfono y el encaje se miden aquí)",
+                )
+                a.benchMirrorDoor()
             }
             ACTION_PROBE -> {
                 val enc = KoveRuntime.display
@@ -387,5 +404,6 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
+        const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"
     }
 }

@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav
 
+import android.media.projection.MediaProjectionManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
@@ -72,4 +73,15 @@ internal fun MainActivity.mirrorPadDoor(top: Boolean, mm: Float) {
                 "${MirrorFrame.stripFloorPx(MirrorService.TFT_DPI)} px de display",
         )
     }
+}
+
+/** **La puerta de banco del espejo** (`es.penlopjo.kovenav.DEBUG_TFT_MIRROR`): lanza el diálogo de capturar con
+ *  la misma ruta que el dedo del rider (`projectionLauncher` → `KoveRuntime.startMirror` con el resultado).
+ *  La puerta del rider (`Iniciar mirroring`) pasa antes por `connectBike`, que pide la red del hotspot de la
+ *  moto, y en la mesa de la casa la moto está apagada: `adb` cae a `Ajustes WiFi` del sistema (`com.android
+ *  .settings`) y la aceptación nunca llega, así que la display del aspect del teléfono y el encaje no se pueden
+ *  medir. Debug (el receiver de banco), con línea propia. */
+internal fun MainActivity.benchMirrorDoor() {
+    val mgr = getSystemService(MediaProjectionManager::class.java)
+    projectionLauncher.launch(mgr.createScreenCaptureIntent())
 }

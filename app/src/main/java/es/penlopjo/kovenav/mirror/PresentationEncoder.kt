@@ -78,6 +78,11 @@ class PresentationEncoder(
      *  pintado nunca entró: `sin productor de textura · sin escritor GL`, `frames=0` en cada latido. */
     val mirrorPathAlive: Boolean get() = mirrorProducer != null
     val paintPathAlive: Boolean get() = glWriter != null
+    /** Los cuadros que el productor del espejo lleva pintados: el latido lo lee para ver el congelador. */
+    val mirrorFrames: Int get() = mirrorProducer?.framesMirrored ?: -1
+    /** Los cuadros que la display del sistema puso en la superficie: la comparación con `mirrorFrames` dice
+     *  si el productor se quedó bloqueado o si la pantalla está simplemente quieta. */
+    val mirrorAvailable: Int get() = mirrorProducer?.framesAvailable ?: -1
     private var loop: Thread? = null
 
     @Volatile private var streaming = false
@@ -453,11 +458,20 @@ class PresentationEncoder(
     fun displayStateLine(): String {
         val d = displayProp ?: return "sin display (el pintado pinta su cuadro, no hay pantalla que dormir)"
         val s = if (android.os.Build.VERSION.SDK_INT >= 33) d.state else -1
+        // **Los números son los de `android.view.Display`, y no son obvios:** `STATE_ON = 2`, `STATE_OFF = 1`,
+        // `DOZE = 3`, `DOZE_SUSPEND = 4`, `VR = 5`, `ON_SUSPEND = 6`, `VDIM = 7` (constante escondida).
+        // La mesa lo midió el 2026-11-28: la display virtual estaba `state ON` en `dumpsys display` y la línea
+        // escribía `pantalla TFT OFF (la display virtual está dormida)`, porque el `when` había puesto 1 como ON
+        // y 2 como OFF. Se escribe con las constantes, y `javap -constants` es la comprobación.
         return "display $displayId ${d.width}x${d.height} · pantalla TFT " + when (s) {
-            1 -> "ON (pinta)"
-            2 -> "OFF (la display virtual está dormida: la TFT queda negra con el enlace vivo)"
-            3, 4 -> "DOZE (media luz: casi nunca pinta)"
-            6, 7 -> "DIM"
+            android.view.Display.STATE_ON, android.view.Display.STATE_ON_SUSPEND ->
+                "ON (pinta)"
+            android.view.Display.STATE_OFF ->
+                "OFF (la display virtual está dormida: la TFT queda negra con el enlace vivo)"
+            android.view.Display.STATE_DOZE, android.view.Display.STATE_DOZE_SUSPEND ->
+                "DOZE (media luz: casi nunca pinta)"
+            android.view.Display.STATE_VR -> "VR"
+            7 -> "DIM"
             else -> "state=$s"
         }
     }
@@ -535,12 +549,13 @@ class PresentationEncoder(
                 c.releaseOutputBuffer(index, false)
             }
         }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // `stop()` interrupts this thread while it is blocked in
             // dequeueOutputBuffer: MediaCodec cancels the pending request and
             // throws IllegalStateException. Uncaught, that killed the whole
             // process (FATAL EXCEPTION: kove-encoder), so tapping
             // "Desconectar" closed the app.
+            KoveLog.add("Mirror: el bombeo del códec murió: ${e.javaClass.simpleName}: ${e.message}")
         }
         streaming = false
     }

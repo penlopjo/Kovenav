@@ -137,8 +137,16 @@ class MainActivity : ComponentActivity() {
         RouteStore.save(this, next)
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        if (KoveRuntime.activity === this) KoveRuntime.activity = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La puerta de banco del espejo lanza el diálogo de capturar por la misma ruta que el dedo del rider
+        // (`projectionLauncher`), y ese launcher es de la actividad.
+        KoveRuntime.activity = this
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         // The session that hears the QXS-001 must live in a MediaBrowserService, and the
         // service can only be started from the foreground: starting it from the Application
