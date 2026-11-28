@@ -680,84 +680,30 @@ fun PhoneMapScreen(
         // **both** modes: living inside the search gate meant the whole toolbar never composed while
         // planning, and the map answered with no tiles at all.
 
-            // ------------------------------------------------ the top-right panel slot (🗺 / 🛣)
-            // `🗺` (layers) and `🛣` (routes) are **one slot**: the panel of the panel that is open
-            // is drawn in the same `Box` pinned `TopEnd`, so the two panels cannot be on screen at
-            // the same time (the rule lives in [KoveState]). The chips row (the pill opens it) answers
-            // to the same slot, and `🗺`/`🛣` opening closes it (see `searchTakesPanelSlot`).
-            // `🗺` opens the panel as a **sibling** of the button column, pinned `TopEnd`,
-            // and not as the column's first child. Measured on the bike phone (1080x2400 at
-            // 450 dpi, 853 dp tall): as a child of the bottom-aligned column, opening the
-            // panel grew the column; the column clamps its own height to the screen and
-            // lays its children from the top, so the tiles that come after the panel are
-            // painted **below** the bottom edge — `N` slid from y 1093 to y 1240 and `■` went
-            // out of the screen when `🗺` opened. As a sibling, the panel drops under the
-            // pill like Google Maps' layers card, and the tiles keep their fixed bottom
-            // anchor whatever the panel measures.
-            //
-            // `heightIn` + `verticalScroll`: the panel gets the height the screen leaves
-            // above the button block, and its chips scroll inside it, so the panel can never
-            // push the buttons. The chip rows are `LazyRow` for the same reason the route
-            // card's row is: with the word chips, `Tráfico` `Voz` `Noche` `Radares` needed
-            // 281 dp against the panel's 280 dp inner width, so a plain `Row` squeezed the
-            // last chip into four wrapped lines, the panel measured 369 dp, and that is what
-            // overflowed the column. The switch row is icon tiles now (4 × 44 dp + 8 dp =
-            // 200 dp), the map-type row is words, so `LazyRow` stays for both.
-            //
-            // The bars are budgeted by hand (the insets are not readable in
-            // `BoxWithConstraints`), and so is the pill row: with the 12 dp margin the pill row
-            // ends at 88 dp under the safe top (12 + 76), and the panel starts **under** it at
-            // 96 dp (88 + 8 of gap).
-            if (layersOpen) {
-                // `maxWidth`/`maxHeight` are read **outside** the `Box` content lambda: they
-                // belong to the `BoxWithConstraintsScope` receiver, and the lambda brings
-                // `BoxScope` in as the implicit receiver, so Kotlin refuses the implicit
-                // access inside it (the compile error is exactly this).
-                // The bars are budgeted at their real size on the bike phone (48 dp of status
-                // bar + 48 dp of navigation bar), and the 8 dp of the gap: with the 48 dp the
-                // panel bottom landed **on top** of the `N` tile.
-                // The budget counts **the tiles the column has in this mode** (7 planning, 8
-                // guiding), not a fixed seven: `🛣` added a tile, and a fixed seven left the panel
-                // bottom on top of `■` while guiding.
-                val btnBlock = KoveSize.TILE.dp * tiles + KoveSpace.SM.dp * (tiles - 1) + KoveSize.SHEET_CLEAR.dp + KoveSize.HUD_TOP.dp
-                val panelW = (maxWidth - 24.dp).coerceAtLeast(180.dp)
-                val panelH = (maxHeight - btnBlock - 96.dp - 8.dp).coerceAtLeast(96.dp)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 96.dp, start = 12.dp, end = 12.dp)
-                        // The `🛣`/`🗺` panel is the top band that matters for framing the route: its
-                        // measured bottom (`heightIn` + the rows that fit) is what the camera padding
-                        // has to clear, because the panel is **not** transparent to the route.
-                        .topBandSlot(MapTopBand.SLOT_PANEL),
-                ) {
-                    // The panel is the sheet language, the same as the layers panel: one radius,
-                    // one hairline, one fill. `layersOpen` is the only tenant of this slot: the
-                    // routes block lives **inside** the route card (`🛣` opens it), so the slot is
-                    // no longer shared by a routes panel (see the card below).
-                    LayersPanel(
-                        night,
-                        mapType,
-                        traffic,
-                        voiceGuidance,
-                        route.size > 1,
-                        radarWatch,
-                        onMapType,
-                        onTraffic,
-                        onVoiceGuidance,
-                        onNight,
-                        onOverview,
-                        onRadarWatch,
-                        mirrorCam,
-                        onMirrorCam,
-                        tftUi,
-                        onTftUi,
-                        maxW = panelW,
-                        maxH = panelH,
-                    )
-                }
-            }
+            // ------------------------------------------------ the top-right panel slot (🗺)
+            TopPanelSlot(
+                layersOpen = layersOpen,
+                night = night,
+                mapType = mapType,
+                traffic = traffic,
+                voiceGuidance = voiceGuidance,
+                routeSize = route.size,
+                radarWatch = radarWatch,
+                mirrorCam = mirrorCam,
+                tftUi = tftUi,
+                tiles = tiles,
+                maxW = maxWidth,
+                maxH = maxHeight,
+                onMapType = onMapType,
+                onTraffic = onTraffic,
+                onVoiceGuidance = onVoiceGuidance,
+                onNight = onNight,
+                onOverview = onOverview,
+                onRadarWatch = onRadarWatch,
+                onMirrorCam = onMirrorCam,
+                onTftUi = onTftUi,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
 
             // ------------------------------------------------ the bottom cards (route card + telemetry)
             BottomCards(
