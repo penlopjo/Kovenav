@@ -443,44 +443,16 @@ fun PhoneMapScreen(
             onCloseChips = { closePois() },
         )
 
+
         // ------------------------------------------------ the top-left guidance stack (guiding)
-        // The turn card and the radar card are **one** top-left column, not two absolute boxes: a stack
-        // keeps `●` on a stop square inside the turn card, the radar below it, and one measured band slot.
-        // The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
-        // The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
-        // **left band**, not in this top column, so the top stack does not paint a horizontal bar over
-        // the map. The guiding search is **not** drawn with a route loaded ([SearchRules]), so this
-        // column hangs at the room the app has always left the SDK card, under the measured SDK wall.
-        val ahead = radarAhead
-        val tbt = KoveState.tbt.collectAsState().value
-        val showGuidanceCard = GuidanceCard.visible(
+        GuidanceStack(
             navRunning = navRunning,
-            guidanceText = tbt.guidanceText,
-            maneuver = tbt.maneuver,
-            distanceToStepMeters = tbt.distanceToStepMeters,
+            radarWatch = radarWatch,
+            radarAhead = radarAhead,
+            night = night,
+            onStop = onStop,
+            modifier = Modifier.align(Alignment.TopStart),
         )
-        if (showGuidanceCard || (radarWatch && ahead != null)) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(
-                        start = KoveSpace.MD.dp,
-                        // The room the app has always left the SDK card: the guiding search is not drawn
-                        // with a loaded route ([SearchRules]), so there is no pill row above this column.
-                        top = KoveSize.SDK_TOP.dp,
-                    )
-                    .topBandSlot(MapTopBand.SLOT_GUIDANCE),
-                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-            ) {
-                if (showGuidanceCard) {
-                    GuidanceTurnCard(tbt, night, onStop)
-                }
-                if (radarWatch && ahead != null) {
-                    RadarCard(ahead, night, navRunning)
-                }
-            }
-        }
 
         // **La carta de telemetría** (A35): las banderas del grupo **Telemetría** de Ajustes y los datos. La
         // regla de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3), y la misma regla la pinta la
