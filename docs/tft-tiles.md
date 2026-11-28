@@ -1,9 +1,13 @@
 # Cache de teselas, dos motores, la puerta `A` y la cola de prefetch (`TftMapSource`, `MapPrefetch`)
 
-La vía de teselas es la vía del teléfono **dormido**: encendido, la vía de pintado está cerrada
-(no hay `TftMapSource`, ni cola, ni workers, ni prefetch), así que la cache de teselas sólo vive en
-`startPintado`. La rama encendida del dispatcher (una sola conexión `main`, secuencial, centro
-primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del campo.
+La vía de teselas es la vía del **camino pintado**: el motor vive en `startPintado`, y `A` entra con el
+pintado vivo **con el móvil encendido o dormido** (`KoveState.tftPath`). Con el camino espejo el motor está
+parado: la TFT espeja la pantalla del teléfono, la app no compone cuadro, y la cola se vacía con la línea
+`el motor de teselas espera`. La regla cambió el 2026-11-28: `A` entraba sólo con la pantalla dormida, y el
+pintado con el móvil encendido se quedó en `teselas 0 en memoria · z 0 · conexiones 0` (la carta de la moto
+negra). La rama encendida del dispatcher (una sola conexión `main`, secuencial, cola vaciada) estaba escrita
+para llenar la pantalla encendida con una conexión; **sale del código** con la puerta nueva: el pintado llena
+la pantalla por los 3 workers, y la meta de velocidad no se cambia.
 
 ## El proveedor de teselas está decidido: las teselas de Google se quedan
 
@@ -11,7 +15,7 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   aspecto), así que `TftMapSource` sigue pidiendo teselas a `mt1.google.com`.
 - La consecuencia está escrita: **no hay cache compartida** — la cache del SDK del teléfono y la cache
   de la TFT son dos almacenes, y una tesela vista en el teléfono no está en la cache de la TFT. La vía
-  de velocidad es `A` (paralelo, puerta de pantalla apagada) + `P2` (la cola de prefetch), no un solo
+  de velocidad es `A` (paralelo, puerta del camino pintado) + `P2` (la cola de prefetch), no un solo
   servidor.
 - **Dos caches existen porque dos motores existen**: el mapa del teléfono es el `GoogleMap` del
   Navigation SDK (`MapPreviewActivity`, cache privada del SDK, sin ficheros `z/x/y`), y la TFT pinta
@@ -21,19 +25,25 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
 - **El riesgo de licencia del servidor de teselas es conocido y aceptado**: la clave de Maps no cubre
   `mt1.google.com/vt` (la Console no tiene producto de tile-scraping), así que la vía de teselas está
   fuera de la superficie licenciada. La mitigación que la app conserva: teselas de escala 2, cache de
-  disco, `MAX_MEM_BYTES`, la puerta de pantalla apagada, y ninguna redistribución. Un proveedor
+  disco, `MAX_MEM_BYTES`, la puerta del camino pintado, y ninguna redistribución. Un proveedor
   licenciado (OSM/MapTiler/Mapbox/HERE/ESRI) es la puerta que haría legal una sola cache; queda abierta
   como decisión de producto (`TODO-mando-ui.md` P4/P7), **no** como la vía actual.
 
-## `A` (fetch paralelo) está activa sólo en el modo pintado
+## `A` (fetch paralelo) entra con el camino pintado vivo, duerma el móvil o esté encendido
 
 - `PARALLEL = 3` workers, cada uno con su `Conn` (socket atado a los datos del teléfono **antes** del
   `connect`, TLS con SNI, `keep-alive`, `Content-Length`), y la cola es una `LinkedBlockingQueue`
   llenada **centro primero**.
+- **La puerta de `A` es `KoveState.tftPath == pintado`** (`TftMapFetch.workerLoop`), y no la pantalla: el
+  pintado compone su cuadro con el móvil encendido, y ese cuadro necesita teselas. El dispatcher escribe la
+  línea del camino una sola vez por camino (`el motor de teselas espera` / `el pintado está vivo: el motor
+  pide con el móvil encendido`), y con el espejo vacía la cola.
 - Una lectura fallida cierra **esa** conexión, no las otras; `stopFetching()` las cierra al parar el
-  mirroring o al cambiar de modo, y la línea del log lleva
-  `conexiones N de N (móvil encendido: 1 conexión / móvil apagado: en paralelo) · cola N · pantalla N ·
-  pintadas N de N · última red N ms` para `tools/bench.ps1` / `tools/fps.ps1` / `tools/tft-bank.ps1`.
+  mirroring o al cambiar de camino, y la línea del log lleva
+  `conexiones N de N (pintado vivo, móvil encendido: en paralelo / pintado vivo, móvil apagado: en paralelo /
+  espejo: el motor espera) · cola N · pantalla N · pintadas N de N · última red N ms` para
+  `tools/bench.ps1` / `tools/fps.ps1` / `tools/tft-bank.ps1` (la herramienta clasifica por la palabra
+  `encendido`/`apagado` de la propia línea, y el espejo no entra en ninguna de las dos columnas).
 - **La deuda de la pantalla se cierra una vez** (2026-11-26, C2): el motor guarda las teselas que la
   pantalla compró, el instante de la petición y la rejilla, y cuando la última entra en memoria escribe
   `mapa: pantalla entera en N ms · pintadas 10 de 10 · z16 tx208..211 ty133..136 · capa m`. Es el número
@@ -68,8 +78,10 @@ primero, cola vaciada) es la vía del banco de pruebas, no la vía encendida del
   la ventana**. La ventana la certifica el propio Android (`mLastSleepReason=timeout`,
   `mLastSleepTime`→`mLastWakeTime`, meta `dormido >= 5 s`). Los dos ajustes se devuelven al final.
 - Con la pantalla dormida, el `ACTION_SCREEN_OFF` llega al receiver del servicio, `KoveState.phoneAwake` se
-  pone a `false`, y `startPintado()` abre la puerta de derecho: `seedCamera()` (la última posición, `z16,0`),
-  los 3 workers, la cola y el prefijo. El banco mide la puerta real, no el receiver de banco.
+  pone a `false`, y la puerta de la pantalla **escribe su línea sin cambiar el camino**
+  (`MirrorScreenDoors.screenDoor`). El pintado entra por la puerta de entrar (el móvil dormido al arrancar el
+  mirroring), y trae `seedCamera()` (la última posición, `z16,0`), los 3 workers, la cola y el prefijo. El banco
+  mide la puerta real, no el receiver de banco.
 - **La puerta `A` del pintado quedó medida el 2026-11-26** (`tmp/bench/2026-11-26-bank4c`):
   `gate apagado 273 latidos · conexiones 3 de 3 (móvil apagado: en paralelo)`, `red APAGADO p50 199 ms`,
   `pantalla entera p50 40 ms` con la cache del banco anterior en el disco, `pintadas` que pasan de `0 de 6`

@@ -142,6 +142,60 @@ class MirrorFrameTest {
     }
 
     @Test
+    fun el_encaje_de_estira_llena_la_panel_y_no_recorta() {
+        val e = MirrorFrame.encajeOf(MirrorFrame.STRETCH, phoneW, phoneH, MirrorFrame.Cut(0, 0))
+        assertEquals(0, e.x)
+        assertEquals(0, e.y)
+        assertEquals(600, e.w)
+        assertEquals(1024, e.h)
+        assertEquals(0f, e.v0, 0.0001f)
+        assertEquals(1f, e.v1, 0.0001f)
+    }
+
+    @Test
+    fun el_encaje_de_encaja_deja_bandas_a_los_lados_y_no_deforma() {
+        // La escala es la mínima (600/600 = 1, 1024/1333 = 0,768), así que el alto llena la panel y el ancho
+        // sobra a los dos lados: la letra del teléfono se ve igual que en el teléfono.
+        val e = MirrorFrame.encajeOf(MirrorFrame.FIT, phoneW, phoneH, MirrorFrame.Cut(0, 0))
+        assertEquals(461, e.w)
+        assertEquals(1024, e.h)
+        assertEquals(69, e.x)
+        assertEquals(0, e.y)
+        assertEquals(0f, e.v0, 0.0001f)
+        assertEquals(1f, e.v1, 0.0001f)
+    }
+
+    @Test
+    fun el_encaje_de_recorta_pinta_la_franja_a_su_tamano_natural() {
+        // La franja entre las bandas medidas (472 px de display arriba, 278 abajo, de una display de 1333)
+        // son 583 px de franja. La escala es la mínima (600/600 = 1, 1024/583 = 1,76), así que la franja
+        // entra a su tamaño natural: **la mesa no estira**, y las bandas de negro (220 px arriba y abajo) son
+        // el sitio que la panel no usa. La línea de la franja en el teléfono de 1,8 mm sigue midiendo
+        // 1,8 mm en la TFT, que es lo que el rider pide.
+        val cut = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, 1900, 0f, 0f)
+        val e = MirrorFrame.encajeOf(MirrorFrame.CROP, phoneW, phoneH, cut)
+        assertEquals(600, e.w)
+        assertEquals(583, e.h)
+        assertEquals(0, e.x)
+        assertEquals(220, e.y)
+        // La textura que se muestrea es la franja: v de 472/1333 a (1333-278)/1333, las dos bandas fuera.
+        assertEquals(472f / 1333f, e.v0, 0.0001f)
+        assertEquals(1055f / 1333f, e.v1, 0.0001f)
+        // La escala nunca pasa de 1: `recorta` no puede estirar la letra del teléfono.
+        assertTrue(e.w <= 600 && e.h <= 1333)
+    }
+
+    @Test
+    fun recorta_sin_bandas_es_encaja_y_no_llena_la_panel() {
+        // Una display de 1333 en una panel de 1024 no puede llenar la panel sin estirar: sin corte la franja
+        // es la pantalla entera, la escala es 1024/1333 = 0,768, y el encaje es el mismo de `encaja`.
+        val e = MirrorFrame.encajeOf(MirrorFrame.CROP, phoneW, phoneH, MirrorFrame.Cut(0, 0))
+        assertEquals(461, e.w)
+        assertEquals(1024, e.h)
+        assertEquals(69, e.x)
+    }
+
+    @Test
     fun la_linea_de_estado_lee_lo_que_el_rider_ve() {
         val cut = MirrorFrame.cropOf(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, 850, 1900, 23f, 0f)
         val line = MirrorFrame.stateLine(MirrorFrame.CROP, phoneW, phoneH, phoneDpi, tftDpi, cut, 23f, 0f)

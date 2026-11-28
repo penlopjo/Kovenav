@@ -251,32 +251,38 @@ class MirrorService : Service() {
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
 
-        // The encoder, fed by the app's **own** picture. No virtual display: the measured
-        // `screencap` of `KoveNavTft` was 100 % black pixels 12 s after `POWER` while the log kept
-        // Two paths, chosen by the state of the phone screen, and switched live by SCREEN_ON/OFF.
-        // **Encendido (modo espejo)**: the virtual display + the SDK map window ([TftWindow]). The
-        // compositor paints the window while the phone screen is on, so the encoder streams the map the
-        // rider sees on the phone, and the app asks no tiles (the tile path is what the rider complained
-        // about awake: `las teselas tardan`).
-        // **Apagado (modo pintado)**: no display, no window. The app draws the frame with its own hands
-        // ([TftFrameSource] + [GlFrameWriter]), because the measured `screencap` of `KoveNavTft` is 100 %
-        // black pixels from the moment the phone screen goes off, and `lockCanvas` on the encoder input
-        // surface answers `null`.
+        // **Un códec, dos productores.** El códec se monta una vez; lo que cambia es el productor de la
+        // superficie. El camino lo da la puerta de entrar (`MirrorPathGate.pathOfScreen`): `Iniciar mirroring`
+        // con el móvil encendido da el espejo, y el pintado entra cuando el móvil se duerme. La mesa de los
+        // bits/píxel es `core/TftBitFactor.kt`: el espejo paga fotografía (3) con clave cada 1, y el pintado
+        // paga por capa (carretera 2, satélite 3) con clave cada 5.
+        val phone = phoneMetrics()
+        val startPath = MirrorPathGate.pathOfScreen(phoneIsAwake())
+        mode = startPath
+        KoveState.tftPath.value = startPath
         val enc = PresentationEncoder(
             context = this,
             width = TFT_WIDTH,
             height = TFT_HEIGHT,
             dpi = TFT_DPI,
             fps = TFT_FPS,
-            // Satellite/hybrid is a photograph in the encoder: the roads bitrate makes it blocky, so the
-            // factor comes from the layer the rider picked (`MapLayers.isSatellite`).
-            bitFactor = if (MapLayers.isSatellite(KoveState.mapType.value)) 3 else 2,
+            bitFactor = TftBitFactor.ofPath(startPath, KoveState.mapType.value),
+            keyframes = TftBitFactor.keyframesOfPath(startPath),
+            phoneW = phone.first,
+            phoneH = phone.second,
+            phoneDpi = phone.third,
             sink = { bytes -> server()?.writeVideo(bytes) ?: false },
         )
         encoder = enc
         KoveRuntime.display = enc
         registerScreenReceiver()
-        if (phoneIsAwake()) startEspejo() else startPintado()
+        KoveLog.add(
+            "svc",
+            "camino $startPath: el móvil está ${if (phoneIsAwake()) "encendido" else "apagado"} · teléfono " +
+                "${phone.first}x${phone.second} a ${phone.third} dpi · panel $TFT_WIDTH" + "x$TFT_HEIGHT · bits/píxel " +
+                "${enc.currentBitFactor} · clave cada ${TftBitFactor.keyframesOfPath(startPath)} s",
+        )
+        if (startPath == MirrorPathGate.ESPEJO) startEspejo() else startPintado()
 
         // The servers sit on the interface the TFT can reach. Right after joining the
         // hotspot DHCP hands no IP yet (the log showed `ip=0.0.0.0` and the ports
@@ -319,154 +325,6 @@ class MirrorService : Service() {
         starting = false
     }
 
-    /** **El espejo (el móvil encendido)**: `MediaProjection` + una display virtual con
-     *  `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, que es **la pantalla del teléfono** volcada en la superficie
-     *  del encoder. No hay ventana de la app: al mover el mapa del teléfono, la TFT se mueve, y la app
-     *  **no** pide teselas. Requiere la aceptación del usuario (la ventana del sistema al Iniciar
-     *  mirroring); sin esa aceptación el log lo dice y la app sigue pintando con teselas.
-     *
-     *  Al pasar se cierra la vía pintada (panel, cola de teselas, GPS del panel, loop de pintura) y se
-     *  suelta el encoder, que se configura de nuevo para la display del espejo. */
-    internal fun startEspejo() {
-        if (mode == MirrorPathGate.ESPEJO) return
-        // **The guard goes before the teardown.** Without the consent the mirror cannot exist, and
-        // `stopPintadoPath()` + `startPintado()` means `encoder.stop()` + `startAppPaint()` on every
-        // `ACTION_SCREEN_ON`: the reconfigure closes the video socket of the TFT, the decoder loses the
-        // stream, and the bike screen flashes the panel and goes black. The field measured the wake/sleep
-        // churn of the pocket (the screen wakes on notifications), and `Mirror: encoder stopped` + `modo
-        // pintado` appeared in the log with the phone in the pocket. With no consent, the paint path
-        // stays alive; the log line is the door, written once.
-        // **Sin consentimiento el pintado tiene que arrancar de verdad.** The field measured twice
-        // (2026-11-24) that this branch wrote `mode = "pintado"` as its log marker and returned: the
-        // paint path opens with `if (mode == "pintado") return`, so the marker closed the very door the
-        // log promised, and the beat stayed at `frames=0 … sin escritor GL · estado:sin ventana
-        // display=-1` while the head unit sat on `Starting full screen nav...`. The marker is the mode
-        // string, the path is the frame source: the mode cannot block a start, only a living path can.
-        if (projData == null) {
-            if (mode != MirrorPathGate.PINTADO) {
-                mode = MirrorPathGate.PINTADO
-                KoveLog.add(
-                    "espejo",
-                    "el espejo necesita la aceptación del móvil (la ventana de capturar pantalla al Iniciar " +
-                        "mirroring): sin ella la app pinta con teselas y la pantalla del móvil no se espeja",
-                )
-            }
-            startPintado()
-            return
-        }
-        // The token of the capture is spent (the projection was released with the last sleep), so the
-        // mirror cannot come back: the paint path stays, and the log says the door the rider has to open.
-        if (projSpent) {
-            if (mode != MirrorPathGate.PINTADO) {
-                mode = MirrorPathGate.PINTADO
-                KoveLog.add(
-                    "espejo",
-                    "el token de la captura está gastado (el espejo crea una sola display por token): al " +
-                        "despertar el móvil sigue el pintado con teselas, y la pantalla del móvil se espeja " +
-                        "volviendo a Iniciar mirroring con la ventana de capturar pantalla",
-                )
-            }
-            startPintado()
-            return
-        }
-        stopPintadoPath()
-        val enc = encoder ?: return
-        val p = ensureProjection()
-        if (p == null) {
-            mode = MirrorPathGate.PINTADO
-            KoveLog.add(
-                "espejo",
-                "el espejo no se pudo construir con la aceptación guardada: la app sigue pintando con teselas",
-            )
-            startPintado()
-            return
-        }
-        // **The display is guarded in the service.** `createVirtualDisplay` throws `SecurityException` on
-        // a projection that already made a display, and that crash killed the service on the field (the
-        // uncaught throw in main). The throw is caught, the consent is marked spent, and the paint path
-        // takes the encoder back with a log line the rider reads.
-        val line = runCatching { enc.startScreenMirror(p) }.getOrElse {
-            projSpent = true
-            KoveLog.add(
-                "espejo",
-                "la display del espejo no se pudo crear (${it::class.java.simpleName}: el token de la captura " +
-                    "sólo sirve una vez): el pintado sigue con teselas, y la pantalla del móvil se espeja " +
-                    "volviendo a Iniciar mirroring",
-            )
-            null
-        }
-        if (line == null) {
-            mode = MirrorPathGate.PINTADO
-            startPintado()
-            return
-        }
-        mode = MirrorPathGate.ESPEJO
-        KoveRuntime.tftDisplay = enc.display
-        KoveState.tftDisplayId.value = enc.displayId
-        KoveState.tftWindow.value = "espejo de la pantalla del móvil"
-        enc.requestSyncFrame()
-        KoveLog.add("svc", "modo espejo: $line · la app no pide teselas · ${enc.displayStateLine()}")
-    }
-
-    internal fun startPintado() {
-        // The guard is the **path**, not the mode string: `mode` can be `pintado` as the no-consent log
-        // marker with no frame source, and the path has to be built (the field bug of 2026-11-24).
-        if (!MirrorPathGate.paintStartAllowed(mode, frameSource != null)) return
-        mode = MirrorPathGate.PINTADO
-        stopEspejoPath()
-        val enc = encoder ?: return
-        enc.startAppPaint()
-        KoveRuntime.tftDisplay = null
-        KoveState.tftDisplayId.value = -1
-        val p = TftPaintPanel(this, scope)
-        KoveRuntime.panel = p
-        CameraMirror.attachPanel(p)
-        paintPanel = p
-        val ms = TftMapSource(this, TFT_WIDTH, TFT_HEIGHT)
-        mapSource = ms
-        frameSource = TftFrameSource(p.panel, ms, TFT_WIDTH, TFT_HEIGHT)
-        // A handlebar press must not wait for the next tick: the step kicks the paint loop, so the
-        // camera that the press produced is painted on the spot.
-        p.onCamera = {
-            frameSource?.markStep()
-            handler.removeCallbacks(paintLoop)
-            handler.post(paintLoop)
-        }
-        // The framing the paint path needs: seed it from the rider, so the tile engine has a camera to
-        // ask from the first frame (the field read `pantalla 0 · z 0 · conexiones 0` with no camera).
-        p.seedCamera()
-        handler.postDelayed(paintLoop, PAINT_INTERVAL_MS)
-        startGpsFeed()
-        KoveLog.add(
-            "svc",
-            "modo pintado: la app pinta el frame · ${enc.glStatus()} · panel ${p.describe()} · " +
-                "pintando a ${1000 / PAINT_INTERVAL_MS} fps",
-        )
-    }
-
-    /** Close the mirror path: the projection first (the system capture belongs to the service), then
-     *  the display and the codec, so the next path configures its own encoder. */
-    internal fun stopEspejoPath() {
-        releaseProjection()
-        encoder?.stop()
-        KoveRuntime.tftDisplay = null
-        KoveState.tftDisplayId.value = -1
-        KoveState.tftWindow.value = "sin ventana"
-    }
-
-    /** Close the paint path: the loop, the tile workers (each closes its own socket), the GPS feed of
-     *  the panel, the view tree, and the encoder with its GL writer. */
-    internal fun stopPintadoPath() {
-        handler.removeCallbacks(paintLoop)
-        stopGpsFeed()
-        mapSource?.stopFetching()
-        mapSource = null
-        frameSource = null
-        paintPanel?.close()
-        paintPanel = null
-        encoder?.stop()
-    }
-
 
     /**
      * The paint loop: ~10 Hz on the **main** thread. The view tree is touched on one thread (the panel
@@ -477,7 +335,7 @@ class MirrorService : Service() {
      * **El latido se pinta en [MirrorPaintLoop.paintTick]** (regla dura 9). El bucle queda en el servicio
      * porque el `handler` es la puerta del beat: 33 ms, y un frame sólo cuando algo cambió.
      */
-    private val paintLoop = object : Runnable {
+    internal val paintLoop = object : Runnable {
         override fun run() {
             paintTick()
             handler.postDelayed(this, MirrorService.PAINT_INTERVAL_MS)

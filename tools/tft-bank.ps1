@@ -20,7 +20,8 @@ Que hace, en orden:
      actividad del usuario y re-arranca el timer). KEYCODE_POWER no vale en este Xiaomi: `mLastSleepReason=
      power_button` duerme el telefono 1,7 s, MIUI lo despierta, y con el USB puesto `mStayOn=true` fuerza Awake
      (las dos sesiones del 2026-11-23 quedaron Awake y el gate nunca abrio). Los pans salen despues: la cola y
-     los 3 workers solo entran con la pantalla apagada, y el log dice `conexiones 3 de 3 (movil apagado: en paralelo)`
+     los 3 workers entran con el camino pintado vivo (con el movil encendido o apagado); en el espejo el motor
+     espera, y el log dice `conexiones 3 de 3 (pintado vivo, movil apagado: en paralelo)`
   5. -Pans pans de 2 teselas, que es el paneo del manillar; cada pan nuevo escribe `teselas en pantalla`
      y `pintadas N`, y el `svc:` de cada 5 s lleva `cola`, `pantalla`, `ultima red`, `frame` y el gate
   6. despierta la pantalla, **devuelve los dos ajustes** (timeout y stay-on) al valor que tenia, saca el log
@@ -29,7 +30,8 @@ Que hace, en orden:
 Las metas que compara son las de docs/tft-tiles.md y docs/testing.md:
   calentado <= 1500 ms, cached == cells, red p50 <= 300 ms, frame p90 < 13 ms, pintadas p50 >= 6,
   pantalla entera p90 <= 1500 ms (la pantalla nueva), <= 300 ms con la cache llena (el paneo rellena desde
-  el disco), cola <= 40, awake: `encendido` con cola 0, asleep: `apagado` con conexiones 3 y cola > 0
+  el disco), cola <= 40, pintado vivo encendido: conexiones 3, pintado vivo apagado: conexiones 3 y cola > 0
+  (la columna espejo no entra: el motor de teselas espera)
 
 El `pintadas` se lee en la linea periodica `pintadas N de M` (el latido svc), no en la linea del cambio de
 rejilla: esa se escribe cuando la pantalla es nueva, y muestrearla daba `pintadas 0` en la mitad de las

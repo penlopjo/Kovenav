@@ -106,4 +106,18 @@ class MirrorPathGateTest {
         assertTrue(MirrorPathGate.ringPainted(MirrorPathGate.PINTADO))
         assertFalse(MirrorPathGate.ringPainted(MirrorPathGate.ESPEJO))
     }
+
+    @Test
+    fun la_pantalla_escribe_la_puerta_y_no_cambia_el_camino() {
+        // La lectura del rider del 2026-11-28: el camino lo da la puerta de entrar, y la pantalla sólo
+        // escribe lo que el camino vivo hace. Las cuatro palabras tienen que nombrar el camino actual, no
+        // cambiarlo.
+        val espejoOff = MirrorPathGate.screenLine(MirrorPathGate.ESPEJO, false)
+        assertTrue(espejoOff.contains("el camino sigue espejo"))
+        assertTrue(espejoOff.contains("el códec no se para"))
+        assertTrue(MirrorPathGate.screenLine(MirrorPathGate.ESPEJO, true).contains("vuelve a volcar"))
+        assertTrue(MirrorPathGate.screenLine(MirrorPathGate.PINTADO, true).contains("el camino no cambia"))
+        assertTrue(MirrorPathGate.screenLine(MirrorPathGate.PINTADO, false).contains("sigue pintando"))
+        assertTrue(MirrorPathGate.screenLine(MirrorPathGate.NONE, true).contains("no cambia nada"))
+    }
 }

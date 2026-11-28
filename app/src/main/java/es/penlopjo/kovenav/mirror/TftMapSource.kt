@@ -12,6 +12,7 @@ import android.net.NetworkRequest
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MapPrefetch
 import es.penlopjo.kovenav.core.MapProject
@@ -377,7 +378,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
     fun statusLine(): String {
         val painted = countCached(lastCamLat, lastCamLng, lastZoom.toDouble(), lastType, lastBearing)
         return "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
-            "conexiones ${workers.size} de $PARALLEL (${if (KoveState.phoneAwake.value) "móvil encendido: 1 conexión" else "móvil apagado: en paralelo"}) · cola ${queue.size} · pantalla $lastCount · pintadas $painted de $lastCount · z $lastZoom · capa $lastLayer · " +
+            "conexiones ${workers.size} de $PARALLEL (${if (KoveState.tftPath.value == MirrorPathGate.PINTADO) "pintado vivo, móvil ${if (KoveState.phoneAwake.value) "encendido" else "apagado"}: en paralelo" else "espejo: el motor espera"}) · cola ${queue.size} · pantalla $lastCount · pintadas $painted de $lastCount · z $lastZoom · capa $lastLayer · " +
             "última red ${netMs} ms · última tesela $lastTile · " +
             "salida por ${if (dataNet != null) "datos del teléfono" else "WiFi (la de la moto, sin internet)"} · " +
             (if (lastFail.isEmpty()) "sin fallos" else "último fallo: $lastFail")

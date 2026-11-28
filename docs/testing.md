@@ -279,9 +279,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
 - `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
   no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
   y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
-- `TftBitFactorTest` — los bits/píxel del encoder según la capa: foto 3, carretera 2, la capa que paga lo
-  mismo no reinicia, y el bitrate de la foto es 1,5× el de la carretera. La puerta del reinicio la lee el
-  `paintLoop` en su propio hilo. 4 pruebas.
+- `TftBitFactorTest` (7) — la mesa de bits/píxel **por camino**: el espejo paga fotografía fija (3) con cuadro
+  clave cada 1, el pintado paga por capa (foto 3, carretera 2) con clave cada 5; la capa que paga lo mismo no
+  reinicia, el bitrate de la foto es 1,5× el de la carretera, y la mesa de los caminos se lee con `ofPath` /
+  `keyframesOfPath`. La puerta del reinicio la lee el `paintLoop` en su propio hilo.
 - `KoveTcpPortsTest` — los puertos TFT (15456 vídeo, 17818 control, 15457 heartbeat) y el rebind que heló la
   TFT el 2026-11-22: el primer servidor liga los 3 puertos y `listeningPorts()` responde 3; el segundo
   servidor sobre los mismos puertos **no liga ninguno** (`openPorts()` = 0) y se queda con 0 listening —
@@ -291,13 +292,25 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
   (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
   pintar. 3 pruebas.
-- `MirrorPathGateTest` (5) — la puerta de las dos vías del encoder, escrita una sola vez en
+- `MirrorPathGateTest` (10) — la puerta de las dos vías del encoder, escrita una sola vez en
   `core/MirrorPathGate.kt`: la cadena `mode` **nunca** bloquea el arranque del pintado (la marca de «el
   pintado está vivo» es el pintado mismo, `frameSource != null`), un pintado vivo no se rearranca en cada
   latido de pantalla, el espejo necesita consentimiento y token no gastado, soltar una proyección que no
-  existía **no** gasta el token, y la aceptación que llega con el mirroring en marcha abre `startEspejo`
-  desde `onStartCommand`. Es la puerta que dejó la Kove en `Starting full screen nav...` con
-  `frames=0 … sin escritor GL` el 2026-11-24.
+  existía **no** gasta el token, la aceptación que llega con el mirroring en marcha abre `startEspejo` desde
+  `onStartCommand`, **la pantalla da el camino al entrar y luego escribe su línea sin cambiarlo**
+  (`screenLine`: el pintado aguanta con el móvil encendido, el espejo deja de volcar y la display se duerme),
+  y el anillo se pinta sólo en el pintado (en el espejo la pantalla es de otra app). Es la puerta que dejó la
+  Kove en `Starting full screen nav...` con `frames=0 … sin escritor GL` el 2026-11-24.
+- `MirrorFrameTest` (16) — la mesa del encaje del espejo, en `core/MirrorFrame.kt`: la display virtual sigue el
+  **aspect del teléfono** (600x1333 en el Xiaomi 1080x2400, no la panel de la Kove) y la superficie del encoder
+  es la panel (600x1024); `estira` llena la panel, `encaja` deja la franja negra arriba y abajo (la línea que
+  entra por el viewport es la misma que `estira`), `recorta` corta la banda medida y deja el cuadro vertical
+  dentro del teléfono, la franja de la banda está **dentro** de la pantalla y no pasa del borde inferior, la
+  letra del pintado (22 mm a 320 = 277 px) es el suelo del corte, el pad del rider sube el corte por encima de
+  la banda, el pad se convierte con la **densidad del teléfono** (23 mm = 407 px del teléfono, 226 px de display)
+  y no pasa del borde, y el paso es 0,5 mm. Las filas de Ajustes `Encaje del espejo en la TFT` consumen la mesa
+  y escriben su línea; el consumidor del recorte es `mirror/MirrorTextureProducer.kt`, y **lo que la Kove recibe
+  lo decide la tanda con la moto** (`[hardware]`).
 - `WifiConnectRuleTest` (10) — la regla de «Conectar moto», escrita una sola vez en
   `WifiProbe.connectStepOf`, en `WifiProbe.selectGateOf` y en `WifiProbe.scanStateOf`: dentro del hotspot sólo
   queda la ventana de capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app**
@@ -465,19 +478,24 @@ MOVISTAR_PLUS_7E60)`. El teléfono puede seguir con internet por datos o WiFi de
 TFT van a la red de la moto.
 
 En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto. El
-cuadro sale de dos vías, y la cambia el estado de la pantalla del móvil en caliente (el servicio escucha
-`ACTION_SCREEN_ON`/`ACTION_SCREEN_OFF`):
+cuadro sale de dos vías, y **la da la puerta de entrar**: `Iniciar mirroring` con la pantalla encendida
+espeja, y el pintado entra cuando la pantalla duerne (`MirrorPathGate.pathOfScreen`). El servicio escucha
+`ACTION_SCREEN_ON`/`ACTION_SCREEN_OFF` y escribe la línea del camino con el estado **medido** de la display,
+**sin cambiarlo** (`MirrorScreenDoors.screenDoor`):
 
-- **Encendido → `modo espejo`**: `MediaProjection` + una display virtual con `AUTO_MIRROR`, y la
-  superficie de esa display es la del encoder. La display lleva **el contenido de la pantalla del teléfono**,
-  no una ventana de la app: al mover el mapa del teléfono, la TFT se mueve, y la app **no** pide teselas. La
-  ventana de aceptación la lanza `Iniciar mirroring` en la activity (sólo una activity puede lanzarla), y el
-  resultado viaja al servicio; sin esa aceptación el log lo dice y la TFT sigue pintando teselas. `display N`
-  y `pantalla TFT ON (pinta)` en la línea son normales aquí.
-- **Apagado → `modo pintado`**: la proyección se suelta, no hay display, la app compone el frame con sus
-  teselas. Con la pantalla apagada el sistema deja de volcar contenido y `lockCanvas` del surface del encoder
-  da `null`, por eso el espejo no sobrevive en el bolsillo. `display=-1` y `sin ventana` son normales en esta
-  vía.
+- **`modo espejo`**: `MediaProjection` + una display virtual con `AUTO_MIRROR` con el **aspect del teléfono**
+  (600x1333 en el Xiaomi 1080x2400), y el productor de textura (`MirrorTextureProducer`) encaja la pantalla en
+  la panel de la Kove (600x1024) por el viewport de la mesa `MirrorFrame.encajeOf`. La app **no** pide teselas.
+  La ventana de aceptación la lanza `Iniciar mirroring` en la activity (sólo una activity puede lanzarla), y el
+  resultado viaja al servicio; sin esa aceptación el log lo dice y la TFT sigue pintando teselas. `display N` y
+  `pantalla TFT ON (pinta)` en la línea son normales aquí, y `OFF` es la **display virtual** dormida, no el
+  móvil (la línea vieja culpaba al móvil con el teléfono despierto, y eso es lo que se corrigió).
+- **`modo pintado`**: la proyección se suelta, no hay display, la app compone el frame con sus teselas, con el
+  móvil encendido o dormido. `display=-1` y `sin ventana` son normales en esta vía, y el estado de la pantalla
+  es el contador del productor (`frames GL`), no `Display#state`.
+- **Un códec, dos productores**: al cambiar de camino se suelta el productor (`detachMirror` / `detachPaint`),
+  no el códec. El banco de la tanda del 2026-11-24 midió `Mirror: encoder stopped` + `modo pintado` en cada
+  notificación que despertaba la pantalla, con la moto en `Starting full screen nav...` y `frames=0`.
 
 En los dos modos lo que prueba que la moto ve algo es `vídeo=true` y `bytes` creciendo, y la línea del modo
 (`modo espejo: display N …` / `modo pintado: z … cola N …`). El `receiver` de banco

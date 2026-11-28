@@ -9,6 +9,7 @@ import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.MapPrefetch
 import es.penlopjo.kovenav.core.MapProject
 import java.io.ByteArrayOutputStream
@@ -28,20 +29,22 @@ import javax.net.ssl.SSLSocketFactory
  * hueco se llena por disco, y la línea de campo de la pantalla nueva sigue escribiendo un solo número por
  * paneo.
  */
-/** The dispatcher. **Despierto**: la pantalla se llena por la vía de siempre — una sola conexión
- *  (`main`), centro primero, secuencia directa, **sin cola ni sondeo**: el espejo normal del móvil
- *  encendido funciona exactamente como antes de la `A`.
+/** The dispatcher. **El pintado pide teselas, el espejo no**: el motor vive sólo cuando el camino pintado está
+ *  vivo (`KoveState.tftPath`), con el móvil encendido o apagado. La regla del 2026-11-28 cambió la puerta: `A`
+ *  entraba sólo con la pantalla dormida, y el pintado con el móvil encendido se quedó en
+ *  `teselas 0 en memoria · z 0 · conexiones 0` (la carta de la moto negra): el pintado compone su cuadro, y ese
+ *  cuadro necesita teselas con la pantalla encendida.
  *
- *  **Apagado**: la cámara se convierte en la cola (centro primero) que responden los workers, y la
- *  cola de la marcha (P2) se añade al **final**: el vecino que el paneo asoma (la caja crece **en el
- *  rumbo**, `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el
- *  corredor de la ruta. La pantalla visible se llena primero y la prefetch nunca la adelanta.
+ *  **La cola es la pantalla**: la cámara se convierte en la cola (centro primero) que responden los workers, y
+ *  la cola de la marcha (P2) se añade al **final**: el vecino que el paneo asoma (la caja crece **en el rumbo**,
+ *  `MapProject.tileBox` gira las esquinas de la pantalla), el `z-1` del zoom out y el corredor de la ruta. La
+ *  pantalla visible se llena primero y la prefetch nunca la adelanta.
  *
- *  El dispatcher no hace red ni decode en el caso apagado: los workers responden. */
+ *  El dispatcher no hace red ni decode: los workers responden. */
 internal fun TftMapSource.fetchLoop() {
     ensureNet()
     ensureWorkers()
-    val main = Conn()   // la conexión del espejo normal: la única cuando el móvil está encendido
+    var lastPath = KoveState.tftPath.value // la puerta del camino, para escribir la línea una sola vez
     while (!stop) {
         val p = pending ?: run { Thread.sleep(150); continue }
         pending = null
@@ -57,18 +60,30 @@ internal fun TftMapSource.fetchLoop() {
         needGrid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
         needCells = need
         needT0 = SystemClock.elapsedRealtime()
-        val asleep = !KoveState.phoneAwake.value
-        if (!asleep) {
-            // El móvil encendido es la pantalla del móvil: la vía de siempre, una conexión, en
-            // secuencia, centro primero. La cola de prefetch se vacía: despierto no se pretrae.
+        val path = KoveState.tftPath.value
+        if (path != MirrorPathGate.PINTADO) {
+            // **El espejo no pide teselas**: la pantalla de la moto es la pantalla del teléfono, y el motor no
+            // tiene cuadro que llenar. La cola se vacía, y la línea se escribe una sola vez por camino.
             queue.clear()
-            for (k in need) {
-                fetchVia(main, k)
-                // La deuda se cierra en la secuencia: el último tile que entró en la pantalla es el
-                // que llena, y el ms desde la petición es la meta `pantalla nueva entera < 1,5 s`.
-                markFilled()
+            if (path != lastPath) {
+                lastPath = path
+                KoveLog.add(
+                    "mapa",
+                    "el motor de teselas espera: el camino $path no compone cuadro (la TFT espeja la pantalla " +
+                        "del móvil), la cola se vacía y los workers no piden",
+                )
             }
+            Thread.sleep(200)
             continue
+        }
+        if (lastPath != path) {
+            lastPath = path
+            KoveLog.add(
+                "mapa",
+                "el pintado está vivo: el motor de teselas pide con el móvil " +
+                    (if (KoveState.phoneAwake.value) "encendido" else "apagado") +
+                    " · ${TftMapSource.PARALLEL} conexiones, centro primero",
+            )
         }
         val cachedKeys = synchronized(lock) { mem.keys.toSet() }
         val add = cappedQueue(need, cachedKeys, queue.size, TftMapSource.QUEUE_MAX)
@@ -103,12 +118,11 @@ internal fun TftMapSource.fetchLoop() {
             }
         }
     }
-    main.drop()
 }
 
 /** One tile answered on a given connection: disk first (a ride that repeats a road asks nothing),
  *  then the server, then memory. A tile another worker already brought is dropped without asking.
- *  Shared by the workers (asleep) and by the dispatcher's own connection (awake). */
+ *  Lo usan los workers del pintado (la cola, con el móvil encendido o dormido). */
 internal fun TftMapSource.fetchVia(conn: TftMapSource.Conn, k: String) {
     if (synchronized(lock) { mem.containsKey(k) }) return
     val parts = k.split("_")
@@ -134,18 +148,17 @@ internal fun TftMapSource.fetchVia(conn: TftMapSource.Conn, k: String) {
 /** One worker: it owns one connection, pulls the next tile of the queue, and answers it with
  *  `fetchVia` (disk first, then its own connection).
  *
- *  **`A` entra sólo con la pantalla del teléfono apagada**: los `TftMapSource.PARALLEL` workers responden cuando
- *  el móvil duerme, así las teselas del centro de una pantalla nueva se contestan a la vez por los
- *  datos del teléfono (el caso de la ruta que era lento: `última red 318 ms p50` serializaba 6–10
- *  teselas en 2–4 s de mapa en blanco). **Encendido los workers están parados**: la pantalla la llena
- *  el dispatcher con su única conexión, la vía de siempre, y el espejo normal del móvil encendido no
- *  cambia de comportamiento (la cola se vacía, no se pretrae). */
+ *  **`A` entra con el camino pintado vivo**, no con la pantalla dormida (la regla del 2026-11-28): los
+ *  `TftMapSource.PARALLEL` workers responden la cola del pintado, duerma el móvil o esté encendido, así las
+ *  teselas del centro de una pantalla nueva se contestan a la vez por los datos del teléfono (el caso de la ruta
+ *  que era lento: `última red 318 ms p50` serializaba 6–10 teselas en 2–4 s de mapa en blanco). Con el camino
+ *  espejo los workers están parados: la app no compone cuadro. */
 internal fun TftMapSource.workerLoop(id: Int) {
     val conn = Conn()
     while (!stop) {
-        // **Solo con la pantalla apagada**: despierto los workers están parados y la pantalla la
-        // llena el dispatcher con su única conexión (la vía de siempre).
-        if (!KoveState.phoneAwake.value) {
+        // **El worker entra con el pintado vivo**: con el espejo no hay cuadro que llenar, y con el pintado hay
+        // tres conexiones respondiendo la cola, con la pantalla encendida o dormida.
+        if (KoveState.tftPath.value == MirrorPathGate.PINTADO) {
             val k = queue.poll()
             if (k != null) fetchVia(conn, k) else Thread.sleep(60)
         } else {
@@ -171,15 +184,15 @@ internal fun TftMapSource.putCached(k: String, b: Bitmap, from: String, bytes: I
             memBytes -= mem.remove(old)?.byteCount ?: 0
         }
     }
-    // Apagado, los workers responden la cola: la pantalla se llena por tres vías a la vez, y la
+    // El pintado vive y los workers responden la cola: la pantalla se llena por tres vías a la vez, y la
     // deuda se cierra en el tile que la termina, no en el latido del log.
     markFilled()
 }
 
 /** `TftMapSource.PARALLEL` workers, started once by the dispatcher. Daemon: they die with the process, and their
- *  sockets die with them. **A** answers asleep; awake, **all** workers are parked: the dispatcher
- *  fills the screen with its single connection (the normal mirror, la vía de siempre). The line is
- *  written once, so the field can read the parallelism. */
+ *  sockets die with them. **A** answers while the paint path is live (the phone awake or asleep); in the mirror
+ *  path all workers are parked, because the app composes no frame. The line is written once, so the field can
+ *  read the parallelism. */
 internal fun TftMapSource.ensureWorkers() {
     if (workers.isNotEmpty()) return
     for (i in 0 until TftMapSource.PARALLEL) {
@@ -187,8 +200,8 @@ internal fun TftMapSource.ensureWorkers() {
     }
     KoveLog.add(
         "mapa",
-        "los workers de teselas: $TftMapSource.PARALLEL conexiones, centro primero — A entra con la pantalla " +
-            "apagada, despierto responde una sola conexión (espejo normal)",
+        "los workers de teselas: ${TftMapSource.PARALLEL} conexiones, centro primero — A entra con el camino " +
+            "pintado vivo (el móvil encendido o dormido), y con el espejo los workers no piden",
     )
 }
 

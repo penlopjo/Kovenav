@@ -71,6 +71,22 @@ object MirrorPathGate {
     fun mirrorShouldRun(path: String, consentGiven: Boolean, tokenSpent: Boolean, screenOn: Boolean): Boolean =
         path == ESPEJO && screenOn && mirrorStartAllowed(consentGiven, tokenSpent)
 
+    /** **La pantalla no cambia el camino** (la lectura del rider del 2026-11-28, con la puerta de entrar
+     *  predefinida: `Iniciar mirroring` con el móvil encendido da el espejo, y el pintado entra cuando el móvil
+     *  se duerme). La puerta de la pantalla escribe lo que el camino hace con el estado medido: en espejo, con
+     *  la pantalla apagada el sistema deja de volcar contenido y el espejo se apaga, **el camino sigue espejo y
+     *  el códec no se para**; en pintado, con la pantalla encendida el pintado sigue pintando. Una puerta sin
+     *  línea no se puede medir en campo (norma dura 5). */
+    fun screenLine(path: String, screenOn: Boolean): String = when {
+        path == ESPEJO && screenOn -> "el móvil encendió la pantalla: la display del espejo vuelve a volcar cuadro"
+        path == ESPEJO -> "el móvil apagó la pantalla: el espejo se apaga (la display virtual queda en OFF), el " +
+            "camino sigue espejo y el códec no se para"
+        path == PINTADO && screenOn -> "el móvil encendió la pantalla: el pintado sigue pintando su cuadro, el " +
+            "camino no cambia"
+        path == PINTADO -> "el móvil apagó la pantalla: el pintado sigue pintando (la app nunca necesitó la pantalla)"
+        else -> "el camino no está vivo: la pantalla no cambia nada"
+    }
+
     /** **Un anillo, una superficie, una llave** (norma dura 2). El espejo es la pantalla de otra app
      *  (DMD2, OsmAnd, Google Maps), y esa app es la que gestiona su propio mando: la panel pintada no
      *  pinta llave en la superficie de otra app, porque dos superficies con dos llaves cada una es el bug

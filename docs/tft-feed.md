@@ -23,12 +23,16 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   la pantalla duerne (`MirrorPathGate.pathOfScreen`). `KoveState.tftPath` sigue siendo el único Flow y lo
   escribe el servicio; `KEY_TFT_PATH` sale de las prefs y `tftPathDoor` de `MainActivityTft.kt`.
 - Lo que sí es del rider es **el encaje**: la sección queda `Encaje del espejo en la TFT` con las tres filas
-  del modo (`recorta` / `encaja` / `estira`) y los dos pads. La mesa es `core/MirrorFrame.kt`, y las filas
-  **aún no la consumen**: el servicio crea hoy la display de la **panel** (600x1024) y no hay productor de
-  textura que recorte, así que el modo y el pad escriben línea y guardan valor, y la TFT proyecta como el
-  sistema encaja (estirado contra la panel, el `relación 0,450` contra `0,586` que dice la línea). El
-  productor es el paso 2 (`mirror/MirrorTextureProducer.kt`), y una fila no puede prometer lo que la mesa
-  no hace: la carta de Ajustes pinta la franja que la mesa calcula, no la que la TFT está recibiendo.
+  del modo (`recorta` / `encaja` / `estira`) y los dos pads. La mesa es `core/MirrorFrame.kt`, y el consumidor
+  es `mirror/MirrorTextureProducer.kt`: la display virtual se crea con el **aspect del teléfono**
+  (600x1333 en el Xiaomi, no la panel de la Kove), y el productor encaja la textura OES en la panel
+  (600x1024) por el `glViewport` que calcula `MirrorFrame.encajeOf`, con la franja cortada por las dos bandas
+  **medidas** (`MapTopBand.bandPx`, `MapBottomBand.topPx`) más el pad del rider. La banda negra que la mesa
+  no usa se limpia a negro, así que la TFT no recibe basura del cuadro anterior. **Pendiente la prueba
+  física**: la mesa la fijan `MirrorFrameTest`, y lo que la Kove recibe lo decide la tanda con la moto
+  encendida (`screencap -d <displayId>` + `tools/png-probe.py`).
+- **La línea del encaje se escribe cuando el viewport cambia** (`MirrorTextureProducer`), con el modo, el
+  rectángulo de la panel y las coordenadas de textura, para poder leer la mesa desde el log de la moto.
 - **El pad se convierte con la densidad del teléfono, no con la dpi de la panel** (la medción del campo):
   23 mm de la pantalla del Xiaomi son **407 px del teléfono** (450 dpi) y **226 px de la display**
   (600/1080 = 0,5556), no los 290 px que escribía la mesa con 320. `MirrorFrame.mmToPhonePx` y
@@ -43,7 +47,31 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   `MirrorFrameTest` (la display del aspect, las tres bandas, las dos conversiones del pad, el suelo de la
   letra) y `MirrorPathGateTest` (el camino que da la pantalla y el anillo que pinta).
 
-## Encendido → `startEspejo`
+## Un códec, dos productores: la superficie la escribe el productor, el códec no se para
+
+- `PresentationEncoder` monta el códec, el bucle de bombeo y el sumidero del socket de vídeo **una sola vez**
+  (`ensureCodec`), y lo que cambia al mudar de camino es el **productor** de la superficie:
+  `MirrorTextureProducer` (espejo) o `GlFrameWriter` (pintado). `detachMirror()` y `detachPaint()` sueltan el
+  productor **sin tocar el códec**, y la superficie del códec queda viva para el productor siguiente.
+- **Lo que se prohibió y por qué**: `encoder?.stop()` estaba en `stopEspejoPath()` y en `stopPintadoPath()`,
+  y `ACTION_SCREEN_ON` lo llamaba en cada despertar del bolsillo: el campo lo leyó como `Mirror: encoder stopped` +
+  `modo pintado` en cada notificación y `frames=0 bytes=0KB`, con la moto en `Starting full screen nav...`. El
+  stream se cerraba y el decoder de la Kove perdía la sincronía; con el códec vivo el socket de vídeo **nunca**
+  se cierra, y la cabeza se recoloca en el próximo keyframe (la SPS/PPS viaja con cada cuadro clave).
+- El códec sólo se reconfigura cuando cambia el **bitfactor** (`reconfigureCodec`): en el pintado, al mudar de
+  capa, y en la puerta del espejo, si el códec quedó con el factor del pintado. El bucle de bombeo se detiene y
+  arranca unido al códec nuevo (el hilo viejo queda unido al códec viejo), y el sumidero no se toca.
+- `PresentationEncoderProbes.kt` guarda los dos sondeos de la superficie (`appPaintProbe`, `appSurfaceProbe`):
+  la superficie del códec la escribe el compositor de la display, y `lockCanvas` responde `null`, que es la
+  medción que fundó el camino pintado. Viven separados porque la firma describe la pregunta, no el codificador.
+- **La puerta de la pantalla no cambia el camino** (`MirrorScreenDoors.screenDoor`,
+  `MirrorPathGate.screenLine`): con el camino espejo y la pantalla apagada, el sistema deja de volcar contenido,
+  la display virtual queda en OFF y el espejo se apaga — el camino sigue espejo y el códec no se para; con el
+  camino pintado, la pantalla encendida o apagada deja el pintado pintando. La línea lleva el estado **medido**
+  de la display (`displayStateLine`, con el id y el tamaño), porque el campo del 2026-11-28 leyó la línea vieja
+  culpando al móvil (`pantalla TFT OFF (el móvil la durmió)`) con el teléfono **despierto** y `ENCENDIDA`.
+
+## La puerta de entrar da el camino: `startEspejo` con el móvil encendido
 
 - `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, y la superficie
   de la display virtual **es** la superficie del encoder. La display lleva **el contenido de la
@@ -79,8 +107,12 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   rider tiene que abrir: `Iniciar mirroring` con la ventana de capturar pantalla. El token nuevo llega con
   `EXTRA_PROJECTION_CODE` / `EXTRA_PROJECTION_DATA` y despeja la marca.
 - La pantalla del teléfono **es** la preview de la vía encendida, porque la Kove espeja el teléfono.
+- **El espejo paga su mesa** (`TftBitFactor.MIRROR` = 3 bits/píxel, cuadro clave cada 1) y la paga en la puerta
+  del espejo: si el códec quedó con el factor del pintado, `startScreenMirror` lo reconfigura **una vez**, y el
+  productor se monta sobre la superficie nueva. El keyframe cada cuadro es la mesa de kovemirror: una app ajena
+  repinta su interfaz entera, y el decoder tiene poder resincronarse en un cuadro.
 
-## Dormido → `startPintado`
+## El pintado `startPintado`: el cuadro lo compone la app, con el móvil encendido o dormido
 
 - La proyección se suelta (no hace falta la captura del sistema, y sí la batería del teléfono),
   `GlFrameWriter` manda la superficie del encoder, y el árbol de vistas `TftPaintPanel` + las teselas
@@ -88,8 +120,9 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 - **El motivo medido está fijado**: `screencap` de la display virtual da 100 % de píxeles negros desde
   el momento en que la pantalla del teléfono se apaga, y `lockCanvas` sobre la superficie del encoder
   responde `null`, así que el pintado no puede sobrevivir al sueño.
-- `startEspejo` cierra la vía de pintado (bucle de pintado, feed de GPS, workers de teselas, panel);
-  `startPintado` suelta la proyección, para la display y el codec, y configura el escritor GL.
+- `startEspejo` cierra la vía de pintado (bucle de pintado, feed de GPS, workers de teselas, panel) y suelta el
+  productor de pintado; `startPintado` suelta la proyección, suelta el productor de textura y monta el escritor
+  GL sobre la **misma** superficie del códec. Ninguna de las dos puertas para el códec.
 - **Soltar una proyección que no existía no gasta el token**: `stopEspejoPath()` corre al pasar al
   pintado, y el pintado es la vía que toma el servicio cuando el rider nunca contestó el diálogo. Marcar
   el token gastado ahí cerraba `Iniciar mirroring` para toda la sesión, así que la aceptación tardía no
@@ -137,17 +170,19 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   `Unable to start receiver TftDebugReceiver`), y la guardia escribe la puerta en las palabras del
   rider.
 
-## Los bits/píxel del encoder siguen la capa del mapa, y el reinicio vive en el pintado
+## Los bits/píxel del encoder siguen el camino y la capa, y el reinicio es el bitfactor
 
-- `core/TftBitFactor.kt` es la mesa: las capas de foto `Foto`/`Híbrida` pagan 3 bits/píxel,
-  `Carretera`/`Relieve` 2 (una fotografía necesita más bits que los colores planos).
-  `PresentationEncoder.restartForBitFactor` pregunta `TftBitFactor.needsRestart`, y `paintLoop` lo
+- `core/TftBitFactor.kt` es la mesa: el **espejo** paga fotografía fija (3 bits/píxel) con cuadro clave cada 1;
+  el **pintado** paga por capa (`Foto`/`Híbrida` 3, `Carretera`/`Relieve` 2) con clave cada 5. Los caminos se
+  miran con `ofPath` y `keyframesOfPath`, y el servicio toma la mesa al arrancar
+  (`MirrorPathGate.pathOfScreen` decide el camino, la mesa decide los bits).
+- `PresentationEncoder.restartForBitFactor` pregunta `TftBitFactor.needsRestart`, y `paintLoop` lo
   comprueba **en su propio hilo, antes de pintar** (nunca en el binder: el rider cambia la capa en el
-  teléfono, encendido o dormido, en cualquier segundo). Encendido el factor es **fijo** en
-  `Iniciar mirroring`, porque la superficie es la de la display y la escribe el sistema.
+  teléfono, encendido o dormido, en cualquier segundo). El reinicio es de bits, no de camino, y la puerta
+  compartida es `reconfigureCodec`: el socket de vídeo no se cierra y la Kove se recoloca con el próximo sync.
 - `restartForBitFactor` **nunca** se une a `encodeThread` (`start()` bloquearía el binder durante el
   timeout del drenaje de EOS); el bucle de pintado lee `streaming`, y el log escribe
-  `el encoder se reinicia con N bits/píxel (capa s)`. 4 pruebas (`TftBitFactorTest`).
+  `el códec se reconfigura con N bits/píxel y clave cada K s (capa s)`. 5 pruebas (`TftBitFactorTest`).
 - **Prueba física requerida**: `Foto` con el teléfono dormido, los `KB/s entregados` de
   `tools/fps.ps1` no tienen que caer, y el cambio tiene que escribir la línea de reinicio.
 

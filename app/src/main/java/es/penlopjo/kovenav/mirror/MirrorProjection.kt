@@ -35,8 +35,14 @@ internal fun MirrorService.ensureProjection(): MediaProjection? {
         override fun onStop() {
             runCatching { p.unregisterCallback(this) }
             if (projection === p) projection = null
-            KoveLog.add("espejo", "la captura la paró el sistema: el espejo se apaga y entra el pintado")
-            handler.post { if (mode == MirrorPathGate.ESPEJO) startPintado() }
+            KoveLog.add("espejo", "la captura la paró el sistema: el espejo se apaga (el token de la captura está " +
+                "gastado, el camino sigue espejo, y el códec no se para): la TFT queda sin cuadro hasta volver a " +
+                "Iniciar mirroring")
+            // **El camino no cambia.** Lo que se suelta es el productor y la display, no el códec: el socket de
+            // vídeo queda abierto, y la Kove guarda el último cuadro. La puerta que devuelve el espejo es la
+            // ventana de capturar pantalla (`Iniciar mirroring`), y la línea la nombra.
+            projSpent = true
+            handler.post { encoder?.detachMirror() }
         }
     }
     p.registerCallback(cb, handler)
@@ -60,6 +66,29 @@ internal fun MirrorService.releaseProjection() {
  *  panel + anillo) y lo entrega al GL; es el único camino que sigue pintando con el teléfono en el
  *  bolsillo. La cola de teselas y la prefetch (`A`/`P2`) viven aquí: con la pantalla apagada, el
  *  centro de una pantalla nueva se contesta en paralelo por los datos del teléfono. */
+/** La medida del teléfono para la mesa del encaje: los px de la raíz (`currentWindowMetrics`, la pantalla
+ *  entera, no el área de la app) y la densidad **medida** (`wm density`), la que convierte el pad que el rider
+ *  pide en mm de SU pantalla. La tanda del 2026-11-28 midió `1080x2400` y `450` en el Xiaomi del bolsillo. */
+internal fun MirrorService.phoneMetrics(): Triple<Int, Int, Int> {
+    val b = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
+    return Triple(b.width(), b.height(), resources.displayMetrics.densityDpi)
+}
+
+/** **La puerta de la pantalla, en las palabras del rider.** La pantalla **no** cambia el camino: encendida el
+ *  espejo vuelve a volcar cuadro, apagada el espejo se apaga (la display virtual queda en OFF) y el camino
+ *  sigue espejo; en pintado los dos estados siguen pintando. La línea lleva el estado **medido** de la display
+ *  y los contadores del productor, porque `Display#state` es la fuente del estado de la pantalla de la Kove. */
+internal fun MirrorService.screenDoor(on: Boolean) {
+    val line = MirrorPathGate.screenLine(mode, on)
+    val state = encoder?.displayStateLine().orEmpty()
+    val producers = encoder?.glStatus().orEmpty()
+    KoveLog.add(
+        "espejo",
+        "$line · camino $mode · display ${encoder?.displayId} · $state · $producers · " +
+            "frames=${KoveState.frames.value}",
+    )
+}
+
 /** The state of the phone screen, read by the service (the same `isInteractive` the wake
  *  receiver stamps in [KoveState.phoneAwake]). */
 internal fun MirrorService.phoneIsAwake(): Boolean =

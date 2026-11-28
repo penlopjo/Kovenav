@@ -12,26 +12,25 @@ import android.os.Build
 /**
  * **Las dos puertas del cambio de ruta y la comprobación de campo, solas.** Sale de `MirrorService.kt`
  * por la regla dura 9 de AGENTS.md, y por la norma dura 5: una puerta sin línea no se puede medir en
- * campo. `ACTION_SCREEN_ON` da el espejo, `ACTION_SCREEN_OFF` da el pintado, y la línea de los 12 s
- * escribe qué ruta está viva en palabras que el rider lee en el teléfono.
+ * campo.
  *
- * **La regla que se conserva:** el receptor es del servicio. El caso de campo es el teléfono en el
- * bolsillo, donde no hay actividad viva que oiga la pantalla. Los dos broadcast son protegidos, así que
- * API 33 no exige flag de export; el flag se escribe en 33+ para ser explícito.
+ * **La regla de la pantalla del 2026-11-28:** `ACTION_SCREEN_ON` y `ACTION_SCREEN_OFF` **no cambian el
+ * camino**. El camino lo da la puerta de entrar (`Iniciar mirroring` con el móvil encendido da el espejo, y el
+ * pintado entra cuando el móvil se duerme). La puerta de la pantalla escribe la línea con el estado **medido**
+ * de la display y los contadores del productor. La lectura del rider es la que cerró la regla: la proyección
+ * llegaba bien, y el camino no debía moverse solo con la pantalla.
+ *
+ * **La regla que se conserva:** el receptor es del servicio. El caso de campo es el teléfono en el bolsillo,
+ * donde no hay actividad viva que oiga la pantalla. Los dos broadcast son protegidos, así que API 33 no exige
+ * flag de export; el flag se escribe en 33+ para ser explícito.
  */
-/** The two doors of the switch: `ACTION_SCREEN_ON` gives the mirror, `ACTION_SCREEN_OFF` gives the
- *  paint. The broadcasts are protected system broadcasts, so API 33 does not demand an export flag;
- *  the flag is written on 33+ to be explicit. The service owns the receiver: the field case is the
- *  phone in the pocket, where no activity is alive to hear the screen. */
 internal fun MirrorService.registerScreenReceiver() {
     if (screenReceiver != null) return
     val r = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val on = intent?.action == Intent.ACTION_SCREEN_ON
             KoveState.phoneAwake.value = on
-            handler.post {
-                if (on) startEspejo() else startPintado()
-            }
+            handler.post { screenDoor(on) }
         }
     }
     val filter = IntentFilter().apply {
@@ -46,9 +45,8 @@ internal fun MirrorService.registerScreenReceiver() {
     screenReceiver = r
     KoveLog.add(
         "espejo",
-        "el servicio escucha la pantalla del móvil: encendida → espejo (la pantalla del teléfono se " +
-            "volca a la TFT, la app no pide teselas), apagada → pintado (la app pinta el frame con " +
-            "las teselas en paralelo)",
+        "el servicio escucha la pantalla del móvil: la pantalla **no** cambia el camino (el camino lo da la " +
+            "puerta de entrar), y la línea escribe lo que el camino vivo hace con el estado medido de la display",
     )
 }
 

@@ -14,6 +14,8 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
+import es.penlopjo.kovenav.mirror.appPaintProbe
+import es.penlopjo.kovenav.mirror.appSurfaceProbe
 import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
 import es.penlopjo.kovenav.mirror.TftPanelOverlay
@@ -228,6 +230,11 @@ class TftDebugReceiver : BroadcastReceiver() {
         done.await(20, java.util.concurrent.TimeUnit.SECONDS)
         val enc = PresentationEncoder(
             context.applicationContext, w, h, 320, 30,
+            // El banco de la app como fuente no tiene display: la medida del teléfono se pasa con la panel, y
+            // el productor de pintado no la usa (la usa la mesa del espejo).
+            phoneW = w,
+            phoneH = h,
+            phoneDpi = 320,
             // The bench measures the config the field rides: the encoder bitrate depends on the
             // layer the rider has chosen.
             bitFactor = if (MapLayers.isSatellite(layer)) 3 else 2,

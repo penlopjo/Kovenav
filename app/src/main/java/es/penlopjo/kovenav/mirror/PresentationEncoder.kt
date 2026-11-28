@@ -12,30 +12,36 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Bundle
 import android.os.SystemClock
-import android.graphics.ImageFormat
-import android.media.Image
-import android.media.Image.Plane
-import android.media.ImageReader
 import android.view.Surface
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.TftBitFactor
 
 /**
- * Mirrors the phone's rendering to the Kove TFT: a [VirtualDisplay] fed by a
- * MediaCodec H.264 encoder, streamed raw (NAL units) to the TFT video port 15456.
+ * **Un códec, dos productores.** La superficie del encoder es siempre la panel de la Kove (600x1024):
+ * el códec, el sumidero del socket de vídeo y el bucle de bombeo se montan **una vez**, y lo que cambia es
+ * el productor que escribe la superficie:
+ * - `espejo` (el teléfono encendido): la display virtual con `AUTO_MIRROR` del **aspect del teléfono**
+ *   (`MirrorFrame.displayOf`, 600x1333 en el Xiaomi 1080x2400), y el productor de textura OES
+ *   ([MirrorTextureProducer]) que la encaja en la panel por el viewport de la mesa.
+ * - `pintado` (el teléfono dormido): la app compone su cuadro Kove y [GlFrameWriter] lo sube a la superficie.
  *
- * The Kove 800X panel is 600x1024 portrait, so the virtual display uses exactly that
- * resolution and density. Encoder settings are those Kove head units expect: high
- * profile, level 4.1, and the SPS/PPS header prepended to sync frames so the TFT can join the
- * stream at any moment. The keyframe interval is **5** because [MirrorService] asks a sync frame
- * every second: the head unit locks in one second, and the 25 frames between them ride as P-frames,
- * which is what the bike network and the TFT decoder can keep up with.
+ * Lo que la tanda del 2026-11-24 midió fue el castigo de no hacerlo: `stop()` + `configure()` en cada cambio
+ * de camino, el códec se paraba, el stream se cerraba y el decoder de la TFT perdía la sincronía (la lluvia
+ * de parpadeos del bolsillo, `frames=0 bytes=0KB`). Con un solo códec el socket de vídeo **nunca** se
+ * cierra al cambiar de camino, y el códec sólo se reconfigura cuando el **bitfactor** cambia
+ * ([restartForBitFactor]), que es un cambio de capa en el pintado, no un cambio de camino.
+ *
+ * Los bits/píxel los da la mesa `core/TftBitFactor.kt`: el espejo paga fotografía (3) con cuadro clave cada
+ * 1, el pintado paga por capa (2 en carretera) con clave cada 5. La SPS/PPS viaja con cada cuadro clave, así
+ * que la Kove se recoloca en el próximo keyframe.
  */
 class PresentationEncoder(
     private val context: Context,
+    /** La panel de la Kove, la superficie del encoder: la resolución que el códec codifica siempre. */
     val width: Int,
     val height: Int,
     private val dpi: Int,
@@ -45,6 +51,15 @@ class PresentationEncoder(
      *  encode far coarser than the flat colours of a roads map: the rider reads the blocky smear on the
      *  bike screen, so satellite pays 3·w·h. Chosen by the layer, in [MirrorService.startMirror]. */
     private var bitFactor: Int = 2,
+    /** El intervalo de cuadro clave del códec, en segundos (`KEY_I_FRAME_INTERVAL`): el pintado paga 5 y el
+     *  espejo 1 ([TftBitFactor.keyframesOfPath]), porque una app ajena repinta su interfaz entera y el
+     *  decoder tiene poder resincronarse en un cuadro. */
+    private var keyframes: Int = 5,
+    /** La medida del teléfono (px de la raíz y la densidad medida `wm density`), la raíz de la mesa del
+     *  encaje: la display del espejo se crea con el aspect del teléfono, y el pad se convierte con SU dpi. */
+    private val phoneW: Int,
+    private val phoneH: Int,
+    private val phoneDpi: Int,
     private val sink: (ByteArray) -> Boolean,
 ) {
     /** The factor the encoder is configured with, read by the paint loop to decide the restart. */
@@ -53,6 +68,8 @@ class PresentationEncoder(
     private var inputSurface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var glWriter: GlFrameWriter? = null
+    /** El productor del espejo: la superficie de la display virtual y el encaje a la panel. */
+    private var mirrorProducer: MirrorTextureProducer? = null
     private var loop: Thread? = null
 
     @Volatile private var streaming = false
@@ -119,7 +136,11 @@ class PresentationEncoder(
             // arrives from [MirrorService], chosen by the layer the rider picked.
             setInteger(MediaFormat.KEY_BIT_RATE, width * height * bitFactor)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+            // El intervalo de cuadro clave lo da la mesa por camino ([TftBitFactor.keyframesOfPath]): el
+            // pintado paga 5 (el cable del hotspot aguantó 2 bits con P-frames, y el ticker de
+            // [MirrorService] pide un sync cada segundo), y el espejo paga 1, porque el cuadro de una app
+            // ajena cambia entero y el decoder tiene que poder resincronarse en un cuadro.
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, keyframes)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
             // MediaFormat reads these keys as long/float: with setInteger the MTK
             // encoder ignores them, so a static map produced no output at all
@@ -147,101 +168,127 @@ class PresentationEncoder(
         return encoder to encoder.createInputSurface()
     }
 
-    fun start() {
-        if (streaming) return
-        val (encoder, surface) = configureEncoder()
-        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        // **The flag that keeps the TFT painting with the phone asleep.** The panel window lives on this
-        // display, and Android puts every display (virtual ones included) in `OFF` when the device goes
-        // idle: the NavView of [TftWindow] stays resumed because the service drives it, the encoder pump
-        // keeps running, and the surface receives nothing, so the field log reads `frames` frozen with
-        // `vídeo=true` (the link is alive) and the bike screen black — exactly what the rider reports.
-        // `VIRTUAL_DISPLAY_FLAG_SHOULD_DEFAULT_TO_ON_WHEN_IDLE` (AOSP `1 << 6`, Android 13) keeps a
-        // virtual display defaulting to ON when the device is idle. It is not in the public SDK stub, so
-        // the value is written here as the AOSP constant, with the reflection probe as the check: if the
-        // phone exposes the field, the two numbers must agree, and the log prints both.
+    /** **El códec se monta una vez.** Lo que cambia entre los dos caminos es el **productor** de la
+     *  superficie, no el códec: `stop()` + `configure()` en cada cambio de camino cerraba el stream que la
+     *  Kove estaba decodificando (la lluvia de parpadeos del bolsillo, `frames=0 bytes=0KB`, medidos el
+     *  2026-11-24). El bucle de bombeo y el sumidero del socket de vídeo son los mismos toda la sesión.
+     *  Devuelve false si el códec no se configuró: la línea lo dice y el camino no arranca. */
+    private fun ensureCodec(): Boolean {
+        if (streaming) return true
+        return runCatching {
+            val (enc, surf) = configureEncoder()
+            codec = enc
+            inputSurface = surf
+            enc.start()
+            streaming = true
+            startPump()
+            true
+        }.getOrElse {
+            streaming = false
+            KoveLog.add(
+                "TFT",
+                "el códec no se configuró con $bitFactor bits/píxel y clave cada $keyframes s: " +
+                    "${it.javaClass.simpleName}: ${it.message} · el stream no arranca",
+            )
+            false
+        }
+    }
+
+    private fun startPump() {
+        loop = Thread(::pumpLoop, "kove-encoder").also { it.isDaemon = true; it.start() }
+    }
+
+    /**
+     * **El espejo de la pantalla del móvil** (`MediaProjection` + `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`), con el
+     * productor de textura de la mesa. La display virtual **no** es la panel: es el **aspect del teléfono**
+     * (`MirrorFrame.displayOf`, 600x1333 en el Xiaomi 1080x2400 del bolsillo), y el productor
+     * [MirrorTextureProducer] es el que la encaja en la superficie del encoder (600x1024) por el viewport que
+     * calcula `MirrorFrame.encajeOf`.
+     *
+     * Crear la display con la panel (600x1024, relación 0,586) es lo que el campo midió el 2026-11-28 como
+     * «siempre es una pantalla recortada»: `AUTO_MIRROR` vuelca la pantalla del teléfono (relación 0,450) en
+     * una display de aspect de panel, y el cuadro llega desproporcionado. Con la display del aspect del
+     * teléfono el cuadro llega proporcional, y los tres modos de la mesa y los pads del rider deciden el
+     * viewport. kovemirror hace lo mismo (`ProjectionEncoder.calculateVirtualDisplaySize`).
+     *
+     * El códec **no** se para: `ensureCodec` lo monta la primera vez, y cambiar de camino cambia el
+     * productor. El espejo muere con la pantalla: al dormir el móvil el sistema deja de volcar contenido, y
+     * la línea lo dice.
+     */
+    fun startScreenMirror(projection: MediaProjection): String {
+        if (mirrorProducer != null) return "productor del espejo ya montado"
+        if (!ensureCodec()) return "el códec no se configuró"
+        // **El espejo paga su mesa** (3 bits/píxel, clave cada 1). Si el códec quedó con el factor del
+        // pintado, se reconfigura **una vez, en la puerta del espejo**, y el productor se monta sobre la
+        // superficie nueva. Lo que no se toca es el sumidero: la puerta del espejo no cierra el socket de vídeo.
+        if (TftBitFactor.needsRestart(bitFactor, TftBitFactor.MIRROR)) {
+            if (!reconfigureCodec(TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)) {
+                return "el códec no se reconfiguró para el espejo"
+            }
+        }
+        val surf = inputSurface ?: return "sin superficie de encoder"
+        val (dw, dh) = MirrorFrame.displayOf(phoneW, phoneH)
+        val prod = MirrorTextureProducer(surf, width, height, dw, dh, phoneW, phoneH, phoneDpi, dpi)
+        if (!prod.init()) {
+            prod.release()
+            return "el productor de textura del espejo no abrió GL"
+        }
+        mirrorProducer = prod
+        // **La flag que mantiene la display encendida cuando el móvil entra en idle.** Android pone en `OFF`
+        // toda display (las virtuales incluidas), y eso es la pantalla negra con enlace vivo que el rider
+        // lee. `VIRTUAL_DISPLAY_FLAG_SHOULD_DEFAULT_TO_ON_WHEN_IDLE` (AOSP `1 << 6`, Android 13) no está en
+        // el SDK público, así que el valor se escribe como la constante AOSP y la reflexión es la
+        // comprobación: si el teléfono expone el campo, los dos números tienen que coincidir, y el log los
+        // escribe los dos.
         val idleOnFromSdk = runCatching {
             DisplayManager::class.java.getField("VIRTUAL_DISPLAY_FLAG_SHOULD_DEFAULT_TO_ON_WHEN_IDLE")
                 .getInt(null)
         }.getOrDefault(0)
         val idleOn = 1 shl 6
-        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
             idleOn
-        val display = dm.createVirtualDisplay(
-            "KoveNavTft", width, height, dpi, surface, flags, null, null,
-        )
-        codec = encoder
-        inputSurface = surface
-        virtualDisplay = display
-        displayId = display.display.displayId
-        displayProp = display.display
-        streaming = true
-        encoder.start()
-        loop = Thread(::pumpLoop, "kove-encoder").also {
-            it.isDaemon = true
-            it.start()
-        }
-        KoveLog.add(
-            "Mirror",
-            "VirtualDisplay ${width}x$height@$dpi displayId=$displayId · pantalla encendida cuando el " +
-                "móvil está idle (flag=$idleOn, SDK dice $idleOnFromSdk) · la pantalla negra con enlace " +
-                "vivo es esta display en OFF",
-        )
-    }
-
-    /**
-     * **El espejo de la pantalla del móvil** (`MediaProjection` + `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`).
-     * Es la vía que el rider pidió para el móvil encendido: la display virtual no lleva una ventana de
-     * la app, lleva **el contenido de la display del teléfono**, y el sistema lo vuelca en la superficie
-     * del encoder. Así, cuando el mapa del teléfono se mueve, la TFT se mueve: no hay que aplicar la
-     * cámara a ninguna ventana, y la app **no** pide teselas.
-     *
-     * La display toma el tamaño del encoder (600x1024@320), que es el panel nativo de la Kove; la
-     * relación de la pantalla del teléfono se anota en el log, porque una relación distinta es la que el
-     * rider ve estirada en la pantalla de la moto, y eso lo decide la prueba física.
-     *
-     * El espejo muere con la pantalla: al dormir el móvil el sistema deja de volcar contenido, así que
-     * esta vía es la del móvil encendido y el pintado es el del bolsillo.
-     */
-    fun startScreenMirror(projection: MediaProjection): String {
-        if (streaming) return "encoder ya corriendo"
-        val (encoder, surface) = configureEncoder()
-        codec = encoder
-        inputSurface = surface
-        streaming = true
-        encoder.start()
-        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
         val vd = projection.createVirtualDisplay(
-            "KoveNavMirror", width, height, dpi, flags, surface, null, null,
-        ) ?: return "la display del espejo no se creó (MediaProjection rechazó la superficie)"
+            "KoveNavMirror", dw, dh, dpi, flags, prod.vdSurface, null, null,
+        ) ?: run {
+            detachMirror()
+            return "la display del espejo no se creó (MediaProjection rechazó la superficie)"
+        }
         virtualDisplay = vd
         displayId = vd.display.displayId
         displayProp = vd.display
-        loop = Thread(::pumpLoop, "kove-encoder").also {
-            it.isDaemon = true
-            it.start()
-        }
-        // The phone panel the rider is mirroring: its aspect is what the Kove screen shows.
-        val shape = runCatching {
-            val m = context.getSystemService(android.view.WindowManager::class.java)
-                .currentWindowMetrics.bounds
-            val pa = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", m.width() / m.height().toFloat())
-            val da = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", width / height.toFloat())
-            "teléfono ${m.width()}x${m.height()} (relación $pa), display ${width}x$height (relación $da): " +
-                "el cuadro se escala a la display, y la prueba física dice si la Kove estira o mete bandas"
-        }.getOrDefault("teléfono?=?")
+        val pa = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", phoneW.toFloat() / phoneH)
+        val da = String.format(java.util.Locale.forLanguageTag("es"), "%.3f", dw.toFloat() / dh)
         KoveLog.add(
             "Mirror",
             "espejo de la pantalla del móvil (AUTO_MIRROR, sin ventana de la app) · display $displayId " +
-                "${width}x$height@$dpi · la superficie del encoder la escribe el sistema · $shape · " +
-                "bits/píxel $bitFactor (capa ${MapLayers.tileLyrs(KoveState.mapType.value)}), **fijo**: con el móvil " +
-                "encendido la superficie es la de la display, así que cambiar de capa no reinicia el encoder; el " +
-                "factor se toma al volver a `Iniciar mirroring`, y el pintado (móvil apagado) sí se reinicia.",
+                "$dw" + "x$dh@$dpi · teléfono $phoneW" + "x$phoneH (relación $pa), display $dw" + "x$dh (relación $da) · " +
+                "el sistema escribe la display y el productor la encaja a $width" + "x$height · " +
+                "${prod.statusLine()} · bits/píxel $bitFactor, clave cada $keyframes s · flag idle=$idleOn " +
+                "(SDK dice $idleOnFromSdk)",
         )
-        return "espejo de la pantalla del móvil · display $displayId"
+        return "espejo de la pantalla del móvil · display $displayId $dw" + "x$dh"
+    }
+
+    /** Suelta la display del espejo y su productor. **El códec y el socket de vídeo quedan vivos**: soltar el
+     *  productor es dejar de escribir la superficie. La display se suelta porque el token de
+     *  `MediaProjection` sólo crea una display, y `releaseProjection()` es el paso que la mata. */
+    fun detachMirror() {
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        displayProp = null
+        displayId = -1
+        runCatching { mirrorProducer?.release() }
+        mirrorProducer = null
+    }
+
+    /** Suelta el productor del pintado (el escritor GL) **sin tocar el códec ni la superficie**: la superficie
+     *  del códec sigue viva y la próxima vez que el pintado entra, [GlFrameWriter] se monta sobre la misma
+     *  superficie. El codificador emite cuadros del keyframe que el ticker pide cada segundo, así que soltar el
+     *  escritor no corta el socket. */
+    fun detachPaint() {
+        runCatching { glWriter?.release() }
+        glWriter = null
     }
 
     /**
@@ -261,24 +308,17 @@ class PresentationEncoder(
      * (`frames GL` in [GlFrameWriter.statusLine]), because the picture has no display to be black on.
      */
     fun startAppPaint() {
-        if (streaming) return
-        val (encoder, surface) = configureEncoder()
-        codec = encoder
-        inputSurface = surface
-        streaming = true
-        encoder.start()
-        loop = Thread(::pumpLoop, "kove-encoder").also {
-            it.isDaemon = true
-            it.start()
-        }
-        val w = GlFrameWriter(surface, width, height)
+        if (glWriter != null) return
+        if (!ensureCodec()) return
+        val surf = inputSurface ?: return
+        val w = GlFrameWriter(surf, width, height)
         w.init()
         glWriter = w
         KoveLog.add(
             "Mirror",
-            "encoder alimentado por la app, sin display · ${w.statusLine()} · la app pinta el mapa, las " +
-                "tejas y el anillo, y el teléfono puede dormir (el log de la display ya no manda el cuadro) " +
-                "· bitrate ${width * height * bitFactor} (${bitFactor} bits/píxel)",
+            "productor de pintado montado (el cuadro lo compone la app, sin display) · ${w.statusLine()} · " +
+                "bits/píxel $bitFactor, clave cada $keyframes s, bitrate ${width * height * bitFactor} · " +
+                "el códec y el socket no se tocaron: cambiar de productor no es cambiar el códec",
         )
     }
 
@@ -298,38 +338,67 @@ class PresentationEncoder(
      * is reconfigured. A failed configure stops the paint path (the Kove keeps the last picture) and the
      * log says the reason, not a crash.
      */
-    fun restartForBitFactor(newFactor: Int) {
-        if (!TftBitFactor.needsRestart(bitFactor, newFactor)) return
-        if (!streaming || glWriter == null) {
-            // No stream: the next start configures with the new factor, so no codec to restart.
-            bitFactor = newFactor
-            return
-        }
+    /** **Reconfigurar el códec sin cerrar el socket.** El códec se para, se suelta la superficie y se
+     *  reconfigura con la mesa nueva; el bucle de bombeo se detiene y arranca unido al códec nuevo (el hilo
+     *  viejo quedó unido al códec viejo), y el sumidero (el socket de vídeo de la Kove) **no se toca**: la
+     *  cabeza se recoloca con el próximo keyframe, porque la SPS/PPS viaja con cada cuadro clave.
+     *  El productor que estaba montado se suelta, porque su superficie es la superficie vieja.
+     *  `restartForBitFactor` lo llama en el pintado, y `startScreenMirror` en la puerta del espejo. */
+    private fun reconfigureCodec(newFactor: Int, newKeyframes: Int): Boolean {
+        val hadPaint = glWriter != null
         bitFactor = newFactor
+        keyframes = newKeyframes
         runCatching {
-            codec?.stop()
-            codec?.release()
-            glWriter?.release()
+            streaming = false
+            loop?.interrupt()
+            loop = null
+            runCatching { codec?.stop() }
+            runCatching { codec?.release() }
+            runCatching { glWriter?.release() }
+            glWriter = null
+            runCatching { inputSurface?.release() }
+            inputSurface = null
             val (enc, surf) = configureEncoder()
             codec = enc
             inputSurface = surf
-            val w = GlFrameWriter(surf, width, height)
-            w.init()
-            glWriter = w
             enc.start()
+            streaming = true
+            startPump()
+            // El pintado vuelve sobre la superficie nueva; el espejo monta su productor después, en la
+            // puerta del espejo.
+            if (hadPaint) {
+                val w = GlFrameWriter(surf, width, height)
+                w.init()
+                glWriter = w
+            }
             KoveLog.add(
                 "TFT",
-                "el encoder se reinicia con $newFactor bits/píxel (capa ${MapLayers.tileLyrs(KoveState.mapType.value)}) " +
-                    "· bitrate ${width * height * newFactor} · ${w.statusLine()} · la Kove se recoloca con el próximo cuadro sync",
+                "el códec se reconfigura con $newFactor bits/píxel y clave cada $newKeyframes s " +
+                    "(capa ${MapLayers.tileLyrs(KoveState.mapType.value)}) · bitrate ${width * height * newFactor} " +
+                    "· la Kove se recoloca con el próximo sync · el socket de vídeo no se cerró",
             )
         }.onFailure { e ->
             streaming = false
             KoveLog.add(
                 "TFT",
-                "el encoder no se reinició con $newFactor bits/píxel: ${e.javaClass.simpleName}: ${e.message} " +
-                    "· el pintado se detiene, la Kove guarda el último cuadro",
+                "el códec no se reconfiguró con $newFactor bits/píxel: ${e.javaClass.simpleName}: ${e.message} " +
+                    "· el stream se detiene, la Kove guarda el último cuadro",
             )
         }
+        return streaming
+    }
+
+    fun restartForBitFactor(newFactor: Int, newKeyframes: Int = keyframes) {
+        if (!TftBitFactor.needsRestart(bitFactor, newFactor)) return
+        if (!streaming || glWriter == null) {
+            // No stream: the next start configures with the new factor, so no codec to restart.
+            bitFactor = newFactor
+            keyframes = newKeyframes
+            return
+        }
+        // El pintado es el camino que la app posee: el factor manda, y el escritor GL se monta sobre la
+        // superficie nueva. `reconfigureCodec` es la única puerta que para el códec, y el socket no se cierra.
+        reconfigureCodec(newFactor, newKeyframes)
     }
 
     /** One frame the app composed, straight to the encoder. */
@@ -353,116 +422,33 @@ class PresentationEncoder(
         }
     }
 
-    /** The GL writer, for the bench and the status line. */
-    fun glStatus(): String = glWriter?.statusLine() ?: "sin escritor GL"
+    /** Los dos productores, para la carta de estado y el log: el del espejo (textura OES de la display) y el
+     *  del pintado (bitmap de la app). La línea dice cual de los dos está montado, y el campo lee el cuadro que
+     *  la Kove está recibiendo. */
+    fun glStatus(): String =
+        (mirrorProducer?.statusLine() ?: "sin productor de textura") + " · " +
+            (glWriter?.statusLine() ?: "sin escritor GL")
 
+    /** La superficie y el códec, para el sondeo de la mesa (la firma vive en `PresentationEncoderProbes.kt`). */
+    internal fun probeSurface(): Surface? = inputSurface
+    internal fun probeCodec(): MediaCodec? = codec
 
-    /** The state of the TFT display in words, the line the field log needs to read a black screen:
-     *  `ON` means the display paints and the frames reach the TFT; `OFF` means the phone put the display
-     *  to sleep, so the mirror link can be connected and the bike screen black. */
+    /** **El estado medido de la display virtual**, en las palabras del rider. La tanda del 2026-11-28 midió la
+     *  línea culpando al móvil (`pantalla TFT OFF (el móvil la durmió)`) con el teléfono **despierto** y
+     *  `ENCENDIDA`: la display virtual del espejo estaba en OFF, y eso es lo que la línea tiene que decir, con
+     *  el id y el tamaño de la display, porque `Display#state` es la única fuente del estado de la pantalla de
+     *  la Kove. Sin display (el pintado no tiene display), la línea dice que el estado es el contador del
+     *  productor, no una pantalla dormida. */
     fun displayStateLine(): String {
-        val d = displayProp ?: return "pantalla TFT=?"
+        val d = displayProp ?: return "sin display (el pintado pinta su cuadro, no hay pantalla que dormir)"
         val s = if (android.os.Build.VERSION.SDK_INT >= 33) d.state else -1
-        return "pantalla TFT " + when (s) {
+        return "display $displayId ${d.width}x${d.height} · pantalla TFT " + when (s) {
             1 -> "ON (pinta)"
-            2 -> "OFF (el móvil la durmió: la TFT queda negra con el enlace vivo)"
+            2 -> "OFF (la display virtual está dormida: la TFT queda negra con el enlace vivo)"
             3, 4 -> "DOZE (media luz: casi nunca pinta)"
             6, 7 -> "DIM"
             else -> "state=$s"
         }
-    }
-
-    /**
-     * The bench probe of the one surface the app owns.
-     *
-     * `encoder.createInputSurface()` belongs to the app, and today the app hands it to
-     * `createVirtualDisplay` as the display's output surface, so **the display compositor is the
-     * writer** and the app is the reader. `screencap` measured what that means on this Xiaomi: with
-     * the phone screen on the display holds the panel (map, tiles, bands), and 12 s after
-     * `KEYCODE_POWER` the same display is 100 % black pixels while `Display#state` keeps answering
-     * `ON`. A service can write bytes all it wants; it cannot make a display compose.
-     *
-     * The probe writes **one frame from the app** into that same surface, so the field log answers
-     * the question that decides the architecture: do the encoder frames grow when the app paints
-     * (`frames` rises with `Display#state=OFF`) → the app owns the picture, and the map can stay
-     * alive in the pocket, exactly what MudNav-like apps do; or the surface stays closed to the
-     * compositor (`lockCanvas` returns null / `frames` never moves) → the app cannot paint the
-     * stream, and the phone screen must stay awake.
-     */
-    fun appPaintProbe(label: String): String {
-        val s = inputSurface ?: return "sondeo: sin superficie de encoder"
-        if (!s.isValid) return "sondeo: superficie invalidada"
-        val t0 = SystemClock.elapsedRealtime()
-        val canvas = runCatching { s.lockCanvas(null) }.getOrNull()
-        if (canvas == null) {
-            return "sondeo: lockCanvas devolvió null · superficie $s.isValid · frames=${KoveState.frames.value} · la superficie es del compositor"
-        }
-        val w = canvas.width
-        val h = canvas.height
-        canvas.drawARGB(255, 200, 30, 30)               // red field: a colour the log can identify
-        canvas.drawText("PROBE $label", 20f, (h / 2).toFloat(), android.graphics.Paint().apply {
-            color = 0xffffffff.toInt()
-            textSize = 40f
-        })
-        val t1 = SystemClock.elapsedRealtime()
-        runCatching { s.unlockCanvasAndPost(canvas) }
-            .onFailure { e -> return "sondeo: unlockCanvasAndPost rechazado: ${e.message}" }
-        return "sondeo de la superficie de encoder: canvas ${w}x$h · lock ${t1 - t0} ms · frames=${KoveState.frames.value} bytes=${KoveState.bytesSent.value} · pantalla ${displayStateLine()}"
-    }
-
-    /**
-     * The second half of the bench: **a surface the app can write**. `createInputSurface()` hands the
-     * encoder a surface, and in the first probe (`lockCanvas devolvió null`) the answer was that the
-     * compositor owns it — an app cannot paint the surface of a display it does not own.
-     *
-     * `ImageReader` is the public API for that job: it gives the app a `Surface` the app **is** the
-     * producer of, and it hands back the bytes in `YUV_420_888`, the format the H.264 encoder accepts
-     * (`COLOR_FormatYUV420SemiPlanar`). A frame written by the app is a frame the encoder encodes,
-     * with no display, with no screen and with the phone asleep — which is the MudNav-style shape the
-     * rider asked for.
-     *
-     * The probe writes one flat red frame and reports the bytes that reach the encoder, so the field
-     * log answers whether the app owns the picture, before any map drawing is built on top of it.
-     */
-    fun appSurfaceProbe(): String {
-        val c = codec
-        val s = inputSurface
-        val lockFails = s != null && runCatching { s.lockCanvas(null) }.getOrNull() == null
-        val reader = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3)
-        val out = reader.surface
-        val t0 = SystemClock.elapsedRealtime()
-        val canvas = runCatching { out.lockCanvas(null) }.getOrNull()
-        if (canvas == null) {
-            reader.close()
-            return "sondeo 2: ImageReader también devuelve null en lockCanvas · superficie del encoder " +
-                "escrita por el compositor (lockCanvas null=$lockFails) · la app no puede pintar sus frames"
-        }
-        canvas.drawARGB(255, 210, 40, 40)
-        canvas.drawText("APP FRAME", 20f, (canvas.height / 2).toFloat(), android.graphics.Paint().apply {
-            color = 0xffffffff.toInt()
-            textSize = 44f
-        })
-        runCatching { out.unlockCanvasAndPost(canvas) }
-            .onFailure { e -> reader.close(); return "sondeo 2: unlockCanvasAndPost rechazado: ${e.message}" }
-        var first: Image? = null
-        var spin = 0
-        while (first == null && spin < 140) {
-            first = runCatching { reader.acquireNextImage() }.getOrNull()
-            spin += 1
-            if (first == null) Thread.sleep(15)
-        }
-        if (first == null) {
-            reader.close()
-            return "sondeo 2: la app pintó y postea, ImageReader no entregó imagen en 2 s · " +
-                "superficie del encoder escrita por el compositor (lockCanvas null=$lockFails)"
-        }
-        val planes = first.planes.map { p -> p.buffer.remaining() }
-        val bytes = planes.sum()
-        first.close()
-        reader.close()
-        return "sondeo 2: la app pintó ${width}x$height en su propia superficie y la imagen llegó al encoder · " +
-            "imagen ${bytes} bytes (planes=$planes) · lock+post+lectura ${SystemClock.elapsedRealtime() - t0} ms · " +
-            "superficie del encoder escrita por el compositor (lockCanvas null=$lockFails) · pantalla ${displayStateLine()}"
     }
 
     /** Force a keyframe so the TFT decoder can lock onto the stream. */
@@ -558,6 +544,10 @@ class PresentationEncoder(
         try { virtualDisplay?.release() } catch (_: Exception) {}
         virtualDisplay = null
         displayProp = null
+        // El productor del espejo suelta su EGL y su SurfaceTexture; el pintado suelta el escritor GL. Los dos
+        // se sueltan antes de soltar la superficie del códec, porque la superficie es la que el códec libera.
+        try { mirrorProducer?.release() } catch (_: Exception) {}
+        mirrorProducer = null
         try { glWriter?.release() } catch (_: Exception) {}
         glWriter = null
         try { inputSurface?.release() } catch (_: Exception) {}

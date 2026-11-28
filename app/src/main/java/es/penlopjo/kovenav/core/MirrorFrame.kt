@@ -159,6 +159,51 @@ object MirrorFrame {
         return ((PANEL_W - dw * s) / 2f).roundToInt()
     }
 
+    /** El **encaje** que el productor de textura del espejo pinta: el rectángulo de la panel donde entra el
+     *  cuadro de la display, y la franja de la textura que se muestrea.
+     *  `x, y, w, h` son px de la panel, con `y` **desde abajo** (el `glViewport` de GL). `u0..u1` y `v0..v1`
+     *  son las coordenadas de textura de la display que entran en ese rectángulo: en `recorta` la franja
+     *  recortada deja de estar en la textura, y en los otros dos modos la textura entra entera.
+     *  **La escala es la mínima en `recorta` y `encaja`, y exacta en `estira`**: una escala vertical mayor
+     *  que la horizontal es la letra estirada que el rider lee en la moto, así que `recorta` no estira, y
+     *  la franja recortada entra a su tamaño natural, con bandas de negro arriba y abajo. */
+    fun encajeOf(mode: String, phoneW: Int, phoneH: Int, cut: Cut): Encaje {
+        val (dw, dh) = displayOf(phoneW, phoneH)
+        if (dw <= 0 || dh <= 0) return Encaje(0, 0, PANEL_W, PANEL_H, 0f, 0f, 1f, 1f)
+        if (mode == STRETCH) return Encaje(0, 0, PANEL_W, PANEL_H, 0f, 0f, 1f, 1f)
+        if (mode == FIT) {
+            val s = minOf(PANEL_W.toFloat() / dw, PANEL_H.toFloat() / dh)
+            val w = (dw * s).roundToInt()
+            val h = (dh * s).roundToInt()
+            return Encaje((PANEL_W - w) / 2, (PANEL_H - h) / 2, w, h, 0f, 0f, 1f, 1f)
+        }
+        // `recorta`: la franja de la display que queda entre las dos bandas, a su escala natural.
+        val stripH = cut.stripH(dh)
+        if (stripH <= 0) return Encaje(0, 0, PANEL_W, PANEL_H, 0f, 0f, 1f, 1f)
+        val s = minOf(PANEL_W.toFloat() / dw, PANEL_H.toFloat() / stripH)
+        val w = (dw * s).roundToInt()
+        val h = (stripH * s).roundToInt()
+        return Encaje(
+            (PANEL_W - w) / 2,
+            (PANEL_H - h) / 2,
+            w,
+            h,
+            0f,
+            cut.topPx.toFloat() / dh,
+            1f,
+            (dh - cut.bottomPx).toFloat() / dh,
+        )
+    }
+
+    /** El encaje del cuadro de la display en la panel. `x, y, w, h` en px de la panel (`y` desde abajo, el
+     *  `glViewport`), `u0..v1` las coordenadas de textura que entran en él. */
+    data class Encaje(val x: Int, val y: Int, val w: Int, val h: Int, val u0: Float, val v0: Float, val u1: Float, val v1: Float) {
+        /** La línea del encaje, la que el log de campo lee para comprobar la mesa desde la TFT. */
+        fun line(mode: String, dw: Int, dh: Int): String =
+            "encaje $mode · display $dw" + "x$dh · viewport $x,$y ${w}x$h de panel · textura v $v0..$v1 · " +
+                "bandas de negro ${(PANEL_H - h) / 2} px arriba y abajo"
+    }
+
     /** El corte de la franja, en px de la display, medido desde los bordes de la pantalla. */
     data class Cut(val topPx: Int, val bottomPx: Int) {
         /** La franja que queda, en px de la display. */
@@ -194,6 +239,7 @@ object MirrorFrame {
             "%.3f".format(Locale.US, phoneW.toFloat() / phoneH) + " · modo $mode · franja recortada " +
             "${cut.topPx}+${cut.bottomPx} px · ${cut.stripH(dh)} px de pantalla · pad pedido " +
             "$padTopMm mm arriba y $padBottomMm mm abajo (densidad del teléfono $phoneDpi) · suelo de la " +
-            "letra ${mmToDisplayPx(LETTER_FLOOR_MM, tftDpi)} px de display"
+            "letra ${mmToDisplayPx(LETTER_FLOOR_MM, tftDpi)} px de display · " +
+            encajeOf(mode, phoneW, phoneH, cut).line(mode, dw, dh)
     }
 }
