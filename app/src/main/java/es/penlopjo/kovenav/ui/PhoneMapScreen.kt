@@ -574,32 +574,6 @@ fun PhoneMapScreen(
             }
         }
 
-        // ------------------------------------------------ the route line (the left rail)
-        // The rail is the line the rider asked for: it **fills** with the ride, and every mark that
-        // lies beside the road ahead is labelled with the km **por delante del rider**. It is a **left**
-        // band slot ([MapLeftBand]): its measured right edge is what the camera padding pays, so a
-        // framed route lands to the **right** of the labels, never behind them.
-        //
-        // Its height is the **whole room** the two measured walls leave: under the top band (SDK card,
-        // app turn card, radar, layers/search) and above the route card. It is not capped at 7 rows: the
-        // rider asked for the line to be as tall as the screen allows, and `RouteLine.lay` reparte las
-        // marcas por el raíl entero.
-        //
-        // Its floor is the line's own token `KoveScroll.LINE` (2 rows: the rider and one mark), **not**
-        // the scroll page floor `KoveScroll.MIN`: measured on the phone (density 3, guiding, top band
-        // bottom 1224 px, route card top 1500 px), the room is 228 px = **76 dp**, so a 120 dp floor
-        // painted **no** line at all — the field symptom the rider reported. Below 2 rows the rail is not
-        // painted: a line of labels the rider cannot read at 60 km/h is noise over the map.
-        //
-        // **Read-only**: it registers no ring key and no door. What is painted is the ticked POI kinds
-        // (`roadPoiCats`, the rows of Ajustes) plus the waypoints and the destination; the radar door
-        // stays the `📷` tile of the layers panel. It is drawn **after** the guidance column, and the
-        // guiding search is not drawn with a route loaded ([SearchRules]), so the line keeps the whole
-        // room the two walls leave.
-        //
-        // The density, the top band and the band px are read **above** (the camera padding pays the same
-        // measured walls), so the line pays the same numbers the panels drew.
-        val bottomTopPx = MapBottomBand.topPx.collectAsState().value
         // **La carta de telemetría** (A35): las banderas del grupo **Telemetría** de Ajustes y los datos. La
         // regla de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3), y la misma regla la pinta la
         // **panel pintado** de la Kove. Sin dato, la fila pinta `sin dato`: la carta no se oculta.
@@ -611,58 +585,23 @@ fun PhoneMapScreen(
             KoveState.batteryPct.collectAsState().value,
             KoveState.bike.collectAsState().value,
         )
-        val lineMarks = RouteLine.marks(route, coords, roadPois, radars, poiCats, lineKm, lineTotal, roadPts)
-        val railRoomHdp = with(density) {
-            MapCentre.railHeightPx(
-                topBandPx,
-                bottomTopPx,
-                (KoveSpace.SM * density.density).toInt(),
-                constraints.maxHeight,
-            ).toDp()
-        }
-        // The rail takes the **whole room**: tall as possible. The marks are spread by `lay`, not glued
-        // to a short row stack.
-        val railHdp = railRoomHdp
-        // Diagnosis of the paint door, once per change: the rider cannot tell "no line" from "no room",
-        // and the log is what says it. The two walls, the room, the rail the line takes and the marks it
-        // has are the four numbers the door reads.
-        //
-        // el `LaunchedEffect` va **sin条件**, con la guardia del sig dentro del cuerpo: el `if (lineSig !=
-        // lineLog)` alrededor del efecto escribía estado en composición, y la recomposición siguiente veía
-        // el `if` falso y **quitaba** el nodo del efecto, así que el cuerpo nunca corría — el raíl se
-        // colgaba de la banda del SDK medida (el dump lo muestra) y el log no decía la medida. La puerta
-        // sin log es la puerta que no se puede comprobar en el campo.
-        var lineLog by remember { mutableStateOf("") }
-        val lineSig = "${lineMarks.size}:${topBandPx}:${bottomTopPx}:${railHdp.value.toInt()}"
-        LaunchedEffect(lineSig) {
-            if (lineSig != lineLog) {
-                lineLog = lineSig
-                KoveLog.add(
-                    "map",
-                    "línea de ruta: ${lineMarks.size} marca(s), banda arriba " +
-                        "${topBandPx}px, carta arriba ${bottomTopPx}px, sala ${railRoomHdp.value.toInt()}dp, " +
-                        "raíl ${railHdp.value.toInt()}dp -> " +
-                        if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) "pintada" else "no pintada",
-                )
-            }
-        }
-        if (lineMarks.isNotEmpty() && lineTotal > 0.0 && railHdp >= KoveScroll.LINE.dp) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    // The line hangs **tight** to the left edge and to the bottom of the top band
-                    // (`KoveSpace.LINE_EDGE` / `KoveSpace.XS`): the rider asked for the rail to touch
-                    // the frame, not to float in a strip of map. The camera padding pays the
-                    // **measured** edge, so the framed route moves left with the card and never lands
-                    // behind the labels.
-                    .padding(
-                        start = KoveSpace.LINE_EDGE.dp,
-                        top = with(density) { topBandPx.toDp() } + KoveSpace.XS.dp,
-                    ),
-            ) {
-                PhoneRouteLine(lineMarks, lineTotal, lineKm, railHdp.value.toInt(), night)
-            }
-        }
+
+        // ------------------------------------------------ the route line (the left rail)
+        MapRail(
+            route = route,
+            coords = coords,
+            roadPois = roadPois,
+            radars = radars,
+            poiCats = poiCats,
+            roadPts = roadPts,
+            lineKm = lineKm,
+            lineTotal = lineTotal,
+            topBandPx = topBandPx,
+            maxHPx = constraints.maxHeight,
+            density = density,
+            night = night,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
 
         // ------------------------------------------------ the search gate (guiding)
         // The search surface is **not** drawn while guiding: the gate is [SearchRules] (the rider's rule,
