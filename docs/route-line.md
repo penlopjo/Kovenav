@@ -51,7 +51,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   real`). Con la cota vieja de **1,0 km**, el mark se pintaba en el km **proyectado** sobre el raíl, y el rider
   leía `⛽ 3,2 km` de una gasolinera de una carretera paralela a la que nunca llega desde esta carretera: la
   línea mentía sobre la vía real. La banda es la anchura de la vista desde el sillín a 60 km/h (**100-200 m**),
-  y el valor en vigor lo fija la lectura de campo. `RouteLine.cutMeters()` da la palabra en metros (Ajustes la
+  y el valor en vigor es **150 m**, fijado por la lectura del rider el 2026-11-28 (`parece que funciona mejor`).
+  `RouteLine.cutMeters()` da la palabra en metros (Ajustes la
   escribe), y `RouteLine.cutWords` escribe en el log de **las dos superficies** la cota, cuántos POI tickados
   entran, **la más lejos que entra** y **la más cerca que se queda fuera**: esas dos distancias son las que
   ajustan la banda sobre el manillar (si el rider ve la que entró, la cota está bien; si ve una de las que
@@ -70,8 +71,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   121 m) · 15 fuera (la más cerca 369 m)`, y la Kove pinta la misma medida: `línea TFT: 2 fila(s) en 182px de rail
   · 4 caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · 0/9 dentro (ninguna dentro) · 9 fuera (la más cerca 224 m)`.
   La lectura de la mesa **no es la lectura de la carretera**: el raíl de la mesa pintó 2 filas de 5 y la cota se
-  midió en las dos superficies, pero la banda de lo que se ve a 60 km/h sigue sin estar fijada por los ojos del
-  rider (A32 sigue abierta).
+  midió en las dos superficies. La banda de lo que se ve a 60 km/h quedó fijada por la lectura del rider el
+  2026-11-28 (`parece que funciona mejor`), y A32 se cerró con la cota de 150 m en vigor.
 - **El corredor de `RoadPois` admite ≤ 1,0 km, y NO es la cota del raíl**: la fila de la pill y de los chips
   es la **parada que el rider puede insertar** (una gasolinera a 800 m por un camino lateral es una parada
   válida), y el raíl es lo que el rider ve desde el sillín. Las dos tijeras **no se igualan**: con la cota del
@@ -460,5 +461,7 @@ La línea entra en la pantalla de la Kove, y el encuadre lo manda la cámara del
    `línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · ⛽ Gasolinera 📷 Radar · cota 150 m · 0/9 dentro (ninguna
    dentro) · 9 fuera (la más cerca 224 m)`. Las dos puertas que la mesa arregló: el `if/else` sin paréntesis
    (la cota salía sólo en `no pintada`) y la `línea TFT: carta cerrada: UI en TFT apagado` (con la carta cerrada
-   el log callaba). En la mesa la cota de 150 m pintó **2 filas** de las 5 que caben, así que la banda de 100-200 m
-   **sigue sin estar fijada por los ojos del rider**: hay que rodar.
+   el log callaba). En la mesa la cota de 150 m pintó **2 filas** de las 5 que caben, y la banda de 100-200 m
+   quedó fijada por la lectura del rider el 2026-11-28 (`parece que funciona mejor`): A32 cerrada con 150 m en
+   vigor. El item queda como **comprobación de regresión** en la carretera: la gasolinera de la vera se pinta y la
+   de la carretera paralela no.
