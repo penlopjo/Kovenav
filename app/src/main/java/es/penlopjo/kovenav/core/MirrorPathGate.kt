@@ -40,6 +40,15 @@ object MirrorPathGate {
     fun mirrorStartAllowed(consentGiven: Boolean, tokenSpent: Boolean): Boolean =
         consentGiven && !tokenSpent
 
+    /** **La puerta del espejo se abre con el productor, no con la cadena `mode`**: abre si el productor del
+     *  espejo no está montado, hay consentimiento y el token no está gastado. La medción del 2026-11-28: el
+     *  servicio fijó `mode = espejo` al arrancar (móvil encendido) antes de llamar a la puerta, la puerta salió
+     *  por `mode == espejo`, y el pintado no entró nunca: `sin productor de textura · sin escritor GL` y
+     *  `frames=0` en cada latido. La cadena nombra el cuadro, y **la marca de «el camino está vivo» es el
+     *  productor del codificador** (la misma regla que `paintStartAllowed`, medida el 2026-11-24). */
+    fun mirrorDoorOpen(consentGiven: Boolean, tokenSpent: Boolean, mirrorPathAlive: Boolean): Boolean =
+        !mirrorPathAlive && consentGiven && !tokenSpent
+
     /** The token is spent when a projection existed and is released. Releasing **no** projection (the
      *  auto-mirroring start without consent, the paint path taken at start) must not spend a token the
      *  rider never used, or `Iniciar mirroring` can never open the mirror afterwards. */

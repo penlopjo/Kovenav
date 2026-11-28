@@ -292,14 +292,17 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   el espejo de cámara encendido y el panel mandando; con el chip apagado el teléfono conserva su mapa
   (válvula de escape) y **la cámara del panel se publica igual**, porque el pintado no tiene otro mapa que
   pintar. 3 pruebas.
-- `MirrorPathGateTest` (10) — la puerta de las dos vías del encoder, escrita una sola vez en
+- `MirrorPathGateTest` (11) — la puerta de las dos vías del encoder, escrita una sola vez en
   `core/MirrorPathGate.kt`: la cadena `mode` **nunca** bloquea el arranque del pintado (la marca de «el
   pintado está vivo» es el pintado mismo, `frameSource != null`), un pintado vivo no se rearranca en cada
   latido de pantalla, el espejo necesita consentimiento y token no gastado, soltar una proyección que no
   existía **no** gasta el token, la aceptación que llega con el mirroring en marcha abre `startEspejo` desde
   `onStartCommand`, **la pantalla da el camino al entrar y luego escribe su línea sin cambiarlo**
   (`screenLine`: el pintado aguanta con el móvil encendido, el espejo deja de volcar y la display se duerme),
-  y el anillo se pinta sólo en el pintado (en el espejo la pantalla es de otra app). Es la puerta que dejó la
+  **la puerta del espejo se abre con el productor del codificador y no con la cadena `mode`**
+  (`mirrorDoorOpen`: la medción del banco del 2026-11-28 dejó el pintado sin entrar, `sin escritor GL` y
+  `frames=0`, porque el servicio escribió `mode = espejo` antes de llamar a la puerta), y el anillo se pinta
+  sólo en el pintado (en el espejo la pantalla es de otra app). Es la puerta que dejó la
   Kove en `Starting full screen nav...` con `frames=0 … sin escritor GL` el 2026-11-24.
 - `MirrorFrameTest` (16) — la mesa del encaje del espejo, en `core/MirrorFrame.kt`: la display virtual sigue el
   **aspect del teléfono** (600x1333 en el Xiaomi 1080x2400, no la panel de la Kove) y la superficie del encoder

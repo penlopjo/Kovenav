@@ -64,12 +64,20 @@ class PresentationEncoder(
 ) {
     /** The factor the encoder is configured with, read by the paint loop to decide the restart. */
     val currentBitFactor: Int get() = bitFactor
+    val currentKeyframes: Int get() = keyframes
     private var codec: MediaCodec? = null
     private var inputSurface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var glWriter: GlFrameWriter? = null
     /** El productor del espejo: la superficie de la display virtual y el encaje a la panel. */
     private var mirrorProducer: MirrorTextureProducer? = null
+    /** **La marca de «el productor está vivo» es el productor, no la cadena `mode`**: las dos puertas del
+     *  camino (`MirrorPathGate.mirrorDoorOpen` / `MirrorPathGate.paintStartAllowed`) miran el productor, y el
+     *  servicio escribe `mode` antes de llamar a la puerta. La medción del 2026-11-28: el servicio fijó
+     *  `mode = espejo` al arrancar (el móvil encendido), la puerta de `startEspejo` salió por la cadena, y el
+     *  pintado nunca entró: `sin productor de textura · sin escritor GL`, `frames=0` en cada latido. */
+    val mirrorPathAlive: Boolean get() = mirrorProducer != null
+    val paintPathAlive: Boolean get() = glWriter != null
     private var loop: Thread? = null
 
     @Volatile private var streaming = false
@@ -389,7 +397,10 @@ class PresentationEncoder(
     }
 
     fun restartForBitFactor(newFactor: Int, newKeyframes: Int = keyframes) {
-        if (!TftBitFactor.needsRestart(bitFactor, newFactor)) return
+        // La mesa tiene dos columnas (bits y clave), y el reinicio se mira contra **las dos**: la medción del
+        // 2026-11-28 salió `el códec se reconfigura con 2 bits/píxel y clave cada 1 s`, porque la clave del
+        // pintado (5) no entró en la comparación y se quedó con la clave del espejo (1).
+        if (bitFactor == newFactor && keyframes == newKeyframes) return
         if (!streaming || glWriter == null) {
             // No stream: the next start configures with the new factor, so no codec to restart.
             bitFactor = newFactor

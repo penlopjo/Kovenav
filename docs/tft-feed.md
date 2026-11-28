@@ -71,6 +71,41 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
   de la display (`displayStateLine`, con el id y el tamaño), porque el campo del 2026-11-28 leyó la línea vieja
   culpando al móvil (`pantalla TFT OFF (el móvil la durmió)`) con el teléfono **despierto** y `ENCENDIDA`.
 
+- **La marca de «un camino está vivo» es el productor del codificador, no la cadena `mode`**
+  (`PresentationEncoder.mirrorPathAlive` / `paintPathAlive`, `MirrorPathGate.mirrorDoorOpen` /
+  `paintStartAllowed`): el servicio escribe `mode` al arrancar (la pantalla da el camino), y si la puerta sale
+  por la cadena el otro camino no entra. Medido el 2026-11-28: `mode = espejo` sin consentimiento hizo salir
+  `startEspejo`, y el latido se quedó en `sin productor de textura · sin escritor GL` con `frames=0` durante
+  8 minutos.
+- **El reinicio de bits se mira contra las dos columnas de la mesa** (`restartForBitFactor`): bits y clave.
+  Con el codificador montado por la mesa del espejo (3 bits, clave cada 1), el pintado trajo los bits y dejó la
+  clave (`el códec se reconfigura con 2 bits/píxel y clave cada 1 s`), porque `paintTick` llamaba con la clave
+  por defecto. La línea medada y cerrada: `el códec se reconfigura con 2 bits/píxel y clave cada 5 s (capa m) ·
+  bitrate 1228800 · la Kove se recoloca con el próximo sync · el socket de vídeo no se cerró`.
+
+## El pintado con el móvil encendido está medido en la mesa (2026-11-28), y el espejo no
+
+- La mesa del banco (`tmp/field/2026-11-28-pintado-despierto`, Xiaomi 24117RN76E, WiFi de casa, moto
+  apagada, `am broadcast DEBUG_TFT` con la app en primer plano): el pintado entra con la pantalla
+  **encendida** (`modo pintado: la app pinta el frame · pintando a 30 fps`), la puerta `A` entra con el camino
+  (`conexiones 3 de 3 (pintado vivo, móvil encendido: en paralelo)`), la pantalla entera se llena en
+  `10-67 ms` con la cache del disco, `pintadas` sube `2 → 4 → 6 de 6`, `frame ms p50 4-5 ms`, y el PNG de
+  600x1024 que vuelca el servicio (`tft_service.png`) tiene **0,0 % de píxeles negros** en las cinco bandas
+  (`tools/png-probe.py`): la carta se pinta con el teléfono despierto, y es la primera vez que se mide
+  (el campo había leído `teselas 0 en memoria · z 0 · conexiones 0`, la carta negra).
+- **La pantalla escribió su línea sin tocar el camino**: apagar `el móvil apagó la pantalla: el pintado sigue
+  pintando (la app nunca necesitó la pantalla) · camino pintado`, encender `el pintado sigue pintando su
+  cuadro, el camino no cambia`, y **ningún latido lleva `Mirror: encoder stopped`**.
+- **El servicio no arranca desde atrás**: `am broadcast` sin la app en primer plano da
+  `ForegroundServiceStartNotAllowedException`, y la app lo dice con la puerta: `Iniciar mirroring con la
+  pantalla del móvil encendida`. El banco pone la app en primer plano antes del broadcast.
+- **El espejo con la aceptación del rider no se pudo medir en la mesa**: la sección `Mirroring en la TFT` (la
+  fila `Iniciar mirroring`) queda **por debajo del pliegue** de la página de `Conexión con la moto`, y la
+  página no es desplazable: las teclas ▲▼◀▶ que traen las filas son del anillo, no del teléfono
+  (`RemoteUiCompose`, y en el teléfono no hay teclado de paginación). La display del aspect del teléfono,
+  el `glViewport` de `encajeOf` y las tres filas de encaje **sólo se miden en la moto**, y `tools/fps.ps1`
+  tampoco tiene número sin la moto (el puerto de vídeo no tiene cliente: `frames descartados`).
+
 ## La puerta de entrar da el camino: `startEspejo` con el móvil encendido
 
 - `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, y la superficie

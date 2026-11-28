@@ -4,6 +4,7 @@ import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import android.os.SystemClock
@@ -27,8 +28,15 @@ internal fun MirrorService.paintTick() {
     // factor se lee al configurar el codec. Aquí se decide el reinicio en el **mismo hilo del
     // pintado**, antes de pintar, así ningún frame se pinta mientras el codec se reconfigura.
     val wantBits = TftBitFactor.of(KoveState.mapType.value)
-    if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits)) {
-        enc.restartForBitFactor(wantBits)
+    // **La mesa es por camino, y el reinicio paga las dos columnas**: el codificador que entró con la mesa del
+    // espejo (3 bits, clave cada 1) tiene que venir a la mesa del pintado (2 bits, clave cada 5) en este mismo
+    // reinicio. Medido el 2026-11-28 en el banco: el servicio montó el codificador con la mesa del camino de
+    // entrar (espejo), el pintado entró sin consentimiento, y la línea escribió `el códec se reconfigura con 2
+    // bits/píxel y clave cada 1 s` — los bits sí vinieron, la clave se quedó en la del espejo porque el bucle
+    // llamaba a `restartForBitFactor(wantBits)` con la clave por defecto.
+    val wantKeys = TftBitFactor.keyframesOfPath(MirrorPathGate.PINTADO)
+    if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits) || enc.currentKeyframes != wantKeys) {
+        enc.restartForBitFactor(wantBits, wantKeys)
     }
     // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
     // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps

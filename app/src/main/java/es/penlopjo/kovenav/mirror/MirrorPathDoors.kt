@@ -39,7 +39,13 @@ import es.penlopjo.kovenav.core.MirrorPathGate
  *  productor: **el códec no se para**, y si quedó con el factor del pintado se reconfigura una sola vez en
  *  esta puerta (`TftBitFactor.MIRROR`), sin cerrar el socket de vídeo. */
 internal fun MirrorService.startEspejo() {
-    if (mode == MirrorPathGate.ESPEJO) return
+    // **La puerta se abre con el productor, no con la cadena `mode`** (`MirrorPathGate.mirrorDoorOpen`): el
+    // servicio escribe `mode = espejo` al arrancar (la pantalla encendida da el camino), y si la puerta sale por
+    // la cadena, el pintado no entra nunca. Medido el 2026-11-28 en el banco del receiver: `camino espejo: el
+    // móvil está encendido` y luego `sin productor de textura · sin escritor GL` con `frames=0` en cada latido.
+    // El orden de la puerta es `MirrorPathGate.mirrorDoorOpen` (productor → consentimiento → token), y la
+    // cadena `mode` nombra el cuadro que ve la Kove, nunca el arranque.
+    if (encoder?.mirrorPathAlive == true) return
     // **The guard goes before the teardown.** Without the consent the mirror cannot exist, and closing the
     // paint path + starting it again on every `ACTION_SCREEN_ON` meant `encoder.stop()` + `startAppPaint()`:
     // the reconfigure closed the video socket of the TFT, the decoder lost the stream, and the bike screen

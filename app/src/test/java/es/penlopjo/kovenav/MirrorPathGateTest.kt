@@ -120,4 +120,16 @@ class MirrorPathGateTest {
         assertTrue(MirrorPathGate.screenLine(MirrorPathGate.PINTADO, false).contains("sigue pintando"))
         assertTrue(MirrorPathGate.screenLine(MirrorPathGate.NONE, true).contains("no cambia nada"))
     }
+
+    @Test
+    fun la_puerta_del_espejo_se_abre_con_el_productor_y_no_con_la_cadena_mode() {
+        // La medción del 2026-11-28 en el banco del receiver: el servicio escribió `mode = espejo` al arrancar
+        // (el móvil encendido) antes de llamar a la puerta, y `startEspejo` salió por `mode == espejo`; el
+        // pintado no entró nunca, y cada latido quedó en `sin productor de textura · sin escritor GL` y
+        // `frames=0`. La marca de «el camino está vivo» es el productor del codificador.
+        assertTrue(MirrorPathGate.mirrorDoorOpen(consentGiven = true, tokenSpent = false, mirrorPathAlive = false))
+        assertFalse(MirrorPathGate.mirrorDoorOpen(consentGiven = true, tokenSpent = false, mirrorPathAlive = true))
+        assertFalse(MirrorPathGate.mirrorDoorOpen(consentGiven = false, tokenSpent = false, mirrorPathAlive = false))
+        assertFalse(MirrorPathGate.mirrorDoorOpen(consentGiven = true, tokenSpent = true, mirrorPathAlive = false))
+    }
 }
