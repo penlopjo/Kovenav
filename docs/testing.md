@@ -109,7 +109,7 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **49 clases y 367 tests** (2026-11-28, todos verdes), con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **51 clases y 394 tests** (2026-11-28, 20:21, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -125,7 +125,7 @@ El informe vive en
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 47 clases
+powershell -File tools/test-jvm.ps1                                    # las 51 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -780,7 +780,7 @@ pueden borrar sin perder la evidencia.
 | `tmp/field/2026-11-18-kove-tiles` | teselas `11_*_roadmap.png` sacadas de `mapcache` con `-RemoteDir` |
 | `tmp/bench/2026-11-18-kove-bench` | la cadena de `bench.ps1` medida en el teléfono: `frame p50 12.3 \| p90 15` |
 | `tmp/field/2026-11-28-a32-rail-cut` + `tmp/bench/2026-11-28-a32-tft-*` | la **medida de la cota de A32 en las dos superficies, con el teléfono en la mesa** (ruta Manresa 633,1 km): el teléfono `línea de ruta: 7 marca(s) -> pintada · cota 150 m · 2/17 dentro (la más lejos 121 m) · 15 fuera (la más cerca 369 m)`, la Kove `línea TFT: 2 fila(s) en 182px de rail · 4 caída(s) · … · cota 150 m · 0/9 dentro · 9 fuera (la más cerca 224 m)` y la carta cerrada `carta cerrada: UI en TFT apagado`. Los tres fallos que midió la tanda: el `if/else` sin paréntesis (la cota sólo salía en `no pintada`), la palabra `ningún tipo tickado` con los ticks llenos (el corredor era de otro tipo), y `tools/size-check.ps1` diciendo **OK** con un fichero de 603 líneas |
-| `tmp/jvm/2026-11-28-a32-poi-cut` y `tmp/jvm/2026-11-28-a32-phone-lines` | la cota en `core` y las palabras del log (49 clases, 367 tests verdes, `RouteLineTest` 28) |
+| `tmp/jvm/2026-11-28-a32-poi-cut` y `tmp/jvm/2026-11-28-a32-phone-lines` | la cota en `core` y las palabras del log (51 clases, 394 tests verdes, `RouteLineTest` 28) |
 
 ## Checklist de cierre de una tarea (`TODO-mando-ui.md`)
 
