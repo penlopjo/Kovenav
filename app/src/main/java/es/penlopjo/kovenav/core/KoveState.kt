@@ -34,6 +34,13 @@ data class TbtInfo(
     val maneuverIcon: Bitmap? = null,
 )
 
+/** A new SDK step replaces the old one; missing destination totals retain the last known values. */
+internal fun TbtInfo.withKnownTotals(previous: TbtInfo): TbtInfo = copy(
+    totalMeters = previous.totalMeters,
+    remainingMeters = remainingMeters.takeIf { it >= 0 } ?: previous.remainingMeters,
+    remainingSeconds = remainingSeconds.takeIf { it >= 0 } ?: previous.remainingSeconds,
+)
+
 /** Bike data the Kove dashboard reports over BLE (`msg_id` 10 items). */
 data class BikeInfo(
     val tripCurrent: Int = -1,

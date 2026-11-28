@@ -31,6 +31,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.update
 
 /**
  * One destination of a route: a Places API (New) place id (address) or raw
@@ -56,8 +57,6 @@ class NavCoordinator(private val app: Application) {
 
     companion object {
         const val APP_NAME = "KoveNav"
-        const val STEPS_SERVICE = "es.penlopjo.kovenav/.nav.StepsDataService"
-        const val STEPS_CHANNEL = "kovenav-steps"
     }
 
     @Volatile internal var navigator: Navigator? = null
@@ -267,10 +266,12 @@ class NavCoordinator(private val app: Application) {
         }
         nav.addRemainingTimeOrDistanceChangedListener(100, 300) {
             val t = nav.getCurrentTimeAndDistance()
-            KoveState.tbt.value = KoveState.tbt.value.copy(
-                remainingMeters = t?.meters?.toInt() ?: -1,
-                remainingSeconds = t?.seconds?.toInt() ?: -1,
-            )
+            KoveState.tbt.update { previous ->
+                previous.copy(
+                    remainingMeters = t?.meters?.toInt() ?: -1,
+                    remainingSeconds = t?.seconds?.toInt() ?: -1,
+                )
+            }
         }
         nav.addNavigationSessionListener {
             KoveLog.add("nav", "New navigation session")
@@ -282,19 +283,21 @@ class NavCoordinator(private val app: Application) {
         nav.setTaskRemovedBehavior(Navigator.TaskRemovedBehavior.QUIT_SERVICE)
         nav.setSpeedAlertOptions(null)
         applyAudioSettings(nav)
-        nav.registerServiceForNavUpdates(
-            STEPS_SERVICE,
-            STEPS_CHANNEL,
-            NavigationUpdatesOptions.builder()
-                .setNumNextStepsToPreview(3)
-                // The SDK renders the turn arrows itself (the Google Maps icons) and
-                // sends them as bitmaps, so the phone turn card shows Google's own
-                // arrow. The Kove HUD icon table is not published, so the bitmaps are
-                // for the phone UI; the Kove NAVI JSON keeps sending the guessed ids.
-                .setGeneratedStepImagesType(NavigationUpdatesOptions.GeneratedStepImagesType.BITMAP)
-                .setDisplayMetrics(app.resources.displayMetrics)
-                .build(),
-        )
+        try {
+            val registered = nav.registerServiceForNavUpdates(
+                app.packageName,
+                StepsDataService::class.java.name,
+                NavigationUpdatesOptions.builder()
+                    .setNumNextStepsToPreview(3)
+                    // The phone and TFT use the SDK arrow; the Kove NAVI JSON uses guessed ids.
+                    .setGeneratedStepImagesType(NavigationUpdatesOptions.GeneratedStepImagesType.BITMAP)
+                    .setDisplayMetrics(app.resources.displayMetrics)
+                    .build(),
+            )
+            KoveLog.add("steps", if (registered) "servicio de maniobras registrado" else "el SDK no registró el servicio de maniobras")
+        } catch (e: SecurityException) {
+            KoveLog.add("steps", "registro del servicio de maniobras rechazado: ${e.message}")
+        }
     }
 
     private fun applyAudioSettings(nav: Navigator) {
@@ -388,11 +391,12 @@ class NavCoordinator(private val app: Application) {
         // point glued to the road of the trip that just ended.
         runCatching { roadSnapped?.resetFreeNav() }
             .onFailure { e -> KoveLog.add("nav", "resetFreeNav rechazado: ${e.message}") }
-        // The steps service is started by every SDK broadcast of the guidance and **nobody**
-        // ever stops it, so after `■` it stays as a started service in the app, alive through
-        // the `START_STICKY` restarts. The trip is over: the service goes with it.
-        runCatching { app.stopService(Intent(app, StepsDataService::class.java)) }
-            .onFailure { e -> KoveLog.add("nav", "stopService(steps) rechazado: ${e.message}") }
+        // The SDK binds this service: unregister it before releasing the navigator.
+        runCatching { navigator?.unregisterServiceForNavUpdates() }
+            .onSuccess { removed ->
+                if (removed == false) KoveLog.add("steps", "el SDK no retiró el servicio de maniobras")
+            }
+            .onFailure { e -> KoveLog.add("steps", "no se pudo retirar el servicio de maniobras: ${e.message}") }
         // The SDK's foreground service — the guidance notification the rider sees — is the
         // **navigator's** service, not guidance's: `stopGuidance()` alone leaves it alive for
         // the whole app session. The navigator is released: the SDK stops its service, and

@@ -4,19 +4,24 @@ import android.app.Service
 import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.TbtInfo
+import es.penlopjo.kovenav.core.withKnownTotals
 import es.penlopjo.kovenav.kove.KoveProtocol
 import com.google.android.libraries.mapsplatform.turnbyturn.TurnByTurnManager
-import com.google.android.libraries.mapsplatform.turnbyturn.model.Maneuver
 import com.google.android.libraries.mapsplatform.turnbyturn.model.NavInfo
 import org.json.JSONObject
+import kotlinx.coroutines.flow.update
 
 /**
  * Receives the turn-by-turn "steps data" the Navigation SDK pushes (the SDK has no
- * public maneuver API on `Navigator`, this broadcast is the source).
+ * public maneuver API on `Navigator`, the bound Messenger is the source).
  *
  * The payload is read with the SDK's own decoder, [TurnByTurnManager.readNavInfoFromBundle],
  * which unpacks the current step (maneuver, road, instruction), the distance to the
@@ -30,18 +35,22 @@ import org.json.JSONObject
 class StepsDataService : Service() {
 
     private val tbt by lazy { TurnByTurnManager.createInstance() }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) return START_STICKY
-        // After guidance stops, the SDK sends the last payload (the guidance-end goodbye).
-        // The service has no work after it, and `stopNavigation()` has already stopped it, so
-        // this broadcast must not leave it alive: if guidance is not running, this is the
-        // SDK saying goodbye, and the service closes itself.
-        if (!KoveState.navRunning.value) {
-            stopSelf()
-            return START_NOT_STICKY
+    private var lastStepAvailable: Boolean? = null
+    private val messenger = Messenger(Handler(Looper.getMainLooper()) { message: Message ->
+        if (message.what == TurnByTurnManager.MSG_NAV_INFO) {
+            receiveNavInfo(message.data)
+            true
+        } else {
+            KoveLog.add("steps", "mensaje del SDK no reconocido: ${message.what}")
+            false
         }
-        val extras = intent.extras ?: return START_STICKY
+    })
+
+    private fun receiveNavInfo(extras: Bundle) {
+        // The SDK can send the first step before navRunning is set after startGuidance().
+        if (KoveState.osmRiding.value ||
+            (!KoveState.navRunning.value && KoveRuntime.nav?.navigator?.isGuidanceRunning != true)
+        ) return
         val keys = extras.keySet().toList()
         if (KoveState.stepsKeys.value != keys) {
             KoveState.stepsKeys.value = keys
@@ -49,7 +58,7 @@ class StepsDataService : Service() {
         }
         val tbtInfo = parseNavInfo(extras) ?: parseLegacy(extras)
         if (tbtInfo != null) {
-            KoveState.tbt.value = tbtInfo
+            KoveState.tbt.update { previous -> tbtInfo.withKnownTotals(previous) }
             // The maneuver number is what the Kove HUD icon table needs, so the field
             // log has it without a PC.
             if (tbtInfo.maneuver >= 0) {
@@ -70,7 +79,6 @@ class StepsDataService : Service() {
                 KoveState.traveledRoute.value = traveled
             }
         }
-        return START_STICKY
     }
 
     /** SDK's official decoder: NavInfo has the current step and the path totals. */
@@ -84,7 +92,10 @@ class StepsDataService : Service() {
         val step = nav.currentStep
         val distance = nav.distanceToCurrentStepMeters ?: step?.distanceFromPrevStepMeters
         val road = step?.fullRoadName?.takeIf { it.isNotEmpty() } ?: step?.simpleRoadName.orEmpty()
-        if (distance == null && road.isEmpty() && nav.navState == 0) return null
+        if (lastStepAvailable != (step != null)) {
+            lastStepAvailable = step != null
+            KoveLog.add("steps", "actualización SDK: paso ${if (step != null) "disponible" else "sin datos"} · estado ${nav.navState}")
+        }
         return TbtInfo(
             maneuver = step?.maneuver ?: -1,
             road = road,
@@ -123,11 +134,7 @@ class StepsDataService : Service() {
                 distanceToStepMeters = distance ?: -1,
             )
         }
-        val cur = KoveState.tbt.value
-        return parsed?.copy(
-            remainingMeters = parsed.remainingMeters.takeIf { it >= 0 } ?: cur.remainingMeters,
-            remainingSeconds = parsed.remainingSeconds.takeIf { it >= 0 } ?: cur.remainingSeconds,
-        )
+        return parsed
     }
 
     private fun firstInt(bundle: Bundle, key: String): Int? {
@@ -143,5 +150,5 @@ class StepsDataService : Service() {
 
     private fun firstString(bundle: Bundle, key: String): String? = bundle.get(key) as? String
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder = messenger.binder
 }

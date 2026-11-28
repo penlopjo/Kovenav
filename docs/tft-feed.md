@@ -338,8 +338,9 @@ sin crear nuevas claves. El mirroring sigue capturando el móvil, no añade esta
 prueba física** de las reservas de la moto, la legibilidad y el mando.
 
 **Ajuste tras la foto del 2026-11-29:** el pie de llegada propio baja 128 px, a la mitad de la reserva
-inferior anterior. Los demás paneles conservan su límite anterior, sin ocupar el espacio entre ellos
-y el pie; los ajustes de márgenes del mirroring no cambian. La reserva física no está medida:
+inferior anterior. La telemetría baja hasta quedar justo encima del pie, con separación y sin invadir
+la columna de botones: sus páginas se ajustan a la altura disponible medida. Sin guía conserva su
+ancla anterior. Los ajustes de márgenes del mirroring no cambian. La reserva física no está medida:
 comprobar en la moto que el pie no queda bajo la banda de datos.
 
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:

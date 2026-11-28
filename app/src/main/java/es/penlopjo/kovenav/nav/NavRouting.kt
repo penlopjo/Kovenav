@@ -16,6 +16,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.TbtInfo
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.update
 
 /**
  * **El cálculo de rutas, solo.** Sale de `NavCoordinator.kt` por la regla dura 9 de AGENTS.md: `navigate`,
@@ -305,11 +306,13 @@ internal fun NavCoordinator.computeRoute(
             publishEnvelope(nav, "ruta guiada")
             val t = nav.getCurrentTimeAndDistance()
             val meters = t?.meters?.toInt() ?: -1
-            KoveState.tbt.value = KoveState.tbt.value.copy(
-                totalMeters = meters,
-                remainingMeters = meters,
-                remainingSeconds = t?.seconds?.toInt() ?: -1,
-            )
+            KoveState.tbt.update { previous ->
+                previous.copy(
+                    totalMeters = meters,
+                    remainingMeters = meters,
+                    remainingSeconds = t?.seconds?.toInt() ?: -1,
+                )
+            }
             KoveState.navStatus.value = "Guiding · ${waypoints.size} stop(s)"
             startTbtLoop()
         } else {

@@ -43,6 +43,22 @@ class PanelBandTest {
     }
 
     @Test
+    fun `telemetry moves down above the measured arrival footer`() {
+        val bottomStrip = 256
+        val footerHeight = 52
+        val gap = 10
+        val inset = PanelBand.telemetryBottomInset(bottomStrip, footerHeight, gap)
+        assertEquals(190, inset)
+        assertTrue(inset < bottomStrip + footerHeight)
+        assertEquals(256, PanelBand.telemetryBottomInset(bottomStrip, 0, gap))
+        val telemetryBottom = 1024 - inset
+        val footerTop = 1024 - PanelBand.arrivalBottomInset(bottomStrip) - footerHeight
+        assertEquals(gap, footerTop - telemetryBottom)
+        assertEquals(400, PanelBand.tileAvailableHeight(200, 768, 610, gap))
+        assertEquals(568, PanelBand.tileAvailableHeight(200, 768, null, gap))
+    }
+
+    @Test
     fun `the tile column fits the band in planning and guiding`() {
         // 7 guiding tiles + 6 gaps, and the 6 planning tiles (`N ◎ + − 🗺 🛣`): both must be inside the
         // band, the `■` above the bike-data strip (a tile under the strip is refused by the ring). The

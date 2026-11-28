@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -22,12 +23,14 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     val header = skin.Card(KoveShape.CARD, KoveStroke.NONE, KoveSpace.SM.toInt(), horizontal = true)
     val footer = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.SM.toInt())
     private val arrow = skin.tv("", KoveSp.TITLE, 0, bold = true)
+    private val arrowImage = ImageView(panel.context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
 
     init {
         arrow.gravity = Gravity.CENTER
+        header.addView(arrowImage, skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), skin.dpf(KoveSize.CONTROL_CIRCLE).toInt()))
         header.addView(arrow, skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
         header.addView(turn, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         footer.addView(arrival, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -43,6 +46,10 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
             KoveState.osmGuidance.value?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
         } else KoveProtocol.koveIcon(tbt.maneuver)
         val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
+        val bitmap = tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
+        arrowImage.setImageBitmap(bitmap)
+        arrowImage.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+        arrow.visibility = if (bitmap == null) View.VISIBLE else View.GONE
         arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
         arrow.setTextColor(pal.onWarn)
         val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"

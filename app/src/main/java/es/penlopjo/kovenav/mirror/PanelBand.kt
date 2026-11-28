@@ -30,6 +30,13 @@ object PanelBand {
     const val INITIAL_RAIL_ROWS = 5
     /** Lower the arrival card while keeping the other panels in their previous safe band. */
     fun arrivalBottomInset(bottomStrip: Int): Int = bottomStrip.coerceAtLeast(0) / 2
+    fun telemetryBottomInset(bottomStrip: Int, footerHeight: Int, gap: Int): Int =
+        if (footerHeight > 0) arrivalBottomInset(bottomStrip) + footerHeight + gap.coerceAtLeast(0)
+        else bottomStrip.coerceAtLeast(0)
+
+    fun tileAvailableHeight(bandTop: Int, bandBottom: Int, telemetryTop: Int?, gap: Int): Int =
+        (minOf(bandBottom, telemetryTop?.minus(gap.coerceAtLeast(0)) ?: bandBottom) - bandTop)
+            .coerceAtLeast(0)
 
     /** The line occupies the measured guidance space remaining below the radar card. */
     fun lineHeight(guidanceHeight: Int, radarHeight: Int, topMargin: Int, bottomMargin: Int): Int =

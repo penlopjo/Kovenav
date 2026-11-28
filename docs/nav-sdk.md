@@ -6,6 +6,16 @@ pines) desde la mesa de `docs/design-tokens.md`. **La superficie de búsqueda (p
 franja, la línea, la carta de ruta y las tejas, y no pinta búsqueda. **Las teselas del mapa y las cartas de guía del
 SDK no son de la app**, y `StylingOptions` no da puerta para ellas.
 
+## Maniobras para la TFT
+
+El panel del móvil lo dibuja el SDK directamente; el de la TFT lee `KoveState.tbt`. El SDK entrega las
+maniobras a `StepsDataService` mediante un servicio enlazado y `Messenger` (`MSG_NAV_INFO`), registrado
+con el paquete y el nombre completo de la clase. El resultado del registro se anota en el log `steps` y
+se retira al parar la guía. Las actualizaciones de tiempo y distancia del destino llegan por otro
+listener, por lo que ver la llegada no confirma que lleguen las maniobras. Falta validar la recepción
+y la presentación en la TFT física. Cuando el SDK entrega su imagen de maniobra, el panel usa esa
+flecha; si no está disponible, utiliza el glifo de la aplicación.
+
 ## Lo que `StylingOptions` (8.1.0, medido con `javap`) expone
 
 - Sólo colores de tema (primario y secundario de día y de noche), letras, tamaños y tipos de letra
