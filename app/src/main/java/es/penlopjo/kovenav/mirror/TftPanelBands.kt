@@ -84,8 +84,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     }
     val lineLp = lineCard.layoutParams as LinearLayout.LayoutParams
     val radarHeightUsed = if (radarCard.visibility == View.VISIBLE) radarCard.height else 0
-    val lineHeight = (radarHeight - radarHeightUsed - lineLp.topMargin - lineLp.bottomMargin)
-        .coerceIn(0, lineCardHpx)
+    val lineHeight = PanelBand.lineHeight(radarHeight, radarHeightUsed, lineLp.topMargin, lineLp.bottomMargin)
     if (lineLp.height != lineHeight) {
         lineLp.height = lineHeight
         lineCard.layoutParams = lineLp

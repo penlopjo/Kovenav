@@ -421,7 +421,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      * El **rail** es el hueco medido del `lineView` en la carta `radarStack`: la Kove usa la altura real
      * del raíl cuando ya está layout, y `railHdp` solo como fallback antes de medir. El `lay` se hace en
      * esas px, con `rowHpx` de `KoveSize.BAR_ROW`. Las filas se reparten por todo el raíl; el panel no
-     * tiene scroll, así que la cota de 5 filas sigue siendo la lectura del strip y `tools/tft-bank.ps1`.
+     * tiene scroll: `lay` conserva las marcas que caben en la altura medida, sin moverlas.
 
      */
     internal fun TftPanelOverlay.renderLine(p: PanelSkin.Pal, uiMirrored: Boolean) {
@@ -439,7 +439,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val kinds = KoveRuntime.roadPoiCats.value
         val marks = RouteLine.marks(
             route, coords, KoveRuntime.roadPois.value, KoveRuntime.radars.value, kinds, km, total, road,
-        ).take(RouteLine.MAX_PANEL_MARKS)
+        )
         val railHpx = if (lineView.height > 0) lineView.height else skin.dp(railHdp.toInt())
         val rowHpx = skin.dp(KoveSize.BAR_ROW.toInt())
         val placed = RouteLine.lay(marks, total, railHpx, rowHpx, RouteLine.origin(km, total))
@@ -500,7 +500,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
     // ---------------------------------------------------------- the telemetry card
     /**
      * **La carta de telemetría pintada** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
-     *  pegada al **borde de abajo a la derecha**, **compacta** (`KoveSize.TELEMETRY_W`, letra `KoveSp.META`),
+     *  pegada al **borde de abajo a la derecha**, ajustada al texto (letra `KoveSp.META`),
      *  y la carta de ruta cuelga a la izquierda. Las filas vienen de `Telemetry.rows` (`core`) — la misma regla
      *  que el teléfono pinta (norma dura 3) — y los rótulos salen de `Telemetry.rowLine`: `Bat 87 %`, `Aut - km`,
      *  `Comb - l` (el valor que falta es `-`, y la unidad se queda).
@@ -519,9 +519,14 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         while (telemetryCard.childCount > 0) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
         val values = Telemetry.valuesOf(KoveState.batteryPct.value, KoveState.bike.value)
         rows.forEach { label ->
-            val lp = skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = skin.dp(KoveSpace.XS.toInt())
-            telemetryCard.addView(skin.tv(Telemetry.rowLine(label, values.getValue(label)), KoveSp.META, p.ink), lp)
+            val lp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (telemetryCard.childCount > 0) lp.topMargin = skin.dp(KoveSpace.XS.toInt())
+            telemetryCard.addView(
+                skin.tv(Telemetry.rowLine(label, values.getValue(label)), KoveSp.META, p.ink).apply {
+                    typeface = Typeface.MONOSPACE
+                },
+                lp,
+            )
         }
         telemetryCard.visibility = if (uiMirrored && rows.isNotEmpty()) View.VISIBLE else View.GONE
         // la puerta es audible, y dice la altura que la banda paga (norma dura 5)

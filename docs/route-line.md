@@ -104,11 +104,12 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   relleno que crece **desde el borde de abajo** (`PhoneRouteLine` pinta `h * (1 - fill)`, `LineView` de la
   TFT igual). El raíl de arriba hacia abajo ponía la carretera que queda **por debajo** del pulgar del
   rider y se leía al revés.
-- **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
+- **Tope de marcas**: hasta 7 en el móvil y la TFT (`MAX_MARKS`). La altura del
   raíl es el hueco medido entre las paredes; `lay` pone cada marca en la fila de **su propio km**
   (`y = railH - rowH - kmAlong / total * (railH - rowH)`, `RouteLine.slotOf`). En la TFT, el raíl usa la
   altura medida de `lineView`; sus hijos ocupan la altura real de la fila y el `lay` se recalcula cuando
-  cambia. La carta se limita al espacio entre capas y ruta; el tope sigue mandando cuántas marcas se pintan.
+  cambia. La carta ocupa todo el espacio disponible entre capas y ruta, sin solaparlas. El filtro
+  adicional de cinco de la TFT se eliminó: cortaba la llegada cuando había muchas marcas.
 - **Las dos puntas no se cortan** (medido en campo el 2026-11-27: `no se ve la llegada`). El `take(MAX_MARKS)`
   puro cortaba por km, y la `🏁` (`km = totalKm`, la más lejana) era la **primera en caer**. El tope se queda
   con la llegada y con los `MAX_MARKS - 1` más cercanos al rider. `RouteLineTest` lo mide con 10 gasolineras.

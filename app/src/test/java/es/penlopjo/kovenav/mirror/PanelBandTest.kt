@@ -4,6 +4,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.LineMark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,13 +43,13 @@ class PanelBandTest {
     }
 
     @Test
-    fun `the line card pays the rail, not the band`() {
+    fun `initial line height covers the fallback rail`() {
         val line = PanelBand.lineCardPx(density, scale)
         // rail (26 dp × 5 rows) + **one** META row (the title) + the card's own
         // padding (`LINE_PAD` twice): the card paints no POI summary under the rail, so it pays one
         // letter row, and the tight inner margin is the token, not a layout number
         assertEquals(
-            PanelBand.px(density, scale, KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS) +
+            PanelBand.px(density, scale, KoveSize.BAR_ROW * PanelBand.INITIAL_RAIL_ROWS) +
                 PanelBand.px(density, scale, KoveSp.META) +
                 2 * PanelBand.px(density, scale, KoveSpace.LINE_PAD),
             line,
@@ -108,6 +109,26 @@ class PanelBandTest {
         assertEquals(230, PanelBand.guidanceHeight(128, 768, 300, 550, 10))
         assertEquals(640, PanelBand.guidanceHeight(128, 768, null, null, 10))
         assertEquals(0, PanelBand.guidanceHeight(128, 768, 500, 450, 10))
+    }
+
+    @Test
+    fun `the rail uses all measured room and contracts when cards open`() {
+        assertEquals(620, PanelBand.lineHeight(640, 0, 10, 10))
+        assertEquals(160, PanelBand.lineHeight(280, 100, 10, 10))
+        assertEquals(0, PanelBand.lineHeight(80, 100, 10, 10))
+    }
+
+    @Test
+    fun `long rail keeps destination and nearby marks at their route positions`() {
+        val marks = (1..6).map { km ->
+            LineMark("gas", "⛽", "station", km * 5.0, km * 5.0, 0.0)
+        } + LineMark(RouteLine.DEST, "🏁", "finish", 36.0, 36.0, 0.0)
+        val placed = RouteLine.lay(marks, 36.0, 580, 34, RouteLine.origin(0.0, 36.0))
+        assertEquals(8, placed.size)
+        assertEquals(RouteLine.DEST, placed.first().mark.kind)
+        assertEquals(0, placed.first().y)
+        assertEquals(RouteLine.START, placed.last().mark.kind)
+        assertEquals(546, placed.last().y)
     }
 
     @Test

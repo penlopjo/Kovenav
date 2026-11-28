@@ -147,13 +147,6 @@ object KoveSize {
      *  `KoveSp.META`): 27 + 24 + 53 = **104 dp**. The name and the radar limit are not painted (the rail
      *  is a scale, not a list), so the card never gets wider, and the map keeps the room it needs. */
     const val LINE_W = 104f
-    /** The width of the **telemetry card** (A35, `Bat`/`Aut`/`Comb`, el borde de abajo a la derecha, y la
-     *  corrección del rider del 2026-11-27: **más pequeña, sin rótulo**). La mesa es la letra `META`
-     *  monoespaciada, y la fila más larga que la carta pinta es `Comb - l` (8 letras) — sin el rótulo
-     *  `TELEMETRÍA`, que antes medía la carta: 8 letras a `META` (53 dp) + `PAD` dos veces (24 dp) = 77 dp,
-     *  redondeado a **80 dp** para que las tres filas entren sin elipse. La carta no crece: el dato que no llega
-     *  es `-`, y la unidad se queda. */
-    const val TELEMETRY_W = 80f
     /** The speed circle inside the radar card, in dp. */
     const val LIMIT_CIRCLE = 42f
     /** The top room the SDK turn card occupies; the phone guidance card starts below it. */
@@ -457,5 +450,4 @@ fun kovePalInt(night: Boolean): KovePalInt {
         ring = p.ring.toArgb(),
     )
 }
-
 

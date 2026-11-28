@@ -316,12 +316,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  de la carta de radar, y es **read-only**: no registra clave, la puerta del
      *  aviso de radar sigue siendo `📷` de las capas.
      *
-     *  El rail (`railHdp`) es la altura de la carta en dp, y el `lay` se hace en los **px** de la pantalla
-     *  de la Kove (`skin.dp`), con la fila `KoveSize.BAR_ROW`. El rail y el tope de filas son la **misma
-     *  regla**: `BAR_ROW` por fila × `MAX_PANEL_MARKS` filas (26 dp × 5 = 130 dp → 182 px en la pantalla),
-     *  así que ninguna fila que el jinete pidió sale del rail y el `lay` del pintado no recorta. El hueco
-     *  que el stack deja (la carta de radar + la barra + la hoja) es **la lectura del campo**, no un
-     *  presupuesto: si la fila de la TFT sale del strip, `tools/tft-bank.ps1` lo mide. */
+     *  El raíl ocupa el hueco medido entre capas y carta de ruta, como en el teléfono. El `lay` usa
+     *  los píxeles medidos de la vista, con `railHdp` como fallback hasta el primer layout. */
     internal val lineCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, KoveSpace.LINE_PAD.toInt())
     internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
 
@@ -330,7 +326,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  `Telemetry.rows` (`core`), no de aquí (norma dura 3), y la carta es **superficie de solo lectura**: no
      *  registra clave de anillo (norma dura 2; el precedente es la **línea de progreso**). La altura **medida**
      *  de la carta es la que la banda de abajo paga, y la carta de ruta cuelga **encima** de ella. */
-    internal val telemetryCard = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.PAD.toInt())
+    internal val telemetryCard = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.XS.toInt())
     /** La altura medida de la carta, en px del lienzo. `applyBandOffsets` la lee después del layout. */
     internal var telemetryHpx = 0
 
@@ -338,15 +334,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val lineLabels = FrameLayout(context)
     /** Fallback del rail cuando la vista todavía no está medida: el tope de filas. Cuando el layout
      *  del panel da altura, la línea usa la altura medida del `lineView`, no este tope. */
-    internal val railHdp = KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS
-    /** The height of the line card in px: the rail of `railHdp` dp plus the **one** META row the card
-     *  reads (the title), with the same rule as the phone card (the phone reserves `BAR_ROW ×
-     *  MAX_PANEL_MARKS` for the rail and the card wraps its letters). The card paints **no POI summary
-     *  under the rail** (the rider took it out on 2026-11-23), so the card pays one letter row, not two.
-     *  The old `weight = 1` stretched the card until it
-     *  filled the whole band, so the line card painted **over** the route card at bottom-left: the
-     *  rider's report of 2026-11-23 says the panels of the TFT look big and cover each other. The card
-     *  pays the phone number, not the band. */
+    internal val railHdp = KoveSize.BAR_ROW * PanelBand.INITIAL_RAIL_ROWS
+    /** Initial height until the measured guidance walls determine the available space. */
     internal val lineCardHpx = PanelBand.lineCardPx(skin.density, skin.scale).toInt()
     /** La fila de telemetría pintada la última vez, para dedupicar la línea de log (A35). */
     internal var lastTelemetryRows = -1

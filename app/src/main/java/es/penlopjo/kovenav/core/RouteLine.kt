@@ -82,12 +82,8 @@ object RouteLine {
      *  The Places cut stays wider because a gas station can legally sit on a side road. */
     const val RADAR_MAX_OFF_KM = 0.05
 
-    /** The marks the phone paints, nearest ahead. */
+    /** The marks both surfaces paint, nearest ahead, retaining the destination. */
     const val MAX_MARKS = 7
-
-    /** The marks the Kove panel paints: the panel has no scroll, and the rail is 600 px wide, so
-     *  the labels the rider reads at a distance are capped shorter than on the phone. */
-    const val MAX_PANEL_MARKS = 5
 
     /** The default kinds, the two the rider named: radars and gas stations. */
     val DEFAULT_KINDS = setOf("radar", "gas")

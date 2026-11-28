@@ -279,9 +279,9 @@ internal class PanelSkin(val context: Context) {
     // The phone layout: pill, quick chips, results, and the route card hanging at the
     // bottom of the free space (the phone uses a weighted child, `fill = false`).
 
-    /** A **vertical** rail: the whole route as a line, filled from the top (the start) to the rider,
+    /** A **vertical** rail: the whole route as a line, filled from the bottom (the start) to the rider,
      *  with the tick of each mark at the y the **lay** computed for this panel. It is the view-tree
-     *  version of the canvas of `ui/PhoneRouteLine.kt`: same fill ratio, same discs, same glyphs, the
+     *  version of the canvas of `ui/PhoneRouteLine.kt`: same fill ratio, same coloured discs, the
      *  same `RouteLine.lay` in the px of this screen (`skin.dp`), so the same two marks 200 m apart drop
      *  the same way on the phone and on the bike (the kept mark stays at its true slot, see [RouteLine.lay]).
      *
@@ -327,21 +327,16 @@ internal class PanelSkin(val context: Context) {
                 canvas.drawPath(arrow, fill)
             }
             if (totalKm <= 0.0) return
-            val disc = Paint().apply { isAntiAlias = true; color = p.fill }
-            val glyph = Paint().apply {
-                isAntiAlias = true
-                textAlign = Paint.Align.CENTER
-                textSize = sp(KoveSp.META)
-            }
-            val r = dpf(KoveSize.MARK_R)
-            val fm = glyph.fontMetrics
+            val disc = Paint().apply { isAntiAlias = true }
+            val r = dpf(KoveSize.MARK_R) / 2f
             for (pl in placed) {
                 val y = pl.y.toFloat() + rowH / 2f
+                disc.color = when (pl.mark.kind) {
+                    RouteLine.DEST, "radar" -> p.warn
+                    RouteLine.WP -> p.ink
+                    else -> p.accent
+                }
                 canvas.drawCircle(cx, y, r, disc)
-                // el mismo color semántico que el móvil: radar y destino son atención (amarillo CRTDRD),
-                // la parada es la ruta (la tinta), el POI del corredor es acción (cian CRTDRD)
-                glyph.color = if (pl.mark.kind == RouteLine.DEST || pl.mark.kind == "radar") p.warn else p.ink
-                canvas.drawText(pl.mark.icon, cx, y - (fm.ascent + fm.descent) / 2f, glyph)
             }
         }
     }

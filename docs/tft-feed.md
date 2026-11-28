@@ -315,8 +315,15 @@ en el pintado. La línea `bandas: búsqueda … · guía … · raíl … · res
 medidas en el log. **Falta verificar con la TFT física**, tanto las dos rutas de vídeo como la
 legibilidad y el acceso a las páginas con el mando.
 
+**Comparación móvil/TFT de las 23:27:** el raíl TFT seguía limitado a cinco filas de altura y recortaba
+la llegada antes de distribuir las marcas. Ahora ocupa el hueco medido completo, sin superar las paredes
+de capas y ruta, y usa las mismas marcas del móvil; los puntos del raíl usan los mismos colores y tamaño
+relativo. La telemetría se ajusta al ancho real de sus filas, con letra monoespaciada y padding `XS`
+como el móvil, para que se lean `Aut 393 km` y `Comb 0,0 l`. La cabecera amarilla del SDK sigue
+desactivada en la ventana TFT para no duplicar el indicador propio de la moto. **Pendiente prueba física**.
+
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
-`lineCardPx` = el raíl (`BAR_ROW × MAX_PANEL_MARKS`) + **una** fila `KoveSp.META` (el título: la carta no
+`lineCardPx` inicial = el raíl (`BAR_ROW × INITIAL_RAIL_ROWS`) + **una** fila `KoveSp.META` (el título: la carta no
 pinta resumen de POIs debajo del raíl, el rider lo sacó el 2026-11-23) + dos `KoveSpace.SM`;
 `routeCardPx` = `band × 0.35`; `guidancePx` = la carta de radar + `SM` + la carta de línea; la suma de
 la guía y la carta de ruta **cabe en la banda** (341,6 + 224 = 565,6 ≤ 640). La carta de capas entra en
@@ -622,7 +629,7 @@ línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Aju
 ## La carta de telemetría pintada, y la caza de los datos de la moto (A35)
 
 La carta nueva del rider (2026-11-27) se pinta **compacta y pegada al borde de abajo a la derecha** de la Kove
-(`KoveSize.TELEMETRY_W` = 80 dp, letra `skin.sp(KoveSp.META)`, **sin rótulo**, `Gravity.BOTTOM | Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
+(ancho ajustado al texto, letra `skin.sp(KoveSp.META)`, **sin rótulo**, `Gravity.BOTTOM | Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
 `core/Telemetry.kt` (norma dura 3: la pintan el teléfono y la panel con los mismos Flows), y el pintado es la
 sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida de la carta es la banda de abajo).
 

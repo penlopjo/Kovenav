@@ -340,8 +340,8 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   nuevas) y las palabras **no son llave del anillo**. 5 pruebas.
 - `PanelBandTest` — las ranuras de la banda del pintado, como matemática pura (densidad 2.0, factor 0.7,
   banda 640 px): la columna de tejas de 6 y 7 cabe en la banda; la carta de la línea paga el raíl
-  (`BAR_ROW × MAX_PANEL_MARKS`) + una fila `META` + **su propio padding** (`KoveSpace.LINE_PAD` dos veces) y **no**
-  la banda; la guía (radar + línea) y el 35 % de la carta de ruta
+  inicial (`BAR_ROW × INITIAL_RAIL_ROWS`) + una fila `META` + **su propio padding** (`KoveSpace.LINE_PAD` dos veces);
+  después ocupa el hueco medido entre capas y ruta. La guía inicial y el 35 % de la carta de ruta
   caben juntas — si la suma cruza la banda, la carta de ruta se pinta debajo de la línea, la tapa que el
   rider reportó; la carta de capas abierta empuja las tejas con su altura **medida** (`bandAfterLayers`),
   y la letra de carta (`KoveSp.META`) se queda sobre el suelo de 1,5 mm del paso de píxel de la cabeza;
@@ -718,7 +718,7 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   `pintado: línea TFT: carta cerrada: UI en TFT apagado`. La carta entra en la
   cuenta de `pantalla 80 %` de `tools/tft-bank.ps1` con la carta de radar, y `p50`/`p90` de `calentado`,
   `ultima red` y `frame` no deben subir respecto a la sesión anterior; `tools/fps.ps1` mide los `bytes=` (KB/s
-  entregados) con la carta pintada, y la meta p50 ≥ 60 KB/s se mantiene. El tope de marcas de la TFT son 5 (`MAX_PANEL_MARKS`); el raíl usa la altura **medida** de `lineView`, y la
+  entregados) con la carta pintada, y la meta p50 ≥ 60 KB/s se mantiene. El tope de marcas es compartido con el móvil (`MAX_MARKS`); el raíl usa la altura **medida** de `lineView`, y la
   fila que no cabe no se pinta. No queda `BarView`, `renderBar`, ni `strip` horizontal en la app ni en la TFT.
 - **El radar no vive en la carta de ruta (comprobación sólo del móvil, y en la Kove)**: la carta de ruta
   **no** pinta la lista `Radares del camino (N)`, ni la línea del censo, ni filas de radares, ni la teja

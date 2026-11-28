@@ -79,8 +79,9 @@ una vez**, y las dos superficies no pueden llevarse mal.
   entra por la misma puerta, **sin rótulo** (la regla del rider del 2026-11-27: la carta son las tres filas):
   `TelemetryCard` del teléfono es `Modifier.koveCard()` + `KoveType.meta` monoespaciado, y la carta pintada es
   `skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.PAD)` de `TftPanelSkin`, con las filas en `KoveSp.META`.
-  Su ancho es la mesa `KoveSize.TELEMETRY_W` (80 dp, medida de la fila más larga que la carta pinta: `Comb - l` a
-  `META` + `PAD` dos veces). No hay literal de radio, de tamaño ni de color (`tools/palette-audit.ps1`, `tools/token-sweep.py`).
+  Ambas cartas se ajustan al ancho de sus filas, con el mismo `KoveSpace.XS` y fuente monoespaciada: un
+  ancho fijo de 80 dp recortaba `Aut 393 km` y `Comb 0,0 l` en la TFT. No hay literal de radio, de tamaño
+  ni de color (`tools/palette-audit.ps1`, `tools/token-sweep.py`).
 
 ## La flecha del rider en la línea es la mesa, no un disco pintado
 

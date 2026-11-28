@@ -139,7 +139,7 @@ comprobaciones de mesa (`capture.ps1`, volcado de vista) están en `docs/testing
 **La petición del rider del 2026-11-27 (A35)**: una carta nueva en la vista de mapa y en la Kove, con tres
 filas **parametrizables** desde un grupo nuevo de Ajustes (**Telemetría**): `Bat` (batería del teléfono), `Aut`
 (autonomía de la moto), `Comb` (litros de combustible), **sin glifos** y en ese orden. La corrección del mismo
-día: la carta es **compacta** (`KoveSize.TELEMETRY_W` = 80 dp, letra `KoveSp.META` monoespaciada), **sin
+día: la carta es **compacta** (ajustada al texto, letra `KoveSp.META` monoespaciada), **sin
 rótulo** (`TELEMETRÍA` no se pinta, la carta son las tres filas) y cuelga del **borde de abajo a la derecha**; la
 **carta de ruta** sigue abajo a la izquierda.
 

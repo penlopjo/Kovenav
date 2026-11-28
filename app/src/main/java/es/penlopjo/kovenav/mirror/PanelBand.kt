@@ -1,6 +1,5 @@
 package es.penlopjo.kovenav.mirror
 
-import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
@@ -16,8 +15,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  * card had no share cap (the phone caps it at `heightIn(max = cardH)` with `cardH = maxHeight * 0.35`).
  *
  * The panel pays the phone rule, scaled by the panel density and the panel factor:
- * - the line card pays the rail (`BAR_ROW × MAX_PANEL_MARKS`) plus the two META rows,
- * - the guidance stack (radar card + gap + line card) and the route card share must fit the band,
+ * - the line card fills the measured space left between the guidance walls,
  * - the tile column (`7 tiles + 6 gaps` guiding, `6` planning: `N ◎ + − 🗺 🛣` + `■`) must fit the band,
  *   **measured** layers card, exactly as the phone tiles pay the measured `MapTopBand.SLOT_PANEL`. No
  *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has,
@@ -29,6 +27,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  * against the band without it.
  */
 object PanelBand {
+    const val INITIAL_RAIL_ROWS = 5
+    /** The line occupies the measured guidance space remaining below the radar card. */
+    fun lineHeight(guidanceHeight: Int, radarHeight: Int, topMargin: Int, bottomMargin: Int): Int =
+        (guidanceHeight - radarHeight - topMargin - bottomMargin).coerceAtLeast(0)
+
     /** Space above the measured route card, in coordinates local to the visible band. */
     fun searchHeight(bandHeight: Int, routeTop: Int?, gap: Int): Int =
         ((routeTop ?: bandHeight) - if (routeTop == null) 0 else gap).coerceIn(0, bandHeight)
@@ -53,12 +56,12 @@ object PanelBand {
     fun tilesColumnPx(density: Float, scale: Float, tiles: Int): Float =
         tiles * px(density, scale, KoveSize.TILE) + (tiles - 1) * px(density, scale, KoveSpace.GAP)
 
-    /** The line card: the rail rows + the **one** META row the card reads (the title), plus the card's
+    /** Initial line card height before measurement: rail rows + the **one** META row the card reads, plus its
      *  own padding (`KoveSpace.LINE_PAD`, the tight inner margin the rider asked for). The card paints
      *  no POI summary under the rail (the rider took it out on 2026-11-23), so the card pays one letter
      *  row and the rail gets the room the caption used to take. */
     fun lineCardPx(density: Float, scale: Float): Float =
-        px(density, scale, KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS) +
+        px(density, scale, KoveSize.BAR_ROW * INITIAL_RAIL_ROWS) +
             1 * px(density, scale, KoveSp.META) + 2 * px(density, scale, KoveSpace.LINE_PAD)
 
     /** The radar card: the speed circle + the card padding top and bottom. */

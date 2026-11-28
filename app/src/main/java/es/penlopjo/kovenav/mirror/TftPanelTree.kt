@@ -118,12 +118,12 @@ internal fun TftPanelOverlay.attachPanelCards() {
         },
     )
     // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del rider del
-    // 2026-11-27: **más pequeña**, `KoveSize.TELEMETRY_W`, **a la derecha** y **sin rótulo**), la misma ancla
+    // 2026-11-27: **más pequeña**, **a la derecha** y **sin rótulo**), la misma ancla
     // del teléfono (`Gravity.BOTTOM | END`). Ambas cartas quedan dentro de la banda visible, lado a lado.
     addView(
         telemetryCard,
         skin.fl(
-            skin.dpf(KoveSize.TELEMETRY_W).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.END,
         ).apply {

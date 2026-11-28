@@ -229,14 +229,14 @@ class RouteLineTest {
     /** A 400 km ride does not paint a rail of dots: the rail takes the **nearest** marks ahead, so
      *  the dots the rider is going to pass are the dots painted. */
     @Test
-    fun `the_phone_caps_the_nearest_marks`() {
+    fun `both_surfaces_keep_destination_when_nearby_marks_exceed_the_limit`() {
         val pois = (1..12).map { gas("g$it", 40.01 + it * 0.03, 0.0) }
         val m = RouteLine.marks(route2, coords, pois, emptyList(), setOf("gas"), null, total2, route2.mapNotNull { coords[it.placeId] })
         assertEquals(RouteLine.MAX_MARKS, m.size)
         assertEquals(m.sortedBy { it.kmAlong }.take(RouteLine.MAX_MARKS), m)
-        assertEquals(RouteLine.MAX_PANEL_MARKS, RouteLine.MAX_PANEL_MARKS)
-        assertTrue("el panel pinta menos filas que el móvil: el panel no tiene scroll",
-            RouteLine.MAX_PANEL_MARKS < RouteLine.MAX_MARKS)
+        assertEquals(RouteLine.DEST, m.last().kind)
+        val placed = RouteLine.lay(m, total2, 1000, 34)
+        assertTrue(placed.any { it.mark.kind == RouteLine.DEST })
     }
 
     /** The lay is **the scale**: a mark keeps the slot its own km gives it, and two marks that want the
