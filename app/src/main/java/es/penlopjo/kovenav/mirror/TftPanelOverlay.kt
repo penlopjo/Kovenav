@@ -178,6 +178,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     )
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        if (applyMeasuredPanelBounds()) {
+            bandLayoutPending = true
+            invalidateTagged("bandas-medidas")
+            if (isAttachedToWindow) post { flushMeasuredContent(); requestLayout() }
+        }
         // The ring rect is the **measured** rect: the chips wrap and the rows are measured on
         // every render, so the registration runs after layout, not at render time.
         ring.syncRing()
@@ -228,8 +233,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
     /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**.
      *  A row that crosses the strip is not on the bike screen, so the page window must not ask for it. */
-    internal val pillRowsAvailPx = bandBottom - bandTop - pillTopMarginPx - skin.dpf(KoveSize.PILL_H).toInt() - skin.dp(KoveSpace.GAP.toInt())
-    internal val pillRowsMax = ((pillRowsAvailPx + skin.dp(KoveSpace.GAP.toInt())) / (skin.dpf(100f) + skin.dp(KoveSpace.GAP.toInt()))).toInt().coerceAtLeast(1)
+    internal var pillRowsMax = 1
+    internal var pendingResultsLayout = false
+    internal var pendingLineLayout = false
+    internal var bandLayoutPending = false
+    internal var lastMeasuredRailHeight = 0
 
     /** The presses the ring runs on the panel: the state writes of [TftUiOps], in the same
      *  keys the phone writes, so the phone shows the same chip ticked when it wakes. */
@@ -240,6 +248,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         setPadding(skin.dp(KoveSpace.PAD.toInt()), 0, skin.dp(KoveSpace.PAD.toInt()) + tilesW, 0)
     }
     internal val planClip = skin.Clip()
+    internal val searchClip = skin.Clip()
+    internal val radarClip = skin.Clip()
     internal val chipsBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
     internal val resultsBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
     /** One container per paginated section, so the **measured rect of the window** is what
@@ -316,7 +326,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val lineTitle = skin.tv("", KoveSp.CARD, 0, bold = true)
 
     /** **La carta de telemetría de la Kove** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`,
-     *  pegada al **borde de abajo a la izquierda**, con la carta de ruta apilada encima. Las filas vienen de
+     *  pegada al **borde de abajo a la derecha**, junto a la carta de ruta. Las filas vienen de
      *  `Telemetry.rows` (`core`), no de aquí (norma dura 3), y la carta es **superficie de solo lectura**: no
      *  registra clave de anillo (norma dura 2; el precedente es la **línea de progreso**). La altura **medida**
      *  de la carta es la que la banda de abajo paga, y la carta de ruta cuelga **encima** de ella. */
@@ -358,18 +368,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // not on the bike screen, and the ring refuses it (see [PanelRing.visibleInOverlay]).
     internal val tilesBox = LinearLayout(context).apply { orientation = skin.VERTICAL }
 
-    /** `MapBtn` of the phone: the 44 dp square tile with the glyph, repainted on every render
-     *  by [renderTiles], registered with the key the phone tile carries. */
-    internal fun tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
-        TextView(context).apply {
-            text = glyph
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, KoveSize.TILE * KoveSize.GLYPH * skin.scale)
-            gravity = Gravity.CENTER
-            ring.ringSpec(key, label, this, action, static = true)
-        }
-
-
     init {
+        routeCard.maxHeightPx = routeCardMaxPx
         // Field diagnosis: the card sizes depend on the density of the panel, so the log
         // says what the overlay is measuring its dp with.
         KoveLog.add(
@@ -431,14 +431,13 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         val nav = KoveState.navRunning.value
         // The tile column lives at the right edge, so the cards of the planning column and of
         // the layers panel wrap **before** it, not under it.
-        val availW =
-            if (width > 0) width - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.PAD.toInt()) * 2 else resources.displayMetrics.widthPixels - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.PAD.toInt()) * 2
+        val availW = MirrorService.TFT_WIDTH - tilesW - skin.dp(KoveSpace.PAD.toInt()) * 2
         // The layers card is `PANEL_W - PANEL_INSET` wide, and its chip rows must wrap **inside** it.
         // The card pays `GAP` of padding on each side, so the width the chips really have is the
         // card's inner width. Wrapping them at the panel width (the old `availW`) let the last chips
         // of a row hang outside the card border: the rider read the layers panel as desajustado.
         val cardInner =
-            skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt() - skin.dp(KoveSpace.GAP.toInt()) * 2
+            MirrorService.TFT_WIDTH - tilesW - skin.dp(KoveSpace.PAD.toInt()) * 3 - skin.dp(KoveSpace.GAP.toInt()) * 2
         val sig = panelSig(uiMirrored, night, nav)
         // La firma se construye en [TftPanelSig], y la respuesta es el conjunto de secciones que cambió.
         // **La firma es por sección**: la respuesta es el conjunto de secciones que cambiaron, y el

@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.view.View
+import android.view.ViewGroup
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 
@@ -34,9 +35,7 @@ internal fun PanelRing.sectionRect(section: String): IntArray? {
  * offsets of its parents (minus their scroll), and then the intersection of every window that
  * clips it:
  *
- * - every [PanelSkin.Clip] container the view lives in (a plain `LinearLayout` does not clip,
- *   so a list taller than its slot paints over the strip the Kove HUD draws on top of the
- *   video);
+ * - every ancestor `ViewGroup` that clips children, including the measured panel windows;
  * - the band the rider can see: `topStrip` (128 px, the turn arrow) and `bottomStrip`
  *   (256 px, the bike data) are the HUD of the manillar, and a row that lands under them is
  *   **not on the bike screen**.
@@ -61,13 +60,13 @@ internal fun PanelRing.visibleInOverlay(v: View): UiRect? {
         // The clips collected below are in the coordinate space we are leaving, so they move
         // with the rect on every parent.
         for (i in clips.indices) clips[i] = RemoteUiFocus.shift(clips[i], dx, dy)
-        if (p is PanelSkin.Clip) {
+        if (p is ViewGroup && p.clipChildren) {
             clips.add(
                 UiRect(
-                    (p.left - p.scrollX).toFloat(),
-                    (p.top - p.scrollY).toFloat(),
-                    (p.right - p.scrollX).toFloat(),
-                    (p.bottom - p.scrollY).toFloat(),
+                    p.left.toFloat(),
+                    p.top.toFloat(),
+                    p.right.toFloat(),
+                    p.bottom.toFloat(),
                 ),
             )
         }

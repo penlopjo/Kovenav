@@ -29,6 +29,23 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  * against the band without it.
  */
 object PanelBand {
+    /** Space above the measured route card, in coordinates local to the visible band. */
+    fun searchHeight(bandHeight: Int, routeTop: Int?, gap: Int): Int =
+        ((routeTop ?: bandHeight) - if (routeTop == null) 0 else gap).coerceIn(0, bandHeight)
+
+    /** Visible guidance area between the layers panel and the route card. */
+    fun guidanceHeight(bandTop: Int, bandBottom: Int, layersBottom: Int?, routeTop: Int?, gap: Int): Int {
+        val top = maxOf(bandTop, (layersBottom ?: bandTop) + if (layersBottom == null) 0 else gap)
+        val bottom = minOf(bandBottom, (routeTop ?: bandBottom) - if (routeTop == null) 0 else gap)
+        return (bottom - top).coerceAtLeast(0)
+    }
+
+    /** A page contains only complete result rows; a row's top margin is included. */
+    fun resultRows(available: Int, rowHeight: Int, gap: Int, maximum: Int): Int {
+        if (rowHeight <= 0 || maximum <= 0) return 1
+        return ((available + gap) / (rowHeight + gap)).coerceIn(1, maximum)
+    }
+
     /** One dp of the design table as px of the panel window. */
     fun px(density: Float, scale: Float, dp: Float): Float = dp * density * scale
 

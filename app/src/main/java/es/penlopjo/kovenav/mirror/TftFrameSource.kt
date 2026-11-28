@@ -144,12 +144,16 @@ class TftFrameSource(
             panel.renderAll()
             val dirty = panel.takeDirtySections()
             lastDirty = dirty
-            if (PanelLayers.needsLayout(dirty)) {
+            if (PanelLayers.needsLayout(dirty) || panel.isLayoutRequested || panel.bandLayoutPending) {
+                panel.bandLayoutPending = false
                 panel.measure(
                     View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
                 )
                 panel.layout(0, 0, width, height)
+                panel.flushMeasuredContent()
+                // Moving or closing a card also exposes its old pixels in the cached layer.
+                panel.invalidateTagged("panel-layout")
             }
             // **El `draw` de la capa se paga por rect, no por pantalla.** Los rects que las vistas
             // invalidaron desde el último frame ([TftPanelOverlay.invalidateChildInParent]) se unen, y el

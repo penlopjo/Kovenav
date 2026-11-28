@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav.mirror
 
 import android.view.View
+import android.view.Gravity
+import android.util.TypedValue
 import android.widget.TextView
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.KoveLog
@@ -9,6 +11,15 @@ import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveStroke
+
+/** The phone's square map tile, registered with the same remote key. */
+internal fun TftPanelOverlay.tile(glyph: String, key: String, label: String, action: () -> Unit): TextView =
+    TextView(context).apply {
+        text = glyph
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, KoveSize.TILE * KoveSize.GLYPH * skin.scale)
+        gravity = Gravity.CENTER
+        ring.ringSpec(key, label, this, action, static = true)
+    }
 
 /**
  * **La columna de tejas de la panel pintada, repintada por superficie.** Sale de `TftPanelOverlay.kt`

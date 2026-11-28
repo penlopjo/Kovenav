@@ -177,7 +177,7 @@ internal class PanelRing(
         }
         ringRegistered.filter { k ->
             val spec = ringAll[k]
-            spec == null || !mounted(spec.view)
+            spec == null || !mounted(spec.view) || visibleInOverlay(spec.view) == null
         }.forEach {
             RemoteUiFocus.unregister(RemoteUiFocus.OWNER_TFT, it)
             ringRegistered.remove(it)
@@ -187,7 +187,7 @@ internal class PanelRing(
         // no door.
         sectionRegistered.filter { k ->
             val s = sections[k]
-            s == null || !mounted(s.view)
+            s == null || !mounted(s.view) || visibleInOverlay(s.view) == null
         }.forEach {
             RemoteUiFocus.unregisterViewport(RemoteUiFocus.OWNER_TFT, it)
             sectionRegistered.remove(it)

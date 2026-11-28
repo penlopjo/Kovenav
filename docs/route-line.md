@@ -23,7 +23,7 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   carta de ruta), y sin franja horizontal encima.
 - `mirror/TftPanelSkin.kt` — `LineView`: el raíl vertical pintado en el árbol de vistas del panel.
 - `mirror/TftPanelOverlay.kt` — la `lineCard` dentro del `radarStack` (top-left), debajo de la
-  carta de radar; la carta pesa `weight = 1f` para que el raíl ocupe el hueco alto del strip.
+  carta de radar; sus paredes son el borde de capas y el borde de la carta de ruta, medidos tras el layout.
 - `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con la altura medida del
   `lineView`; no hay `renderBar` en el panel.
 - `core/MapLeftBand.kt` — la banda de la izquierda: el borde de lo que cuelga del lado izquierdo.
@@ -107,8 +107,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
 - **Tope de filas**: 7 en el móvil (`MAX_MARKS`), 5 en la TFT (`MAX_PANEL_MARKS`). La altura del
   raíl es el hueco medido entre las paredes; `lay` pone cada marca en la fila de **su propio km**
   (`y = railH - rowH - kmAlong / total * (railH - rowH)`, `RouteLine.slotOf`). En la TFT, el raíl usa la
-  altura medida de `lineView` (peso en el `radarStack`), y el tope de filas sigue mandando cuántas marcas
-  se pintan.
+  altura medida de `lineView`; sus hijos ocupan la altura real de la fila y el `lay` se recalcula cuando
+  cambia. La carta se limita al espacio entre capas y ruta; el tope sigue mandando cuántas marcas se pintan.
 - **Las dos puntas no se cortan** (medido en campo el 2026-11-27: `no se ve la llegada`). El `take(MAX_MARKS)`
   puro cortaba por km, y la `🏁` (`km = totalKm`, la más lejana) era la **primera en caer**. El tope se queda
   con la llegada y con los `MAX_MARKS - 1` más cercanos al rider. `RouteLineTest` lo mide con 10 gasolineras.

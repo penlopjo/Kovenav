@@ -97,6 +97,28 @@ class PanelBandTest {
     }
 
     @Test
+    fun `search ends before the measured route card and regains space when closed`() {
+        assertEquals(352, PanelBand.searchHeight(640, 362, 10))
+        assertEquals(640, PanelBand.searchHeight(640, null, 10))
+        assertEquals(0, PanelBand.searchHeight(640, 5, 10))
+    }
+
+    @Test
+    fun `guidance stays between measured layers and route cards`() {
+        assertEquals(230, PanelBand.guidanceHeight(128, 768, 300, 550, 10))
+        assertEquals(640, PanelBand.guidanceHeight(128, 768, null, null, 10))
+        assertEquals(0, PanelBand.guidanceHeight(128, 768, 500, 450, 10))
+    }
+
+    @Test
+    fun `result pages use complete rows in the measured search area`() {
+        assertEquals(1, PanelBand.resultRows(175, 90, 8, 4))
+        assertEquals(2, PanelBand.resultRows(188, 90, 8, 4))
+        assertEquals(4, PanelBand.resultRows(640, 90, 8, 4))
+        assertEquals(1, PanelBand.resultRows(20, 90, 8, 4))
+    }
+
+    @Test
     fun `the burst of the mode announcement pays no band slot`() {
         // The rider's reading of 2026-11-24, after the first fix: *what I see on the TFT is a fixed
         // panel, not a toast; the announcement has to sit over the rest of the elements and last a small

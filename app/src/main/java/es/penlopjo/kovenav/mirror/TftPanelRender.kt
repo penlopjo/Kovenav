@@ -168,7 +168,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
             "resultados",
             resultsBox,
             all.size,
-            TftPanelScale.RESULTS_PAGE,
+            rowsMax,
             vertical = true,
             // The panel rows have no title link (paint), so `▲▼` walk `resRow` only; on the phone the
             // title carries `resCard` and the walk is one key longer. The route actions `＋`/`🏁` are out:
@@ -191,7 +191,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // Visible in **both** modes when the route card rule says so. `Seguir` closes the card
         // (the route is the map); `🛣` opens the routes block, and the card is painted when the rider
         // left it open or the routes block is open. The rule is [RouteCardRules].
-        routeCard.visibility = if (RouteCardRules.visible(route.size, KoveState.routeCardOpen.value, KoveState.routesOpen.value)) View.VISIBLE else View.GONE
+        routeCard.visibility = if (KoveState.tftUiMirror.value && RouteCardRules.visible(route.size, KoveState.routeCardOpen.value, KoveState.routesOpen.value)) View.VISIBLE else View.GONE
         if (routeCard.visibility != View.VISIBLE) return
         routeCard.removeAllViews()
         routeCard.paint(p)

@@ -43,8 +43,7 @@ internal fun TftPanelOverlay.buildPillRow() {
 
 /** La pila de la izquierda: la carta de radar (la flecha + el rótulo + el modo) y la carta de la línea
  *  progress, con el raíl. La pila es la **puerta** de las dos cartas, así que se recalcula cuando
- *  cualquiera de las dos se pintó ([TftPanelOverlay.renderAll]). La carta de la línea pesa 1: ocupa todo
- *  el hueco que deja la carta de radar, para que el raíl entre lo más largo que el strip permite. */
+ *  cualquiera de las dos se pintó ([TftPanelOverlay.renderAll]). */
 internal fun TftPanelOverlay.buildRadarStackTree() {
     val circleLp = skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), skin.dpf(KoveSize.CONTROL_CIRCLE).toInt())
     circleLp.gravity = Gravity.CENTER
@@ -59,11 +58,10 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
 
     radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
-    // y las letras a la derecha, colgadas a la y del `lay` de la TFT. La carta pesa 1: ocupa todo el
-    // hueco que deja la carta de radar, así que el raíl entra lo más largo que el strip permite.
+    // y las letras a la derecha, colgadas a la y del `lay` de la TFT.
     radarStack.addView(
         lineCard,
-        skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, lineCardHpx).apply {
+        skin.lin(skin.dpf(KoveSize.LINE_W).toInt(), lineCardHpx).apply {
             topMargin = skin.dp(KoveSpace.SM.toInt())
             bottomMargin = skin.dp(KoveSpace.SM.toInt())
         },
@@ -74,8 +72,8 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
         height = 0
         weight = 1f
     }
-    lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), 0, 1f))
-    lineRow.addView(lineLabels, skin.lin(0, 0, 1f))
+    lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), ViewGroup.LayoutParams.MATCH_PARENT))
+    lineRow.addView(lineLabels, skin.lin(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 }
 
 /** La columna de búsqueda: la píldora, la fila de chips, los resultados y el spacer que la ancla abajo.
@@ -103,17 +101,16 @@ internal fun TftPanelOverlay.buildSearchColumn() {
 /** Las cuatro cartas que cuelgan del lienzo: el clip de la columna de búsqueda, la carta de ruta, la de
  *  telemetría y la carta de capas. **Las anclas son físicas**: la carta de telemetría cuelga del borde de
  *  abajo a la derecha (la misma ancla del teléfono), la de capas del borde de arriba a la derecha, y la de
- *  ruta bottom-left. Ninguna carta come la banda: la columna de tiles y la píldora pagan la carta
- *  **medida** ([TftPanelOverlay.applyBandOffsets]), y esta altura fija es el techo que mantiene la carta
- *  dentro de la banda que el rider ve. */
+ *  ruta bottom-left. La búsqueda y la guía pagan las paredes medidas de las demás cartas. */
 internal fun TftPanelOverlay.attachPanelCards() {
     addView(planClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, strip).apply { topMargin = bandTop })
-    planClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    planClip.addView(searchClip, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    searchClip.addView(planColumn, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     planClip.addView(
         routeCard,
         skin.fl(
             skin.dpf(KoveSize.PANEL_W).toInt() - skin.dpf(KoveSize.PANEL_INSET).toInt(),
-            routeCardMaxPx,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.START,
         ).apply {
             marginStart = skin.dp(KoveSpace.PAD.toInt())
@@ -122,8 +119,7 @@ internal fun TftPanelOverlay.attachPanelCards() {
     )
     // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del rider del
     // 2026-11-27: **más pequeña**, `KoveSize.TELEMETRY_W`, **a la derecha** y **sin rótulo**), la misma ancla
-    // del teléfono (`Gravity.BOTTOM | END`). La carta de ruta cuelga a la izquierda: su `bottomMargin` pasa a ser la
-    // altura **medida** de esta carta (`applyBandOffsets`), así que la banda de abajo la sigue pagando la carta.
+    // del teléfono (`Gravity.BOTTOM | END`). Ambas cartas quedan dentro de la banda visible, lado a lado.
     addView(
         telemetryCard,
         skin.fl(
@@ -132,12 +128,12 @@ internal fun TftPanelOverlay.attachPanelCards() {
             Gravity.BOTTOM or Gravity.END,
         ).apply {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = skin.dp(KoveSpace.PAD.toInt())
+            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
         },
     )
-    addView(radarStack, skin.fl(
+    addView(radarClip, skin.fl(
         skin.dpf(KoveSize.GUIDE_CARD_W).toInt(),
-        ViewGroup.LayoutParams.WRAP_CONTENT,
+        strip,
         Gravity.TOP or Gravity.START,
     ).apply {
         topMargin = bandTop + skin.dp(KoveSpace.PAD.toInt())
@@ -145,18 +141,17 @@ internal fun TftPanelOverlay.attachPanelCards() {
         // medida que la carta del teléfono: el raíl es una escala, no una carta flotante
         marginStart = skin.dp(KoveSpace.LINE_EDGE.toInt())
     })
+    radarClip.addView(radarStack, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     // The layers panel is 300 dp wide on the phone; on the panel the 12 dp margins eat
     // into that, so the card is measured with the width the strip leaves, and its chip rows
     // wrap inside it. The **bottom** anchor is the physical strip top, not the screen bottom:
     // the bike-data strip is painted over the video, so a card that reaches the screen bottom is
     // a card the rider cannot read.
-    // The card cannot eat the whole band: the tile column and the pill pay the **measured** card
-    // (see [applyBandOffsets]), and this fixed height is the cap that keeps the card inside the
-    // band the rider sees (the phone uses `heightIn`, the window view tree uses the fixed slot).
+    // The card stays beside the tile column; the guidance stack pays its measured lower edge.
     addView(
         layersCard,
         skin.fl(
-            MirrorService.TFT_WIDTH - skin.dp(KoveSpace.SM.toInt()) * 2,
+            MirrorService.TFT_WIDTH - tilesW - skin.dp(KoveSpace.PAD.toInt()) * 3,
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.END,
         ).apply {
@@ -165,14 +160,9 @@ internal fun TftPanelOverlay.attachPanelCards() {
             // the route card (the two cards pay `PANEL_W - PANEL_INSET` of width, and the band is
             // 600 px wide): that is the cover the rider reads.
             //
-            // The card is WRAP (the phone budget is `heightIn` + measured `MapTopBand.SLOT_PANEL`),
-            // and the tile column and the pill pay its **measured** height through
-            // [applyBandOffsets]. With `🗺` open on the panel band (640 px), 7 tiles + the measured
-            // card do not fit: the last tile lands under the bike-data strip, the ring refuses it
-            // (a tile the rider cannot see is not a tile), and closing `🗺` brings the column back.
-            // This is the measured band rule, not a budget.
+            // The card wraps its contents; the rail and search pay its measured height.
             topMargin = bandTop
-            marginEnd = skin.dp(KoveSpace.SM.toInt())
+            marginEnd = tilesW + skin.dp(KoveSpace.PAD.toInt()) * 2
         },
     )
 }

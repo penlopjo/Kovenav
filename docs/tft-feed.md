@@ -301,6 +301,20 @@ escala:
 - la carta de ruta no tenía tope: el teléfono la limita con `heightIn(max = cardH)`, `cardH =
   maxHeight * 0.35`, y la Kove la dejaba crecer hasta tapar las cartas de guía de arriba.
 
+**Corrección a partir de las fotos del 2026-11-28:** la carta de ruta vacía seguía dibujándose encima
+de los resultados y el raíl aparecía como un rectángulo vacío. La columna del raíl daba altura cero a
+sus dos hijos; ahora ocupan la altura de la fila y el `lay` se recalcula al medirla. La carta de ruta
+envuelve su contenido con el tope del 35 % y la ventana de búsqueda termina antes de su borde medido;
+las páginas de resultados usan las filas completas que caben. La guía queda entre el borde medido de
+capas y el de la carta de ruta. Capas queda junto a las tejas, sin empujarlas bajo la banda. La
+telemetría cuelga dentro de la banda visible, a la derecha de la carta.
+
+El anillo recorta las claves por todos los contenedores que recortan sus hijos y retira las que quedan
+fuera. Los cambios de geometría fuerzan una nueva medida y repintado tanto en la ventana virtual como
+en el pintado. La línea `bandas: búsqueda … · guía … · raíl … · resultados … por página` deja las
+medidas en el log. **Falta verificar con la TFT física**, tanto las dos rutas de vídeo como la
+legibilidad y el acceso a las páginas con el mando.
+
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
 `lineCardPx` = el raíl (`BAR_ROW × MAX_PANEL_MARKS`) + **una** fila `KoveSp.META` (el título: la carta no
 pinta resumen de POIs debajo del raíl, el rider lo sacó el 2026-11-23) + dos `KoveSpace.SM`;
@@ -308,8 +322,9 @@ pinta resumen de POIs debajo del raíl, el rider lo sacó el 2026-11-23) + dos `
 la guía y la carta de ruta **cabe en la banda** (341,6 + 224 = 565,6 ≤ 640). La carta de capas entra en
 la banda de **arriba** (`Gravity.TOP | END`, `KoveSpace.SM` de margen, el ancho de la banda menos los
 márgenes, como el teléfono), y el **columna de tejas y la píldora pagan la carta medida**:
-`TftPanelOverlay.applyBandOffsets()` lee `layersCard.height` (medido, nunca presupuestado) y baja
-`tilesBox` y la píldora, la misma regla que el teléfono con `MapTopBand.SLOT_PANEL` medido.
+`TftPanelOverlay.applyMeasuredPanelBounds()` lee los bordes medidos de las cartas: la píldora y la
+guía quedan debajo de capas, la búsqueda por encima de la carta de ruta, y la columna de tejas se
+mantiene a la derecha de capas.
 
 La escala compartida del panel se reduce de `0.7` a `0.65`: las formas, los espacios, las letras y las
 tejas conservan las proporciones del móvil y ocupan aproximadamente un 7 % menos. A 320 dpi la letra
@@ -318,9 +333,7 @@ mide 57,2 px. `PanelBandTest` comprueba la escala real y las bandas. **La legibi
 guantes requieren prueba física**: este cálculo no sustituye la lectura en la moto.
 Los chips también usan `KoveSp.BODY`, `KoveShape.CHIP` y los colores del chip del móvil: antes su
 letra de 13 sp no aplicaba la escala de la TFT y se mostraba desproporcionada.
-Con `🗺` abierto en la banda de 640 px, las 6 tejas de planeación
-+ la carta medida **no caben**: la última teja cae bajo la banda de datos de la moto, el anillo la
-rechaza (una teja que el rider no ve no es una teja), y cerrar `🗺` devuelve la columna.
+Con `🗺` abierto las tejas ya no se desplazan debajo de la carta de capas.
 
 `PanelBandTest` (5 pruebas, 302 verdes, `docs/testing.md`): la columna de tejas (6 y 7) cabe en la
 banda, la carta de línea paga el raíl y no la banda, la guía + la carta de ruta caben juntas, la carta

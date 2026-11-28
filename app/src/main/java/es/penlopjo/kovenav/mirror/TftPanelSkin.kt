@@ -162,6 +162,7 @@ internal class PanelSkin(val context: Context) {
         LinearLayout(context) {
         internal val bg = GradientDrawable()
         internal val strokeW = strokeDp
+        internal var maxHeightPx: Int? = null
 
         init {
             orientation = if (horizontal) HORIZONTAL else VERTICAL
@@ -169,6 +170,18 @@ internal class PanelSkin(val context: Context) {
             bg.shape = GradientDrawable.RECTANGLE
             bg.cornerRadius = dpf(radiusDp)
             background = bg
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val cap = maxHeightPx
+            if (cap == null) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                return
+            }
+            val mode = MeasureSpec.getMode(heightMeasureSpec)
+            val available = MeasureSpec.getSize(heightMeasureSpec)
+            val limit = if (mode == MeasureSpec.UNSPECIFIED) cap else minOf(cap, available)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
         }
 
         /** Repainted on every flow event, so the day/night switch is live. The radar card
@@ -323,7 +336,7 @@ internal class PanelSkin(val context: Context) {
             val r = dpf(KoveSize.MARK_R)
             val fm = glyph.fontMetrics
             for (pl in placed) {
-                val y = pl.y.toFloat()
+                val y = pl.y.toFloat() + rowH / 2f
                 canvas.drawCircle(cx, y, r, disc)
                 // el mismo color semántico que el móvil: radar y destino son atención (amarillo CRTDRD),
                 // la parada es la ruta (la tinta), el POI del corredor es acción (cian CRTDRD)
