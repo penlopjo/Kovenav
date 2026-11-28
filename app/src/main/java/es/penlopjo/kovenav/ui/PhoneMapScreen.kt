@@ -759,75 +759,40 @@ fun PhoneMapScreen(
                 }
             }
 
-            // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
-            // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
-            // the stops, `Seguir`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
-            // types. Radar is **not** in the card: the `📷` tile of the layers panel is the watch door, the
-            // radar card at top-left is the radar the rider reads guiding, the `Radar` category of the
-            // chips row is
-            // the census list, and the strip marks and the map pins carry the cameras. The `🛣` routes
-            // **panel** is gone (one card, one prefix
-            // `card`: one `Calcular` key, one set of row keys, one painted card on the Kove), because
-            // a card and a panel showing the same list were two rings, two `Calcular` and two painted
-            // surfaces answering the same rider in two words.
-            //
-            // `routeCardOpen`: the card is the only route surface, and `Seguir` closes it when
-            // guidance starts (the route lives on the map, not under a card). `🛣` toggles the routes
-            // block visibility; the card rule is [RouteCardRules], so the tile does not change the
-            // behavior of `Calcular`, `Seguir` or `Vaciar`.
-            // `heightIn(max = cardH)`: the card does not scroll, so its height is bounded by the
-            // screen share, and the framed route lands **below** it: the card publishes its own
-            // **top** through `bottomBandSlot`, the band is the room under it, and the camera padding
-            // pays that room (see [MapBottomBand], and the log `la carta de ruta ocupa Npx de abajo`).
-            //
-            // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 ■` paint over it, as the
-            // panel does, and the card never hides a tile.
-            if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRows.isNotEmpty()) {
-                // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del
-                // rider del 2026-11-27: **más pequeña** y **a la derecha**), y la **carta de ruta** sigue abajo a
-                // la izquierda. Cada carta publica **su** top medido en `MapBottomBand`, y la banda es el **min**
-                // de los dos: la cámara paga la franja entera (norma dura 4, bandas medidas, nunca presupuestadas).
-                if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.78f)
-                            .align(Alignment.BottomStart)
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .heightIn(max = cardH)
-                            .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
-                            .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
-                    ) {
-                        RouteCard(
-                            route,
-                            night,
-                            routesOpen,
-                            onStartNav,
-                            onClearRoute,
-                            onRemove,
-                            onMove,
-                            onOverview,
-                            routeVariants,
-                            variantsBusy,
-                            onCalcVariants,
-                            legalPathsOnly,
-                            osmPlan,
-                            selectedRow,
-                            onPickRow,
-                        )
-                    }
-                }
-                if (telemetryRows.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .padding(start = KoveSpace.SM.dp, end = KoveSpace.MD.dp, bottom = KoveSpace.MD.dp)
-                            .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
-                    ) {
-                        TelemetryCard(telemetryRows, telemetryValues)
-                    }
-                }
-            }
+            // ------------------------------------------------ the bottom cards (route card + telemetry)
+            BottomCards(
+                route = route,
+                night = night,
+                routesOpen = routesOpen,
+                routeCardOpen = routeCardOpen,
+                routeVariants = routeVariants,
+                variantsBusy = variantsBusy,
+                legalPathsOnly = legalPathsOnly,
+                osmPlan = osmPlan,
+                selectedRow = selectedRow,
+                telemetryRows = telemetryRows,
+                telemetryValues = telemetryValues,
+                cardH = cardH,
+                onStartNav = onStartNav,
+                onClearRoute = onClearRoute,
+                onRemove = onRemove,
+                onMove = onMove,
+                onOverview = onOverview,
+                onCalcVariants = onCalcVariants,
+                onPickRow = onPickRow,
+                modifierCard = Modifier
+                    .fillMaxWidth(0.78f)
+                    .align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .heightIn(max = cardH)
+                    .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
+                    .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
+                modifierTele = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(start = KoveSpace.SM.dp, end = KoveSpace.MD.dp, bottom = KoveSpace.MD.dp)
+                    .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
+            )
 
             // ------------------------------------------------ the right button column
             RightTileColumn(
