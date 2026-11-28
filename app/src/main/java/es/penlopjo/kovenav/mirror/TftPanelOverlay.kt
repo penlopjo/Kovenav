@@ -158,8 +158,8 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // over the video, and the panel window is the whole display (600 x 1024 px), so the strips enter the
     // layout as px of the window. `skin.dpf(dp)` is px of the same window, so the tiles, the pill and the
     // panels are measured against the edge the rider really sees, in one unit.
-    internal val topStrip = MirrorService.TFT_HEIGHT / 8     // 128 px, the turn arrow
-    internal val bottomStrip = MirrorService.TFT_HEIGHT / 4  // 256 px, the bike data
+    internal val topStrip = es.penlopjo.kovenav.core.MirrorFrame.TOP_RESERVED
+    internal val bottomStrip = es.penlopjo.kovenav.core.MirrorFrame.BOTTOM_RESERVED
     /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
     internal val bandTop = topStrip
     internal val bandBottom = MirrorService.TFT_HEIGHT - bottomStrip

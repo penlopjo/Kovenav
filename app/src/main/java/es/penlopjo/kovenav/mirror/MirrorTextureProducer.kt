@@ -26,7 +26,7 @@ import java.nio.ByteOrder
  * recortada». La causa es la mesa, y el productor es su consumidor: la display se crea con el **aspect del
  * teléfono** (`MirrorFrame.displayOf`, 600x1333 en el Xiaomi 1080x2400), no con el de la panel
  * (600x1024, relación 0,586). `MirrorFrame.encajeOf` conserva la imagen entera: con bandas en `encaja`
- * o deformada para llenar las cuatro esquinas en `estira`. El productor lee el modo en el hilo GL y
+ * o deformada para llenar la franja visible en `estira`. El productor lee el modo en el hilo GL y
  * escribe la línea cuando cambia el viewport (norma dura 5).
  *
  * **Una superficie, una llave** (norma dura 2): en el espejo la superficie es la pantalla de la app que el

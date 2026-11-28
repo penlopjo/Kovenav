@@ -19,7 +19,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  *  primera pasada, antes de medir; una banda pintada con presupuesto saca la **flecha** del área que el
  *  rider ve (norma dura 4, y el centro pintado lo lee: [visibleCentre]). */
 internal fun TftPanelOverlay.bottomBandPx(): Int {
-    val tel = if (telemetryCard.visibility == View.VISIBLE) bottomStrip + telemetryHpx + skin.dp(KoveSpace.PAD.toInt()) else 0
+    val tel = if (telemetryCard.visibility == View.VISIBLE) bottomStrip + telemetryHpx else 0
     val rc = if (routeCard.visibility == View.VISIBLE && routeCard.height > 0) MirrorService.TFT_HEIGHT - (bandTop + routeCard.top) else 0
     return tel.coerceAtLeast(rc).takeIf { it > 0 } ?: bottomStrip
 }

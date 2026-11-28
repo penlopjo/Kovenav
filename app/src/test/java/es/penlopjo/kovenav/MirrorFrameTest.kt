@@ -28,7 +28,7 @@ class MirrorFrameTest {
     @Test
     fun fit_centers_full_picture_without_distortion() {
         val e = MirrorFrame.encajeOf(MirrorFrame.FIT, 1080, 2400)
-        assertEquals(MirrorFrame.Encaje(69, 0, 461, 1024), e)
+        assertEquals(MirrorFrame.Encaje(156, 256, 288, 640), e)
         assertFullTexture(e)
         assertTrue(kotlin.math.abs(e.w.toFloat() / 600 - e.h.toFloat() / 1333) < 0.002f)
     }
@@ -36,7 +36,7 @@ class MirrorFrameTest {
     @Test
     fun fit_also_handles_wide_screens() {
         val e = MirrorFrame.encajeOf(MirrorFrame.FIT, 2400, 1080)
-        assertEquals(MirrorFrame.Encaje(0, 377, 600, 270), e)
+        assertEquals(MirrorFrame.Encaje(0, 441, 600, 270), e)
         assertFullTexture(e)
     }
 
@@ -45,16 +45,29 @@ class MirrorFrameTest {
         val (w, h) = MirrorFrame.displayOf(1080, 1920)
         assertEquals(600 to 1067, w to h)
         val e = MirrorFrame.encajeOf(MirrorFrame.FIT, w, h)
-        assertEquals(MirrorFrame.Encaje(12, 0, 576, 1024), e)
+        assertEquals(MirrorFrame.Encaje(120, 256, 360, 640), e)
         assertFullTexture(e)
     }
 
     @Test
-    fun stretch_maps_all_four_corners_to_panel_corners() {
+    fun stretch_maps_all_four_corners_to_visible_band() {
         for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
             val e = MirrorFrame.encajeOf(MirrorFrame.STRETCH, w, h)
-            assertEquals(MirrorFrame.Encaje(0, 0, 600, 1024), e)
+            assertEquals(MirrorFrame.Encaje(0, 256, 600, 640), e)
             assertFullTexture(e)
+        }
+    }
+
+    @Test
+    fun all_modes_keep_the_complete_image_inside_the_reserved_bands() {
+        for (mode in MirrorFrame.modes) {
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080, 1080 to 1080, 0 to 0)) {
+                val e = MirrorFrame.encajeOf(mode, w, h)
+                assertTrue(e.x >= 0 && e.x + e.w <= MirrorFrame.PANEL_W)
+                assertTrue(e.y >= MirrorFrame.BOTTOM_RESERVED)
+                assertTrue(e.y + e.h <= MirrorFrame.PANEL_H - MirrorFrame.TOP_RESERVED)
+                assertFullTexture(e)
+            }
         }
     }
 

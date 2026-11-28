@@ -223,7 +223,8 @@ class PresentationEncoder(
      * «siempre es una pantalla recortada»: `AUTO_MIRROR` vuelca la pantalla del teléfono (relación 0,450) en
      * una display de aspect de panel, y el cuadro llega desproporcionado. Con la display del aspect del
      * teléfono el cuadro llega proporcional, y los dos modos de la mesa deciden el
-     * viewport. El modo CENTER_CROP de kovemirror también crea una display con el aspect del teléfono.
+     * viewport dentro de la franja no reservada de la TFT. El modo CENTER_CROP de kovemirror también crea
+     * una display con el aspect del teléfono.
      *
      * El códec **no** se para: `ensureCodec` lo monta la primera vez, y cambiar de camino cambia el
      * productor. El espejo muere con la pantalla: al dormir el móvil el sistema deja de volcar contenido, y

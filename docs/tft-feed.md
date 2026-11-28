@@ -34,16 +34,19 @@ selección automática del espejo y la ausencia de ventana no describen el compo
   `Conexión con la moto` → `Iniciar mirroring` con la pantalla encendida espeja, y el pintado entra cuando
   la pantalla duerne (`MirrorPathGate.pathOfScreen`). `KoveState.tftPath` sigue siendo el único Flow y lo
   escribe el servicio; `KEY_TFT_PATH` sale de las prefs y `tftPathDoor` de `MainActivityTft.kt`.
-- **El encaje** ofrece solo `Encaja` y `Estira`, ambos con la pantalla completa y sin recorte. `Encaja`
+- **El encaje** ofrece solo `Encaja` y `Estira`, ambos con la pantalla completa y sin recorte, dentro de
+  la franja central reservada para la imagen (y 128..768 de la TFT). `Encaja`
   conserva las proporciones y deja bandas negras a los lados en un teléfono más estrecho que la TFT (o
-  arriba y abajo si es más ancho). `Estira` llena las cuatro esquinas de la TFT deformando los gráficos.
+  arriba y abajo si es más ancho). `Estira` llena la franja central deformando los gráficos.
   Los controles de recorte y sus pads se han retirado. Las preferencias de `encaja` y `estira` se conservan;
   la antigua preferencia `recorta` se migra a `encaja`, que también es el valor inicial.
 - `core/MirrorFrame.kt` calcula el viewport y `mirror/MirrorTextureProducer.kt` lo aplica a la textura OES
   completa. La display virtual conserva el **aspect del teléfono** (600x1333 para 1080x2400); el encoder
   recibe 600x1024. El fondo se limpia a negro y el productor escribe una línea cuando cambia el encaje.
   `MirrorFrameTest` fija la geometría, los dos modos y la migración. **Pendiente prueba física** con la
-  moto: comprobar las cuatro esquinas y las bandas de ambos modos en la TFT real.
+  moto: comprobar las cuatro esquinas y las bandas de ambos modos en la TFT real. La reserva de 128 px
+  arriba y 256 px abajo es una hipótesis de diseño, no una medición de la moto; el encaje en esa zona
+  reduce la imagen para intentar evitar la superposición física.
 - **Prueba del tamaño comunicado por Android**: `MediaProjection.Callback.onCapturedContentResize`
   redimensiona la display existente y la textura al aspecto del contenido capturado, sin reutilizar el
   consentimiento ni reiniciar el códec. El encaje usa ese tamaño actualizado. El log escribe la medida

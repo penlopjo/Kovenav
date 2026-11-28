@@ -114,7 +114,7 @@ internal fun TftPanelOverlay.attachPanelCards() {
             Gravity.BOTTOM or Gravity.START,
         ).apply {
             marginStart = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = skin.dp(KoveSpace.PAD.toInt())
+            bottomMargin = 0
         },
     )
     // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del rider del
@@ -128,7 +128,7 @@ internal fun TftPanelOverlay.attachPanelCards() {
             Gravity.BOTTOM or Gravity.END,
         ).apply {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = bottomStrip + skin.dp(KoveSpace.PAD.toInt())
+            bottomMargin = bottomStrip
         },
     )
     addView(radarClip, skin.fl(
