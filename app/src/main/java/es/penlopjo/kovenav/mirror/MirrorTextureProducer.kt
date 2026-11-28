@@ -12,8 +12,6 @@ import android.os.SystemClock
 import android.view.Surface
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.MapBottomBand
-import es.penlopjo.kovenav.core.MapTopBand
 import es.penlopjo.kovenav.core.MirrorFrame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -26,16 +24,9 @@ import java.nio.ByteOrder
  * encendida la proyección **llega bien**, y el rider la describe como «siempre es una pantalla
  * recortada». La causa es la mesa, y el productor es su consumidor: la display se crea con el **aspect del
  * teléfono** (`MirrorFrame.displayOf`, 600x1333 en el Xiaomi 1080x2400), no con el de la panel
- * (600x1024, relación 0,586), y el cuadro entra en la panel por el viewport que calcula
- * `MirrorFrame.encajeOf`, que **no estira**: en `recorta` la franja entre las bandas medidas se pinta a su
- * tamaño natural con bandas de negro, y en `estira` la pantalla entera llena la panel (lo que el campo
- * midió deformado).
- *
- * **Las bandas son medidas, no presupuestadas** (norma dura 4): la franja se corta por `MapTopBand.bandPx`
- * (el borde de abajo del panel de capas / la píldora / la carta de giros) y `MapBottomBand.topPx` (el borde
- * de arriba de la carta de ruta, la telemetría y el footer del SDK), más el pad que el rider pidió en Ajustes.
- * El productor lee esas Flows en el hilo GL, así que un cambio de modo o de pad se nota en el siguiente
- * cuadro, y la línea del encaje se escribe cuando el viewport cambia (norma dura 5).
+ * (600x1024, relación 0,586). `MirrorFrame.encajeOf` conserva la imagen entera: con bandas en `encaja`
+ * o deformada para llenar las cuatro esquinas en `estira`. El productor lee el modo en el hilo GL y
+ * escribe la línea cuando cambia el viewport (norma dura 5).
  *
  * **Una superficie, una llave** (norma dura 2): en el espejo la superficie es la pantalla de la app que el
  * rider abre, así que este productor no pinta anillo ni cartas: sólo copia y encaja. La mesa del camino
@@ -51,12 +42,9 @@ class MirrorTextureProducer(
     /** La display virtual: el aspect del teléfono, la que el sistema espeja. */
     private val displayW: Int,
     private val displayH: Int,
-    /** La medida del teléfono, la raíz de la mesa (px de la raíz, y la densidad medida `wm density`). */
+    /** La medida del teléfono, la raíz de la mesa. */
     private val phoneW: Int,
     private val phoneH: Int,
-    private val phoneDpi: Int,
-    /** La dpi de la panel, la que fija el suelo de la letra de la mesa. */
-    private val tftDpi: Int,
 ) {
     private var glThread: HandlerThread? = null
     private var glHandler: Handler? = null
@@ -95,8 +83,7 @@ class MirrorTextureProducer(
     @Volatile private var stallLogged = 0L
 
     init {
-        // El quad de la pantalla entera: la posición no cambia nunca, y la franja la ponen las coordenadas
-        // de textura, que se reescriben en cada cuadro.
+        // El quad de la pantalla entera.
         vertexBuf.put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).position(0)
     }
 
@@ -218,19 +205,6 @@ class MirrorTextureProducer(
         h.post(tick)
     }
 
-    /** La mesa del cuadro, leída en el hilo GL: el modo y los pads que el rider escribió en Ajustes, y las
-     *  dos bandas **medidas** del teléfono. La mesa es pura (`core/MirrorFrame.kt`), y la prueba está en
-     *  `MirrorFrameTest`. */
-    private fun mesa(): MirrorFrame.Encaje {
-        val mode = KoveState.mirrorMode.value
-        val cut = MirrorFrame.cropOf(
-            mode, phoneW, phoneH, phoneDpi, tftDpi,
-            MapTopBand.bandPx.value, MapBottomBand.topPx.value,
-            KoveState.mirrorPadTopMm.value, KoveState.mirrorPadBottomMm.value,
-        )
-        return MirrorFrame.encajeOf(mode, phoneW, phoneH, cut)
-    }
-
     /** Un cuadro espejado: la textura del sistema, encajada en la panel por el viewport de la mesa. */
     private fun drawFrame(s: SurfaceTexture) {
         if (eglSurface == EGL14.EGL_NO_SURFACE) return
@@ -239,8 +213,9 @@ class MirrorTextureProducer(
             EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
             s.updateTexImage()
             s.getTransformMatrix(stMatrix)
-            val e = mesa()
-            val line = e.line(KoveState.mirrorMode.value, displayW, displayH)
+            val mode = KoveState.mirrorMode.value
+            val e = MirrorFrame.encajeOf(mode, phoneW, phoneH)
+            val line = e.line(mode, displayW, displayH)
             if (line != lastEncaje) {
                 lastEncaje = line
                 KoveLog.add("espejo", line)
@@ -252,8 +227,7 @@ class MirrorTextureProducer(
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             // 2. El viewport es el rectángulo de la mesa (`y` desde abajo, GL).
             GLES20.glViewport(e.x, e.y, e.w, e.h)
-            // 3. Las coordenadas de textura son la franja: en `recorta` las dos bandas recortadas quedan
-            //    fuera de la muestra; en `encaja` y `estira` la textura entra entera.
+            // 3. La textura entra entera en ambos modos.
             texBuf.position(0)
             texBuf.put(floatArrayOf(e.u0, e.v0, e.u1, e.v0, e.u0, e.v1, e.u1, e.v1))
             texBuf.position(0)

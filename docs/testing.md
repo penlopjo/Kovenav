@@ -304,16 +304,10 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   `frames=0`, porque el servicio escribió `mode = espejo` antes de llamar a la puerta), y el anillo se pinta
   sólo en el pintado (en el espejo la pantalla es de otra app). Es la puerta que dejó la
   Kove en `Starting full screen nav...` con `frames=0 … sin escritor GL` el 2026-11-24.
-- `MirrorFrameTest` (16) — la mesa del encaje del espejo, en `core/MirrorFrame.kt`: la display virtual sigue el
-  **aspect del teléfono** (600x1333 en el Xiaomi 1080x2400, no la panel de la Kove) y la superficie del encoder
-  es la panel (600x1024); `estira` llena la panel, `encaja` deja la franja negra arriba y abajo (la línea que
-  entra por el viewport es la misma que `estira`), `recorta` corta la banda medida y deja el cuadro vertical
-  dentro del teléfono, la franja de la banda está **dentro** de la pantalla y no pasa del borde inferior, la
-  letra del pintado (22 mm a 320 = 277 px) es el suelo del corte, el pad del rider sube el corte por encima de
-  la banda, el pad se convierte con la **densidad del teléfono** (23 mm = 407 px del teléfono, 226 px de display)
-  y no pasa del borde, y el paso es 0,5 mm. Las filas de Ajustes `Encaje del espejo en la TFT` consumen la mesa
-  y escriben su línea; el consumidor del recorte es `mirror/MirrorTextureProducer.kt`, y **lo que la Kove recibe
-  lo decide la tanda con la moto** (`[hardware]`).
+- `MirrorFrameTest` (6) — la display virtual sigue el **aspect del teléfono**; `encaja` conserva la pantalla
+  entera sin deformarla y añade bandas, `estira` asigna sus cuatro esquinas a las de la TFT, y la antigua
+  preferencia `recorta` se migra a `encaja`. Las dos filas de Ajustes consumen la mesa y escriben su línea;
+  `mirror/MirrorTextureProducer.kt` aplica el viewport. **La prueba en la moto sigue pendiente** (`[hardware]`).
 - `WifiConnectRuleTest` (10) — la regla de «Conectar moto», escrita una sola vez en
   `WifiProbe.connectStepOf`, en `WifiProbe.selectGateOf` y en `WifiProbe.scanStateOf`: dentro del hotspot sólo
   queda la ventana de capturar; la SSID **guardada** (`hotspot_ssid`) **y a la vista** la selecciona la **app**
@@ -594,9 +588,8 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   displayName="KoveNavMirror"`, y `screencap -d <id largo> -p /sdcard/mirror-display.png` + **`adb pull`**
   (el `adb shell cat` hacia el PC corrompe el PNG). `tools/png-probe.py` mide la imagen.
   **El log de 200 lineas (`Ver todo`) empuja `Encaje del espejo en la TFT` fuera del alcance del dedo**: cada
-  swipe grande mueve ~15 filas de log, y las filas `modo de encajar` y los pads no se llegan a tocar; con
-  `Ver menos` (24 filas) la pagina vuelve a pasar por encima. El banco toca `Ver menos` antes de medir el
-  encaje.
+  swipe grande mueve ~15 filas de log, y las filas `modo de encajar` no se llegan a tocar; con `Ver menos`
+  (24 filas) la pagina vuelve a pasar por encima. El banco toca `Ver menos` antes de medir el encaje.
 - **La transparencia al 0 % es opaca (comprobación sólo del móvil, sin bici)**: Ajustes →
   **Transparencia de las cartas** al 0 %, `capture.ps1 -Slug panel-alpha -Screen`, y
   `tools/palette-audit.ps1` mide la zona de la carta: la píldora, la carta de ruta y los chips **no**

@@ -270,7 +270,6 @@ class MirrorService : Service() {
             keyframes = TftBitFactor.keyframesOfPath(startPath),
             phoneW = phone.first,
             phoneH = phone.second,
-            phoneDpi = phone.third,
             sink = { bytes -> server()?.writeVideo(bytes) ?: false },
         )
         encoder = enc

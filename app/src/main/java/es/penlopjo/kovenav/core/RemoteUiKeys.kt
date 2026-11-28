@@ -264,15 +264,8 @@ object RemoteUiKeys {
      *  la forma Ajustes **no** se espeja, así que esta clave es de teléfono, como `ajustes/line-poi::…`. */
     fun settingsTelemetry(flag: String) = "ajustes/telemetry::$flag"
 
-    /** **El modo de encajar el teléfono en la TFT** (`recorta` / `encaja` / `estira`, [MirrorFrame]): la
-     *  franja entre las bandas medidas, la pantalla entera encaja con bandas de negro, o la pantalla entera
-     *  estirada contra la TFT (lo que el campo midió estirado). Clave de teléfono. */
+    /** El modo de encajar la pantalla entera en la TFT. Clave de teléfono. */
     fun settingsMirrorMode(mode: String) = "ajustes/mirror-mode::$mode"
-
-    /** Los dos sliders del pad de recorte, en mm de la pantalla del teléfono ([MirrorFrame.PAD_MIN_MM] ..
-     *  [MirrorFrame.PAD_MAX_MM]). Clave de teléfono: el pad lo lee el productor del espejo al pintar el quad. */
-    const val SETTINGS_MIRROR_PAD_TOP = "ajustes/mirror-pad-top"
-    const val SETTINGS_MIRROR_PAD_BOTTOM = "ajustes/mirror-pad-bottom"
 
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route. The row is drawn **only with an
@@ -312,8 +305,7 @@ object RemoteUiKeys {
      *  lista de rutas, que son las dos listas de la forma que el anillo puede recorrer. El menú
      *  nunca se espeja, así que son puertas sólo del móvil. */
     const val SECTION_ROUTE_TYPE = "route-type"
-    /** La sección `Encaje del espejo` de la forma Ajustes (A36): las tres filas del modo y los dos sliders de
-     *  pad. El menú nunca se espeja, así que son puertas sólo del móvil, como el bloque de tipo de ruta. */
+    /** Las dos filas de encaje del espejo, puertas sólo del móvil. */
     const val SECTION_MIRROR_MODE = "mirror-mode"
     /** El interruptor **Rutas solo por caminos legales** de la forma Ajustes: la TFT nunca dibuja el
      *  menú, así que es una puerta sólo del móvil, como el bloque de tipo de ruta. El rider de la bici

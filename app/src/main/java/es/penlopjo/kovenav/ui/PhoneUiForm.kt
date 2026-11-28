@@ -82,12 +82,10 @@ internal data class PhoneUiActions(
     val onTftPreview: (Boolean) -> Unit,
     val onPanelAlpha: (Int) -> Unit,
     /** **El encaje del espejo** (A36): el modo de meter la pantalla del teléfono en la TFT
-     *  (`recorta` / `encaja` / `estira`, [MirrorFrame]). La mesa la consume el productor de textura del espejo.
+     *  (`encaja` / `estira`, [MirrorFrame]). La mesa la consume el productor de textura del espejo.
      *  El **camino** (pintado / espejo) no es una fila de Ajustes: el camino lo da la puerta de entrar
      *  (`Iniciar mirroring` con la pantalla encendida, y el pintado cuando la pantalla duerne). */
     val onMirrorMode: (String) -> Unit,
-    /** Los dos sliders del pad de recorte, en mm de la pantalla del teléfono: `top` = la banda de arriba. */
-    val onMirrorPad: (top: Boolean, mm: Float) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onBack: () -> Unit,
 )

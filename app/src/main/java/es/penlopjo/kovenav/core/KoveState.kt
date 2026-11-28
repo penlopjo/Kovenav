@@ -93,18 +93,8 @@ object KoveState {
      *  cambiar: cambia el productor de la superficie. doc: `docs/tft-feed.md`. */
     val tftPath = MutableStateFlow(MirrorPathGate.PINTADO)
 
-    /** **El modo de encajar el teléfono en la TFT** (`recorta` / `encaja` / `estira`, [MirrorFrame]):
-     *  `recorta` es la recomendada, la franja entre las bandas medidas llena la TFT y la proporción se
-     *  conserva. `estira` es lo que el campo midió estirado (kovemirror por defecto). Persistido. */
-    val mirrorMode = MutableStateFlow(MirrorFrame.CROP)
-
-    /** El hueco extra de arriba y de abajo de la franja recortada, en **mm de la pantalla del teléfono**
-     *  ([MirrorFrame.mmToPhonePx], con la densidad medida del teléfono, 450 en el Xiaomi del bolsillo). El suelo
-     *  es la letra: el corte nunca deja la franja sin sitio para las cartas ([MirrorFrame.stripFloorPx]), y la
-     *  carta de la Kove mide su alto en mm (`TftPanelSkin`), así que el pad se pide en la unidad que el rider
-     *  lee. Persistido en décimas. */
-    val mirrorPadTopMm = MutableStateFlow(0f)
-    val mirrorPadBottomMm = MutableStateFlow(0f)
+    /** El espejo muestra la pantalla entera, con bandas o estirada. Persistido. */
+    val mirrorMode = MutableStateFlow(MirrorFrame.FIT)
 
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */

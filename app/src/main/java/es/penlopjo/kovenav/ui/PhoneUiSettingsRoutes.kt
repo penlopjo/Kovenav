@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,14 +35,11 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RadarStore
-import es.penlopjo.kovenav.core.MapTopBand
-import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.RouteType
-import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
@@ -79,7 +75,6 @@ internal fun PhoneUiSettingsRoutesScreen(
     val onTelemetry = act.onTelemetry
     val onTftPreview = act.onTftPreview
     val onMirrorMode = act.onMirrorMode
-    val onMirrorPad = act.onMirrorPad
     Section("Tipo de ruta") {
         // El bloque de una sola opción: las 4 rutas excluyentes del SDK (ver [RouteType]),
         // que sustituyen a los chips `Moto`, `Sin autovías`, `Sin peajes` y `Alternativas`
@@ -330,34 +325,9 @@ internal fun PhoneUiSettingsRoutesScreen(
         )
     }
     Section("Encaje del espejo en la TFT") {
-        // **Cómo se encaja la pantalla del teléfono en la TFT** (A36, la lectura del rider del 2026-11-28).
-        // El **camino** (pintado / espejo) **no** es una fila de Ajustes: el rider entra en cada camino por la
-        // puerta que ya tiene, `Iniciar mirroring` con la pantalla encendida espeja el teléfono, y el pintado
-        // entra cuando la pantalla duerne. Dos filas `Pintado` / `Espejo` eran dos selectores de algo que el
-        // rider no elige, y el campo lo dijo: `la proyección la hace bien` sin tocarlos. Lo que sí es del rider
-        // es **el encaje**: la mesa `MirrorFrame` da la display con el aspect del teléfono medido, la franja
-        // recortada por las **bandas medidas** y el pad en mm de la pantalla del teléfono. La mesa la consume el
-        // productor de textura del espejo, y la forma Ajustes **no** se espeja, así que las claves son de
-        // teléfono (`ring-keys.ps1` no escanea este fichero).
-        //
-        // Las filas van en `RemoteUiLazyColumn`: la forma Ajustes es un `Column` con `verticalScroll`, y un
-        // `Column` compone filas fuera del pliegue que entrarían en el anillo sin estar dibujadas.
+        // El modo es del rider; el camino pintado/espejo lo decide el servicio.
+        // La lista perezosa registra sólo las filas visibles en el anillo.
         val mode by KoveState.mirrorMode.collectAsState()
-        val padTop by KoveState.mirrorPadTopMm.collectAsState()
-        val padBottom by KoveState.mirrorPadBottomMm.collectAsState()
-        val topBand by MapTopBand.bandPx.collectAsState()
-        val bottomBand by MapBottomBand.topPx.collectAsState()
-        // La medida del teléfono, no un número inventado (norma dura 4): el ancho y el alto reales del
-        // dispositivo dan el aspect, y la display virtual se crea con ese aspect, como hace kovemirror.
-        val dm = LocalContext.current.resources.displayMetrics
-        val phoneW = dm.widthPixels
-        val phoneH = dm.heightPixels
-        // La display del aspect del teléfono, la que crea el productor: la escala al display es `dh/phoneH`, y
-        // la carta dice los px de la display que el pad añade, no sólo los mm que el rider pidió.
-        val dh = MirrorFrame.displayOf(phoneW, phoneH).second
-        // El modo de encajar la pantalla del teléfono en la TFT. La mesa es `MirrorFrame`: la display hace el
-        // aspect del teléfono, y la franja recortada por las **bandas medidas** llena la panel. `estira` es lo que
-        // el campo midió estirado (la display de aspect de panel de kovemirror).
         val modeState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_MIRROR_MODE,
@@ -390,68 +360,6 @@ internal fun PhoneUiSettingsRoutesScreen(
         }
         RemoteUiScrollHint(modeState, night, "modo de encajar")
         Text(MirrorPathGate.modeLine(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
-        // Los dos pads de recorte, en **mm de la pantalla del teléfono**: el corte es la banda medida **más** el
-        // pad pedido, y la franja se detiene en el suelo de la letra. Con `max` el pad era invisible: la tanda de
-        // la tarde del 2026-11-28 midió la banda de arriba en 161 px de display y la de abajo en 226, y los pads
-        // que arrastró el rider (0..13 mm = 0..128 px) quedaron por debajo, así que el viewport no se movió y el
-        // rider leyó `siguen cortando la pantalla en el mismo sitio`. La fila dice los px de la display que el
-        // pad añade, y la línea de estado dice el corte entero, para poder comprobarlo desde el log.
-        // El mando no arrastra, así que `●` es la puerta de **un paso** (1 mm, y al techo vuelve a 0), la misma
-        // regla del slider de transparencia.
-        val cut = MirrorFrame.cropOf(
-            mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, topBand, bottomBand, padTop, padBottom
-        )
-        // **Los pads sólo cortan en `recorta`**, y la carta lo dice con la palabra de la mesa: la tanda entera de
-        // la tarde se hizo en `estira` (752 líneas `encaje estira` en el log), y en la pantalla entera un pad no
-        // puede recortar nada. El rider que arrastra en `estira` ve una fila que no hace nada, y la fila tiene
-        // que decir por qué.
-        Text(MirrorFrame.padHint(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
-        listOf(true, false).forEach { top ->
-            val pad = if (top) padTop else padBottom
-            val padKey = if (top) RemoteUiKeys.SETTINGS_MIRROR_PAD_TOP else RemoteUiKeys.SETTINGS_MIRROR_PAD_BOTTOM
-            val padDisplayPx = MirrorFrame.phonePxToDisplayPx(
-                MirrorFrame.mmToPhonePx(pad, dm.densityDpi), phoneH, dh
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Pad de recorte ${if (top) "arriba" else "abajo"}",
-                    fontSize = KoveSp.BODY.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "$pad mm · +$padDisplayPx px de display",
-                    fontSize = KoveSp.BODY.sp,
-                    color = kovePalNow().accent,
-                )
-            }
-            Slider(
-                value = pad,
-                onValueChange = { onMirrorPad(top, it) },
-                valueRange = MirrorFrame.PAD_MIN_MM..MirrorFrame.PAD_MAX_MM,
-                steps = (MirrorFrame.PAD_MAX_MM / MirrorFrame.PAD_STEP_MM).toInt() - 1,
-                modifier = Modifier
-                    .remoteUiTarget(
-                        padKey,
-                        "Pad ${if (top) "arriba" else "abajo"} $pad mm",
-                        { onMirrorPad(top, MirrorFrame.stepUpMm(pad)) },
-                    )
-                    .remoteUiRing(padKey, KoveShape.FIELD.dp),
-            )
-        }
-        // **La línea de estado está en la carta**, no comentada: es la cadena que lee el log de campo, y sin ella
-        // el rider arrastra los dos sliders sin ver ni el modo, ni las bandas, ni el corte que la mesa saca.
-        Text(
-            MirrorFrame.stateLine(mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, cut, padTop, padBottom),
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "la banda medida de arriba es ${topBand} px y la de abajo ${bottomBand} px, en px de la raíz " +
-                "del teléfono (el panel de capas, la píldora, la carta de giros del SDK, la carta de ruta y el " +
-                "footer del SDK)",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
     }
     Section("Preview de la TFT") {
         // El bolsillo no puede ver el frame que entra al encoder: con el móvil encendido la Kove

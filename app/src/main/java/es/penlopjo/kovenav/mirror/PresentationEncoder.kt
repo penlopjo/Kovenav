@@ -55,11 +55,9 @@ class PresentationEncoder(
      *  espejo 1 ([TftBitFactor.keyframesOfPath]), porque una app ajena repinta su interfaz entera y el
      *  decoder tiene poder resincronarse en un cuadro. */
     private var keyframes: Int = 5,
-    /** La medida del teléfono (px de la raíz y la densidad medida `wm density`), la raíz de la mesa del
-     *  encaje: la display del espejo se crea con el aspect del teléfono, y el pad se convierte con SU dpi. */
+    /** La medida del teléfono: la display del espejo se crea con su aspect. */
     private val phoneW: Int,
     private val phoneH: Int,
-    private val phoneDpi: Int,
     private val sink: (ByteArray) -> Boolean,
 ) {
     /** The factor the encoder is configured with, read by the paint loop to decide the restart. */
@@ -221,7 +219,7 @@ class PresentationEncoder(
      * Crear la display con la panel (600x1024, relación 0,586) es lo que el campo midió el 2026-11-28 como
      * «siempre es una pantalla recortada»: `AUTO_MIRROR` vuelca la pantalla del teléfono (relación 0,450) en
      * una display de aspect de panel, y el cuadro llega desproporcionado. Con la display del aspect del
-     * teléfono el cuadro llega proporcional, y los tres modos de la mesa y los pads del rider deciden el
+     * teléfono el cuadro llega proporcional, y los dos modos de la mesa deciden el
      * viewport. kovemirror hace lo mismo (`ProjectionEncoder.calculateVirtualDisplaySize`).
      *
      * El códec **no** se para: `ensureCodec` lo monta la primera vez, y cambiar de camino cambia el
@@ -241,7 +239,7 @@ class PresentationEncoder(
         }
         val surf = inputSurface ?: return "sin superficie de encoder"
         val (dw, dh) = MirrorFrame.displayOf(phoneW, phoneH)
-        val prod = MirrorTextureProducer(surf, width, height, dw, dh, phoneW, phoneH, phoneDpi, dpi)
+        val prod = MirrorTextureProducer(surf, width, height, dw, dh, phoneW, phoneH)
         if (!prod.init()) {
             prod.release()
             return "el productor de textura del espejo no abrió GL"

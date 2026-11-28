@@ -104,11 +104,8 @@ object MirrorPathGate {
 
     /** La línea del modo de encajar, en las palabras del rider. */
     fun modeLine(mode: String): String = when (mode) {
-        MirrorFrame.CROP -> "la franja entre las bandas medidas del teléfono llena la TFT: la proporción se " +
-            "conserva y las cartas no se cortan"
-        MirrorFrame.FIT -> "la pantalla entera encaja en la TFT, con bandas de negro a los lados: ninguna " +
-            "letra se corta"
-        MirrorFrame.STRETCH -> "la pantalla entera estirada contra la TFT: es lo que el campo midió estirado"
+        MirrorFrame.FIT -> "la pantalla entera encaja en la TFT sin deformarse, con bandas negras"
+        MirrorFrame.STRETCH -> "la pantalla entera llena la TFT: los gráficos se estiran"
         else -> mode
     }
 }

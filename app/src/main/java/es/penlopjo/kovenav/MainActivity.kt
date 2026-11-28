@@ -366,12 +366,10 @@ class MainActivity : ComponentActivity() {
                     }
                     prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()
                 },
-                // **Las dos puertas del encaje del espejo** (A36): la puerta de la TFT es una superficie, así que
-                // vive en `MainActivityTft.kt` (regla dura 9). Los Flows `KoveState.mirrorMode` y los dos pads son
-                // los únicos, y la línea la escribe la puerta. El **camino** (pintado / espejo) no tiene puerta de
+                // La puerta del encaje vive en `MainActivityTft.kt` y escribe su línea. El **camino**
+                // (pintado / espejo) no tiene puerta de
                 // forma: lo da la puerta de entrar (`Conexión con la moto` -> `Iniciar mirroring`).
                 onMirrorMode = { m -> mirrorModeDoor(m) },
-                onMirrorPad = { top, mm -> mirrorPadDoor(top, mm) },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so
@@ -552,11 +550,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
-        /** El modo de encajar el teléfono en la TFT ([MirrorFrame.CROP] / [MirrorFrame.FIT] /
-         *  [MirrorFrame.STRETCH]), y los dos pads de recorte en **décimas de mm** (las prefs guardan Int). */
+        /** El modo de encajar el teléfono en la TFT ([MirrorFrame.FIT] / [MirrorFrame.STRETCH]). */
         const val KEY_MIRROR_MODE = "mirror_mode"
-        const val KEY_MIRROR_PAD_TOP = "mirror_pad_top_mm"
-        const val KEY_MIRROR_PAD_BOTTOM = "mirror_pad_bottom_mm"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
          *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
          *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch

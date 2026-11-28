@@ -251,7 +251,6 @@ class TftDebugReceiver : BroadcastReceiver() {
             // el productor de pintado no la usa (la usa la mesa del espejo).
             phoneW = w,
             phoneH = h,
-            phoneDpi = 320,
             // The bench measures the config the field rides: the encoder bitrate depends on the
             // layer the rider has chosen.
             bitFactor = if (MapLayers.isSatellite(layer)) 3 else 2,
