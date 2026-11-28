@@ -50,6 +50,15 @@ import es.penlopjo.kovenav.ui.isManualPin
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
+import es.penlopjo.kovenav.wifi.armBikeConnect
+import es.penlopjo.kovenav.wifi.clearJoinLanded
+import es.penlopjo.kovenav.wifi.isAutoMirror
+import es.penlopjo.kovenav.wifi.openWifiSettings
+import es.penlopjo.kovenav.wifi.selectSavedBike
+import es.penlopjo.kovenav.wifi.setAutoMirror
+import es.penlopjo.kovenav.wifi.start
+import es.penlopjo.kovenav.wifi.stop
+import es.penlopjo.kovenav.wifi.suggestJoin
 
 /**
  * Phone UI: find the bike hotspot, search destinations, build the route, start /

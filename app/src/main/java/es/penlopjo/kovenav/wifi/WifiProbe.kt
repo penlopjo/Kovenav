@@ -81,24 +81,24 @@ data class WifiNetwork(
  */
 object WifiProbe {
 
-    private val _networks = MutableStateFlow<List<WifiNetwork>>(emptyList())
+    internal val _networks = MutableStateFlow<List<WifiNetwork>>(emptyList())
     val networks: StateFlow<List<WifiNetwork>> = _networks
 
-    private val _status = MutableStateFlow("Sin escanear. Pulsa «Localizar WiFi».")
+    internal val _status = MutableStateFlow("Sin escanear. Pulsa «Localizar WiFi».")
     val status: StateFlow<String> = _status
 
-    private val _scanning = MutableStateFlow(false)
+    internal val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning
 
-    private val _wifiOn = MutableStateFlow(true)
+    internal val _wifiOn = MutableStateFlow(true)
     val wifiOn: StateFlow<Boolean> = _wifiOn
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val lastAuto = AtomicLong(0L)
-    private var monitoring = false
-    private var pollJob: Job? = null
-    private var callback: ConnectivityManager.NetworkCallback? = null
-    private var receiver: BroadcastReceiver? = null
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val lastAuto = AtomicLong(0L)
+    internal var monitoring = false
+    internal var pollJob: Job? = null
+    internal var callback: ConnectivityManager.NetworkCallback? = null
+    internal var receiver: BroadcastReceiver? = null
 
     /** The first network that looks like the bike's hotspot, if any. */
     val bikeHotspot: WifiNetwork? get() = _networks.value.firstOrNull { it.bikeHotspot }
@@ -110,11 +110,11 @@ object WifiProbe {
     // ---------------- La red guardada y la conexión armada ----------------
 
     /** Keys are the ones MainActivity stores (`ble_mac`, `hotspot_ssid`). */
-    private const val KEY_SSID = "hotspot_ssid"
-    private const val KEY_MAC = "ble_mac"
+    internal const val KEY_SSID = "hotspot_ssid"
+    internal const val KEY_MAC = "ble_mac"
 
     /** How long the arm waits for Android to join the saved hotspot before saying it failed. */
-    private const val ARM_TIMEOUT_MS = 25_000L
+    internal const val ARM_TIMEOUT_MS = 25_000L
 
     /**
      * The bike WiFi **saved in the phone** (the app's own record, key `hotspot_ssid`).
@@ -124,7 +124,7 @@ object WifiProbe {
      * The app cannot read the system's configured networks (device-owner API), so this
      * pref is the **one** knowledge of "guardada".
      */
-    private val _savedSsid = MutableStateFlow("")
+    internal val _savedSsid = MutableStateFlow("")
     val savedSsid: StateFlow<String> = _savedSsid
 
     fun savedBikeSsid(context: Context): String =
@@ -244,125 +244,16 @@ object WifiProbe {
      * not in the phone (the rider forgot the network in Ajustes WiFi), and the rider is told
      * the door that remains, which is the picker.
      */
-    private var armedMac = ""
-    private var armedSsid = ""
-    private var armWatchJob: Job? = null
+    internal var armedMac = ""
+    internal var armedSsid = ""
+    internal var armWatchJob: Job? = null
 
-    private val _joinLanded = MutableStateFlow<String?>(null)
+    internal val _joinLanded = MutableStateFlow<String?>(null)
 
     /** The SSID the armed press wants the capture consent for (the activity is the only
      *  window that can launch `createScreenCaptureIntent`). One-shot, cleared by the UI. */
     val joinLanded: StateFlow<String?> = _joinLanded
 
-    fun armBikeConnect(mac: String, ssid: String) {
-        val m = mac.trim()
-        val s = ssid.trim()
-        if (s.isEmpty()) return
-        if (armedSsid == s && armedMac == m) {
-            KoveLog.add("conectar", "conexión ya armada a $s: se vuelve a pedir unirse")
-        } else {
-            armedMac = m
-            armedSsid = s
-            KoveLog.add("conectar", "conexión armada a $s: el mirroring arranca al entrar en el hotspot")
-        }
-        armWatchJob?.cancel()
-        armWatchJob = scope.launch {
-            delay(ARM_TIMEOUT_MS)
-            if (armedSsid == s && !insideBikeHotspot) {
-                // The line first, then the door closes: `disarmBikeConnect` cancels this very
-                // job, and a rider door whose line never ran cannot be checked in the field.
-                publish(
-                    "Sigues fuera de $s: el teléfono no se unió a la red guardada, así que la " +
-                        "contraseña no está en el móvil. Ajustes WiFi: pulsa la red y acepta unirse.",
-                )
-                disarmBikeConnect("el teléfono no entró en $s")
-            }
-        }
-    }
-
-    /** The UI took the arm (it launched the capture dialog): the arm is spent. */
-    fun clearJoinLanded() {
-        _joinLanded.value = null
-        disarmBikeConnect("la ventana de captura se lanzó")
-    }
-
-    private fun disarmBikeConnect(reason: String) {
-        armWatchJob?.cancel()
-        armWatchJob = null
-        if (armedSsid.isEmpty()) return
-        KoveLog.add("conectar", "conexión armada cerrada: $reason")
-        armedMac = ""
-        armedSsid = ""
-    }
-
-    /**
-     * «Conectar moto» pressed with the bike network saved: the app **selects** the network, it
-     * does not send the rider to the system list.
-     *
-     * Android never lets an app join a network by itself, so the selection is the two doors the
-     * platform does give: `addNetworkSuggestions` with `IsAppInteractionRequired(false)` (the
-     * rider approved the app's suggestions once, and Android joins a suggested network whose
-     * password it has, which is the saved hotspot), and `disconnect()`, which drops the network
-     * the phone is on so the system re-associates — and the bike network is the one in range.
-     *
-     * Two gates, both in the words of the log: the SSID must be the **saved** one (a network that
-     * merely starts with `CQKY` is not the bike of this rider), and it must be **visible**, because
-     * leaving the current WiFi with nothing to join puts the phone offline in the middle of a route.
-     */
-    fun selectSavedBike(context: Context, ssid: String): Boolean {
-        val app = context.applicationContext
-        val s = ssid.trim()
-        val saved = savedBikeSsid(app)
-        val scan = scanStateOf(s, _networks.value)
-        when (selectGateOf(s, saved, scan)) {
-            SelectGate.NOT_SAVED -> {
-                KoveLog.add(
-                    "conectar",
-                    if (s.isEmpty()) "el móvil no tiene la WiFi de la moto guardada: la app no puede elegir red"
-                    else "$s no es la WiFi guardada de la moto ($saved): la app no cambia de red",
-                )
-                return false
-            }
-            SelectGate.NOT_VISIBLE -> {
-                KoveLog.add("conectar", "la WiFi guardada $s no está al alcance: la app no suelta la red actual")
-                return false
-            }
-            SelectGate.PICK -> Unit
-        }
-        if (scan == ScanState.UNKNOWN) {
-            KoveLog.add(
-                "conectar",
-                "el sistema no deja escanear desde la app: la app pide la red guardada $s sin verla, " +
-                    "y Android asocia si la moto está encendida",
-            )
-        }
-        suggestJoin(app, s, autoJoin = true)
-        val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val dropped = if (hasLocation(app)) {
-            try {
-                wifi.disconnect()
-            } catch (e: SecurityException) {
-                KoveLog.add("conectar", "disconnect denegado (permiso de ubicación): ${e.message}")
-                false
-            } catch (e: Exception) {
-                KoveLog.add("conectar", "disconnect fallido: ${e.message}")
-                false
-            }
-        } else {
-            KoveLog.add("conectar", "sin permiso de ubicación: la app no puede soltar la red actual")
-            false
-        }
-        KoveLog.add(
-            "conectar",
-            "la app selecciona la WiFi de la moto $s: sugerencia sin preguntar, red actual soltada " +
-                "($dropped), y Android asocia a la moto",
-        )
-        return true
-    }
-
-    // ---------------- Scanning ----------------
-
-    /** Enumerate: current connection (SSID, IP, gateway) + the system scan cache. */
     fun refresh(context: Context, auto: Boolean = false) {
         val app = context.applicationContext
         if (auto) {
@@ -481,30 +372,7 @@ object WifiProbe {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun connectedInfo(wifi: WifiManager): android.net.wifi.WifiInfo? =
-        try { wifi.connectionInfo } catch (_: Exception) { null }
-
-    // Lint cannot see the runtime check inside hasLocation(), so it is annotated.
-    // The permission is verified before the call and SecurityException is handled.
-    @SuppressLint("MissingPermission")
-    private fun scanResults(app: Context, wifi: WifiManager): List<ScanResult> {
-        if (!hasLocation(app)) {
-            KoveLog.add("wifi", "sin permiso de ubicación: no se pueden leer las redes")
-            return emptyList()
-        }
-        return try {
-            @Suppress("DEPRECATION")
-            wifi.scanResults
-        } catch (e: SecurityException) {
-            KoveLog.add("wifi", "scanResults denegado: ${e.message}")
-            emptyList()
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun publish(msg: String) {
+    internal fun publish(msg: String) {
         if (msg != _status.value) {
             _status.value = msg
             KoveLog.add("wifi", msg)
@@ -518,268 +386,11 @@ object WifiProbe {
      * from the background when the app holds the location permission, which KoveNav
      * already requests.
      */
-    private var autoMirror = false
-
-    fun setAutoMirror(on: Boolean) {
-        if (autoMirror == on) return
-        autoMirror = on
-        KoveState.autoMirror.value = on
-        KoveLog.add("wifi", "auto-mirroring ${if (on) "activado" else "desactivado"}")
-    }
-
-    fun isAutoMirror(): Boolean = autoMirror
-
     /** Last bike hotspot the phone was joined to, to detect leaving it. */
-    private var lastBike: String? = null
+    internal var lastBike: String? = null
 
-    /**
-     * The bike hotspot has **no internet**, so Android marks it unwanted and drops it
-     * (in the field logcat: `CMD_UNWANTED_NETWORK "CQKY_…"` at 22:17:52 and
-     * `NETWORK_DISCONNECTION_EVENT` at 22:20:13, 1 s before the video `Broken pipe`).
-     * Leaving the hotspot is the end of the mirroring: the TFT cannot reach the phone.
-     * Re-sending the suggestion asks the system to join it again; the app cannot join a
-     * network silently, so this is the door that exists.
-     */
-    private fun resuggestBike(app: Context, ssid: String) {
-        KoveLog.add("wifi", "red de la moto perdida: se vuelve a pedir unirse a $ssid sin abrir Ajustes")
-        try {
-            val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            // The bike hotspot is the saved network, so the re-join must not ask the rider
-            // to accept anything: Android joins a network whose password it has.
-            val suggestion = WifiNetworkSuggestion.Builder()
-                .setSsid(ssid)
-                .setIsAppInteractionRequired(false)
-                .build()
-            // The old suggestion is removed first: `add` on the same SSID returns
-            // ADD_DUPLICATE and the system never re-asks for the network.
-            wifi.removeNetworkSuggestions(listOf(suggestion))
-            val code = wifi.addNetworkSuggestions(listOf(suggestion))
-            KoveLog.add("wifi", "re-sugerencia de $ssid · código $code")
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "re-sugerencia fallida: ${e.message}")
-        }
-    }
-
-    /** Keys are the ones MainActivity stores (`ble_mac`, `hotspot_ssid`). */
-    private fun maybeAutoMirror(app: Context, bike: WifiNetwork?) {
-        // Leaving the bike hotspot: the TFT cannot reach the phone, so the mirroring
-        // service is useless and the ports are on an interface with no TFT.
-        if (bike == null || !bike.connected) {
-            val gone = lastBike
-            if (gone != null) {
-                resuggestBike(app, gone)
-                if (KoveState.serviceRunning.value) {
-                    publish("Saliste del hotspot $gone: el mirroring se para")
-                    KoveRuntime.stopMirror(app)
-                }
-            }
-            lastBike = null
-            return
-        }
-        val firstTime = lastBike != bike.ssid
-        lastBike = bike.ssid
-        val armed = armedSsid.isNotEmpty() && armedSsid == bike.ssid
-        if (KoveState.serviceRunning.value) {
-            if (armed) disarmBikeConnect("el mirroring ya está en marcha en ${bike.ssid}")
-            return
-        }
-        if (!autoMirror && !armed) return
-        val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-        val mac = armedMac.ifEmpty { prefs.getString(KEY_MAC, "").orEmpty() }
-        val ssid = prefs.getString(KEY_SSID, "").orEmpty()
-        if (ssid.isNotEmpty() && ssid != bike.ssid) return
-        if (mac.isEmpty()) {
-            if (firstTime) {
-                publish("Auto-mirroring: falta el MAC BLE de la moto, no se arranca el mirroring")
-            }
-            if (armed) disarmBikeConnect("falta el MAC BLE de la moto")
-            return
-        }
-        if (armed) {
-            // The rider pressed «Conectar moto» once, with the network saved. The phone is
-            // inside, so the arm is spent; the mirroring starts without a second press.
-            if (RemoteUiFocus.activeOwner.value == "main") {
-                // The phone is awake and the menu is in front: only the activity can launch the
-                // capture consent, so the arm hands the door to the UI (`joinLanded`).
-                publish("Entraste en el hotspot ${bike.ssid}: el móvil pide aceptar el espejo")
-                _joinLanded.value = bike.ssid
-                return
-            }
-            publish("Entraste en el hotspot ${bike.ssid}: el mirroring arranca solo (conexión armada)")
-            disarmBikeConnect("dentro del hotspot ${bike.ssid}")
-        } else {
-            publish("Hotspot de la moto ${bike.ssid}: el mirroring arranca solo")
-        }
-        try {
-            KoveRuntime.startMirror(app, mac, bike.ssid)
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "auto-mirroring no pudo arrancar el servicio: ${e.message}")
-        }
-    }
-
-    // ---------------- Monitoring ----------------
+    internal var autoMirror = false
 
     /** Live refresh: network callbacks, the scan broadcast and a slow poll. */
-    fun start(context: Context) {
-        val app = context.applicationContext
-        if (monitoring) return
-        monitoring = true
 
-        val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { refresh(app, auto = true) }
-            override fun onLost(network: Network) { refresh(app, auto = true) }
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                refresh(app, auto = true)
-            }
-        }
-        try {
-            val request = NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .build()
-            NetworkBinding.connectivityManager(app).registerNetworkCallback(request, cb)
-            callback = cb
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "network callback no registrado: ${e.message}")
-        }
-
-        val r = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                refresh(app, auto = true)
-            }
-        }
-        try {
-            ContextCompat.registerReceiver(
-                app, r, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            receiver = r
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "scan receiver no registrado: ${e.message}")
-        }
-
-        pollJob = scope.launch {
-            while (monitoring) {
-                refresh(app, auto = true)
-                delay(8_000L)
-            }
-        }
-        KoveLog.add("wifi", "monitor de WiFi iniciado")
-        refresh(app)
-    }
-
-    fun stop(context: Context) {
-        val app = context.applicationContext
-        monitoring = false
-        pollJob?.cancel()
-        pollJob = null
-        callback?.let {
-            try { NetworkBinding.connectivityManager(app).unregisterNetworkCallback(it) }
-            catch (_: Exception) {}
-        }
-        callback = null
-        receiver?.let { try { app.unregisterReceiver(it) } catch (_: Exception) {} }
-        receiver = null
-    }
-
-    // ---------------- Joining ----------------
-
-    /** Open the system WiFi panel: the only sanctioned way for the user to join. */
-    fun openWifiSettings(context: Context) {
-        try {
-            context.startActivity(
-                Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            KoveLog.add("wifi", "abierta la pantalla WiFi del sistema")
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "no se pudo abrir Ajustes WiFi: ${e.message}")
-        }
-    }
-
-    /**
-     * Suggest the hotspot to the system. The app cannot join a network silently.
-     *
-     * [autoJoin] is the door of the **saved** network: `IsAppInteractionRequired(false)`
-     * asks Android to join without asking the rider. Android only honors it for a network
-     * it can authenticate (the password is in the phone, i.e. the rider joined it before),
-     * which is exactly the case of the saved hotspot, so an unsaved SSID must keep the
-     * interaction: the system has to ask the password.
-     */
-    fun suggestJoin(context: Context, ssid: String, autoJoin: Boolean = false) {
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val suggestion = WifiNetworkSuggestion.Builder()
-            .setSsid(ssid)
-            .setIsAppInteractionRequired(!autoJoin)
-            .build()
-        val code = try {
-            wifi.addNetworkSuggestions(listOf(suggestion))
-        } catch (e: SecurityException) {
-            KoveLog.add("wifi", "sugerencia denegada (permiso de ubicación): ${e.message}")
-            return
-        } catch (e: Exception) {
-            KoveLog.add("wifi", "sugerencia fallida: ${e.message}")
-            return
-        }
-        KoveLog.add(
-            "wifi",
-            when (code) {
-                WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS ->
-                    if (autoJoin) {
-                        "Sugerencia de unirse a $ssid enviada sin preguntar (red guardada: Android la " +
-                            "conecta al estar en rango)"
-                    } else {
-                        "Sugerencia enviada: Android pedirá unirse a $ssid"
-                    }
-                WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE ->
-                    "$ssid ya está sugerida / guardada"
-                WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_NOT_ALLOWED ->
-                    "Android no permite sugerir redes desde esta app: Ajustes WiFi → Sugerencias de redes " +
-                        "de apps → permitir KoveNav (es una sola vez, y sin esa aceptación la app no puede " +
-                        "cambiar al WiFi de la moto)"
-                WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED ->
-                    "La app no puede sugerir redes: Ajustes WiFi → Sugerencias de redes de apps → permitir KoveNav"
-                else -> "Sugerencia rechazada (código $code)"
-            },
-        )
-    }
-
-    // ---------------- Helpers ----------------
-
-    private fun clean(raw: String?): String {
-        val s = raw?.trim()?.removeSurrounding("\"") ?: ""
-        return when {
-            s.isEmpty() -> ""
-            s == "0x" -> ""
-            s.startsWith("<") && s.endsWith(">") && !s.contains("ssid", ignoreCase = true) -> ""
-            s == "<unknown ssid>" -> ""
-            else -> s
-        }
-    }
-
-    private fun securityOf(r: ScanResult): String = when {
-        r.capabilities.contains("WPA3") -> "WPA3"
-        r.capabilities.contains("WPA2") -> "WPA2"
-        r.capabilities.contains("WPA") -> "WPA"
-        r.capabilities.contains("WEP") -> "WEP"
-        r.capabilities.contains("ESS") -> "Abierta"
-        else -> "—"
-    }
-
-    private fun bandOf(n: WifiNetwork): String = n.band
-
-    /**
-     * Android 13+ gates the nearby-WiFi APIs with NEARBY_WIFI_DEVICES; the SSID and
-     * scan results also need location on every version.
-     */
-    private fun hasLocation(context: Context): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return fine
-        }
-        val nearby = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.NEARBY_WIFI_DEVICES,
-        ) == PackageManager.PERMISSION_GRANTED
-        return fine && nearby
-    }
 }
