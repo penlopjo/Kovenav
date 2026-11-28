@@ -2,6 +2,8 @@ package es.penlopjo.kovenav.mirror
 
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.core.RouteLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,13 +18,13 @@ import org.junit.Test
  * - the route card had no share cap.
  *
  * The panel band: `bandTop = 128`, `bandBottom = 768`, band height 640 px, panel density 2.0, panel
- * factor 0.7 (the letters floor: the 1.5 mm reading limit measured in `TftPanelScale.PANEL_SCALE`,
+ * production panel factor (the letters floor: the 1.5 mm reading limit documented in `TftPanelScale`,
  * with the head unit pixel pitch 0.1 mm).
  */
 class PanelBandTest {
 
     private val density = 2f
-    private val scale = 0.7f
+    private val scale = TftPanelScale.PANEL_SCALE
     private val bandH = 640
     private val bandTop = 128
 
@@ -42,11 +44,12 @@ class PanelBandTest {
     @Test
     fun `the line card pays the rail, not the band`() {
         val line = PanelBand.lineCardPx(density, scale)
-        // rail (26 dp × 5 rows = 130 dp = 182 px) + **one** META row (the title) + the card's own
+        // rail (26 dp × 5 rows) + **one** META row (the title) + the card's own
         // padding (`LINE_PAD` twice): the card paints no POI summary under the rail, so it pays one
         // letter row, and the tight inner margin is the token, not a layout number
         assertEquals(
-            182f + 1 * PanelBand.px(density, scale, KoveSp.META) +
+            PanelBand.px(density, scale, KoveSize.BAR_ROW * RouteLine.MAX_PANEL_MARKS) +
+                PanelBand.px(density, scale, KoveSp.META) +
                 2 * PanelBand.px(density, scale, KoveSpace.LINE_PAD),
             line,
             0.1f,
@@ -79,11 +82,18 @@ class PanelBandTest {
 
     @Test
     fun `the letter floor survives the band numbers`() {
-        // The scale cannot drop to make the cards fit: a card letter must stay above 1.5 mm at the
-        // head unit pitch (0.1 mm/px), which is the field reading that fixed PANEL_SCALE = 0.7.
+        // The production scale must keep a META letter above 1.5 mm at the head unit pitch.
         val letterPx = PanelBand.px(density, scale, KoveSp.META)
         val mm = letterPx * 0.1f
         assertTrue("card letter ${letterPx}px = ${mm}mm must stay above 1.5 mm", mm >= 1.5f)
+    }
+
+    @Test
+    fun `the production overlay is moderately smaller than the previous calibration`() {
+        assertEquals(0.65f, scale, 0.001f)
+        assertEquals(57.2f, PanelBand.px(density, scale, KoveSize.TILE), 0.01f)
+        assertEquals(15.6f, PanelBand.px(density, scale, KoveSp.META), 0.01f)
+        assertTrue(scale < 0.7f)
     }
 
     @Test

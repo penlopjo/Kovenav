@@ -23,8 +23,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  *   `📍` tile: the chips row has one key, the pill (`P`) of the painted column, as the phone bar has,
  *   and the pill (with the whole search surface) is painted **only with an empty card** ([SearchRules]).
  *
- * The letters floor is the field reading of [TftPanelScale.PANEL_SCALE] (a card letter must stay
- * above 1.5 mm), so the scale cannot drop; the band slots are the numbers that fit inside it. The burst
+ * The letters floor is the field reading (a META letter must stay above 1.5 mm); the panel scale
+ * and band slots must both respect it. The burst
  * of the mode announcement is **not** a band slot: it is drawn over the band, and the slots are checked
  * against the band without it.
  */
@@ -68,7 +68,7 @@ object PanelBand {
      * of the ride.
      *
      * The two rows are the letters floor of the design table: TITLE 20 sp and BODY 14 sp at the panel
-     * density (2,0) and the panel factor (0,7) are 28 px and 19,6 px = **2,8 mm and 1,96 mm** at the
+     * density (2,0) and the panel factor (0,65) are 26 px and 18,2 px = **2,6 mm and 1,82 mm** at the
      * head-unit pitch (0,1 mm/px), both above the 1,5 mm the field reading fixed. The line painted before
      * (2026-11-24, `KoveSp.META`, 16,8 px = 1,68 mm, over the tile column, `x 18..450`, 4 px under the
      * strip) is the letter the rider did not see, and the card that replaced it was a band slot the rider

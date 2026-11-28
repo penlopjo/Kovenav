@@ -55,7 +55,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  */
 
     // ------------------------------------------------- the quick chips row (the pill opens it)
-    internal fun TftPanelOverlay.renderChips(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+    internal fun TftPanelOverlay.renderChips(p: PanelSkin.Pal, availW: Int) {
         ring.beginSection(PanelLayers.CHIPS)
         // The gate is the shared state of [SearchRules]: the row is drawn only with an **empty** card,
         // exactly as the phone pill. With a loaded route the container is GONE, so its chip keys are not
@@ -80,11 +80,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val start = ring.pageStart(RemoteUiKeys.SECTION_CHIPS, all.size, TftPanelScale.CHIPS_PAGE)
         val chips = all.slice(start until min(all.size, start + TftPanelScale.CHIPS_PAGE)).map {
             (label, q) ->
-            chip(label, active == q, p, night, key = label, action = { ops.chip(label, q) })
+            chip(label, active == q, p, key = label, action = { ops.chip(label, q) })
         }
         skin.chipFlow(
             chipsBox,
-            chips + listOf(chip(RemoteUiKeys.CHIPS_CLOSE, false, p, night, key = RemoteUiKeys.CHIPS_CLOSE, action = { ops.closePois() })),
+            chips + listOf(chip(RemoteUiKeys.CHIPS_CLOSE, false, p, key = RemoteUiKeys.CHIPS_CLOSE, action = { ops.closePois() })),
             availW,
             maxRows = 2,
         )
@@ -113,9 +113,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         if (resultsBox.visibility != View.VISIBLE) return
         resultsBox.removeAllViews()
         // The page window is the number of rows the band **really** fits ([pillRowsMax], measured to the
-        // physical strip top), not the 4 rows the phone scrolls: a 3rd row at scale 0.7 lands under the
-        // bike-data strip, so the rider cannot see it, the ring refuses it, and ▲▼ would page to rows that
-        // are not on the screen.
+        // physical strip top), not the 4 rows the phone scrolls: a row under the bike-data strip cannot
+        // be seen, the ring refuses it, and ▲▼ would page to rows that are not on the screen.
         val rowsMax = pillRowsMax
         val start = ring.pageStart(RemoteUiKeys.SECTION_RESULTS, all.size, rowsMax)
         all.slice(start until min(all.size, start + rowsMax)).forEachIndexed { i, r ->
@@ -186,7 +185,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
      *  is in the head row, so the tile does not change the route actions; the chips row of paradas
      *  lives outside (the pill is its door).
      */
-    internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, night: Boolean, availW: Int) {
+    internal fun TftPanelOverlay.renderRouteCard(p: PanelSkin.Pal, availW: Int) {
         ring.beginSection(PanelLayers.CARD)
         val route = KoveRuntime.route.value
         // Visible in **both** modes when the route card rule says so. `Seguir` closes the card
@@ -225,7 +224,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // so with the label as key the ring never appears on the chip of the bike screen, and
         // the ring the rider had on `Seguir` is lost when the panel takes control (this was
         // the drift `RemoteUiKeys` exists to kill).
-        val go = chip("Seguir", false, p, night, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
+        val go = chip("Seguir", false, p, radiusDp = KoveShape.CARD, key = RemoteUiKeys.CARD_START, action = { ops.guide() }).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = skin.rounded(KoveShape.CARD, p.accentSoft, KoveStroke.NONE, 0)
             isEnabled = RouteCardRules.startEnabled(route.size)
@@ -549,16 +548,16 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 // key `🚗`, `Voz` the key `🔊`, `Noche` `🌙` and the radar watch `📷`), and the
                 // press is the state write of [TftUiOps] with the phone's prefs key, so the
                 // phone shows the same chip ticked when it wakes.
-                chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
-                chip(RemoteUiKeys.CHIP_TERRAIN, KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
-                chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
-                chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, night, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") }),
-                chip("Tráfico", KoveState.trafficEnabled.value, p, night, key = RemoteUiKeys.LAYERS_TRAFFIC, action = { ops.traffic(!KoveState.trafficEnabled.value) }),
-                chip("Voz", KoveState.voiceGuidance.value, p, night, key = RemoteUiKeys.LAYERS_VOICE, action = { ops.voice(!KoveState.voiceGuidance.value) }),
-                chip("Noche", night, p, night, key = RemoteUiKeys.LAYERS_NIGHT, action = { ops.night(!night) }),
-                chip("Radares avisos", KoveState.radarWatchOn.value, p, night, key = RemoteUiKeys.LAYERS_RADAR_WATCH, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
-                chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, night, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
-                chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, night, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
+                chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
+                chip(RemoteUiKeys.CHIP_TERRAIN, KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
+                chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
+                chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") }),
+                chip("Tráfico", KoveState.trafficEnabled.value, p, key = RemoteUiKeys.LAYERS_TRAFFIC, action = { ops.traffic(!KoveState.trafficEnabled.value) }),
+                chip("Voz", KoveState.voiceGuidance.value, p, key = RemoteUiKeys.LAYERS_VOICE, action = { ops.voice(!KoveState.voiceGuidance.value) }),
+                chip("Noche", night, p, key = RemoteUiKeys.LAYERS_NIGHT, action = { ops.night(!night) }),
+                chip("Radares avisos", KoveState.radarWatchOn.value, p, key = RemoteUiKeys.LAYERS_RADAR_WATCH, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
+                chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
+                chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),
             ),
             // The chips wrap at the **card's inner width** ([cardInner] of `renderAll`), not at the
             // width of the panel: the card is the surface the rider reads, and a row that wraps at a
@@ -571,7 +570,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // (the phone frames its own map when it is awake).
         if (!KoveState.navRunning.value) {
             box.addView(
-                chip(RemoteUiKeys.CHIP_OVERVIEW, false, p, night, action = { ops.overview() }),
+                chip(RemoteUiKeys.CHIP_OVERVIEW, false, p, action = { ops.overview() }),
                 skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dp(KoveSpace.SM.toInt()) },
             )
         }
@@ -585,4 +584,3 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // form. The key lives only in the menu, so a ring painted in this card for a control this
         // screen does not have would be an anillo mentira for the rider of the bike.
     }
-

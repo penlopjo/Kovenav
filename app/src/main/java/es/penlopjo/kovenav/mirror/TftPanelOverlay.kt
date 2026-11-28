@@ -72,10 +72,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  *
  * **The density is what makes it match.** The virtual display is created at 320 dpi
  * ([MirrorService.TFT_DPI]), so its density is 2.0 and every dp/sp of the phone layout
- * lands at the same physical size on the panel: 15 sp of card letter, a 52 dp photo
- * square, a 26 dp pill, a 230 dp radar card. The panel is 300 dp wide where the phone is
- * ≈360 dp wide, so the same cards read in the same type size, just a little wider for the
- * bike screen.
+ * uses the same design tokens as the phone, scaled by [TftPanelScale.PANEL_SCALE] to leave
+ * more room on the narrower bike screen.
  *
  * It is **read-only for touch**: the TFT has no touch, so the taps, the keyboard and the
  * typing live on the phone (the window is `FLAG_NOT_TOUCHABLE`, see [TftWindow]). This panel
@@ -202,17 +200,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         label: String,
         selected: Boolean,
         p: PanelSkin.Pal,
-        night: Boolean,
-        radiusDp: Float = 18f,
+        radiusDp: Float = KoveShape.CHIP,
         key: String = label,
         action: (() -> Unit)? = null,
     ) = TextView(context).apply {
         text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, KoveSp.BODY * skin.scale)
         typeface = Typeface.create(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
-        setTextColor(if (selected) p.accent else if (night) p.ink else p.soft)
+        setTextColor(if (selected) p.accent else p.chipInk)
         setPadding(skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()), skin.dp(KoveSpace.PAD.toInt()), skin.dp(KoveSpace.SM.toInt()))
-        background = skin.rounded(radiusDp, if (selected) p.accentSoft else p.fill, KoveStroke.HAIR, p.border)
+        background = skin.rounded(radiusDp, if (selected) p.accentSoft else p.fill, KoveStroke.HAIR, if (selected) p.accent else p.border)
         if (action != null) ring.ringSpec(key, label, this, action)
     }
 
@@ -223,15 +220,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     private val tileBlockPx = skin.dpf(KoveSize.TILE) + skin.dp(KoveSpace.GAP.toInt())
     /** The pill hangs **under the tile column**: the column starts at the band top (the turn arrow edge
      *  already is the inset), so the pill pays one tile + one gap, and the measured column fits the band:
-     *  7 tiles at 0.7 are 7·61.6 + 6·20 = 551.2 px, from y 128 to y 679.2, above the strip top at 768
+     *  7 tiles at 0.65 are 7·57.2 + 6·13 = 478.4 px, from y 128 to y 606.4, above the strip top at 768
      *  (the `📍` tile is out of the column, so the column is `N ◎ + − 🗺 🛣` + `■` guiding). The pill is
      *  the door of the chips row, and it is painted **only with an empty card** ([SearchRules], see
      *  [renderPill]): with a route loaded, or guiding, the pill is `GONE` and its `P` key is out of the
      *  ring, so the margin the column pays is the margin of a column that has no pill under it. */
     internal val pillTopMarginPx = tileBlockPx + skin.dp(KoveSpace.GAP.toInt())
-    /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**:
-     *  at 0.7 the band leaves ~446 px, so **2 rows** of 140 px. A row that crosses the strip is not on the
-     *  bike screen, so the page window must not ask for it. */
+    /** The px the results column really has, from the pill bottom to the **top of the bike-data strip**.
+     *  A row that crosses the strip is not on the bike screen, so the page window must not ask for it. */
     internal val pillRowsAvailPx = bandBottom - bandTop - pillTopMarginPx - skin.dpf(KoveSize.PILL_H).toInt() - skin.dp(KoveSpace.GAP.toInt())
     internal val pillRowsMax = ((pillRowsAvailPx + skin.dp(KoveSpace.GAP.toInt())) / (skin.dpf(100f) + skin.dp(KoveSpace.GAP.toInt()))).toInt().coerceAtLeast(1)
 
@@ -469,9 +465,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // ni sus claves (una contenedor `GONE` no pinta nada, [PanelRing.visibleInOverlay]).
         planColumn.visibility = if (uiMirrored) VISIBLE else GONE
         if (PanelLayers.PILL in changed) renderPill(p)
-        if (PanelLayers.CHIPS in changed) renderChips(p, night, availW)
+        if (PanelLayers.CHIPS in changed) renderChips(p, availW)
         if (PanelLayers.RESULTS in changed) renderResults(p)
-        if (PanelLayers.CARD in changed) renderRouteCard(p, night, availW)
+        if (PanelLayers.CARD in changed) renderRouteCard(p, availW)
         if (PanelLayers.RADAR in changed) renderRadar(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)

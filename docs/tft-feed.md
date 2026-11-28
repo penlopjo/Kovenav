@@ -311,9 +311,14 @@ márgenes, como el teléfono), y el **columna de tejas y la píldora pagan la ca
 `TftPanelOverlay.applyBandOffsets()` lee `layersCard.height` (medido, nunca presupuestado) y baja
 `tilesBox` y la píldora, la misma regla que el teléfono con `MapTopBand.SLOT_PANEL` medido.
 
-La escala `PANEL_SCALE = 0.7` **no se toca**: el suelo de las letras es la lectura del campo (una letra
-de carta es 21 px = 1.67 mm con el paso de píxel de la cabeza; bajar de 1.5 mm el rider no lo lee con
-guantes, y `PanelBandTest` lo clava). Con `🗺` abierto en la banda de 640 px, las 6 tejas de planeación
+La escala compartida del panel se reduce de `0.7` a `0.65`: las formas, los espacios, las letras y las
+tejas conservan las proporciones del móvil y ocupan aproximadamente un 7 % menos. A 320 dpi la letra
+`META` de 12 sp mide 15,6 px = 1,56 mm, por encima del suelo geométrico de 1,5 mm; la teja de 44 dp
+mide 57,2 px. `PanelBandTest` comprueba la escala real y las bandas. **La legibilidad y el anillo con
+guantes requieren prueba física**: este cálculo no sustituye la lectura en la moto.
+Los chips también usan `KoveSp.BODY`, `KoveShape.CHIP` y los colores del chip del móvil: antes su
+letra de 13 sp no aplicaba la escala de la TFT y se mostraba desproporcionada.
+Con `🗺` abierto en la banda de 640 px, las 6 tejas de planeación
 + la carta medida **no caben**: la última teja cae bajo la banda de datos de la moto, el anillo la
 rechaza (una teja que el rider no ve no es una teja), y cerrar `🗺` devuelve la columna.
 

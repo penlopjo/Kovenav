@@ -28,15 +28,12 @@ internal object TftPanelScale {
      * at 440 dpi** (2.4 mm, 7 mm). A rider at arm's length over a moving bike reads letters above
      * 1.5 mm, so the panel became a map with invisible words on it — the exact thing the rider
      * reported ("no veo ningún control"), with the tiles painted and the words under the reading
-     * limit. 0.7 is the factor that keeps both jobs:
-     *
-     * - a card letter is 21 px = 1.67 mm (70 % of the phone's), a tile 61 px = 4.8 mm;
-     * - **the 8 tiles of guiding fit the visible strip**: 8·61 + 7·11 px of gaps = 565 px, from
-     *   y 152 to 717, above the bike-data strip that starts at 768. At 0.75 the tile is 66 px →
-     *   640 px, so `■` lands **under** the strip, off the screen, and the ring refuses it (a tile
-     *   the rider cannot see is not a tile).
+     * limit. The earlier 0.7 calibration kept the controls readable. 0.65 makes the overlay
+     * approximately 7% smaller while keeping a 12 sp META letter at 15.6 px = 1.56 mm and a
+     * 44 dp tile at 57.2 px. The 1.5 mm floor is a geometric check, not a substitute for reading
+     * the letters and operating the ring on the physical screen.
      */
-    const val PANEL_SCALE = 0.7f
+    const val PANEL_SCALE = 0.65f
 
     /**
      * Rows per page of each paginated section. They are the truncation the panel already

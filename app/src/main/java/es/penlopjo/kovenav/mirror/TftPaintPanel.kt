@@ -35,7 +35,7 @@ import kotlin.math.log2
  * sleeps, the phone takes the camera back on waking) is written once, in [CameraMirror].
  *
  * The view tree needs the TFT density, not the phone's: `createConfigurationContext(320 dpi)`
- * gives density 2,0, which is what `PANEL_SCALE = 0,7` was calibrated against.
+ * gives density 2,0, which is what the panel scale is calibrated against.
  *
  * **Physical test required**: the letters, the ring and the tiles of this tree land on the
  * Kove screen (600x1024 at 320 dpi). The bench proved the pixels arrive; letter size under
