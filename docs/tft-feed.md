@@ -13,6 +13,36 @@ vez por cambio, y la comprobación de campo escribe
 
 En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto.
 
+## El encaje del espejo es ajuste del teléfono; el camino no lo es (A36, la tanda del 2026-11-28)
+
+- La tanda del 2026-11-28 con la pantalla **encendida** (`tmp/field/2026-11-28-ajustes-camino-tft`, Xiaomi
+  24117RN76E, 1080x2400, `wm density` 450, WiFi de casa, TFT de la moto apagada): el rider **ve la
+  proyección bien** sin tocar ninguna fila, y lo que ve lo describe como «siempre es una pantalla
+  recortada». Las dos filas `Pintado` / `Espejo` se **eliminan**: el camino lo da la puerta de entrar,
+  `Conexión con la moto` → `Iniciar mirroring` con la pantalla encendida espeja, y el pintado entra cuando
+  la pantalla duerne (`MirrorPathGate.pathOfScreen`). `KoveState.tftPath` sigue siendo el único Flow y lo
+  escribe el servicio; `KEY_TFT_PATH` sale de las prefs y `tftPathDoor` de `MainActivityTft.kt`.
+- Lo que sí es del rider es **el encaje**: la sección queda `Encaje del espejo en la TFT` con las tres filas
+  del modo (`recorta` / `encaja` / `estira`) y los dos pads. La mesa es `core/MirrorFrame.kt`, y las filas
+  **aún no la consumen**: el servicio crea hoy la display de la **panel** (600x1024) y no hay productor de
+  textura que recorte, así que el modo y el pad escriben línea y guardan valor, y la TFT proyecta como el
+  sistema encaja (estirado contra la panel, el `relación 0,450` contra `0,586` que dice la línea). El
+  productor es el paso 2 (`mirror/MirrorTextureProducer.kt`), y una fila no puede prometer lo que la mesa
+  no hace: la carta de Ajustes pinta la franja que la mesa calcula, no la que la TFT está recibiendo.
+- **El pad se convierte con la densidad del teléfono, no con la dpi de la panel** (la medción del campo):
+  23 mm de la pantalla del Xiaomi son **407 px del teléfono** (450 dpi) y **226 px de la display**
+  (600/1080 = 0,5556), no los 290 px que escribía la mesa con 320. `MirrorFrame.mmToPhonePx` y
+  `phonePxToDisplayPx` son las dos conversiones, y la línea de la puerta las dice las dos
+  (`pad de recorte arriba 23.0 mm · 407 px del teléfono · 226 px de display · densidad del teléfono 450`).
+  El **suelo de la letra** sí se mira en mm de la **panel** de la Kove: 22 mm a 320 = 277 px de display
+  (`MirrorFrame.stripFloorPx`).
+- **El pad llega redondeado a décimas**: el slider arrastra flotantes, y el campo leyó
+  `pad de recorte arriba 23.999998 mm`. La puerta guarda décimas y lee redondeado (`roundPadMm`), y la
+  preferencia vive en `KEY_MIRROR_PAD_TOP` / `KEY_MIRROR_PAD_BOTTOM`.
+- Las líneas de las dos puertas siguen escribiéndose (norma dura 5), y los números de la mesa los fijan
+  `MirrorFrameTest` (la display del aspect, las tres bandas, las dos conversiones del pad, el suelo de la
+  letra) y `MirrorPathGateTest` (el camino que da la pantalla y el anillo que pinta).
+
 ## Encendido → `startEspejo`
 
 - `MediaProjection` + `createVirtualDisplay` con `VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`, y la superficie

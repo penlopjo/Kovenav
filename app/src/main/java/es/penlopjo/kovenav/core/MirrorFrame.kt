@@ -40,10 +40,12 @@ import kotlin.math.roundToInt
  * **El pad es el hueco extra que el rider pide** en mm, y su suelo es la letra: la carta de ruta mide
  * alto de carta y hueco de fila en mm (`KoveSp` / `KoveSpace` de la mesa de diseño, `TftPanelSkin`
  * los pasa a px), así que el corte no puede dejar la franja por debajo de la letra, y lo dice el log.
- * El pad en px de la display es `round(mm · dpi/25.4)`: la display se crea a la dpi de la panel
- * (`MirrorService.TFT_DPI`), y una display de 600 px de ancho mide 47,6 mm, así que el mm es la
- * **proporción de la pantalla del teléfono**; al comprimir la franja contra la panel el pad crece,
- * nunca se acorta, así que el suelo de la letra se respeta siempre.
+ * El pad se pide en **mm de la pantalla del teléfono**, y la densidad del teléfono es la medida (`wm
+ * density` = 450 en el Xiaomi del bolsillo), no la dpi de la panel: la mesa pasó 40 mm a 504 px con la
+ * dpi de la panel (320), y eso es un pad **1,4 veces mayor** que el que el rider pidió. Lo correcto:
+ * `mm · dpiDelTeléfono/25,4` da px del teléfono, y la escala a la display es `dh/phoneH` (600/1080 =
+ * 0,5556). El suelo de la letra sí se mira en mm de la **panel** (la Kove, `MirrorService.TFT_DPI` =
+ * 320): una franja por debajo de 22 mm de panel es una carta que el rider no lee a 60 km/h.
  *
  * La mesa es JVM: se prueba en `MirrorFrameTest` (la display, los tres modos, la franja dentro de la
  * pantalla, el suelo del pad, el recorte con las bandas y el recorte con las bandas a cero).
@@ -73,9 +75,25 @@ object MirrorFrame {
         return PANEL_W to (PANEL_W.toDouble() * phoneH / phoneW).roundToInt()
     }
 
-    /** px de la display por mm, con la dpi de la panel. `dpi` es la que `MirrorService` da a la display. */
+    /** px del teléfono por mm, con la densidad **medida** del teléfono (`wm density`, 450 en el Xiaomi del
+     *  bolsillo). El pad lo pide el rider en mm de la pantalla del teléfono, así que el mm vive en el teléfono. */
+    fun mmToPhonePx(mm: Float, phoneDpi: Int): Int =
+        if (phoneDpi <= 0) 0 else (mm * phoneDpi / 25.4f).roundToInt()
+
+    /** px de la display por mm de la **panel** de la Kove, con la dpi que `MirrorService` da a la display
+     *  (`TFT_DPI` = 320). Se usa para el suelo de la letra, que se mide en mm de la panel. */
     fun mmToDisplayPx(mm: Float, dpi: Int): Int =
         if (dpi <= 0) 0 else (mm * dpi / 25.4f).roundToInt()
+
+    /** px de la display = px del teléfono escalados a la display (`dh/phoneH` = 600/1080 = 0,5556 en el Xiaomi). */
+    fun phonePxToDisplayPx(px: Int, phoneH: Int, dh: Int): Int =
+        if (phoneH <= 0) 0 else (px.toDouble() * dh / phoneH).roundToInt()
+
+    /** La densidad del teléfono guardada en la mesa, medida con `wm density` (450 en el Xiaomi 24117RN76E).
+     *  La forma Ajustes la lee del `displayMetrics` del teléfono, y el servicio la lee de sus recursos; la mesa
+     *  la da para el log y para los tests, y la medida del campo (450, `2026-11-28-ajustes-camino-tft`) es la
+     *  que fija el número. */
+    const val PHONE_DPI = 450
 
     /** Un corte nunca deja una franja por debajo de la letra: la franja mínima es la altura de la
      *  carta de letras (`KoveSp` + `KoveSpace` de la mesa, medida en mm, aquí en px de la display). */
@@ -98,12 +116,15 @@ object MirrorFrame {
      *  en px de la raíz del teléfono. El corte es el **max** de la banda medida y del pad del rider: la
      *  banda dice lo que las cartas ocupan, el pad lo que el rider pide, y la franja no puede quedar
      *  debajo de la letra. La franja nunca se corta por debajo del suelo, y nunca corta más de lo que
-     *  hay: si la pantalla entera es la franja, el corte es 0. */
+     *  hay: si la pantalla entera es la franja, el corte es 0.
+     *  `phoneDpi` es la densidad medida del teléfono (el pad se pide en mm de SU pantalla) y `tftDpi` la dpi
+     *  de la panel, la que fija el suelo de la letra. */
     fun cropOf(
         mode: String,
         phoneW: Int,
         phoneH: Int,
-        dpi: Int,
+        phoneDpi: Int,
+        tftDpi: Int,
         topBandPx: Int,
         bottomTopPx: Int,
         padTopMm: Float,
@@ -117,11 +138,12 @@ object MirrorFrame {
         val bandBottom =
             if (bottomTopPx < 0) 0
             else ((phoneH - bottomTopPx).coerceAtLeast(0) * dh.toDouble() / phoneH).roundToInt()
-        val top = maxOf(bandTop, mmToDisplayPx(padTopMm, dpi))
-        val bottom = maxOf(bandBottom, mmToDisplayPx(padBottomMm, dpi))
+        // El pad del rider: mm de la pantalla del teléfono -> px del teléfono -> px de la display.
+        val top = maxOf(bandTop, phonePxToDisplayPx(mmToPhonePx(padTopMm, phoneDpi), phoneH, dh))
+        val bottom = maxOf(bandBottom, phonePxToDisplayPx(mmToPhonePx(padBottomMm, phoneDpi), phoneH, dh))
         // La franja no puede quedar por debajo del suelo de la letra, y el corte no puede pasar de la
         // pantalla: el hueco de corte es la display entera menos la franja mínima.
-        val room = dh - stripFloorPx(dpi)
+        val room = dh - stripFloorPx(tftDpi)
         val cutTop = top.coerceAtMost(room)
         val cutBottom = bottom.coerceAtMost(room - cutTop)
         return Cut(cutTop, cutBottom)
@@ -153,17 +175,25 @@ object MirrorFrame {
         else -> mode
     }
 
-    /** La línea de estado de la mesa, en las palabras del rider: el log la lee y la carta la pinta. */
-    fun stateLine(mode: String, phoneW: Int, phoneH: Int, dpi: Int, cut: Cut): String {
+    /** La línea de estado de la mesa, en las palabras del rider: el log la lee y la carta la pinta. El pad se
+     *  dice en mm de la pantalla del teléfono (lo que el rider pidió) y el corte en px de la display. */
+    fun stateLine(
+        mode: String,
+        phoneW: Int,
+        phoneH: Int,
+        phoneDpi: Int,
+        tftDpi: Int,
+        cut: Cut,
+        padTopMm: Float,
+        padBottomMm: Float,
+    ): String {
         val (dw, dh) = displayOf(phoneW, phoneH)
         return "espejo: display $dw" + "x$dh · aspecto teléfono " +
             // El aspecto se formatea con Locale.US: con el idioma del teléfono en español el separador es
             // coma, y la línea de estado es la cadena que lee el log de campo y la carta, siempre igual.
             "%.3f".format(Locale.US, phoneW.toFloat() / phoneH) + " · modo $mode · franja recortada " +
-            "${cut.topPx}+${cut.bottomPx} px · ${cut.stripH(dh)} px de pantalla · pad de " +
-            "${padMm(cut, dh)} mm arriba y ${padMmBottom(cut, dh)} mm abajo"
+            "${cut.topPx}+${cut.bottomPx} px · ${cut.stripH(dh)} px de pantalla · pad pedido " +
+            "$padTopMm mm arriba y $padBottomMm mm abajo (densidad del teléfono $phoneDpi) · suelo de la " +
+            "letra ${mmToDisplayPx(LETTER_FLOOR_MM, tftDpi)} px de display"
     }
-
-    fun padMm(cut: Cut, dh: Int): Float = if (dh <= 0) 0f else cut.topPx * 25.4f / dh
-    fun padMmBottom(cut: Cut, dh: Int): Float = if (dh <= 0) 0f else cut.bottomPx * 25.4f / dh
 }

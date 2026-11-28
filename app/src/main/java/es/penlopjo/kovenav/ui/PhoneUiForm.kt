@@ -81,12 +81,10 @@ internal data class PhoneUiActions(
     val onTelemetry: (String, Boolean) -> Unit,
     val onTftPreview: (Boolean) -> Unit,
     val onPanelAlpha: (Int) -> Unit,
-    /** **El camino de la TFT** (A36, la petición del rider del 2026-11-28): la fila `Pintado` / `Espejo` de
-     *  Ajustes escribe `KoveState.tftPath` y su clave de prefs. El servicio lee el Flow y cambia el
-     *  **productor** de la superficie del encoder; el códec no se para, porque stop() + configure() cierra el
-     *  socket de vídeo de la Kove (la lluvia de parpadeos del bolsillo, `frames=0`). */
-    val onTftPath: (String) -> Unit,
-    /** El modo de encajar el teléfono en la TFT (`recorta` / `encaja` / `estira`, [MirrorFrame]). */
+    /** **El encaje del espejo** (A36): el modo de meter la pantalla del teléfono en la TFT
+     *  (`recorta` / `encaja` / `estira`, [MirrorFrame]). La mesa la consume el productor de textura del espejo.
+     *  El **camino** (pintado / espejo) no es una fila de Ajustes: el camino lo da la puerta de entrar
+     *  (`Iniciar mirroring` con la pantalla encendida, y el pintado cuando la pantalla duerne). */
     val onMirrorMode: (String) -> Unit,
     /** Los dos sliders del pad de recorte, en mm de la pantalla del teléfono: `top` = la banda de arriba. */
     val onMirrorPad: (top: Boolean, mm: Float) -> Unit,

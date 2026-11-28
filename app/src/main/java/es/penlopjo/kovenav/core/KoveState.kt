@@ -85,14 +85,12 @@ object KoveState {
     val tftPreview = MutableStateFlow<Bitmap?>(null)
     val tftStatusLine = MutableStateFlow("")
 
-    /** **El camino de la TFT, la elección del rider** (A36, la petición del 2026-11-28, y lo que el campo
-     *  midió el 2026-11-24: `pantalla TFT OFF` y el espejo estirado). Dos caminos, un solo códec:
+    /** **El camino de la TFT, lo que la Kove está recibiendo** (A36). Dos caminos, un solo códec:
      *  `pintado` = la app compone su propio cuadro Kove (teselas + cartas + anillo + ruta) y lo mete en la
-     *  superficie del encoder, que **es** la TFT virtual; `espejo` = la pantalla del teléfono tal cual,
-     *  con la app que el rider abre (DMD2, OsmAnd, Google Maps). El camino **no** lo manda el estado de la
-     *  pantalla ([MirrorPathGate.pathAfterScreen]), y el códec no se para al cambiar: cambia el productor de
-     *  la superficie. Persistido: el camino elegido a pie de ruta sobrevive al kill del proceso MIUI.
-     *  doc: `docs/tft-feed.md`. */
+     *  superficie del encoder, que **es** la TFT virtual; `espejo` = la pantalla del teléfono tal cual, con la
+     *  app que el rider abre (DMD2, OsmAnd, Google Maps). El camino **no es una fila de Ajustes**: lo da la
+     *  puerta de entrar ([MirrorPathGate.pathOfScreen]), y lo escribe el servicio. El códec no se para al
+     *  cambiar: cambia el productor de la superficie. doc: `docs/tft-feed.md`. */
     val tftPath = MutableStateFlow(MirrorPathGate.PINTADO)
 
     /** **El modo de encajar el teléfono en la TFT** (`recorta` / `encaja` / `estira`, [MirrorFrame]):
@@ -101,9 +99,10 @@ object KoveState {
     val mirrorMode = MutableStateFlow(MirrorFrame.CROP)
 
     /** El hueco extra de arriba y de abajo de la franja recortada, en **mm de la pantalla del teléfono**
-     *  ([MirrorFrame.mmToDisplayPx]). El suelo es la letra: el corte nunca deja la franja sin sitio para las
-     *  cartas ([MirrorFrame.padPx]), y la carta de la Kove mide su alto en mm (`TftPanelSkin`), así que el
-     *  pad se pide en la unidad que el rider lee. Persistido en décimas. */
+     *  ([MirrorFrame.mmToPhonePx], con la densidad medida del teléfono, 450 en el Xiaomi del bolsillo). El suelo
+     *  es la letra: el corte nunca deja la franja sin sitio para las cartas ([MirrorFrame.stripFloorPx]), y la
+     *  carta de la Kove mide su alto en mm (`TftPanelSkin`), así que el pad se pide en la unidad que el rider
+     *  lee. Persistido en décimas. */
     val mirrorPadTopMm = MutableStateFlow(0f)
     val mirrorPadBottomMm = MutableStateFlow(0f)
 

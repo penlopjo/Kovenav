@@ -78,7 +78,6 @@ internal fun PhoneUiSettingsRoutesScreen(
     val onShowAlt = act.onShowAlt
     val onTelemetry = act.onTelemetry
     val onTftPreview = act.onTftPreview
-    val onTftPath = act.onTftPath
     val onMirrorMode = act.onMirrorMode
     val onMirrorPad = act.onMirrorPad
     Section("Tipo de ruta") {
@@ -330,19 +329,19 @@ internal fun PhoneUiSettingsRoutesScreen(
             fontFamily = FontFamily.Monospace,
         )
     }
-    Section("Camino de la TFT") {
-        // **Los dos caminos de la TFT** (A36, la petición del rider del 2026-11-28, y lo que el campo midió el
-        // 2026-11-24: `pantalla TFT OFF` y el espejo **estirado**). `Pintado` = la app compone su cuadro Kove
-        // (teselas, cartas, anillo y ruta) y lo mete en la superficie del encoder, que **es** la TFT virtual.
-        // `Espejo` = la pantalla del teléfono tal cual, con la app que el rider abre (DMD2, OsmAnd, Maps): esa
-        // app gestiona su propio mando, así que **el anillo de la Kove no se pinta sobre ella** (norma dura 2,
-        // una superficie una llave). La mesa del camino vive en `core/MirrorPathGate.kt` y la leen el servicio y
-        // la panel pintada, así que la elección no puede vivir en un layout (norma dura 3). La forma Ajustes **no**
-        // se espeja, así que las claves son de teléfono (`ring-keys.ps1` no escanea este fichero).
+    Section("Encaje del espejo en la TFT") {
+        // **Cómo se encaja la pantalla del teléfono en la TFT** (A36, la lectura del rider del 2026-11-28).
+        // El **camino** (pintado / espejo) **no** es una fila de Ajustes: el rider entra en cada camino por la
+        // puerta que ya tiene, `Iniciar mirroring` con la pantalla encendida espeja el teléfono, y el pintado
+        // entra cuando la pantalla duerne. Dos filas `Pintado` / `Espejo` eran dos selectores de algo que el
+        // rider no elige, y el campo lo dijo: `la proyección la hace bien` sin tocarlos. Lo que sí es del rider
+        // es **el encaje**: la mesa `MirrorFrame` da la display con el aspect del teléfono medido, la franja
+        // recortada por las **bandas medidas** y el pad en mm de la pantalla del teléfono. La mesa la consume el
+        // productor de textura del espejo, y la forma Ajustes **no** se espeja, así que las claves son de
+        // teléfono (`ring-keys.ps1` no escanea este fichero).
         //
         // Las filas van en `RemoteUiLazyColumn`: la forma Ajustes es un `Column` con `verticalScroll`, y un
         // `Column` compone filas fuera del pliegue que entrarían en el anillo sin estar dibujadas.
-        val path by KoveState.tftPath.collectAsState()
         val mode by KoveState.mirrorMode.collectAsState()
         val padTop by KoveState.mirrorPadTopMm.collectAsState()
         val padBottom by KoveState.mirrorPadBottomMm.collectAsState()
@@ -353,38 +352,6 @@ internal fun PhoneUiSettingsRoutesScreen(
         val dm = LocalContext.current.resources.displayMetrics
         val phoneW = dm.widthPixels
         val phoneH = dm.heightPixels
-        val pathState = rememberLazyListState()
-        RemoteUiLazyColumn(
-            RemoteUiKeys.SECTION_TFT_PATH,
-            "camino de la TFT",
-            pathState,
-            rowsOf = { RemoteUiKeys.rowsOfTftPath() },
-            modifier = Modifier.heightIn(max = KoveScroll.PAGE.dp),
-            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-        ) {
-            items(listOf(MirrorPathGate.PINTADO, MirrorPathGate.ESPEJO)) { p ->
-                val key = RemoteUiKeys.settingsTftPath(p)
-                Row(
-                    modifier = Modifier
-                        .remoteUiTarget(key, MirrorPathGate.pathLabel(p), { onTftPath(p) })
-                        .fillMaxWidth()
-                        .remoteUiRing(key, KoveShape.ACTION.dp)
-                        .clickable { onTftPath(p) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        MirrorPathGate.pathLabel(p),
-                        fontSize = KoveSp.BODY.sp,
-                        fontWeight = if (p == path) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(if (p == path) "✓" else "", fontSize = KoveSp.BODY.sp)
-                }
-            }
-        }
-        RemoteUiScrollHint(pathState, night, "camino de la TFT")
-        Text(MirrorPathGate.pathLine(path), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
         // El modo de encajar la pantalla del teléfono en la TFT. La mesa es `MirrorFrame`: la display hace el
         // aspect del teléfono, y la franja recortada por las **bandas medidas** llena la panel. `estira` es lo que
         // el campo midió estirado (la display de aspect de panel de kovemirror).
@@ -423,7 +390,9 @@ internal fun PhoneUiSettingsRoutesScreen(
         // Los dos pads de recorte, en **mm de la pantalla del teléfono**: el corte es el max de la banda medida
         // y del pad pedido, y la franja se detiene en el suelo de la letra. El mando no arrastra, así que `●` es
         // la puerta de **un paso** (1 mm, y al techo vuelve a 0), la misma regla del slider de transparencia.
-        val cut = MirrorFrame.cropOf(mode, phoneW, phoneH, MirrorService.TFT_DPI, topBand, bottomBand, padTop, padBottom)
+        val cut = MirrorFrame.cropOf(
+            mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, topBand, bottomBand, padTop, padBottom
+        )
         listOf(true, false).forEach { top ->
             val pad = if (top) padTop else padBottom
             val padKey = if (top) RemoteUiKeys.SETTINGS_MIRROR_PAD_TOP else RemoteUiKeys.SETTINGS_MIRROR_PAD_BOTTOM
@@ -450,7 +419,7 @@ internal fun PhoneUiSettingsRoutesScreen(
             )
         }
         Text(
-            MirrorFrame.stateLine(mode, phoneW, phoneH, MirrorService.TFT_DPI, cut),
+            MirrorFrame.stateLine(mode, phoneW, phoneH, dm.densityDpi, MirrorService.TFT_DPI, cut, padTop, padBottom),
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )

@@ -137,9 +137,9 @@ fun PhoneUi(
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
      *  pantalla pintada de la moto (`kovePalInt`). */
     onPanelAlpha: (Int) -> Unit,
-    /** **El camino de la TFT** (A36): la fila `Pintado` / `Espejo` de Ajustes. Viaja como viajan las puertas
-     *  de la forma, y la mesa del camino vive en `core/MirrorPathGate.kt`. */
-    onTftPath: (String) -> Unit,
+    /** **El encaje del espejo** (A36): las filas del modo y los dos pads de recorte de Ajustes. Viajan como
+     *  viajan las puertas de la forma, y la mesa vive en `core/MirrorFrame.kt`. El **camino** (pintado /
+     *  espejo) no es puerta de la forma: lo da la puerta de entrar en el mirroring. */
     onMirrorMode: (String) -> Unit,
     onMirrorPad: (top: Boolean, mm: Float) -> Unit,
     onPerms: (List<String>) -> Unit,
@@ -189,7 +189,6 @@ fun PhoneUi(
         onTelemetry = onTelemetry,
         onTftPreview = onTftPreview,
         onPanelAlpha = onPanelAlpha,
-        onTftPath = onTftPath,
         onMirrorMode = onMirrorMode,
         onMirrorPad = onMirrorPad,
         onPerms = onPerms,

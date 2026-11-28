@@ -264,13 +264,6 @@ object RemoteUiKeys {
      *  la forma Ajustes **no** se espeja, así que esta clave es de teléfono, como `ajustes/line-poi::…`. */
     fun settingsTelemetry(flag: String) = "ajustes/telemetry::$flag"
 
-    /** **El camino de la TFT** (A36, la petición del rider del 2026-11-28): las dos filas `Pintado` y
-     *  `Espejo` de Ajustes. La forma Ajustes **no** se espeja, así que la clave es de teléfono (la misma
-     *  regla de `ajustes/panel-alpha`). La elección la leen `MirrorService` (que productor escribe la
-     *  superficie del encoder) y la panel pintada (que pinta el anillo, [MirrorPathGate.ringPainted]), así
-     *  que el camino vive en `KoveState.tftPath`, nunca en un layout. */
-    fun settingsTftPath(path: String) = "ajustes/tft-path::$path"
-
     /** **El modo de encajar el teléfono en la TFT** (`recorta` / `encaja` / `estira`, [MirrorFrame]): la
      *  franja entre las bandas medidas, la pantalla entera encaja con bandas de negro, o la pantalla entera
      *  estirada contra la TFT (lo que el campo midió estirado). Clave de teléfono. */
@@ -319,10 +312,8 @@ object RemoteUiKeys {
      *  lista de rutas, que son las dos listas de la forma que el anillo puede recorrer. El menú
      *  nunca se espeja, así que son puertas sólo del móvil. */
     const val SECTION_ROUTE_TYPE = "route-type"
-    /** La sección `Camino de la TFT` de la forma Ajustes (A36): las dos filas del camino (pintado / espejo)
-     *  y las tres del modo de encajar el teléfono. El menú nunca se espeja, así que son puertas sólo del
-     *  móvil, como el bloque de tipo de ruta: el rider elige el camino en el teléfono, y la Kove lo pinta. */
-    const val SECTION_TFT_PATH = "tft-path"
+    /** La sección `Encaje del espejo` de la forma Ajustes (A36): las tres filas del modo y los dos sliders de
+     *  pad. El menú nunca se espeja, así que son puertas sólo del móvil, como el bloque de tipo de ruta. */
     const val SECTION_MIRROR_MODE = "mirror-mode"
     /** El interruptor **Rutas solo por caminos legales** de la forma Ajustes: la TFT nunca dibuja el
      *  menú, así que es una puerta sólo del móvil, como el bloque de tipo de ruta. El rider de la bici
@@ -411,9 +402,6 @@ object RemoteUiKeys {
     /** Las filas de la sección, en el orden de la mesa de categorías: una fila por categoría, con la
      *  clave de Ajustes. El `label` (la palabra que el rider lee) no es la clave. */
     fun rowsOfLinePoi() = es.penlopjo.kovenav.core.RoadPois.CATS.map { listOf(settingsLinePoi(it.key)) }
-
-    /** Las filas de `Camino de la TFT` de Ajustes: pintado, espejo, en el orden que el rider las lee. */
-    fun rowsOfTftPath() = listOf(MirrorPathGate.PINTADO, MirrorPathGate.ESPEJO).map { listOf(settingsTftPath(it)) }
 
     /** Las filas del modo de encajar el teléfono, en el orden de [MirrorFrame.modes]. */
     fun rowsOfMirrorMode() = MirrorFrame.modes.map { listOf(settingsMirrorMode(it)) }

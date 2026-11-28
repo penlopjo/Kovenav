@@ -7,47 +7,39 @@ import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.mirror.MirrorService
 
 /**
- * Las puertas del **camino de la TFT** (A36, la petición del rider del 2026-11-28): la fila `Pintado` /
- * `Espejo` de Ajustes, el modo de encajar la pantalla del teléfono en la TFT, y los dos pads de recorte.
- * Salen de `MainActivity.kt` (regla dura 9: la puerta de la TFT es una superficie, y la forma Ajustes se
- * espeja con la misma forma que la carta de ruta).
+ * Las puertas del **encaje del espejo** (A36, la lectura del rider del 2026-11-28): el modo de meter la
+ * pantalla del teléfono en la TFT y los dos pads de recorte. Salen de `MainActivity.kt` (regla dura 9: la
+ * puerta de la TFT es una superficie, y la forma Ajustes se espeja con la misma forma que la carta de ruta).
  *
- * **El camino lo eligió el rider, no la pantalla** (lo que el campo midió el 2026-11-24, `pantalla TFT OFF`
- * y el espejo estirado, `2026-11-24-primera-moto`): la pantalla mandaba el camino, y cada cambio paraba y
- * reconfiguraba el códec, así que el socket de vídeo de la Kove se cerraba y el decoder perdía el stream (la
- * lluvia de parpadeos del bolsillo, `frames=0 bytes=0KB`). La mesa de la regla es `core/MirrorPathGate.kt`,
- * y el Flow `KoveState.tftPath` es el único: el servicio lo lee y cambia el **productor** de la superficie
- * del encoder, nunca el códec.
+ * **El camino (pintado / espejo) no es una fila de Ajustes.** El rider entra en cada camino por la puerta que
+ * ya tiene: `Conexión con la moto` → `Iniciar mirroring` con la pantalla encendida espeja el teléfono, y el
+ * pintado compone su cuadro cuando la pantalla duerne. Dos filas `Pintado` / `Espejo` eran dos selectores de
+ * algo que el rider no elige, y el campo lo dijo el 2026-11-28 (`la proyección la hace bien` sin tocarlas),
+ * así que se eliminaron. El Flow `KoveState.tftPath` sigue siendo el único, y lo escribe el servicio.
  *
- * **El anillo se pinta sólo en pintado** (norma dura 2, `MirrorPathGate.ringPainted`): el espejo es la
- * pantalla de otra app (DMD2, OsmAnd, Maps), y esa app es la que gestiona su propio mando, así que la panel
- * pintada no pinta llave sobre la superficie ajena.
+ * **Lo que el campo midió de la mesa** (`tmp/field/2026-11-28-ajustes-camino-tft`): el pad se pedía en mm de la
+ * pantalla del teléfono, y la mesa lo pasaba a px con la dpi de la panel (320), así que `23.0 mm` salía como
+ * `290 px` cuando lo correcto con la densidad medida del teléfono (`wm density` 450) y la escala de la display
+ * (600/1080) son 226 px. Y el slider arrastra flotantes: `23.999998 mm`. Las dos cosas se arreglan aquí: el
+ * valor se redondea a décimas, y la línea da los px del teléfono y los px de la display.
  *
- * **La forma Ajustes no se espeja**, así que las claves del prefijo `ajustes/` son de teléfono (norma dura 2, y
- * `tools/ring-keys.ps1` no escanea la forma de menú). doc: `docs/tft-feed.md`, `docs/map-ui.md`.
+ * **La forma Ajustes no se espeja**, así que las claves del prefijo `ajustes/` son de teléfono (norma dura 2,
+ * y `tools/ring-keys.ps1` no escanea la forma de menú). doc: `docs/tft-feed.md`, `docs/map-ui.md`.
  */
 
-/** La lectura de las prefs del camino al arrancar: el rider que eligió `Espejo` para ver DMD2 en la Kove
- *  vuelve a tener el mismo camino tras el kill del proceso MIUI. Una clave perdida cae al pintado
- *  ([MirrorPathGate.pathOf]), y el pad se guarda en décimas de mm. */
-internal fun MainActivity.loadTftPath() {
-    KoveState.tftPath.value = MirrorPathGate.pathOf(prefs.getString(MainActivity.KEY_TFT_PATH, "") ?: "")
+/** La lectura de las prefs del encaje al arrancar: el rider que eligió `estira` o un pad de 20 mm vuelve a
+ *  tenerlo tras el kill del proceso MIUI. El pad se guarda en décimas de mm, y se redondea al leer. */
+internal fun MainActivity.loadMirrorFit() {
     KoveState.mirrorMode.value = prefs.getString(MainActivity.KEY_MIRROR_MODE, MirrorFrame.CROP) ?: MirrorFrame.CROP
     KoveState.mirrorPadTopMm.value =
-        (prefs.getInt(MainActivity.KEY_MIRROR_PAD_TOP, 0) / 10f).coerceIn(MirrorFrame.PAD_MIN_MM, MirrorFrame.PAD_MAX_MM)
+        roundPadMm(prefs.getInt(MainActivity.KEY_MIRROR_PAD_TOP, 0))
     KoveState.mirrorPadBottomMm.value =
-        (prefs.getInt(MainActivity.KEY_MIRROR_PAD_BOTTOM, 0) / 10f).coerceIn(MirrorFrame.PAD_MIN_MM, MirrorFrame.PAD_MAX_MM)
+        roundPadMm(prefs.getInt(MainActivity.KEY_MIRROR_PAD_BOTTOM, 0))
 }
 
-/** La puerta `Pintado` / `Espejo` de Ajustes: escribe el único Flow (`KoveState.tftPath`) y su clave de prefs,
- *  y una línea en las palabras que el rider lee (norma dura 5: una puerta sin línea no se comprueba en el
- *  campo). La misma cadena la pinta la carta. */
-internal fun MainActivity.tftPathDoor(p: String) {
-    val path = MirrorPathGate.pathOf(p)
-    KoveState.tftPath.value = path
-    prefs.edit().putString(MainActivity.KEY_TFT_PATH, path).apply()
-    KoveLog.add("espejo", "camino de la TFT: $path · ${MirrorPathGate.pathLine(path)}")
-}
+/** El pad guardado en décimas de mm vuelve a un valor limpio: el slider arrastra flotantes, y el campo leyó
+ *  `pad de recorte arriba 23.999998 mm` (2026-11-28). */
+private fun roundPadMm(tenths: Int): Float = (tenths / 10f).toInt().toFloat()
 
 /** La puerta del modo de encajar (`recorta` / `encaja` / `estira`): la mesa `MirrorFrame` decide la franja, y
  *  la línea dice lo que la franja hace, no el número de la banda. */
@@ -62,6 +54,7 @@ internal fun MainActivity.mirrorModeDoor(m: String) {
  *  una franja cortada por debajo de la carta es una carta que el rider no lee a 60 km/h. El mando no arrastra,
  *  así que `●` es la puerta de un paso ([MirrorFrame.stepUpMm]). */
 internal fun MainActivity.mirrorPadDoor(top: Boolean, mm: Float) {
+    val phoneDpi = resources.displayMetrics.densityDpi
     val v = mm.coerceIn(MirrorFrame.PAD_MIN_MM, MirrorFrame.PAD_MAX_MM)
     val cur = if (top) KoveState.mirrorPadTopMm.value else KoveState.mirrorPadBottomMm.value
     if (v != cur) {
@@ -69,11 +62,14 @@ internal fun MainActivity.mirrorPadDoor(top: Boolean, mm: Float) {
         prefs.edit()
             .putInt(if (top) MainActivity.KEY_MIRROR_PAD_TOP else MainActivity.KEY_MIRROR_PAD_BOTTOM, (v * 10).toInt())
             .apply()
+        val phonePx = MirrorFrame.mmToPhonePx(v, phoneDpi)
+        val dh = MirrorFrame.displayOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels).second
+        val displayPx = MirrorFrame.phonePxToDisplayPx(phonePx, resources.displayMetrics.heightPixels, dh)
         KoveLog.add(
             "espejo",
-            "pad de recorte ${if (top) "arriba" else "abajo"} $v mm · " +
-                "${MirrorFrame.mmToDisplayPx(v, MirrorService.TFT_DPI)} px de display · suelo de la letra " +
-                "${MirrorFrame.LETTER_FLOOR_MM} mm",
+            "pad de recorte ${if (top) "arriba" else "abajo"} $v mm · $phonePx px del teléfono · $displayPx px de " +
+                "display · densidad del teléfono $phoneDpi · suelo de la letra " +
+                "${MirrorFrame.stripFloorPx(MirrorService.TFT_DPI)} px de display",
         )
     }
 }

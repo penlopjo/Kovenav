@@ -17,6 +17,10 @@ import org.junit.Test
  * `if (mode == "pintado") return`: the marker closed the door of the path the log promised the rider
  * (sin consentimiento la app pinta con teselas), so no GL writer, no panel, no paint loop, and the head
  * unit never received a byte.
+ *
+ * **El camino no es un ajuste** (la lectura del rider del 2026-11-28, `la proyección la hace bien` sin tocar
+ * las filas de `Camino de la TFT`): el camino lo da la pantalla de entrar, y lo que queda fijado es el coste
+ * de cada camino (el bitfactor) y que cambiar de productor no es cambiar el códec.
  */
 class MirrorPathGateTest {
 
@@ -61,26 +65,17 @@ class MirrorPathGateTest {
     }
 
     @Test
-    fun la_pantalla_no_cambia_el_camino() {
-        // Lo que el campo midió el 2026-11-24: la pantalla mandaba el camino, y cada cambio paraba y
-        // reconfiguraba el códec, así que el socket de vídeo de la Kove se cerraba y el decoder perdía el
-        // stream (la lluvia de parpadeos del bolsillo, `frames=0`). El camino es el ajuste del rider.
-        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathAfterScreen(MirrorPathGate.PINTADO, true))
-        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathAfterScreen(MirrorPathGate.PINTADO, false))
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathAfterScreen(MirrorPathGate.ESPEJO, true))
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathAfterScreen(MirrorPathGate.ESPEJO, false))
-    }
-
-    @Test
-    fun una_clave_perdida_cae_al_pintado_y_el_espejo_no_se_pone_solo() {
-        // El espejo es la elección del rider, y la app no la toma por él: una prefs sin valor da el camino
-        // que no pide consentimiento y no toca la pantalla del teléfono.
-        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf(""))
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOf("espejo"))
-        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf("pintado"))
-        // Un valor que no es camino cae al pintado.
-        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOf("nada"))
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOf(MirrorPathGate.ESPEJO))
+    fun el_camino_lo_da_la_pantalla_de_entrar_y_no_un_ajuste() {
+        // La lectura del rider del 2026-11-28: `la proyección la hace bien` sin tocar ninguna fila de camino,
+        // y las dos tandas del 2026-11-24: `espejo` con el móvil encendido, `pintado` con el móvil apagado.
+        // Con la pantalla encendida la TFT espeja; con la pantalla apagada la app pinta su cuadro.
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOfScreen(screenOn = true))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOfScreen(screenOn = false))
+        // Lo que sí es regla es que el camino que da la pantalla decide la superficie y el anillo: con la
+        // pantalla encendida la superficie es la pantalla ajena, y el anillo de la Kove no se pinta sobre
+        // ella; con la pantalla apagada la app pinta su cuadro y su anillo.
+        assertFalse(MirrorPathGate.ringPainted(MirrorPathGate.pathOfScreen(screenOn = true)))
+        assertTrue(MirrorPathGate.ringPainted(MirrorPathGate.pathOfScreen(screenOn = false)))
     }
 
     @Test
