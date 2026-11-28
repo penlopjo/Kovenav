@@ -18,6 +18,7 @@ import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
 import es.penlopjo.kovenav.mirror.TftPanelOverlay
 import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.kove.modeCardLines
 
 /**
  * A bench-only door of the debug build: it starts the mirror service on the WiFi the phone is on,

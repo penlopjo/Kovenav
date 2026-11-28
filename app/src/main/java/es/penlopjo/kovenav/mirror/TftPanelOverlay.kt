@@ -38,6 +38,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import es.penlopjo.kovenav.kove.RemoteControlManager
+import es.penlopjo.kovenav.kove.expireBurst
 import es.penlopjo.kovenav.ui.PlacesSearch
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.categoryLabel
