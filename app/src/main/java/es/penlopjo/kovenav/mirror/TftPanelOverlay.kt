@@ -163,6 +163,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
     internal val guidance = TftGuidance(this)
     internal val bandTop: Int get() = topStrip + if (guidance.header.visibility == VISIBLE) guidance.header.measuredHeight else 0
+    // Keep the other panels at their previous safe edge while the arrival footer sits lower.
     internal val bandBottom: Int get() = MirrorService.TFT_HEIGHT - bottomStrip - if (guidance.footer.visibility == VISIBLE) guidance.footer.measuredHeight else 0
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)

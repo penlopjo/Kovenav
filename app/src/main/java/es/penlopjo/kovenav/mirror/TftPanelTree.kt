@@ -212,7 +212,7 @@ internal fun TftPanelOverlay.attachGuidance() {
         topMargin = topStrip
     })
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-        bottomMargin = bottomStrip
+        bottomMargin = PanelBand.arrivalBottomInset(bottomStrip)
     })
 }
 

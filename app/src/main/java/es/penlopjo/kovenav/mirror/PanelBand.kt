@@ -28,6 +28,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  */
 object PanelBand {
     const val INITIAL_RAIL_ROWS = 5
+    /** Lower the arrival card while keeping the other panels in their previous safe band. */
+    fun arrivalBottomInset(bottomStrip: Int): Int = bottomStrip.coerceAtLeast(0) / 2
+
     /** The line occupies the measured guidance space remaining below the radar card. */
     fun lineHeight(guidanceHeight: Int, radarHeight: Int, topMargin: Int, bottomMargin: Int): Int =
         (guidanceHeight - radarHeight - topMargin - bottomMargin).coerceAtLeast(0)

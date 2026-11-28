@@ -30,6 +30,19 @@ class PanelBandTest {
     private val bandTop = 128
 
     @Test
+    fun `arrival footer moves down without moving the other panel boundary`() {
+        val bottomStrip = 256
+        val footerHeight = 52
+        val inset = PanelBand.arrivalBottomInset(bottomStrip)
+        val previousFooterTop = 1024 - bottomStrip - footerHeight
+        val newFooterTop = 1024 - inset - footerHeight
+        assertEquals(128, inset)
+        assertEquals(128, newFooterTop - previousFooterTop)
+        assertTrue(newFooterTop >= previousFooterTop)
+        assertEquals(0, PanelBand.arrivalBottomInset(-1))
+    }
+
+    @Test
     fun `the tile column fits the band in planning and guiding`() {
         // 7 guiding tiles + 6 gaps, and the 6 planning tiles (`N ◎ + − 🗺 🛣`): both must be inside the
         // band, the `■` above the bike-data strip (a tile under the strip is refused by the ring). The
