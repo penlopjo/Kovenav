@@ -35,7 +35,11 @@ En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivit
 - **Prueba del tamaño comunicado por Android**: `MediaProjection.Callback.onCapturedContentResize`
   redimensiona la display existente y la textura al aspecto del contenido capturado, sin reutilizar el
   consentimiento ni reiniciar el códec. El encaje usa ese tamaño actualizado. El log escribe la medida
-  comunicada y la display solicitada; todavía hay que comprobar en la moto si esto elimina el recorte.
+  comunicada y la display solicitada. El rider comprobó que esta prueba no eliminó el recorte.
+- **Prueba alternativa de la textura**: el productor conserva el giro y la inversión de la matriz de
+  `SurfaceTexture`, pero amplía su área de muestreo al buffer completo en ambos modos. El log escribe
+  la matriz original. Es una prueba: muestrear fuera del recorte indicado por Android puede mostrar bordes
+  no válidos, y queda pendiente comprobar el resultado en la TFT física.
 
 ## Un códec, dos productores: la superficie la escribe el productor, el códec no se para
 
