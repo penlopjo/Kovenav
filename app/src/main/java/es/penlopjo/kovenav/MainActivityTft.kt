@@ -11,11 +11,8 @@ import es.penlopjo.kovenav.core.MirrorPathGate
  * pantalla del teléfono en la TFT. Salen de `MainActivity.kt` (regla dura 9: la
  * puerta de la TFT es una superficie, y la forma Ajustes se espeja con la misma forma que la carta de ruta).
  *
- * **El camino (pintado / espejo) no es una fila de Ajustes.** El rider entra en cada camino por la puerta que
- * ya tiene: `Conexión con la moto` → `Iniciar mirroring` con la pantalla encendida espeja el teléfono, y el
- * pintado compone su cuadro cuando la pantalla duerne. Dos filas `Pintado` / `Espejo` eran dos selectores de
- * algo que el rider no elige, y el campo lo dijo el 2026-11-28 (`la proyección la hace bien` sin tocarlas),
- * así que se eliminaron. El Flow `KoveState.tftPath` sigue siendo el único, y lo escribe el servicio.
+ * La conexión normal abre la ventana del mapa propio y cambia al pintado al dormir; el espejo de la
+ * pantalla del móvil se pide por separado. El Flow `KoveState.tftPath` lo escribe el servicio.
  *
  * **La forma Ajustes no se espeja**, así que las claves del prefijo `ajustes/` son de teléfono (norma dura 2,
  * y `tools/ring-keys.ps1` no escanea la forma de menú). doc: `docs/tft-feed.md`, `docs/map-ui.md`.

@@ -109,6 +109,12 @@ borraron de la sesión.)
 
 ## Pruebas JVM
 
+La ventana virtual propia y su transición a pintado necesitan además una prueba en el teléfono y en
+la TFT física: apertura con permiso de overlay, mapa y mando, apagado/encendido y reconexión de vídeo.
+Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la composición de Android.
+`DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
+la ventana virtual.
+
 `gradlew test` (desde Windows, `.\gradlew.bat test`) son **51 clases y 394 tests** (2026-11-28, 20:21, todos verdes), con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del

@@ -463,6 +463,7 @@ object KoveRuntime {
         ssid: String,
         projCode: Int = 0,
         projData: Intent? = null,
+        benchPaint: Boolean = false,
     ) {
         // Android 14 no deja arrancar un servicio en primer plano **desde atrás**: con la app en el bolsillo
         // (el auto-mirroring del hotspot, el broadcast de banco) `startForegroundService` contesta
@@ -475,6 +476,7 @@ object KoveRuntime {
                     action = MirrorService.ACTION_START
                     putExtra(MirrorService.EXTRA_BLE_MAC, bleMac)
                     putExtra(MirrorService.EXTRA_SSID, ssid)
+                    if (benchPaint) putExtra(MirrorService.EXTRA_BENCH_PAINT, true)
                     // The accepted capture travels to the service: Android 14 only lets the projection be
                     // built by a service that is already foreground with the `mediaProjection` type.
                     if (projData != null) {
@@ -497,6 +499,12 @@ object KoveRuntime {
         context.startService(
             Intent(context, MirrorService::class.java).apply { action = MirrorService.ACTION_STOP },
         )
+    }
+
+    fun useAppPanel(context: Context) {
+        context.startService(Intent(context, MirrorService::class.java).apply {
+            action = MirrorService.ACTION_APP_PANEL
+        })
     }
 
     fun requestSyncFrame() {

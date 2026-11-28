@@ -14,11 +14,8 @@ import android.os.Build
  * por la regla dura 9 de AGENTS.md, y por la norma dura 5: una puerta sin línea no se puede medir en
  * campo.
  *
- * **La regla de la pantalla del 2026-11-28:** `ACTION_SCREEN_ON` y `ACTION_SCREEN_OFF` **no cambian el
- * camino**. El camino lo da la puerta de entrar (`Iniciar mirroring` con el móvil encendido da el espejo, y el
- * pintado entra cuando el móvil se duerme). La puerta de la pantalla escribe la línea con el estado **medido**
- * de la display y los contadores del productor. La lectura del rider es la que cerró la regla: la proyección
- * llegaba bien, y el camino no debía moverse solo con la pantalla.
+ * El panel propio usa ventana con el móvil encendido y pintado GL al dormir; el espejo explícito
+ * conserva su camino. La puerta escribe el estado medido de la display y los contadores.
  *
  * **La regla que se conserva:** el receptor es del servicio. El caso de campo es el teléfono en el bolsillo,
  * donde no hay actividad viva que oiga la pantalla. Los dos broadcast son protegidos, así que API 33 no exige
@@ -30,7 +27,15 @@ internal fun MirrorService.registerScreenReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val on = intent?.action == Intent.ACTION_SCREEN_ON
             KoveState.phoneAwake.value = on
-            handler.post { screenDoor(on) }
+            handler.post {
+                if (appPanelSelected && !benchPaint) {
+                    when (MirrorPathGate.screenTarget(appPanelSelected, mode, on)) {
+                        MirrorPathGate.VENTANA -> startAppWindow()
+                        MirrorPathGate.PINTADO -> startPintado()
+                    }
+                }
+                screenDoor(on)
+            }
         }
     }
     val filter = IntentFilter().apply {
@@ -45,8 +50,8 @@ internal fun MirrorService.registerScreenReceiver() {
     screenReceiver = r
     KoveLog.add(
         "espejo",
-        "el servicio escucha la pantalla del móvil: la pantalla **no** cambia el camino (el camino lo da la " +
-            "puerta de entrar), y la línea escribe lo que el camino vivo hace con el estado medido de la display",
+        "el servicio escucha la pantalla: el panel propio cambia entre ventana y pintado; " +
+            "el espejo explícito conserva su camino",
     )
 }
 
@@ -87,11 +92,14 @@ internal fun MirrorService.scheduleFieldCheck() {
         // is being fed by right now.
         KoveLog.add(
             "svc",
-            if (mode == MirrorPathGate.ESPEJO)
-                "espejo: display ${encoder?.displayId} · ${encoder?.displayStateLine()} · la pantalla " +
-                    "del móvil manda el cuadro · frames=${KoveState.frames.value}"
-            else
-                "pintado: ${frameSource?.statusLine().orEmpty()} · ${encoder?.glStatus().orEmpty()}",
+            when (mode) {
+                MirrorPathGate.ESPEJO ->
+                    "espejo: display ${encoder?.displayId} · ${encoder?.displayStateLine()} · " +
+                        "la pantalla del móvil manda el cuadro · frames=${KoveState.frames.value}"
+                MirrorPathGate.VENTANA ->
+                    "ventana propia: ${encoder?.displayStateLine()} · frames=${KoveState.frames.value}"
+                else -> "pintado: ${frameSource?.statusLine().orEmpty()} · ${encoder?.glStatus().orEmpty()}"
+            },
         )
     }, 12_000L)
 }

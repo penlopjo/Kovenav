@@ -103,12 +103,7 @@ internal fun MainActivity.connectBike(mac: String, ssid: String) {
     when (WifiProbe.connectStepOf(bike?.ssid.orEmpty(), saved, s, scan)) {
         WifiProbe.ConnectStep.MIRROR -> {
             KoveLog.add("conectar", "dentro del hotspot ${bike?.ssid} · IP ${bike?.phoneIp}: mirroring")
-            // The mirror of the phone screen needs the rider's acceptance of the capture, asked in the
-            // activity; the service builds the projection with the result it gets back.
-            pendingMac = m
-            pendingSsid = bike?.ssid.orEmpty()
-            val mgr = getSystemService(MediaProjectionManager::class.java)
-            projectionLauncher.launch(mgr.createScreenCaptureIntent())
+            KoveRuntime.startMirror(this, m, bike?.ssid.orEmpty())
         }
         WifiProbe.ConnectStep.JOIN_SAVED -> {
             // The press may type nothing (the root button uses what the app knows): the SSID to join is

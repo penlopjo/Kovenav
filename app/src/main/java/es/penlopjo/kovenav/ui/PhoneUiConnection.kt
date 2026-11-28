@@ -233,12 +233,12 @@ internal fun PhoneUiConnectionScreen(
                 modifier = Modifier.then(
                     if (!running) {
                         Modifier
-                            .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_START, "Iniciar mirroring", startMirrorAction)
+                            .remoteUiTarget(RemoteUiKeys.MAIN_MIRROR_START, "Iniciar pantalla TFT", startMirrorAction)
                             .remoteUiRing(RemoteUiKeys.MAIN_MIRROR_START, KoveShape.FIELD.dp)
                     } else Modifier,
                 ),
             ) {
-                Text("Iniciar mirroring", maxLines = 1)
+                Text("Iniciar TFT", maxLines = 1)
             }
             OutlinedButton(
                 onClick = onStopMirror,
@@ -251,6 +251,22 @@ internal fun PhoneUiConnectionScreen(
                     } else Modifier,
                 ),
             ) { Text("Parar") }
+        }
+        val capturePhone = { act.onCapturePhone(mac, ssid) }
+        OutlinedButton(
+            onClick = capturePhone,
+            enabled = running,
+            modifier = if (running) Modifier
+                .remoteUiTarget(RemoteUiKeys.MAIN_CAPTURE_PHONE, "Reflejar pantalla del móvil", capturePhone)
+                .remoteUiRing(RemoteUiKeys.MAIN_CAPTURE_PHONE, KoveShape.FIELD.dp) else Modifier,
+        ) { Text("Reflejar pantalla del móvil") }
+        if (running) {
+            OutlinedButton(
+                onClick = act.onUseAppPanel,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.MAIN_APP_PANEL, "Usar mapa KoveNav", act.onUseAppPanel)
+                    .remoteUiRing(RemoteUiKeys.MAIN_APP_PANEL, KoveShape.FIELD.dp),
+            ) { Text("Usar mapa KoveNav") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Modo noche en la TFT", fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))

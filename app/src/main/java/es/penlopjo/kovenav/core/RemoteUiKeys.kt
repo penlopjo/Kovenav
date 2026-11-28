@@ -206,6 +206,8 @@ object RemoteUiKeys {
      *  guía), así que cada uno lleva su clave. */
     const val MAIN_MIRROR_START = "main-mirror-start"
     const val MAIN_MIRROR_STOP = "main-mirror-stop"
+    const val MAIN_CAPTURE_PHONE = "main-capture-phone"
+    const val MAIN_APP_PANEL = "main-app-panel"
     /** El interruptor de arrancar el mirroring solo al unirse al hotspot de la moto. */
     const val MAIN_AUTO_MIRROR = "main-auto-mirror"
     /** Las tres puertas del registro: `Compartir log`, `Ver todo`/`Ver menos`, `Vaciar pantalla`. */

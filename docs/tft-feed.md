@@ -1,17 +1,29 @@
-# Dos vías de alimentación: `espejo` con el teléfono encendido, `pintado` con el teléfono dormido (`MirrorService`)
+# Alimentación de la TFT (`MirrorService`)
 
-La pantalla de la Kove sale de dos vías, y la cambia el estado de la pantalla del móvil **en
-caliente** (el servicio escucha `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF` con
-`registerScreenReceiver`, `RECEIVER_NOT_EXPORTED` en API 33+: un teléfono en el bolsillo no tiene
-ninguna activity viva que lo oiga). `mode` es una sola cadena, `"espejo"` / `"pintado"`, escrita una
-vez por cambio, y la comprobación de campo escribe
-`modo espejo: display N · pantalla TFT ON (pinta)` o `pintado: <línea del frame>`.
-- **La pantalla del teléfono dice el modo**: `Pantalla TFT: display N · espejo de la pantalla del
-  móvil` encendido, y sin el consentimiento de captura el aviso lee
-  `La TFT está pintando teselas, no espejando el móvil` (la vieja palabra de *permiso de overlay* se
-  ha ido: encendido, el espejo es la proyección, no hay ventana de overlay).
+La conexión normal usa el mapa propio de KoveNav. Con el móvil encendido, una display virtual
+`PRESENTATION | OWN_CONTENT_ONLY | PUBLIC` escribe directamente en la superficie H.264, como en
+KoveMirror. `TftWindow` monta el mapa y los controles en una ventana del servicio y requiere el
+permiso **Mostrar sobre otras apps**. Si falta el permiso o falla la ventana, se intenta el pintado
+por bitmap y GL, y el log indica la causa.
 
-En el diseño actual **no hay pantalla TFT en el teléfono**: no hay `TftActivity` en el manifiesto.
+Al apagar el móvil se cierra la ventana y entra el pintado por teselas, porque en este teléfono se
+midió la display virtual negra al dormir. Al encenderlo se vuelve a intentar la ventana. El socket
+de vídeo se conserva; el códec se reconfigura cuando cambian bitrate o intervalo de cuadros clave.
+Los colectores de cada panel se cancelan al cerrarlo. El mapa y el anillo son los de KoveNav, no
+una copia visual del mapa de KoveMirror.
+
+En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
+consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo
+está disponible mientras corre el pintado, y se limpia al abrir la ventana.
+
+**Pendiente de prueba física:** comprobar ventana, mapa, guía, teclas y transiciones encendido/apagado
+en la TFT real. No se ha medido que la ventana virtual funcione en este dispositivo con esta versión.
+No hay `TftActivity` en el manifiesto.
+
+## Registro histórico: comportamiento anterior al panel virtual
+
+Las secciones siguientes documentan mediciones y decisiones anteriores; las afirmaciones sobre la
+selección automática del espejo y la ausencia de ventana no describen el comportamiento actual.
 
 ## El encaje del espejo es ajuste del teléfono; el camino no lo es (A36, la tanda del 2026-11-28)
 

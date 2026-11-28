@@ -70,7 +70,7 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
         if (RemoteUiFocus.activeOwner.value == "main") {
             // The phone is awake and the menu is in front: only the activity can launch the
             // capture consent, so the arm hands the door to the UI (`joinLanded`).
-            publish("Entraste en el hotspot ${bike.ssid}: el móvil pide aceptar el espejo")
+            publish("Entraste en el hotspot ${bike.ssid}: arranca la pantalla TFT")
             _joinLanded.value = bike.ssid
             return
         }
@@ -87,4 +87,3 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
 }
 
 // ---------------- Monitoring ----------------
-

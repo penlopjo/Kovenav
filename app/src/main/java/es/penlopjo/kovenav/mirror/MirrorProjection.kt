@@ -58,7 +58,8 @@ internal fun MirrorService.ensureProjection(): MediaProjection? {
 
         override fun onStop() {
             runCatching { p.unregisterCallback(this) }
-            if (projection === p) projection = null
+            if (projection !== p) return
+            projection = null
             KoveLog.add("espejo", "la captura la paró el sistema: el espejo se apaga (el token de la captura está " +
                 "gastado, el camino sigue espejo, y el códec no se para): la TFT queda sin cuadro hasta volver a " +
                 "Iniciar mirroring")
@@ -66,7 +67,7 @@ internal fun MirrorService.ensureProjection(): MediaProjection? {
             // vídeo queda abierto, y la Kove guarda el último cuadro. La puerta que devuelve el espejo es la
             // ventana de capturar pantalla (`Iniciar mirroring`), y la línea la nombra.
             projSpent = true
-            handler.post { encoder?.detachMirror() }
+            encoder?.detachMirror()
         }
     }
     p.registerCallback(cb, handler)
@@ -101,7 +102,10 @@ internal fun MirrorService.phoneMetrics(): Triple<Int, Int, Int> {
  *  sigue espejo; en pintado los dos estados siguen pintando. La línea lleva el estado **medido** de la display
  *  y los contadores del productor, porque `Display#state` es la fuente del estado de la pantalla de la Kove. */
 internal fun MirrorService.screenDoor(on: Boolean) {
-    val line = MirrorPathGate.screenLine(mode, on)
+    val line = if (appPanelSelected) {
+        if (mode == MirrorPathGate.VENTANA) "el móvil está encendido: la ventana propia alimenta la TFT"
+        else "el pintado propio alimenta la TFT"
+    } else MirrorPathGate.screenLine(mode, on)
     val state = encoder?.displayStateLine().orEmpty()
     val producers = encoder?.glStatus().orEmpty()
     KoveLog.add(

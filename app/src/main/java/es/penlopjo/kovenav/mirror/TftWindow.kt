@@ -82,12 +82,8 @@ import kotlinx.coroutines.launch
  * the map UI they were using), and the SDK transitions do not need one — `show()` +
  * `start()` + `resume()` from the service are enough.
  *
- * **It is not the awake mirror any more** (measured in the field, 2026-11-19): with the phone awake the
- * display carried this window, not the phone content, so moving the phone map did not move the TFT — the
- * rider's words were *no se actualiza la pantalla del TFT si se modifica la del móvil*. `MirrorService`
- * mirrors the phone screen with `MediaProjection` + `AUTO_MIRROR` awake, and paints the frame with
- * `TftPaintPanel` asleep, so no window is opened. The file stays for the ring keys it carries and as the
- * window machinery; if the field confirms the mirror, this class can go.
+ * The awake app panel is a separate map, not a screen capture. [CameraMirror] synchronizes its camera
+ * when enabled; the screen-capture option remains separate. Sleep switches to [TftPaintPanel].
  */
 class TftWindow(
     base: Context,
@@ -205,6 +201,7 @@ class TftWindow(
         // onMapReady runs on the main looper: an exception there kills the process
         // (the window opened blank and closed), so it is recorded, not propagated.
         navigationView.getMapAsync { map ->
+            if (closed) return@getMapAsync
             mapRef = map
             navStep("onMapReady") { configureMap(map) }
             // The panel joins the camera mirror only once its map exists: the listeners
@@ -382,8 +379,11 @@ class TftWindow(
             map.setOnMyLocationChangeListener { loc -> CameraMirror.panelLocation(loc) }
         }.onFailure { e -> KoveLog.add("TFT", "listeners de cámara rechazados: ${e.message}") }
         // Frame on the rider from the start, so the mirror has a camera to work with.
+        val camera = if (KoveState.mirrorOn.value) CameraMirror.phoneCam.value else CameraMirror.panelCam.value
         val pos = KoveState.position.value
-        if (pos != null) {
+        if (camera != null) {
+            navStep("frame") { map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraMirror.cameraOf(camera))) }
+        } else if (pos != null) {
             navStep("frame") { map.moveCamera(CameraUpdateFactory.newLatLngZoom(pos, CameraMirror.CENTER_ZOOM)) }
         }
         CameraMirror.publishPanel(CameraMirror.snapOf(map), true)
@@ -550,8 +550,12 @@ class TftWindow(
     }
 
     override fun close() {
-        if (!created || closed) return
+        if (closed) return
         closed = true
+        if (!created) {
+            ringHost?.close()
+            return
+        }
         if (resumed) navStep("onPause") { navigationView.onPause() }
         if (started) navStep("onStop") { navigationView.onStop() }
         navStep("onDestroy") { navigationView.onDestroy() }

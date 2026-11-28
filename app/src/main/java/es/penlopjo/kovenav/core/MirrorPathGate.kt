@@ -25,6 +25,9 @@ object MirrorPathGate {
     /** The encoder is fed by the app's own frame (no display, the phone can sleep). */
     const val PINTADO = "pintado"
 
+    /** The app's own map in a virtual display connected to the encoder. */
+    const val VENTANA = "ventana"
+
     /** Nothing is running yet. */
     const val NONE = ""
 
@@ -65,7 +68,10 @@ object MirrorPathGate {
      *  la app pinta su cuadro. Lo que sí es regla es que **el códec no se para al cambiar de camino**: cambiar
      *  de productor (la textura del espejo o el bitmap del pintado) es cambiar la superficie, no el códec, y
      *  `stop()` + `configure()` cerraba el socket de vídeo de la Kove (la lluvia de parpadeos, `frames=0`). */
-    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) ESPEJO else PINTADO
+    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) VENTANA else PINTADO
+
+    fun screenTarget(appPanelSelected: Boolean, currentPath: String, screenOn: Boolean): String =
+        if (appPanelSelected) pathOfScreen(screenOn) else currentPath
 
     /** El pintado corre cuando el camino es pintado, y sólo cuando el camino no está vivo ya
      *  ([paintStartAllowed]). Con el móvil encendido el pintado no entra: la superficie la escribe la display
@@ -100,7 +106,7 @@ object MirrorPathGate {
      *  (DMD2, OsmAnd, Google Maps), y esa app es la que gestiona su propio mando: la panel pintada no
      *  pinta llave en la superficie de otra app, porque dos superficies con dos llaves cada una es el bug
      *  que hizo que `●` copiara lo que el rider no estaba mirando. El anillo se pinta sólo en pintado. */
-    fun ringPainted(path: String): Boolean = path == PINTADO
+    fun ringPainted(path: String): Boolean = path == PINTADO || path == VENTANA
 
     /** La línea del modo de encajar, en las palabras del rider. */
     fun modeLine(mode: String): String = when (mode) {

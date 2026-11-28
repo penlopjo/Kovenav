@@ -256,13 +256,7 @@ class MainActivity : ComponentActivity() {
                     WifiProbe.refresh(this)
                 },
                 onJoinLanded = { ssid ->
-                    // The armed press landed inside the hotspot: only an activity can launch the
-                    // capture consent, so the arm hands the door here and the service starts with
-                    // the accepted projection (the same door as «Conectar moto» estando dentro).
-                    pendingMac = prefs.getString(KEY_MAC, "").orEmpty()
-                    pendingSsid = ssid
-                    val mgr = getSystemService(MediaProjectionManager::class.java)
-                    projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                    KoveRuntime.startMirror(this, prefs.getString(KEY_MAC, "").orEmpty(), ssid)
                     WifiProbe.clearJoinLanded()
                 },
                 // One press for the whole link, in the order Android allows: first the
@@ -454,6 +448,13 @@ class MainActivity : ComponentActivity() {
                 onStopNav = { KoveRuntime.nav?.stopNavigation() },
                 onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
                 onStartMirror = { mac, ssid -> connectBike(mac, ssid) },
+                onCapturePhone = { mac, ssid ->
+                    pendingMac = mac.trim()
+                    pendingSsid = ssid.trim()
+                    KoveLog.add("espejo", "reflejar el móvil: se pide la captura de pantalla")
+                    projectionLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+                },
+                onUseAppPanel = { KoveRuntime.useAppPanel(this) },
                 onStopMirror = { KoveRuntime.stopMirror(this) },
                 onToggleNight = {
                     val on = !KoveState.nightMode.value

@@ -55,10 +55,12 @@ class MirrorService : Service() {
     companion object {
         const val ACTION_START = "es.penlopjo.kovenav.action.START_MIRROR"
         const val ACTION_STOP = "es.penlopjo.kovenav.action.STOP_MIRROR"
+        const val ACTION_APP_PANEL = "es.penlopjo.kovenav.action.APP_PANEL"
         /** Notification action: open the app and share the log. */
         const val ACTION_SHARE = "es.penlopjo.kovenav.action.SHARE_LOG"
         const val EXTRA_BLE_MAC = "ble_mac"
         const val EXTRA_SSID = "ssid"
+        const val EXTRA_BENCH_PAINT = "bench_paint"
         /** The consent of the system screen capture: the activity launches
          *  `createScreenCaptureIntent`, and the result (code + data) travels to the service, which is
          *  the only one that can build the `MediaProjection` after it has gone foreground. */
@@ -101,6 +103,11 @@ class MirrorService : Service() {
 
     /** The view tree of the paint path ([TftPaintPanel]), kept to close it on the switch. */
     internal var paintPanel: TftPaintPanel? = null
+    internal var windowPanel: TftWindow? = null
+    internal var windowScope: CoroutineScope? = null
+    internal var paintScope: CoroutineScope? = null
+    internal var appPanelSelected = true
+    internal var benchPaint = false
     /** `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF`: the two doors that change the path live. */
     internal var screenReceiver: BroadcastReceiver? = null
     /** The consent of the capture (code + data of the system dialog) and the projection built from it.
@@ -151,6 +158,16 @@ class MirrorService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_APP_PANEL -> {
+                if (KoveState.serviceRunning.value && encoder != null) {
+                    appPanelSelected = true
+                    KoveLog.add("TFT", "mapa KoveNav seleccionado para la pantalla de la moto")
+                    if (phoneIsAwake()) startAppWindow() else startPintado()
+                } else {
+                    KoveLog.add("TFT", "el mapa KoveNav necesita iniciar antes la pantalla TFT")
+                }
+                return START_NOT_STICKY
+            }
             else -> {
                 // The consent travels with the start: on API 34 the projection can only be built after
                 // the service is foreground with the mediaProjection type, and the dialog was answered
@@ -158,7 +175,12 @@ class MirrorService : Service() {
                 val code = intent?.getIntExtra(EXTRA_PROJECTION_CODE, 0) ?: 0
                 @Suppress("DEPRECATION")
                 val d = intent?.getParcelableExtra<Intent>(EXTRA_PROJECTION_DATA)
+                if (!KoveState.serviceRunning.value) {
+                    benchPaint = BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_BENCH_PAINT, false) == true
+                }
+                if (!KoveState.serviceRunning.value && d == null) appPanelSelected = true
                 if (d != null) {
+                    appPanelSelected = false
                     projCode = code
                     projData = d
                     projSpent = false
@@ -195,7 +217,7 @@ class MirrorService : Service() {
                 // service running (measured 2026-11-24: the hotspot landed, the service started without
                 // consent, the dialog was answered seconds later). `startMirror` answers at its own door
                 // because the sockets are open, so the mirror path has to be opened from this start.
-                if (MirrorPathGate.openMirrorOnConsent(d != null, tcp != null)) {
+                if (MirrorPathGate.openMirrorOnConsent(d != null, encoder != null)) {
                     KoveLog.add(
                         "espejo",
                         "la aceptación llegó con el mirroring ya en marcha: el pintado suelta el encoder " +
@@ -281,7 +303,9 @@ class MirrorService : Service() {
                 "${phone.first}x${phone.second} a ${phone.third} dpi · panel $TFT_WIDTH" + "x$TFT_HEIGHT · bits/píxel " +
                 "${enc.currentBitFactor} · clave cada ${TftBitFactor.keyframesOfPath(startPath)} s",
         )
-        if (startPath == MirrorPathGate.ESPEJO) startEspejo() else startPintado()
+        if (!appPanelSelected && projData != null) startEspejo()
+        else if (startPath == MirrorPathGate.VENTANA && !benchPaint) startAppWindow()
+        else startPintado()
 
         // The servers sit on the interface the TFT can reach. Right after joining the
         // hotspot DHCP hands no IP yet (the log showed `ip=0.0.0.0` and the ports
@@ -296,13 +320,6 @@ class MirrorService : Service() {
         // The awake mirror is the screen of the phone, and Android only lets a service project after the
         // user answered the capture dialog in the activity. Without the consent, the awake path paints
         // with tiles, and the rider reads in the log why the TFT does not follow the phone.
-        if (projData == null) {
-            KoveLog.add(
-                "svc",
-                "falta la aceptación de capturar pantalla: encendido la app pinta con teselas y la TFT no " +
-                    "espeja el móvil (el botón Iniciar mirroring abre la ventana del sistema la primera vez)",
-            )
-        }
 
         KoveState.mirroring.value = true
         scheduleFieldCheck()
@@ -424,15 +441,20 @@ class MirrorService : Service() {
         // the phone joined the hotspot, and it took the TFT window down with it when
         // the system trimmed it (the «Desconectar» used to finish it through an intent,
         // a background activity launch that showed the shell on the phone).
+        stopAppWindow()
         KoveRuntime.panel?.close()
         KoveRuntime.panel = null
         KoveRuntime.frameRoute = null
         releaseProjection()
+        projData = null
+        projSpent = false
         unregisterScreenReceiver()
         stopGpsFeed()
         handler.removeCallbacks(paintLoop)
         frameSource = null
         paintPanel = null
+        paintScope?.cancel()
+        paintScope = null
         // The workers leave their loops and each closes its own connection, so a stopped mirror
         // leaves no tile socket open in the phone.
         mapSource?.stopFetching()

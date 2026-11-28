@@ -44,10 +44,10 @@ internal fun WifiProbe.armBikeConnect(mac: String, ssid: String) {
     }
 }
 
-/** The UI took the arm (it launched the capture dialog): the arm is spent. */
+/** The UI took the arm and started the TFT service. */
 internal fun WifiProbe.clearJoinLanded() {
     _joinLanded.value = null
-    disarmBikeConnect("la ventana de captura se lanzó")
+    disarmBikeConnect("el servicio TFT arrancó")
 }
 
 internal fun WifiProbe.disarmBikeConnect(reason: String) {

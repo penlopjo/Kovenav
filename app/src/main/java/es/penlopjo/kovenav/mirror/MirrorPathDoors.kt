@@ -5,6 +5,9 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 
 /**
  * **Las dos puertas del camino, solas.** Sale de `MirrorService.kt` por la regla dura 9 de AGENTS.md:
@@ -22,8 +25,8 @@ import es.penlopjo.kovenav.core.MirrorPathGate
  * parpadeos del bolsillo (`Mirror: encoder stopped` + `modo pintado` en cada `ACTION_SCREEN_ON`,
  * `frames=0 bytes=0KB`), porque cerrar el códec cierra el stream que la Kove está decodificando.
  *
- * El camino **no** lo elige un ajuste: lo da la puerta de entrar (`MirrorPathGate.pathOfScreen`), y la pantalla
- * escribe su línea sin cambiarlo (`MirrorScreenDoors.screenDoor`).
+ * La conexión normal usa ventana propia con el móvil encendido y pintado al dormir. El espejo de
+ * pantalla es una puerta separada.
  *
  * doc: `docs/tft-feed.md`.
  */
@@ -87,6 +90,7 @@ internal fun MirrorService.startEspejo() {
         startPintado()
         return
     }
+    stopAppWindow()
     stopPintadoPath()
     val enc = encoder ?: return
     val p = ensureProjection()
@@ -137,14 +141,21 @@ internal fun MirrorService.startPintado() {
     // The guard is the **path**, not the mode string: `mode` can be `pintado` as the no-consent log marker
     // with no frame source, and the path has to be built (the field bug of 2026-11-24).
     if (!MirrorPathGate.paintStartAllowed(mode, frameSource != null)) return
+    stopAppWindow()
     mode = MirrorPathGate.PINTADO
     KoveState.tftPath.value = MirrorPathGate.PINTADO
     stopEspejoPath()
     val enc = encoder ?: return
     enc.startAppPaint()
+    if (!enc.paintPathAlive) {
+        KoveLog.add("TFT", "el pintado no pudo abrir el codificador: la TFT no recibe cuadros")
+        return
+    }
     KoveRuntime.tftDisplay = null
     KoveState.tftDisplayId.value = -1
-    val p = TftPaintPanel(this, scope)
+    val child = CoroutineScope(scope.coroutineContext + Job(scope.coroutineContext[Job]))
+    paintScope = child
+    val p = TftPaintPanel(this, child)
     KoveRuntime.panel = p
     CameraMirror.attachPanel(p)
     paintPanel = p
@@ -194,5 +205,7 @@ internal fun MirrorService.stopPintadoPath() {
     frameSource = null
     paintPanel?.close()
     paintPanel = null
+    paintScope?.cancel()
+    paintScope = null
     encoder?.detachPaint()
 }

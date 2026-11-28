@@ -49,6 +49,12 @@ class TftBitFactorTest {
     }
 
     @Test
+    fun ventana_usa_parametros_de_kovemirror() {
+        assertEquals(3, TftBitFactor.ofPath(MirrorPathGate.VENTANA, GoogleMap.MAP_TYPE_NORMAL))
+        assertEquals(1, TftBitFactor.keyframesOfPath(MirrorPathGate.VENTANA))
+    }
+
+    @Test
     fun the_photo_factor_is_the_number_the_bitrate_is_built_with() {
         // The bitrate is `width * height * bitFactor`: the photo is 1.5× the wire of the road, and the
         // field check reads `KB/s entregados` with `tools/fps.ps1` (the photo must not go under the wire

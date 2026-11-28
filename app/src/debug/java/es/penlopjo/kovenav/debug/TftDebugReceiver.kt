@@ -49,10 +49,10 @@ class TftDebugReceiver : BroadcastReceiver() {
             ACTION_START -> {
                 KoveLog.add(
                     "debug",
-                    "receiver de banco: display + panel + encoder arrancados sin hotspot de la moto " +
+                    "receiver de banco: pintado + encoder arrancados sin hotspot de la moto " +
                         "(los puertos TFT quedan sin cliente, las frames se descartan)",
                 )
-                KoveRuntime.startMirror(context.applicationContext, "", "")
+                KoveRuntime.startMirror(context.applicationContext, "", "", benchPaint = true)
             }
             ACTION_MIRROR_DOOR -> {
                 // **La puerta del espejo en la mesa**: el diálogo de capturar entra por la misma ruta que el

@@ -88,6 +88,12 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
      */
     fun seedCamera() {
         if (cam != null) return
+        val previous = CameraMirror.panelCam.value ?: CameraMirror.phoneCam.value
+        if (previous != null) {
+            step(previous.lat, previous.lng, previous.zoom, previous.bearing, previous.tilt)
+            KoveLog.add("map", "el pintado recupera la cámara anterior de la TFT")
+            return
+        }
         val pos = KoveState.position.value ?: run {
             KoveLog.add("map", "el panel no tiene cámara: el GPS aún no ha llegado")
             return

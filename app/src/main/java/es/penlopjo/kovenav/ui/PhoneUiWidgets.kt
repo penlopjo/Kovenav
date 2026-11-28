@@ -205,9 +205,8 @@ internal fun StatusCard(
         }
         if (running && tftWindow == "sin ventana") {
             Text(
-                "La TFT está pintando teselas, no espejando el móvil: el espejo de la pantalla " +
-                    "necesita que aceptes «capturar pantalla» al Iniciar mirroring. Sin esa aceptación " +
-                    "el mapa del teléfono no se mueve en la Kove.",
+                "La TFT usa el pintado propio. Con el móvil encendido, la ventana propia necesita " +
+                    "el permiso «Mostrar sobre otras apps»; el espejo del móvil es una opción separada.",
                 style = KoveType.meta,
                 color = kovePalNow().accent,
             )
@@ -260,4 +259,3 @@ internal fun tbtLine(distanceToStepMeters: Int, road: String, remainingMeters: I
     } else {
         "Esperando datos de pasos del SDK…"
     }
-

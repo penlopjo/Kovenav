@@ -116,12 +116,12 @@ class PresentationEncoder(
     }
 
     var displayId: Int = -1
-        private set
+        internal set
 
     /** The virtual display object. A third-party app cannot launch an activity on
      *  a non-default display, so the window on it is a Presentation, and a
      *  Presentation needs this Display object (not the id). */
-    private var displayProp: android.view.Display? = null
+    internal var displayProp: android.view.Display? = null
 
     /** The virtual display object. A third-party app cannot launch an activity on
      *  a non-default display, so the window on it is a Presentation, and a
@@ -184,7 +184,7 @@ class PresentationEncoder(
      *  Kove estaba decodificando (la lluvia de parpadeos del bolsillo, `frames=0 bytes=0KB`, medidos el
      *  2026-11-24). El bucle de bombeo y el sumidero del socket de vídeo son los mismos toda la sesión.
      *  Devuelve false si el códec no se configuró: la línea lo dice y el camino no arranca. */
-    private fun ensureCodec(): Boolean {
+    internal fun ensureCodec(): Boolean {
         if (streaming) return true
         return runCatching {
             val (enc, surf) = configureEncoder()
@@ -203,6 +203,7 @@ class PresentationEncoder(
             )
             false
         }
+
     }
 
     private fun startPump() {
@@ -331,6 +332,7 @@ class PresentationEncoder(
         val surf = inputSurface ?: return
         val w = GlFrameWriter(surf, width, height)
         w.init()
+        if (w.lastError.isNotEmpty()) { w.release(); return }
         glWriter = w
         KoveLog.add(
             "Mirror",
@@ -362,7 +364,7 @@ class PresentationEncoder(
      *  cabeza se recoloca con el próximo keyframe, porque la SPS/PPS viaja con cada cuadro clave.
      *  El productor que estaba montado se suelta, porque su superficie es la superficie vieja.
      *  `restartForBitFactor` lo llama en el pintado, y `startScreenMirror` en la puerta del espejo. */
-    private fun reconfigureCodec(newFactor: Int, newKeyframes: Int): Boolean {
+    internal fun reconfigureCodec(newFactor: Int, newKeyframes: Int): Boolean {
         val hadPaint = glWriter != null
         bitFactor = newFactor
         keyframes = newKeyframes

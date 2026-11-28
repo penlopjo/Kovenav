@@ -39,11 +39,12 @@ object TftBitFactor {
     const val PAINT_KEYFRAMES = 5
 
     /** La mesa de bits por camino: espejo = fotografía fija, pintado = la capa elegida. */
-    fun ofPath(path: String, mapType: Int): Int = if (path == MirrorPathGate.ESPEJO) MIRROR else of(mapType)
+    fun ofPath(path: String, mapType: Int): Int =
+        if (path == MirrorPathGate.ESPEJO || path == MirrorPathGate.VENTANA) MIRROR else of(mapType)
 
     /** La mesa de keyframes por camino. */
     fun keyframesOfPath(path: String): Int =
-        if (path == MirrorPathGate.ESPEJO) MIRROR_KEYFRAMES else PAINT_KEYFRAMES
+        if (path == MirrorPathGate.ESPEJO || path == MirrorPathGate.VENTANA) MIRROR_KEYFRAMES else PAINT_KEYFRAMES
 
     /** A factor change is a codec reconfigure; the same factor is not a restart. The paint loop asks this
      *  every beat, so the function must answer false for a layer that pays the same. */

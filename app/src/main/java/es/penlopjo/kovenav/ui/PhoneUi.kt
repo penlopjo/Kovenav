@@ -75,8 +75,7 @@ fun PhoneUi(
     onOpenWifiSettings: () -> Unit,
     onUseNetwork: (String) -> Unit,
     onJoinNetwork: (String) -> Unit,
-    /** La pulsación «Conectar» armada aterrizó dentro del hotspot: la activity lanza la ventana
-     *  de aceptar la captura (sólo una activity puede) y el servicio arranca con la proyección. */
+    /** La pulsación «Conectar» armada aterrizó dentro del hotspot y arranca el servicio TFT. */
     onJoinLanded: (String) -> Unit,
     onConnectBike: (String, String) -> Unit,
     onScanBle: () -> Unit,
@@ -95,6 +94,8 @@ fun PhoneUi(
     onStopNav: () -> Unit,
     onAcceptTerms: () -> Unit,
     onStartMirror: (String, String) -> Unit,
+    onCapturePhone: (String, String) -> Unit,
+    onUseAppPanel: () -> Unit,
     onStopMirror: () -> Unit,
     onToggleNight: () -> Unit,
     onToggleAuto: () -> Unit,
@@ -171,6 +172,8 @@ fun PhoneUi(
         onStopNav = onStopNav,
         onAcceptTerms = onAcceptTerms,
         onStartMirror = onStartMirror,
+        onCapturePhone = onCapturePhone,
+        onUseAppPanel = onUseAppPanel,
         onStopMirror = onStopMirror,
         onToggleNight = onToggleNight,
         onToggleAuto = onToggleAuto,

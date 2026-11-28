@@ -64,6 +64,8 @@ internal data class PhoneUiActions(
     val onStopNav: () -> Unit,
     val onAcceptTerms: () -> Unit,
     val onStartMirror: (String, String) -> Unit,
+    val onCapturePhone: (String, String) -> Unit,
+    val onUseAppPanel: () -> Unit,
     val onStopMirror: () -> Unit,
     val onToggleNight: () -> Unit,
     val onToggleAuto: () -> Unit,
