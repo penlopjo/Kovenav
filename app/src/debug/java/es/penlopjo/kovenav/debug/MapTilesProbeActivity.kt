@@ -49,6 +49,10 @@ class MapTilesProbeActivity : Activity() {
 
     fun animationStats(): AnimationStats = requireNotNull(animatedMap).stats()
 
+    fun allowScreenOff() {
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     fun showLive(frame: Bitmap, attribution: String) {
         val map = LiveMapProbeView(this, frame)
         liveMap = map

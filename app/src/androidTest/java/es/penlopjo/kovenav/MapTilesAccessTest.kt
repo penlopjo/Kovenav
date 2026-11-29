@@ -7,18 +7,22 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.SystemClock
+import android.os.PowerManager
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.debug.LiveMapProbeView
 import es.penlopjo.kovenav.debug.MapTilesProbeActivity
+import es.penlopjo.kovenav.debug.MapTilesProbeService
 import es.penlopjo.kovenav.debug.TiledMapProbeView
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
@@ -283,6 +287,55 @@ class MapTilesAccessTest {
             assertTrue("Too few animation draws", result.draws >= 30)
             assertTrue("Too many draws with uncovered edges", result.uncoveredDraws * 4 < result.draws)
         } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun screenOffRoadmapViewport() {
+        requireOptIn()
+        assumeTrue(
+            "Screen-off probe requires explicit opt-in",
+            InstrumentationRegistry.getArguments().getString("mapTilesSleep") == "true",
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val power = context.getSystemService(PowerManager::class.java)
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val initial = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MapTilesProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as MapTilesProbeActivity
+        val service = Intent(context, MapTilesProbeService::class.java)
+        MapTilesProbeService.started = CountDownLatch(1)
+        try {
+            instrumentation.runOnMainSync {
+                activity.show(initial.frame, initial.attribution)
+                activity.allowScreenOff()
+                context.startForegroundService(service)
+            }
+            assertTrue("Probe service did not start", MapTilesProbeService.started.await(10, TimeUnit.SECONDS))
+            Log.i("MapTilesProbe", "screen-off probe waiting for display timeout")
+            val deadline = SystemClock.elapsedRealtime() + 100_000
+            while (power.isInteractive && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(500)
+            }
+            assertTrue("The display did not turn off", !power.isInteractive)
+            Log.i("MapTilesProbe", "screen-off probe entered non-interactive state")
+            repeat(3) { index ->
+                SystemClock.sleep(3_000)
+                assertTrue("The display woke before the request", !power.isInteractive)
+                val viewport = composeViewport(
+                    context, certificate, session, 40.4168, -3.7038 + (index + 1) * 0.0004, 0f,
+                )
+                assertTrue("The display woke during the request", !power.isInteractive)
+                instrumentation.runOnMainSync { activity.show(viewport.frame, viewport.attribution) }
+                Log.i("MapTilesProbe", "screen-off viewport ${index + 1} composed while non-interactive")
+            }
+        } finally {
+            context.stopService(service)
             instrumentation.runOnMainSync { activity.finish() }
             instrumentation.waitForIdleSync()
         }

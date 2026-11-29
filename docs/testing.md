@@ -161,6 +161,14 @@ un conjunto nuevo completo y su atribución para toda el área de las teselas; n
 producción. Mide los dibujos con cobertura geométrica incompleta y exige menos de un 25 % en esta
 prueba concreta. Pueden aparecer huecos durante la descarga. No verifica validez HTTP de cache,
 conectividad limitada, presentación real de fotogramas, GPS ni TFT.
+`screenOffRoadmapViewport` requiere además `mapTilesSleep=true`: presenta primero un mapa y abre un
+servicio de depuración con notificación y wake lock parcial limitado; espera a que el teléfono deje
+de estar interactivo y compone tres cuadros nuevos, comprobando ese estado antes y después de cada
+petición. La prueba usa el hilo de instrumentación, no el motor productivo, y no demuestra salida
+de vídeo, GPS, mando, continuidad prolongada ni funcionamiento en la TFT. El dispositivo debe
+apagarse por inactividad: con este Xiaomi hay que desactivar temporalmente «mantener encendido al
+cargar» y ajustar el timeout; anotar y restaurar ambos ajustes. ADB puede desconectarse hasta despertar
+el teléfono. No se debe cambiar esos ajustes sin permiso.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin

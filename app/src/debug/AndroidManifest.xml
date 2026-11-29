@@ -4,10 +4,16 @@
      captured on the desk, with the bike off. A release build never contains this receiver. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <application>
         <activity
             android:name=".debug.MapTilesProbeActivity"
             android:exported="false" />
+        <service
+            android:name=".debug.MapTilesProbeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <receiver
             android:name=".debug.TftDebugReceiver"
             android:exported="true">
