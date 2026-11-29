@@ -57,8 +57,7 @@ val CartYellow = Color(0xFFFFFF00.toInt())
  *  day and in night with one pigment, because a stop that changes colour mid-ride is not the same
  *  control. The ink on it is **white** (`OnDangerRed`): a dark ink on `#C0362C` is 2,5:1, and gloves
  *  + sun + 60 km/h do not forgive a 2,5:1 glyph.
- *  The `RouteCasing` black is CartoDroid's road casing, not an ink: it is the casing under the yellow
- *  line, and the only black the app writes is a line, never a letter. */
+ *  The `RouteCasing` black also makes the guidance arrow legible on yellow. */
 val DangerRed = Color(0xFFC0362C)
 val OnDangerRed = CartWhite
 
@@ -129,10 +128,10 @@ val OkNight = Color(0xFFC2A98C)
 /** `NAVIGATIONLINE_STROKE_COLOR_TOP` `#FFFFFF00`, 8 dp: the road CartoDroid draws. It is yellow,
  *  not Google blue, and the casing is the black of `NAVIGATIONLINE_STROKE_COLOR_BOTTOM` (14 dp),
  *  so the line reads on a white road map and on a night map with one pair of numbers.
- *  **The casing black is the road's edge**: it is the only black the app paints, and no letter of
- *  the app is written in it (see `DangerRed`: a red is a stop, and black is a line). */
+ *  The same black is used for guidance arrows on yellow. */
 val RouteYellow = CartYellow
 val RouteCasing = Color(0xFF000000)
+val GuidanceArrowInk = RouteCasing
 /** The road the rider has already driven: `disabled_text` `#6E6E6E`, the gray CartoDroid
  *  writes a disabled row with. It is one gray in both modes: the trail is the road that is
  *  behind the rider, and a trail that changes colour mid-ride is not a trail.

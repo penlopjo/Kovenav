@@ -20,6 +20,9 @@ está disponible mientras corre el pintado, y se limpia al abrir la ventana.
 en la TFT real. No se ha medido que la ventana virtual funcione en este dispositivo con esta versión.
 No hay `TftActivity` en el manifiesto.
 
+La flecha de la cabecera amarilla propia de la TFT se tiñe de negro, tanto si procede del bitmap
+del SDK como si se usa el glifo alternativo. Su legibilidad en la moto queda pendiente de comprobar.
+
 ## Registro histórico: comportamiento anterior al panel virtual
 
 Las secciones siguientes documentan mediciones y decisiones anteriores; las afirmaciones sobre la

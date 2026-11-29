@@ -4,6 +4,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -14,6 +15,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
+import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import java.text.DateFormat
 import java.util.Date
 
@@ -48,10 +50,11 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
         val bitmap = tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
         arrowImage.setImageBitmap(bitmap)
+        arrowImage.setColorFilter(GuidanceArrowInk.toArgb())
         arrowImage.visibility = if (bitmap != null) View.VISIBLE else View.GONE
         arrow.visibility = if (bitmap == null) View.VISIBLE else View.GONE
         arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
-        arrow.setTextColor(pal.onWarn)
+        arrow.setTextColor(GuidanceArrowInk.toArgb())
         val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
         val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
         turn.text = "$distance · $instruction"

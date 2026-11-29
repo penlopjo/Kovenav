@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
@@ -68,6 +69,7 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.kove.KoveProtocol
+import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveElev
@@ -207,9 +209,10 @@ internal fun GuidanceTurnCard(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "manipura",
                     modifier = Modifier.size(KoveSize.MANEUVER_ICON.dp),
+                    colorFilter = ColorFilter.tint(GuidanceArrowInk),
                 )
             } else {
-                Text(glyph, style = KoveType.cardTitle, color = pal.onWarn)
+                Text(glyph, style = KoveType.cardTitle, color = GuidanceArrowInk)
             }
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -231,5 +234,4 @@ internal fun GuidanceTurnCard(
         )
     }
 }
-
 

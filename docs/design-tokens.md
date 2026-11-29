@@ -35,6 +35,8 @@ una vez**, y las dos superficies no pueden llevarse mal.
   mayúsculas (`UserFormPagerTitleStrip`, vía `KoveType.head`), y la barra de estado es `#222222`
   con letras blancas (`themes.xml` + el `SideEffect` de `KoveNavTheme`).
 - **Un color nuevo sale de `ui/theme/Color.kt`, nunca de un literal.**
+- Las flechas de guiado sobre amarillo usan `GuidanceArrowInk` (negro), tanto la imagen del SDK
+  teñida como el glifo alternativo, en el teléfono y en la cabecera propia de la TFT.
 
 ## La transparencia de las cartas es la carta sin cuerpo, y la fila vive en Ajustes
 
