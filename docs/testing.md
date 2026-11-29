@@ -132,11 +132,16 @@ El informe vive en
 
 ### Sonda directa de Map Tiles en Android
 
-`MapTilesAccessTest` es una prueba instrumentada **optativa**, no una integración del mapa en la
-TFT: crea una sesión `roadmap` y descarga una tesela mundial de la API oficial desde el móvil.
-No guarda la imagen ni escribe la clave o el token. Usa `MAPS_API_KEY` del build y envía el paquete
-y el SHA-1 del certificado Android. Ejecutarla puede consumir cuota y generar cargos; sin el
-argumento explícito se omite. La instalación puede detener la sesión actual de la app:
+`MapTilesAccessTest` contiene dos pruebas instrumentadas **optativas**, no una integración del mapa
+en la TFT. `roadmapSessionAndTile` crea una sesión `roadmap` y descarga una tesela mundial de la API
+oficial desde el móvil. `composeRoadmapViewport` solicita la atribución y compone en memoria las
+teselas de un cuadro de 600×1024, centrado en Madrid y sin rotación. Comprueba que las teselas se
+decodifican y que la atribución no está vacía, pero no verifica visualmente el cuadro ni muestra
+la atribución o el mapa en una pantalla.
+
+Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
+el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
+el argumento explícito se omiten. La instalación puede detener la sesión actual de la app:
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=es.penlopjo.kovenav.MapTilesAccessTest" "-Pandroid.testInstrumentationRunnerArguments.mapTilesProbe=true"

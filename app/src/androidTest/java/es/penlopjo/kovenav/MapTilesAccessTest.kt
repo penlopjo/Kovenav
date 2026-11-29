@@ -2,14 +2,21 @@ package es.penlopjo.kovenav
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import es.penlopjo.kovenav.core.MapProject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import kotlin.math.atan
+import kotlin.math.sinh
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -22,10 +29,7 @@ import org.junit.runner.RunWith
 class MapTilesAccessTest {
     @Test
     fun roadmapSessionAndTile() {
-        assumeTrue(
-            "Map Tiles probe requires explicit opt-in",
-            InstrumentationRegistry.getArguments().getString("mapTilesProbe") == "true",
-        )
+        requireOptIn()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val key = BuildConfig.MAPS_API_KEY
         assertTrue("MAPS_API_KEY is missing", key.isNotBlank())
@@ -45,6 +49,82 @@ class MapTilesAccessTest {
             assertNotNull("Map Tiles did not return a decodable image", bitmap)
             bitmap?.recycle()
         }
+    }
+
+    @Test
+    fun composeRoadmapViewport() {
+        requireOptIn()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = BuildConfig.MAPS_API_KEY
+        assertTrue("MAPS_API_KEY is missing", key.isNotBlank())
+        val certificate = signingCertificate(context)
+        val sessionBody = """{"mapType":"roadmap","language":"es-ES","region":"ES","scale":"scaleFactor2x","highDpi":true}"""
+        val session = request(context, certificate, "/v1/createSession?key=${encode(key)}", sessionBody) {
+            val response = JSONObject(it.readBytes().toString(Charsets.UTF_8))
+            assertEquals("Unexpected tile width", 512, response.getInt("tileWidth"))
+            assertEquals("Unexpected tile height", 512, response.getInt("tileHeight"))
+            response.getString("session")
+        }
+        assertTrue("Map Tiles returned an empty session", session.isNotBlank())
+        val zoom = 16
+        val latitude = 40.4168
+        val longitude = -3.7038
+        val width = 600
+        val height = 1024
+        val tileSize = 512
+        val center = MapProject.globalPx(latitude, longitude, zoom, tileSize)
+        val box = MapProject.tileBox(latitude, longitude, zoom, width, height, 0f, tileSize)
+        val worldSize = (1 shl zoom).toDouble() * tileSize
+        fun longitudeAt(x: Double) = x / worldSize * 360.0 - 180.0
+        fun latitudeAt(y: Double) = Math.toDegrees(atan(sinh(Math.PI * (1.0 - 2.0 * y / worldSize))))
+        val north = latitudeAt(center[1] - height / 2.0)
+        val south = latitudeAt(center[1] + height / 2.0)
+        val west = longitudeAt(center[0] - width / 2.0)
+        val east = longitudeAt(center[0] + width / 2.0)
+        val auth = "session=${encode(session)}&key=${encode(key)}"
+        val attribution = request(
+            context, certificate,
+            "/tile/v1/viewport?$auth&zoom=$zoom&north=$north&south=$south&east=$east&west=$west",
+        ) { JSONObject(it.readBytes().toString(Charsets.UTF_8)).getString("copyright") }
+        assertTrue("Viewport attribution is empty", attribution.isNotBlank())
+
+        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(frame)
+        val started = SystemClock.elapsedRealtime()
+        var count = 0
+        try {
+            MapProject.tilesTransform(canvas, latitude, longitude, zoom, width, height, 0f, tileSize)
+            for (y in box[1]..box[3]) {
+                for (x in box[0]..box[2]) {
+                    val tile = request(context, certificate, "/v1/2dtiles/$zoom/$x/$y?$auth") {
+                        BitmapFactory.decodeStream(it)
+                    }
+                    assertNotNull("Map Tiles did not return a decodable tile", tile)
+                    requireNotNull(tile)
+                    try {
+                        assertEquals(tileSize, tile.width)
+                        assertEquals(tileSize, tile.height)
+                        canvas.drawBitmap(tile, (x * tileSize).toFloat(), (y * tileSize).toFloat(), null)
+                        count++
+                    } finally {
+                        tile.recycle()
+                    }
+                }
+            }
+            canvas.restore()
+            val expected = (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
+            assertEquals("The viewport is incomplete", expected, count)
+            Log.i("MapTilesProbe", "viewport 600x1024: $count tiles, ${SystemClock.elapsedRealtime() - started} ms, attribution available")
+        } finally {
+            frame.recycle()
+        }
+    }
+
+    private fun requireOptIn() {
+        assumeTrue(
+            "Map Tiles probe requires explicit opt-in",
+            InstrumentationRegistry.getArguments().getString("mapTilesProbe") == "true",
+        )
     }
 
     private fun signingCertificate(context: Context): String {
