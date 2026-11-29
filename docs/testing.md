@@ -177,6 +177,12 @@ atribución legible en la TFT ni funcionamiento con la pantalla apagada. No cone
 Con `mapTilesDecode=true` también descodifica un cuadro H.264 en memoria y compara su luminancia con
 el mapa original y los píxeles claros del pie. Detecta diferencias grandes en esas regiones, pero no
 demuestra legibilidad de la atribución ni verifica los colores, la TFT o su descodificador.
+Con `mapTilesPump=true` en lugar de la sonda de códec aislado usa la configuración y bomba de
+`PresentationEncoder` y recibe los bytes por TCP de loopback en el móvil. Comprueba el primer paquete
+con SPS, PPS e IDR y lo descodifica en memoria; conecta un `GlFrameWriter` directamente a la superficie
+para evitar que `paintFrame` guarde el PNG de depuración. No prueba `paintFrame`, `MirrorService`,
+el socket de la moto, la TFT ni la pantalla apagada. La bomba actualiza el contador global de cuadros:
+ejecutar solo con el servicio de TFT parado.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -192,7 +198,8 @@ estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no
 Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport` o
 `animateRoadmapViewport`, `liveRoadmapViewport` o `tiledRoadmapViewport`.
 Para la prueba de vídeo usar `MapTilesAccessTest#encodeRoadmapViewport`, `mapTilesEncode=true` y,
-para comparar también el cuadro descodificado, `mapTilesDecode=true`.
+para comparar también el cuadro descodificado, `mapTilesDecode=true`; para probar la bomba real con
+TCP local, usar `mapTilesPump=true` en su lugar.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones

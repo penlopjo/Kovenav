@@ -393,7 +393,11 @@ class MapTilesAccessTest {
             canvas.translate(padding.toFloat(), mapHeight + padding * 2f + labelHeight)
             credit.draw(canvas)
             canvas.restore()
-            encodeProbeFrame(frame, mapHeight)
+            if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
+                MapVideoPumpProbe.verify(context, frame, mapHeight)
+            } else {
+                encodeProbeFrame(frame, mapHeight)
+            }
         } finally {
             frame.recycle()
             viewport.frame.recycle()
