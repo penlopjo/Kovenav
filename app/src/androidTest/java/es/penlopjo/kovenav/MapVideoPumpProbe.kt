@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaFormat
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import es.penlopjo.kovenav.mirror.GlFrameWriter
@@ -15,7 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertTrue
 
 internal object MapVideoPumpProbe {
-    fun verify(context: Context, frame: Bitmap, mapHeight: Int) {
+    fun verify(context: Context, frame: Bitmap, mapHeight: Int, screenOff: Boolean = false) {
+        val power = context.getSystemService(PowerManager::class.java)
         val loopback = InetAddress.getLoopbackAddress()
         ServerSocket(0, 1, loopback).use { server ->
             Socket(loopback, server.localPort).use { client ->
@@ -39,6 +41,7 @@ internal object MapVideoPumpProbe {
                     val lock = Any()
                     val lengths = mutableListOf<Int>()
                     var accepting = true
+                    var interactivePackets = 0
                     val encoder = PresentationEncoder(
                         context, frame.width, frame.height, 320, 30, 2, 5,
                         frame.width, frame.height,
@@ -49,6 +52,7 @@ internal object MapVideoPumpProbe {
                             } else {
                                 client.getOutputStream().write(data)
                                 lengths.add(data.size)
+                                if (screenOff && power.isInteractive) interactivePackets++
                                 true
                             }
                         }
@@ -60,14 +64,23 @@ internal object MapVideoPumpProbe {
                         try {
                             writer.init()
                             assertTrue("GL initialization failed: ${writer.lastError}", writer.lastError.isEmpty())
-                            val deadline = SystemClock.elapsedRealtime() + 8_000
+                            val started = SystemClock.elapsedRealtime()
+                            val deadline = started + if (screenOff) 12_000 else 8_000
+                            val duration = if (screenOff) 5_000 else 0
                             while (SystemClock.elapsedRealtime() < deadline &&
-                                synchronized(lock) { lengths.size < 10 }) {
+                                (SystemClock.elapsedRealtime() - started < duration ||
+                                    synchronized(lock) { lengths.size < 10 })) {
+                                if (screenOff) assertTrue("Screen woke before GL paint", !power.isInteractive)
                                 writer.paint(frame)
                                 assertTrue("GL paint failed: ${writer.lastError}", writer.lastError.isEmpty())
+                                if (screenOff) assertTrue("Screen woke during GL paint", !power.isInteractive)
                                 SystemClock.sleep(33)
                             }
                             assertTrue("Pump did not send ten frames", synchronized(lock) { lengths.size >= 10 })
+                            if (screenOff) {
+                                assertTrue("Screen woke before pump stopped", !power.isInteractive)
+                                Log.i("MapTilesProbe", "screen-off pump painted for ${SystemClock.elapsedRealtime() - started} ms")
+                            }
                         } finally {
                             writer.release()
                         }
@@ -79,6 +92,12 @@ internal object MapVideoPumpProbe {
                     }
                     assertTrue("Local receiver did not finish", !reader.isAlive)
                     assertTrue("Local receiver failed: ${failure.get()}", failure.get() == null)
+                    if (screenOff) {
+                        assertTrue("Pump sent packets while interactive", synchronized(lock) {
+                            interactivePackets == 0
+                        })
+                        Log.i("MapTilesProbe", "screen-off pump interactive packets $interactivePackets")
+                    }
                     val bytes = received.toByteArray()
                     val sizes = synchronized(lock) { lengths.toList() }
                     assertTrue("Local receiver missed bytes", bytes.size == sizes.sum())

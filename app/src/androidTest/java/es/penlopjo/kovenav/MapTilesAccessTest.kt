@@ -394,7 +394,11 @@ class MapTilesAccessTest {
             credit.draw(canvas)
             canvas.restore()
             if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
-                MapVideoPumpProbe.verify(context, frame, mapHeight)
+                if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
+                    MapVideoScreenOffProbe.verify(context, frame, mapHeight)
+                } else {
+                    MapVideoPumpProbe.verify(context, frame, mapHeight)
+                }
             } else {
                 encodeProbeFrame(frame, mapHeight)
             }

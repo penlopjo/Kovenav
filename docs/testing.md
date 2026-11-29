@@ -183,6 +183,12 @@ con SPS, PPS e IDR y lo descodifica en memoria; conecta un `GlFrameWriter` direc
 para evitar que `paintFrame` guarde el PNG de depuración. No prueba `paintFrame`, `MirrorService`,
 el socket de la moto, la TFT ni la pantalla apagada. La bomba actualiza el contador global de cuadros:
 ejecutar solo con el servicio de TFT parado.
+Añadir además `mapTilesPumpSleep=true` abre la actividad y el servicio de depuración, espera la
+inactividad y pinta durante al menos cinco segundos con el móvil no interactivo. Comprueba el estado
+antes y después de cada pintado y en cada envío al receptor local. Usa un bitmap fijo descargado antes
+del apagado; no comprueba peticiones, GPS, mando, transiciones ni continuidad prolongada. La prueba
+corre en instrumentación, no en `MirrorService`, y requiere restaurar los ajustes temporales de
+pantalla, con autorización previa. ADB puede desconectarse hasta despertar el móvil.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
