@@ -6,9 +6,17 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
 import android.os.SystemClock
 import android.os.PowerManager
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.Log
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.core.MapProject
@@ -16,6 +24,11 @@ import es.penlopjo.kovenav.debug.LiveMapProbeView
 import es.penlopjo.kovenav.debug.MapTilesProbeActivity
 import es.penlopjo.kovenav.debug.MapTilesProbeService
 import es.penlopjo.kovenav.debug.TiledMapProbeView
+import es.penlopjo.kovenav.mirror.GlFrameWriter
+import es.penlopjo.kovenav.ui.theme.CartDarkGray
+import es.penlopjo.kovenav.ui.theme.CartWhite
+import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveSpace
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -338,6 +351,104 @@ class MapTilesAccessTest {
             context.stopService(service)
             instrumentation.runOnMainSync { activity.finish() }
             instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun encodeRoadmapViewport() {
+        requireOptIn()
+        assumeTrue(
+            "Video probe requires explicit opt-in",
+            InstrumentationRegistry.getArguments().getString("mapTilesEncode") == "true",
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val viewport = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
+        val frame = Bitmap.createBitmap(600, 1024, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(frame)
+            canvas.drawColor(CartDarkGray.toArgb())
+            val padding = (KoveSpace.SM * 2f).toInt()
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = CartWhite.toArgb()
+                textSize = KoveSp.META * 2f
+            }
+            val credit = StaticLayout.Builder.obtain(
+                viewport.attribution, 0, viewport.attribution.length, paint, frame.width - padding * 2,
+            ).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+            val labelHeight = (paint.fontMetrics.descent - paint.fontMetrics.ascent)
+            val footerHeight = (credit.height + labelHeight + padding * 3).toInt()
+            assertTrue("Attribution does not fit on the frame", footerHeight < frame.height / 2)
+            val mapHeight = frame.height - footerHeight
+            canvas.save()
+            canvas.clipRect(0, 0, frame.width, mapHeight)
+            val scale = mapHeight.toFloat() / viewport.frame.height
+            canvas.translate((frame.width - viewport.frame.width * scale) / 2f, 0f)
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(viewport.frame, 0f, 0f, null)
+            canvas.restore()
+            canvas.drawText("Google Maps", padding.toFloat(), mapHeight + padding - paint.fontMetrics.ascent, paint)
+            canvas.save()
+            canvas.translate(padding.toFloat(), mapHeight + padding * 2f + labelHeight)
+            credit.draw(canvas)
+            canvas.restore()
+            encodeProbeFrame(frame)
+        } finally {
+            frame.recycle()
+            viewport.frame.recycle()
+        }
+    }
+
+    private fun encodeProbeFrame(frame: Bitmap) {
+        val format = MediaFormat.createVideoFormat("video/avc", frame.width, frame.height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, frame.width * frame.height * 2)
+            setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val codec = MediaCodec.createEncoderByType("video/avc")
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val surface = codec.createInputSurface()
+            try {
+                codec.start()
+                val writer = GlFrameWriter(surface, frame.width, frame.height)
+                try {
+                    writer.init()
+                    assertTrue("GL initialization failed: ${writer.lastError}", writer.lastError.isEmpty())
+                    val info = MediaCodec.BufferInfo()
+                    var encodedFrames = 0
+                    var keyframes = 0
+                    var bytes = 0L
+                    val deadline = SystemClock.elapsedRealtime() + 5_000
+                    while (SystemClock.elapsedRealtime() < deadline && (encodedFrames < 10 || keyframes == 0)) {
+                        writer.paint(frame)
+                        assertTrue("GL paint failed: ${writer.lastError}", writer.lastError.isEmpty())
+                        var index = codec.dequeueOutputBuffer(info, 20_000)
+                        while (index >= 0) {
+                            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                                encodedFrames++
+                                bytes += info.size
+                                if (info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0) keyframes++
+                            }
+                            codec.releaseOutputBuffer(index, false)
+                            index = codec.dequeueOutputBuffer(info, 0)
+                        }
+                        SystemClock.sleep(33)
+                    }
+                    Log.i("MapTilesProbe", "video GL paints ${writer.framesPainted}, encoded frames $encodedFrames, keyframes $keyframes, bytes $bytes")
+                    assertTrue("GL did not paint enough frames", writer.framesPainted >= 10)
+                    assertTrue("H.264 did not produce enough frames", encodedFrames >= 10)
+                    assertTrue("H.264 did not produce a keyframe", keyframes > 0)
+                } finally {
+                    writer.release()
+                }
+            } finally {
+                surface.release()
+            }
+        } finally {
+            codec.release()
         }
     }
 

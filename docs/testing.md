@@ -169,6 +169,11 @@ de vídeo, GPS, mando, continuidad prolongada ni funcionamiento en la TFT. El di
 apagarse por inactividad: con este Xiaomi hay que desactivar temporalmente «mantener encendido al
 cargar» y ajustar el timeout; anotar y restaurar ambos ajustes. ADB puede desconectarse hasta despertar
 el teléfono. No se debe cambiar esos ajustes sin permiso.
+`encodeRoadmapViewport`, con `mapTilesEncode=true`, compone un cuadro con la atribución completa en
+un pie y lo entrega al escritor GL usado por el pintado y a un codificador H.264 aislado; cuenta
+cuadros codificados y cuadros clave sin guardar imágenes ni vídeo. No usa `PresentationEncoder`,
+su bomba ni el socket de la moto: no demuestra descodificación, atribución legible en la TFT ni
+funcionamiento del códec con la pantalla apagada. La prueba es solo local y no conecta con la moto.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
