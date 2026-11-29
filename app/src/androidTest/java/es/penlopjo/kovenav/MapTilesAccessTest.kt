@@ -365,7 +365,39 @@ class MapTilesAccessTest {
         val certificate = signingCertificate(context)
         val session = viewportSession(context, certificate)
         val viewport = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
+        var frame: Bitmap? = null
+        try {
+            val (rendered, mapHeight) = videoFrame(viewport)
+            frame = rendered
+            if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
+                if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
+                    val refresh = InstrumentationRegistry.getArguments().getString("mapTilesPumpRefresh") == "true"
+                    MapVideoScreenOffProbe.verify(context, rendered, mapHeight, if (refresh) {
+                        {
+                            val updated = composeViewport(context, certificate, session, 40.4168, -3.6978, 0f)
+                            try {
+                                assertTrue("Refreshed map is unchanged", !viewport.frame.sameAs(updated.frame))
+                                videoFrame(updated)
+                            } finally {
+                                updated.frame.recycle()
+                            }
+                        }
+                    } else null)
+                } else {
+                    MapVideoPumpProbe.verify(context, rendered, mapHeight)
+                }
+            } else {
+                encodeProbeFrame(rendered, mapHeight)
+            }
+        } finally {
+            frame?.recycle()
+            viewport.frame.recycle()
+        }
+    }
+
+    private fun videoFrame(viewport: Viewport): Pair<Bitmap, Int> {
         val frame = Bitmap.createBitmap(600, 1024, Bitmap.Config.ARGB_8888)
+        var completed = false
         try {
             val canvas = Canvas(frame)
             canvas.drawColor(CartDarkGray.toArgb())
@@ -377,7 +409,7 @@ class MapTilesAccessTest {
             val credit = StaticLayout.Builder.obtain(
                 viewport.attribution, 0, viewport.attribution.length, paint, frame.width - padding * 2,
             ).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
-            val labelHeight = (paint.fontMetrics.descent - paint.fontMetrics.ascent)
+            val labelHeight = paint.fontMetrics.descent - paint.fontMetrics.ascent
             val footerHeight = (credit.height + labelHeight + padding * 3).toInt()
             assertTrue("Attribution does not fit on the frame", footerHeight < frame.height / 2)
             val mapHeight = frame.height - footerHeight
@@ -393,18 +425,10 @@ class MapTilesAccessTest {
             canvas.translate(padding.toFloat(), mapHeight + padding * 2f + labelHeight)
             credit.draw(canvas)
             canvas.restore()
-            if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
-                if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
-                    MapVideoScreenOffProbe.verify(context, frame, mapHeight)
-                } else {
-                    MapVideoPumpProbe.verify(context, frame, mapHeight)
-                }
-            } else {
-                encodeProbeFrame(frame, mapHeight)
-            }
+            completed = true
+            return frame to mapHeight
         } finally {
-            frame.recycle()
-            viewport.frame.recycle()
+            if (!completed) frame.recycle()
         }
     }
 

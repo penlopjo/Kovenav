@@ -189,6 +189,9 @@ antes y después de cada pintado y en cada envío al receptor local. Usa un bitm
 del apagado; no comprueba peticiones, GPS, mando, transiciones ni continuidad prolongada. La prueba
 corre en instrumentación, no en `MirrorService`, y requiere restaurar los ajustes temporales de
 pantalla, con autorización previa. ADB puede desconectarse hasta despertar el móvil.
+Con `mapTilesPumpRefresh=true` además solicita otra posición simulada tras apagarse, comprueba que el
+mapa ha cambiado y envía ese cuadro y su nueva atribución por la bomba local. La descarga precede a la
+apertura del codificador: no prueba actualización de cuadros durante un flujo de vídeo ya abierto.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -205,7 +208,8 @@ Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport
 `animateRoadmapViewport`, `liveRoadmapViewport` o `tiledRoadmapViewport`.
 Para la prueba de vídeo usar `MapTilesAccessTest#encodeRoadmapViewport`, `mapTilesEncode=true` y,
 para comparar también el cuadro descodificado, `mapTilesDecode=true`; para probar la bomba real con
-TCP local, usar `mapTilesPump=true` en su lugar.
+TCP local, usar `mapTilesPump=true` en su lugar. Para la prueba combinada de pantalla apagada añadir
+`mapTilesPumpSleep=true` y `mapTilesPumpRefresh=true`.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
