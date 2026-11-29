@@ -130,6 +130,22 @@ El informe vive en
 `app/build/reports/tests/testDebugUnitTest/index.html`, que el próximo `clean` borra; por eso
 `tools/test-jvm.ps1` copia el XML y el HTML a `tmp/jvm/`.
 
+### Sonda directa de Map Tiles en Android
+
+`MapTilesAccessTest` es una prueba instrumentada **optativa**, no una integración del mapa en la
+TFT: crea una sesión `roadmap` y descarga una tesela mundial de la API oficial desde el móvil.
+No guarda la imagen ni escribe la clave o el token. Usa `MAPS_API_KEY` del build y envía el paquete
+y el SHA-1 del certificado Android. Ejecutarla puede consumir cuota y generar cargos; sin el
+argumento explícito se omite. La instalación puede detener la sesión actual de la app:
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=es.penlopjo.kovenav.MapTilesAccessTest" "-Pandroid.testInstrumentationRunnerArguments.mapTilesProbe=true"
+```
+
+Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
+o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
+adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
+
 ```
 powershell -File tools/test-jvm.ps1                                    # las 51 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
