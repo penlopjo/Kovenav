@@ -201,6 +201,17 @@ Con `mapTilesKoveTcp=true`, `encodeRoadmapViewport` usa además `KoveTcpServer` 
 codificador, y lo descodifica en memoria. Abre los tres puertos de la Kove únicamente en loopback:
 hay que parar `MirrorService` antes. No valida el handshake de control, reconexiones, hotspot,
 la TFT física ni pantalla apagada. No conecta con la moto.
+`mapTilesPhysical=true` prepara una sonda **instrumentada y optativa**, no un modo de la app:
+exige también `mapTilesPhysicalConsent=true`, `mapTilesPhysicalSsid` con la SSID exacta `CQKY_…`,
+`mapTilesProbe=true` y `mapTilesEncode=true`. Solo abre los puertos en la IP de esa Wi-Fi, con
+`MirrorService` parado y una red por defecto validada para internet; vigila que no cambie la red.
+Enseña durante 60 s un mapa fijo simulado de Madrid con atribución y para después; no hay ruta,
+GPS ni mando. La prueba cuenta bytes y pintados no interactivos, pero no certifica que la TFT los
+muestre o que el texto sea legible. La prueba física exige autorización específica, condiciones de
+uso verificadas, moto detenida y observación del usuario; la clave actual solo se autorizó para
+pruebas locales. Solo se han comprobado las guardias de consentimiento y selección de SSID, no el
+arranque, la limpieza, el límite de tiempo ni la conexión de esta sonda física. No ejecutarla hasta
+resolver esos requisitos y comprobarla con hardware.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin

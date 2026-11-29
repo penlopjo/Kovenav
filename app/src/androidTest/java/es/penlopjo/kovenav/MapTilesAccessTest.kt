@@ -362,6 +362,8 @@ class MapTilesAccessTest {
             InstrumentationRegistry.getArguments().getString("mapTilesEncode") == "true",
         )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val physical = InstrumentationRegistry.getArguments().getString("mapTilesPhysical") == "true"
+        val physicalNetwork = if (physical) MapVideoPhysicalProbe.preflight(context) else null
         val certificate = signingCertificate(context)
         val session = viewportSession(context, certificate)
         val viewport = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
@@ -369,7 +371,9 @@ class MapTilesAccessTest {
         try {
             val (rendered, mapHeight) = videoFrame(viewport)
             frame = rendered
-            if (InstrumentationRegistry.getArguments().getString("mapTilesKoveTcp") == "true") {
+            if (physical) {
+                MapVideoPhysicalProbe.show(context, rendered, requireNotNull(physicalNetwork))
+            } else if (InstrumentationRegistry.getArguments().getString("mapTilesKoveTcp") == "true") {
                 MapVideoKoveTcpProbe.verify(context, rendered, mapHeight)
             } else if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
                 if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
