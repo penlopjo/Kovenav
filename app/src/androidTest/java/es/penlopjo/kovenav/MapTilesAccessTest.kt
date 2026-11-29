@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,6 +11,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.core.MapProject
+import es.penlopjo.kovenav.debug.MapTilesProbeActivity
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -115,8 +117,32 @@ class MapTilesAccessTest {
             val expected = (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
             assertEquals("The viewport is incomplete", expected, count)
             Log.i("MapTilesProbe", "viewport 600x1024: $count tiles, ${SystemClock.elapsedRealtime() - started} ms, attribution available")
+            for (x in intArrayOf(0, width - 1)) {
+                for (y in intArrayOf(0, height - 1)) {
+                    assertEquals("The viewport has a transparent corner", 255, android.graphics.Color.alpha(frame.getPixel(x, y)))
+                }
+            }
+            if (InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true") {
+                showViewport(context, frame, attribution)
+            }
         } finally {
             frame.recycle()
+        }
+    }
+
+    private fun showViewport(context: Context, frame: Bitmap, attribution: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val intent = Intent(context, MapTilesProbeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as MapTilesProbeActivity
+        try {
+            instrumentation.runOnMainSync { activity.show(frame, attribution) }
+            instrumentation.waitForIdleSync()
+            Log.i("MapTilesProbe", "viewport visible for 60 seconds")
+            SystemClock.sleep(60_000)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
         }
     }
 

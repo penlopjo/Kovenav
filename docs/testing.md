@@ -137,7 +137,9 @@ en la TFT. `roadmapSessionAndTile` crea una sesión `roadmap` y descarga una tes
 oficial desde el móvil. `composeRoadmapViewport` solicita la atribución y compone en memoria las
 teselas de un cuadro de 600×1024, centrado en Madrid y sin rotación. Comprueba que las teselas se
 decodifican y que la atribución no está vacía, pero no verifica visualmente el cuadro ni muestra
-la atribución o el mapa en una pantalla.
+la atribución o el mapa en una pantalla salvo que se active también `mapTilesShow=true`. Con ese
+argumento abre durante 60 segundos una vista exclusiva del build de depuración, con el mapa fijo y la
+atribución recibida; no es una salida de TFT, ni incorpora GPS, ruta o mando.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -146,6 +148,10 @@ el argumento explícito se omiten. La instalación puede detener la sesión actu
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=es.penlopjo.kovenav.MapTilesAccessTest" "-Pandroid.testInstrumentationRunnerArguments.mapTilesProbe=true"
 ```
+
+Para ver el cuadro, ejecutar solo `MapTilesAccessTest#composeRoadmapViewport` y añadir
+`"-Pandroid.testInstrumentationRunnerArguments.mapTilesShow=true"` a esos argumentos. El móvil debe
+estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no guarda la imagen.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
