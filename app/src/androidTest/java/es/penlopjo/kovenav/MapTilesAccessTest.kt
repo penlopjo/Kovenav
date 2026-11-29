@@ -17,7 +17,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sinh
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -57,9 +60,71 @@ class MapTilesAccessTest {
     fun composeRoadmapViewport() {
         requireOptIn()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val viewport = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
+        try {
+            if (InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true") {
+                showViewport(context, viewport.frame, viewport.attribution)
+            }
+        } finally {
+            viewport.frame.recycle()
+        }
+    }
+
+    @Test
+    fun movingRoadmapViewport() {
+        requireOptIn()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val show = InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true"
+        val activity = if (show) {
+            instrumentation.startActivitySync(
+                Intent(context, MapTilesProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as MapTilesProbeActivity
+        } else null
+        var previous: Bitmap? = null
+        try {
+            val positions = listOf(
+                Triple(40.4168, -3.7038, 0f),
+                Triple(40.4190, -3.7008, 45f),
+                Triple(40.4210, -3.6978, 90f),
+            )
+            positions.forEachIndexed { index, (latitude, longitude, bearing) ->
+                val viewport = composeViewport(context, certificate, session, latitude, longitude, bearing)
+                var retained = false
+                try {
+                    previous?.let { assertTrue("The frame did not change", !it.sameAs(viewport.frame)) }
+                    if (activity != null) {
+                        instrumentation.runOnMainSync { activity.show(viewport.frame, viewport.attribution) }
+                        instrumentation.waitForIdleSync()
+                        Log.i("MapTilesProbe", "moving frame ${index + 1} visible for 10 seconds")
+                        SystemClock.sleep(10_000)
+                    }
+                    if (activity == null) previous?.recycle()
+                    previous = viewport.frame
+                    retained = true
+                } finally {
+                    if (!retained && activity == null) viewport.frame.recycle()
+                }
+            }
+        } finally {
+            if (activity != null) {
+                instrumentation.runOnMainSync { activity.finish() }
+                instrumentation.waitForIdleSync()
+            } else {
+                previous?.recycle()
+            }
+        }
+    }
+
+    private data class Viewport(val frame: Bitmap, val attribution: String)
+
+    private fun viewportSession(context: Context, certificate: String): String {
         val key = BuildConfig.MAPS_API_KEY
         assertTrue("MAPS_API_KEY is missing", key.isNotBlank())
-        val certificate = signingCertificate(context)
         val sessionBody = """{"mapType":"roadmap","language":"es-ES","region":"ES","scale":"scaleFactor2x","highDpi":true}"""
         val session = request(context, certificate, "/v1/createSession?key=${encode(key)}", sessionBody) {
             val response = JSONObject(it.readBytes().toString(Charsets.UTF_8))
@@ -68,22 +133,34 @@ class MapTilesAccessTest {
             response.getString("session")
         }
         assertTrue("Map Tiles returned an empty session", session.isNotBlank())
+        return session
+    }
+
+    private fun composeViewport(
+        context: Context,
+        certificate: String,
+        session: String,
+        latitude: Double,
+        longitude: Double,
+        bearing: Float,
+    ): Viewport {
         val zoom = 16
-        val latitude = 40.4168
-        val longitude = -3.7038
         val width = 600
         val height = 1024
         val tileSize = 512
         val center = MapProject.globalPx(latitude, longitude, zoom, tileSize)
-        val box = MapProject.tileBox(latitude, longitude, zoom, width, height, 0f, tileSize)
+        val box = MapProject.tileBox(latitude, longitude, zoom, width, height, bearing, tileSize)
         val worldSize = (1 shl zoom).toDouble() * tileSize
         fun longitudeAt(x: Double) = x / worldSize * 360.0 - 180.0
         fun latitudeAt(y: Double) = Math.toDegrees(atan(sinh(Math.PI * (1.0 - 2.0 * y / worldSize))))
-        val north = latitudeAt(center[1] - height / 2.0)
-        val south = latitudeAt(center[1] + height / 2.0)
-        val west = longitudeAt(center[0] - width / 2.0)
-        val east = longitudeAt(center[0] + width / 2.0)
-        val auth = "session=${encode(session)}&key=${encode(key)}"
+        val radians = Math.toRadians(bearing.toDouble())
+        val halfWidth = width / 2.0 * abs(cos(radians)) + height / 2.0 * abs(sin(radians))
+        val halfHeight = width / 2.0 * abs(sin(radians)) + height / 2.0 * abs(cos(radians))
+        val north = latitudeAt(center[1] - halfHeight)
+        val south = latitudeAt(center[1] + halfHeight)
+        val west = longitudeAt(center[0] - halfWidth)
+        val east = longitudeAt(center[0] + halfWidth)
+        val auth = "session=${encode(session)}&key=${encode(BuildConfig.MAPS_API_KEY)}"
         val attribution = request(
             context, certificate,
             "/tile/v1/viewport?$auth&zoom=$zoom&north=$north&south=$south&east=$east&west=$west",
@@ -94,8 +171,9 @@ class MapTilesAccessTest {
         val canvas = Canvas(frame)
         val started = SystemClock.elapsedRealtime()
         var count = 0
+        var completed = false
         try {
-            MapProject.tilesTransform(canvas, latitude, longitude, zoom, width, height, 0f, tileSize)
+            MapProject.tilesTransform(canvas, latitude, longitude, zoom, width, height, bearing, tileSize)
             for (y in box[1]..box[3]) {
                 for (x in box[0]..box[2]) {
                     val tile = request(context, certificate, "/v1/2dtiles/$zoom/$x/$y?$auth") {
@@ -116,17 +194,16 @@ class MapTilesAccessTest {
             canvas.restore()
             val expected = (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
             assertEquals("The viewport is incomplete", expected, count)
-            Log.i("MapTilesProbe", "viewport 600x1024: $count tiles, ${SystemClock.elapsedRealtime() - started} ms, attribution available")
+            Log.i("MapTilesProbe", "viewport 600x1024 bearing $bearing: $count tiles, ${SystemClock.elapsedRealtime() - started} ms, attribution available")
             for (x in intArrayOf(0, width - 1)) {
                 for (y in intArrayOf(0, height - 1)) {
                     assertEquals("The viewport has a transparent corner", 255, android.graphics.Color.alpha(frame.getPixel(x, y)))
                 }
             }
-            if (InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true") {
-                showViewport(context, frame, attribution)
-            }
+            completed = true
+            return Viewport(frame, attribution)
         } finally {
-            frame.recycle()
+            if (!completed) frame.recycle()
         }
     }
 
