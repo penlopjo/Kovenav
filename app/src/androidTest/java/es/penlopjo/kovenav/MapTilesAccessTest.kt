@@ -369,7 +369,9 @@ class MapTilesAccessTest {
         try {
             val (rendered, mapHeight) = videoFrame(viewport)
             frame = rendered
-            if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
+            if (InstrumentationRegistry.getArguments().getString("mapTilesKoveTcp") == "true") {
+                MapVideoKoveTcpProbe.verify(context, rendered, mapHeight)
+            } else if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
                 if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
                     val refresh = InstrumentationRegistry.getArguments().getString("mapTilesPumpRefresh") == "true"
                     val live = InstrumentationRegistry.getArguments().getString("mapTilesPumpLive") == "true"

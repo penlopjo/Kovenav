@@ -196,6 +196,11 @@ Añadir también `mapTilesPumpLive=true` mantiene abierto el mismo codificador y
 exige paquetes mientras descarga la posición nueva, cambia el bitmap con su atribución y comprueba
 cuadros clave descodificados de ambas posiciones. Durante la descarga el códec repite el último cuadro;
 no verifica fluidez percibida, GPS, mando, TFT, desconexiones ni uso prolongado.
+Con `mapTilesKoveTcp=true`, `encodeRoadmapViewport` usa además `KoveTcpServer` real ligado solo a
+`127.0.0.1`. Un cliente local comprueba la cabecera de vídeo y el primer cuadro enviado por el
+codificador, y lo descodifica en memoria. Abre los tres puertos de la Kove únicamente en loopback:
+hay que parar `MirrorService` antes. No valida el handshake de control, reconexiones, hotspot,
+la TFT física ni pantalla apagada. No conecta con la moto.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -215,6 +220,8 @@ para comparar también el cuadro descodificado, `mapTilesDecode=true`; para prob
 TCP local, usar `mapTilesPump=true` en su lugar. Para la prueba combinada de pantalla apagada añadir
 `mapTilesPumpSleep=true` y `mapTilesPumpRefresh=true`; para la actualización con el flujo abierto
 añadir `mapTilesPumpLive=true`.
+Para probar el servidor Kove en loopback, usar `mapTilesKoveTcp=true` con `mapTilesEncode=true`,
+sin activar las otras sondas de bomba.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
