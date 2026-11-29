@@ -22,6 +22,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 /** A temporary instrumented-test display, never a rider-facing map. */
 class MapTilesProbeActivity : Activity() {
     private var animatedMap: AnimatedProbeMap? = null
+    private var liveMap: LiveMapProbeView? = null
+    private var liveCredit: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +47,22 @@ class MapTilesProbeActivity : Activity() {
 
     fun animationStats(): AnimationStats = requireNotNull(animatedMap).stats()
 
-    private fun showMap(map: View, attribution: String) {
+    fun showLive(frame: Bitmap, attribution: String) {
+        val map = LiveMapProbeView(this, frame)
+        liveMap = map
+        liveCredit = showMap(map, attribution)
+    }
+
+    fun livePosition(): LiveMapProbeView.Position = requireNotNull(liveMap).position()
+
+    fun updateLive(frame: Bitmap, attribution: String, position: LiveMapProbeView.Position) {
+        requireNotNull(liveCredit).text = attribution
+        requireNotNull(liveMap).update(frame, position)
+    }
+
+    fun liveStats(): LiveMapProbeView.Stats = requireNotNull(liveMap).stats()
+
+    private fun showMap(map: View, attribution: String): TextView {
         val padding = (KoveSpace.SM * resources.displayMetrics.density).toInt()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -60,8 +77,10 @@ class MapTilesProbeActivity : Activity() {
             gravity = Gravity.END
         }
         container.addView(credit("Google Maps"))
-        container.addView(credit(attribution))
+        val attributionView = credit(attribution)
+        container.addView(attributionView)
         setContentView(container)
+        return attributionView
     }
 
     data class AnimationStats(val draws: Int, val progress: Float, val p90IntervalMs: Long)

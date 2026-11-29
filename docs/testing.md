@@ -149,6 +149,12 @@ anima durante 15 segundos un zoom y desplazamiento dentro de ella. No pide tesel
 animación. Comprueba el progreso y cuenta llamadas de dibujo; el percentil de intervalos de dibujo no
 es una medición de fotogramas presentados ni de la TFT. No simula GPS ni prueba desplazamiento fuera
 del área inicial, actualización de teselas o continuidad con la pantalla apagada.
+`liveRoadmapViewport`, con `mapTilesShow=true`, desplaza durante 20 segundos la cámara simulada y
+solicita periódicamente las teselas y la atribución del área visible en el momento de la petición.
+Entrega cada imagen junto a su atribución; mientras llega la siguiente pueden quedar bordes vacíos.
+Repite descargas sin cache y puede generar más cargos que las otras sondas. Comprueba la llegada de
+coordenadas de tesela nuevas, no la fluidez percibida ni los fotogramas entregados a la TFT. No
+prueba GPS real, cortes de red ni funcionamiento con el móvil apagado.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -162,7 +168,7 @@ Para ver el cuadro, ejecutar solo `MapTilesAccessTest#composeRoadmapViewport` y 
 `"-Pandroid.testInstrumentationRunnerArguments.mapTilesShow=true"` a esos argumentos. El móvil debe
 estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no guarda la imagen.
 Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport` o
-`animateRoadmapViewport`.
+`animateRoadmapViewport` o `liveRoadmapViewport`.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones

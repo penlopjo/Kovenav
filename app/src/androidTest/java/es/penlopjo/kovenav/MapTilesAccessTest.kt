@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.core.MapProject
+import es.penlopjo.kovenav.debug.LiveMapProbeView
 import es.penlopjo.kovenav.debug.MapTilesProbeActivity
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -155,7 +156,67 @@ class MapTilesAccessTest {
         }
     }
 
-    private data class Viewport(val frame: Bitmap, val attribution: String)
+    @Test
+    fun liveRoadmapViewport() {
+        requireOptIn()
+        assumeTrue(
+            "Live map probe requires a visible screen",
+            InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true",
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val latitude = 40.4168
+        val longitude = -3.7038
+        val origin = MapProject.globalPx(latitude, longitude, 16, 512)
+        val worldSize = (1 shl 16).toDouble() * 512
+        val initial = composeViewport(context, certificate, session, latitude, longitude, 0f)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MapTilesProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as MapTilesProbeActivity
+        try {
+            instrumentation.runOnMainSync { activity.showLive(initial.frame, initial.attribution) }
+            instrumentation.waitForIdleSync()
+            Log.i("MapTilesProbe", "live viewport started for 20 seconds")
+            var updates = 0
+            val requestedTiles = initial.tiles.toMutableSet()
+            var newTiles = 0
+            while (true) {
+                SystemClock.sleep(2_000)
+                var position: LiveMapProbeView.Position? = null
+                instrumentation.runOnMainSync { position = activity.livePosition() }
+                val captured = requireNotNull(position)
+                if (captured.progress >= 0.85f) break
+                val x = origin[0] + captured.x
+                val y = origin[1] + captured.y
+                val lng = x / worldSize * 360.0 - 180.0
+                val lat = Math.toDegrees(atan(sinh(Math.PI * (1.0 - 2.0 * y / worldSize))))
+                val viewport = composeViewport(context, certificate, session, lat, lng, 0f)
+                newTiles += viewport.tiles.count { it !in requestedTiles }
+                requestedTiles.addAll(viewport.tiles)
+                instrumentation.runOnMainSync {
+                    activity.updateLive(viewport.frame, viewport.attribution, captured)
+                }
+                updates++
+                Log.i("MapTilesProbe", "live update $updates applied")
+            }
+            SystemClock.sleep(3_500)
+            var stats: LiveMapProbeView.Stats? = null
+            instrumentation.runOnMainSync { stats = activity.liveStats() }
+            val result = requireNotNull(stats)
+            Log.i("MapTilesProbe", "live updates $updates, new tiles $newTiles, draws ${result.draws}, progress ${result.progress}, interval p90 ${result.intervalP90Ms} ms, uncovered draws ${result.uncoveredDraws}")
+            assertTrue("The camera did not complete its path", result.progress >= 1f)
+            assertTrue("Too few viewport updates", updates >= 2)
+            assertTrue("No new tile coordinates were requested", newTiles > 0)
+            assertTrue("Too few animation draws", result.draws >= 30)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private data class Viewport(val frame: Bitmap, val attribution: String, val tiles: Set<Pair<Int, Int>>)
 
     private fun viewportSession(context: Context, certificate: String): String {
         val key = BuildConfig.MAPS_API_KEY
@@ -236,7 +297,10 @@ class MapTilesAccessTest {
                 }
             }
             completed = true
-            return Viewport(frame, attribution)
+            val tiles = (box[1]..box[3]).flatMap { y ->
+                (box[0]..box[2]).map { x -> x to y }
+            }.toSet()
+            return Viewport(frame, attribution, tiles)
         } finally {
             if (!completed) frame.recycle()
         }
