@@ -489,10 +489,11 @@ class MapPreviewActivity : ComponentActivity() {
         CameraMirror.onPhoneResume()
         // The map is the screen the rider sees: its chips and tiles are the ring.
         RemoteUiFocus.activeOwner.value = "map"
-        // `● doble` on the map: the arrow atrás closes one level of this screen. The layers
-        // panel first, then the whole POI UI (the same shared Flows the TFT draws, see
+        // `● doble` on the map and the Android arrow atrás are the same door (the `BackHandler` of
+        // `ui/RemoteUiCompose.kt` runs this ladder): the arrow atrás closes one level of this screen.
+        // The layers panel first, then the whole POI UI (the same shared Flows the TFT draws, see
         // [KoveState.escapePanels]), and at the root the map preview goes back to the menu, which
-        // is the arrow the rider would tap with a finger.
+        // is the arrow the rider would tap with a finger (the app stays alive: the menu is behind).
         RemoteUiFocus.registerEscape("map") {
             if (KoveState.escapePanels("el mando en el mapa")) true
             else {

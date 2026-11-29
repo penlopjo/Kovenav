@@ -77,6 +77,12 @@ dejaría dos paneles en un solo hueco en la pantalla de la moto (`PanelSlotTest`
 - La escala de escapes (`● doble`) empieza en el bloque de rutas de la carta, sigue en la carta de
   ruta, sigue en `🗺`, y acaba en la UI de paradas entera — **sólo si la superficie está en la pantalla**
   ([SearchRules]): cerrar una lista que el rider no ve no es cerrar nada, y el peldaño se salta.
+- **El botón atrás de Android es la misma llave que `● doble`**: `RemoteUiScreen` (de
+  `ui/RemoteUiCompose.kt`) pone un `BackHandler` que corre `RemoteUiFocus.escape`, la escalera de la
+  superficie que está en front. El mapa cierra sus paneles antes de volver al menú, el menú cierra el
+  log expandido y la subpantalla antes de la raíz, y en la raíz del menú la app **se minimiza con la
+  actividad viva** (`moveTaskToBack` en `MainActivity.onBack`): el espejo, la navegación y el log
+  siguen vivos, y el rider recupera la misma forma desde Recientes.
 
 ## La columna de tejas de la derecha
 

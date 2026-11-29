@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -90,10 +91,20 @@ import es.penlopjo.kovenav.ui.theme.KoveStroke
  * canvas (see `TftPanelOverlay.paintRing`).
  */
 
-/** Provided once per activity, so the controls of each screen are namespaced. */
+/**
+ * Provided once per activity, so the controls of each screen are namespaced.
+ *
+ * It also puts the **Android arrow atrás** on the same door as `● doble` of the remote: the back
+ * button runs [RemoteUiFocus.escape], which is the ladder of the screen in front (the menu closes
+ * the expanded log and the sub-screens, the map closes its panels, and only at the root of the menu
+ * the screen leaves). One surface, one door: a rider who taps the phone arrow and a rider who presses
+ * `● doble` twice get the same level back, the same log line and the same words, and the app is never
+ * killed by the arrow (`MainActivity` minimises at the root, see `onBack`).
+ */
 @Composable
 fun RemoteUiScreen(owner: String, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalRemoteUiOwner provides owner) { content() }
+    BackHandler { RemoteUiFocus.escape("el botón atrás del móvil") }
 }
 
 /** The screen that owns the controls being composed. Provided once per activity. */

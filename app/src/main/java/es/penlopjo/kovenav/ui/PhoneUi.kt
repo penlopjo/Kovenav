@@ -144,8 +144,9 @@ fun PhoneUi(
     onMirrorMode: (String) -> Unit,
     onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     onPerms: (List<String>) -> Unit,
-    /** The arrow atrás at the root of the menu: the activity goes back (see the escape door
-     *  registered below). */
+    /** The arrow atrás at the root of the menu, after the ladder has closed every level: the menu
+     *  minimises to the launcher with the activity alive (see `MainActivity.onBack`), so the app is
+     *  not turned off and the mirror keeps painting (see the escape door registered below). */
     onBack: () -> Unit,
 ) {
     // The doors of the menu, in one object: the five screens of the menu take the doors they
@@ -210,34 +211,37 @@ fun PhoneUi(
 
 
     /**
-     * `● doble` on the remote is the arrow atrás of this screen (see [RemoteUiFocus.escape],
-     * which runs the door of the screen in front). The menu owns its own levels, so it registers
-     * the door with them: a sub-screen goes back to `Main`, the expanded log closes, and at the
-     * root the door is the arrow of the system, so the menu goes to the launcher. Going back is
-     * **not** stopping the ride: the mirroring service keeps running with the phone in the pocket,
-     * and the panel takes the ring when the screen sleeps (see `mirror/TftRemoteUi.kt`).
+     * The ladder of the menu, **one door, two keys**: `● doble` on the remote and the Android arrow
+     * atrás (see the `BackHandler` of `RemoteUiScreen`, which runs the same ladder through
+     * [RemoteUiFocus.escape]). The menu owns its own levels, so it registers the door with them: the
+     * expanded log closes, a sub-screen goes back to `Main`, and at the root the door is the arrow of
+     * the system, so the menu goes to the launcher. Going back is **not** stopping the ride, and it is
+     * **not** turning the app off: at the root the menu minimises with the activity alive, the
+     * mirroring service keeps running with the phone in the pocket, and the panel takes the ring when
+     * the screen sleeps (see `mirror/TftRemoteUi.kt`).
      */
-    DisposableEffect(Unit) {
-        RemoteUiFocus.registerEscape("main") {
-            when {
-                showAll -> {
-                    showAll = false
-                    KoveLog.add("mando", "escape: el log pasa de Ver todo a Ver menos")
-                    true
-                }
-                screen != PhoneUiScreen.Main -> {
-                    val from = screen
-                    screen = PhoneUiScreen.Main
-                    KoveLog.add("mando", "escape: la pantalla '$from' vuelve a la raíz del menú")
-                    true
-                }
-                else -> {
-                    KoveLog.add("mando", "escape: el menú se va al launcher (el espejo sigue vivo)")
-                    onBack()
-                    true
-                }
+    val menuEscape: () -> Boolean = {
+        when {
+            showAll -> {
+                showAll = false
+                KoveLog.add("mando", "escape: el log pasa de Ver todo a Ver menos")
+                true
+            }
+            screen != PhoneUiScreen.Main -> {
+                val from = screen
+                screen = PhoneUiScreen.Main
+                KoveLog.add("mando", "escape: la pantalla '$from' vuelve a la raíz del menú")
+                true
+            }
+            else -> {
+                KoveLog.add("mando", "escape: el menú se va al launcher (el espejo sigue vivo, la app no se apaga)")
+                onBack()
+                true
             }
         }
+    }
+    DisposableEffect(Unit) {
+        RemoteUiFocus.registerEscape("main", menuEscape)
         onDispose { RemoteUiFocus.unregisterEscape("main") }
     }
 

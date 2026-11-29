@@ -483,10 +483,17 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onPerms = { perms -> grantMissing(perms) },
-                // `● doble` at the root of the menu is the arrow atrás of the system, and the
-                // door lives in the composition of the menu (see `RemoteUiFocus.registerEscape`
-                // in `ui/PhoneUi.kt`): this is the root case, the activity goes back.
-                onBack = { finish() },
+                // `● doble` at the root of the menu and the Android arrow atrás are the same door
+                // (see `RemoteUiFocus.registerEscape` in `ui/PhoneUi.kt` and the `BackHandler` of
+                // `ui/RemoteUiCompose.kt`): this is the root case. **The app is not turned off**: the
+                // menu goes back to the launcher with the activity alive, so the mirroring service,
+                // the navigation and the log survive the press, and the rider gets the same form back
+                // from recents. `finish()` killed the activity and the projection launcher with it, so
+                // the next `Iniciar mirroring` had to be asked from a new activity.
+                onBack = {
+                    KoveLog.add("mando", "atrás: el menú se minimiza al launcher (la app sigue encendida, el espejo sigue vivo)")
+                    moveTaskToBack(true)
+                },
             )
                 }
             }
