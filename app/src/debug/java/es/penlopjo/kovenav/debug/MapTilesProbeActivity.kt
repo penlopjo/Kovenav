@@ -24,6 +24,8 @@ class MapTilesProbeActivity : Activity() {
     private var animatedMap: AnimatedProbeMap? = null
     private var liveMap: LiveMapProbeView? = null
     private var liveCredit: TextView? = null
+    private var tiledMap: TiledMapProbeView? = null
+    private var tiledCredit: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +63,21 @@ class MapTilesProbeActivity : Activity() {
     }
 
     fun liveStats(): LiveMapProbeView.Stats = requireNotNull(liveMap).stats()
+
+    fun showTiled(frame: Bitmap, attribution: String, left: Float, top: Float) {
+        val map = TiledMapProbeView(this, frame, left, top)
+        tiledMap = map
+        tiledCredit = showMap(map, attribution)
+    }
+
+    fun tiledPosition(): TiledMapProbeView.Snapshot = requireNotNull(tiledMap).position()
+
+    fun updateTiled(frame: Bitmap, attribution: String, left: Float, top: Float) {
+        requireNotNull(tiledCredit).text = attribution
+        requireNotNull(tiledMap).update(frame, left, top)
+    }
+
+    fun tiledStats(): TiledMapProbeView.Stats = requireNotNull(tiledMap).stats()
 
     private fun showMap(map: View, attribution: String): TextView {
         val padding = (KoveSpace.SM * resources.displayMetrics.density).toInt()

@@ -155,6 +155,12 @@ Entrega cada imagen junto a su atribución; mientras llega la siguiente pueden q
 Repite descargas sin cache y puede generar más cargos que las otras sondas. Comprueba la llegada de
 coordenadas de tesela nuevas, no la fluidez percibida ni los fotogramas entregados a la TFT. No
 prueba GPS real, cortes de red ni funcionamiento con el móvil apagado.
+`tiledRoadmapViewport` repite esa trayectoria conservando temporalmente los píxeles completos de las
+teselas solicitadas para el área visible, sin precargar otras teselas. Al cambiar la rejilla descarga
+un conjunto nuevo completo y su atribución para toda el área de las teselas; no utiliza cache de
+producción. Mide los dibujos con cobertura geométrica incompleta y exige menos de un 25 % en esta
+prueba concreta. Pueden aparecer huecos durante la descarga. No verifica validez HTTP de cache,
+conectividad limitada, presentación real de fotogramas, GPS ni TFT.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -168,7 +174,7 @@ Para ver el cuadro, ejecutar solo `MapTilesAccessTest#composeRoadmapViewport` y 
 `"-Pandroid.testInstrumentationRunnerArguments.mapTilesShow=true"` a esos argumentos. El móvil debe
 estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no guarda la imagen.
 Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport` o
-`animateRoadmapViewport` o `liveRoadmapViewport`.
+`animateRoadmapViewport`, `liveRoadmapViewport` o `tiledRoadmapViewport`.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones

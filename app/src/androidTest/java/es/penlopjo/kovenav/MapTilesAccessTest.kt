@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.debug.LiveMapProbeView
 import es.penlopjo.kovenav.debug.MapTilesProbeActivity
+import es.penlopjo.kovenav.debug.TiledMapProbeView
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -216,7 +217,84 @@ class MapTilesAccessTest {
         }
     }
 
-    private data class Viewport(val frame: Bitmap, val attribution: String, val tiles: Set<Pair<Int, Int>>)
+    @Test
+    fun tiledRoadmapViewport() {
+        requireOptIn()
+        assumeTrue(
+            "Tiled map probe requires a visible screen",
+            InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true",
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val origin = MapProject.globalPx(40.4168, -3.7038, 16, 512)
+        val worldSize = (1 shl 16).toDouble() * 512
+        fun coords(p: TiledMapProbeView.Snapshot): Pair<Double, Double> {
+            val x = origin[0] + p.x
+            val y = origin[1] + p.y
+            return Math.toDegrees(atan(sinh(Math.PI * (1.0 - 2.0 * y / worldSize)))) to
+                (x / worldSize * 360.0 - 180.0)
+        }
+        fun offsets(viewport: Viewport): Pair<Float, Float> =
+            (viewport.tileLeft * 512.0 - origin[0] + 300.0).toFloat() to
+                (viewport.tileTop * 512.0 - origin[1] + 512.0).toFloat()
+        val initial = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f, true)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MapTilesProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as MapTilesProbeActivity
+        try {
+            val (left, top) = offsets(initial)
+            instrumentation.runOnMainSync { activity.showTiled(initial.frame, initial.attribution, left, top) }
+            instrumentation.waitForIdleSync()
+            Log.i("MapTilesProbe", "tiled viewport started for 20 seconds")
+            var displayedTiles = initial.tiles
+            var updates = 0
+            var newTiles = 0
+            while (true) {
+                SystemClock.sleep(100)
+                var position: TiledMapProbeView.Snapshot? = null
+                instrumentation.runOnMainSync { position = activity.tiledPosition() }
+                val captured = requireNotNull(position)
+                if (captured.progress >= 1f) break
+                val (lat, lng) = coords(captured)
+                val box = MapProject.tileBox(lat, lng, 16, 600, 1024, 0f, 512)
+                val needed = (box[1]..box[3]).flatMap { y ->
+                    (box[0]..box[2]).map { x -> x to y }
+                }.toSet()
+                if (needed == displayedTiles) continue
+                val viewport = composeViewport(context, certificate, session, lat, lng, 0f, true)
+                newTiles += viewport.tiles.count { it !in displayedTiles }
+                displayedTiles = viewport.tiles
+                val (nextLeft, nextTop) = offsets(viewport)
+                instrumentation.runOnMainSync {
+                    activity.updateTiled(viewport.frame, viewport.attribution, nextLeft, nextTop)
+                }
+                updates++
+                Log.i("MapTilesProbe", "tiled update $updates applied")
+            }
+            instrumentation.waitForIdleSync()
+            var stats: TiledMapProbeView.Stats? = null
+            instrumentation.runOnMainSync { stats = activity.tiledStats() }
+            val result = requireNotNull(stats)
+            Log.i("MapTilesProbe", "tiled updates $updates, new tiles $newTiles, draws ${result.draws}, progress ${result.progress}, interval p90 ${result.intervalP90Ms} ms, uncovered draws ${result.uncoveredDraws}")
+            assertTrue("The camera did not complete its path", result.progress >= 1f)
+            assertTrue("No new tile coordinates were requested", newTiles > 0)
+            assertTrue("Too few animation draws", result.draws >= 30)
+            assertTrue("Too many draws with uncovered edges", result.uncoveredDraws * 4 < result.draws)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private data class Viewport(
+        val frame: Bitmap,
+        val attribution: String,
+        val tiles: Set<Pair<Int, Int>>,
+        val tileLeft: Int,
+        val tileTop: Int,
+    )
 
     private fun viewportSession(context: Context, certificate: String): String {
         val key = BuildConfig.MAPS_API_KEY
@@ -239,6 +317,7 @@ class MapTilesAccessTest {
         latitude: Double,
         longitude: Double,
         bearing: Float,
+        fullTiles: Boolean = false,
     ): Viewport {
         val zoom = 16
         val width = 600
@@ -252,10 +331,10 @@ class MapTilesAccessTest {
         val radians = Math.toRadians(bearing.toDouble())
         val halfWidth = width / 2.0 * abs(cos(radians)) + height / 2.0 * abs(sin(radians))
         val halfHeight = width / 2.0 * abs(sin(radians)) + height / 2.0 * abs(cos(radians))
-        val north = latitudeAt(center[1] - halfHeight)
-        val south = latitudeAt(center[1] + halfHeight)
-        val west = longitudeAt(center[0] - halfWidth)
-        val east = longitudeAt(center[0] + halfWidth)
+        val north = latitudeAt(if (fullTiles) box[1].toDouble() * tileSize else center[1] - halfHeight)
+        val south = latitudeAt(if (fullTiles) (box[3] + 1.0) * tileSize else center[1] + halfHeight)
+        val west = longitudeAt(if (fullTiles) box[0].toDouble() * tileSize else center[0] - halfWidth)
+        val east = longitudeAt(if (fullTiles) (box[2] + 1.0) * tileSize else center[0] + halfWidth)
         val auth = "session=${encode(session)}&key=${encode(BuildConfig.MAPS_API_KEY)}"
         val attribution = request(
             context, certificate,
@@ -263,13 +342,19 @@ class MapTilesAccessTest {
         ) { JSONObject(it.readBytes().toString(Charsets.UTF_8)).getString("copyright") }
         assertTrue("Viewport attribution is empty", attribution.isNotBlank())
 
-        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val frameWidth = if (fullTiles) (box[2] - box[0] + 1) * tileSize else width
+        val frameHeight = if (fullTiles) (box[3] - box[1] + 1) * tileSize else height
+        val frame = Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(frame)
         val started = SystemClock.elapsedRealtime()
         var count = 0
         var completed = false
         try {
-            MapProject.tilesTransform(canvas, latitude, longitude, zoom, width, height, bearing, tileSize)
+            if (fullTiles) {
+                canvas.save()
+            } else {
+                MapProject.tilesTransform(canvas, latitude, longitude, zoom, width, height, bearing, tileSize)
+            }
             for (y in box[1]..box[3]) {
                 for (x in box[0]..box[2]) {
                     val tile = request(context, certificate, "/v1/2dtiles/$zoom/$x/$y?$auth") {
@@ -280,7 +365,9 @@ class MapTilesAccessTest {
                     try {
                         assertEquals(tileSize, tile.width)
                         assertEquals(tileSize, tile.height)
-                        canvas.drawBitmap(tile, (x * tileSize).toFloat(), (y * tileSize).toFloat(), null)
+                        val drawX = if (fullTiles) (x - box[0]) * tileSize else x * tileSize
+                        val drawY = if (fullTiles) (y - box[1]) * tileSize else y * tileSize
+                        canvas.drawBitmap(tile, drawX.toFloat(), drawY.toFloat(), null)
                         count++
                     } finally {
                         tile.recycle()
@@ -291,8 +378,8 @@ class MapTilesAccessTest {
             val expected = (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
             assertEquals("The viewport is incomplete", expected, count)
             Log.i("MapTilesProbe", "viewport 600x1024 bearing $bearing: $count tiles, ${SystemClock.elapsedRealtime() - started} ms, attribution available")
-            for (x in intArrayOf(0, width - 1)) {
-                for (y in intArrayOf(0, height - 1)) {
+            for (x in intArrayOf(0, frameWidth - 1)) {
+                for (y in intArrayOf(0, frameHeight - 1)) {
                     assertEquals("The viewport has a transparent corner", 255, android.graphics.Color.alpha(frame.getPixel(x, y)))
                 }
             }
@@ -300,7 +387,7 @@ class MapTilesAccessTest {
             val tiles = (box[1]..box[3]).flatMap { y ->
                 (box[0]..box[2]).map { x -> x to y }
             }.toSet()
-            return Viewport(frame, attribution, tiles)
+            return Viewport(frame, attribution, tiles, box[0], box[1])
         } finally {
             if (!completed) frame.recycle()
         }
