@@ -393,14 +393,17 @@ class MapTilesAccessTest {
             canvas.translate(padding.toFloat(), mapHeight + padding * 2f + labelHeight)
             credit.draw(canvas)
             canvas.restore()
-            encodeProbeFrame(frame)
+            encodeProbeFrame(frame, mapHeight)
         } finally {
             frame.recycle()
             viewport.frame.recycle()
         }
     }
 
-    private fun encodeProbeFrame(frame: Bitmap) {
+    private fun encodeProbeFrame(frame: Bitmap, mapHeight: Int) {
+        val decode = InstrumentationRegistry.getArguments().getString("mapTilesDecode") == "true"
+        val packets = mutableListOf<MapVideoDecodeProbe.Packet>()
+        var outputFormat: MediaFormat? = null
         val format = MediaFormat.createVideoFormat("video/avc", frame.width, frame.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, frame.width * frame.height * 2)
@@ -426,11 +429,23 @@ class MapTilesAccessTest {
                         writer.paint(frame)
                         assertTrue("GL paint failed: ${writer.lastError}", writer.lastError.isEmpty())
                         var index = codec.dequeueOutputBuffer(info, 20_000)
+                        if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED && decode) {
+                            outputFormat = codec.outputFormat
+                            index = codec.dequeueOutputBuffer(info, 0)
+                        }
                         while (index >= 0) {
                             if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                                 encodedFrames++
                                 bytes += info.size
                                 if (info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0) keyframes++
+                                if (decode) {
+                                    val buffer = requireNotNull(codec.getOutputBuffer(index))
+                                    buffer.position(info.offset)
+                                    buffer.limit(info.offset + info.size)
+                                    val data = ByteArray(info.size)
+                                    buffer.get(data)
+                                    packets.add(MapVideoDecodeProbe.Packet(data, info.presentationTimeUs, info.flags))
+                                }
                             }
                             codec.releaseOutputBuffer(index, false)
                             index = codec.dequeueOutputBuffer(info, 0)
@@ -441,6 +456,9 @@ class MapTilesAccessTest {
                     assertTrue("GL did not paint enough frames", writer.framesPainted >= 10)
                     assertTrue("H.264 did not produce enough frames", encodedFrames >= 10)
                     assertTrue("H.264 did not produce a keyframe", keyframes > 0)
+                    if (decode) {
+                        MapVideoDecodeProbe.verify(frame, mapHeight, requireNotNull(outputFormat), packets)
+                    }
                 } finally {
                     writer.release()
                 }

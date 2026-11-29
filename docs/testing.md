@@ -172,8 +172,11 @@ el teléfono. No se debe cambiar esos ajustes sin permiso.
 `encodeRoadmapViewport`, con `mapTilesEncode=true`, compone un cuadro con la atribución completa en
 un pie y lo entrega al escritor GL usado por el pintado y a un codificador H.264 aislado; cuenta
 cuadros codificados y cuadros clave sin guardar imágenes ni vídeo. No usa `PresentationEncoder`,
-su bomba ni el socket de la moto: no demuestra descodificación, atribución legible en la TFT ni
-funcionamiento del códec con la pantalla apagada. La prueba es solo local y no conecta con la moto.
+su bomba ni el socket de la moto: sin `mapTilesDecode` no prueba la descodificación, y no demuestra
+atribución legible en la TFT ni funcionamiento con la pantalla apagada. No conecta con la moto.
+Con `mapTilesDecode=true` también descodifica un cuadro H.264 en memoria y compara su luminancia con
+el mapa original y los píxeles claros del pie. Detecta diferencias grandes en esas regiones, pero no
+demuestra legibilidad de la atribución ni verifica los colores, la TFT o su descodificador.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -188,6 +191,8 @@ Para ver el cuadro, ejecutar solo `MapTilesAccessTest#composeRoadmapViewport` y 
 estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no guarda la imagen.
 Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport` o
 `animateRoadmapViewport`, `liveRoadmapViewport` o `tiledRoadmapViewport`.
+Para la prueba de vídeo usar `MapTilesAccessTest#encodeRoadmapViewport`, `mapTilesEncode=true` y,
+para comparar también el cuadro descodificado, `mapTilesDecode=true`.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
