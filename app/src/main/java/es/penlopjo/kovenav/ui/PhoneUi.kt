@@ -46,11 +46,15 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  * - **Conexión con la moto**: WiFi hotspot, BLE bonding, MAC/SSID, mirroring
  *   start/stop, night/auto switches, bike telemetry.
  * - **Ajustes**: organised as the info panel, with the same card sections as every
- *   other screen — the link status card first (BLE, control, video, heartbeat,
- *   mirror, service, IP, TFT window), then the bike telemetry, the radar census and
- *   its refresh (the dataset belongs to the menu, not to the layers panel of the map,
- *   whose switchboard is the map itself), every permission
- *   with its grant button, the log tools and the attributions.
+ *   other screen, in three blocks read top to bottom: the **state** (the link status card first —
+ *   BLE, control, video, heartbeat, mirror, service, IP, TFT window —, then the bike telemetry, the
+ *   radar census and its refresh, the dataset belonging to the menu and not to the layers panel of
+ *   the map, whose switchboard is the map itself, and every permission with its grant button), then
+ *   the **rules** (route type, legal paths, the telemetry card, the POI of the left line, panel
+ *   transparency, the mirror fit, the TFT preview), and **at the end** the log tools and the
+ *   attributions, which are read to diagnose a ride, not to guide it. Every card writes the line of
+ *   its state and nothing else: the rider reads rows with gloves, so the explanations of a door live
+ *   in the code and in `docs/`, not on the card.
  *
  * Every screen uses the same primitives: `TopBar` with the back button, `Section`
  * (the card with the title and the rows inside) and `Tile` for the entries, so the
@@ -406,6 +410,10 @@ fun PhoneUi(
                 running = running, night = night, auto = auto,
             )
             PhoneUiScreen.Settings -> {
+                // Las tres mitades de la forma, en el orden en que el rider la lee: el estado
+                // (enlace, moto, radares, permisos), las reglas (tipo de ruta, caminos legales,
+                // telemetría, POI de la línea, transparencia, encaje, preview), y **el final**
+                // (registro y atribuciones), que se abre para diagnosticar, no para guiar.
                 PhoneUiSettingsScreen(
                     form, act,
                     night = night,
@@ -415,9 +423,10 @@ fun PhoneUi(
                     bike = bike, media = media, call = call, handlebar = handlebar,
                     acc = acc, qxs = qxs, nacc = nacc,
                     permsLoc = permsLoc, permsBle = permsBle, permsNotif = permsNotif,
-                    overlayGranted = overlayGranted, census = census, log = log,
+                    overlayGranted = overlayGranted, census = census,
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
+                PhoneUiSettingsTail(form, act, log = log)
             }
         }
     }

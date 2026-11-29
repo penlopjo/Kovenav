@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,10 +26,19 @@ import es.penlopjo.kovenav.core.BikeInfo
 
 /**
  * **Ajustes**, la mitad del estado del teléfono: la carta del enlace con la moto y la TFT, la
- * telemetría de la cabecera, el censo de radares, las puertas de permisos y las herramientas del
- * log. Sale de `PhoneUi.kt` (regla dura 9); las reglas de **ruta** (tipo, telemetría de la carta,
- * POI de la línea, familia de caminos, preview, transparencia) viven en `PhoneUiSettingsRoutes.kt`,
- * y `PhoneUi` pinta las dos mitades de la misma forma, en el mismo orden que el rider las lee.
+ * telemetría de la cabecera, el censo de radares y las puertas de permisos. Sale de `PhoneUi.kt`
+ * (regla dura 9).
+ *
+ * La forma tiene **tres bloques en el orden en que el rider la lee** (`PhoneUi` los pinta uno detrás
+ * de otro): el estado (`PhoneUiSettingsScreen`: enlace, moto, radares, permisos), las reglas de ruta
+ * y del espejo (`PhoneUiSettingsRoutesScreen`: tipo, caminos legales, telemetría de la carta, POI de
+ * la línea, transparencia, encaje, preview), y **el final** (`PhoneUiSettingsTail`: registro y
+ * atribuciones). El final va al final a propósito: el log y la licencia se abren para diagnosticar,
+ * no para guiar, y el `Ver todo` es un peldaño de la escalera de escapes.
+ *
+ * Las cartas llevan **la letra del estado** (la línea que cambia cuando el estado cambia) y **ninguna
+ * letra de resumen**: la explicación de la puerta está en el código y en `docs/`, no en la carta, que
+ * se lee con guantes y a 60 km/h.
  */
 @Composable
 internal fun PhoneUiSettingsScreen(
@@ -61,18 +69,14 @@ internal fun PhoneUiSettingsScreen(
     permsNotif: Boolean,
     overlayGranted: Boolean,
     census: String,
-    log: List<String>,
 ) {
     var screen by form.screen
-    var showAll by form.showAll
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
     // los escribió, así que el código de la pantalla es el de antes, palabra por palabra.
-    val onClearLog = act.onClearLog
     val onOpenAccessibility = act.onOpenAccessibility
     val onOpenNotificationAccess = act.onOpenNotificationAccess
     val onPerms = act.onPerms
     val onRequestOverlay = act.onRequestOverlay
-    val onShareLog = act.onShareLog
     val onUpdateCensus = act.onUpdateCensus
     TopBar("Ajustes", { screen = PhoneUiScreen.Main })
 
@@ -203,6 +207,28 @@ internal fun PhoneUiSettingsScreen(
             { onOpenNotificationAccess() },
         )
     }
+}
+
+/**
+ * **El final de Ajustes**: el registro y las atribuciones, después de las reglas. Son la última carta
+ * de la forma porque se abren para diagnosticar la sesión, no para guiar la ruta: el rider guía con
+ * las cartas de arriba y baja al log cuando algo no responde. `Ver todo` es el primer peldaño de la
+ * escalera de escapes (`menuEscape` en `PhoneUi`), y la carta se queda en el mismo sitio de siempre
+ * para que el anillo no se mueva al reordenar la forma.
+ *
+ * Las puertas `Compartir log` / `Ver todo` / `Vaciar pantalla` son de teléfono (la forma no se
+ * espeja), y la letra de la carta es la del estado: el número de líneas y la ruta del fichero, no la
+ * leyenda de la rotación.
+ */
+@Composable
+internal fun PhoneUiSettingsTail(
+    form: PhoneUiForm,
+    act: PhoneUiActions,
+    log: List<String>,
+) {
+    var showAll by form.showAll
+    val onClearLog = act.onClearLog
+    val onShareLog = act.onShareLog
 
     Section("Registro") {
         // Same overflow as the route card: `Compartir log` + `Ver todo` +
@@ -245,27 +271,19 @@ internal fun PhoneUiSettingsScreen(
                 Text("Vaciar pantalla", maxLines = 1)
             }
         }
-        Text(
-            "Fichero en el teléfono: ${KoveLog.filePath()}\n" +
-                "(rota a kovenav-fecha.log al llegar a 2 MB, se guardan 12 sesiones)",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
         val shown = (if (showAll) log.takeLast(200) else log.takeLast(24)).reversed()
         Text(
-            "${log.size} líneas en memoria · de más nueva a más vieja (${shown.size} visibles)",
+            "${log.size} líneas · ${shown.size} visibles · ${KoveLog.filePath()}",
             fontSize = KoveSp.META.sp,
+            fontFamily = FontFamily.Monospace,
         )
         shown.forEach { Text(it, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace) }
     }
 
     Section("Atribuciones") {
         Text(
-            "Atribuciones: los componentes de Google Navigation SDK, Maps SDK y " +
-                "Places API incluidos en la app están bajo la licencia de Google " +
-                "(ver NOTICE.txt del SDK). El protocolo de la pantalla Kove se " +
-                "implementó a partir del proyecto open source KoveMirror " +
-                "(github.com/nakturk/kovemirror).",
+            "Navegación, Maps y Places bajo la licencia de Google. El protocolo de la pantalla Kove " +
+                "sale del proyecto open source KoveMirror (github.com/nakturk/kovemirror).",
             fontSize = KoveSp.META.sp,
         )
     }

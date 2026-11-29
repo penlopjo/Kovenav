@@ -83,6 +83,25 @@ una vez**, y las dos superficies no pueden llevarse mal.
   ancho fijo de 80 dp recortaba `Aut 393 km` y `Comb 0,0 l` en la TFT. No hay literal de radio, de tamaño
   ni de color (`tools/palette-audit.ps1`, `tools/token-sweep.py`).
 
+## Las cartas de Ajustes: orden de la forma y letra del estado
+
+- **Ajustes se lee en tres bloques, de arriba abajo** (`PhoneUi` los pinta en este orden): el
+  **estado** (carta del enlace con la moto y la TFT, moto del BLE de control, radares, permisos), las
+  **reglas** (tipo de ruta, caminos legales, telemetría de la carta, POI de la línea, transparencia,
+  encaje del espejo) y, **al final**, el preview de la TFT, el registro y las atribuciones
+  (`PhoneUiSettingsTail`). El final va al final a propósito: el log y la licencia se abren para
+  diagnosticar la sesión, no para guiar la ruta, y `Ver todo` del registro es el primer peldaño de la
+  escalera de escapes (`menuEscape` en `PhoneUi`).
+- **Una carta lleva la letra del estado, nunca la letra del resumen**: la línea que cambia cuando el
+  estado cambia (`census`, `RouteFamily.labelOf`, `Telemetry.stateLine`, `RouteLine.kindsLabel`,
+  `MirrorPathGate.modeLine`, `Transparencia $alpha %`), y nada más. La explicación de la puerta vive en
+  el comentario del código y en `docs/`: la carta se lee con guantes y a 60 km/h. La leyenda de la
+  tabla de vías está en `core/RouteFamily.kt`, los topes del raíl en `docs/route-line.md`, y las dos
+  posiciones de CartoDroid (56 % de día, 20 % de noche) en `KovePanelAlpha`.
+- Reordenar **no** cambia claves ni palabras del rider: `MAIN_CENSUS`, `MAIN_SHARE_LOG`,
+  `MAIN_LOG_EXPAND`, `MAIN_LOG_CLEAR` siguen siendo teléfono-único, y `tools/ring-keys.ps1` sigue sin
+  escanear los ficheros de menú (`ui/PhoneUi*.kt`).
+
 ## La flecha del rider en la línea es la mesa, no un disco pintado
 
 - La marca del rider en la línea de la izquierda es `KoveSize.ARROW` (= `MARK_R` dos veces, **18 dp**), un

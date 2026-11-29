@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +33,6 @@ import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.RouteLine
-import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -48,10 +46,20 @@ import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
- * **Ajustes**, la mitad de las reglas de ruta: `Tipo de ruta`, la carta de telemetría (`Bat` `Aut`
- * `Comb`), el tick de POI de la línea de la izquierda, la familia **Rutas solo por caminos
- * legales**, el preview del frame pintado y la transparencia de las cartas. Sale de `PhoneUi.kt`
- * (regla dura 9).
+ * **Ajustes**, la mitad de las reglas: `Tipo de ruta`, la familia **Rutas solo por caminos legales**,
+ * la carta de telemetría (`Bat` `Aut` `Comb`), el tick de POI de la línea de la izquierda, la
+ * transparencia de las cartas, el encaje del espejo y el preview del frame pintado. Sale de
+ * `PhoneUi.kt` (regla dura 9).
+ *
+ * El orden de las cartas es el orden en que el rider guía: **primero lo que calcula la ruta** (tipo,
+ * caminos), **después lo que se pinta en el mapa** (telemetría, POI de la línea, transparencia),
+ * **después el espejo** (encaje), y **el preview al final** de la mitad, justo antes del registro y
+ * las atribuciones (`PhoneUiSettingsTail`).
+ *
+ * Cada carta lleva **la línea del estado** (la que cambia cuando el estado cambia) y **ninguna letra
+ * de resumen**: la explicación de la puerta está en el código y en `docs/`. La leyenda de la tabla de
+ * vías, los topes del raíl y las posiciones de CartoDroid se quedan en el código: con guantes se leen
+ * las filas, no la paragraphs.
  *
  * Las familias de filas son puertas **de teléfono**: la forma Ajustes no se espeja, así que la clave
  * lleva el prefijo `ajustes/` de `RemoteUiKeys` y `tools/ring-keys.ps1` no escanea estos ficheros.
@@ -152,9 +160,51 @@ internal fun PhoneUiSettingsRoutesScreen(
             )
             Text(if (showAltRoutes) "✓" else "", fontSize = KoveSp.BODY.sp)
         }
+        // La única letra de la carta es la del estado: con OFFROAD las 4 filas están apagadas y el
+        // rider tiene que leer la razón en la carta, no en el log.
+        if (!typesEnabled) {
+            Text(
+                "desactivadas: ${RouteFamily.reasonDisabled(legalPaths)}",
+                fontSize = KoveSp.META.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+    Section("Rutas solo por caminos legales") {
+        // La familia de rutas es la regla del rider: la carretera de carriles va a Google
+        // Maps, la carretera con caminos va al router. El interruptor es una sola fila, y la
+        // tabla de vías (`RouteFamily`) es la que decide qué vía es legal para una moto: la
+        // leyenda entera está en el código y en `docs/osm-routes.md`, y la carta sólo dice el
+        // estado (la familia elegida y el router que lo contesta), porque el rider lleva la ley
+        // y no necesita leerla en el manillar. La forma Ajustes no se espeja, así que la clave
+        // es de teléfono (`ring-keys.ps1` la lista como hueco de teléfono): el rider de la bici
+        // guía con la fila que el teléfono dejó, y la carta pintada lee la misma fila.
+        val legalPaths by KoveState.legalPathsOnly.collectAsState()
+        val osmHost by KoveState.osmRouterHost.collectAsState()
+        val legalKey = RemoteUiKeys.SETTINGS_LEGAL_PATHS
+        Row(
+            modifier = Modifier
+                .remoteUiTarget(legalKey, "Rutas solo por caminos legales", { onLegalPaths(!legalPaths) })
+                .fillMaxWidth()
+                .remoteUiRing(legalKey, KoveShape.ACTION.dp)
+                .clickable { onLegalPaths(!legalPaths) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Rutas solo por caminos legales",
+                fontSize = KoveSp.BODY.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Text(if (legalPaths) "✓" else "", fontSize = KoveSp.BODY.sp)
+        }
         Text(
-            if (typesEnabled) "tocar una opción la pone, y la ruta se calcula con ella"
-            else "opciones desactivadas: ${RouteFamily.reasonDisabled(legalPaths)}",
+            RouteFamily.labelOf(legalPaths),
+            fontSize = KoveSp.META.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+        Text(
+            "router: $osmHost",
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )
@@ -193,12 +243,6 @@ internal fun PhoneUiSettingsRoutesScreen(
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )
-        Text(
-            "la batería la da Android sin permiso; autonomía y litros no tienen fuente en la cabecera " +
-                "hoy: la fila pinta sin dato hasta A35",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
     }
     Section("POI en la línea de ruta") {
         // Las filas de la **línea de la izquierda** ([RouteLine], `ui/PhoneRouteLine.kt`): la
@@ -210,6 +254,10 @@ internal fun PhoneUiSettingsRoutesScreen(
         // POI. La línea es **read-only**: no registra clave, y la puerta del aviso de radar
         // sigue siendo `📷` de las capas (`LAYERS_RADAR_WATCH`). La forma Ajustes no se espeja,
         // así que la clave es de teléfono, y `tools/ring-keys.ps1` no escanea este archivo.
+        //
+        // Los topes del raíl (la banda de lo que se ve desde el manillar, el tope de marcas, el
+        // filtro del corredor) son reglas del código y de `docs/route-line.md`: la carta dice
+        // **qué categorías están on**, que es lo que el rider cambia.
         val poiKinds = KoveRuntime.roadPoiCats.collectAsState().value
         val lineState = rememberLazyListState()
         RemoteUiLazyColumn(
@@ -248,80 +296,42 @@ internal fun PhoneUiSettingsRoutesScreen(
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )
-        Text(
-            "la línea pinta lo que queda por delante, a ≤ ${RouteLine.cutMeters()} m de la carretera " +
-                "(lo que se ve desde el manillar, banda 100-200 m, a medir en campo, A32): tope " +
-                "${RouteLine.MAX_MARKS} en el móvil y en la TFT (no hay scroll). " +
-                "El corredor admite paradas a ≤ 1000 m: la lista de paradas y el raíl no son el mismo filtro",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "paradas ● y destino 🏁 se pintan siempre; 📷 sólo si la fila está on, y sólo cámaras que miran",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "Radar no se busca en Places: lo contesta el censo de RadarStore en la misma carretera. " +
-                "El aviso de 1 Hz sigue en 📷 de las capas",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
     }
-
-    Section("Rutas solo por caminos legales") {
-        // La familia de rutas es la regla del rider: la carretera de carriles va a Google
-        // Maps, la carretera con caminos va al router. El interruptor es una sola fila, y
-        // la leyenda de la tabla de vías (`RouteFamily`) se escribe aquí, con la legalidad
-        // de cada vía para una moto, porque el tipo de vía es la puerta y el rider lleva la
-        // ley. La forma Ajustes no se espeja, así que la clave es de teléfono
-        // (`ring-keys.ps1` la lista como hueco de teléfono): el rider de la bici guía con la
-        // fila que el teléfono dejó, y la carta pintada lee la misma fila.
-        val legalPaths by KoveState.legalPathsOnly.collectAsState()
-        val osmHost by KoveState.osmRouterHost.collectAsState()
-        val legalKey = RemoteUiKeys.SETTINGS_LEGAL_PATHS
-        Row(
-            modifier = Modifier
-                .remoteUiTarget(legalKey, "Rutas solo por caminos legales", { onLegalPaths(!legalPaths) })
-                .fillMaxWidth()
-                .remoteUiRing(legalKey, KoveShape.ACTION.dp)
-                .clickable { onLegalPaths(!legalPaths) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Section("Transparencia de las cartas") {
+        // Las superficies que van encima del mapa (la píldora, la carta de ruta, los tiles, los
+        // chips, la carta del radar, la tira de progreso) son **una** mesa: el alfa vive en
+        // `KovePanelAlpha` + `KoveState.panelTransparency`, leído por el móvil (`panelFill`) y por
+        // la TFT (`kovePalInt`), así que un control que solo moviera la carta del móvil sería una
+        // carta opaca para el rider que la lee en la moto. El percent es el **cuerpo que se quita**,
+        // no una escala sobre la translucencia de la mesa: **0 % es la carta opaca**, y las dos
+        // cartas de CartoDroid (el HUD `#7000` de día, el panel `#222222` al 80 % de noche) son
+        // **posiciones del slider** (56 % y 20 %), no el estado 0. El slider arrastra con el dedo
+        // del rider; el mando no arrastra, así que `●` es la puerta de **un paso**: sube 10 % y, al
+        // techo, vuelve a 0. Solo el **fill** de la carta se mueve: las letras, la hairline, el
+        // anillo y los acentos (cyan, yellow, red) no desvaneen, porque una carta que desvanece sus
+        // letras es una carta que el rider no puede leer a 60 km/h.
+        val alpha by KoveState.panelTransparency.collectAsState()
+        val alphaKey = RemoteUiKeys.SETTINGS_PANEL_ALPHA
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Rutas solo por caminos legales",
+                "Transparencia de las cartas",
                 fontSize = KoveSp.BODY.sp,
-                maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            Text(if (legalPaths) "✓" else "", fontSize = KoveSp.BODY.sp)
+            Text("$alpha %", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
         }
-        Text(
-            RouteFamily.labelOf(legalPaths),
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "set de siempre: autopista, autovía, nacional, comarcal, local, calle, " +
-                "servidumbre, camino público, track legal, ciclocalle, calzada compartida",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "set de caminos (solo con la fila on): sendero, zona peatonal, senda, escaleras, " +
-                "camino de caballería, camino privado",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "NO legales para moto: senda, escaleras, zona peatonal, camino de caballería, camino privado",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "router: $osmHost",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
+        Slider(
+            value = alpha.toFloat(),
+            onValueChange = { onPanelAlpha(it.toInt()) },
+            valueRange = 0f..KovePanelAlpha.MAX.toFloat(),
+            steps = KovePanelAlpha.MAX / KovePanelAlpha.STEP - 1,
+            modifier = Modifier
+                .remoteUiTarget(
+                    alphaKey,
+                    "Transparencia $alpha %",
+                    { onPanelAlpha(KovePanelAlpha.stepUp(alpha)) },
+                )
+                .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
         )
     }
     Section("Encaje del espejo en la TFT") {
@@ -370,6 +380,9 @@ internal fun PhoneUiSettingsRoutesScreen(
         // a media resolución y cada 10 frames, nunca un segundo dibujado, y la línea de estado es
         // la cadena que lee el log de campo, no un texto inventado. La fila es puerta sólo del
         // móvil (el menú nunca se espeja), como la guía OSM.
+        //
+        // El preview es la **última carta** de la mitad de reglas: se abre para mirar el frame, no
+        // para guiar, y va justo antes del registro y las atribuciones (`PhoneUiSettingsTail`).
         val previewOn by KoveState.tftPreviewOn.collectAsState()
         val previewBmp by KoveState.tftPreview.collectAsState()
         val statusLine by KoveState.tftStatusLine.collectAsState()
@@ -415,55 +428,8 @@ internal fun PhoneUiSettingsRoutesScreen(
         }
         Text(
             if (statusLine.isEmpty())
-                "el pintado no corre: con el móvil encendido la TFT espeja la pantalla del teléfono" else
+                "el pintado no corre" else
                 statusLine,
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-    }
-    Section("Transparencia de las cartas") {
-        // Las superficies que van encima del mapa (la píldora, la carta de ruta, los tiles, los
-        // chips, la carta del radar, la tira de progreso) son **una** mesa: el alfa vive en
-        // `KovePanelAlpha` + `KoveState.panelTransparency`, leído por el móvil (`panelFill`) y por
-        // la TFT (`kovePalInt`), así que un control que solo moviera la carta del móvil sería una
-        // carta opaca para el rider que la lee en la moto. El percent es el **cuerpo que se quita**,
-        // no una escala sobre la translucencia de la mesa: **0 % es la carta opaca**, y las dos
-        // cartas de CartoDroid (el HUD `#7000` de día, el panel `#222222` al 80 % de noche) son
-        // **posiciones del slider** (56 % y 20 %), no el estado 0. El slider arrastra con el dedo
-        // del rider; el mando no arrastra, así que `●` es la puerta de **un paso**: sube 10 % y, al
-        // techo, vuelve a 0. Solo el **fill** de la carta se mueve: las letras, la hairline, el
-        // anillo y los acentos (cyan, yellow, red) no desvaneen, porque una carta que desvanece sus
-        // letras es una carta que el rider no puede leer a 60 km/h.
-        val alpha by KoveState.panelTransparency.collectAsState()
-        val alphaKey = RemoteUiKeys.SETTINGS_PANEL_ALPHA
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Transparencia de las cartas",
-                fontSize = KoveSp.BODY.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Text("$alpha %", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)
-        }
-        Slider(
-            value = alpha.toFloat(),
-            onValueChange = { onPanelAlpha(it.toInt()) },
-            valueRange = 0f..KovePanelAlpha.MAX.toFloat(),
-            steps = KovePanelAlpha.MAX / KovePanelAlpha.STEP - 1,
-            modifier = Modifier
-                .remoteUiTarget(
-                    alphaKey,
-                    "Transparencia $alpha %",
-                    { onPanelAlpha(KovePanelAlpha.stepUp(alpha)) },
-                )
-                .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
-        )
-        Text(
-            "0 % es la carta opaca; 80 % deja la carretera casi entera detrás de las cartas",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Text(
-            "la carta de CartoDroid está en 56 % de día y 20 % de noche",
             fontSize = KoveSp.META.sp,
             fontFamily = FontFamily.Monospace,
         )
