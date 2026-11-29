@@ -2,8 +2,13 @@ package es.penlopjo.kovenav.debug
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -16,23 +21,37 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 
 /** A temporary instrumented-test display, never a rider-facing map. */
 class MapTilesProbeActivity : Activity() {
+    private var animatedMap: AnimatedProbeMap? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     fun show(frame: Bitmap, attribution: String) {
-        val padding = (KoveSpace.SM * resources.displayMetrics.density).toInt()
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(CartDarkGray.toArgb())
-        }
         val image = ImageView(this).apply {
             setImageBitmap(frame)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Mapa de prueba"
         }
-        container.addView(image, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        showMap(image, attribution)
+    }
+
+    fun showAnimated(frame: Bitmap, attribution: String) {
+        val map = AnimatedProbeMap(frame)
+        animatedMap = map
+        showMap(map, attribution)
+    }
+
+    fun animationStats(): AnimationStats = requireNotNull(animatedMap).stats()
+
+    private fun showMap(map: View, attribution: String) {
+        val padding = (KoveSpace.SM * resources.displayMetrics.density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(CartDarkGray.toArgb())
+        }
+        container.addView(map, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         fun credit(text: String) = TextView(this).apply {
             this.text = text
             textSize = KoveSp.META
@@ -43,5 +62,58 @@ class MapTilesProbeActivity : Activity() {
         container.addView(credit("Google Maps"))
         container.addView(credit(attribution))
         setContentView(container)
+    }
+
+    data class AnimationStats(val draws: Int, val progress: Float, val p90IntervalMs: Long)
+
+    private inner class AnimatedProbeMap(private val frame: Bitmap) : View(this) {
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val source = RectF()
+        private val destination = RectF()
+        private val intervals = mutableListOf<Long>()
+        private var start = 0L
+        private var last = 0L
+        private var progress = 0f
+        private var draws = 0
+
+        init {
+            contentDescription = "Mapa de prueba animado"
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val now = SystemClock.elapsedRealtime()
+            if (start == 0L) start = now
+            if (last != 0L) intervals.add(now - last)
+            last = now
+            draws++
+            progress = ((now - start).toFloat() / 15_000f).coerceIn(0f, 1f)
+
+            val zoom = 1f + 0.4f * progress
+            val sourceWidth = frame.width / zoom
+            val sourceHeight = frame.height / zoom
+            val left = (frame.width - sourceWidth) * progress
+            val top = (frame.height - sourceHeight) * progress
+            source.set(left, top, left + sourceWidth, top + sourceHeight)
+            val scale = minOf(width / sourceWidth, height / sourceHeight)
+            val displayWidth = sourceWidth * scale
+            val displayHeight = sourceHeight * scale
+            val x = (width - displayWidth) / 2f
+            val y = (height - displayHeight) / 2f
+            destination.set(x, y, x + displayWidth, y + displayHeight)
+            canvas.save()
+            canvas.clipRect(destination)
+            canvas.translate(destination.left, destination.top)
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(frame, -source.left, -source.top, paint)
+            canvas.restore()
+            if (progress < 1f) postInvalidateOnAnimation()
+        }
+
+        fun stats(): AnimationStats {
+            val sorted = intervals.sorted()
+            val p90 = if (sorted.isEmpty()) 0L else sorted[((sorted.size - 1) * 0.9).toInt()]
+            return AnimationStats(draws, progress, p90)
+        }
     }
 }

@@ -120,6 +120,41 @@ class MapTilesAccessTest {
         }
     }
 
+    @Test
+    fun animateRoadmapViewport() {
+        requireOptIn()
+        assumeTrue(
+            "Animation probe requires a visible screen",
+            InstrumentationRegistry.getArguments().getString("mapTilesShow") == "true",
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val certificate = signingCertificate(context)
+        val session = viewportSession(context, certificate)
+        val viewport = composeViewport(context, certificate, session, 40.4168, -3.7038, 0f)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MapTilesProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as MapTilesProbeActivity
+        try {
+            instrumentation.runOnMainSync { activity.show(viewport.frame, viewport.attribution) }
+            instrumentation.waitForIdleSync()
+            Log.i("MapTilesProbe", "full viewport visible for 3 seconds")
+            SystemClock.sleep(3_000)
+            instrumentation.runOnMainSync { activity.showAnimated(viewport.frame, viewport.attribution) }
+            Log.i("MapTilesProbe", "animation started")
+            SystemClock.sleep(16_000)
+            var stats: MapTilesProbeActivity.AnimationStats? = null
+            instrumentation.runOnMainSync { stats = activity.animationStats() }
+            val result = requireNotNull(stats)
+            Log.i("MapTilesProbe", "animation draws ${result.draws}, progress ${result.progress}, draw interval p90 ${result.p90IntervalMs} ms")
+            assertTrue("The animation did not finish", result.progress >= 1f)
+            assertTrue("Too few animation draws", result.draws >= 30)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
     private data class Viewport(val frame: Bitmap, val attribution: String)
 
     private fun viewportSession(context: Context, certificate: String): String {

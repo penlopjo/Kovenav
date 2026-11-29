@@ -144,6 +144,11 @@ atribución recibida; no es una salida de TFT, ni incorpora GPS, ruta o mando.
 90°; solicita la atribución para cada área y comprueba que los cuadros cambian y sus esquinas están
 opacas. Con `mapTilesShow=true` muestra cada cuadro 10 segundos. No prueba movimiento real ni mide
 la continuidad con la pantalla apagada, y descarga de nuevo las teselas de cada cuadro sin cache.
+`animateRoadmapViewport`, también con `mapTilesShow=true`, muestra primero el área completa y después
+anima durante 15 segundos un zoom y desplazamiento dentro de ella. No pide teselas nuevas durante la
+animación. Comprueba el progreso y cuenta llamadas de dibujo; el percentil de intervalos de dibujo no
+es una medición de fotogramas presentados ni de la TFT. No simula GPS ni prueba desplazamiento fuera
+del área inicial, actualización de teselas o continuidad con la pantalla apagada.
 
 Ninguna prueba guarda la imagen ni escribe la clave o el token. Usan `MAPS_API_KEY` del build y envían
 el paquete y el SHA-1 del certificado Android. Ejecutarlas puede consumir cuota y generar cargos; sin
@@ -156,7 +161,8 @@ el argumento explícito se omiten. La instalación puede detener la sesión actu
 Para ver el cuadro, ejecutar solo `MapTilesAccessTest#composeRoadmapViewport` y añadir
 `"-Pandroid.testInstrumentationRunnerArguments.mapTilesShow=true"` a esos argumentos. El móvil debe
 estar desbloqueado y en primer plano; la prueba cierra la vista al terminar y no guarda la imagen.
-Para la secuencia sustituir el nombre del método por `movingRoadmapViewport`.
+Para las otras sondas sustituir el nombre del método por `movingRoadmapViewport` o
+`animateRoadmapViewport`.
 
 Un resultado correcto con una clave sin restricciones **no demuestra** que la API rechace un paquete
 o certificado incorrectos. Para producción se necesita una clave independiente, restricciones
