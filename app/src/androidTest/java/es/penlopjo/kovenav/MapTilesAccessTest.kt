@@ -372,6 +372,8 @@ class MapTilesAccessTest {
             if (InstrumentationRegistry.getArguments().getString("mapTilesPump") == "true") {
                 if (InstrumentationRegistry.getArguments().getString("mapTilesPumpSleep") == "true") {
                     val refresh = InstrumentationRegistry.getArguments().getString("mapTilesPumpRefresh") == "true"
+                    val live = InstrumentationRegistry.getArguments().getString("mapTilesPumpLive") == "true"
+                    assertTrue("Live pump probe requires mapTilesPumpRefresh=true", !live || refresh)
                     MapVideoScreenOffProbe.verify(context, rendered, mapHeight, if (refresh) {
                         {
                             val updated = composeViewport(context, certificate, session, 40.4168, -3.6978, 0f)
@@ -382,7 +384,7 @@ class MapTilesAccessTest {
                                 updated.frame.recycle()
                             }
                         }
-                    } else null)
+                    } else null, live = live)
                 } else {
                     MapVideoPumpProbe.verify(context, rendered, mapHeight)
                 }

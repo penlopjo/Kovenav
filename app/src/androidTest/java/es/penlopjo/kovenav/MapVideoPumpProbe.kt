@@ -114,7 +114,7 @@ internal object MapVideoPumpProbe {
         }
     }
 
-    private fun nalTypes(data: ByteArray): Set<Int> {
+    fun nalTypes(data: ByteArray): Set<Int> {
         val types = mutableSetOf<Int>()
         var i = 0
         while (i + 3 < data.size) {

@@ -14,7 +14,10 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
 
 internal object MapVideoScreenOffProbe {
-    fun verify(context: Context, frame: Bitmap, mapHeight: Int, refresh: (() -> Pair<Bitmap, Int>)? = null) {
+    fun verify(
+        context: Context, frame: Bitmap, mapHeight: Int,
+        refresh: (() -> Pair<Bitmap, Int>)? = null, live: Boolean = false,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val power = context.getSystemService(PowerManager::class.java)
         val activity = instrumentation.startActivitySync(
@@ -33,6 +36,12 @@ internal object MapVideoScreenOffProbe {
             while (power.isInteractive && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(500)
             assertTrue("The display did not turn off", !power.isInteractive)
             Log.i("MapTilesProbe", "screen-off pump entered non-interactive state")
+            if (live) {
+                MapVideoLivePumpProbe.verify(context, frame, mapHeight, requireNotNull(refresh))
+                assertTrue("The display woke before the probe finished", !power.isInteractive)
+                Log.i("MapTilesProbe", "screen-off live pump completed while non-interactive")
+                return
+            }
             val refreshed = refresh?.let {
                 assertTrue("The display woke before the map request", !power.isInteractive)
                 val result = it()
