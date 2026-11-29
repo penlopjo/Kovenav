@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,15 +33,17 @@ import es.penlopjo.kovenav.core.TbtInfo
  * dura 9 de AGENTS.md (una pantalla del rider = un fichero): las puertas, las claves del anillo y
  * los comentarios que eligieron la clave viajan con el código, así que la pantalla no cambió, sólo
  * el fichero que la escribe.
+ *
+ * La raíz **no** escribe el estado del hotspot: el botón dice con su label lo que va a hacer, y el
+ * estado del enlace se lee en la carta de Ajustes y en la línea que la puerta `connectBike` escribe
+ * en el log. Una raíz con dos letras de diagnóstico es una raíz que el rider con guantes no lee.
  */
 @Composable
 internal fun PhoneUiMainScreen(
     form: PhoneUiForm,
     act: PhoneUiActions,
     running: Boolean,
-    wifiOn: Boolean,
     savedWifi: String,
-    wifiNetworks: List<WifiNetwork>,
     joinedBike: WifiNetwork?,
     connectMac: String,
     connectSsid: String,
@@ -127,30 +128,8 @@ internal fun PhoneUiMainScreen(
                 ),
         ) { Text("Desconectar", maxLines = 1) }
     }
-    // The pair used is shown, so a press that does nothing is diagnosable
-    // without opening the log: which half is missing and how to fix it.
-    Text(
-        when {
-            !wifiOn ->
-                "El WiFi del teléfono está apagado: enciéndelo y vuelve a pulsar"
-            connectMac.isEmpty() && connectSsid.isEmpty() ->
-                "Falta el BLE (registra la moto y pulsa «Detectar moto BLE») " +
-                    "y el hotspot (únete al CQKY_… en Ajustes WiFi)"
-            connectMac.isEmpty() ->
-                "Falta el MAC BLE: registra la moto y pulsa «Detectar moto BLE»"
-            joinedBike == null && connectSsid == savedWifi ->
-                "Estás fuera del hotspot $connectSsid, pero está guardada en el teléfono: " +
-                    "la app selecciona esa red, la pide sin preguntar y suelta la red actual; " +
-                    "el mirroring arranca al entrar, con esta misma pulsación."
-            joinedBike == null ->
-                "No estás unido al hotspot $connectSsid: la app manda la sugerencia " +
-                    "y abre Ajustes WiFi (es la primera vez: hay que escribir la " +
-                    "contraseña). Estando dentro, vuelve a pulsar y arranca el mirroring."
-            else -> "Conectar usa BLE ${connectMac.uppercase()} · WiFi $connectSsid"
-        },
-        fontSize = KoveSp.META.sp,
-        fontFamily = FontFamily.Monospace,
-    )
+    // The pair used is not shown: the button label is the state, and the diagnosis of a press that
+    // does nothing is the `connectBike` log line, not a paragraph under the buttons.
 
     Tile("Mapa", "Tu posición y el track trazado, en la pantalla", onShowMap)
     Tile("Buscar destino", "Escribe o dicta el lugar; se añade al track", { screen = PhoneUiScreen.Search })

@@ -387,8 +387,7 @@ fun PhoneUi(
             // picks the file, owns the form and the escape door.
             PhoneUiScreen.Main -> PhoneUiMainScreen(
                 form, act,
-                running = running, wifiOn = wifiOn, savedWifi = savedWifi,
-                wifiNetworks = wifiNetworks, joinedBike = joinedBike,
+                running = running, savedWifi = savedWifi, joinedBike = joinedBike,
                 connectMac = connectMac, connectSsid = connectSsid,
                 route = route, navRunning = navRunning, navStatus = navStatus, tbt = tbt,
             )
