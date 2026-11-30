@@ -27,19 +27,29 @@ internal fun TftPanelOverlay.bottomBandPx(): Int {
     return maxOf(tel, rc, MirrorService.TFT_HEIGHT - bandBottom)
 }
 
+/** Bounds in panel coordinates, only when the view and all its ancestors are visible and laid out. */
+internal fun TftPanelOverlay.visibleBounds(view: View): Rect? {
+    var current: View = view
+    while (current !== this) {
+        if (current.visibility != View.VISIBLE) return null
+        current = current.parent as? View ?: return null
+    }
+    if (view.width <= 0 || view.height <= 0) return null
+    return Rect(0, 0, view.width, view.height).also { offsetDescendantRectToMyCoords(view, it) }
+}
+
+internal fun TftPanelOverlay.riderBottomBandPx(x: Int): Int {
+    val cards = listOfNotNull(visibleBounds(telemetryCard), visibleBounds(routeCard))
+        .map { intArrayOf(it.left, it.top, it.right, it.bottom) }
+    val halfWidth = (skin.dpf(KoveSize.TILE) / 2f + skin.dpf(KoveSpace.SM)).toInt()
+    return es.penlopjo.kovenav.core.MapCentre.riderBottomPx(
+        MirrorService.TFT_HEIGHT - bandBottom, MirrorService.TFT_HEIGHT, x, halfWidth, cards,
+    )
+}
+
 /** The visible left-hand guidance cards in this overlay's coordinate space. */
 internal fun TftPanelOverlay.leftBandPx(): Int {
-    fun edge(view: View): Int {
-        var current: View = view
-        while (current !== this) {
-            if (current.visibility != View.VISIBLE) return 0
-            current = current.parent as? View ?: return 0
-        }
-        if (view.width <= 0 || view.height <= 0) return 0
-        val rect = Rect(0, 0, view.width, view.height)
-        offsetDescendantRectToMyCoords(view, rect)
-        return rect.right.coerceIn(0, width)
-    }
+    fun edge(view: View): Int = visibleBounds(view)?.right?.coerceIn(0, width) ?: 0
     return maxOf(edge(lineCard), edge(radarCard))
 }
 /** The px the layers card really occupies at the top band when it is open, plus the gap. The pill

@@ -29,9 +29,10 @@ grandes se aplican directamente y los controles manuales cancelan la interpolaci
 Las posiciones repetidas no reinician una interpolación en curso. Cada cinco segundos el log
 `movimiento TFT` cuenta posiciones, pasos, saltos y destinos repetidos, y el mayor intervalo entre
 pasos; la cadencia efectiva y la suavidad en la moto aún requieren prueba física.
-Durante la guía, el punto de cámara se sitúa a dos tercios de la altura libre, descontando las
-bandas y las cartas laterales medidas. Fuera de guía el encuadre conserva su centro. La ventana SDK
-recibe márgenes medidos y el pintado usa el mismo punto; la perspectiva y el mapa del SDK no son
+Durante la guía, el punto de cámara se sitúa a dos tercios de la altura libre. En el pintado, la
+telemetría y la carta de ruta solo elevan la flecha si sus límites medidos cruzan su anchura, con
+un margen de seguridad; las bandas de la moto siguen reservadas. Fuera de guía el encuadre conserva
+su centro. La ventana SDK recibe sus propios márgenes medidos; la perspectiva y el mapa del SDK no son
 idénticos al mapa propio de teselas. El indicador pintado comparte la forma de flecha de la línea
 de ruta y el mosaico se filtra al girar. Los PNG periódicos de diagnóstico se comprimen fuera del
 hilo de pintura. Todo ello está pendiente de comprobar en la TFT física.

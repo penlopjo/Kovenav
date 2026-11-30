@@ -171,9 +171,14 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
 
     internal var followAnchor = true
     /** Route framing keeps the centre; guidance places the rider in the lower third. */
-    fun visibleCentre(): IntArray = if (KoveState.navRunning.value && followAnchor) MapCentre.riderCentre(
-        bandTop, bottomBandPx(), leftBandPx(), tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
-    ) else MapCentre.visibleCentre(
+    fun visibleCentre(): IntArray = if (KoveState.navRunning.value && followAnchor) {
+        val left = leftBandPx()
+        val right = tilesBox.measuredWidth
+        val x = MapCentre.riderCentre(bandTop, 0, left, right, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT)[0]
+        MapCentre.riderCentre(
+            bandTop, riderBottomBandPx(x), left, right, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
+        )
+    } else MapCentre.visibleCentre(
         bandTop, bottomBandPx(), 0, tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
     )
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

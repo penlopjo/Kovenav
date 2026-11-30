@@ -174,6 +174,23 @@ object MapCentre {
         return intArrayOf(left + (right - left) / 2, top + (bottom - top) * 2 / 3)
     }
 
+    /** A bottom card only limits the rider when it intersects the marker's horizontal footprint. */
+    fun riderBottomPx(
+        bottomPx: Int,
+        heightPx: Int,
+        riderX: Int,
+        markerHalfWidthPx: Int,
+        cards: List<IntArray>,
+    ): Int {
+        val halfWidth = markerHalfWidthPx.coerceAtLeast(0)
+        return cards.fold((bottomPx + halfWidth).coerceIn(0, heightPx)) { current, rect ->
+            require(rect.size == 4)
+            if (rect[0] < riderX + halfWidth && rect[2] > riderX - halfWidth) {
+                maxOf(current, (heightPx - rect[1] + halfWidth).coerceIn(0, heightPx))
+            } else current
+        }
+    }
+
     /** Padding that places the SDK camera target at the same rider centre. */
     fun riderPadding(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
         val center = riderCentre(topPx, bottomPx, leftPx, rightPx, w, h)

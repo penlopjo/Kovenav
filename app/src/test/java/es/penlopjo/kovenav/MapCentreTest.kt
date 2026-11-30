@@ -201,4 +201,18 @@ class MapCentreTest {
         assertEquals(c[0], MapCentre.visibleCenterX(p[0], p[2], 600))
         assertEquals(c[1], MapCentre.visibleCenterY(p[1], p[3], 1024))
     }
+
+    @Test
+    fun riderBottomOnlyReservesCardsCrossingTheMarker() {
+        val telemetry = intArrayOf(460, 540, 590, 720)
+        val route = intArrayOf(20, 600, 300, 720)
+        assertEquals(296, MapCentre.riderBottomPx(256, 1024, 360, 40, listOf(telemetry, route)))
+        assertEquals(524, MapCentre.riderBottomPx(256, 1024, 430, 40, listOf(telemetry)))
+        assertEquals(464, MapCentre.riderBottomPx(256, 1024, 320, 40, listOf(route)))
+        assertEquals(296, MapCentre.riderBottomPx(256, 1024, 360, 40, emptyList()))
+        val old = MapCentre.riderCentre(160, 484, 180, 60, 600, 1024)
+        val free = MapCentre.riderCentre(160, 296, 180, 60, 600, 1024)
+        assertTrue(free[1] > old[1])
+        assertTrue(free[1] + 40 < 1024 - 256)
+    }
 }
