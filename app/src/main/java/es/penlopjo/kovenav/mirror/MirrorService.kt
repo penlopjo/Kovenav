@@ -280,6 +280,7 @@ class MirrorService : Service() {
         // paga por capa (carretera 2, satélite 3) con clave cada 5.
         val phone = phoneMetrics()
         val startPath = MirrorPathGate.pathOfScreen(phoneIsAwake())
+        val codecPath = if (appPanelSelected) MirrorPathGate.PINTADO else startPath
         mode = startPath
         KoveState.tftPath.value = startPath
         val enc = PresentationEncoder(
@@ -288,8 +289,8 @@ class MirrorService : Service() {
             height = TFT_HEIGHT,
             dpi = TFT_DPI,
             fps = TFT_FPS,
-            bitFactor = TftBitFactor.ofPath(startPath, KoveState.mapType.value),
-            keyframes = TftBitFactor.keyframesOfPath(startPath),
+            bitFactor = TftBitFactor.ofPath(codecPath, KoveState.mapType.value),
+            keyframes = TftBitFactor.keyframesOfPath(codecPath),
             phoneW = phone.first,
             phoneH = phone.second,
             sink = { bytes -> server()?.writeVideo(bytes) ?: false },
@@ -419,6 +420,7 @@ class MirrorService : Service() {
 
     /** The thread that binds the ports off the main thread (`openServerAsync`). */
     internal var openThread: Thread? = null
+    internal var pendingServer: KoveTcpServer? = null
 
 
     internal fun stopMirror() {
@@ -436,6 +438,8 @@ class MirrorService : Service() {
         handler.removeCallbacks(::openServersWhenIp)
         openThread?.interrupt()
         openThread = null
+        pendingServer?.stop()
+        pendingServer = null
         // The panel is closed here, the service that owns it. There is no shell
         // activity: the field log showed it as a blank page on the phone screen when
         // the phone joined the hotspot, and it took the TFT window down with it when

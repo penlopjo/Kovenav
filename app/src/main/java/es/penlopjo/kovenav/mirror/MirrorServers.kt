@@ -42,22 +42,19 @@ internal fun MirrorService.openServersWhenIp() {
         KoveRuntime.wifiNetwork = network
         // The other door (`ensureServers`) may have opened the ports on this IP already: opening
         // them twice is the EADDRINUSE that left the sink on a server with no listeners.
-        if (tcpHost == ip && (tcp?.listeningPorts() ?: 0) > 0) return
+        if (tcpHost == ip && ((tcp?.listeningPorts() ?: 0) > 0 || openThread?.isAlive == true)) return
         KoveLog.add("svc", "IP del hotspot: $ip, se abren los puertos")
         openServersNow(ip, network)
     }
 
 internal fun MirrorService.openServersNow(hostIp: String, network: android.net.Network?) {
-        // The two doors of the ports (the startup IP poll `openServersWhenIp` and the hotspot IP
-        // rebind in `ensureServers`) can arrive one second apart. The field log of 2026-11-22
-        // (19:42:56 → 19:43:08) shows exactly that: `la IP … cambió a 192.168.10.2: los puertos
-        // se reabren` posted the rebind 1,2 s after the startup poll, the poll opened the three
-        // ports, the rebind failed with `EADDRINUSE` ×3, and `tcp` was assigned to the server
-        // that bound nothing. Every encoder write went to that dead server (`sink` = `server()`),
-        // `bytes` stayed 0 KB for 27 min, and the TFT kept the frame it already had.
-        // So: stop whoever holds the ports **before** binding, bind synchronously off the main
-        // thread, and keep the new server only when it opened at least one port. A server with
-        // no listeners never becomes `tcp`.
+        handler.removeCallbacks(::openServersWhenIp)
+        if (tcpHost == hostIp && (tcp?.listeningPorts() ?: 0) > 0) return
+        // Stop any in-flight bind or active server before opening new sockets.
+        openThread?.interrupt()
+        openThread = null
+        pendingServer?.stop()
+        pendingServer = null
         tcp?.stop()
         tcp = null
         KoveRuntime.tcp = null
@@ -71,12 +68,14 @@ internal fun MirrorService.openServerAsync(hostIp: String, network: android.net.
         openThread?.interrupt()
         openThread = Thread {
             val server = openServers(hostIp, network)
+            pendingServer = server
             val bound = runCatching { server.openPorts() }.getOrDefault(0)
             handler.post { bindServerResult(hostIp, server, bound) }
         }.apply { isDaemon = true; start() }
     }
 
 internal fun MirrorService.bindServerResult(hostIp: String, server: KoveTcpServer, bound: Int) {
+        if (pendingServer === server) pendingServer = null
         if (!KoveState.serviceRunning.value) {
             server.stop()
             return
