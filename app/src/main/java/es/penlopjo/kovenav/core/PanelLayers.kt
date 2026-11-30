@@ -18,9 +18,8 @@ package es.penlopjo.kovenav.core
  *   names in a fixed order** so the frame log prints them.
  * - The bar (`barra`) is the only section the GPS beat dirties: rounding the km is the panel's own
  *   reading, so a jitter of 10 m must not repaint the cards.
- * - `needsLayout` is the geometry gate: `measure` + `layout` of the tree is paid only when a section
- *   that can change a height, a wrap or a margin changed. A text change (`pill`, `barra`) does not
- *   need the layout pass.
+ * - `needsLayout` is the geometry gate: the rail rebuilds label views, so it also needs layout
+ *   before the detached tree can paint those labels.
  * - The two global switches (`UI en TFT`, night) take the whole tree: mirroring flips which containers
  *   are drawn and which keys are in the ring, and the palette of every card changes with night.
  *
@@ -48,7 +47,7 @@ object PanelLayers {
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -98,6 +97,7 @@ object PanelLayers {
         val battery: String,
         val range: String,
         val fuel: String,
+        val lineData: Int = 0,
     )
 
     /** Which sections must be rebuilt. The answer is in [ORDER], so the log is stable. */
@@ -161,6 +161,10 @@ object PanelLayers {
         if (prev.pages != now.pages) d += ORDER
         if (prev.kmNow != now.kmNow) d += BAR
         if (prev.totalKm != now.totalKm) d += BAR
+        if (prev.lineData != now.lineData) d += BAR
+        if (prev.roadPois != now.roadPois || prev.roadCats != now.roadCats ||
+            prev.radars != now.radars || prev.routeStops != now.routeStops
+        ) d += BAR
         if (prev.owner != now.owner) d += TILES
         return ORDER.filter { it in d }.toSet()
     }

@@ -181,10 +181,10 @@ class MapCentreTest {
     }
 
     @Test
-    fun riderIsInLowerQuarterOfMeasuredFreeAreaAndSdkPaddingMatches() {
+    fun riderIsNearBottomOfMeasuredFreeAreaAndSdkPaddingMatches() {
         val c = MapCentre.riderCentre(160, 300, 180, 60, 600, 1024)
         assertEquals(360, c[0])
-        assertEquals(583, c[1])
+        assertEquals(653, c[1])
         val p = MapCentre.riderPadding(160, 300, 180, 60, 600, 1024)
         assertEquals(c[0], MapCentre.visibleCenterX(p[0], p[2], 600))
         assertEquals(c[1], MapCentre.visibleCenterY(p[1], p[3], 1024))
@@ -224,8 +224,8 @@ class MapCentreTest {
         val anchorBottom = MapCentre.riderBottomPx(1024 - footerTop, 1024, 336, markerMargin, emptyList())
         val centre = MapCentre.riderCentre(top, anchorBottom, 140, 67, 600, 1024)
         val padding = MapCentre.riderPadding(top, 1024 - footerTop, 140, 67, 600, 1024, anchorBottom)
-        assertEquals(652, centre[1])
-        assertTrue(centre[1] >= 620)
+        assertEquals(726, centre[1])
+        assertTrue(centre[1] >= 700)
         assertTrue(centre[1] + markerMargin <= footerTop)
         assertEquals(centre[1], MapCentre.visibleCenterY(padding[1], padding[3], 1024))
         assertEquals(184, padding[3])

@@ -134,6 +134,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
      *  `TftRemoteUi`, el foco, el modo, el anillo que gana claves). */
     fun invalidateTagged(tag: String) = dirty.invalidateTagged(tag)
 
+    internal fun invalidateMeasuredView(tag: String, view: View) {
+        val rect = visibleBounds(view)
+        if (rect == null) invalidateTagged(tag)
+        else dirty.invalidateTaggedRect(tag, intArrayOf(rect.left, rect.top, rect.right, rect.bottom))
+    }
+
     /** Los rects sucios del último latido y la etiqueta del más grande, en una sola toma. */
     fun takeDirty(): Pair<List<IntArray>, String> = dirty.takeDirty()
 

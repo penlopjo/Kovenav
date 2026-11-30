@@ -45,7 +45,7 @@ internal fun TftPanelOverlay.guidanceBottomPx(): Int =
 internal fun TftPanelOverlay.riderBottomBandPx(x: Int): Int {
     val cards = listOfNotNull(visibleBounds(telemetryCard), visibleBounds(routeCard))
         .map { intArrayOf(it.left, it.top, it.right, it.bottom) }
-    val halfWidth = (skin.dpf(KoveSize.TILE) / 2f + skin.dpf(KoveSpace.SM)).toInt()
+    val halfWidth = (KoveSize.TILE * resources.displayMetrics.density / 2f + skin.dpf(KoveSpace.SM)).toInt()
     return es.penlopjo.kovenav.core.MapCentre.riderBottomPx(
         MirrorService.TFT_HEIGHT - guidanceBottomPx(), MirrorService.TFT_HEIGHT, x, halfWidth, cards,
     )
@@ -201,7 +201,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     return changed
 }
 
-internal fun TftPanelOverlay.flushMeasuredContent() {
+internal fun TftPanelOverlay.flushMeasuredContent(): Boolean {
     val changed = pendingResultsLayout || pendingLineLayout || pendingTilesLayout
     if (pendingTilesLayout) {
         pendingTilesLayout = false
@@ -216,6 +216,7 @@ internal fun TftPanelOverlay.flushMeasuredContent() {
         renderLine(skin.pal(KoveState.nightMode.value), KoveState.tftUiMirror.value)
     }
     if (changed) invalidateTagged("contenido-medido")
+    return changed
 }
 /** The band centre, in px, where the burst of the mode announcement is hung, and the height of its
  *  box: the tiles log prints them, because the burst pays **no slot** and the field has to know the

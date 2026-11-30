@@ -29,7 +29,7 @@ grandes se aplican directamente y los controles manuales cancelan la interpolaci
 Las posiciones repetidas no reinician una interpolación en curso. Cada cinco segundos el log
 `movimiento TFT` cuenta posiciones, pasos, saltos y destinos repetidos, y el mayor intervalo entre
 pasos; la cadencia efectiva y la suavidad en la moto aún requieren prueba física.
-Durante la guía, el punto de cámara se sitúa a tres cuartos de la altura libre. En el pintado, la
+Durante la guía, el punto de cámara se sitúa a siete octavos de la altura libre. En el pintado, la
 telemetría y la carta de ruta solo elevan la flecha si sus límites medidos cruzan su anchura, con
 un margen de seguridad; las bandas de la moto siguen reservadas. Fuera de guía el encuadre conserva
 su centro. En guía, el límite inferior es el borde medido de la carta de llegada; antes de medirla se

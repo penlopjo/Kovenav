@@ -26,7 +26,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   carta de radar; sus paredes son el borde de capas y el borde de la carta de ruta o el borde superior
   medido de la llegada, según cuál esté más arriba. Antes de medir la llegada usa la banda anterior.
 - `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con la altura medida del
-  `lineView`; no hay `renderBar` en el panel.
+  `lineView`; no hay `renderBar` en el panel. El árbol sin ventana vuelve a medir las etiquetas
+  creadas tras el primer layout antes de pintar la capa.
 - `core/MapLeftBand.kt` — la banda de la izquierda: el borde de lo que cuelga del lado izquierdo.
 - `core/MapCentre.kt` — `leftPaddingPx`, `railHeightPx`, `visibleCenterX`.
 - `ui/PhoneUi.kt` + `MainActivity.kt` — la sección `POI en la línea de ruta` de Ajustes y la puerta

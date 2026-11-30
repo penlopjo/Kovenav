@@ -151,7 +151,16 @@ class TftFrameSource(
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
                 )
                 panel.layout(0, 0, width, height)
-                panel.flushMeasuredContent()
+                val rebuilt = panel.flushMeasuredContent()
+                // The measured rail can rebuild its label views after the first layout.
+                // A detached tree has no ViewRoot to measure those new children for us.
+                if (rebuilt || panel.isLayoutRequested) {
+                    panel.measure(
+                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                    )
+                    panel.layout(0, 0, width, height)
+                }
                 // Moving or closing a card also exposes its old pixels in the cached layer.
                 panel.invalidateTagged("panel-layout")
             }
@@ -161,11 +170,9 @@ class TftFrameSource(
             // (`panel 17 ms ninguna` en `tmp/bench/2026-11-27-bank6/`). Sin rects no hay pintado de capa.
             val (rects, whoTag) = panel.takeDirty()
             lastWho = whoTag
-            // **El área pagada es el rect de las secciones que cambió la firma**, no los rects que sube el
-            // sistema de vistas: la raíz se invalida entera a cada trazado sin cambio de contenido, y el
-            // `draw` pagaba los 600x1024 a 1 Hz (`quien raiz` en los 1051 frames de
-            // `tmp/bench/2026-11-27-bank19/`). Las secciones dan su rect desde `PanelRing.sectionRect`.
-            val sectionsRect = PanelLayers.union(panel.sectionRects(dirty))
+            // Include explicit view invalidations as well as section bounds: guidance and focus can
+            // change without changing a section signature. Full doors still repaint the whole layer.
+            val sectionsRect = PanelLayers.union(panel.sectionRects(dirty) + rects)
             val clip = if (panel.takeFullDoor()) intArrayOf(0, 0, width, height) else sectionsRect
             lastClip = clip
             if (clip != null) {

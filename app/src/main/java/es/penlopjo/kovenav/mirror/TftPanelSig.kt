@@ -65,5 +65,9 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         battery = Telemetry.pctLabel(KoveState.batteryPct.value),
         range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
         fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
+        lineData = listOf(
+            KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,
+            KoveRuntime.roadPois.value, KoveRuntime.roadPoiCats.value, KoveRuntime.radars.value,
+        ).hashCode(),
     )
 }

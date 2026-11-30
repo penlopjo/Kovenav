@@ -30,6 +30,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
     private var lastRenderSig: String = ""
+    private var lastBitmap: android.graphics.Bitmap? = null
 
     init {
         arrow.gravity = Gravity.CENTER
@@ -50,23 +51,30 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         } else KoveProtocol.koveIcon(tbt.maneuver)
         val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
         val bitmap = tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
+        val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
+        val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
+        val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
+        val duration = if (tbt.remainingSeconds >= 0) "${(tbt.remainingSeconds + 59) / 60} min" else "–"
+        val eta = if (tbt.remainingSeconds >= 0) {
+            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + tbt.remainingSeconds * 1000L))
+        } else "–"
+        val turnText = "$distance · $instruction"
+        val arrivalText = "$duration · $remaining · $eta"
+        val sig = "$visible|$icon|$hasStep|$turnText|$arrivalText|${KoveState.nightMode.value}"
+        if (sig == lastRenderSig && bitmap === lastBitmap) return
+        val wasVisible = lastVisible
+        lastRenderSig = sig
+        lastBitmap = bitmap
         arrowImage.setImageBitmap(bitmap)
         arrowImage.setColorFilter(GuidanceArrowInk.toArgb())
         arrowImage.visibility = if (bitmap != null) View.VISIBLE else View.GONE
         arrow.visibility = if (bitmap == null) View.VISIBLE else View.GONE
         arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
         arrow.setTextColor(GuidanceArrowInk.toArgb())
-        val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
-        val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
-        turn.text = "$distance · $instruction"
+        turn.text = turnText
         turn.setTextColor(pal.onWarn)
         header.bg.setColor(pal.warn)
-        val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
-        val duration = if (tbt.remainingSeconds >= 0) "${(tbt.remainingSeconds + 59) / 60} min" else "–"
-        val eta = if (tbt.remainingSeconds >= 0) {
-            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + tbt.remainingSeconds * 1000L))
-        } else "–"
-        arrival.text = "$duration · $remaining · $eta"
+        arrival.text = arrivalText
         arrival.setTextColor(pal.ink)
         footer.paint(pal)
         header.visibility = if (visible) View.VISIBLE else View.GONE
@@ -75,10 +83,11 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
             lastVisible = visible
             KoveLog.add("TFT", "cabecera y llegada ${if (visible) "visibles" else "cerradas"}")
         }
-        val sig = "$visible|$icon|${bitmap != null}|${turn.text}|${arrival.text}|${KoveState.nightMode.value}"
-        if (sig != lastRenderSig) {
-            lastRenderSig = sig
+        if (wasVisible != visible || !visible) {
             panel.invalidateTagged("guía-TFT")
+        } else {
+            panel.invalidateMeasuredView("guía-cabecera", header)
+            panel.invalidateMeasuredView("guía-llegada", footer)
         }
     }
 }

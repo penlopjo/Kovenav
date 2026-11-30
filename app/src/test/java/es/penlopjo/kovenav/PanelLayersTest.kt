@@ -61,17 +61,25 @@ class PanelLayersTest {
         assertEquals("ninguna", PanelLayers.logOf(emptySet()))
     }
 
-    /** The rule the bank needs: the GPS beat moves the bar, and the cards stay painted. A jitter of
-     *  10 m is not a repaint, and the layout pass is not paid by a text change. */
+    /** The GPS beat moves the bar, and its rebuilt label views need a layout before drawing. */
     @Test
-    fun `a gps beat dirties only the bar and pays no layout`() {
+    fun `a gps beat dirties only the bar and measures its labels`() {
         val moved = base.copy(kmNow = 1.2)
         assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, moved))
-        assertFalse(PanelLayers.needsLayout(PanelLayers.dirtySections(base, moved)))
+        assertTrue(PanelLayers.needsLayout(PanelLayers.dirtySections(base, moved)))
         assertEquals(
             emptySet<String>(),
             PanelLayers.dirtySections(moved, moved.copy(kmNow = 1.2)),
         )
+    }
+
+    @Test
+    fun `poi and radar changes refresh the rail`() {
+        assertTrue(PanelLayers.BAR in PanelLayers.dirtySections(base, base.copy(roadPois = 1)))
+        assertTrue(PanelLayers.BAR in PanelLayers.dirtySections(base, base.copy(roadCats = 1)))
+        assertTrue(PanelLayers.BAR in PanelLayers.dirtySections(base, base.copy(radars = 1)))
+        assertTrue(PanelLayers.BAR in PanelLayers.dirtySections(base, base.copy(routeStops = 1)))
+        assertTrue(PanelLayers.BAR in PanelLayers.dirtySections(base, base.copy(lineData = 7)))
     }
 
     /** The reading of the bar is 0.1 km: a GPS jitter of 10 m must not repaint the bar, and the bar
