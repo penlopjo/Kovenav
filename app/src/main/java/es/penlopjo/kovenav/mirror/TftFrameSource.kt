@@ -119,7 +119,8 @@ class TftFrameSource(
         val key = keyOf(cam)
         val rk = routeKeyOf()
         val cached = if (cam != null)
-            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
+            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing,
+                lastCentre[0].toFloat(), lastCentre[1].toFloat())
         else 0
         // The flag is peeked here and taken in [compose]: a tick that skips the frame must leave the
         // panel repaint for the next tick.
@@ -132,7 +133,6 @@ class TftFrameSource(
         val cam = CameraMirror.panelCam.value
         val key = keyOf(cam)
         val rk = routeKeyOf()
-        if (cam != null) mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing)
         // The panel layer is repainted only when the tree invalidated: `renderAll` + layout + draw of
         // the whole tree is the expensive part of a frame, and the tree changes on presses, not on
         // every frame tick. **El banco midió el precio del paso de todo el árbol**: `panel 46 ms` en el
@@ -191,6 +191,7 @@ class TftFrameSource(
         val centre = panel.visibleCentre()
         lastCentre = centre
         if (cam != null) {
+            mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
             // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
             // fill as the fetcher thread answers. A missing tile is the base background, never a black
             // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),

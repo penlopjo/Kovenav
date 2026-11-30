@@ -9,6 +9,12 @@ negra). La rama encendida del dispatcher (una sola conexión `main`, secuencial,
 para llenar la pantalla encendida con una conexión; **sale del código** con la puerta nueva: el pintado llena
 la pantalla por los 3 workers, y la meta de velocidad no se cambia.
 
+La ventana visible tiene prioridad sobre el prefetcho: se protege su rejilla en memoria y cada nueva
+petición sustituye la cola pendiente por las teselas visibles primero. El límite de 24 MB se mantiene;
+si la propia pantalla lo supera, se expulsan también teselas visibles por orden LRU. La rejilla solicitada
+usa el centro medido de la pintura, no el centro geométrico. Una tesela aún no descargada puede seguir
+dejando un hueco hasta que llegue.
+
 ## El proveedor de teselas está decidido: las teselas de Google se quedan
 
 - El rider quiere el mapa de Google (el teléfono enseña Google, la Kove tiene que enseñar el mismo

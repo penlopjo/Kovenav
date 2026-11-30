@@ -46,17 +46,17 @@ internal fun TftMapSource.fetchLoop() {
     ensureWorkers()
     var lastPath = KoveState.tftPath.value // la puerta del camino, para escribir la línea una sola vez
     while (!stop) {
-        val p = pending ?: run { Thread.sleep(150); continue }
-        pending = null
+        val p = pending.getAndSet(null) ?: run { Thread.sleep(50); continue }
         val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt(); val bearing = p[4].toFloat()
         val z = zoom.toInt().coerceIn(3, 21)
         lastZoom = z
         val t = MapLayers.tileLyrs(type)
         lastLayer = t
-        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, p[5].toFloat(), p[6].toFloat())
         val need = tilesNeeded(lat, lng, z, t, bearing, box)
         lastCount = need.size   // las teselas que la pantalla pide: el log de la pintura
         lastCamLat = lat; lastCamLng = lng; lastBearing = bearing; lastType = type
+        lastCentreX = p[5].toFloat(); lastCentreY = p[6].toFloat()
         needGrid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
         needCells = need
         needT0 = SystemClock.elapsedRealtime()
@@ -85,6 +85,8 @@ internal fun TftMapSource.fetchLoop() {
                     " · ${TftMapSource.PARALLEL} conexiones, centro primero",
             )
         }
+        // A new viewport replaces queued prefetch; old work must not delay the visible screen.
+        queue.clear()
         val cachedKeys = synchronized(lock) { mem.keys.toSet() }
         val add = cappedQueue(need, cachedKeys, queue.size, TftMapSource.QUEUE_MAX)
         for (k in add) queue.put(k)
@@ -92,7 +94,7 @@ internal fun TftMapSource.fetchLoop() {
         if (add.size < asked) {
             KoveLog.add(
                 "mapa",
-                "cola topada en $TftMapSource.QUEUE_MAX · la pantalla pedía $asked · centro primero, los bordes caen y el pan siguiente los pide",
+                "cola topada en ${TftMapSource.QUEUE_MAX} · la pantalla pedía $asked · centro primero, los bordes caen y el pan siguiente los pide",
             )
         }
         // Apagado, con la pantalla ya en memoria (un pan corto dentro de la misma manzana): los
@@ -113,7 +115,7 @@ internal fun TftMapSource.fetchLoop() {
             if (prefetch.size < plan.size) {
                 KoveLog.add(
                     "mapa",
-                    "prefetcho topado en $TftMapSource.QUEUE_MAX · el plan pedía ${plan.size} · la cola ya tenía ${queue.size - prefetch.size} · los bordes de la marcha caen",
+                    "prefetcho topado en ${TftMapSource.QUEUE_MAX} · el plan pedía ${plan.size} · la cola ya tenía ${queue.size - prefetch.size} · los bordes de la marcha caen",
                 )
             }
         }
@@ -174,13 +176,12 @@ internal fun TftMapSource.workerLoop(id: Int) {
 internal fun TftMapSource.putCached(k: String, b: Bitmap, from: String, bytes: Int) {
     lastTile = "$k · $from $bytes B"
     synchronized(lock) {
+        if (mem.containsKey(k)) return
         mem[k] = b
-        memBytes += b.byteCount
+        memBytes += b.byteCount.toLong()
         memVersion++
-        // LRU: the oldest entry of an access-order map is the tile the screen stopped
-        // asking for. The cap is bytes (a satellite tile is ~1 MB decoded).
-        for (old in mem.keys.toList()) {
-            if (memBytes <= TftMapSource.MAX_MEM_BYTES) break
+        val evictions = tileEvictions(mem.entries.map { it.key to it.value.byteCount }, visibleTiles, TftMapSource.MAX_MEM_BYTES)
+        for (old in evictions) {
             memBytes -= mem.remove(old)?.byteCount ?: 0
         }
     }

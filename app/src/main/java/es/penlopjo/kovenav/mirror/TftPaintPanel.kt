@@ -3,6 +3,9 @@ package es.penlopjo.kovenav.mirror
 import android.content.Context
 import android.content.res.Configuration
 import android.location.Location
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
@@ -70,6 +73,8 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     }
 
     private var cam: CamSnap? = null
+    private val motionHandler = Handler(Looper.getMainLooper())
+    private var motion: Runnable? = null
 
     /** The paint loop is kicked when the camera moves: a handlebar press must reach the encoder on the
      *  next millisecond, not on the next 33 ms tick. The service installs the door (the loop lives
@@ -108,6 +113,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     /** A camera published by the phone: adopt it, and publish it back so the mirror converges.
      *  [CameraMirror.publishPanel] pushes to the phone only while the panel owns, so this is no echo. */
     override fun applyMirror(s: CamSnap) {
+        stopMotion()
         cam = s
         CameraMirror.publishPanel(s, false)
     }
@@ -118,13 +124,33 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     override fun followTo(loc: Location) {
         val prev = cam
         val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else (prev?.bearing ?: 0f)
-        step(loc.latitude, loc.longitude, prev?.zoom ?: CameraMirror.CENTER_ZOOM, bearing, CameraMirror.FOLLOW_TILT)
+        val target = CamSnap(loc.latitude, loc.longitude, prev?.zoom ?: CameraMirror.CENTER_ZOOM,
+            bearing, CameraMirror.FOLLOW_TILT, CameraMirror.FROM_PANEL)
+        stopMotion()
+        if (prev == target) return
+        if (prev == null || !PaintCameraMotion.shouldAnimate(prev, target)) {
+            step(target.lat, target.lng, target.zoom, target.bearing, target.tilt)
+            return
+        }
+        val start = SystemClock.elapsedRealtime()
+        val animation = object : Runnable {
+            override fun run() {
+                val fraction = (SystemClock.elapsedRealtime() - start).toFloat() / PaintCameraMotion.DURATION_MS
+                val next = PaintCameraMotion.interpolate(prev, target, fraction)
+                step(next.lat, next.lng, next.zoom, next.bearing, next.tilt)
+                if (fraction < 1f) motionHandler.postDelayed(this, MirrorService.PAINT_INTERVAL_MS)
+                else motion = null
+            }
+        }
+        motion = animation
+        motionHandler.post(animation)
     }
 
     override fun zoomIn() = stepZoom(1f)
     override fun zoomOut() = stepZoom(-1f)
 
     override fun centerOnUser() {
+        stopMotion()
         val pos = KoveState.position.value ?: run {
             KoveLog.add("map", "◎ en la TFT sin posición: el GPS aún no ha llegado")
             return
@@ -135,6 +161,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     }
 
     override fun northUp() {
+        stopMotion()
         val c = cam ?: return
         step(c.lat, c.lng, c.zoom, 0f, c.tilt)
         KoveLog.add("map", "la cámara de la TFT vuelve al norte")
@@ -146,6 +173,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
      * the envelope and the stops, and the zoom that puts that span inside the screen.
      */
     override fun frameNow() {
+        stopMotion()
         val pts = framePoints()
         if (pts.isEmpty()) {
             KoveLog.add("route", "la TFT no encuadra: no hay ruta ni stops")
@@ -162,6 +190,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     }
 
     override fun panBy(dRow: Int, dCol: Int) {
+        stopMotion()
         val c = cam ?: run {
             KoveLog.add("map", "paneo de la TFT sin cámara: la primera cámara aún no ha llegado")
             return
@@ -178,6 +207,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         "pintado por la app ${MirrorService.TFT_WIDTH}x${MirrorService.TFT_HEIGHT} · zoom ${"%.1f".format(cam?.zoom ?: 0f)}"
 
     override fun close() {
+        stopMotion()
         CameraMirror.detachPanel(this)
         if (KoveRuntime.panel === this) KoveRuntime.panel = null
         // The tree is no longer mounted: its keys leave the ring, so `●` cannot press a chip of a
@@ -189,6 +219,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     // ---------------------------------------------------------------- the steps
 
     private fun stepZoom(dz: Float) {
+        stopMotion()
         val c = cam ?: run {
             KoveLog.add("map", "zoom en la TFT sin cámara: la primera cámara aún no ha llegado")
             return
@@ -200,6 +231,11 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         cam = CamSnap(lat, lng, zoom, ((bearing % 360f) + 360f) % 360f, tilt, CameraMirror.FROM_PANEL)
         CameraMirror.publishPanel(cam, true)
         onCamera?.invoke()
+    }
+
+    private fun stopMotion() {
+        motion?.let { motionHandler.removeCallbacks(it) }
+        motion = null
     }
 
     /** The points to frame: the road the SDK published, plus the stops on screen. Same rule as the

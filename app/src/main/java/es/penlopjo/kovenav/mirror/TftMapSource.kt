@@ -83,6 +83,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
      *  pan needs, and the rest of the ride comes from disk. */
     internal val mem = java.util.LinkedHashMap<String, Bitmap>(16, 0.75f, true)
     internal val lock = Any()
+    internal var visibleTiles: Set<String> = emptySet()
 
     @Volatile internal var lastFail = ""
     @Volatile internal var netMs = 0L
@@ -113,10 +114,13 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
     @Volatile internal var lastCamLng = 0.0
     @Volatile internal var lastBearing = 0f
     @Volatile internal var lastType = 0
+    @Volatile internal var lastCentreX = width / 2f
+    @Volatile internal var lastCentreY = height / 2f
+    private var lastRequestAt = 0L
 
     /** The camera the fetcher must answer. Coalesced: a pan at 10 Hz sets it 10 times a second, and the
      *  fetcher takes the newest, so one pan asks the tiles that enter the screen once. */
-    @Volatile internal var pending: DoubleArray? = null
+    internal val pending = java.util.concurrent.atomic.AtomicReference<DoubleArray?>(null)
     internal var fetcher: Thread? = null
     /** The mirror stopped: the dispatcher and the workers leave their loops, and each worker closes
      *  **its own** connection. A stopped mirror that leaves sockets open keeps the WiFi radio busy for
@@ -160,8 +164,19 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
 
     /** Ask for the tiles around a camera, **without** touching the network here: the frame source
      *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench. */
-    fun request(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float) {
-        pending = doubleArrayOf(lat, lng, zoom, mapType.toDouble(), bearing.toDouble())
+    fun request(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float, cx: Float, cy: Float) {
+        val z = zoom.toInt().coerceIn(3, 21)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
+        val visible = tilesNeeded(lat, lng, z, MapLayers.tileLyrs(mapType), bearing, box).toSet()
+        val now = SystemClock.elapsedRealtime()
+        val request = synchronized(lock) {
+            val changed = visible != visibleTiles
+            visibleTiles = visible
+            changed || (now - lastRequestAt >= 1000 && visible.any { !mem.containsKey(it) })
+        }
+        if (!request) return
+        lastRequestAt = now
+        pending.set(doubleArrayOf(lat, lng, zoom, mapType.toDouble(), bearing.toDouble(), cx.toDouble(), cy.toDouble()))
         if (fetcher?.isAlive != true) {
             fetcher = Thread { fetchLoop() }.apply { isDaemon = true; start() }
         }
@@ -174,7 +189,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
         val z = zoom.toInt().coerceIn(3, 21)
         val t = MapLayers.tileLyrs(mapType)
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
-        val key = layerKeyOf(lat, lng, z, t, bearing.toInt(), synchronized(lock) { memVersion })
+        val key = layerKeyOf(lat, lng, z, t, bearing.toInt(), synchronized(lock) { memVersion }) + "-$cx-$cy"
         val cachedLayer = layerBmp
         if (layerKey == key && cachedLayer != null) {
             canvas.drawBitmap(cachedLayer, 0f, 0f, null)
@@ -219,10 +234,11 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
 
     /** How many of the tiles the screen needs are already in memory: the dirty check asks this without
      *  drawing, so tiles that arrived while the camera stood still raise a frame. Memory only. */
-    fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float): Int {
+    fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float,
+                    cx: Float = width / 2f, cy: Float = height / 2f): Int {
         val z = zoom.toInt().coerceIn(3, 21)
         val t = MapLayers.tileLyrs(mapType)
-        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx)
+        val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
         var n = 0
         synchronized(lock) {
             for (ty in box[1]..box[3]) {
@@ -376,7 +392,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
      *  bike screen asks, and the field reads the letter, so `la TFT pinta carreteras` is no longer a
      *  hypothesis the log has to guess. */
     fun statusLine(): String {
-        val painted = countCached(lastCamLat, lastCamLng, lastZoom.toDouble(), lastType, lastBearing)
+        val painted = countCached(lastCamLat, lastCamLng, lastZoom.toDouble(), lastType, lastBearing, lastCentreX, lastCentreY)
         return "teselas ${synchronized(lock) { mem.size }} en memoria (${memBytes / 1024 / 1024} MB) · " +
             "conexiones ${workers.size} de $PARALLEL (${if (KoveState.tftPath.value == MirrorPathGate.PINTADO) "pintado vivo, móvil ${if (KoveState.phoneAwake.value) "encendido" else "apagado"}: en paralelo" else "espejo: el motor espera"}) · cola ${queue.size} · pantalla $lastCount · pintadas $painted de $lastCount · z $lastZoom · capa $lastLayer · " +
             "última red ${netMs} ms · última tesela $lastTile · " +

@@ -24,6 +24,8 @@ Durante la guía del SDK, la cámara del panel sigue la posición ajustada a la 
 también en simulación; el GPS directo no compite con ella. Fuera de esa guía, en la guía del router o
 si no se pudo registrar el proveedor del SDK, sigue el GPS. El log identifica la fuente al cambiar.
 El proveedor se solicita cuando el navegador está listo, no durante la creación de la aplicación.
+En el mapa pintado, los cambios próximos de posición y rumbo se interpolan durante 250 ms; los saltos
+grandes se aplican directamente y los controles manuales cancelan la interpolación.
 
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
 consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo
