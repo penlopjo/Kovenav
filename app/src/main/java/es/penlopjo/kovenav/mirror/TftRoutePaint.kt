@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapProject
+import es.penlopjo.kovenav.core.PositionArrow
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.theme.RouteYellow
 import es.penlopjo.kovenav.ui.theme.RouteCasing
@@ -169,16 +170,14 @@ object TftRoutePaint {
         // The rider: heading-up means the chevron is the screen centre, pointing up, and the road the
         // rider is on comes out of it. Guiding only: planning has no heading to paint.
         if (KoveState.navRunning.value) {
-            val r = KoveSize.TILE * dpPx / 2f
-            // The rider is CartoDroid's position marker: the accent cyan of `colorAccent`.
+            val size = KoveSize.TILE * dpPx
             fill.color = CartCyan.toArgb()
             val chevron = Path()
-            chevron.moveTo(cx, cy - r)
-            chevron.lineTo(cx + r * 0.72f, cy + r)
-            chevron.lineTo(cx, cy + r * 0.45f)
-            chevron.lineTo(cx - r * 0.72f, cy + r)
+            PositionArrow.scaled(cx, cy - size / 2f, size).forEachIndexed { index, point ->
+                if (index == 0) chevron.moveTo(point.first, point.second) else chevron.lineTo(point.first, point.second)
+            }
             chevron.close()
-            canvas.drawCircle(cx, cy, r * 1.15f, whiteRing())
+            canvas.drawPath(chevron, whiteRing())
             canvas.drawPath(chevron, fill)
         }
     }

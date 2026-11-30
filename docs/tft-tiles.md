@@ -17,7 +17,7 @@ dejando un hueco hasta que llegue.
 
 Las teselas visibles se unen primero en una imagen sin rotación y la rejilla se desplaza y gira
 como una sola pieza. La posición de la rejilla y la ruta se calcula respecto a la cámara antes de
-convertirla a `Float`, conservando precisión subpíxel. El mosaico se reutiliza mientras no cambien
+convertirla a `Float`, conservando precisión subpíxel; el giro aplica filtrado bilineal. El mosaico se reutiliza mientras no cambien
 la rejilla, la capa o las teselas visibles; ocupa memoria adicional a la caché de 24 MB.
 La ausencia de costuras y la fluidez siguen pendientes de comprobar en la TFT física.
 

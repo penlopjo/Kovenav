@@ -289,4 +289,7 @@ class TftFrameSource(
             KoveLog.add("TFT", "el volcado del frame falló: ${e.message}")
         }.getOrDefault("volcado rechazado")
     }
+
+    /** Copy on the paint thread; compression can then run without blocking it. */
+    internal fun snapshot(): Bitmap = checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false))
 }

@@ -179,4 +179,26 @@ class MapCentreTest {
         assertEquals(270f, p[0], 0.5f)
         assertEquals(448f, p[1], 0.5f)
     }
+
+    @Test
+    fun riderIsInLowerThirdOfMeasuredFreeAreaAndSdkPaddingMatches() {
+        val c = MapCentre.riderCentre(160, 300, 180, 60, 600, 1024)
+        assertEquals(360, c[0])
+        assertEquals(536, c[1])
+        val p = MapCentre.riderPadding(160, 300, 180, 60, 600, 1024)
+        assertEquals(c[0], MapCentre.visibleCenterX(p[0], p[2], 600))
+        assertEquals(c[1], MapCentre.visibleCenterY(p[1], p[3], 1024))
+        assertTrue(c[0] > 180 && c[0] < 540)
+        assertTrue(c[1] > 160 && c[1] < 724)
+    }
+
+    @Test
+    fun riderCentreClampsOverlappingBands() {
+        val c = MapCentre.riderCentre(900, 400, 500, 300, 600, 1024)
+        assertEquals(300, c[0])
+        assertEquals(624, c[1])
+        val p = MapCentre.riderPadding(900, 400, 500, 300, 600, 1024)
+        assertEquals(c[0], MapCentre.visibleCenterX(p[0], p[2], 600))
+        assertEquals(c[1], MapCentre.visibleCenterY(p[1], p[3], 1024))
+    }
 }

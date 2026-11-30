@@ -82,6 +82,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     private var repeatedTargets = 0
     private var longestMotionGap = 0L
     private var lastMotionStepAt = 0L
+    private var lastPhonePushAt = 0L
 
     /** The paint loop is kicked when the camera moves: a handlebar press must reach the encoder on the
      *  next millisecond, not on the next 33 ms tick. The service installs the door (the loop lives
@@ -129,6 +130,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
      *  the rider only when the bike moves, because a stopped bike with a wandering GPS bearing
      *  would spin the map. */
     override fun followTo(loc: Location) {
+        setFollowAnchor(true)
         followUpdates++
         val prev = cam
         val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else (prev?.bearing ?: 0f)
@@ -160,7 +162,9 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
                     motion = null
                     motionTarget = null
                 }
-                step(next.lat, next.lng, next.zoom, next.bearing, next.tilt)
+                val pushPhone = fraction >= 1f || now - lastPhonePushAt >= 300L
+                if (pushPhone) lastPhonePushAt = now
+                step(next.lat, next.lng, next.zoom, next.bearing, next.tilt, pushPhone)
             }
         }
         motion = animation
@@ -189,6 +193,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
             return
         }
         val prev = cam
+        setFollowAnchor(true)
         step(pos.latitude, pos.longitude, CameraMirror.CENTER_ZOOM, prev?.bearing ?: 0f, prev?.tilt ?: CameraMirror.FOLLOW_TILT)
         KoveLog.add("map", "la TFT centra en el rider (zoom ${"%.1f".format(CameraMirror.CENTER_ZOOM)})")
     }
@@ -212,6 +217,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
             KoveLog.add("route", "la TFT no encuadra: no hay ruta ni stops")
             return
         }
+        setFollowAnchor(false)
         val b = MapCentre.frameOf(pts)
         val sw = b.southwest
         val ne = b.northeast
@@ -260,9 +266,9 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         step(c.lat, c.lng, (c.zoom + dz).coerceIn(3f, 21f), c.bearing, c.tilt)
     }
 
-    private fun step(lat: Double, lng: Double, zoom: Float, bearing: Float, tilt: Float) {
+    private fun step(lat: Double, lng: Double, zoom: Float, bearing: Float, tilt: Float, pushPhone: Boolean = true) {
         cam = CamSnap(lat, lng, zoom, ((bearing % 360f) + 360f) % 360f, tilt, CameraMirror.FROM_PANEL)
-        CameraMirror.publishPanel(cam, true)
+        CameraMirror.publishPanel(cam, true, pushPhone)
         onCamera?.invoke()
     }
 
@@ -270,6 +276,13 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         motion?.let { motionHandler.removeCallbacks(it) }
         motion = null
         motionTarget = null
+    }
+
+    private fun setFollowAnchor(follow: Boolean) {
+        if (panel.followAnchor == follow) return
+        panel.followAnchor = follow
+        KoveLog.add("mapa", if (follow) "la TFT vuelve al tercio inferior del mapa visible" else "la TFT encuadra la ruta en el centro visible")
+        panel.invalidateTagged("centro-del-mapa")
     }
 
     /** The points to frame: the road the SDK published, plus the stops on screen. Same rule as the

@@ -195,7 +195,7 @@ object CameraMirror {
      * phone is sleeping (not visible), so pushing it keeps the framing the phone will adopt
      * on waking.
      */
-    fun publishPanel(s: CamSnap?, force: Boolean) {
+    fun publishPanel(s: CamSnap?, force: Boolean, pushPhone: Boolean = true) {
         s ?: return
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastPanel < PUBLISH_MS) return
@@ -210,7 +210,7 @@ object CameraMirror {
         // engine never asked (`pantalla 0 · z 0 · conexiones 0`), and the Kove screen got 334 KB of
         // panel painted over a black map. The camera is published always; only the push is gated.
         panelCam.value = stamped
-        if (panelPushesPhone(KoveState.mirrorOn.value, owner.value)) applyToPhone(stamped)
+        if (pushPhone && panelPushesPhone(KoveState.mirrorOn.value, owner.value)) applyToPhone(stamped)
     }
 
     /** One rule, one place: the panel pushes the phone **only** when the mirror camera is on and the

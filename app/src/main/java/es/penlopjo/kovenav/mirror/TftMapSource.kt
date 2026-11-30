@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -135,6 +136,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
     internal var layerBmp: Bitmap? = null
     internal var layerKey = ""
     internal var layerDrawn = 0
+    private val mapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     internal var visibleVersion = 0
     internal val workers = ArrayList<Thread>()
 
@@ -216,7 +218,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
             checkNotNull(layerBmp),
             (box[0].toDouble() * tilePx - center[0]).toFloat(),
             (box[1].toDouble() * tilePx - center[1]).toFloat(),
-            null,
+            mapPaint,
         )
         canvas.restore()
         val grid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"

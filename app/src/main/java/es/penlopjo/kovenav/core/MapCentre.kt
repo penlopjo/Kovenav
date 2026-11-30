@@ -165,6 +165,25 @@ object MapCentre {
         return intArrayOf(visibleCenterX(leftPx, rightPx, w), cy)
     }
 
+    /** The rider stays at two thirds of the unobstructed map height while guiding. */
+    fun riderCentre(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
+        val bottom = (h - bottomPx).coerceIn(0, h)
+        val top = topPx.coerceIn(0, bottom)
+        val right = (w - rightPx).coerceIn(0, w)
+        val left = leftPx.coerceIn(0, right)
+        return intArrayOf(left + (right - left) / 2, top + (bottom - top) * 2 / 3)
+    }
+
+    /** Padding that places the SDK camera target at the same rider centre. */
+    fun riderPadding(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
+        val center = riderCentre(topPx, bottomPx, leftPx, rightPx, w, h)
+        val right = rightPx.coerceIn(0, w)
+        val left = leftPx.coerceIn(0, w - right)
+        val bottom = bottomPx.coerceIn(0, h)
+        val top = (2 * center[1] - h + bottom).coerceIn(0, h - bottom)
+        return intArrayOf(left, top, right, bottom)
+    }
+
     /**
      * The height the left rail gets, in px: the room **between** the two measured walls — the bottom
      * of the top band ([topBandPx]) and the top edge of the bottom band ([bottomTopPx]) — with a gap

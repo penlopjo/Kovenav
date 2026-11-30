@@ -169,13 +169,11 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)
     internal val ring = PanelRing(this, skin, topStrip, bottomStrip, { post { renderAll() } })
 
-    /** **El centro del área que el rider ve**, en px del lienzo de la Kove. Las bandas son medidas: `bandTop`
-     *  (la flecha de giro, opaca), la banda de datos de abajo (opaca), y el ancho medido de la columna de
-     *  tejas. La cámara, la flecha del rider y la bandera de llegada se pintan **aquí**, no en `(w/2, h/2)`:
-     *  pintar en el centro del lienzo mete la flecha bajo la banda de datos y saca la bandera del marco
-     *  (medido en campo el 2026-11-27, A30). El raíl de la línea de ruta vive **dentro** de la banda, así que
-     *  no quita sitio al centro. */
-    fun visibleCentre(): IntArray = MapCentre.visibleCentre(
+    internal var followAnchor = true
+    /** Route framing keeps the centre; guidance places the rider in the lower third. */
+    fun visibleCentre(): IntArray = if (KoveState.navRunning.value && followAnchor) MapCentre.riderCentre(
+        bandTop, bottomBandPx(), leftBandPx(), tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
+    ) else MapCentre.visibleCentre(
         bandTop, bottomBandPx(), 0, tilesBox.measuredWidth, MirrorService.TFT_WIDTH, MirrorService.TFT_HEIGHT,
     )
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

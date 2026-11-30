@@ -149,6 +149,7 @@ class TftWindow(
 
     private var created = false
     private var mapRef: GoogleMap? = null
+    private var mapPadding: TftWindowPadding? = null
     private var overlay: MapRouteOverlay? = null
     private var closed = false
     /**
@@ -226,6 +227,7 @@ class TftWindow(
         // the bike data at the bottom): the camera padding keeps the blue dot and the
         // route inside the strip the rider actually sees.
         map.setPadding(0, MirrorService.TFT_HEIGHT / 8, 0, MirrorService.TFT_HEIGHT / 4)
+        mapPadding = TftWindowPadding(panel, map).also { it.start() }
         map.isBuildingsEnabled = false
         map.isIndoorEnabled = false
         map.uiSettings.isMyLocationButtonEnabled = false
@@ -272,6 +274,7 @@ class TftWindow(
         // overlay steps aside so the two lines do not stack.
         s.launch {
             KoveState.navRunning.collectLatest { running ->
+                mapPadding?.update()
                 if (running) overlay?.releaseForGuidance() else drawRoute()
             }
         }
@@ -391,6 +394,7 @@ class TftWindow(
      *  10 Hz an animation restarts every 100 ms and never lands. */
     override fun applyMirror(s: CamSnap) {
         val map = mapRef ?: return
+        mapPadding?.follow(true)
         if (!CameraMirror.agrees(CameraMirror.snapOf(map), s)) {
             navStep("espejo") { map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraMirror.cameraOf(s))) }
         }
@@ -402,6 +406,7 @@ class TftWindow(
     /** The follow camera the panel paints while it owns: heading-up, the SDK's tilt. */
     override fun followTo(loc: Location) {
         val map = mapRef ?: return
+        mapPadding?.follow(true)
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
         // Heading-up like Google Maps: the camera turns with the rider only when the bike
         // moves. A stopped bike with a wandering GPS bearing would spin the map.
@@ -482,6 +487,7 @@ class TftWindow(
      *  `myLocation` NPEs in the SDK when no fix is known yet, so it is guarded. */
     override fun centerOnUser() {
         val loc = runCatching { mapRef?.myLocation }.getOrNull() ?: return
+        mapPadding?.follow(true)
         navStep("centrar") {
             mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f))
         }
@@ -540,6 +546,7 @@ class TftWindow(
 
     /** `Ver ruta` on the panel map: the whole route framed. */
     override fun frameNow() {
+        mapPadding?.follow(false)
         overlay?.frameNow()
     }
 
@@ -550,6 +557,8 @@ class TftWindow(
     override fun close() {
         if (closed) return
         closed = true
+        mapPadding?.close()
+        mapPadding = null
         if (!created) {
             ringHost?.close()
             return

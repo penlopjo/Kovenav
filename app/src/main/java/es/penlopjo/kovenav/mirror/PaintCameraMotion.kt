@@ -4,7 +4,7 @@ import es.penlopjo.kovenav.core.CamSnap
 import kotlin.math.abs
 
 internal object PaintCameraMotion {
-    const val DURATION_MS = 250L
+    const val DURATION_MS = 800L
 
     fun interpolate(from: CamSnap, to: CamSnap, fraction: Float): CamSnap {
         val t = fraction.coerceIn(0f, 1f)

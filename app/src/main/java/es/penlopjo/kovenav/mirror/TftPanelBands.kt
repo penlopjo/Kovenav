@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.view.View
+import android.graphics.Rect
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import es.penlopjo.kovenav.core.KoveLog
@@ -24,6 +25,22 @@ internal fun TftPanelOverlay.bottomBandPx(): Int {
         MirrorService.TFT_HEIGHT - telemetryCard.top else 0
     val rc = if (routeCard.visibility == View.VISIBLE && routeCard.height > 0) MirrorService.TFT_HEIGHT - (bandTop + routeCard.top) else 0
     return maxOf(tel, rc, MirrorService.TFT_HEIGHT - bandBottom)
+}
+
+/** The visible left-hand guidance cards in this overlay's coordinate space. */
+internal fun TftPanelOverlay.leftBandPx(): Int {
+    fun edge(view: View): Int {
+        var current: View = view
+        while (current !== this) {
+            if (current.visibility != View.VISIBLE) return 0
+            current = current.parent as? View ?: return 0
+        }
+        if (view.width <= 0 || view.height <= 0) return 0
+        val rect = Rect(0, 0, view.width, view.height)
+        offsetDescendantRectToMyCoords(view, rect)
+        return rect.right.coerceIn(0, width)
+    }
+    return maxOf(edge(lineCard), edge(radarCard))
 }
 /** The px the layers card really occupies at the top band when it is open, plus the gap. The pill
  *  and guidance pay it; the tile column remains beside the card.

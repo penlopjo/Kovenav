@@ -8,6 +8,8 @@ import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import android.os.SystemClock
+import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * **El latido del pintado, solo.** Sale de `MirrorService.kt` por la regla dura 9 de AGENTS.md: el latido
@@ -22,6 +24,7 @@ import android.os.SystemClock
 internal var lastMirrorFrames = -1
 internal var lastMirrorAvail = -1
 internal var lastMirrorBeats = 0
+private val dumpPending = AtomicBoolean(false)
 
 internal fun MirrorService.paintTick() {
     val enc = encoder
@@ -104,6 +107,28 @@ internal fun MirrorService.paintTick() {
         // with adb, and the field bench is a pull.
         lastDump = SystemClock.elapsedRealtime()
         val out = getExternalFilesDir(null)?.resolve("tft_service.png")
-        if (out != null) KoveLog.add("pintado", src.dumpPng(out.absolutePath))
+        if (out != null && dumpPending.compareAndSet(false, true)) {
+            var snapshot: android.graphics.Bitmap? = null
+            try {
+                val bmp = src.snapshot().also { snapshot = it }
+                val status = src.statusLine()
+                Thread({
+                    try {
+                        FileOutputStream(out).use { check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+                        KoveLog.add("pintado", "frame compuesto volcado en ${out.absolutePath} · $status")
+                    } catch (e: Exception) {
+                        KoveLog.add("TFT", "el volcado del frame falló: ${e.message}")
+                    } finally {
+                        bmp.recycle()
+                        dumpPending.set(false)
+                    }
+                }, "tft-png").start()
+                snapshot = null
+            } catch (e: Exception) {
+                snapshot?.recycle()
+                dumpPending.set(false)
+                KoveLog.add("TFT", "la copia del frame falló: ${e.message}")
+            }
+        }
     }
 }
