@@ -94,3 +94,19 @@ internal fun PresentationEncoder.appSurfaceProbe(): String {
         "imagen ${bytes} bytes (planes=$planes) · lock+post+lectura ${SystemClock.elapsedRealtime() - t0} ms · " +
         "superficie del encoder escrita por el compositor (lockCanvas null=$lockFails) · pantalla ${displayStateLine()}"
 }
+
+internal fun PresentationEncoder.displayStateLine(): String {
+    val d = displayProp ?: return "sin display (el pintado pinta su cuadro, no hay pantalla que dormir)"
+    val s = if (android.os.Build.VERSION.SDK_INT >= 33) d.state else -1
+    return "display $displayId ${d.width}x${d.height} · pantalla TFT " + when (s) {
+        android.view.Display.STATE_ON, android.view.Display.STATE_ON_SUSPEND ->
+            "ON (pinta)"
+        android.view.Display.STATE_OFF ->
+            "OFF (la display virtual está dormida: la TFT queda negra con el enlace vivo)"
+        android.view.Display.STATE_DOZE, android.view.Display.STATE_DOZE_SUSPEND ->
+            "DOZE (media luz: casi nunca pinta)"
+        android.view.Display.STATE_VR -> "VR"
+        7 -> "DIM"
+        else -> "state=$s"
+    }
+}

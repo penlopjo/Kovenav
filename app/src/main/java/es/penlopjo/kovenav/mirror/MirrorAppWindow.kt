@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 
 private fun PresentationEncoder.prepareAppWindow(): Boolean {
+    if (isRunning()) return true
     if (!ensureCodec()) return false
     if (!TftBitFactor.needsRestart(currentBitFactor, currentKeyframes, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)) {
         return true

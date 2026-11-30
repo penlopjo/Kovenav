@@ -49,6 +49,10 @@ class KoveTcpServer(
     private var videoOut: OutputStream? = null
     private var controlOut: OutputStream? = null
     private val videoLock = Any()
+    private val controlLock = Any()
+    private val controlExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "kove-control-tx").apply { isDaemon = true }
+    }
 
     private val threads = mutableListOf<Thread>()
 
@@ -120,7 +124,8 @@ class KoveTcpServer(
         servers.clear()
         closeQuietly(videoSocket); closeQuietly(controlSocket); closeQuietly(heartbeatSocket)
         synchronized(videoLock) { videoOut = null }
-        controlOut = null
+        synchronized(controlLock) { controlOut = null }
+        controlExecutor.shutdownNow()
         KoveLog.add("TCP: all servers closed")
     }
 
@@ -145,15 +150,24 @@ class KoveTcpServer(
         }
     }
 
-    /** Framed JSON on the control port (TBT HUD, media, flags). */
+    /** Framed JSON on the control port (TBT HUD, media, flags). Offloaded off the caller thread
+     *  because TBT/media listeners run on main and socket writes throw NetworkOnMainThreadException. */
     fun sendControlJson(json: org.json.JSONObject) {
-        val os = controlOut ?: return
-        try {
-            os.write(KoveProtocol.frameJson(json))
-            os.flush()
-        } catch (e: Exception) {
-            KoveLog.add("TCP: control write failed: ${e.message}")
-            controlConnected.set(false)
+        if (!running.get() || !controlConnected.get()) return
+        val framed = KoveProtocol.frameJson(json)
+        runCatching {
+            controlExecutor.execute {
+                synchronized(controlLock) {
+                    val os = controlOut ?: return@execute
+                    try {
+                        os.write(framed)
+                        os.flush()
+                    } catch (e: Exception) {
+                        KoveLog.add("TCP: control write failed: ${e.javaClass.simpleName}: ${e.message}")
+                        controlConnected.set(false)
+                    }
+                }
+            }
         }
     }
 
@@ -293,21 +307,23 @@ class KoveTcpServer(
 
     private fun acceptControl(socket: Socket) {
         val os = socket.getOutputStream()
-        controlOut = os
+        synchronized(controlLock) { controlOut = os }
         controlConnected.set(true)
         KoveState.controlConnected.value = true
         KoveLog.add("TCP: TFT control connected from ${socket.inetAddress?.hostAddress}")
 
         // The phone is the server, so the handshake starts with the TUC query.
-        sendFrame(os, KoveProtocol.tucGet())
+        synchronized(controlLock) { sendFrame(os, KoveProtocol.tucGet()) }
 
         spawn("kove-control-reader") { readControl(socket, os) }
         spawn("kove-control-heartbeat") {
             while (running.get() && controlConnected.get()) {
                 if (!sleep(HEARTBEAT_MS)) break
                 try {
-                    os.write(KoveProtocol.HEARTBEAT_PACKET)
-                    os.flush()
+                    synchronized(controlLock) {
+                        os.write(KoveProtocol.HEARTBEAT_PACKET)
+                        os.flush()
+                    }
                 } catch (_: Exception) {
                     controlConnected.set(false)
                 }
@@ -317,7 +333,7 @@ class KoveTcpServer(
             if (!sleep(200L)) break
         }
 
-        controlOut = null
+        synchronized(controlLock) { controlOut = null }
         KoveState.controlConnected.value = false
         closeQuietly(socket)
         KoveLog.add("TCP: TFT control disconnected")

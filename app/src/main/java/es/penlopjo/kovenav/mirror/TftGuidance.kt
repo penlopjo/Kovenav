@@ -29,6 +29,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
+    private var lastRenderSig: String = ""
 
     init {
         arrow.gravity = Gravity.CENTER
@@ -74,6 +75,10 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
             lastVisible = visible
             KoveLog.add("TFT", "cabecera y llegada ${if (visible) "visibles" else "cerradas"}")
         }
-        panel.invalidateTagged("guía-TFT")
+        val sig = "$visible|$icon|${bitmap != null}|${turn.text}|${arrival.text}|${KoveState.nightMode.value}"
+        if (sig != lastRenderSig) {
+            lastRenderSig = sig
+            panel.invalidateTagged("guía-TFT")
+        }
     }
 }

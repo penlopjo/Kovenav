@@ -327,17 +327,29 @@ class PresentationEncoder(
      * No display, so no `Display#state` to report: the truth of this mode is the GL counter
      * (`frames GL` in [GlFrameWriter.statusLine]), because the picture has no display to be black on.
      */
+    private fun mountGlWriter(surf: Surface): GlFrameWriter? {
+        val w = GlFrameWriter(surf, width, height)
+        w.init()
+        if (w.lastError.isNotEmpty()) {
+            w.release()
+            return null
+        }
+        return w
+    }
+
     fun startAppPaint() {
         if (glWriter != null) return
         if (!ensureCodec()) return
         val surf = inputSurface ?: return
-        val w = GlFrameWriter(surf, width, height)
-        w.init()
-        if (w.lastError.isNotEmpty()) { w.release(); return }
-        glWriter = w
+        // VirtualDisplay.release() disconnects SurfaceFlinger asynchronously; if the old
+        // producer is still attached, recreate the codec to get a clean surface.
+        glWriter = mountGlWriter(surf) ?: run {
+            if (!reconfigureCodec(bitFactor, keyframes)) return
+            mountGlWriter(inputSurface ?: return) ?: return
+        }
         KoveLog.add(
             "Mirror",
-            "productor de pintado montado (el cuadro lo compone la app, sin display) · ${w.statusLine()} · " +
+            "productor de pintado montado (el cuadro lo compone la app, sin display) · ${glWriter!!.statusLine()} · " +
                 "bits/píxel $bitFactor, clave cada $keyframes s, bitrate ${width * height * bitFactor} · " +
                 "el códec y el socket no se tocaron: cambiar de productor no es cambiar el códec",
         )
@@ -457,33 +469,6 @@ class PresentationEncoder(
     internal fun probeSurface(): Surface? = inputSurface
     internal fun probeCodec(): MediaCodec? = codec
 
-    /** **El estado medido de la display virtual**, en las palabras del rider. La tanda del 2026-11-28 midió la
-     *  línea culpando al móvil (`pantalla TFT OFF (el móvil la durmió)`) con el teléfono **despierto** y
-     *  `ENCENDIDA`: la display virtual del espejo estaba en OFF, y eso es lo que la línea tiene que decir, con
-     *  el id y el tamaño de la display, porque `Display#state` es la única fuente del estado de la pantalla de
-     *  la Kove. Sin display (el pintado no tiene display), la línea dice que el estado es el contador del
-     *  productor, no una pantalla dormida. */
-    fun displayStateLine(): String {
-        val d = displayProp ?: return "sin display (el pintado pinta su cuadro, no hay pantalla que dormir)"
-        val s = if (android.os.Build.VERSION.SDK_INT >= 33) d.state else -1
-        // **Los números son los de `android.view.Display`, y no son obvios:** `STATE_ON = 2`, `STATE_OFF = 1`,
-        // `DOZE = 3`, `DOZE_SUSPEND = 4`, `VR = 5`, `ON_SUSPEND = 6`, `VDIM = 7` (constante escondida).
-        // La mesa lo midió el 2026-11-28: la display virtual estaba `state ON` en `dumpsys display` y la línea
-        // escribía `pantalla TFT OFF (la display virtual está dormida)`, porque el `when` había puesto 1 como ON
-        // y 2 como OFF. Se escribe con las constantes, y `javap -constants` es la comprobación.
-        return "display $displayId ${d.width}x${d.height} · pantalla TFT " + when (s) {
-            android.view.Display.STATE_ON, android.view.Display.STATE_ON_SUSPEND ->
-                "ON (pinta)"
-            android.view.Display.STATE_OFF ->
-                "OFF (la display virtual está dormida: la TFT queda negra con el enlace vivo)"
-            android.view.Display.STATE_DOZE, android.view.Display.STATE_DOZE_SUSPEND ->
-                "DOZE (media luz: casi nunca pinta)"
-            android.view.Display.STATE_VR -> "VR"
-            7 -> "DIM"
-            else -> "state=$s"
-        }
-    }
-
     /** Force a keyframe so the TFT decoder can lock onto the stream. */
     fun requestSyncFrame() {
         val c = codec ?: return
@@ -558,12 +543,11 @@ class PresentationEncoder(
             }
         }
         } catch (e: Exception) {
-            // `stop()` interrupts this thread while it is blocked in
-            // dequeueOutputBuffer: MediaCodec cancels the pending request and
-            // throws IllegalStateException. Uncaught, that killed the whole
-            // process (FATAL EXCEPTION: kove-encoder), so tapping
-            // "Desconectar" closed the app.
-            KoveLog.add("Mirror: el bombeo del códec murió: ${e.javaClass.simpleName}: ${e.message}")
+            // `stop()` and `reconfigureCodec()` interrupt this thread while blocked in
+            // dequeueOutputBuffer; only log when streaming was not stopped intentionally.
+            if (streaming) {
+                KoveLog.add("Mirror: el bombeo del códec murió: ${e.javaClass.simpleName}: ${e.message}")
+            }
         }
         if (loop === Thread.currentThread()) streaming = false
     }
