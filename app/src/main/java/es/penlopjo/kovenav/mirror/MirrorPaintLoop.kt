@@ -26,10 +26,10 @@ internal var lastMirrorAvail = -1
 internal var lastMirrorBeats = 0
 private val dumpPending = AtomicBoolean(false)
 
-internal fun MirrorService.paintTick() {
+internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     val enc = encoder
     val src = frameSource
-    if (enc == null || src == null) return
+    if (enc == null || src == null) return@tftTrace
     // La capa que el rider cambió (chip `Foto` / `Híbrida` / `Carretera` en el panel de la moto, o
     // la carta del teléfono) manda los bits por píxel: la foto paga 3, la carretera paga 2, y el
     // factor se lee al configurar el codec. Aquí se decide el reinicio en el **mismo hilo del
@@ -43,19 +43,19 @@ internal fun MirrorService.paintTick() {
     // llamaba a `restartForBitFactor(wantBits)` con la clave por defecto.
     val wantKeys = TftBitFactor.keyframesOfPath(MirrorPathGate.PINTADO)
     if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits) || enc.currentKeyframes != wantKeys) {
-        enc.restartForBitFactor(wantBits, wantKeys)
+        tftTrace("KoveNav TFT codec restart") { enc.restartForBitFactor(wantBits, wantKeys) }
     }
     // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
     // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
     // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
-    if (src.needsPaint()) {
+    if (tftTrace("KoveNav TFT needs paint") { src.needsPaint() }) {
         // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
         // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
-        val bmp = runCatching { src.compose() }.onFailure { e ->
+        val bmp = runCatching { tftTrace("KoveNav TFT compose") { src.compose() } }.onFailure { e ->
             KoveLog.add("TFT", "no se pudo componer el cuadro: ${e.javaClass.simpleName}: ${e.message}")
         }.getOrNull()
         if (bmp != null) {
-            runCatching { enc.paintFrame(bmp) }
+            runCatching { tftTrace("KoveNav TFT encoder input") { enc.paintFrame(bmp) } }
                 .onFailure { e ->
                     KoveLog.add(
                         "TFT",
@@ -67,7 +67,7 @@ internal fun MirrorService.paintTick() {
             // es la regla, y la regla es el coste). Se publica **después** de pintar.
             if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
                 runCatching {
-                    KoveState.tftPreview.value = TftPreview.copyForUi(bmp)
+                    KoveState.tftPreview.value = tftTrace("KoveNav TFT preview copy") { TftPreview.copyForUi(bmp) }
                     KoveState.tftStatusLine.value = src.statusLine()
                 }
             }
@@ -110,7 +110,7 @@ internal fun MirrorService.paintTick() {
         if (out != null && dumpPending.compareAndSet(false, true)) {
             var snapshot: android.graphics.Bitmap? = null
             try {
-                val bmp = src.snapshot().also { snapshot = it }
+                val bmp = tftTrace("KoveNav TFT snapshot") { src.snapshot() }.also { snapshot = it }
                 val status = src.statusLine()
                 Thread({
                     try {

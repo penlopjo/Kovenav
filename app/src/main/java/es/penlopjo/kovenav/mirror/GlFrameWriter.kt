@@ -134,7 +134,7 @@ class GlFrameWriter(
             GLES20.glViewport(0, 0, width, height)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             val t1 = SystemClock.elapsedRealtime()
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            tftTrace("KoveNav TFT GL upload") { GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0) }
             uploadMs = SystemClock.elapsedRealtime() - t1
             GLES20.glUseProgram(program)
             vertexBuf.position(0); texBuf.position(0)
@@ -146,8 +146,10 @@ class GlFrameWriter(
             GLES20.glDisableVertexAttribArray(aPos)
             GLES20.glDisableVertexAttribArray(aTex)
             val t2 = SystemClock.elapsedRealtime()
-            check(EGL14.eglSwapBuffers(display, eglSurface)) {
-                "eglSwapBuffers falló: 0x${EGL14.eglGetError().toString(16)}"
+            tftTrace("KoveNav TFT GL swap") {
+                check(EGL14.eglSwapBuffers(display, eglSurface)) {
+                    "eglSwapBuffers falló: 0x${EGL14.eglGetError().toString(16)}"
+                }
             }
             swapMs = SystemClock.elapsedRealtime() - t2
             framesPainted += 1

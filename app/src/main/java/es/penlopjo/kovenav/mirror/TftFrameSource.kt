@@ -141,25 +141,26 @@ class TftFrameSource(
         // árbol se paga sólo cuando cambió una sección que puede empujar la banda.
         if (panel.takePanelDirty()) {
             val t1 = SystemClock.elapsedRealtime()
-            panel.renderAll()
+            tftTrace("KoveNav TFT panel render") { panel.renderAll() }
             val dirty = panel.takeDirtySections()
             lastDirty = dirty
             if (PanelLayers.needsLayout(dirty) || panel.isLayoutRequested || panel.bandLayoutPending) {
                 panel.bandLayoutPending = false
-                panel.measure(
-                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-                )
-                panel.layout(0, 0, width, height)
-                val rebuilt = panel.flushMeasuredContent()
-                // The measured rail can rebuild its label views after the first layout.
-                // A detached tree has no ViewRoot to measure those new children for us.
-                if (rebuilt || panel.isLayoutRequested) {
+                tftTrace("KoveNav TFT panel layout") {
                     panel.measure(
                         View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
                     )
                     panel.layout(0, 0, width, height)
+                    val rebuilt = panel.flushMeasuredContent()
+                    // The detached tree needs a second layout for labels created after the first.
+                    if (rebuilt || panel.isLayoutRequested) {
+                        panel.measure(
+                            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                        )
+                        panel.layout(0, 0, width, height)
+                    }
                 }
                 // Moving or closing a card also exposes its old pixels in the cached layer.
                 panel.invalidateTagged("panel-layout")
@@ -183,7 +184,7 @@ class TftFrameSource(
                 // rider desaparecían y el árbol tenía que repintarse entero para volver a llenarlas
                 // (`quien raiz` en los 749 frames de `tmp/bench/2026-11-27-bank17/`).
                 panelCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                panel.draw(panelCanvas)
+                tftTrace("KoveNav TFT panel draw") { panel.draw(panelCanvas) }
                 panelCanvas.restore()
             }
             lastFull = panel.takeFullTag()
@@ -198,12 +199,16 @@ class TftFrameSource(
         val centre = panel.visibleCentre()
         lastCentre = centre
         if (cam != null) {
-            mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            tftTrace("KoveNav TFT tile request") {
+                mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            }
             // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
             // fill as the fetcher thread answers. A missing tile is the base background, never a black
             // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
             // and the route line is drawn with the same projection, inside the same transform.
-            drawn = mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            drawn = tftTrace("KoveNav TFT tile draw") {
+                mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            }
         }
         tilesMs = SystemClock.elapsedRealtime() - t2
         val tR = SystemClock.elapsedRealtime()
@@ -211,11 +216,13 @@ class TftFrameSource(
             // The route the SDK published, the trail the rider drove, the pins of the stops and the
             // rider's chevron. Paint mode has no `GoogleMap`, so the app draws the road itself
             // (`TftRoutePaint`), from `KoveState.routeEnvelope`.
-            TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density, centre[0].toFloat(), centre[1].toFloat())
+            tftTrace("KoveNav TFT route draw") {
+                TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density, centre[0].toFloat(), centre[1].toFloat())
+            }
         }
         routeMs = SystemClock.elapsedRealtime() - tR
         val t3 = SystemClock.elapsedRealtime()
-        canvas.drawBitmap(panelBmp, 0f, 0f, null)
+        tftTrace("KoveNav TFT panel blit") { canvas.drawBitmap(panelBmp, 0f, 0f, null) }
         blitMs = SystemClock.elapsedRealtime() - t3
         lastCamKey = key
         lastRouteKey = rk

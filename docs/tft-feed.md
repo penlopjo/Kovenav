@@ -29,6 +29,25 @@ grandes se aplican directamente y los controles manuales cancelan la interpolaci
 Las posiciones repetidas no reinician una interpolación en curso. Cada cinco segundos el log
 `movimiento TFT` cuenta posiciones, pasos, saltos y destinos repetidos, y el mayor intervalo entre
 pasos; la cadencia efectiva y la suavidad en la moto aún requieren prueba física.
+
+Para investigar pausas sin conectar la moto y el PC a la vez, la app incluye secciones de Android
+Trace con el prefijo `KoveNav TFT`: paso de movimiento, latido, comprobación y composición del
+cuadro, panel (render, layout y dibujo), petición y dibujo de teselas, ruta, copia de capa,
+entrega al codificador, subida y swap GL. También se marcan el reinicio del códec, las copias de
+diagnóstico y preview, y, en el hilo del códec, la espera de salida, la escritura de vídeo y la
+liberación del buffer. Son marcas de duración, no logs ni una medición de lo que recibe la TFT.
+
+Instalar la versión **debug** antes de la prueba. En las opciones de desarrollador, abrir
+**Seguimiento del sistema**, activar la captura de aplicaciones depurables y seleccionar categorías
+que incluyan actividad de aplicaciones y planificación de CPU; los nombres pueden variar por versión
+de Android. Iniciar la grabación en el teléfono, conectar la moto, apagar la pantalla y reproducir
+los tirones; después detenerla y guardarla, desconectar la moto y conectar el teléfono al PC para
+extraer el archivo. Anotar la hora y, si es posible, grabar la TFT. En Perfetto, buscar
+`KoveNav TFT` en el proceso de la app y correlacionar con los estados del hilo principal y del
+hilo del códec. Si no aparecen las marcas o los estados de CPU, revisar las opciones de captura:
+la disponibilidad depende del teléfono. La traza puede contener datos de otras apps; conservarla
+solo como evidencia local bajo `tmp/field/` y no subirla ni commitearla.
+
 Durante la guía, el punto de cámara se sitúa a siete octavos de la altura libre. En el pintado, la
 telemetría y la carta de ruta solo elevan la flecha si sus límites medidos cruzan su anchura, con
 un margen de seguridad; las bandas de la moto siguen reservadas. Fuera de guía el encuadre conserva

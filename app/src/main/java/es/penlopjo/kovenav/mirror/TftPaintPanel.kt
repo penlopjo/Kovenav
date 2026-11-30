@@ -150,7 +150,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         val start = SystemClock.elapsedRealtime()
         lastMotionStepAt = 0L
         val animation = object : Runnable {
-            override fun run() {
+            override fun run() = tftTrace("KoveNav TFT motion step") {
                 val now = SystemClock.elapsedRealtime()
                 if (lastMotionStepAt != 0L) longestMotionGap = max(longestMotionGap, now - lastMotionStepAt)
                 lastMotionStepAt = now

@@ -450,7 +450,9 @@ class PresentationEncoder(
         if (BuildConfig.DEBUG && KoveState.frames.value % 300L == 0L) {
             runCatching {
                 val f = java.io.File(context.getExternalFilesDir(null), "tft_paint_debug.png")
-                java.io.FileOutputStream(f.absolutePath).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                tftTrace("KoveNav TFT debug PNG") {
+                    java.io.FileOutputStream(f.absolutePath).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
                 val pm = context.getSystemService(android.os.PowerManager::class.java)
                 KoveLog.add(
                     "TFT",
@@ -488,7 +490,7 @@ class PresentationEncoder(
         val info = MediaCodec.BufferInfo()
         try {
         while (streaming && loop === Thread.currentThread()) {
-            val index = c.dequeueOutputBuffer(info, 10_000L)
+            val index = tftTrace("KoveNav TFT codec dequeue") { c.dequeueOutputBuffer(info, 10_000L) }
             if (index >= 0) {
                 val buffer = c.getOutputBuffer(index)
                 val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
@@ -497,7 +499,7 @@ class PresentationEncoder(
                     buffer.position(info.offset)
                     buffer.get(data)
                     val t0 = SystemClock.elapsedRealtime()
-                    val sent = sink(data)
+                    val sent = tftTrace("KoveNav TFT video send") { sink(data) }
                     val t1 = SystemClock.elapsedRealtime()
                     val w = t1 - t0
                     writeN += 1
@@ -542,7 +544,7 @@ class PresentationEncoder(
                         )
                     }
                 }
-                c.releaseOutputBuffer(index, false)
+                tftTrace("KoveNav TFT codec release") { c.releaseOutputBuffer(index, false) }
             }
         }
         } catch (e: Exception) {
