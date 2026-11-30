@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.location.Location
+import android.os.Handler
+import android.os.Looper
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.AlternateRoutesStrategy
 import com.google.android.libraries.navigation.AudioGuidanceSettings
@@ -11,10 +14,12 @@ import com.google.android.libraries.navigation.NavigationApi
 import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.RoutingOptions
+import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import com.google.android.libraries.navigation.SimulationOptions
 import com.google.android.libraries.navigation.Waypoint
 import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarWatch
@@ -67,9 +72,21 @@ class NavCoordinator(private val app: Application) {
      * parking or a tree-shaded street). It is what keeps the camera glued to the road
      * at speed, and what the phone map uses as its own position.
      */
-    val roadSnapped = runCatching { NavigationApi.getRoadSnappedLocationProvider(app) }
-        .onFailure { e -> KoveLog.add("nav", "proveedor road-snapped rechazado: ${e.message}") }
-        .getOrNull()
+    var roadSnapped: RoadSnappedLocationProvider? = null
+        private set
+
+    @Volatile var hasRoadSnappedListener = false
+        private set
+    private val locationHandler = Handler(Looper.getMainLooper())
+    private val navigationLocationListener = RoadSnappedLocationProvider.LocationListener { loc ->
+        val location = Location(loc)
+        locationHandler.post {
+            if (hasRoadSnappedListener && !KoveState.osmRiding.value) {
+                KoveState.position.value = LatLng(location.latitude, location.longitude)
+                CameraMirror.navigationLocation(location)
+            }
+        }
+    }
 
     /** The points the rider has already driven (Google Maps' gray line). */
     fun traveledRoute(): List<LatLng> =
@@ -222,11 +239,22 @@ class NavCoordinator(private val app: Application) {
         // the radar watch measures distance **along the road** the rider runs, not as the
         // crow flies (a radar on a parallel service road is not 200 m away). Each SDK call
         // is guarded: the SDK throws `ApiIllegalStateException` without a route.
-        runCatching {
-            roadSnapped?.addLocationListener { loc ->
-                KoveState.position.value = LatLng(loc.latitude, loc.longitude)
-            }
-        }.onFailure { e -> KoveLog.add("nav", "addLocationListener(road-snapped) rechazado: ${e.message}") }
+        val provider = runCatching { NavigationApi.getRoadSnappedLocationProvider(app) }
+            .onFailure { e -> KoveLog.add("nav", "proveedor road-snapped rechazado: ${e.message}") }
+            .getOrNull()
+        roadSnapped = provider
+        if (provider == null) {
+            KoveLog.add("nav", "sin proveedor road-snapped: la cámara de la TFT usará GPS")
+        } else {
+            runCatching { provider.addLocationListener(navigationLocationListener) }
+                .onSuccess {
+                    hasRoadSnappedListener = true
+                    KoveLog.add("nav", "el servicio escucha la posición road-snapped para la TFT")
+                }
+                .onFailure { e ->
+                    KoveLog.add("nav", "addLocationListener(road-snapped) rechazado: ${e.message} · la TFT usará GPS")
+                }
+        }
         nav.addArrivalListener { event ->
             KoveLog.add(
                 "nav",
@@ -391,6 +419,10 @@ class NavCoordinator(private val app: Application) {
         // point glued to the road of the trip that just ended.
         runCatching { roadSnapped?.resetFreeNav() }
             .onFailure { e -> KoveLog.add("nav", "resetFreeNav rechazado: ${e.message}") }
+        hasRoadSnappedListener = false
+        runCatching { roadSnapped?.removeLocationListener(navigationLocationListener) }
+            .onFailure { e -> KoveLog.add("nav", "removeLocationListener(road-snapped) rechazado: ${e.message}") }
+        roadSnapped = null
         // The SDK binds this service: unregister it before releasing the navigator.
         runCatching { navigator?.unregisterServiceForNavUpdates() }
             .onSuccess { removed ->

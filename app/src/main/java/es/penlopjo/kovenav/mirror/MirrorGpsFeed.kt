@@ -9,12 +9,10 @@ import es.penlopjo.kovenav.core.KoveLog
 
 /**
  * **Elfeed de GPS de la ruta pintada, solo.** Sale de `MirrorService.kt` por la regla dura 9 de AGENTS.md:
- * con el teléfono en el bolsillo el listener de la actividad (el que snapea a la carretera) está pausado,
- * y la cámara de seguimiento del pintado necesita el suyo. La puerta de arranque y la de cierre viven
- * juntas, y la línea de log es la misma que el rider lee.
+ * el GPS alimenta la cámara fuera de la guía SDK; durante la guía manda el proveedor del navegador.
+ * La puerta de arranque y la de cierre viven juntas.
  */
-/** The panel's GPS feed with the phone in the pocket: the activity's road-snapped listener is
- *  paused with the activity, so the follow camera of the paint mode needs the service's own. */
+/** The fallback GPS feed for the panel when SDK guidance is not supplying the position. */
 internal fun MirrorService.startGpsFeed() {
     val l = LocationListener { loc -> CameraMirror.panelLocation(loc) }
     gpsListener = l

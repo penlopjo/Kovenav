@@ -132,6 +132,7 @@ object CameraMirror {
     /** The panel window joins the mirror. It follows only when no phone owns. */
     fun attachPanel(p: PanelMirror) {
         panelRef = p
+        panelLocationSource = ""
         if (phoneMapRef == null) owner.value = OWNER_PANEL
         followPanel = owner.value == OWNER_PANEL
         KoveLog.add(
@@ -298,17 +299,33 @@ object CameraMirror {
         )
     }
 
-    /**
-     * The panel's own location feed. When the phone sleeps, its road-snapped listener is
-     * paused with the activity, so the panel's feed keeps [KoveState.position] alive for
-     * the radar watch, the progress bar and the cards, and paints the follow camera.
-     */
+    private var panelLocationSource = ""
+
+    /** Raw GPS is the fallback outside SDK guidance or when its location listener is unavailable. */
     fun panelLocation(loc: Location?) {
         loc ?: return
-        // The panel paints its own camera when it owns, **and** when the mirror camera is off: in that
-        // case the phone camera is deliberately not shared, so a rider with the phone in the pocket (or
-        // with the mirror chip off) has no other feed for the bike screen.
+        if (useNavigationLocation()) return
+        followPanelLocation(loc, "GPS")
+    }
+
+    /** The SDK feed includes simulated positions; it must not compete with raw GPS while guiding. */
+    fun navigationLocation(loc: Location) {
+        if (!useNavigationLocation()) return
+        followPanelLocation(loc, "navegación")
+    }
+
+    private fun useNavigationLocation(): Boolean = PanelLocationSource.useNavigation(
+        KoveState.navRunning.value, KoveState.osmRiding.value,
+        KoveRuntime.nav?.hasRoadSnappedListener == true,
+    )
+
+    private fun followPanelLocation(loc: Location, source: String) {
         if (owner.value != OWNER_PANEL && KoveState.mirrorOn.value) return
+        if (panelRef == null) return
+        if (panelLocationSource != source) {
+            panelLocationSource = source
+            KoveLog.add("espejo", "la cámara de la TFT sigue la posición de $source")
+        }
         val prev = KoveState.position.value
         if (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7) {
             KoveState.position.value = LatLng(loc.latitude, loc.longitude)

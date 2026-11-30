@@ -148,14 +148,22 @@ import kotlinx.coroutines.launch
 
     /** Subscribes to the SDK's road-snapped position (guarded, the SDK throws without a navigator). */
     internal fun MapPreviewActivity.wireSnapped() {
-        val provider = KoveRuntime.nav?.roadSnapped
-        if (provider == null) {
-            KoveLog.add("map", "sin proveedor road-snapped: el preview usa el GPS raw")
+        val coordinator = KoveRuntime.nav ?: run {
+            KoveLog.add("map", "sin navegador: el preview usa el GPS raw")
             return
         }
-        runCatching { provider.addLocationListener(snappedListener) }
-            .onSuccess { KoveLog.add("map", "el preview escucha la posición pegada a la carretera") }
-            .onFailure { e -> KoveLog.add("map", "addLocationListener(road-snapped) rechazado: ${e.message}") }
+        coordinator.onNavigatorReady {
+            if (!isFinishing && !isDestroyed) {
+                val provider = coordinator.roadSnapped
+                if (provider == null) {
+                    KoveLog.add("map", "sin proveedor road-snapped: el preview usa el GPS raw")
+                } else {
+                    runCatching { provider.addLocationListener(snappedListener) }
+                        .onSuccess { KoveLog.add("map", "el preview escucha la posición pegada a la carretera") }
+                        .onFailure { e -> KoveLog.add("map", "addLocationListener(road-snapped) rechazado: ${e.message}") }
+                }
+            }
+        }
     }
 
     /**

@@ -20,6 +20,11 @@ repetirse) y los bytes escritos al socket. No mide la recepción ni la imagen en
 de transición registran la pantalla del móvil, el camino, el códec y el vídeo; la pausa de la
 actividad del mapa no demuestra que la pantalla esté apagada.
 
+Durante la guía del SDK, la cámara del panel sigue la posición ajustada a la carretera del navegador,
+también en simulación; el GPS directo no compite con ella. Fuera de esa guía, en la guía del router o
+si no se pudo registrar el proveedor del SDK, sigue el GPS. El log identifica la fuente al cambiar.
+El proveedor se solicita cuando el navegador está listo, no durante la creación de la aplicación.
+
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
 consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo
 está disponible mientras corre el pintado, y se limpia al abrir la ventana.
