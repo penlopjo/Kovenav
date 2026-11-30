@@ -23,7 +23,8 @@ izquierda es la única superficie de progreso. No queda `GuidanceProgressStrip`,
   carta de ruta), y sin franja horizontal encima.
 - `mirror/TftPanelSkin.kt` — `LineView`: el raíl vertical pintado en el árbol de vistas del panel.
 - `mirror/TftPanelOverlay.kt` — la `lineCard` dentro del `radarStack` (top-left), debajo de la
-  carta de radar; sus paredes son el borde de capas y el borde de la carta de ruta, medidos tras el layout.
+  carta de radar; sus paredes son el borde de capas y el borde de la carta de ruta o el borde superior
+  medido de la llegada, según cuál esté más arriba. Antes de medir la llegada usa la banda anterior.
 - `mirror/TftPanelRender.kt` — `renderLine`: la misma regla, en px, con la altura medida del
   `lineView`; no hay `renderBar` en el panel.
 - `core/MapLeftBand.kt` — la banda de la izquierda: el borde de lo que cuelga del lado izquierdo.

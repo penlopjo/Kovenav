@@ -38,12 +38,16 @@ internal fun TftPanelOverlay.visibleBounds(view: View): Rect? {
     return Rect(0, 0, view.width, view.height).also { offsetDescendantRectToMyCoords(view, it) }
 }
 
+/** The actual arrival card is lower than the conservative planning band. */
+internal fun TftPanelOverlay.guidanceBottomPx(): Int =
+    visibleBounds(guidance.footer)?.top?.coerceIn(0, MirrorService.TFT_HEIGHT) ?: bandBottom
+
 internal fun TftPanelOverlay.riderBottomBandPx(x: Int): Int {
     val cards = listOfNotNull(visibleBounds(telemetryCard), visibleBounds(routeCard))
         .map { intArrayOf(it.left, it.top, it.right, it.bottom) }
     val halfWidth = (skin.dpf(KoveSize.TILE) / 2f + skin.dpf(KoveSpace.SM)).toInt()
     return es.penlopjo.kovenav.core.MapCentre.riderBottomPx(
-        MirrorService.TFT_HEIGHT - bandBottom, MirrorService.TFT_HEIGHT, x, halfWidth, cards,
+        MirrorService.TFT_HEIGHT - guidanceBottomPx(), MirrorService.TFT_HEIGHT, x, halfWidth, cards,
     )
 }
 
@@ -147,7 +151,8 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         changed = true
     }
     val radarTop = maxOf(bandTop, (layersBottom ?: bandTop) + if (layersBottom == null) 0 else gap)
-    val radarHeight = PanelBand.guidanceHeight(bandTop, bandBottom, layersBottom, routeTop?.plus(bandTop), gap)
+    val guidanceBottom = guidanceBottomPx()
+    val radarHeight = PanelBand.guidanceHeight(bandTop, guidanceBottom, layersBottom, routeTop?.plus(bandTop), gap)
     val radarLp = radarClip.layoutParams as FrameLayout.LayoutParams
     if (radarLp.topMargin != radarTop || radarLp.height != radarHeight) {
         radarLp.topMargin = radarTop
@@ -191,7 +196,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         changed = true
     }
     if (changed) {
-        KoveLog.add("TFT", "bandas: búsqueda ${searchHeight}px · guía ${radarHeight}px · raíl ${lineView.height}px · resultados $pillRowsMax por página")
+        KoveLog.add("TFT", "bandas: búsqueda ${searchHeight}px · guía ${radarHeight}px hasta $guidanceBottom · raíl ${lineView.height}px · resultados $pillRowsMax por página")
     }
     return changed
 }

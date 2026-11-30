@@ -32,7 +32,13 @@ internal class TftWindowPadding(
         val h = panel.height
         if (w <= 0 || h <= 0) return
         val padding = if (KoveState.navRunning.value && following) {
-            MapCentre.riderPadding(panel.bandTop, panel.bottomBandPx(), panel.leftBandPx(), panel.tilesBox.measuredWidth, w, h)
+            val left = panel.leftBandPx()
+            val right = panel.tilesBox.measuredWidth
+            val x = MapCentre.riderCentre(panel.bandTop, 0, left, right, w, h)[0]
+            MapCentre.riderPadding(
+                panel.bandTop, h - panel.guidanceBottomPx(), left, right, w, h,
+                panel.riderBottomBandPx(x),
+            )
         } else {
             intArrayOf(0, MirrorService.TFT_HEIGHT / 8, 0, MirrorService.TFT_HEIGHT / 4)
         }
@@ -41,7 +47,9 @@ internal class TftWindowPadding(
         try {
             map.setPadding(padding[0], padding[1], padding[2], padding[3])
             last = next
-            KoveLog.add("TFT", "mapa: márgenes medidos ${next.joinToString(",")} px · guía ${KoveState.navRunning.value} · seguimiento $following")
+            val x = MapCentre.visibleCenterX(padding[0], padding[2], w)
+            val y = MapCentre.visibleCenterY(padding[1], padding[3], h)
+            KoveLog.add("TFT", "mapa: márgenes medidos ${next.joinToString(",")} px · centro $x,$y · llegada y ${panel.guidanceBottomPx()} · guía ${KoveState.navRunning.value} · seguimiento $following")
         } catch (e: Exception) {
             KoveLog.add("TFT", "los márgenes medidos del mapa fallaron: ${e.message}")
         }

@@ -141,6 +141,18 @@ class PanelBandTest {
     }
 
     @Test
+    fun `guidance reaches the measured arrival footer unless a route card blocks it`() {
+        val footerTop = 844
+        val top = 210
+        val gap = 10
+        val full = PanelBand.guidanceHeight(top, footerTop, null, null, gap)
+        assertEquals(634, full)
+        assertEquals(824, top + PanelBand.lineHeight(full, 0, gap, gap))
+        assertEquals(380, PanelBand.guidanceHeight(top, footerTop, null, 600, gap))
+        assertEquals(270, PanelBand.guidanceHeight(top, footerTop, 400, 690, gap))
+    }
+
+    @Test
     fun `the rail uses all measured room and contracts when cards open`() {
         assertEquals(620, PanelBand.lineHeight(640, 0, 10, 10))
         assertEquals(160, PanelBand.lineHeight(280, 100, 10, 10))

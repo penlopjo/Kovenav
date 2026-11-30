@@ -165,13 +165,13 @@ object MapCentre {
         return intArrayOf(visibleCenterX(leftPx, rightPx, w), cy)
     }
 
-    /** The rider stays at two thirds of the unobstructed map height while guiding. */
+    /** The rider stays at three quarters of the unobstructed map height while guiding. */
     fun riderCentre(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
         val bottom = (h - bottomPx).coerceIn(0, h)
         val top = topPx.coerceIn(0, bottom)
         val right = (w - rightPx).coerceIn(0, w)
         val left = leftPx.coerceIn(0, right)
-        return intArrayOf(left + (right - left) / 2, top + (bottom - top) * 2 / 3)
+        return intArrayOf(left + (right - left) / 2, top + (bottom - top) * 3 / 4)
     }
 
     /** A bottom card only limits the rider when it intersects the marker's horizontal footprint. */
@@ -192,8 +192,8 @@ object MapCentre {
     }
 
     /** Padding that places the SDK camera target at the same rider centre. */
-    fun riderPadding(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int): IntArray {
-        val center = riderCentre(topPx, bottomPx, leftPx, rightPx, w, h)
+    fun riderPadding(topPx: Int, bottomPx: Int, leftPx: Int, rightPx: Int, w: Int, h: Int, anchorBottomPx: Int = bottomPx): IntArray {
+        val center = riderCentre(topPx, anchorBottomPx, leftPx, rightPx, w, h)
         val right = rightPx.coerceIn(0, w)
         val left = leftPx.coerceIn(0, w - right)
         val bottom = bottomPx.coerceIn(0, h)
