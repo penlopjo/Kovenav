@@ -172,6 +172,7 @@ internal fun MirrorService.startPintado() {
     // The framing the paint path needs: seed it from the rider, so the tile engine has a camera to ask from
     // the first frame (the field read `pantalla 0 · z 0 · conexiones 0` with no camera).
     p.seedCamera()
+    handler.removeCallbacks(paintLoop)
     handler.postDelayed(paintLoop, MirrorService.PAINT_INTERVAL_MS)
     startGpsFeed()
     KoveLog.add(

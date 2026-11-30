@@ -26,9 +26,8 @@ import kotlin.math.tan
  *   the tiles painted, not beside it.
  *
  * The rotation is **the tile layer's**, never the panel's: the rider's bearing puts the road they are
- * riding up, and the HUD, the cards and the ring do not turn around the rider. The transform is one
- * `Canvas` state ([tilesTransform]), and the points are drawn with the same numbers, so the blue line
- * and the road cannot drift.
+ * riding up, and the HUD, the cards and the ring do not turn around the rider. The painted tiles
+ * and road use [localTransform] and camera-relative coordinates, so they stay aligned.
  *
  * The JVM tests ([es.penlopjo.kovenav.MapProjectTest]) pin the three numbers: the camera lands in the
  * screen centre, east heading puts north to the right, and the tile box of a rotated screen contains
@@ -145,6 +144,31 @@ object MapProject {
         canvas.translate(cx, cy)
         canvas.rotate(-bearing)
         canvas.translate(-c[0].toFloat(), -c[1].toFloat())
+    }
+
+    /** Coordinates relative to the camera retain subpixel precision at every supported zoom. */
+    fun localPx(lat: Double, lng: Double, z: Int, camLat: Double, camLng: Double, tilePx: Int = TILE_PX): FloatArray {
+        val p = globalPx(lat, lng, z, tilePx)
+        val c = globalPx(camLat, camLng, z, tilePx)
+        return floatArrayOf((p[0] - c[0]).toFloat(), (p[1] - c[1]).toFloat())
+    }
+
+    fun localTransform(canvas: Canvas, bearing: Float, cx: Float, cy: Float) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(-bearing)
+    }
+
+    fun localRoadPath(points: List<LatLng>, z: Int, camLat: Double, camLng: Double, tilePx: Int = TILE_PX): android.graphics.Path {
+        val path = android.graphics.Path()
+        val center = globalPx(camLat, camLng, z, tilePx)
+        points.forEachIndexed { index, point ->
+            val p = globalPx(point.latitude, point.longitude, z, tilePx)
+            val x = (p[0] - center[0]).toFloat()
+            val y = (p[1] - center[1]).toFloat()
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        return path
     }
 
     /** The points of the road, in one `Path`, painted in the tile grid's pixels. */

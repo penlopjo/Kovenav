@@ -37,6 +37,24 @@ class MapProjectTest {
     private val camLng = -3.7028
 
     @Test
+    fun `local coordinates keep subpixel motion and match screen projection at high zoom`() {
+        val lat = camLat + 0.0000001
+        val lng = camLng + 0.0000001
+        for (z in intArrayOf(16, 20, 21)) {
+            val local = MapProject.localPx(lat, lng, z, camLat, camLng)
+            val global = MapProject.globalPx(lat, lng, z)
+            val center = MapProject.globalPx(camLat, camLng, z)
+            assertEquals(global[0] - center[0], local[0].toDouble(), 0.0001)
+            assertEquals(global[1] - center[1], local[1].toDouble(), 0.0001)
+            val screen = MapProject.screenPx(lat, lng, z, camLat, camLng, w, h, 0f)
+            assertEquals(w / 2f + local[0], screen[0], 0.0001f)
+            assertEquals(h / 2f + local[1], screen[1], 0.0001f)
+            assertTrue(local[0] > 0f)
+            assertTrue(local[1] < 0f)
+        }
+    }
+
+    @Test
     fun `the camera lands in the centre of the screen`() {
         val p = MapProject.screenPx(camLat, camLng, 15, camLat, camLng, w, h, 0f)
         assertEquals(w / 2f, p[0], 0.5f)

@@ -75,6 +75,13 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     private var cam: CamSnap? = null
     private val motionHandler = Handler(Looper.getMainLooper())
     private var motion: Runnable? = null
+    private var motionTarget: CamSnap? = null
+    private var followUpdates = 0
+    private var motionSteps = 0
+    private var motionSnaps = 0
+    private var repeatedTargets = 0
+    private var longestMotionGap = 0L
+    private var lastMotionStepAt = 0L
 
     /** The paint loop is kicked when the camera moves: a handlebar press must reach the encoder on the
      *  next millisecond, not on the next 33 ms tick. The service installs the door (the loop lives
@@ -122,28 +129,54 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
      *  the rider only when the bike moves, because a stopped bike with a wandering GPS bearing
      *  would spin the map. */
     override fun followTo(loc: Location) {
+        followUpdates++
         val prev = cam
         val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else (prev?.bearing ?: 0f)
         val target = CamSnap(loc.latitude, loc.longitude, prev?.zoom ?: CameraMirror.CENTER_ZOOM,
             bearing, CameraMirror.FOLLOW_TILT, CameraMirror.FROM_PANEL)
+        if (motion != null && target == motionTarget) {
+            repeatedTargets++
+            return
+        }
         stopMotion()
         if (prev == target) return
         if (prev == null || !PaintCameraMotion.shouldAnimate(prev, target)) {
+            motionSnaps++
             step(target.lat, target.lng, target.zoom, target.bearing, target.tilt)
             return
         }
         val start = SystemClock.elapsedRealtime()
+        lastMotionStepAt = 0L
         val animation = object : Runnable {
             override fun run() {
-                val fraction = (SystemClock.elapsedRealtime() - start).toFloat() / PaintCameraMotion.DURATION_MS
+                val now = SystemClock.elapsedRealtime()
+                if (lastMotionStepAt != 0L) longestMotionGap = max(longestMotionGap, now - lastMotionStepAt)
+                lastMotionStepAt = now
+                motionSteps++
+                val fraction = (now - start).toFloat() / PaintCameraMotion.DURATION_MS
                 val next = PaintCameraMotion.interpolate(prev, target, fraction)
-                step(next.lat, next.lng, next.zoom, next.bearing, next.tilt)
                 if (fraction < 1f) motionHandler.postDelayed(this, MirrorService.PAINT_INTERVAL_MS)
-                else motion = null
+                else {
+                    motion = null
+                    motionTarget = null
+                }
+                step(next.lat, next.lng, next.zoom, next.bearing, next.tilt)
             }
         }
         motion = animation
+        motionTarget = target
         motionHandler.post(animation)
+    }
+
+    internal fun motionDiagnostics(): String {
+        val result = "posiciones $followUpdates · pasos $motionSteps · saltos $motionSnaps · " +
+            "destinos repetidos $repeatedTargets · mayor intervalo $longestMotionGap ms"
+        followUpdates = 0
+        motionSteps = 0
+        motionSnaps = 0
+        repeatedTargets = 0
+        longestMotionGap = 0L
+        return result
     }
 
     override fun zoomIn() = stepZoom(1f)
@@ -236,6 +269,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     private fun stopMotion() {
         motion?.let { motionHandler.removeCallbacks(it) }
         motion = null
+        motionTarget = null
     }
 
     /** The points to frame: the road the SDK published, plus the stops on screen. Same rule as the

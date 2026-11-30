@@ -26,6 +26,9 @@ si no se pudo registrar el proveedor del SDK, sigue el GPS. El log identifica la
 El proveedor se solicita cuando el navegador está listo, no durante la creación de la aplicación.
 En el mapa pintado, los cambios próximos de posición y rumbo se interpolan durante 250 ms; los saltos
 grandes se aplican directamente y los controles manuales cancelan la interpolación.
+Las posiciones repetidas no reinician una interpolación en curso. Cada cinco segundos el log
+`movimiento TFT` cuenta posiciones, pasos, saltos y destinos repetidos, y el mayor intervalo entre
+pasos; la cadencia efectiva y la suavidad en la moto aún requieren prueba física.
 
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
 consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo

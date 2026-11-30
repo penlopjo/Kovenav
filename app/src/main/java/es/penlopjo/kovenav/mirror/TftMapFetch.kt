@@ -179,8 +179,8 @@ internal fun TftMapSource.putCached(k: String, b: Bitmap, from: String, bytes: I
         if (mem.containsKey(k)) return
         mem[k] = b
         memBytes += b.byteCount.toLong()
-        memVersion++
         val evictions = tileEvictions(mem.entries.map { it.key to it.value.byteCount }, visibleTiles, TftMapSource.MAX_MEM_BYTES)
+        if (k in visibleTiles || evictions.any { it in visibleTiles }) visibleVersion++
         for (old in evictions) {
             memBytes -= mem.remove(old)?.byteCount ?: 0
         }

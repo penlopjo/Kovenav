@@ -392,6 +392,7 @@ class MirrorService : Service() {
                         (encoder?.lagLine() ?: "sin encoder"),
                 )
                 logFrameDiagnostics()
+                paintPanel?.let { KoveLog.add("mapa", "movimiento TFT: ${it.motionDiagnostics()}") }
             }
             handler.postDelayed(this, 1000L)
         }

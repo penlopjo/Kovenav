@@ -35,7 +35,7 @@ import es.penlopjo.kovenav.ui.theme.KoveStroke
  * widths, from the same table ([KoveStroke]), so the phone card, the phone map and the bike screen
  * cannot state three different road thicknesses.
  *
- * The lines are painted **inside** [MapProject.tilesTransform] (the tile layer's rotation), so the
+ * The lines are painted **inside** [MapProject.localTransform] (the tile layer's rotation), so the
  * yellow line lands on the road, not beside it. The pins, the chevron and every letter are painted
  * **outside** it: the HUD does not turn around the rider, and a number in a pin that rotates with the
  * map is unreadable at 60 km/h.
@@ -73,7 +73,7 @@ object TftRoutePaint {
 
     /**
      * The route paint is measured once per road, not once per frame. The paint path runs at 30 fps in
-     * the pocket, so the line fires when the road, the zoom, the camera, the bearing or the mode change.
+     * the pocket, so the line fires when the road size, the zoom or the mode change.
      * The field check reads `ruta N punto(s) … caja [x0,y0][x1,y1]` with the **stroke widths in px** and
      * the `dpPx` the panel gives: if the box falls off the screen the transform is the door; if the box
      * is on the screen and the yellow is not in the PNG, the paint style is the door. The polygon the
@@ -84,7 +84,7 @@ object TftRoutePaint {
     private var lastSig = ""
 
     private fun measureLine(w: Int, h: Int, road: List<LatLng>, trail: List<LatLng>, z: Int, cam: CamSnap, dpPx: Float, mode: String, cx: Float, cy: Float) {
-        val sig = "$z:${cam.bearing}:${road.size}:${trail.size}:$mode"
+        val sig = "$z:${road.size}:${trail.size}:$mode"
         if (sig == lastSig) return
         lastSig = sig
         if (road.isEmpty() && trail.isEmpty()) {
@@ -126,14 +126,14 @@ object TftRoutePaint {
         line.style = Paint.Style.STROKE
 
         // The lines live in the tile layer's rotation, together with the tiles.
-        MapProject.tilesTransform(canvas, cam.lat, cam.lng, z, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
+        MapProject.localTransform(canvas, cam.bearing, cx, cy)
         if (trail.size >= 2) {
             line.color = TrailGray.toArgb()
             line.strokeWidth = KoveStroke.TRAIL * dpPx
-            canvas.drawPath(MapProject.roadPath(trail, z), line)
+            canvas.drawPath(MapProject.localRoadPath(trail, z, cam.lat, cam.lng), line)
         }
         if (road.size >= 2) {
-            val path = MapProject.roadPath(road, z)
+            val path = MapProject.localRoadPath(road, z, cam.lat, cam.lng)
             line.color = RouteCasing.toArgb()
             line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
             canvas.drawPath(path, line)

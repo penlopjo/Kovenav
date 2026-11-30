@@ -15,6 +15,12 @@ si la propia pantalla lo supera, se expulsan también teselas visibles por orden
 usa el centro medido de la pintura, no el centro geométrico. Una tesela aún no descargada puede seguir
 dejando un hueco hasta que llegue.
 
+Las teselas visibles se unen primero en una imagen sin rotación y la rejilla se desplaza y gira
+como una sola pieza. La posición de la rejilla y la ruta se calcula respecto a la cámara antes de
+convertirla a `Float`, conservando precisión subpíxel. El mosaico se reutiliza mientras no cambien
+la rejilla, la capa o las teselas visibles; ocupa memoria adicional a la caché de 24 MB.
+La ausencia de costuras y la fluidez siguen pendientes de comprobar en la TFT física.
+
 ## El proveedor de teselas está decidido: las teselas de Google se quedan
 
 - El rider quiere el mapa de Google (el teléfono enseña Google, la Kove tiene que enseñar el mismo
