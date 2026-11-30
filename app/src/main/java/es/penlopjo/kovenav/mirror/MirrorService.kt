@@ -302,7 +302,7 @@ class MirrorService : Service() {
             "svc",
             "camino $startPath: el móvil está ${if (phoneIsAwake()) "encendido" else "apagado"} · teléfono " +
                 "${phone.first}x${phone.second} a ${phone.third} dpi · panel $TFT_WIDTH" + "x$TFT_HEIGHT · bits/píxel " +
-                "${enc.currentBitFactor} · clave cada ${TftBitFactor.keyframesOfPath(startPath)} s",
+                "${enc.currentBitFactor} · clave cada ${enc.currentKeyframes} s",
         )
         if (!appPanelSelected && projData != null) startEspejo()
         else if (startPath == MirrorPathGate.VENTANA && !benchPaint) startAppWindow()
@@ -373,6 +373,7 @@ class MirrorService : Service() {
      * every second, and every 5 s the counters go to the log for field diagnosis.
      */
     internal var ticks = 0
+    internal val frameDiagnostics = TftFrameDiagnostics()
     private val ticker = object : Runnable {
         override fun run() {
             KoveRuntime.requestSyncFrame()
@@ -390,6 +391,7 @@ class MirrorService : Service() {
                         "${encoder?.glStatus().orEmpty()} ${frameSource?.statusLine().orEmpty()} " +
                         (encoder?.lagLine() ?: "sin encoder"),
                 )
+                logFrameDiagnostics()
             }
             handler.postDelayed(this, 1000L)
         }
@@ -425,6 +427,7 @@ class MirrorService : Service() {
 
     internal fun stopMirror() {
         handler.removeCallbacks(ticker)
+        frameDiagnostics.reset()
         KoveState.mirroring.value = false
         KoveState.serviceRunning.value = false
         KoveState.bleConnected.value = false

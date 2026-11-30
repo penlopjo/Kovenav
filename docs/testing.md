@@ -31,6 +31,12 @@ un `gradlew clean` se lleva por delante la evidencia de la sesión que se estaba
 6. **Un benchmark = un cambio.** Se mide antes y después del cambio, con la misma sesión, y se
    escriben los números, no la impresión de "se ve más fluido".
 
+Para investigar parpadeos, anotar la hora del teléfono y grabar la TFT física durante el bloqueo,
+desbloqueo y la guía. Comparar esa grabación con las líneas `TFT: transición`, `TFT: medida` y
+`el códec se reconfigura` del mismo intervalo. Sin cliente de vídeo, los cuadros se descartan: el
+banco puede medir composición y reconexión, pero no el aspecto que ve el receptor de la moto.
+Un contador GL bajo tampoco implica por sí solo un fallo: con el mapa quieto se omiten cuadros.
+
 ## Areas y scripts
 
 | script | qué hace | dónde escribe |

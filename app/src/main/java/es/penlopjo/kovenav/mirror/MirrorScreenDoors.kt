@@ -8,6 +8,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
 import android.os.Build
+import android.os.SystemClock
 
 /**
  * **Las dos puertas del cambio de ruta y la comprobación de campo, solas.** Sale de `MirrorService.kt`
@@ -28,6 +29,9 @@ internal fun MirrorService.registerScreenReceiver() {
             val on = intent?.action == Intent.ACTION_SCREEN_ON
             KoveState.phoneAwake.value = on
             handler.post {
+                val before = mode
+                val started = SystemClock.elapsedRealtime()
+                KoveLog.add("TFT", "pantalla del móvil ${if (on) "ENCENDIDA" else "APAGADA"} · inicio transición desde $before · vídeo=${KoveState.videoConnected.value}")
                 if (appPanelSelected && !benchPaint) {
                     when (MirrorPathGate.screenTarget(appPanelSelected, mode, on)) {
                         MirrorPathGate.VENTANA -> startAppWindow()
@@ -35,6 +39,12 @@ internal fun MirrorService.registerScreenReceiver() {
                     }
                 }
                 screenDoor(on)
+                KoveLog.add(
+                    "TFT",
+                    "transición $before → $mode · ${SystemClock.elapsedRealtime() - started} ms · " +
+                        "vídeo=${KoveState.videoConnected.value} · códec=${encoder?.isRunning()} · " +
+                        "bits=${encoder?.currentBitFactor} · clave=${encoder?.currentKeyframes} s · ${encoder?.glStatus()}",
+                )
             }
         }
     }

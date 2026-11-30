@@ -76,6 +76,8 @@ class PresentationEncoder(
      *  pintado nunca entró: `sin productor de textura · sin escritor GL`, `frames=0` en cada latido. */
     val mirrorPathAlive: Boolean get() = mirrorProducer != null
     val paintPathAlive: Boolean get() = glWriter != null
+    internal val paintedFrames: Int? get() = glWriter?.framesPainted
+    internal val paintProducer: Any? get() = glWriter
     /** Los cuadros que el productor del espejo lleva pintados: el latido lo lee para ver el congelador. */
     val mirrorFrames: Int get() = mirrorProducer?.framesMirrored ?: -1
     /** Los cuadros que la display del sistema puso en la superficie: la comparación con `mirrorFrames` dice
@@ -344,6 +346,7 @@ class PresentationEncoder(
         // VirtualDisplay.release() disconnects SurfaceFlinger asynchronously; if the old
         // producer is still attached, recreate the codec to get a clean surface.
         glWriter = mountGlWriter(surf) ?: run {
+            KoveLog.add("TFT", "el productor GL no pudo abrir la superficie existente: se reinicia el códec para recuperarlo")
             if (!reconfigureCodec(bitFactor, keyframes)) return
             mountGlWriter(inputSurface ?: return) ?: return
         }
@@ -351,7 +354,7 @@ class PresentationEncoder(
             "Mirror",
             "productor de pintado montado (el cuadro lo compone la app, sin display) · ${glWriter!!.statusLine()} · " +
                 "bits/píxel $bitFactor, clave cada $keyframes s, bitrate ${width * height * bitFactor} · " +
-                "el códec y el socket no se tocaron: cambiar de productor no es cambiar el códec",
+                "el socket de vídeo se conserva; véase el registro de recuperación del códec",
         )
     }
 

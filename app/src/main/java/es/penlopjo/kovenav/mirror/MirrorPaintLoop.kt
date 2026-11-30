@@ -48,7 +48,9 @@ internal fun MirrorService.paintTick() {
     if (src.needsPaint()) {
         // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
         // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
-        val bmp = runCatching { src.compose() }.getOrNull()
+        val bmp = runCatching { src.compose() }.onFailure { e ->
+            KoveLog.add("TFT", "no se pudo componer el cuadro: ${e.javaClass.simpleName}: ${e.message}")
+        }.getOrNull()
         if (bmp != null) {
             runCatching { enc.paintFrame(bmp) }
                 .onFailure { e ->

@@ -7,19 +7,9 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
-import es.penlopjo.kovenav.core.TftBitFactor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-
-private fun PresentationEncoder.prepareAppWindow(): Boolean {
-    if (isRunning()) return true
-    if (!ensureCodec()) return false
-    if (!TftBitFactor.needsRestart(currentBitFactor, currentKeyframes, TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)) {
-        return true
-    }
-    return reconfigureCodec(TftBitFactor.MIRROR, TftBitFactor.MIRROR_KEYFRAMES)
-}
 
 /** The app's live panel writes directly to the codec, without screen capture. */
 internal fun MirrorService.startAppWindow() {
@@ -32,7 +22,7 @@ internal fun MirrorService.startAppWindow() {
     }
     stopPintadoPath()
     stopEspejoPath()
-    if (!enc.prepareAppWindow()) {
+    if (!enc.ensureCodec()) {
         KoveLog.add("TFT", "no se pudo abrir el códec de la ventana · se intenta el pintado")
         startPintado()
         return

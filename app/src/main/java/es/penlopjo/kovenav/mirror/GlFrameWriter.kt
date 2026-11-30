@@ -128,7 +128,9 @@ class GlFrameWriter(
         if (eglSurface == EGL14.EGL_NO_SURFACE) return
         val t0 = SystemClock.elapsedRealtime()
         runCatching {
-            EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
+            check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) {
+                "eglMakeCurrent falló: 0x${EGL14.eglGetError().toString(16)}"
+            }
             GLES20.glViewport(0, 0, width, height)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             val t1 = SystemClock.elapsedRealtime()
@@ -144,12 +146,18 @@ class GlFrameWriter(
             GLES20.glDisableVertexAttribArray(aPos)
             GLES20.glDisableVertexAttribArray(aTex)
             val t2 = SystemClock.elapsedRealtime()
-            EGL14.eglSwapBuffers(display, eglSurface)
+            check(EGL14.eglSwapBuffers(display, eglSurface)) {
+                "eglSwapBuffers falló: 0x${EGL14.eglGetError().toString(16)}"
+            }
             swapMs = SystemClock.elapsedRealtime() - t2
             framesPainted += 1
             lastPaintMs = SystemClock.elapsedRealtime() - t0
+            if (lastError.isNotEmpty()) KoveLog.add("TFT", "el pintado GL se ha recuperado")
+            lastError = ""
         }.onFailure { e ->
-            lastError = "la app no pudo pintar el frame GL: ${e.message}"
+            val error = "la app no pudo pintar el frame GL: ${e.message}"
+            if (lastError != error) KoveLog.add("TFT", error)
+            lastError = error
         }
     }
 
