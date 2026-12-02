@@ -16,7 +16,6 @@ import android.view.Surface
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.TftBitFactor
 
@@ -411,7 +410,7 @@ class PresentationEncoder(
             KoveLog.add(
                 "TFT",
                 "el códec se reconfigura con $newFactor bits/píxel y clave cada $newKeyframes s " +
-                    "(capa ${MapLayers.tileLyrs(KoveState.mapType.value)}) · bitrate ${width * height * newFactor} " +
+                    "(capa ${tileLayer(KoveState.mapType.value)}) · bitrate ${width * height * newFactor} " +
                     "· la Kove se recoloca con el próximo sync · el socket de vídeo no se cerró",
             )
         }.onFailure { e ->

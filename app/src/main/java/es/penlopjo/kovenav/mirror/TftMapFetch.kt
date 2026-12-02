@@ -8,7 +8,6 @@ import android.net.NetworkRequest
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.MapPrefetch
 import es.penlopjo.kovenav.core.MapProject
@@ -50,7 +49,7 @@ internal fun TftMapSource.fetchLoop() {
         val lat = p[0]; val lng = p[1]; val zoom = p[2]; val type = p[3].toInt(); val bearing = p[4].toFloat()
         val z = zoom.toInt().coerceIn(3, 21)
         lastZoom = z
-        val t = MapLayers.tileLyrs(type)
+        val t = tileLayer(type)
         lastLayer = t
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, p[5].toFloat(), p[6].toFloat())
         val need = tilesNeeded(lat, lng, z, t, bearing, box)
@@ -137,9 +136,14 @@ internal fun TftMapSource.fetchVia(conn: TftMapSource.Conn, k: String) {
     // answers JPEG (72,5 KB) and roads answers a paletted PNG (16,5 KB), and decoding
     // + re-encoding a photo tile to PNG cost CPU, disk and a quality loss the rider
     // reads as a blurred map. `BitmapFactory` sniffs the format on the load.
-    val raw = conn.fetch(parts[1].toInt(), parts[2].toInt(), z, parts[3])
+    val t = parts[3]
+    val raw = if (Tft2DTiles.enabled && Tft2DTiles.isRoadmapLayer(t)) {
+        Tft2DTiles.fetchTile(dataNet, z, parts[1].toInt(), parts[2].toInt(), KoveState.nightMode.value)
+    } else {
+        conn.fetch(parts[1].toInt(), parts[2].toInt(), z, t)
+    }
     netMs = SystemClock.elapsedRealtime() - t0
-    if (raw == null) return    // `Conn.fetch` logged the reason once, and closed its socket
+    if (raw == null) return    // the reason is logged by the fetch that failed
     runCatching {
         java.io.FileOutputStream(f.absolutePath).use { it.write(raw) }
     }

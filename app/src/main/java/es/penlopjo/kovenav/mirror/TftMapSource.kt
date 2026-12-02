@@ -70,6 +70,14 @@ import kotlin.math.floor
  * The cache lives in the phone's own files dir, so a ride that repeats a road asks nothing, and the
  * panel paints the map from disk.
  */
+/** The tile layer code for the current camera: roads go to the official 2D Tiles API when the
+ *  prototype is on (day `m`, night `m-n`, so the stitched grid is not confused across night toggles),
+ *  satélite/híbrido/relieve keep the mt1 code unchanged. */
+internal fun tileLayer(mapType: Int): String {
+    val night = KoveState.nightMode.value
+    return if (Tft2DTiles.enabled) Tft2DTiles.layerCode(mapType, night) else MapLayers.tileLyrs(mapType)
+}
+
 class TftMapSource(context: Context, val width: Int, val height: Int) {
 
     internal val cacheDir = File(context.getExternalFilesDir(null), "mapcache/tiles").also { it.mkdirs() }
@@ -166,7 +174,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
     fun request(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float, cx: Float, cy: Float) {
         val z = zoom.toInt().coerceIn(3, 21)
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
-        val visible = tilesNeeded(lat, lng, z, MapLayers.tileLyrs(mapType), bearing, box).toSet()
+        val visible = tilesNeeded(lat, lng, z, tileLayer(mapType), bearing, box).toSet()
         val now = SystemClock.elapsedRealtime()
         val request = synchronized(lock) {
             val changed = visible != visibleTiles
@@ -186,7 +194,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
      *  arrived are left as the base background, so the frame is ready and fills as tiles land. */
     fun drawTiles(canvas: Canvas, lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float, cx: Float, cy: Float): Int {
         val z = zoom.toInt().coerceIn(3, 21)
-        val t = MapLayers.tileLyrs(mapType)
+        val t = tileLayer(mapType)
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
         val layerWidth = (box[2] - box[0] + 1) * tilePx
         val layerHeight = (box[3] - box[1] + 1) * tilePx
@@ -248,7 +256,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
     fun countCached(lat: Double, lng: Double, zoom: Double, mapType: Int, bearing: Float,
                     cx: Float = width / 2f, cy: Float = height / 2f): Int {
         val z = zoom.toInt().coerceIn(3, 21)
-        val t = MapLayers.tileLyrs(mapType)
+        val t = tileLayer(mapType)
         val box = MapProject.tileBox(lat, lng, z, width, height, bearing, tilePx, cx, cy)
         var n = 0
         synchronized(lock) {
