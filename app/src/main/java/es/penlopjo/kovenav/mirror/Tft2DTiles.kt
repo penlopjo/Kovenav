@@ -26,14 +26,27 @@ import org.json.JSONObject
 internal object Tft2DTiles {
     internal const val HOST = "tile.googleapis.com"
     internal const val DAY_KEY = "m-2d"
-    internal const val NIGHT_KEY = "m-2d-n"
+    /** Cache key for night tiles. ``m-2d-n2`` (not ``m-2d-n``) because the first ``m-2d-n`` tiles
+     *  on disk were cached with a broken style (day look); bumping the key forces a fresh fetch. */
+    internal const val NIGHT_KEY = "m-2d-n2"
 
     /** Prototype switch: `true` = roads go to the official API, `false` = roads back to mt1. */
     @Volatile internal var enabled = true
 
-    /** The dark style: road labels soft grey on a dark navy, POI off. Measured at z16/31904/24400. */
+    /**
+     * The dark style, measured at z16/31904/24400 (avg RGB ~42,53,69): base #242f3e, roads #38414e,
+     * water #17263c, road labels soft grey on navy with a dark stroke, POI off.
+     *
+     * Only these elementTypes are accepted by the API. Verified on device (tile probes):
+     * `elementType=highway` (any featureType), `elementType=road`, `elementType=stroke`,
+     * `labels.icon.fill`/`labels.icon.stroke` and `poi.fill` each make the whole session render the
+     * day style, and `highways` (plural) does too. POI markers are also not rendered by this style —
+     * the poi `visibility:off` styler is accepted but silently ignored (byte-identical tile).
+     * The warm-tan highway of the old exploratory session (#746855) is therefore not achievable
+     * here; the roads stay grey (#38414e).
+     */
     private const val NIGHT_STYLES =
-        """[{"elementType":"labels.text.fill","stylers":[{"color":"#94a0b6"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#3a4557"}]},{"elementType":"labels.icon.fill","stylers":[{"color":"#8a99b3"}]},{"elementType":"labels.icon.stroke","stylers":[{"color":"#3a4557"}]},{"elementType":"poi.fill","stylers":[{"color":"#3a4557"}]}]"""
+        """[{"elementType":"geometry","stylers":[{"color":"#242f3e"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#38414e"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#17263c"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#94a0b6"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#3a4557"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"visibility":"off"}]}]"""
 
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
