@@ -97,7 +97,7 @@ object TftRoutePaint {
         var y0 = Float.MAX_VALUE
         var y1 = -Float.MAX_VALUE
         road.forEach { ll ->
-            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, TftFrameScale.TILE_PX, cx, cy)
             x0 = minOf(x0, p[0]); x1 = maxOf(x1, p[0]); y0 = minOf(y0, p[1]); y1 = maxOf(y1, p[1])
         }
         val box = if (road.isEmpty()) "caja -" else "caja [${x0.toInt()},${y0.toInt()}][${x1.toInt()},${y1.toInt()}] (${(x1 - x0).toInt()} x ${(y1 - y0).toInt()} px)"
@@ -110,9 +110,9 @@ object TftRoutePaint {
     }
 
     /**
-     * The three lines, the pins and the rider. `dpPx` is the panel's dp→px factor (the Kove screen is
-     * 320 dpi, so a token of 11 dp is 22 px on the bike screen, and the same token is 11 dp on the
-     * phone's `GoogleMap` line): the widths come from [KoveStroke], so both surfaces pay one table.
+     * The three lines, the pins and the rider. `dpPx` is the frame dp→px factor (panel density times
+     * [TftFrameScale.ELEMENT_SCALE], so a 44 dp tile is ~66 px on the bike screen — the same relative
+     * size the phone draws): the widths come from [KoveStroke], so both surfaces pay one table.
      */
     fun draw(canvas: Canvas, cam: CamSnap, w: Int, h: Int, dpPx: Float, cx: Float = w / 2f, cy: Float = h / 2f) {
         val z = cam.zoom.toInt().coerceIn(3, 21)
@@ -131,10 +131,10 @@ object TftRoutePaint {
         if (trail.size >= 2) {
             line.color = TrailGray.toArgb()
             line.strokeWidth = KoveStroke.TRAIL * dpPx
-            canvas.drawPath(MapProject.localRoadPath(trail, z, cam.lat, cam.lng), line)
+            canvas.drawPath(MapProject.localRoadPath(trail, z, cam.lat, cam.lng, TftFrameScale.TILE_PX), line)
         }
         if (road.size >= 2) {
-            val path = MapProject.localRoadPath(road, z, cam.lat, cam.lng)
+            val path = MapProject.localRoadPath(road, z, cam.lat, cam.lng, TftFrameScale.TILE_PX)
             line.color = RouteCasing.toArgb()
             line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
             canvas.drawPath(path, line)
@@ -147,7 +147,7 @@ object TftRoutePaint {
         // The pins and the rider are painted in screen space: the letters do not rotate.
         val pinR = KoveSize.TILE * dpPx / 2f
         stops.forEachIndexed { i, ll ->
-            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, MapProject.TILE_PX, cx, cy)
+            val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, TftFrameScale.TILE_PX, cx, cy)
             val isStart = stops.size > 1 && i == 0
             val isEnd = i == stops.size - 1
             fill.color = if (isStart) CartCyan.toArgb() else if (isEnd) CartBrownDark.toArgb() else RouteYellow.toArgb()
@@ -177,15 +177,15 @@ object TftRoutePaint {
                 if (index == 0) chevron.moveTo(point.first, point.second) else chevron.lineTo(point.first, point.second)
             }
             chevron.close()
-            canvas.drawPath(chevron, whiteRing())
+            canvas.drawPath(chevron, whiteRing(dpPx))
             canvas.drawPath(chevron, fill)
         }
     }
 
-    private fun whiteRing(): Paint {
+    private fun whiteRing(dpPx: Float): Paint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 3f
+        p.strokeWidth = 3f * dpPx / 2f
         p.color = CartWhite.toArgb()
         return p
     }

@@ -147,3 +147,9 @@ val RadarPale = Color(0xFFB4B4B4)
 /** The outline a pin is drawn with over the map: the casing black of `NAVIGATIONLINE_STROKE_COLOR_BOTTOM`
  *  at 25 %, so the pin edge does not compete with the road it sits on. */
 val PinShadow = Color(0x40000000)
+
+/** The POI letters of the route line: the rider asked for a blue that reads on the night map and
+ *  the 47 % black card in both modes. CartoDroid has no blue token (its action is cyan), so the
+ *  blue is the app's own, one value in both modes: the label is a POI of the corridor, and a POI
+ *  that changes colour mid-ride is not a POI. */
+val PoiBlue = Color(0xFF5BB8FF)

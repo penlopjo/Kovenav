@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.mirror
 
 import android.Manifest
 import android.content.Context
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.Bundle
@@ -27,10 +28,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
-import es.penlopjo.kovenav.core.RouteDraw
-import es.penlopjo.kovenav.core.RouteDrawAction
 import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.ui.Prediction
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.kovePalInt
 import es.penlopjo.kovenav.ui.theme.RouteYellow
@@ -96,7 +94,23 @@ class TftWindow(
         .createDisplayContext(display)
         .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 
-    private val navigationView = NavigationView(windowContext)
+    /** The map context renders at the phone's relative density: the same CSS size on the 600 px
+     * Kove screen as the same CSS size on the ~1080 px phone. Everything the SDK draws on the map —
+     * the tiles, the blue dot, the Google marca — lives in the map context, so they all land at
+     * the same relative size the phone shows. The panel stays in the 320 dpi window context (it
+     * is calibrated against 2.0). */
+    private val panelDensity: Float = windowContext.resources.displayMetrics.density
+    private val phoneDensity: Float = base.resources.displayMetrics.density
+    private val phoneWidthPx: Int = base.resources.displayMetrics.widthPixels
+    private val mapDensity: Float =
+        if (phoneDensity > 0f && phoneWidthPx > 0) phoneDensity * MirrorService.TFT_WIDTH / phoneWidthPx else panelDensity
+    private val mapContext: Context = base
+        .createDisplayContext(display)
+        .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(160) })
+        .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+
+
+    private val navigationView = NavigationView(mapContext)
 
     /** The planning UI of the panel, as a view tree. It is the control layer of the ring on
      *  the bike screen (see [TftPanelOverlay]). */
@@ -198,7 +212,7 @@ class TftWindow(
         // The panel is the live map the handlebar keys act on, and the route the phone
         // plans is drawn on it: both are set here, so they live as long as mirroring.
         KoveRuntime.panel = this
-        KoveRuntime.frameRoute = { drawRoute() }
+        KoveRuntime.frameRoute = { drawPanelRoute(overlay) }
         // onMapReady runs on the main looper: an exception there kills the process
         // (the window opened blank and closed), so it is recorded, not propagated.
         navigationView.getMapAsync { map ->
@@ -240,7 +254,7 @@ class TftWindow(
         KoveLog.add(
             "TFT",
             "mapa listo (padding top ${MirrorService.TFT_HEIGHT / 8} · bottom " +
-                "${MirrorService.TFT_HEIGHT / 4} px)",
+                "${MirrorService.TFT_HEIGHT / 4} px · densidad ${String.format("%.2f", mapDensity)})",
         )
 
         // The blue dot and the panel's own GPS feed need the location permission. The
@@ -259,10 +273,10 @@ class TftWindow(
         }
 
         overlay = MapRouteOverlay(map)
-        drawRoute()
+        drawPanelRoute(overlay)
         val s = scope ?: return
         s.launch {
-            combine(KoveRuntime.route, RouteStore.coords) { r, _ -> r }.collect { drawRoute(it) }
+            combine(KoveRuntime.route, RouteStore.coords) { r, _ -> r }.collect { drawPanelRoute(overlay, it) }
         }
         // The phone preview's map-type bar moves the TFT map too: same Flow, no polling.
         s.launch { KoveState.mapType.collectLatest { t -> runCatching { map.setMapType(t) } } }
@@ -275,23 +289,11 @@ class TftWindow(
         s.launch {
             KoveState.navRunning.collectLatest { running ->
                 mapPadding?.update()
-                if (running) overlay?.releaseForGuidance() else drawRoute()
+                if (running) overlay?.releaseForGuidance() else drawPanelRoute(overlay)
             }
         }
         // The gray trail already driven, from the 1 Hz feed.
         s.launch { KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) } }
-    }
-
-    /** Waypoints with known coordinates, in order, as line + markers. */
-    private fun drawRoute(route: List<Prediction> = KoveRuntime.route.value) {
-        val o = overlay ?: return
-        val plan = RouteDraw.plan(route, RouteStore.coords.value)
-        if (plan.action == RouteDrawAction.CLEAR) {
-            o.clear()
-            KoveLog.add("route", "la ruta de la TFT no tiene coordenadas (${route.size} waypoint(s)): el gráfico se limpia")
-            return
-        }
-        o.draw(plan.points, plan.names)
     }
 
     /**

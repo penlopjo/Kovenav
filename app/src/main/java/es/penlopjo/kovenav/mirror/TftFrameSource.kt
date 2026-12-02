@@ -217,7 +217,7 @@ class TftFrameSource(
             // rider's chevron. Paint mode has no `GoogleMap`, so the app draws the road itself
             // (`TftRoutePaint`), from `KoveState.routeEnvelope`.
             tftTrace("KoveNav TFT route draw") {
-                TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density, centre[0].toFloat(), centre[1].toFloat())
+                TftRoutePaint.draw(canvas, cam, width, height, panel.resources.displayMetrics.density * TftFrameScale.ELEMENT_SCALE, centre[0].toFloat(), centre[1].toFloat())
             }
         }
         routeMs = SystemClock.elapsedRealtime() - tR
@@ -245,7 +245,7 @@ class TftFrameSource(
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String =
-        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()}"
+        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()} · frame TILE_PX ${TftFrameScale.TILE_PX} x ELEMENT_SCALE ${TftFrameScale.ELEMENT_SCALE}"
 
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */

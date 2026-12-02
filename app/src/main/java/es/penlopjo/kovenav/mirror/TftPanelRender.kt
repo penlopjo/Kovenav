@@ -44,6 +44,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.PoiBlue
 
 /**
  * The render of the paginated sections, split from [TftPanelOverlay]: the quick chips,
@@ -468,12 +469,13 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         lineView.invalidate()
         lineLabels.removeAllViews()
         for (pl in placed) {
-            // el mismo color semántico que el móvil: radar y destino son atención (amarillo CRTDRD), la
-            // parada es la tinta de la ruta, el POI del corredor es acción (cian CRTDRD)
+            // radar y destino son atención (amarillo), la parada es la tinta de la ruta, y el
+            // POI del corredor es el azul propio de la app: el cian de la acción se confunde con
+            // la carretera pintada y las letras no se ven con la pantalla del móvil apagada
             val ink = when (pl.mark.kind) {
                 RouteLine.DEST, "radar" -> p.warn
                 RouteLine.WP -> p.ink
-                else -> p.accent
+                else -> PoiBlue.toArgb()
             }
             val tv = skin.tv(
                 RouteLine.tag(pl.mark),

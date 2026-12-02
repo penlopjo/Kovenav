@@ -154,11 +154,12 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
         override fun onLost(n: Network) { if (dataNet == n) dataNet = null }
     }
 
-    /** The drawn tile: 256 px, asked at `scale=2` so one tile is 512 px on the bike screen
-     *  (`MapProject.TILE_PX`, the same number the projection is written with). */
+    /** The fetched tile: 256 px, asked at `scale=2` so the source bitmap is 512 px. The drawn size
+     *  is [TftFrameScale.TILE_PX]: the frame shows the same ground span as the phone, not a tile
+     *  per 512 px of bike screen. */
     internal val tile = 256
     internal val scale = 2
-    internal val tilePx = tile * scale
+    internal val tilePx = TftFrameScale.TILE_PX
 
     /** Ask for the tiles around a camera, **without** touching the network here: the frame source
      *  composes on the main thread, and `NetworkOnMainThreadException` was measured in the bench. */
@@ -205,7 +206,12 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
                     for (ty in box[1]..box[3]) {
                         for (tx in box[0]..box[2]) {
                             val b = mem[key(z, tx, ty, t)] ?: continue
-                            lc.drawBitmap(b, ((tx - box[0]) * tilePx).toFloat(), ((ty - box[1]) * tilePx).toFloat(), null)
+                            // The source bitmap is the fetched 512 px (256 @ scale=2); the drawn size is
+                            // [TftFrameScale.TILE_PX], so the layer stitches tiles at the size the
+                            // frame wants, and the downscale keeps the text sharp.
+                            val dstX = (tx - box[0]) * tilePx
+                            val dstY = (ty - box[1]) * tilePx
+                            lc.drawBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), android.graphics.Rect(dstX, dstY, dstX + tilePx, dstY + tilePx), null)
                             drawn++
                         }
                     }

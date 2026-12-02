@@ -50,3 +50,30 @@ internal object TftPanelScale {
     const val VARIANTS_PAGE = 4
     const val CATS_PAGE = 6
 }
+
+/**
+ * **La escala del frame pintado** (teselas, ruta, pins, flecha del rider): la superficie que
+ * `TftFrameSource` pinta alrededor del panel. Es una superficie aparte — el panel ya tiene su
+ * factor ([TftPanelScale.PANEL_SCALE]) — y se calibra con el mismo patrón: el banco escribe el
+ * factor y el campo lo ajusta.
+ *
+ * Hoy la pantalla del móvil muestra ~930 m de ancho a zoom 16 (≈1080 px a 440 dpi, 1.53 teselas); la pantalla
+ * de la Kove (600 px, 320 dpi) muestra la misma información a zoom 16 con teselas de 512 px:
+ * ~714 m de ancho (1.17 teselas), y la ruta, los pins y la flecha salen ~30 % **más grandes** que en el
+ * móvil. La fórmula que trae el TFT a la misma tierra del móvil es `704 · 600 / 1080 = 392`
+ * (1.53 teselas de 600 px, la misma fracción del móvil).
+ *
+ * **La fuente de la tesela no cambia** (sigue siendo 256 px a `scale=2`, 512 px de bitmap): aquí
+ * solo cambia el tamaño **pintado**, una reducción que agudiza en vez de borrar. Los pins y la
+ * flecha usan [ELEMENT_SCALE]: el chevron de 44 dp es 121 px en el móvil (11,2 % de la pantalla)
+ * y 88 px hoy en la Kove (14,7 %); 0,75 lo deja en ~66 px (11,0 %), la misma proporción.
+ *
+ * El Kove HUD (flecha de giro, datos de la bici) no se escala: es geometría de ventana.
+ * Calibrar a ojo en el campo: el banco imprime el factor en `TftFrameSource.costLine`.
+ */
+internal object TftFrameScale {
+    /** Los px pintados por tesela en la pantalla de la Kove. */
+    const val TILE_PX = 392
+    /** El multiplicador de la ruta, los pins y la flecha del rider. */
+    const val ELEMENT_SCALE = 0.75f
+}
