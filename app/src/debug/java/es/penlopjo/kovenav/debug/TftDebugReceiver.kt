@@ -154,6 +154,17 @@ class TftDebugReceiver : BroadcastReceiver() {
                 paintBench(context, GoogleMap.MAP_TYPE_HYBRID, 90f, true)
             }
             ACTION_SATELLITE -> paintBench(context, GoogleMap.MAP_TYPE_SATELLITE, 90f, true)
+            ACTION_NIGHT -> {
+                // The night question, same paint path as the day bench: the official 2D Tiles serves
+                // the dark style, so the layer stays roadmap and the night key/wash kick in. The PNG
+                // the dump writes shows the dark tiles + route, and the warm loop reports the tiles
+                // the night fetch answers.
+                // The night stays on for the window: the service paints the dump and the rider's
+                // picture is the night one — the bench measures what the field rides. MainActivity
+                // re-reads the prefs at relaunch, so the phone goes back to the rider's setting.
+                KoveState.nightMode.value = true
+                paintBench(context, KoveState.mapType.value, 0f, true)
+            }
             ACTION_BURST -> burstBench(context)
             ACTION_RING -> ringBench(context)
         }
@@ -401,6 +412,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_PAINT_CLEAN = "es.penlopjo.kovenav.DEBUG_TFT_PAINT_CLEAN"
         const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
+        const val ACTION_NIGHT = "es.penlopjo.kovenav.DEBUG_TFT_NIGHT"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
         const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"

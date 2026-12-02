@@ -57,6 +57,7 @@ param(
     [switch]$Grow,                 # mide los KB de la cache antes y despues
     [switch]$Keep,                 # no para el servicio al final
     [switch]$NoRoute,              # hoja sin ruta, sin guia y sin vigilancia: el panel solo, para medir la forma
+    [switch]$Night,                # la capa nocturna (2D Tiles oscuro): el mismo banco con el estilo noche
     [int]$DozeMs = 15000,          # el timeout de pantalla que el banco pone para llegar a Dozing
     [int]$DozeMax = 45,            # segundos que el banco espera a Dozing antes de dar la puerta por cerrada
     [string]$Serial = ''
@@ -232,7 +233,7 @@ Wake-Up $adb
 Start-Sleep -Seconds 2
 $wake1 = Wakefulness $adb
 
-"banco: arranco con $wake1 · capa $Layer · pans $Pans · ventana $Seconds s · asleep: $Asleep"
+"banco: arranco con $wake1 · capa $Layer · night: $Night · pans $Pans · ventana $Seconds s · asleep: $Asleep"
 
 # 2. el servicio: sin aceptacion de captura el espejo se niega y entra el pintado (la via del banco).
 # El broadcast va con `-n` (componente explicito): con `targetSdk` 26+ un receiver del manifest NO recibe
@@ -245,6 +246,7 @@ Start-Sleep -Seconds 4
 $action = 'DEBUG_TFT_PAINT'
 if ($Layer -eq 'y') { $action = 'DEBUG_TFT_HYBRID' }
 if ($Layer -eq 's') { $action = 'DEBUG_TFT_SATELLITE' }
+if ($Night) { $action = 'DEBUG_TFT_NIGHT' }
 if ($NoRoute) { $action = 'DEBUG_TFT_PAINT_CLEAN' }
 & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.$action > NUL" | Out-Null
 
@@ -295,6 +297,12 @@ if (-not $Keep) {
 # el log del banco es la cola de la sesion: lo que escribio el app despues del conteo base
 $log = Join-Path $dir 'logs\kovenav.log'
 Pull-AppFile $adb "$box/logs/kovenav.log" $log | Out-Null
+# el PNG que el receiver dump"a: lo sube a la sesion junto al log, para tools/png-probe.py
+$pngPath = "$box/tft_frame.png"
+$pngOut = Join-Path $dir 'tft_frame.png'
+if (-not (Pull-AppFile $adb $pngPath $pngOut)) {
+    Write-Host "el telefono no devolvio el PNG (¿el bench no compuso?)" -ForegroundColor Yellow
+}
 if (-not (Test-Path $log)) { 'el telefono no devolvio el log (¿el app sin correr, o la caja bloqueada?)'; exit 1 }
 $text = [IO.File]::ReadAllText($log, [Text.Encoding]::UTF8)
 $lines = ($text -split "`n") | Where-Object { $_ }
