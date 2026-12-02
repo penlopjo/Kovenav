@@ -48,7 +48,7 @@ data class OsmGuidance(
  * The projection is [RoadPois.projectFull], the same one the radar corridor and the progress
  * bar use, so the km the rider reads in the progress bar, the km a radar is alerting at, and
  * the km the guide announces are **one** number. A second projection would put the radar card
- * and the turn card on two different metres.
+ * and the TFT panel on two different metres.
  *
  * The odometer of the steps comes from the router's own `distance` fields, so the metres to a
  * maneuver are the metres OSRM measured along the road. The projection is on the polyline, so
@@ -117,7 +117,7 @@ object OsmGuide {
     }
 
     /** The guidance as the payload the phone cards and the Kove HUD already read: publishing
-     *  [KoveState.tbt] from the router guide makes the phone turn card show the OSM step, with
+     *  [KoveState.tbt] from the router guide makes the TFT panel show the OSM step, with
      *  no card code added, because `TbtInfo` is the shape both surfaces take.
      *
      *  `maneuver` stays `-1`: it is the **SDK** maneuver int, and an OSM route has none. The Kove

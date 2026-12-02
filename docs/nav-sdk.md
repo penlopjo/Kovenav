@@ -51,9 +51,9 @@ accesibilidad `min`). La sonda una sola vez por guía escribe
 
 Medido (1080x2400, guiando): el panel de indicaciones llena hasta **515 px**, la carta de
 tiempo/llegada empieza en **2064 px**, y el raíl de la línea de ruta entre las dos paredes es de
-**535 dp**. La carta de giros, la de radar y la línea de la app pintan **entre** las dos.
+**535 dp**. La carta de radar y la línea de la app pintan **entre** las dos.
 
-- La carta de giros **de la app** (`PhoneGuidanceCards`) y la del SDK no se solapan; la app cuelga
+- La carta de radar **de la app** (`PhoneGuidanceCards.RadarCard`) y la del SDK no se solapan; la app cuelga
   su carta debajo de la ranura `KoveSize.SDK_TOP` (64 dp).
 - La aritmética de las bandas, la sonda y el `LaunchedEffect` del log están en
   `docs/route-line.md`; la comprobación de campo, en `docs/testing.md`.

@@ -139,8 +139,6 @@ object RemoteUiKeys {
     // ---------------------------------------------------------------- the route card
     const val CARD_START = "card-start"
     const val CARD_CLEAR = "card-clear"
-    /** The phone guidance card owns its stop square; the right column has the shared `■` tile. */
-    const val GUIDANCE_STOP = "guidance-stop"
 
     // ---------------------------------------------------------------- the prefix
     // The **route card** is the only surface that draws the routes section, behind `🛣`, in planning

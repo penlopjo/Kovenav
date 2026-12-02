@@ -1,83 +1,25 @@
 package es.penlopjo.kovenav.ui
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import es.penlopjo.kovenav.core.CameraMirror
-import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarAhead
-import es.penlopjo.kovenav.core.RadarOnRoute
-import es.penlopjo.kovenav.core.RadarStore
-import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.core.RouteVariant
-import es.penlopjo.kovenav.core.RouteVariants
-import es.penlopjo.kovenav.core.RoadPoi
-import es.penlopjo.kovenav.core.RoutingFlags
-import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.core.GuidanceArrow
-import es.penlopjo.kovenav.core.TbtInfo
-import es.penlopjo.kovenav.kove.KoveProtocol
-import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
-import kotlinx.coroutines.delay
-import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveType
-import es.penlopjo.kovenav.ui.theme.KoveSize
 
 /**
  * The speed-camera card, in CartoDroid's own attention colour: the limit painted in
@@ -141,97 +83,3 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
         }
     }
 }
-
-/**
- * The phone turn card: the maneuver, the metres to the maneuver, the kilometres left, and the
- * red square that stops the guidance. The SDK card is the SDK's own UI and is not ours to mark up
- * (`StylingOptions` only tints it); this card is the app card for the same guided ride, so the
- * rider sees the next step even when the SDK card is not on the phone map, and `■` is painted on
- * the card itself, not only in the right column.
- *
- * The card uses the same TBT payload as the Kove HUD: `guidanceText` is the router instruction
- * when OSM is guiding, `maneuverIcon` is the Google maneuver bitmap when the SDK is guiding, and
- * `KoveProtocol.koveIcon` maps the SDK maneuver int to the Kove icon table. A card without a step
- * is not painted (`GuidanceCard.visible`).
- *
- * **Physical test required**: the card is a map surface, so the turn glyph, the SDK bitmap, the
- * red square and the top band padding must be seen on the phone with the bike guiding.
- */
-@Composable
-internal fun GuidanceTurnCard(
-    tbt: TbtInfo,
-    night: Boolean,
-    onStop: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val pal = kovePalNow()
-    val icon = if (KoveState.osmRiding.value) {
-        KoveState.osmGuidance.value?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
-    } else {
-        KoveProtocol.koveIcon(tbt.maneuver)
-    }
-    val glyph = GuidanceArrow.glyphOf(icon)
-    val meters = if (tbt.distanceToStepMeters >= 0) "${tbt.distanceToStepMeters} m" else null
-    val remaining = if (tbt.remainingMeters >= 0) "${"%.1f".format(tbt.remainingMeters / 1000.0)} km" else null
-    val summary = listOfNotNull(meters, remaining).joinToString(" · ")
-    val title = when {
-        tbt.guidanceText.isNotBlank() -> tbt.guidanceText
-        tbt.road.isNotBlank() -> "Seguir por ${tbt.road}"
-        else -> "Guía"
-    }
-
-    Row(
-        modifier = modifier
-            .width(KoveSize.GUIDE_CARD_W.dp)
-            .koveSurface(
-                radius = KoveShape.CARD,
-                elev = KoveElev.CARD,
-                stroke = KoveStroke.ACCENT,
-                accent = pal.warn,
-                fill = pal.fill,
-            )
-            .padding(KoveSpace.ROW_V.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
-    ) {
-        // The maneuver plate is CartoDroid's attention yellow, with the SDK bitmap when the SDK
-        // has one, and the Kove icon glyph when the router has no bitmap. The red square is the
-        // stop door, so it sits on the card the rider is looking at.
-        Box(
-            modifier = Modifier
-                .size(KoveSize.LIMIT_CIRCLE.dp)
-                .background(pal.warn, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            val bmp = tbt.maneuverIcon
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "manipura",
-                    modifier = Modifier.size(KoveSize.MANEUVER_ICON.dp),
-                    colorFilter = ColorFilter.tint(GuidanceArrowInk),
-                )
-            } else {
-                Text(glyph, style = KoveType.cardTitle, color = GuidanceArrowInk)
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = KoveType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (summary.isNotBlank()) {
-                Text(summary, style = KoveType.meta, color = pal.soft)
-            }
-            Text("guía en marcha", style = KoveType.caption, color = pal.warn)
-        }
-        RowActionChip(
-            RemoteUiKeys.GUIDANCE_STOP,
-            RemoteUiKeys.TILE_STOP,
-            "Parar la guía",
-            night,
-            pal.onDanger,
-            KoveSize.TILE.dp,
-            onStop,
-            fill = pal.danger,
-        )
-    }
-}
-

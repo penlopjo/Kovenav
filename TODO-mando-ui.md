@@ -24,7 +24,7 @@ los 5 botones Bluetooth, con guantes, y con el móvil dormido en el bolsillo.
 
 - `.\gradlew.bat test`: **51 clases, 394 tests**, 0 fallos, 0 errores (`tmp/jvm/2026-11-28-test/`).
 - `tools/ring-keys.ps1`: móvil **43** / TFT **38**, subconjunto, sin claves `routes`, sin claves de
-  radar en la carta, `📍` **no** es clave, `guidance-stop` es hueco sólo de móvil, `ajustes/*`
+  radar en la carta, `📍` **no** es clave, `ajustes/*`
   teléfono-only.
 - `tools/sweeps.ps1` + `tools/root-sweep.ps1`: sin fugas (`tmp/sweeps/2026-11-26-sweeps/`), raíz limpia.
 - La última sesión **con la moto** es la tanda del 2026-11-28: `tmp/field/2026-11-28-ajustes-camino-tft/`,
@@ -485,9 +485,9 @@ se queda abierto. commit: `lista: la ronda del mirroring se cierra con la lectur
   dice `guía: la guía arranca: navRunning es true, así que ■ está en la columna`, y `banco del anillo`
   lee `N ◎ + − 🗺 🛣 ■`. **Se encontró y se arregló una falla**: el `Route status: ROUTE_CANCELED` del
   re-ruteo del SDK dejaba `navRunning` false con la guía corriendo, la columna perdía `■`, y el panel
-  pintaba `ruta: planificando` (la medida y el arreglo, en `docs/nav-sdk.md`). La carta de giro de la app
-  **no** se pinta en el banco quieto (`GuidanceCard.visible` exige un paso real del SDK, y el teléfono no
-  se movía); la carta amarilla del SDK sí se midió (215,207,50). **`■` en la TFT y la carta pintada de la
+  pintaba `ruta: planificando` (la medida y el arreglo, en `docs/nav-sdk.md`). La carta de giro de la app **no existe** (el panel de navegación del SDK es el panel de guía del
+  teléfono; la TFT tiene su propio panel de guiado, `TftGuidance`); la carta amarilla del SDK sí se
+  midió (215,207,50). **`■` en la TFT y la carta pintada de la
   Kove son [hardware]** (A11, A15, A26).
 - [ ] **B3 · El radar sale de la carta.** Con una ruta en la carta, la carta **no** tiene lista
   `Radares del camino`, línea del censo, filas de radares, teja `Avisos` ni línea 1 km / 500 m / 200 m;

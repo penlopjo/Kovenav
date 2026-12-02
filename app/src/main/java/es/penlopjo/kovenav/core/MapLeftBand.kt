@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The **left band**: the right edge (in px, in root coordinates) of the widest thing the phone
  * screen hangs from the left edge — today the route line ([RouteLine]), the vertical rail that
- * fills with the ride. The top-left guidance stack (turn card, radar card, progress strip) is a
+ * fills with the ride. The top-left guidance stack (radar card, progress strip) is a
  * **top** band slot ([MapTopBand]), and the route card is a **bottom** band slot
  * ([MapBottomBand]); the rail is the one surface that runs down the left side, and the camera
  * padding is what keeps the framed route out of it.

@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +63,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
-import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.searchTakesPanelSlot
 import es.penlopjo.kovenav.core.toggleLayers
@@ -85,7 +83,6 @@ import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.core.GuidanceCard
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveScroll
@@ -99,8 +96,9 @@ import es.penlopjo.kovenav.core.RadarAhead
 
 /**
  * **El stack de guía de arriba a la izquierda, solo.** Sale de `PhoneMapScreen.kt` por la regla dura 9 de
- * AGENTS.md, y por la norma dura 3: la carta de giro y la carta de radar son **una** columna (un solo slot
- * medido), no dos cajas absolutas.
+ * AGENTS.md. La carta de giro de la app está **fuera** del teléfono: el panel de navegación del SDK
+ * (cabecera de giros y carta de ETA) es el panel de guía del teléfono; la TFT tiene su propio panel
+ * de guiado (`TftGuidance`), que no depende de este stack. Lo único que queda aquí es la carta de radar.
  */
 @Composable
 internal fun GuidanceStack(
@@ -108,26 +106,16 @@ internal fun GuidanceStack(
     radarWatch: Boolean,
     radarAhead: RadarAhead?,
     night: Boolean,
-    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
 // ------------------------------------------------ the top-left guidance stack (guiding)
-// The turn card and the radar card are **one** top-left column, not two absolute boxes: a stack
-// keeps `●` on a stop square inside the turn card, the radar below it, and one measured band slot.
-// The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
-// The SDK's own turn card owns the top room when it is drawn; the left route line lives in the
-// **left band**, not in this top column, so the top stack does not paint a horizontal bar over
-// the map. The guiding search is **not** drawn with a route loaded ([SearchRules]), so this
-// column hangs at the room the app has always left the SDK card, under the measured SDK wall.
+// The radar card hangs in the top column and the same measured band slot. The SDK's own turn
+// card owns the top room when it is drawn; the left route line lives in the **left band**, not in
+// this top column, so the top stack does not paint a horizontal bar over the map. The guiding
+// search is **not** drawn with a route loaded ([SearchRules]), so this column hangs at the room
+// the app has always left the SDK card, under the measured SDK wall.
 val ahead = radarAhead
-val tbt = KoveState.tbt.collectAsState().value
-val showGuidanceCard = GuidanceCard.visible(
-    navRunning = navRunning,
-    guidanceText = tbt.guidanceText,
-    maneuver = tbt.maneuver,
-    distanceToStepMeters = tbt.distanceToStepMeters,
-)
-if (showGuidanceCard || (radarWatch && ahead != null)) {
+if (radarWatch && ahead != null) {
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -140,12 +128,7 @@ if (showGuidanceCard || (radarWatch && ahead != null)) {
             .topBandSlot(MapTopBand.SLOT_GUIDANCE),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
     ) {
-        if (showGuidanceCard) {
-            GuidanceTurnCard(tbt, night, onStop)
-        }
-        if (radarWatch && ahead != null) {
-            RadarCard(ahead, night, navRunning)
-        }
+        RadarCard(ahead, night, navRunning)
     }
 }
 }

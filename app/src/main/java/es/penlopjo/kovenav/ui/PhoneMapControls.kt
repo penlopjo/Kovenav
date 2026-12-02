@@ -197,12 +197,12 @@ internal fun MapBtn(
  *  thumb a real tap square (gloves press the row itself, and `●` on the ring runs the same action).
  *  It is `MapBtn` without the size/selection parameters and **with the id passed in**: the glyph
  *  cannot be the id when several cards of the same kind draw the same sign, so the **caller** hands
- *  the key (the `■` of the guidance card is `GUIDANCE_STOP`, and the `resCard` of a result walk
- *  lives on the title link, not on a tile). The empty tile look matches the map buttons: light fill,
+ *  the key (the `■` of the guidance card is no longer painted on the phone — the SDK panel owns guidance —
+ *  and the `resCard` of a result walk lives on the title link, not on a tile). The empty tile look matches the map buttons: light fill,
  *  thin border. The radius and the glyph follow the size, so a 20 dp tile still reads as a square
  *  with a sign inside it.
  *
- *  `fill` paints a **filled** square (the `■` of the guidance card is `pal.danger`, the red of a stop,
+ *  `fill` paints a **filled** square (the `■` of the right column is `pal.danger`, the red of a stop,
  *  with `pal.onDanger` white on it), and the hairline goes with a fill: a red square with a hairline is
  *  a sign, not a square. A tile that has no fill stays the card square the map buttons use.
  */

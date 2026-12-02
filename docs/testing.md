@@ -296,13 +296,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   sigue pintando la carretera nueva (**A23**).
 - `MapTopBandTest` — la banda de arriba: el borde inferior de lo que el teléfono cuelga del
   techo, que la cámara paga como padding, incluida la columna de guiado (`SLOT_GUIDANCE`) con la
-  carta de giro, el radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta,
+  carta de radar y la barra, y la **carta de giros del SDK** (`SLOT_SDK`, la ranura más alta,
   medida en la vista `trip_pager_container` del SDK, el contenedor de la carta de giro **y** la
   siguiente maniobra, no la carta suelta); retirar la carta del SDK (guía parada) devuelve la banda a la app.
-- `GuidanceCardTest` — la puerta de la carta de guiado en el teléfono: `navRunning` + instrucción del
-  router abre la carta, el `maneuver` del SDK abre la carta sin texto, un payload vacío no pinta carta,
-  y `GuidanceArrow` lee el glifo de la instrucción OSRM (izquierda, derecha, rotonda, cambio de sentido,
-  llegada).
+- `GuidanceArrowTest` — el glifo de la instrucción OSRM que lee la TFT (`TftGuidance`) y la carta
+  de radar del teléfono: izquierda, derecha, rotonda, cambio de sentido, llegada.
 - `OsmRealReplyTest` — la respuesta **real** de `routing.openstreetmap.de` (fixture de Valladolid→Madrid):
   `geometries=polyline` es de **5 dígitos**, el odómetro de cada paso cierra sobre su `distance`, y la
   rotonda responde sin `exit_count`.
@@ -727,13 +725,13 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de guiado y `■` están en la pantalla al arrancar la guía (comprobación sólo del móvil, sin bici)**:
   con una ruta en la carta, `Seguir` debe cerrar la carta, poner `navRunning` en true y pintar la columna
-  de guiado arriba-izquierda: la **carta de giro** con el glifo o el bitmap de la maniobra, los metros a la
-  maniobra, los km que quedan, y el cuadrado **rojo** `■` de parar. La columna de botones de la derecha
-  también lleva `■` en rojo. `capture.ps1 -Slug guia-turn-card -Dump -Screen` saca la captura; el log dice
-  `la guía arranca: navRunning es true, así que ■ está en la columna`. Si el SDK tiene su propia tarjeta, la
-  app pinta la suya debajo de la banda de 64 dp (`KoveSize.SDK_TOP`), y la banda de arriba la paga la columna
-  entera. Con guía OSM, el glifo sale de la instrucción de OSRM; con SDK, sale del bitmap. La regla de la
-  carta la fija `GuidanceCardTest`, y la columna de banda la fija `MapTopBandTest`.
+  de guiado arriba-izquierda: la **carta de radar** con los metros al radar, el límite pintado y la etiqueta.
+  El panel de giro del SDK es la carta de maniobra y la de ETA; la app no dibuja su propia carta de giro. La
+  columna de botones de la derecha lleva `■` en rojo. `capture.ps1 -Slug guia-radar -Dump -Screen` saca la
+  captura; el log dice
+  `la guía arranca: navRunning es true, así que ■ está en la columna`. La app pinta la carta de radar debajo
+  de la banda de 64 dp (`KoveSize.SDK_TOP`), y la banda de arriba la paga la columna entera. La columna de
+  banda la fija `MapTopBandTest`.
 - **La carta de ruta deja libre la línea (comprobación sólo del móvil, sin bici)**: `Calcular` + `Ver ruta`
   con `🛣` abierta en la carta, y `capture.ps1 -Slug route-card -Dump -Screen`. Con **un solo stop** en la
   carta, `Calcular` debe estar activo en la cabecera de la carta, visible sin abrir `🛣`. **Con la carta

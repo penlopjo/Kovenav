@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The top band: the bottom edge (in px, in root coordinates) of the tallest thing the phone
  * screen hangs from the top — the layers panel (`🗺`), the search pill with its chips and results
- * (**drawn only with an empty card**, see [SearchRules]), the top-left guidance stack (turn card,
- * radar card), the SDK turn card, and the radar card. The route **line** is not in the top band: it is
+ * (**drawn only with an empty card**, see [SearchRules]), the top-left guidance stack (radar card),
+ * the SDK turn card, and the radar card. The route **line** is not in the top band: it is
  * the left band ([MapLeftBand]), so the top-left stack is not painted as a horizontal strip. The
  * **routes** are not here: `🛣` opens the routes block inside
  * the route card, which hangs at the **bottom** ([MapBottomBand]), so opening `🛣` never pushes a top
@@ -35,14 +35,14 @@ object MapTopBand {
     const val SLOT_RADAR = "radar"
 
     /**
-     * el panel de giros del **SDK**: la app pinta su propia carta de giros y la línea de progreso, y
+     * el panel de giros del **SDK**: la app pinta su carta de radar y la línea de progreso, y
      * ninguna de las dos puede tocar el panel del SDK, que repinta él. La altura la da `trip_pager_container`
      * (carta de giro + siguiente maniobra), el `setPadding` de `applyMapPadding` no la toca, así que el
      * margen de la app sí la respeta, y la banda la mide la app en px de la raíz, en la misma unidad
      * de `MapCentre.topPaddingPx`.
      */
     const val SLOT_SDK = "sdk"
-    /** The top-left guidance stack: turn card, radar card. One column, one slot. */
+    /** The top-left guidance stack: radar card. One column, one slot. */
     const val SLOT_GUIDANCE = "guidance"
 
     private val slots: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())

@@ -10,8 +10,7 @@ import org.junit.Test
  * The top band: the bottom edge of what the phone screen hangs from the top, measured by Compose
  * and read by the camera padding. The layers panel is at the top, so the route the rider asks to
  * see has to land **below** it, in the lower part of the map. The top-left guidance stack is a
- * top slot too: the turn card, the radar card and the strip are one column, and closing that column
- * gives the band back.
+ * top slot too: the radar card is the column, and closing that column gives the band back.
  *
  * The band is the **max** of the slots (the panel, the pill column, the radar card, the strip): the
  * tallest thing is the wall the route must clear. The padding is what turns that wall into the
@@ -92,7 +91,7 @@ class MapTopBandTest {
     }
 
     /**
-     * el panel de giros del **SDK** es un slot de la banda: la app pinta su carta de giros y la línea
+     * el panel de giros del **SDK** es un slot de la banda: la app pinta su carta de radar y la línea
      * de progreso, y ninguna de las dos puede tocar el panel del SDK, que es del SDK y repinta él. La
      * medida la da la vista del SDK (`trip_pager_container`, carta de giro + siguiente maniobra), y la
      * app deja de pintar su carta y su línea cuando la medida entra en la banda.

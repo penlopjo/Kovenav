@@ -253,7 +253,7 @@ La línea cuelga del lado izquierdo, y el mapa tiene que quedar a su derecha:
   la línea **no se pintaba nunca** — el síntoma del campo («la línea de la izquierda no se pinta»).
   Si el raíl no llega al suelo, la línea no se pinta y no publica banda.
 - La línea se cuelga **debajo** de la banda de arriba (`padding top = banda + hueco`), no en la
-  esquina superior: la carta de indicaciones del SDK y la carta de giros de la app mandan arriba.
+  esquina superior: la carta de indicaciones del SDK y la carta de radar de la app mandan arriba.
   Cuando la banda de arriba cambia, la línea vuelve a medirse y a colocarse debajo.
 - `MapLeftBand` publica el **borde derecho** de la carta (incluida la distancia a la esquina), y
   `applyMapPadding` paga `borde + hueco` por la izquierda (`MapCentre.leftPaddingPx`), así que

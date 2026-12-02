@@ -239,7 +239,7 @@ internal var sdkProbeLogged = false
         wireCameraMirror(map)
 
         // el **panel de indicaciones** del SDK entra en la banda de arriba y la **carta de tiempo/llegada**
-        // en la banda de abajo: la línea de progreso de la izquierda y la carta de giros de la app se
+        // en la banda de abajo: la línea de progreso de la izquierda y la carta de radar de la app se
         // pintan debajo / antes de sus bordes medidos, y con la guía parada los dos slots se vacían
         // (la banda vuelve a ser la app sola, y la línea sube a lo que la app deja libre)
         wireSdkBandWatcher()

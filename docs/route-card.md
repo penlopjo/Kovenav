@@ -221,8 +221,7 @@ ruta que invertir), fijada en `RouteOrderTest`.
 - `tools/ring-keys.ps1` no escanea `ui/PhoneUi.kt` (el menú nunca se espeja), así que las claves
   `route-type` y `ajustes/legal-paths` son teléfono-único por regla; la clave compartida del bloque
   de rutas (`card/variants` y sus filas `card/alt::<n>`) **sí** se escanea. `PhoneGuidanceCards.kt`
-  se escanea: su cuadrado `guidance-stop` es un hueco teléfono-único, documentado en el script,
-  porque el panel de la moto para la guía desde la teja compartida `TILE_STOP`.
+  se escanea por la carta de radar, que no lleva teclas propias.
 - Pruebas JVM: `RouteCardRulesTest`, `CalcVariantsActiveTest`, `RouteVariantsTest`,
   `RouteDrawTest`, `RouteFrameTest`, `RouteOrderTest`, `PanelSlotTest`, `MapBottomBandTest`. La
   lista de qué fija cada clase está en `docs/testing.md`.

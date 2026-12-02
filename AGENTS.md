@@ -117,7 +117,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/testing.md` | any test, probe, session, benchmark, `tmp/`, static checks, JVM class coverage, field protocol |
 | `docs/design-tokens.md` | tiles, chips, cards, rows, rings, palette, night mode, transparency slider, token sweeps |
 | `docs/nav-sdk.md` | anything the Nav SDK paints (guidance card, footer, trip bar, theme colours, force night) |
-| `docs/map-ui.md` | search pill/chips/results, the `🗺`/`📍` slot, right tile column, escape ladder, top band, app turn card |
+| `docs/map-ui.md` | search pill/chips/results, the `🗺`/`📍` slot, right tile column, escape ladder, top band, radar card |
 | `docs/route-card.md` | route card, `🛣`, `Calcular`/`Seguir`/`Vaciar`, route type, framing, envelope, route rows |
 | `docs/route-line.md` | left progress line, rail marks, SDK road, internal recalc, rail height, SDK walls |
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |

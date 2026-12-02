@@ -85,7 +85,6 @@ import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import es.penlopjo.kovenav.core.GuidanceCard
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveScroll
@@ -107,7 +106,7 @@ import androidx.compose.ui.unit.Density
 // framed route lands to the **right** of the labels, never behind them.
 //
 // Its height is the **whole room** the two measured walls leave: under the top band (SDK card,
-// app turn card, radar, layers/search) and above the route card. It is not capped at 7 rows: the
+// radar, layers/search) and above the route card. It is not capped at 7 rows: the
 // rider asked for the line to be as tall as the screen allows, and `RouteLine.lay` reparte las
 // marcas por el raíl entero.
 //

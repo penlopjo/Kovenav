@@ -29,7 +29,7 @@ data class TbtInfo(
     /**
      * The real Google Maps turn arrow for this step, sent by the Navigation SDK as a
      * bitmap (`GeneratedStepImagesType.BITMAP` + `StepInfo.getManeuverBitmap`), so the
-     * phone turn card shows the same icon Google Maps draws, not the guessed Kove id.
+     * TFT panel shows the same icon Google Maps draws, not the guessed Kove id.
      */
     val maneuverIcon: Bitmap? = null,
 )

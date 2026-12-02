@@ -113,28 +113,25 @@ presupuesto cuando hay pocas filas), y la lista de resultados crece con las fila
 **Las rutas no son una banda de arriba**: `🛣` abre el bloque dentro de la carta, que cuelga del
 fondo (`docs/route-card.md`).
 
-## La carta de giros la pinta la app, no el SDK
+## La carta de giros la pinta el SDK, no la app
 
-`PhoneGuidanceCards.GuidanceTurnCard` es la carta de giro arriba a la izquierda de la guía:
+La app **no** dibuja su propia carta de giro en el teléfono: el panel de navegación del SDK
+(cabecera de giros y carta de ETA) es el panel de guía del teléfono, y la app no lo copia ni
+lo sustituye. La TFT tiene su propio panel de guiado (`TftGuidance`, que lee `KoveState.tbt`),
+que no depende de este stack. Lo que queda arriba a la izquierda del teléfono es la **carta de
+radar** de `PhoneGuidanceCards.RadarCard`:
 
-- `GuidanceCard.visible` la abre solo cuando `navRunning` tiene payload TBT (`maneuver` del SDK,
-  `guidanceText` del router, o metros al paso).
-- `GuidanceArrow` saca el glifo de la instrucción del router cuando no hay bitmap del SDK, y
-  `KoveProtocol.koveIcon` mapea el entero de maniobra del SDK.
-- `KoveSize.SDK_TOP` (64 dp) es la sala de arriba que la app deja a la carta del SDK.
-- La carta lleva su `■` rojo propio (`RemoteUiKeys.GUIDANCE_STOP`, `RowActionChip` con
-  `pal.danger` / `pal.onDanger`), y la columna derecha conserva la teja compartida `TILE_STOP`.
-  `startGuidance()` pone `KoveState.navRunning` en true **de inmediato**, así que `■` se pinta desde
-  el primer segundo, no tras el callback de `RouteStatus`.
-- La regla la fija `GuidanceCardTest` y la banda la fija `MapTopBandTest`; la carta del SDK y sus
-  paredes están en `docs/nav-sdk.md`.
+- `RadarCard` cuelga de la ranura `guidance` de la banda medidora (`MapTopBand`), debajo de la sala
+  `KoveSize.SDK_TOP` (64 dp) que la app deja a la carta del SDK.
+- La carta de giros del SDK es una pared medida (`wireSdkBandWatcher`), ver `docs/nav-sdk.md`.
+- `startGuidance()` pone `KoveState.navRunning` en true **de inmediato**, así que la columna
+  derecha pinta `■` (`TILE_STOP`, la puerta compartida) desde el primer segundo.
 
 ## Comprobaciones
 
 Tras tocar teja, bloque o filas: `powershell -File tools/ring-keys.ps1` (la carta registra
-`TILE_ROUTES`, `card/calc`, `card/variants` y las filas; la carta de guiados `PhoneGuidanceCards.kt`
-se escanea, y su cuadrado `guidance-stop` es un hueco teléfono-único documentado en el script,
-porque el panel de la moto para la guía desde la teja compartida `TILE_STOP`).
+`TILE_ROUTES`, `card/calc`, `card/variants` y las filas; `PhoneGuidanceCards.kt`
+se escanea por la carta de radar, que no lleva teclas propias).
 
 **Prueba física requerida**: la carta de ruta cuelga abajo a la izquierda en la Kove (600x1024 a
 320 dpi), sus filas se plegan dentro, y la línea amarilla no tiene que pasar por detrás. Las
