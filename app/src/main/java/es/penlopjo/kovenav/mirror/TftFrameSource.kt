@@ -217,7 +217,11 @@ class TftFrameSource(
         // asleep frame darkens the day tiles with a translucent navy wash instead — the route, the
         // pins and the panel keep their bright colours. Satellite/hybrid has no night variant in
         // either mode, so it is left untouched.
-        if (KoveState.nightMode.value && !MapLayers.isSatellite(KoveState.mapType.value) && KoveState.mapType.value != com.google.android.gms.maps.GoogleMap.MAP_TYPE_TERRAIN) {
+        // Night mode: the official 2D Tiles tiles already carry the dark style, so the wash is
+        // only the fallback for the mt1 path (roads, prototype off) and for satellite/hybrid/terrain,
+        // where no night variant exists.
+        val roads = KoveState.mapType.value == com.google.android.gms.maps.GoogleMap.MAP_TYPE_NORMAL
+        if (KoveState.nightMode.value && !(roads && Tft2DTiles.enabled) && !MapLayers.isSatellite(KoveState.mapType.value) && KoveState.mapType.value != com.google.android.gms.maps.GoogleMap.MAP_TYPE_TERRAIN) {
             canvas.drawColor(Color.argb(170, 0x40, 0x4B, 0x65))
         }
         val tR = SystemClock.elapsedRealtime()
