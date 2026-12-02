@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RouteStore
@@ -211,6 +212,14 @@ class TftFrameSource(
             }
         }
         tilesMs = SystemClock.elapsedRealtime() - t2
+        // Night mode, roads only: the awake map goes through the SDK's FORCE_NIGHT and paints dark
+        // navy tiles (#404B65, measured on the phone). The tile server has no night layer, so the
+        // asleep frame darkens the day tiles with a translucent navy wash instead — the route, the
+        // pins and the panel keep their bright colours. Satellite/hybrid has no night variant in
+        // either mode, so it is left untouched.
+        if (KoveState.nightMode.value && !MapLayers.isSatellite(KoveState.mapType.value) && KoveState.mapType.value != com.google.android.gms.maps.GoogleMap.MAP_TYPE_TERRAIN) {
+            canvas.drawColor(Color.argb(170, 0x40, 0x4B, 0x65))
+        }
         val tR = SystemClock.elapsedRealtime()
         if (cam != null) {
             // The route the SDK published, the trail the rider drove, the pins of the stops and the
