@@ -67,6 +67,7 @@ class PresentationEncoder(
     private var inputSurface: Surface? = null
     internal var virtualDisplay: VirtualDisplay? = null
     private var glWriter: GlFrameWriter? = null
+    private val debugDump = TftDebugDump(context)
     /** El productor del espejo: la superficie de la display virtual y el encaje a la panel. */
     internal var mirrorProducer: MirrorTextureProducer? = null
     /** **La marca de «el productor está vivo» es el productor, no la cadena `mode`**: las dos puertas del
@@ -443,24 +444,7 @@ class PresentationEncoder(
     /** One frame the app composed, straight to the encoder. */
     fun paintFrame(bmp: Bitmap) {
         glWriter?.paint(bmp)
-        // The bench dump (debug builds only): the frame the app painted, on the phone's files, so
-        // `tools/png-probe.py` can measure the bands **while the phone is asleep**. The display capture
-        // was the tool that proved black content, and this mode has no display, so the app's own bitmap
-        // is the picture to measure. Every 300 encoder frames = one PNG every ~30 s: no field cost.
-        if (BuildConfig.DEBUG && KoveState.frames.value % 300L == 0L) {
-            runCatching {
-                val f = java.io.File(context.getExternalFilesDir(null), "tft_paint_debug.png")
-                tftTrace("KoveNav TFT debug PNG") {
-                    java.io.FileOutputStream(f.absolutePath).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                }
-                val pm = context.getSystemService(android.os.PowerManager::class.java)
-                KoveLog.add(
-                    "TFT",
-                    "frame pintado volcado (debug) en ${f.name} · frames=${KoveState.frames.value} · " +
-                        "pantalla del móvil ${if (pm.isInteractive) "ENCENDIDA" else "APAGADA"}",
-                )
-            }.onFailure { e -> KoveLog.add("TFT", "el volcado del frame pintado falló: ${e.message}") }
-        }
+        if (BuildConfig.DEBUG) debugDump.capture(bmp, KoveState.frames.value)
     }
 
     /** Los dos productores, para la carta de estado y el log: el del espejo (textura OES de la display) y el

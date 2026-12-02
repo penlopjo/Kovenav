@@ -35,7 +35,9 @@ Trace con el prefijo `KoveNav TFT`: paso de movimiento, latido, comprobación y 
 cuadro, panel (render, layout y dibujo), petición y dibujo de teselas, ruta, copia de capa,
 entrega al codificador, subida y swap GL. También se marcan el reinicio del códec, las copias de
 diagnóstico y preview, y, en el hilo del códec, la espera de salida, la escritura de vídeo y la
-liberación del buffer. Son marcas de duración, no logs ni una medición de lo que recibe la TFT.
+liberación del buffer. Dentro del dibujo de teselas, `mosaic rebuild` separa la reconstrucción
+del mosaico de `mosaic blit`, que lo gira y lo pinta. Son marcas de duración, no logs ni una
+medición de lo que recibe la TFT.
 
 Instalar la versión **debug** antes de la prueba. En las opciones de desarrollador, abrir
 **Seguimiento del sistema**, activar la captura de aplicaciones depurables y seleccionar categorías
@@ -56,7 +58,8 @@ conserva la banda anterior. La ventana SDK usa el mismo anclaje y reserva para s
 de la carta, no la altura de la telemetría lateral. La perspectiva y el mapa del SDK no son
 idénticos al mapa propio de teselas. El indicador pintado comparte la forma de flecha de la línea
 de ruta y el mosaico se filtra al girar. Los PNG periódicos de diagnóstico se comprimen fuera del
-hilo de pintura. Todo ello está pendiente de comprobar en la TFT física.
+hilo de pintura, con una copia del cuadro y sin repetir el volcado del mismo contador. Todo ello
+está pendiente de comprobar en la TFT física.
 
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
 consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo

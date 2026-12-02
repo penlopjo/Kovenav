@@ -192,34 +192,38 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
         synchronized(lock) {
             val key = layerKeyOf(z, t, box, visibleVersion)
             if (layerKey != key || layerBmp == null) {
-                var layer = layerBmp
-                if (layer == null || layer.width != layerWidth || layer.height != layerHeight) {
-                    layer?.recycle()
-                    layer = Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
-                    layerBmp = layer
-                }
-                layer.eraseColor(Color.TRANSPARENT)
-                val lc = Canvas(layer)
-                var drawn = 0
-                for (ty in box[1]..box[3]) {
-                    for (tx in box[0]..box[2]) {
-                        val b = mem[key(z, tx, ty, t)] ?: continue
-                        lc.drawBitmap(b, ((tx - box[0]) * tilePx).toFloat(), ((ty - box[1]) * tilePx).toFloat(), null)
-                        drawn++
+                tftTrace("KoveNav TFT mosaic rebuild") {
+                    var layer = layerBmp
+                    if (layer == null || layer.width != layerWidth || layer.height != layerHeight) {
+                        layer?.recycle()
+                        layer = Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
+                        layerBmp = layer
                     }
+                    layer.eraseColor(Color.TRANSPARENT)
+                    val lc = Canvas(layer)
+                    var drawn = 0
+                    for (ty in box[1]..box[3]) {
+                        for (tx in box[0]..box[2]) {
+                            val b = mem[key(z, tx, ty, t)] ?: continue
+                            lc.drawBitmap(b, ((tx - box[0]) * tilePx).toFloat(), ((ty - box[1]) * tilePx).toFloat(), null)
+                            drawn++
+                        }
+                    }
+                    layerKey = key
+                    layerDrawn = drawn
                 }
-                layerKey = key
-                layerDrawn = drawn
             }
         }
         val center = MapProject.globalPx(lat, lng, z, tilePx)
         MapProject.localTransform(canvas, bearing, cx, cy)
-        canvas.drawBitmap(
-            checkNotNull(layerBmp),
-            (box[0].toDouble() * tilePx - center[0]).toFloat(),
-            (box[1].toDouble() * tilePx - center[1]).toFloat(),
-            mapPaint,
-        )
+        tftTrace("KoveNav TFT mosaic blit") {
+            canvas.drawBitmap(
+                checkNotNull(layerBmp),
+                (box[0].toDouble() * tilePx - center[0]).toFloat(),
+                (box[1].toDouble() * tilePx - center[1]).toFloat(),
+                mapPaint,
+            )
+        }
         canvas.restore()
         val grid = "z$z tx${box[0]}..${box[2]} ty${box[1]}..${box[3]}"
         if (grid != gridLogged) {
