@@ -78,6 +78,7 @@
         <!-- Phone UI: search, route building, status -->
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.KoveNav"
@@ -92,6 +93,7 @@
              cards, day/night, traffic) with the Google Maps style Compose overlays -->
         <activity
             android:name=".MapPreviewActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:theme="@style/Theme.KoveNav" />
 

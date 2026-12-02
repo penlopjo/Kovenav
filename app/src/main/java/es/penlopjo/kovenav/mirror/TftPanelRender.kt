@@ -486,6 +486,10 @@ import es.penlopjo.kovenav.ui.theme.PoiBlue
             lp.topMargin = pl.y
             lineLabels.addView(tv, lp)
         }
+        // Las etiquetas son vistas nuevas: la línea pide re-medida al frame (`pendingLineLayout`),
+        // que las mide en el segundo layout tras los límites de las bandas (sin esto, las letras no
+        // aparecen hasta que un render completo vuelve a pintar todo el árbol).
+        pendingLineLayout = true
         // la carta no pinta resumen de POIs debajo del raíl (el rider lo sacó de la línea el 2026-11-23):
         // el raíl es la escala, y lo que la escala se come se dice en el log de pintado, no en la carta
         val rows = placed.size
