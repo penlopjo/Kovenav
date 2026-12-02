@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -21,6 +22,7 @@ import es.penlopjo.kovenav.ui.theme.CartBrownDark
 import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
 /**
@@ -138,15 +140,19 @@ object TftRoutePaint {
             line.color = RouteCasing.toArgb()
             line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
             canvas.drawPath(path, line)
-            line.color = RouteYellow.toArgb()
+            // Guiding: the SDK draws the line in its own blue (the awake screen), so the asleep
+            // panel does the same; planning paints the app's CRTDRD yellow.
+            line.color = if (KoveState.navRunning.value) GoogleBlue.toArgb() else RouteYellow.toArgb()
             line.strokeWidth = KoveStroke.ROUTE * dpPx
             canvas.drawPath(path, line)
         }
         canvas.restore()
 
-        // The pins and the rider are painted in screen space: the letters do not rotate.
+        // The pins and the rider are painted in screen space: the letters do not rotate. The pins
+        // are planning-only, like the awake path: while guiding the SDK owns the map and the overlay retires.
         val pinR = KoveSize.TILE * dpPx / 2f
-        stops.forEachIndexed { i, ll ->
+        val showPins = !KoveState.navRunning.value
+        if (showPins) stops.forEachIndexed { i, ll ->
             val p = MapProject.screenPx(ll.latitude, ll.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, TftFrameScale.TILE_PX, cx, cy)
             val isStart = stops.size > 1 && i == 0
             val isEnd = i == stops.size - 1
@@ -168,7 +174,8 @@ object TftRoutePaint {
         }
 
         // The rider: heading-up means the chevron is the screen centre, pointing up, and the road the
-        // rider is on comes out of it. Guiding only: planning has no heading to paint.
+        // rider is on comes out of it. Guiding draws the chevron; planning draws the Google Maps blue
+        // dot the awake TFT shows, so the two paths read the rider the same way.
         if (KoveState.navRunning.value) {
             val size = KoveSize.TILE * dpPx
             fill.color = CartCyan.toArgb()
@@ -179,6 +186,21 @@ object TftRoutePaint {
             chevron.close()
             canvas.drawPath(chevron, whiteRing(dpPx))
             canvas.drawPath(chevron, fill)
+        } else {
+            // Planning: the rider is the Google Maps blue dot, wherever the live position projects —
+            // not the screen centre (the camera frames the route, not the rider).
+            val pos = KoveState.position.value
+            if (pos != null) {
+                val p = MapProject.screenPx(pos.latitude, pos.longitude, z, cam.lat, cam.lng, w, h, cam.bearing, TftFrameScale.TILE_PX, cx, cy)
+                val dotR = KoveSize.TILE * dpPx * 0.32f
+                // The accuracy halo the live map draws, so the dot does not read as a pin.
+                fill.style = Paint.Style.FILL
+                fill.color = Color.argb(38, 66, 133, 244)
+                canvas.drawCircle(p[0], p[1], dotR * 2.4f, fill)
+                fill.color = GoogleBlue.toArgb()
+                canvas.drawCircle(p[0], p[1], dotR, whiteRing(dpPx))
+                canvas.drawCircle(p[0], p[1], dotR * 0.78f, fill)
+            }
         }
     }
 

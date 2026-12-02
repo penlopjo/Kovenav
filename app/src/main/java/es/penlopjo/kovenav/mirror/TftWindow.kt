@@ -83,6 +83,8 @@ import kotlinx.coroutines.launch
  * The awake app panel is a separate map, not a screen capture. [CameraMirror] synchronizes its camera
  * when enabled; the screen-capture option remains separate. Sleep switches to [TftPaintPanel].
  */
+private const val MAP_UI_SCALE = 0.75f
+
 class TftWindow(
     base: Context,
     private val display: Display,
@@ -98,12 +100,19 @@ class TftWindow(
      * Kove screen as the same CSS size on the ~1080 px phone. Everything the SDK draws on the map —
      * the tiles, the blue dot, the Google marca — lives in the map context, so they all land at
      * the same relative size the phone shows. The panel stays in the 320 dpi window context (it
-     * is calibrated against 2.0). */
+     * is calibrated against 2.0).
+     *
+     * [MAP_UI_SCALE] shrinks that relative size a bit: the SDK has no knob for the size of the
+     * marca, the speed-limit icon or the speedometer, and they read oversized on the bike screen,
+     * so the map context density is scaled down before the view is built. Calibrate by eye on the
+     * real screen: the log prints the density in force. */
     private val panelDensity: Float = windowContext.resources.displayMetrics.density
     private val phoneDensity: Float = base.resources.displayMetrics.density
     private val phoneWidthPx: Int = base.resources.displayMetrics.widthPixels
     private val mapDensity: Float =
-        if (phoneDensity > 0f && phoneWidthPx > 0) phoneDensity * MirrorService.TFT_WIDTH / phoneWidthPx else panelDensity
+        if (phoneDensity > 0f && phoneWidthPx > 0)
+            phoneDensity * MirrorService.TFT_WIDTH / phoneWidthPx * MAP_UI_SCALE
+        else panelDensity
     private val mapContext: Context = base
         .createDisplayContext(display)
         .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(160) })

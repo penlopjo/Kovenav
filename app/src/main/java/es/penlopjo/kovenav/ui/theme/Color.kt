@@ -153,3 +153,9 @@ val PinShadow = Color(0x40000000)
  *  blue is the app's own, one value in both modes: the label is a POI of the corridor, and a POI
  *  that changes colour mid-ride is not a POI. */
 val PoiBlue = Color(0xFF5BB8FF)
+
+/** The rider's blue dot on the painted frame: the same Google Maps blue the live map draws (the awake
+ *  TFT shows the SDK's own dot, so the asleep panel has to draw the same colour to look like the same
+ *  screen). CartoDroid has no blue token (its action is cyan), so this is the app's one blue, one value
+ *  in both modes. */
+val GoogleBlue = Color(0xFF4285F4)
