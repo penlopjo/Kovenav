@@ -140,27 +140,22 @@ class TftFrameSource(
         // peor latido (`tmp/bench/2026-11-27-bank5/`), porque la firma era única y un latido de GPS
         // reconstruía cada carta. El paso es por sección ([PanelLayers]), y el `measure` + `layout` del
         // árbol se paga sólo cuando cambió una sección que puede empujar la banda.
-        if (panel.takePanelDirty()) {
+        if (panel.takePanelDirty() || panel.bandLayoutPending) {
             val t1 = SystemClock.elapsedRealtime()
             tftTrace("KoveNav TFT panel render") { panel.renderAll() }
             val dirty = panel.takeDirtySections()
             lastDirty = dirty
             if (PanelLayers.needsLayout(dirty) || panel.isLayoutRequested || panel.bandLayoutPending) {
-                panel.bandLayoutPending = false
                 tftTrace("KoveNav TFT panel layout") {
-                    panel.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-                    )
-                    panel.layout(0, 0, width, height)
-                    val rebuilt = panel.flushMeasuredContent()
-                    // The detached tree needs a second layout for labels created after the first.
-                    if (rebuilt || panel.isLayoutRequested) {
+                    for (pass in 0 until 4) {
+                        panel.bandLayoutPending = false
                         panel.measure(
                             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
                         )
                         panel.layout(0, 0, width, height)
+                        val rebuilt = panel.flushMeasuredContent()
+                        if (!rebuilt && !panel.isLayoutRequested && !panel.bandLayoutPending) break
                     }
                 }
                 // Moving or closing a card also exposes its old pixels in the cached layer.
