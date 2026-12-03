@@ -223,6 +223,7 @@ object RemoteUiKeys {
      *  rings would be an anillo mentira en la pantalla de la moto), and the menu never
      *  gets espeja, asi que there is no parity to maintain here. */
     const val MAIN_CENSUS = "main-census"
+    const val MAIN_APP_SETTINGS = "main-app-settings"
 
     /** El bloque **Tipo de ruta** de la forma Ajustes: las cuatro opciones excluyentes de
      *  [es.penlopjo.kovenav.core.RouteType], cada una con su propia clave (el `key` del tipo).

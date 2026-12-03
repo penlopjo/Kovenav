@@ -406,8 +406,10 @@ object KoveState {
 
     /** Permission states for the settings screen (refreshed by MainActivity). */
     val permsLoc = MutableStateFlow(false)
+    val permsBgLoc = MutableStateFlow(false)
     val permsBle = MutableStateFlow(false)
     val permsNotif = MutableStateFlow(false)
+    val batteryUnrestricted = MutableStateFlow(false)
 
     /** A dictated phrase set by MainActivity's voice launcher: the search box picks
      *  it up and clears it (one-shot channel, no binding). */

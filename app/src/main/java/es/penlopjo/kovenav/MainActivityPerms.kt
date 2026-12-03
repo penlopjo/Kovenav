@@ -10,6 +10,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
@@ -99,6 +100,11 @@ internal fun MainActivity.grantMissing(perms: List<String>) {
 /** Snapshot of the runtime permissions the settings screen shows. */
 internal fun MainActivity.refreshPerms() {
     KoveState.permsLoc.value = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+    KoveState.permsBgLoc.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        isGranted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+    } else {
+        true
+    }
     KoveState.permsBle.value =
         isGranted(Manifest.permission.BLUETOOTH_CONNECT) && isGranted(Manifest.permission.BLUETOOTH_SCAN)
     if (KoveState.permsBle.value) es.penlopjo.kovenav.kove.BleAutoConnect.start(this)
@@ -107,6 +113,38 @@ internal fun MainActivity.refreshPerms() {
             isGranted(Manifest.permission.NEARBY_WIFI_DEVICES)
     } else {
         true
+    }
+    KoveState.batteryUnrestricted.value =
+        getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
+}
+
+internal fun MainActivity.requestBatteryUnrestricted() {
+    try {
+        startActivity(
+            Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+    } catch (_: Exception) {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: Exception) {
+            KoveLog.add("perm", "no se pudo abrir optimización de batería: ${e.message}")
+        }
+    }
+}
+
+internal fun MainActivity.openAppSettings() {
+    try {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (e: Exception) {
+        KoveLog.add("perm", "no se pudieron abrir los ajustes de la app: ${e.message}")
     }
 }
 

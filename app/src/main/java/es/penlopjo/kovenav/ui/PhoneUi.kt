@@ -149,6 +149,8 @@ fun PhoneUi(
     onMirrorMode: (String) -> Unit,
     onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     onPerms: (List<String>) -> Unit,
+    onRequestBattery: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     /** The arrow atrás at the root of the menu, after the ladder has closed every level: the menu
      *  minimises to the launcher with the activity alive (see `MainActivity.onBack`), so the app is
      *  not turned off and the mirror keeps painting (see the escape door registered below). */
@@ -202,6 +204,8 @@ fun PhoneUi(
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
         onPerms = onPerms,
+        onRequestBattery = onRequestBattery,
+        onOpenAppSettings = onOpenAppSettings,
         onBack = onBack,
     )
     // The form is owned **here**, so the word typed, the predictions, the MAC/SSID written, the
@@ -291,8 +295,10 @@ fun PhoneUi(
     val bleStatus by BleBonds.status.collectAsState()
     val overlayGranted by KoveState.overlayGranted.collectAsState()
     val permsLoc by KoveState.permsLoc.collectAsState()
+    val permsBgLoc by KoveState.permsBgLoc.collectAsState()
     val permsBle by KoveState.permsBle.collectAsState()
     val permsNotif by KoveState.permsNotif.collectAsState()
+    val batteryUnrestricted by KoveState.batteryUnrestricted.collectAsState()
     // The radar dataset: the count and the age of the census, read by the Ajustes form.
     val census by RadarStore.census.collectAsState()
 
@@ -424,8 +430,8 @@ fun PhoneUi(
                     bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
                     bike = bike, media = media, call = call, handlebar = handlebar,
                     acc = acc, qxs = qxs, nacc = nacc,
-                    permsLoc = permsLoc, permsBle = permsBle, permsNotif = permsNotif,
-                    overlayGranted = overlayGranted, census = census,
+                    permsLoc = permsLoc, permsBgLoc = permsBgLoc, permsBle = permsBle, permsNotif = permsNotif,
+                    overlayGranted = overlayGranted, batteryUnrestricted = batteryUnrestricted, census = census,
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
                 PhoneUiSettingsTail(form, act, log = log)

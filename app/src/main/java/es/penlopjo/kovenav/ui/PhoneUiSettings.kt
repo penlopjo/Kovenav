@@ -65,9 +65,11 @@ internal fun PhoneUiSettingsScreen(
     qxs: String,
     nacc: Boolean,
     permsLoc: Boolean,
+    permsBgLoc: Boolean,
     permsBle: Boolean,
     permsNotif: Boolean,
     overlayGranted: Boolean,
+    batteryUnrestricted: Boolean,
     census: String,
 ) {
     var screen by form.screen
@@ -154,6 +156,16 @@ internal fun PhoneUiSettingsScreen(
             { onPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
         )
         PermRow(
+            "bg-loc",
+            "Ubicación en segundo plano (permitir todo el tiempo, bolsillo)",
+            permsBgLoc,
+            {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    onPerms(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                }
+            },
+        )
+        PermRow(
             "ble",
             "Bluetooth (vínculo y escaneo BLE)",
             permsBle,
@@ -206,6 +218,18 @@ internal fun PhoneUiSettingsScreen(
             nacc,
             { onOpenNotificationAccess() },
         )
+        PermRow(
+            "battery",
+            "Batería sin restricciones (evita cortes en segundo plano)",
+            batteryUnrestricted,
+            { act.onRequestBattery() },
+        )
+        OutlinedButton(
+            onClick = act.onOpenAppSettings,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.MAIN_APP_SETTINGS, "Ajustes de la app", act.onOpenAppSettings)
+                .remoteUiRing(RemoteUiKeys.MAIN_APP_SETTINGS, KoveShape.FIELD.dp),
+        ) { Text("Ajustes de la app (MIUI: inicio automático / ventanas)", maxLines = 1) }
     }
 }
 

@@ -91,5 +91,7 @@ internal data class PhoneUiActions(
     val onMirrorMode: (String) -> Unit,
     val onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     val onPerms: (List<String>) -> Unit,
+    val onRequestBattery: () -> Unit,
+    val onOpenAppSettings: () -> Unit,
     val onBack: () -> Unit,
 )

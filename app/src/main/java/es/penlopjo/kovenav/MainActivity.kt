@@ -485,6 +485,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onPerms = { perms -> grantMissing(perms) },
+                onRequestBattery = { requestBatteryUnrestricted() }, onOpenAppSettings = { openAppSettings() },
                 // `● doble` at the root of the menu and the Android arrow atrás are the same door
                 // (see `RemoteUiFocus.registerEscape` in `ui/PhoneUi.kt` and the `BackHandler` of
                 // `ui/RemoteUiCompose.kt`): this is the root case. **The app is not turned off**: the
@@ -537,7 +538,6 @@ class MainActivity : ComponentActivity() {
         RemoteUiFocus.dropOwner("main")
         super.onStop()
     }
-
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
