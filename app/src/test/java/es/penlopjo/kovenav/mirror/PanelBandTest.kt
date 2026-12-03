@@ -30,6 +30,14 @@ class PanelBandTest {
     private val bandTop = 128
 
     @Test
+    fun `guidance header sits flush at the top with reduced internal padding`() {
+        val topStrip = 128
+        assertEquals(96, PanelBand.headerTopInset(topStrip))
+        assertTrue(PanelBand.headerTopInset(topStrip) < topStrip)
+        assertEquals(0, PanelBand.headerTopInset(-1))
+    }
+
+    @Test
     fun `arrival footer sits flush at the bottom with internal padding instead of a 256 px slab`() {
         val bottomStrip = 256
         val contentHeight = 52

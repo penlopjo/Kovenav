@@ -223,7 +223,7 @@ internal fun TftPanelOverlay.attachGuidance() {
     // so the bike's HUD never eats the icon or distance.
     guidance.header.setPadding(
         guidance.header.paddingLeft,
-        topStrip,
+        PanelBand.headerTopInset(topStrip),
         guidance.header.paddingRight,
         guidance.header.paddingBottom,
     )

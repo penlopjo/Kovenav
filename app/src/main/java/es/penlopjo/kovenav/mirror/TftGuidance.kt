@@ -45,8 +45,8 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
             orientation = skin.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        textCol.addView(distance, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        textCol.addView(turn, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        textCol.addView(distance.apply { includeFontPadding = false }, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        textCol.addView(turn.apply { includeFontPadding = false }, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         header.addView(textCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginStart = skin.dp(KoveSpace.SM.toInt())
         })
