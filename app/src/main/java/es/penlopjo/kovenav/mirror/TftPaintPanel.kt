@@ -223,7 +223,12 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
             return
         }
         setFollowAnchor(false)
-        val b = MapCentre.frameOf(pts)
+        val hasRoad = KoveState.routeEnvelope.value.isNotEmpty()
+        val b = MapCentre.frameOf(
+            pts,
+            marginFraction = if (hasRoad) 0.05f else 0.18f,
+            minDeg = if (hasRoad) 0.004 else 0.02,
+        )
         val sw = b.southwest
         val ne = b.northeast
         val span = max(ne.latitude - sw.latitude, norm(ne.longitude - sw.longitude))

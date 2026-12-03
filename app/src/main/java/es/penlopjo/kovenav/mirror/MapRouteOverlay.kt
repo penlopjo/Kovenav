@@ -298,8 +298,8 @@ class MapRouteOverlay(private val map: GoogleMap) {
     }
 
     private companion object {
-        /** Top and bottom HUD strips of the Kove 800X are ~256 px of the 1024 panel. */
-        const val PADDING_PX = 260
+        /** Breathing margin inside the already-padded visible map area (setPadding owns the HUD/card bands). */
+        const val PADDING_PX = 24
         // ARGB (the alpha byte is not optional): `0x4285F4` has alpha 0, and a Paint /
         // Polyline with alpha 0 draws nothing, so these constants had to be widened to
         // 8 digits to make the pins and the route line actually visible.
