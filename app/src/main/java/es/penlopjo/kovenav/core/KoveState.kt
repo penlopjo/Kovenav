@@ -381,6 +381,9 @@ object KoveState {
     /** Mirroring starts by itself when the phone joins the bike hotspot. */
     val autoMirror = MutableStateFlow(false)
 
+    /** Auto-connect when the bike's BLE is detected: joins saved WiFi and starts TFT mirroring. */
+    val autoConnect = MutableStateFlow(false)
+
     /** Last handlebar key the TFT reported, shown in the phone UI. */
     val handlebarKey = MutableStateFlow("")
 

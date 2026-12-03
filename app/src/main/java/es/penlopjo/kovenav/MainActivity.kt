@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
             .filter { it.isNotEmpty() }
             .toSet()
         WifiProbe.setAutoMirror(prefs.getBoolean(KEY_AUTO, false))
+        loadAutoConnect()
         // **La batería del teléfono** (A35): Android la publica sin permiso en el sticky `ACTION_BATTERY_CHANGED`.
         // La lectura alimenta `KoveState.batteryPct`, y las dos superficies la pintan en la fila `Bat`.
         BatteryReader.start(this)
@@ -468,6 +469,7 @@ class MainActivity : ComponentActivity() {
                     WifiProbe.setAutoMirror(on)
                     prefs.edit().putBoolean(KEY_AUTO, on).apply()
                 },
+                onToggleAutoConnect = { toggleAutoConnect() },
                 onVoiceSearch = {
                     try {
                         voiceLauncher.launch(
@@ -504,8 +506,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         KoveState.overlayGranted.value = Settings.canDrawOverlays(this)
         refreshPerms()
-        WifiProbe.start(this)
-        BleBonds.refresh(this)
+        startBikeWatch()
         // The menu screen is in front: its tiles are the ring.
         RemoteUiFocus.activeOwner.value = "main"
     }
@@ -530,7 +531,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        WifiProbe.stop(this)
+        stopBikeWatch()
         // The screen the rider was looking at is covered: its controls leave the ring, so
         // `●` cannot press a tile that is behind the map.
         RemoteUiFocus.dropOwner("main")

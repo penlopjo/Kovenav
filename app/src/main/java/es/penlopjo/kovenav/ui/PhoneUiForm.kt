@@ -69,6 +69,7 @@ internal data class PhoneUiActions(
     val onStopMirror: () -> Unit,
     val onToggleNight: () -> Unit,
     val onToggleAuto: () -> Unit,
+    val onToggleAutoConnect: () -> Unit,
     val onExportGpx: () -> Unit,
     val onImportRoute: () -> Unit,
     val onOpenAccessibility: () -> Unit,

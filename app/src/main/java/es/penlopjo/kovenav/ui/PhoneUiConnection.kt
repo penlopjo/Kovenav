@@ -54,6 +54,7 @@ internal fun PhoneUiConnectionScreen(
     running: Boolean,
     night: Boolean,
     auto: Boolean,
+    autoConnect: Boolean,
 ) {
     var screen by form.screen
     var mac by form.mac
@@ -67,6 +68,7 @@ internal fun PhoneUiConnectionScreen(
     val onStartMirror = act.onStartMirror
     val onStopMirror = act.onStopMirror
     val onToggleAuto = act.onToggleAuto
+    val onToggleAutoConnect = act.onToggleAutoConnect
     val onToggleNight = act.onToggleNight
     val onUseBondedMac = act.onUseBondedMac
     val onUseNetwork = act.onUseNetwork
@@ -292,6 +294,20 @@ internal fun PhoneUiConnectionScreen(
                 modifier = Modifier
                     .remoteUiTarget(RemoteUiKeys.MAIN_AUTO_MIRROR, "Mirroring solo al unirse", { onToggleAuto() })
                     .remoteUiRing(RemoteUiKeys.MAIN_AUTO_MIRROR, KoveShape.FIELD.dp),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Conexión automática al detectar el BLE de la moto",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = autoConnect,
+                onCheckedChange = { onToggleAutoConnect() },
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.MAIN_AUTO_CONNECT, "Conexión automática por BLE", { onToggleAutoConnect() })
+                    .remoteUiRing(RemoteUiKeys.MAIN_AUTO_CONNECT, KoveShape.FIELD.dp),
             )
         }
         Text(

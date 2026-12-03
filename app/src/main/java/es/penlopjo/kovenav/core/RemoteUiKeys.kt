@@ -209,6 +209,8 @@ object RemoteUiKeys {
     const val MAIN_APP_PANEL = "main-app-panel"
     /** El interruptor de arrancar el mirroring solo al unirse al hotspot de la moto. */
     const val MAIN_AUTO_MIRROR = "main-auto-mirror"
+    /** El interruptor de conexión automática (WiFi + TFT) al detectar el BLE de la moto. */
+    const val MAIN_AUTO_CONNECT = "main-auto-connect"
     /** Las tres puertas del registro: `Compartir log`, `Ver todo`/`Ver menos`, `Vaciar pantalla`. */
     const val MAIN_SHARE_LOG = "main-share-log"
     const val MAIN_LOG_EXPAND = "main-log-expand"

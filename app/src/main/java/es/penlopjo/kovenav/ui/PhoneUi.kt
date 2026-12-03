@@ -103,6 +103,7 @@ fun PhoneUi(
     onStopMirror: () -> Unit,
     onToggleNight: () -> Unit,
     onToggleAuto: () -> Unit,
+    onToggleAutoConnect: () -> Unit,
     onExportGpx: () -> Unit,
     onImportRoute: () -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -183,6 +184,7 @@ fun PhoneUi(
         onStopMirror = onStopMirror,
         onToggleNight = onToggleNight,
         onToggleAuto = onToggleAuto,
+        onToggleAutoConnect = onToggleAutoConnect,
         onExportGpx = onExportGpx,
         onImportRoute = onImportRoute,
         onOpenAccessibility = onOpenAccessibility,
@@ -264,6 +266,7 @@ fun PhoneUi(
     val tftDisplay by KoveState.tftDisplayId.collectAsState()
     val night by KoveState.nightMode.collectAsState()
     val auto by KoveState.autoMirror.collectAsState()
+    val autoConnect by KoveState.autoConnect.collectAsState()
     val bike by KoveState.bike.collectAsState()
     val handlebar by KoveState.handlebarKey.collectAsState()
     val acc by KoveState.accessibilityGranted.collectAsState()
@@ -406,7 +409,7 @@ fun PhoneUi(
                 wifiNetworks = wifiNetworks, wifiStatus = wifiStatus, wifiScanning = wifiScanning,
                 wifiOn = wifiOn, savedWifi = savedWifi,
                 bleDevices = bleDevices, bleStatus = bleStatus,
-                running = running, night = night, auto = auto,
+                running = running, night = night, auto = auto, autoConnect = autoConnect,
             )
             PhoneUiScreen.Settings -> {
                 // Las tres mitades de la forma, en el orden en que el rider la lee: el estado

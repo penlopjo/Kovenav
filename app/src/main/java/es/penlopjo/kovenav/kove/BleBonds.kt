@@ -75,7 +75,7 @@ object BleBonds {
         KoveLog.add("ble", _status.value)
     }
 
-    private fun looksKove(name: String): Boolean =
+    internal fun looksKove(name: String): Boolean =
         name.startsWith("CQKY", ignoreCase = true) ||
             name.startsWith("KOVE", ignoreCase = true) ||
             name.contains("ThinkerRide", ignoreCase = true)

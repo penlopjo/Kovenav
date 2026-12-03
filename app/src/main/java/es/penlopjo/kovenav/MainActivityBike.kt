@@ -34,6 +34,7 @@ import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.nav.OsmRouter
 import es.penlopjo.kovenav.core.TftPreview
+import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -141,6 +142,27 @@ internal fun MainActivity.connectBike(mac: String, ssid: String) {
             WifiProbe.refresh(this)
         }
     }
+}
+
+internal fun MainActivity.loadAutoConnect() {
+    KoveState.autoConnect.value = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, false)
+}
+
+internal fun MainActivity.toggleAutoConnect() {
+    val on = !KoveState.autoConnect.value
+    prefs.edit().putBoolean(BleAutoConnect.KEY_AUTO_CONNECT, on).apply()
+    BleAutoConnect.setEnabled(this, on)
+}
+
+internal fun MainActivity.startBikeWatch() {
+    WifiProbe.start(this)
+    BleBonds.refresh(this)
+    BleAutoConnect.start(this)
+}
+
+internal fun MainActivity.stopBikeWatch() {
+    BleAutoConnect.stop()
+    WifiProbe.stop(this)
 }
 
 internal fun MainActivity.fetchLastLocation() {
