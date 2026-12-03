@@ -1,9 +1,13 @@
 package es.penlopjo.kovenav.mirror
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.LatLng
@@ -28,6 +32,7 @@ import es.penlopjo.kovenav.ui.theme.CartDarkGray
 import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
 /**
@@ -231,8 +236,19 @@ object TftRoutePaint {
     }
 
 
-    /** A maneuver placed on the frame: the point of the road it lives on and the icon. */
-    private data class DrawnManeuver(val lat: Double, val lng: Double, val icon: Int, val aheadKm: Double)
+    private val maneuverBitmap = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(GuidanceArrowInk.toArgb(), PorterDuff.Mode.SRC_IN)
+    }
+    private val maneuverVector = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = GuidanceArrowInk.toArgb()
+    }
+    private val maneuverRect = RectF()
+
+    /** A maneuver placed on the frame: the point of the road it lives on, the icon, and the SDK bitmap if any. */
+    private data class DrawnManeuver(val lat: Double, val lng: Double, val icon: Int, val aheadKm: Double, val bitmap: Bitmap? = null)
 
     private var lastManeuversSig = ""
 
@@ -248,7 +264,9 @@ object TftRoutePaint {
         if (totalKm <= 0.0) return emptyList()
         val pos = KoveState.position.value
         val kmNow = pos?.let { RoadPois.project(pairs, it.latitude, it.longitude).first }
-        val all = if (RouteFamily.engineOf(KoveState.legalPathsOnly.value) == RouteFamily.Engine.OSM) {
+        val osmEngine = RouteFamily.engineOf(KoveState.legalPathsOnly.value) == RouteFamily.Engine.OSM
+        val sdkBitmap = if (!osmEngine && KoveState.navRunning.value) KoveState.tbt.value.maneuverIcon else null
+        val all = if (osmEngine) {
             KoveState.osmPlan.value?.let { RouteManeuvers.ofOsmPlan(it) } ?: emptyList()
         } else if (KoveState.navRunning.value) {
             val tbt = KoveState.tbt.value
@@ -266,7 +284,7 @@ object TftRoutePaint {
         }
         return visible.map { m ->
             val (lat, lng) = RoadPois.pointAtKm(pairs, cum, m.kmAlong.coerceIn(0.0, totalKm))
-            DrawnManeuver(lat, lng, m.icon, m.kmAlong - (kmNow ?: 0.0))
+            DrawnManeuver(lat, lng, m.icon, m.kmAlong - (kmNow ?: 0.0), sdkBitmap)
         }
     }
 
@@ -279,10 +297,35 @@ object TftRoutePaint {
             maneuverRing.strokeWidth = 3f * dpPx / 2f
             canvas.drawCircle(p[0], p[1], chipR, maneuverChip)
             canvas.drawCircle(p[0], p[1], chipR, maneuverRing)
-            maneuverGlyph.textSize = chipR * 1.15f
-            val y = p[1] - (maneuverGlyph.fontMetrics.descent + maneuverGlyph.fontMetrics.ascent) / 2f
-            canvas.drawText(RouteManeuvers.glyphOf(m.icon), p[0], y, maneuverGlyph)
+            val bmp = m.bitmap
+            if (bmp != null && !bmp.isRecycled) {
+                val half = chipR * 0.65f
+                maneuverRect.set(p[0] - half, p[1] - half, p[0] + half, p[1] + half)
+                canvas.drawBitmap(bmp, null, maneuverRect, maneuverBitmap)
+            } else if (m.icon == 8) {
+                drawRoundabout(canvas, p[0], p[1], chipR, dpPx)
+            } else {
+                maneuverGlyph.textSize = chipR * 1.15f
+                val y = p[1] - (maneuverGlyph.fontMetrics.descent + maneuverGlyph.fontMetrics.ascent) / 2f
+                canvas.drawText(RouteManeuvers.glyphOf(m.icon), p[0], y, maneuverGlyph)
+            }
         }
+    }
+
+    /** Crisp roundabout graphic (ring + bottom entry + top-right exit arrow) when no SDK bitmap exists. */
+    private fun drawRoundabout(canvas: Canvas, cx: Float, cy: Float, chipR: Float, dpPx: Float) {
+        val r = chipR * 0.30f
+        maneuverVector.strokeWidth = (chipR * 0.14f).coerceAtLeast(1.5f * dpPx)
+        canvas.drawCircle(cx, cy + r * 0.1f, r, maneuverVector)
+        canvas.drawLine(cx, cy + r * 1.1f, cx, cy + chipR * 0.62f, maneuverVector)
+        val ex = cx + r * 0.7f
+        val ey = cy - r * 0.6f
+        val tx = cx + chipR * 0.48f
+        val ty = cy - chipR * 0.48f
+        canvas.drawLine(ex, ey, tx, ty, maneuverVector)
+        val head = r * 0.65f
+        canvas.drawLine(tx, ty, tx - head, ty, maneuverVector)
+        canvas.drawLine(tx, ty, tx, ty + head, maneuverVector)
     }
 
     private fun aheadLabel(kmAhead: Double): String = RoadPois.distLabel((kmAhead * 1000).toInt())
