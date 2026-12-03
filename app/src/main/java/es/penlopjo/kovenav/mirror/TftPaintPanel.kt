@@ -14,6 +14,8 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.AdaptiveZoom
+import es.penlopjo.kovenav.core.RideZoom
 import es.penlopjo.kovenav.core.RouteStore
 import kotlinx.coroutines.CoroutineScope
 import kotlin.math.max
@@ -134,7 +136,8 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
         followUpdates++
         val prev = cam
         val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else (prev?.bearing ?: 0f)
-        val target = CamSnap(loc.latitude, loc.longitude, prev?.zoom ?: CameraMirror.CENTER_ZOOM,
+        val targetZoom = AdaptiveZoom.zoom(prev?.zoom ?: RideZoom.NORMAL_ZOOM, loc.speed)
+        val target = CamSnap(loc.latitude, loc.longitude, targetZoom,
             bearing, CameraMirror.FOLLOW_TILT, CameraMirror.FROM_PANEL)
         if (motion != null && target == motionTarget) {
             repeatedTargets++
@@ -188,14 +191,16 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
 
     override fun centerOnUser() {
         stopMotion()
+        RideZoom.clearManual()
         val pos = KoveState.position.value ?: run {
             KoveLog.add("map", "◎ en la TFT sin posición: el GPS aún no ha llegado")
             return
         }
         val prev = cam
         setFollowAnchor(true)
-        step(pos.latitude, pos.longitude, CameraMirror.CENTER_ZOOM, prev?.bearing ?: 0f, prev?.tilt ?: CameraMirror.FOLLOW_TILT)
-        KoveLog.add("map", "la TFT centra en el rider (zoom ${"%.1f".format(CameraMirror.CENTER_ZOOM)})")
+        val zoom = AdaptiveZoom.zoomForCenter(prev?.zoom ?: RideZoom.NORMAL_ZOOM)
+        step(pos.latitude, pos.longitude, zoom, prev?.bearing ?: 0f, prev?.tilt ?: CameraMirror.FOLLOW_TILT)
+        KoveLog.add("map", "la TFT centra en el rider (zoom ${"%.1f".format(zoom)})")
     }
 
     override fun northUp() {
@@ -259,6 +264,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
 
     private fun stepZoom(dz: Float) {
         stopMotion()
+        RideZoom.markManual(SystemClock.elapsedRealtime())
         val c = cam ?: run {
             KoveLog.add("map", "zoom en la TFT sin cámara: la primera cámara aún no ha llegado")
             return

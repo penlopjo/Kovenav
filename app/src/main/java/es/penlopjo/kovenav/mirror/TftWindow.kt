@@ -28,6 +28,9 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.AdaptiveZoom
+import es.penlopjo.kovenav.core.RideZoom
+import android.os.SystemClock
 import es.penlopjo.kovenav.core.RouteStore
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.kovePalInt
@@ -414,7 +417,8 @@ class TftWindow(
         CameraMirror.publishPanel(CameraMirror.snapOf(map), false)
     }
 
-    /** The follow camera the panel paints while it owns: heading-up, the SDK's tilt. */
+    /** The follow camera the panel paints while it owns: heading-up, the SDK's tilt, and
+     *  the zoom variable de [RideZoom]: más cerca con el giro delante, más lejos rápido. */
     override fun followTo(loc: Location) {
         val map = mapRef ?: return
         mapPadding?.follow(true)
@@ -422,12 +426,13 @@ class TftWindow(
         // Heading-up like Google Maps: the camera turns with the rider only when the bike
         // moves. A stopped bike with a wandering GPS bearing would spin the map.
         val bearing = if (loc.speed > 1.5f) ((loc.bearing % 360f) + 360f) % 360f else cp.bearing
+        val zoom = AdaptiveZoom.zoom(cp.zoom, loc.speed)
         navStep("follow") {
             map.animateCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder()
                         .target(LatLng(loc.latitude, loc.longitude))
-                        .zoom(cp.zoom)
+                        .zoom(zoom)
                         .bearing(bearing)
                         .tilt(CameraMirror.FOLLOW_TILT)
                         .build(),
@@ -487,21 +492,27 @@ class TftWindow(
     /** Handlebar remote actions on the panel camera: the rider cannot touch the phone
      *  while riding, so the map is controlled from the handlebar keys. */
     override fun zoomIn() {
+        RideZoom.markManual(SystemClock.elapsedRealtime())
         navStep("zoomIn") { mapRef?.moveCamera(CameraUpdateFactory.zoomIn()) }
     }
 
     override fun zoomOut() {
+        RideZoom.markManual(SystemClock.elapsedRealtime())
         navStep("zoomOut") { mapRef?.moveCamera(CameraUpdateFactory.zoomOut()) }
     }
 
     /** Re-centre on the rider: the Kove panel camera can drift after a reroute.
      *  `myLocation` NPEs in the SDK when no fix is known yet, so it is guarded. */
     override fun centerOnUser() {
+        RideZoom.clearManual()
         val loc = runCatching { mapRef?.myLocation }.getOrNull() ?: return
         mapPadding?.follow(true)
+        val cp = runCatching { mapRef?.cameraPosition }.getOrNull()
+        val zoom = AdaptiveZoom.zoomForCenter(cp?.zoom ?: RideZoom.NORMAL_ZOOM)
         navStep("centrar") {
-            mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f))
+            mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), zoom))
         }
+        KoveLog.add("map", "la TFT centra en el rider (zoom ${"%.1f".format(zoom)})")
     }
 
     /**

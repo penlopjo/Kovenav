@@ -258,6 +258,31 @@ selección automática del espejo y la ausencia de ventana no describen el compo
   el teléfono despierto, el latido tiene que escribir `pantalla N > 0`, `z 16`, `pintadas ≥ 6` y `bytes`
   subiendo; con el chip encendido, un paneo del teléfono mueve la TFT en <1 s.
 
+## El zoom variable de la cámara que posee la app (2026-11-29, la mesa)
+
+La cámara de la TFT es de la app cuando el teléfono duerme (o el espejo de cámara está apagado), y
+hasta ahora el follow mantenía el zoom que le llegó (`prev?.zoom ?: CENTER_ZOOM`): 16 fijo, igual
+para un giro a 250 m que para 20 km/h. La regla que manda el SDK — más cerca con el giro delante,
+más lejos rápido — ahora vive en `core/RideZoom.kt`, puro y con tests (`RideZoomTest`):
+
+- `NORMAL_ZOOM` 16 (el mismo `CameraMirror.CENTER_ZOOM`), `NEAR_MANEUVER_ZOOM` 17.5 a menos de
+  250 m del giro (`TbtInfo.distanceToStepMeters`), `FAST_ZOOM` 15.5 sobre 5 m/s (≈ 18 km/h).
+- El giro gana sobre la velocidad. La distancia al giro solo vale con una guía en marcha
+  (`navRunning` o `osmGuidance`); la tanda de planificación no la usa (el `tbt` de antes quedaba
+  pegado y acercaba el zoom sin motivo).
+- Histéresis de 0.5: el paso al objetivo solo se mueve si el objetivo difiere del actual en al
+  menos 0.5, así la lectura ruidosa del GPS no mueve la cámara cada segundo. Techo/piso 14–19.
+- El hold manual: las teclas `▲▼` (modo `mapa(zoom)`) marcan el zoom 8 s y el adaptativo espera;
+  `◎` (ENTER) limpia el hold y centra en el rider con el zoom adaptativo vigente. Las teclas
+  siguen siendo una puerta real del zoom (`+1.0` pintado, el SDK de la ventana), no se abolen.
+- El log escribe una línea por régimen, en las palabras del rider: `cámara de la TFT: zoom 17.5
+  (frente al giro)` / `(rápido)` / `(normal)` / `(manual)` — no una por segundo.
+- Se aplica en el follow de los dos caminos (`TftPaintPanel.followTo` y `TftWindow.followTo`). **No**
+  se aplica al encuadre de ruta (`frameNow`, `zoomForSpan`) ni a la cámara del teléfono (con el
+  teléfono despierto la cámara la manda el SDK; la TFT sigue copiándola por el espejo).
+- **Prueba física pendiente**: la TFT con el teléfono apagado — cerca del giro sube el zoom,
+  rápido baja, las teclas `▲▼` mandan 8 s y ceden al adaptativo.
+
 ## El tipo de primer plano es el consentimiento, no la lista del manifiesto
 
 - `startForeground` con `connectedDevice|location|mediaProjection` del manifiesto **mató la app en la
