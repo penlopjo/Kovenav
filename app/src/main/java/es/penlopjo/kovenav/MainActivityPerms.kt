@@ -101,6 +101,7 @@ internal fun MainActivity.refreshPerms() {
     KoveState.permsLoc.value = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
     KoveState.permsBle.value =
         isGranted(Manifest.permission.BLUETOOTH_CONNECT) && isGranted(Manifest.permission.BLUETOOTH_SCAN)
+    if (KoveState.permsBle.value) es.penlopjo.kovenav.kove.BleAutoConnect.start(this)
     KoveState.permsNotif.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         isGranted(Manifest.permission.POST_NOTIFICATIONS) &&
             isGranted(Manifest.permission.NEARBY_WIFI_DEVICES)

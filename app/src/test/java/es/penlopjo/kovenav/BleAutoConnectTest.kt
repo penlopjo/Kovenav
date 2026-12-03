@@ -10,7 +10,7 @@ import java.util.UUID
 class BleAutoConnectTest {
 
     @Test
-    fun `matchesBike prefers exact saved MAC case-insensitively`() {
+    fun `matchesBike matches saved MAC, Kove name or service UUID`() {
         assertTrue(
             BleAutoConnect.matchesBike(
                 address = "aa:bb:cc:dd:ee:ff",
@@ -19,11 +19,19 @@ class BleAutoConnectTest {
                 savedMac = "AA:BB:CC:DD:EE:FF",
             ),
         )
-        assertFalse(
+        assertTrue(
             BleAutoConnect.matchesBike(
                 address = "11:22:33:44:55:66",
                 name = "CQKY_1234",
-                serviceUuids = BleClient.SERVICE_UUIDS,
+                serviceUuids = emptyList(),
+                savedMac = "AA:BB:CC:DD:EE:FF",
+            ),
+        )
+        assertFalse(
+            BleAutoConnect.matchesBike(
+                address = "11:22:33:44:55:66",
+                name = "OtherDevice",
+                serviceUuids = emptyList(),
                 savedMac = "AA:BB:CC:DD:EE:FF",
             ),
         )

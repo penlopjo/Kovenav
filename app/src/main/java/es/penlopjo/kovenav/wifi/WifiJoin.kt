@@ -73,7 +73,11 @@ internal fun WifiProbe.disarmBikeConnect(reason: String) {
  * merely starts with `CQKY` is not the bike of this rider), and it must be **visible**, because
  * leaving the current WiFi with nothing to join puts the phone offline in the middle of a route.
  */
-internal fun WifiProbe.selectSavedBike(context: Context, ssid: String): Boolean {
+internal fun WifiProbe.selectSavedBike(
+    context: Context,
+    ssid: String,
+    bypassScanCheck: Boolean = false,
+): Boolean {
     val app = context.applicationContext
     val s = ssid.trim()
     val saved = savedBikeSsid(app)
@@ -88,8 +92,11 @@ internal fun WifiProbe.selectSavedBike(context: Context, ssid: String): Boolean 
             return false
         }
         WifiProbe.SelectGate.NOT_VISIBLE -> {
-            KoveLog.add("conectar", "la WiFi guardada $s no está al alcance: la app no suelta la red actual")
-            return false
+            if (!bypassScanCheck) {
+                KoveLog.add("conectar", "la WiFi guardada $s no está al alcance: la app no suelta la red actual")
+                return false
+            }
+            KoveLog.add("conectar", "BLE detectado: se pide la WiFi guardada $s sin esperar al caché de escaneo")
         }
         WifiProbe.SelectGate.PICK -> Unit
     }

@@ -59,9 +59,7 @@ object BleAutoConnect {
         savedMac: String,
     ): Boolean {
         val target = savedMac.trim()
-        if (target.isNotEmpty()) {
-            return address.equals(target, ignoreCase = true)
-        }
+        if (target.isNotEmpty() && address.equals(target, ignoreCase = true)) return true
         if (!name.isNullOrBlank() && BleBonds.looksKove(name)) return true
         return serviceUuids.any { it in BleClient.SERVICE_UUIDS }
     }
@@ -132,7 +130,9 @@ object BleAutoConnect {
         if (adapter == null || !adapter.isEnabled) return
         val leScanner = adapter.bluetoothLeScanner ?: return
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-        val savedMac = prefs.getString(KEY_MAC, "").orEmpty().trim().uppercase()
+        val savedMac = prefs.getString(KEY_MAC, "").orEmpty().trim()
+            .ifEmpty { BleBonds.koveDevice?.mac.orEmpty().trim() }
+            .uppercase()
         val filters = if (savedMac.isNotEmpty() && BluetoothAdapter.checkBluetoothAddress(savedMac)) {
             listOf(ScanFilter.Builder().setDeviceAddress(savedMac).build())
         } else {
@@ -354,21 +354,12 @@ object BleAutoConnect {
             return
         }
 
-        val scan = WifiProbe.scanStateOf(ssid, WifiProbe.networks.value)
-        if (scan == WifiProbe.ScanState.NOT_SEEN) {
-            KoveLog.add(
-                "ble",
-                "moto detectada ($mac), pero el hotspot $ssid aún no aparece en el escaneo",
-            )
-            return
-        }
-
         KoveLog.add(
             "ble",
             "moto detectada ($mac) · conectando a WiFi guardado $ssid y pantalla TFT",
         )
         WifiProbe.armBikeConnect(mac, ssid)
-        WifiProbe.selectSavedBike(app, ssid)
+        WifiProbe.selectSavedBike(app, ssid, bypassScanCheck = true)
         WifiProbe.refresh(app)
     }
 }
