@@ -86,7 +86,8 @@ import kotlinx.coroutines.launch
  * The awake app panel is a separate map, not a screen capture. [CameraMirror] synchronizes its camera
  * when enabled; the screen-capture option remains separate. Sleep switches to [TftPaintPanel].
  */
-private const val MAP_UI_SCALE = 0.75f
+/** Shrinks the SDK's own map UI (watermark, speed limit, speedometer, GPS puck) on the 600 px panel. */
+private const val MAP_UI_SCALE = 0.55f
 
 class TftWindow(
     base: Context,
@@ -118,7 +119,7 @@ class TftWindow(
         else panelDensity
     private val mapContext: Context = base
         .createDisplayContext(display)
-        .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(160) })
+        .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(120) })
         .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 
 
