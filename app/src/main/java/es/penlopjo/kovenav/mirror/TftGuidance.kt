@@ -36,7 +36,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
 
     init {
         // The SDK's header: distance big on top, instruction below, no circle behind the icon.
-        header.gravity = Gravity.BOTTOM
+        header.gravity = Gravity.CENTER_VERTICAL
         arrow.gravity = Gravity.CENTER
         val iconPx = skin.dpf(KoveSize.MANEUVER_ICON).toInt()
         header.addView(arrowImage, skin.lin(iconPx, iconPx))

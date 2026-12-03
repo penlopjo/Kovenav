@@ -208,17 +208,27 @@ internal fun TftPanelOverlay.buildTileColumn() {
 }
 
 internal fun TftPanelOverlay.attachGuidance() {
-    // The header fills the turn-arrow strip flush at the top: the yellow card runs from y=0 to the
-    // panels' top edge (the Kove HUD paints its turn arrow over the top), and the content sits at the
-    // bottom of the strip so the rider reads distance and instruction just above the route line.
-    guidance.header.minimumHeight = topStrip
+    // The header sits flush at the top (topMargin = 0) with topStrip as paddingTop: the yellow card
+    // fills behind the bike's top HUD without leaving a map gap, and the content starts below topStrip
+    // so the bike's HUD never eats the icon or distance.
+    guidance.header.setPadding(
+        guidance.header.paddingLeft,
+        topStrip,
+        guidance.header.paddingRight,
+        guidance.header.paddingBottom,
+    )
     addView(guidance.header, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
         topMargin = 0
     })
-    // The footer fills the bike-data strip flush at the bottom: the dark card runs from the panels'
-    // bottom edge to y=TFT_HEIGHT (the Kove HUD paints its data over the bottom), so the map is not
-    // hidden behind any gap; the text is centered in the visible part.
-    guidance.footer.minimumHeight = bottomStrip
+    // The footer sits flush at the bottom (bottomMargin = 0) with arrivalBottomInset as paddingBottom:
+    // the dark card fills behind the bike's bottom HUD without leaving a map gap, and wraps its text
+    // above the HUD instead of forcing a 256 px slab.
+    guidance.footer.setPadding(
+        guidance.footer.paddingLeft,
+        guidance.footer.paddingTop,
+        guidance.footer.paddingRight,
+        PanelBand.arrivalBottomInset(bottomStrip),
+    )
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
         bottomMargin = 0
     })

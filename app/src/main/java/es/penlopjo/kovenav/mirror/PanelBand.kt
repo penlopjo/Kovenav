@@ -28,6 +28,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  */
 object PanelBand {
     const val INITIAL_RAIL_ROWS = 5
+    /** Bottom reservation paid as internal padding of the flush arrival footer (half of [bottomStrip]
+     *  already cleared the bike's bottom HUD in field testing). */
+    fun arrivalBottomInset(bottomStrip: Int): Int = bottomStrip.coerceAtLeast(0) / 2
     /** The arrival footer hangs flush at the bottom of the window (the Kove HUD paints the bike data
      *  over the bottom), so the panels band ends where the dark card begins; the telemetry hangs just
      *  above that top edge. */
