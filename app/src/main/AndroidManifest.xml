@@ -159,5 +159,10 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- Wakes KoveNav when the bike's BLE advertisement is seen in the background -->
+        <receiver
+            android:name=".kove.BleAutoConnectReceiver"
+            android:exported="false" />
     </application>
 </manifest>

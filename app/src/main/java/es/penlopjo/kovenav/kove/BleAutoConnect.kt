@@ -2,19 +2,26 @@ package es.penlopjo.kovenav.kove
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelUuid
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -31,10 +38,13 @@ import java.util.UUID
 object BleAutoConnect {
 
     const val KEY_AUTO_CONNECT = "auto_connect"
+    const val ACTION_BLE_FOUND = "es.penlopjo.kovenav.action.BLE_AUTO_FOUND"
+    const val EXTRA_AUTO_MAC = "auto_ble_mac"
     internal const val COOLDOWN_MS = 15_000L
 
     private const val KEY_MAC = "ble_mac"
     private const val KEY_SSID = "hotspot_ssid"
+    private const val BG_REQ_CODE = 4201
 
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private var activeContext: Context? = null
@@ -72,11 +82,13 @@ object BleAutoConnect {
         if (KoveState.autoConnect.value == on) return
         KoveState.autoConnect.value = on
         KoveLog.add("ble", "conexión automática ${if (on) "activada" else "desactivada"}")
+        val app = context.applicationContext
         if (on) {
-            val ctx = activeContext ?: context.applicationContext
-            startScan(ctx)
+            startBackgroundScan(app)
+            if (activeContext != null) startScan(activeContext ?: app)
         } else {
             stopScan()
+            stopBackgroundScan(app)
         }
     }
 
@@ -85,12 +97,145 @@ object BleAutoConnect {
         activeContext = app
         if (KoveState.autoConnect.value && !KoveState.serviceRunning.value) {
             startScan(app)
+            startBackgroundScan(app)
         }
     }
 
     fun stop() {
         activeContext = null
         stopScan()
+    }
+
+    fun triggerFromLaunch(context: Context, mac: String) {
+        val app = context.applicationContext
+        handler.post { onBikeBleDetected(app, mac) }
+    }
+
+    private fun backgroundPendingIntent(app: Context): PendingIntent {
+        val intent = Intent(app, BleAutoConnectReceiver::class.java).apply {
+            action = ACTION_BLE_FOUND
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getBroadcast(app, BG_REQ_CODE, intent, flags)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startBackgroundScan(context: Context) {
+        val app = context.applicationContext
+        if (!hasScanPermission(app)) return
+        val adapter = try {
+            app.getSystemService(BluetoothManager::class.java)?.adapter
+        } catch (_: Exception) {
+            null
+        }
+        if (adapter == null || !adapter.isEnabled) return
+        val leScanner = adapter.bluetoothLeScanner ?: return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(app)
+        val savedMac = prefs.getString(KEY_MAC, "").orEmpty().trim().uppercase()
+        val filters = if (savedMac.isNotEmpty() && BluetoothAdapter.checkBluetoothAddress(savedMac)) {
+            listOf(ScanFilter.Builder().setDeviceAddress(savedMac).build())
+        } else {
+            BleClient.SERVICE_UUIDS.map { uuid ->
+                ScanFilter.Builder().setServiceUuid(ParcelUuid(uuid)).build()
+            }
+        }
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
+            .build()
+        try {
+            leScanner.startScan(filters, settings, backgroundPendingIntent(app))
+            KoveLog.add("ble", "escaneo BLE en segundo plano armado")
+        } catch (e: SecurityException) {
+            KoveLog.add("ble", "escaneo BLE en segundo plano denegado: ${e.message}")
+        } catch (e: Exception) {
+            KoveLog.add("ble", "error al armar escaneo BLE en segundo plano: ${e.message}")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopBackgroundScan(context: Context) {
+        val app = context.applicationContext
+        if (!hasScanPermission(app)) return
+        val leScanner = try {
+            app.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
+        } catch (_: Exception) {
+            null
+        } ?: return
+        try {
+            leScanner.stopScan(backgroundPendingIntent(app))
+            KoveLog.add("ble", "escaneo BLE en segundo plano desarmado")
+        } catch (_: Exception) {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    internal fun onBackgroundScanResults(app: Context, results: List<ScanResult>) {
+        if (results.isEmpty()) return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(app)
+        val enabled = prefs.getBoolean(KEY_AUTO_CONNECT, false)
+        if (!enabled) {
+            stopBackgroundScan(app)
+            return
+        }
+        KoveState.autoConnect.value = true
+        if (KoveState.serviceRunning.value) return
+
+        val savedMac = prefs.getString(KEY_MAC, "").orEmpty()
+        val match = results.firstOrNull { result ->
+            val device = result.device ?: return@firstOrNull false
+            val name = result.scanRecord?.deviceName ?: try {
+                device.name
+            } catch (_: SecurityException) {
+                null
+            }
+            val uuids = result.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty()
+            matchesBike(device.address, name, uuids, savedMac)
+        } ?: return
+
+        val now = SystemClock.elapsedRealtime()
+        if (!shouldTrigger(
+                enabled = true,
+                serviceRunning = KoveState.serviceRunning.value,
+                armedSsid = WifiProbe.armedSsid,
+                nowMs = now,
+                lastAttemptMs = lastAttemptMs,
+            )
+        ) {
+            return
+        }
+        lastAttemptMs = now
+        val mac = savedMac.trim().ifEmpty { match.device.address }
+        if (savedMac.trim().isEmpty() && mac.isNotEmpty()) {
+            prefs.edit().putString(KEY_MAC, mac).apply()
+            KoveLog.add("ble", "MAC detectado y guardado: $mac")
+        }
+
+        if (KoveRuntime.activity != null && activeContext != null) {
+            handler.post { onBikeBleDetected(app, mac) }
+            return
+        }
+
+        KoveLog.add("ble", "moto detectada en segundo plano ($mac) · abriendo KoveNav")
+        if (!Settings.canDrawOverlays(app)) {
+            KoveLog.add(
+                "ble",
+                "sin permiso 'Mostrar encima de otras apps': Android puede bloquear abrir KoveNav desde atrás",
+            )
+        }
+        try {
+            val launch = Intent(app, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                )
+                putExtra(EXTRA_AUTO_MAC, mac)
+            }
+            app.startActivity(launch)
+        } catch (e: Exception) {
+            KoveLog.add("ble", "no se pudo abrir KoveNav desde segundo plano: ${e.message}")
+        }
     }
 
     private fun hasScanPermission(app: Context): Boolean =

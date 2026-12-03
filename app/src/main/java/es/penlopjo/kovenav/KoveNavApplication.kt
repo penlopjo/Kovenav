@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.nav.OsmNav
@@ -100,5 +101,8 @@ class KoveNavApplication : Application() {
         KoveState.osmRouterHost.value = osmPrefs.getString(MainActivity.KEY_OSM_HOST, OsmRouter.DEFAULT_HOST)
             ?: OsmRouter.DEFAULT_HOST
         KoveLog.add("ruta", "router ${KoveState.osmRouterHost.value} · familia ${RouteFamily.labelOf(KoveState.legalPathsOnly.value)}")
+        val autoConnectOn = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, false)
+        KoveState.autoConnect.value = autoConnectOn
+        if (autoConnectOn) BleAutoConnect.startBackgroundScan(this)
     }
 }

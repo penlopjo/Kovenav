@@ -158,6 +158,11 @@ internal fun MainActivity.startBikeWatch() {
     WifiProbe.start(this)
     BleBonds.refresh(this)
     BleAutoConnect.start(this)
+    val autoMac = intent?.getStringExtra(BleAutoConnect.EXTRA_AUTO_MAC)
+    if (!autoMac.isNullOrBlank()) {
+        intent?.removeExtra(BleAutoConnect.EXTRA_AUTO_MAC)
+        BleAutoConnect.triggerFromLaunch(this, autoMac)
+    }
 }
 
 internal fun MainActivity.stopBikeWatch() {
