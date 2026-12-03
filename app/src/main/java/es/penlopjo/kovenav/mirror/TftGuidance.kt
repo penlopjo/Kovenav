@@ -25,10 +25,10 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     private val skin = panel.skin
     val header = skin.Card(KoveShape.CARD, KoveStroke.NONE, KoveSpace.SM.toInt(), horizontal = true)
     val footer = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.SM.toInt())
-    private val arrow = skin.tv("", KoveSp.TITLE, 0, bold = true)
+    private val arrow = skin.tv("", KoveSp.HEADER, 0, bold = true)
     private val arrowImage = ImageView(panel.context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-    private val distance = skin.tv("", KoveSp.TITLE, 0, bold = true)
-    private val turn = skin.tv("", KoveSp.BODY, 0, bold = true, lines = 2)
+    private val distance = skin.tv("", KoveSp.HEADER, 0, bold = true)
+    private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
     private var lastRenderSig: String = ""
@@ -47,7 +47,9 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         }
         textCol.addView(distance, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         textCol.addView(turn, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        header.addView(textCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(textCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = skin.dp(KoveSpace.SM.toInt())
+        })
         footer.gravity = Gravity.CENTER
         footer.addView(arrival, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         arrival.gravity = Gravity.CENTER

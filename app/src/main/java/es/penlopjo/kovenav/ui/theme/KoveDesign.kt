@@ -228,6 +228,8 @@ object KoveScroll {
 /** The letters of the app, as `Float` sp. Compose takes `KoveSp.CARD.sp`, the panel canvas takes
  *  `skin.sp(KoveSp.CARD)`, so a row reads the same on the phone and on the bike screen. */
 object KoveSp {
+    /** The distance in the TFT guidance header. */
+    const val HEADER = 24f
     /** The title of a screen (the menu header). */
     const val TITLE = 20f
     /** The head of a card section, and the head of a panel: CartoDroid's title strip is 18 sp
