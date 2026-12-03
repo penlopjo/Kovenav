@@ -155,18 +155,30 @@ object TftRoutePaint {
 
         // The lines live in the tile layer's rotation, together with the tiles.
         MapProject.localTransform(canvas, cam.bearing, cx, cy)
+        val pos = KoveState.position.value
+        val (traveledRoad, aheadRoad) = if (KoveState.navRunning.value && road.size >= 2 && pos != null) {
+            RouteRoad.splitAtRider(road, pos.latitude, pos.longitude)
+        } else {
+            emptyList<LatLng>() to road
+        }
         if (trail.size >= 2) {
             line.color = TrailGray.toArgb()
             line.strokeWidth = KoveStroke.TRAIL * dpPx
             canvas.drawPath(MapProject.localRoadPath(trail, z, cam.lat, cam.lng, TftFrameScale.TILE_PX), line)
         }
-        if (road.size >= 2) {
-            val path = MapProject.localRoadPath(road, z, cam.lat, cam.lng, TftFrameScale.TILE_PX)
+        if (traveledRoad.size >= 2) {
+            val pastPath = MapProject.localRoadPath(traveledRoad, z, cam.lat, cam.lng, TftFrameScale.TILE_PX)
+            line.color = TrailGray.toArgb()
+            line.strokeWidth = KoveStroke.TRAIL * dpPx
+            canvas.drawPath(pastPath, line)
+        }
+        if (aheadRoad.size >= 2) {
+            val path = MapProject.localRoadPath(aheadRoad, z, cam.lat, cam.lng, TftFrameScale.TILE_PX)
             line.color = RouteCasing.toArgb()
             line.strokeWidth = KoveStroke.ROUTE_CASING * dpPx
             canvas.drawPath(path, line)
-            // Guiding: the SDK draws the line in its own blue (the awake screen), so the asleep
-            // panel does the same; planning paints the app's CRTDRD yellow.
+            // Guiding: the SDK draws the remaining line in its own blue (the awake screen), so the
+            // asleep panel does the same; planning paints the app's CRTDRD yellow.
             line.color = if (KoveState.navRunning.value) GoogleBlue.toArgb() else RouteYellow.toArgb()
             line.strokeWidth = KoveStroke.ROUTE * dpPx
             canvas.drawPath(path, line)
