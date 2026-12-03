@@ -13,6 +13,10 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.core.PositionArrow
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RouteManeuvers
+import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.theme.RouteYellow
 import es.penlopjo.kovenav.ui.theme.RouteCasing
@@ -20,6 +24,7 @@ import es.penlopjo.kovenav.ui.theme.TrailGray
 import es.penlopjo.kovenav.ui.theme.CartCyan
 import es.penlopjo.kovenav.ui.theme.CartBrownDark
 import es.penlopjo.kovenav.ui.theme.CartWhite
+import es.penlopjo.kovenav.ui.theme.CartDarkGray
 import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
@@ -69,6 +74,21 @@ object TftRoutePaint {
         color = PinShadow.toArgb()
     }
     private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = CartWhite.toArgb()
+    }
+    /** The junction chip: the dark disc + ring a turn glyph sits on. Its own paints — the pin
+     *  loop mutates the shared `fill`/`glyph`, and the chips must never inherit a pin's color. */
+    private val maneuverChip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = CartDarkGray.toArgb()
+    }
+    private val maneuverRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = CartWhite.toArgb()
+    }
+    private val maneuverGlyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = CartWhite.toArgb()
@@ -173,6 +193,12 @@ object TftRoutePaint {
             canvas.drawText(label, p[0], y, glyph)
         }
 
+        // The junctions of the route: the glyphs the SDK superimposes on the awake map's
+        // navigation line. The paint path draws its own line, so it paints its own glyphs — the
+        // same dark chip + arrow the pins use, outside the rotation (a rotated arrow is unreadable).
+        val maneuvers = currentManeuvers(road, z, cam, cx, cy, w, h)
+        if (maneuvers.isNotEmpty()) drawManeuvers(canvas, cam, z, cx, cy, w, h, dpPx, maneuvers)
+
         // The rider: heading-up means the chevron is the screen centre, pointing up, and the road the
         // rider is on comes out of it. Guiding draws the chevron; planning draws the Google Maps blue
         // dot the awake TFT shows, so the two paths read the rider the same way.
@@ -203,6 +229,63 @@ object TftRoutePaint {
             }
         }
     }
+
+
+    /** A maneuver placed on the frame: the point of the road it lives on and the icon. */
+    private data class DrawnManeuver(val lat: Double, val lng: Double, val icon: Int, val aheadKm: Double)
+
+    private var lastManeuversSig = ""
+
+    /** The maneuvers the line draws: the OSM plan's junctions (planning and guiding), or —
+     *  guided by the SDK — the one step being approached. Stale-safe: the OSM plan is read only
+     *  when the route engine is OSM (the same door the phone reads it through), and the SDK step
+     *  only while guiding. */
+    private fun currentManeuvers(road: List<LatLng>, z: Int, cam: CamSnap, cx: Float, cy: Float, w: Int, h: Int): List<DrawnManeuver> {
+        if (road.size < 2) return emptyList()
+        val pairs = RouteRoad.pairsOf(road)
+        val cum = RoadPois.cumulative(pairs)
+        val totalKm = cum.last()
+        if (totalKm <= 0.0) return emptyList()
+        val pos = KoveState.position.value
+        val kmNow = pos?.let { RoadPois.project(pairs, it.latitude, it.longitude).first }
+        val all = if (RouteFamily.engineOf(KoveState.legalPathsOnly.value) == RouteFamily.Engine.OSM) {
+            KoveState.osmPlan.value?.let { RouteManeuvers.ofOsmPlan(it) } ?: emptyList()
+        } else if (KoveState.navRunning.value) {
+            val tbt = KoveState.tbt.value
+            listOfNotNull(RouteManeuvers.ofSdkStep(tbt.maneuver, tbt.distanceToStepMeters, kmNow, totalKm))
+        } else emptyList()
+        val visible = RouteManeuvers.ahead(all, kmNow, totalKm)
+        val sig = visible.joinToString("|") { "${it.icon}@${it.kmAlong.toInt()}" }
+        if (sig != lastManeuversSig) {
+            lastManeuversSig = sig
+            KoveLog.add(
+                "pintado",
+                "ruta: ${visible.size} giro(s) en la línea · " +
+                    visible.joinToString(" · ") { "${RouteManeuvers.glyphOf(it.icon)} a ${aheadLabel(it.kmAlong - (kmNow ?: 0.0))}" },
+            )
+        }
+        return visible.map { m ->
+            val (lat, lng) = RoadPois.pointAtKm(pairs, cum, m.kmAlong.coerceIn(0.0, totalKm))
+            DrawnManeuver(lat, lng, m.icon, m.kmAlong - (kmNow ?: 0.0))
+        }
+    }
+
+    private fun drawManeuvers(canvas: Canvas, cam: CamSnap, z: Int, cx: Float, cy: Float, w: Int, h: Int, dpPx: Float,
+                             maneuvers: List<DrawnManeuver>) {
+        val chipR = KoveSize.TILE * dpPx * 0.3f
+        for (m in maneuvers) {
+            val p = MapProject.screenPx(m.lat, m.lng, z, cam.lat, cam.lng, w, h, cam.bearing, TftFrameScale.TILE_PX, cx, cy)
+            if (p[0] < -chipR || p[0] > w + chipR || p[1] < -chipR || p[1] > h + chipR) continue
+            maneuverRing.strokeWidth = 3f * dpPx / 2f
+            canvas.drawCircle(p[0], p[1], chipR, maneuverChip)
+            canvas.drawCircle(p[0], p[1], chipR, maneuverRing)
+            maneuverGlyph.textSize = chipR * 1.15f
+            val y = p[1] - (maneuverGlyph.fontMetrics.descent + maneuverGlyph.fontMetrics.ascent) / 2f
+            canvas.drawText(RouteManeuvers.glyphOf(m.icon), p[0], y, maneuverGlyph)
+        }
+    }
+
+    private fun aheadLabel(kmAhead: Double): String = RoadPois.distLabel((kmAhead * 1000).toInt())
 
     private fun whiteRing(dpPx: Float): Paint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)

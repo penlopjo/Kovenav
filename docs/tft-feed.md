@@ -344,6 +344,28 @@ forma, la hoja del banco sin ruta y la regla del `adb pull` están en
   a 30 fps: si la caja cae fuera de la pantalla, la puerta es el transform de las teselas; si está
   dentro y no hay amarillo en el PNG, la puerta es el estilo del pintor.
 
+## Las grafías de giro en la línea pintada (2026-11-29, la mesa)
+
+El SDK superpone las grafías de giro sobre la línea de navegación del mapa (cruces, desvios, rotondas).
+Con el teléfono encendido eso ya ocurre: la TFT espeja esa pantalla. Con el teléfono **apagado** la app dibuja
+la línea ella misma (`TftRoutePaint`), y hasta ahora esa línea no tenía grafías. Ahora pintan:
+
+- **`core/RouteManeuvers.kt`** (puro, `RouteManeuversTest`): las juntas de la ruta — el `ofOsmPlan`
+  (todos los pasos que no son carretera — depart/continue/new name/notification — con su `kmStart`,
+  icono por `OsmSteps.icon` y palabra por `OsmSteps.instr`) y `ofSdkStep` (el único paso que publica el
+  SDK — `NavInfo.currentStep` —, en `kmNow + distanceToStepMeters/1000`); el filtro `ahead` (solo
+  las que avanzan del rider, dentro de la cota de 3 km, ordenadas por km).
+- **Fuentes**: el plan OSM se lee solo cuando el motor es OSM (la misma puerta que la carta del teléfono:
+  `RouteFamily.engineOf`), así un plan viejo de una ruta ONROAD no pinta grafías sobre la carretera nueva;
+  el paso SDK solo con `navRunning`. La salida es la misma para planificación y guía (el plan OSM es el
+  road; el paso SDK es el único que existe).
+- **Dibujo** (`TftRoutePaint.drawManeuvers`): círculo oscuro + anillo blanco + glifo de `GuidanceArrow`
+  (`← → ↖ ↗ ↩ ◯ 🏁`), fuera del `localTransform` (la letra no rota), a la proyección de la carretera
+  (`RoadPois.pointAtKm` + `MapProject.screenPx`); fuera de pantalla no se pinta. Una línea de log por cambio
+  del conjunto de grafías, en las palabras del rider: `ruta: N giro(s) en la línea · ← a 850 m · ◯ a 1,2 km`.
+- **Prueba física pendiente**: la Kove con el teléfono apagado — las grafías a lo largo de la línea,
+  las que están detrás no se pintan, y el recuadro de guiado (cabecera) sigue siendo el único aviso.
+
 ## Los puertos de la TFT: un servidor a la vez, y el sumidero sólo escribe en un servidor que escucha
 
 Los tres puertos (17818 control, 15456 vídeo, 15457 heartbeat) se ligan a la **IP del hotspot de la

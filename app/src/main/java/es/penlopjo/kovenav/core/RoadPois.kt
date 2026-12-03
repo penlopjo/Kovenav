@@ -180,7 +180,7 @@ object RoadPois {
     }
 
     /** The point of the polyline that falls at [km] of the route (circle centre). */
-    private fun pointAtKm(points: List<Pair<Double, Double>>, cum: List<Double>, km: Double): Pair<Double, Double> {
+    internal fun pointAtKm(points: List<Pair<Double, Double>>, cum: List<Double>, km: Double): Pair<Double, Double> {
         val i = (cum.indexOfFirst { it >= km }).coerceAtLeast(0)
         val a = points[i]
         val b = points[minOf(i + 1, points.lastIndex)]
