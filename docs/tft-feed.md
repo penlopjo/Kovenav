@@ -389,11 +389,14 @@ superficies. Las tejas usan las filas completas que caben entre ambas y el mando
 sin crear nuevas claves. El mirroring sigue capturando el móvil, no añade estas cartas. **Pendiente
 prueba física** de las reservas de la moto, la legibilidad y el mando.
 
-**Ajuste tras la foto del 2026-11-29:** el pie de llegada propio baja 128 px, a la mitad de la reserva
-inferior anterior. La telemetría baja hasta quedar justo encima del pie, con separación y sin invadir
-la columna de botones: sus páginas se ajustan a la altura disponible medida. Sin guía conserva su
-ancla anterior. Los ajustes de márgenes del mirroring no cambian. La reserva física no está medida:
-comprobar en la moto que el pie no queda bajo la banda de datos.
+**Ajuste tras la foto del 2026-11-29 (segunda ronda):** la cabecera y el pie de llegada quedan
+**flush**: la cabecera rellena la franja superior (128 px) de arriba abajo — sin márgenes — con el
+icono sin círculo, la distancia grande arriba y la instrucción abajo (la forma del panel de guía del
+SDK), y el pie rellena la franja inferior (256 px) de abajo a arriba, con el texto centrado. Las
+panelas cuelgan del borde de la cabecera y el pie (`bandTop`/`bandBottom` son las alturas medidas,
+sin reserva adicional): el mapa no queda tapado por ningún hueco. La telemetría cuelga justo encima
+del pie. La reserva física de la cabeza no está medida: comprobar en la moto que la cabecera y el pie
+no quedan bajo las bandas de datos.
 
 El arreglo es la regla del teléfono, escrita en la banda de la Kove, y vive en `mirror/PanelBand.kt`:
 `lineCardPx` inicial = el raíl (`BAR_ROW × INITIAL_RAIL_ROWS`) + **una** fila `KoveSp.META` (el título: la carta no

@@ -208,11 +208,19 @@ internal fun TftPanelOverlay.buildTileColumn() {
 }
 
 internal fun TftPanelOverlay.attachGuidance() {
+    // The header fills the turn-arrow strip flush at the top: the yellow card runs from y=0 to the
+    // panels' top edge (the Kove HUD paints its turn arrow over the top), and the content sits at the
+    // bottom of the strip so the rider reads distance and instruction just above the route line.
+    guidance.header.minimumHeight = topStrip
     addView(guidance.header, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = topStrip
+        topMargin = 0
     })
+    // The footer fills the bike-data strip flush at the bottom: the dark card runs from the panels'
+    // bottom edge to y=TFT_HEIGHT (the Kove HUD paints its data over the bottom), so the map is not
+    // hidden behind any gap; the text is centered in the visible part.
+    guidance.footer.minimumHeight = bottomStrip
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-        bottomMargin = PanelBand.arrivalBottomInset(bottomStrip)
+        bottomMargin = 0
     })
 }
 

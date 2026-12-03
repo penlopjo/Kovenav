@@ -4,6 +4,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.KoveLog
@@ -26,18 +27,30 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     val footer = skin.Card(KoveShape.CARD, KoveStroke.HAIR, KoveSpace.SM.toInt())
     private val arrow = skin.tv("", KoveSp.TITLE, 0, bold = true)
     private val arrowImage = ImageView(panel.context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-    private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
+    private val distance = skin.tv("", KoveSp.TITLE, 0, bold = true)
+    private val turn = skin.tv("", KoveSp.BODY, 0, bold = true, lines = 2)
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
     private var lastRenderSig: String = ""
     private var lastBitmap: android.graphics.Bitmap? = null
 
     init {
+        // The SDK's header: distance big on top, instruction below, no circle behind the icon.
+        header.gravity = Gravity.BOTTOM
         arrow.gravity = Gravity.CENTER
-        header.addView(arrowImage, skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), skin.dpf(KoveSize.CONTROL_CIRCLE).toInt()))
-        header.addView(arrow, skin.lin(skin.dpf(KoveSize.CONTROL_CIRCLE).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
-        header.addView(turn, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val iconPx = skin.dpf(KoveSize.MANEUVER_ICON).toInt()
+        header.addView(arrowImage, skin.lin(iconPx, iconPx))
+        header.addView(arrow, skin.lin(iconPx, iconPx))
+        val textCol = LinearLayout(panel.context).apply {
+            orientation = skin.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        textCol.addView(distance, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        textCol.addView(turn, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        header.addView(textCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        footer.gravity = Gravity.CENTER
         footer.addView(arrival, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        arrival.gravity = Gravity.CENTER
         header.visibility = View.GONE
         footer.visibility = View.GONE
     }
@@ -51,16 +64,15 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         } else KoveProtocol.koveIcon(tbt.maneuver)
         val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
         val bitmap = tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
-        val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
+        val distanceText = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
         val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
         val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
         val duration = if (tbt.remainingSeconds >= 0) "${(tbt.remainingSeconds + 59) / 60} min" else "–"
         val eta = if (tbt.remainingSeconds >= 0) {
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + tbt.remainingSeconds * 1000L))
         } else "–"
-        val turnText = "$distance · $instruction"
         val arrivalText = "$duration · $remaining · $eta"
-        val sig = "$visible|$icon|$hasStep|$turnText|$arrivalText|${KoveState.nightMode.value}"
+        val sig = "$visible|$icon|$hasStep|$distanceText|$instruction|$arrivalText|${KoveState.nightMode.value}"
         if (sig == lastRenderSig && bitmap === lastBitmap) return
         val wasVisible = lastVisible
         lastRenderSig = sig
@@ -71,7 +83,9 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         arrow.visibility = if (bitmap == null) View.VISIBLE else View.GONE
         arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
         arrow.setTextColor(GuidanceArrowInk.toArgb())
-        turn.text = turnText
+        distance.text = distanceText
+        distance.setTextColor(pal.onWarn)
+        turn.text = instruction
         turn.setTextColor(pal.onWarn)
         header.bg.setColor(pal.warn)
         arrival.text = arrivalText

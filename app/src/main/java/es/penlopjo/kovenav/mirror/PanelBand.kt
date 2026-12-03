@@ -28,10 +28,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  */
 object PanelBand {
     const val INITIAL_RAIL_ROWS = 5
-    /** Lower the arrival card while keeping the other panels in their previous safe band. */
-    fun arrivalBottomInset(bottomStrip: Int): Int = bottomStrip.coerceAtLeast(0) / 2
+    /** The arrival footer hangs flush at the bottom of the window (the Kove HUD paints the bike data
+     *  over the bottom), so the panels band ends where the dark card begins; the telemetry hangs just
+     *  above that top edge. */
     fun telemetryBottomInset(bottomStrip: Int, footerHeight: Int, gap: Int): Int =
-        if (footerHeight > 0) arrivalBottomInset(bottomStrip) + footerHeight + gap.coerceAtLeast(0)
+        if (footerHeight > 0) footerHeight + gap.coerceAtLeast(0)
         else bottomStrip.coerceAtLeast(0)
 
     fun tileAvailableHeight(bandTop: Int, bandBottom: Int, telemetryTop: Int?, gap: Int): Int =

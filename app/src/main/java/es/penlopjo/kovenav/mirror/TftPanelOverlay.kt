@@ -168,9 +168,12 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val bottomStrip = es.penlopjo.kovenav.core.MirrorFrame.BOTTOM_RESERVED
     /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
     internal val guidance = TftGuidance(this)
-    internal val bandTop: Int get() = topStrip + if (guidance.header.visibility == VISIBLE) guidance.header.measuredHeight else 0
-    // Keep the other panels at their previous safe edge while the arrival footer sits lower.
-    internal val bandBottom: Int get() = MirrorService.TFT_HEIGHT - bottomStrip - if (guidance.footer.visibility == VISIBLE) guidance.footer.measuredHeight else 0
+    // The header fills the turn-arrow strip flush at the top (minHeight = topStrip), so its measured
+    // height IS that edge: the panels hang at the bottom of the yellow card, not below a reservation.
+    internal val bandTop: Int get() = if (guidance.header.visibility == VISIBLE) guidance.header.measuredHeight else topStrip
+    // The footer fills the bike-data strip flush at the bottom (minHeight = bottomStrip), so the panels
+    // end where the dark card begins — the map is not hidden by any gap.
+    internal val bandBottom: Int get() = MirrorService.TFT_HEIGHT - if (guidance.footer.visibility == VISIBLE) guidance.footer.measuredHeight else bottomStrip
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)
     internal val ring = PanelRing(this, skin, topStrip, bottomStrip, { post { renderAll() } })

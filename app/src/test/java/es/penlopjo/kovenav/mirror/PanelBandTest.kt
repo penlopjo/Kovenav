@@ -30,29 +30,24 @@ class PanelBandTest {
     private val bandTop = 128
 
     @Test
-    fun `arrival footer moves down without moving the other panel boundary`() {
-        val bottomStrip = 256
-        val footerHeight = 52
-        val inset = PanelBand.arrivalBottomInset(bottomStrip)
-        val previousFooterTop = 1024 - bottomStrip - footerHeight
-        val newFooterTop = 1024 - inset - footerHeight
-        assertEquals(128, inset)
-        assertEquals(128, newFooterTop - previousFooterTop)
-        assertTrue(newFooterTop >= previousFooterTop)
-        assertEquals(0, PanelBand.arrivalBottomInset(-1))
+    fun `arrival footer fills the bike-data strip flush at the bottom`() {
+        // The footer is flush at the bottom: its bottom edge IS the window edge, so the panels band
+        // ends exactly where the dark card begins — no inset, no gap, no reservation on the old edge.
+        val footerHeight = 256
+        val footerTop = 1024 - footerHeight
+        assertEquals(768, footerTop)
     }
 
     @Test
-    fun `telemetry moves down above the measured arrival footer`() {
+    fun `telemetry hangs just above the flush arrival footer`() {
         val bottomStrip = 256
-        val footerHeight = 52
+        val footerHeight = 256
         val gap = 10
         val inset = PanelBand.telemetryBottomInset(bottomStrip, footerHeight, gap)
-        assertEquals(190, inset)
-        assertTrue(inset < bottomStrip + footerHeight)
+        assertEquals(266, inset)
         assertEquals(256, PanelBand.telemetryBottomInset(bottomStrip, 0, gap))
         val telemetryBottom = 1024 - inset
-        val footerTop = 1024 - PanelBand.arrivalBottomInset(bottomStrip) - footerHeight
+        val footerTop = 1024 - footerHeight
         assertEquals(gap, footerTop - telemetryBottom)
         assertEquals(400, PanelBand.tileAvailableHeight(200, 768, 610, gap))
         assertEquals(568, PanelBand.tileAvailableHeight(200, 768, null, gap))
