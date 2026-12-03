@@ -32,7 +32,6 @@ import es.penlopjo.kovenav.ui.theme.CartDarkGray
 import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
-import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
 /**
@@ -249,13 +248,13 @@ object TftRoutePaint {
 
 
     private val maneuverBitmap = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(GuidanceArrowInk.toArgb(), PorterDuff.Mode.SRC_IN)
+        colorFilter = PorterDuffColorFilter(CartWhite.toArgb(), PorterDuff.Mode.SRC_IN)
     }
     private val maneuverVector = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = GuidanceArrowInk.toArgb()
+        color = CartWhite.toArgb()
     }
     private val maneuverRect = RectF()
 
@@ -314,12 +313,58 @@ object TftRoutePaint {
                 val half = chipR * 0.65f
                 maneuverRect.set(p[0] - half, p[1] - half, p[0] + half, p[1] + half)
                 canvas.drawBitmap(bmp, null, maneuverRect, maneuverBitmap)
-            } else if (m.icon == 8) {
-                drawRoundabout(canvas, p[0], p[1], chipR, dpPx)
+            } else if (m.icon in setOf(1, 2, 3, 4, 7, 8)) {
+                drawManeuverVector(canvas, p[0], p[1], chipR, dpPx, m.icon)
             } else {
                 maneuverGlyph.textSize = chipR * 1.15f
                 val y = p[1] - (maneuverGlyph.fontMetrics.descent + maneuverGlyph.fontMetrics.ascent) / 2f
                 canvas.drawText(RouteManeuvers.glyphOf(m.icon), p[0], y, maneuverGlyph)
+            }
+        }
+    }
+
+    /** Crisp vector maneuver arrow on the dark junction chip when no SDK bitmap exists. */
+    private fun drawManeuverVector(canvas: Canvas, cx: Float, cy: Float, chipR: Float, dpPx: Float, icon: Int) {
+        if (icon == 8) {
+            drawRoundabout(canvas, cx, cy, chipR, dpPx)
+            return
+        }
+        maneuverVector.strokeWidth = (chipR * 0.16f).coerceAtLeast(1.8f * dpPx)
+        val s = chipR * 0.50f
+        val head = chipR * 0.24f
+        when (icon) {
+            1 -> { // left
+                canvas.drawLine(cx + s * 0.35f, cy + s, cx + s * 0.35f, cy, maneuverVector)
+                canvas.drawLine(cx + s * 0.35f, cy, cx - s, cy, maneuverVector)
+                canvas.drawLine(cx - s, cy, cx - s + head, cy - head, maneuverVector)
+                canvas.drawLine(cx - s, cy, cx - s + head, cy + head, maneuverVector)
+            }
+            2 -> { // right
+                canvas.drawLine(cx - s * 0.35f, cy + s, cx - s * 0.35f, cy, maneuverVector)
+                canvas.drawLine(cx - s * 0.35f, cy, cx + s, cy, maneuverVector)
+                canvas.drawLine(cx + s, cy, cx + s - head, cy - head, maneuverVector)
+                canvas.drawLine(cx + s, cy, cx + s - head, cy + head, maneuverVector)
+            }
+            3 -> { // slight left / fork left
+                canvas.drawLine(cx + s * 0.2f, cy + s, cx + s * 0.2f, cy + s * 0.1f, maneuverVector)
+                canvas.drawLine(cx + s * 0.2f, cy + s * 0.1f, cx - s * 0.8f, cy - s * 0.9f, maneuverVector)
+                canvas.drawLine(cx - s * 0.8f, cy - s * 0.9f, cx - s * 0.8f + head * 1.1f, cy - s * 0.9f, maneuverVector)
+                canvas.drawLine(cx - s * 0.8f, cy - s * 0.9f, cx - s * 0.8f, cy - s * 0.9f + head * 1.1f, maneuverVector)
+            }
+            4 -> { // slight right / fork right
+                canvas.drawLine(cx - s * 0.2f, cy + s, cx - s * 0.2f, cy + s * 0.1f, maneuverVector)
+                canvas.drawLine(cx - s * 0.2f, cy + s * 0.1f, cx + s * 0.8f, cy - s * 0.9f, maneuverVector)
+                canvas.drawLine(cx + s * 0.8f, cy - s * 0.9f, cx + s * 0.8f - head * 1.1f, cy - s * 0.9f, maneuverVector)
+                canvas.drawLine(cx + s * 0.8f, cy - s * 0.9f, cx + s * 0.8f, cy - s * 0.9f + head * 1.1f, maneuverVector)
+            }
+            7 -> { // u-turn
+                val r = s * 0.55f
+                canvas.drawLine(cx + r, cy + s, cx + r, cy - r * 0.2f, maneuverVector)
+                maneuverRect.set(cx - r, cy - r * 1.2f, cx + r, cy + r * 0.8f)
+                canvas.drawArc(maneuverRect, 0f, -180f, false, maneuverVector)
+                canvas.drawLine(cx - r, cy - r * 0.2f, cx - r, cy + s * 0.7f, maneuverVector)
+                canvas.drawLine(cx - r, cy + s * 0.7f, cx - r - head * 0.8f, cy + s * 0.7f - head * 0.8f, maneuverVector)
+                canvas.drawLine(cx - r, cy + s * 0.7f, cx - r + head * 0.8f, cy + s * 0.7f - head * 0.8f, maneuverVector)
             }
         }
     }
