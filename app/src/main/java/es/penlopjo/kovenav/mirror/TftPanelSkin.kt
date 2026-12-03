@@ -307,10 +307,11 @@ internal class PanelSkin(val context: Context) {
             // `h` salía por encima de la `🏁` y por debajo de la salida.
             val top = RouteLine.barTop(h.toInt(), rowH.toInt())
             val bottom = RouteLine.barBottom(h.toInt(), rowH.toInt())
-            val track = Paint().apply { isAntiAlias = true; color = p.soft }
+            val track = Paint().apply { isAntiAlias = true; color = p.border }
             canvas.drawRoundRect(cx - bar / 2, top, cx + bar / 2, bottom, dpf(KoveShape.BAR), dpf(KoveShape.BAR), track)
+            val fillFrac = RouteLine.fillFrac(kmNow, totalKm)
             val kmv = kmNow
-            if (kmv != null && totalKm > 0.0) {
+            if (fillFrac > 0f && kmv != null && totalKm > 0.0) {
                 // El llenado **arranca en el centro de la salida** (`RouteLine.fillHead`), y la **flecha** del
                 // rider vive en su cabeza: km 0 = el centro de la salida, `🏁` = el centro de la llegada. La
                 // flecha es el chevron de [PositionArrow] escalado al cuadrado de la mesa (`KoveSize.ARROW`),

@@ -66,13 +66,23 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
             bottomMargin = skin.dp(KoveSpace.SM.toInt())
         },
     )
-    lineCard.addView(lineTitle, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    lineCard.addView(
+        lineTitle,
+        skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = skin.dp(KoveSpace.XS.toInt())
+        },
+    )
     val lineRow = skin.addRow(lineCard)
     lineRow.layoutParams = (lineRow.layoutParams as LinearLayout.LayoutParams).apply {
         height = 0
         weight = 1f
     }
-    lineRow.addView(lineView, skin.lin(skin.dp((KoveSize.MARK_R * 3).toInt()), ViewGroup.LayoutParams.MATCH_PARENT))
+    lineRow.addView(
+        lineView,
+        skin.lin(skin.dp((KoveSize.MARK_R * 2).toInt()), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            marginEnd = skin.dp(KoveSpace.SM.toInt())
+        },
+    )
     lineRow.addView(lineLabels, skin.lin(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 }
 

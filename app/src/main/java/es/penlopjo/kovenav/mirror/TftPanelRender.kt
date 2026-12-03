@@ -44,7 +44,6 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.KoveSize
-import es.penlopjo.kovenav.ui.theme.PoiBlue
 
 /**
  * The render of the paginated sections, split from [TftPanelOverlay]: the quick chips,
@@ -461,6 +460,7 @@ import es.penlopjo.kovenav.ui.theme.PoiBlue
         lineTitle.text =
             if (km != null) "${"%.1f".format(km)} km de ${"%.1f".format(total)}"
             else "${"%.1f".format(total)} km de ruta"
+        lineTitle.includeFontPadding = false
         lineTitle.setTextColor(p.ink)
         lineView.placed = placed
         lineView.totalKm = total
@@ -469,19 +469,17 @@ import es.penlopjo.kovenav.ui.theme.PoiBlue
         lineView.invalidate()
         lineLabels.removeAllViews()
         for (pl in placed) {
-            // radar y destino son atención (amarillo), la parada es la tinta de la ruta, y el
-            // POI del corredor es el azul propio de la app: el cian de la acción se confunde con
-            // la carretera pintada y las letras no se ven con la pantalla del móvil apagada
             val ink = when (pl.mark.kind) {
                 RouteLine.DEST, "radar" -> p.warn
                 RouteLine.WP -> p.ink
-                else -> PoiBlue.toArgb()
+                else -> p.accent
             }
             val tv = skin.tv(
                 RouteLine.tag(pl.mark),
                 KoveSp.META,
                 ink,
             ).apply {
+                includeFontPadding = false
                 gravity = Gravity.CENTER_VERTICAL
             }
             val lp = skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, rowHpx, Gravity.TOP)
