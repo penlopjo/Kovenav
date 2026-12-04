@@ -37,6 +37,13 @@ Package: `es.penlopjo.kovenav`
 - `local.defaults.properties` is the fallback used by the `secrets-gradle-plugin`.
 - Key is injected as manifest placeholder and as `BuildConfig.MAPS_API_KEY`.
 
+## Hardware del rider
+
+- **Intercomunicador Asmax S1** (manillar del rider): el rider usa llamadas y comunicación por él.
+  Las llamadas entrantes llegan por notificación; la vía de respuesta realista es el intercomunicador
+  (y el headset de audio Bluetooth), no la app. No diseñar una «llamada desde la moto» como si la
+  app pudiera marcar o contestar desde el manillar: Android no concede `CALL_PHONE` a apps normales.
+
 ## Conventions
 
 - Keep edits minimal and targeted; prefer existing file structure. Do not touch `.idea`, `.gradle`,
