@@ -70,8 +70,18 @@ object MirrorPathGate {
      *  `stop()` + `configure()` cerraba el socket de vídeo de la Kove (la lluvia de parpadeos, `frames=0`). */
     fun pathOfScreen(screenOn: Boolean): String = if (screenOn) VENTANA else PINTADO
 
-    fun screenTarget(appPanelSelected: Boolean, currentPath: String, screenOn: Boolean): String =
-        if (appPanelSelected) pathOfScreen(screenOn) else currentPath
+    /** **Con la opcion Android Auto on, el camino del panel es pintado en los dos estados de la pantalla**
+     *  (la lectura del rider del 2026-12-05: Android Auto debe funcionar con el móvil encendido y apagado).
+     *  No es una limitación técnica: el frame de Android Auto es un bitmap que el escritor GL pinta igual
+     *  con el móvil en la mano que en el bolsillo — `startPintado` está documentado como «el móvil encendido
+     *  o dormido». Lo que cambiaba era el enrutado: encendida → ventana (sin escritor GL), y la puerta de
+     *  Android Auto se negaba a dialar ahí. Con la opcion on el camino se fija a pintado; con la opcion off
+     *  el enrutado natural se conserva (la opcion no sustituye nada). */
+    fun panelPathForScreen(screenOn: Boolean, androidAutoOn: Boolean): String =
+        if (androidAutoOn) PINTADO else pathOfScreen(screenOn)
+
+    fun screenTarget(appPanelSelected: Boolean, currentPath: String, screenOn: Boolean, androidAutoOn: Boolean = false): String =
+        if (appPanelSelected) panelPathForScreen(screenOn, androidAutoOn) else currentPath
 
     /** El pintado corre cuando el camino es pintado, y sólo cuando el camino no está vivo ya
      *  ([paintStartAllowed]). Con el móvil encendido el pintado no entra: la superficie la escribe la display

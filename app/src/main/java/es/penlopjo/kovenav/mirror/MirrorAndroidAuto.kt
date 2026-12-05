@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorPathGate
 
 /**
  * **La puerta de Android Auto, sola.** Sale de `MirrorPaintLoop.kt` por la regla dura 9 de AGENTS.md:
@@ -18,8 +19,13 @@ import es.penlopjo.kovenav.core.KoveState
  *
  * El enlace ([AndroidAutoLink]) escribe sus propias caidas (gearhead ausente, servidor mudo, sesion
  * cerrada); la puerta solo observa el estado terminal, deja el cooldown y vuelve a dialar cuando el
- * camino pintado este vivo. Nunca diala en ventana/espejo: ahi no hay escritor GL y el dial seria un
- * socket desperdiciado.
+ * camino pintado este vivo.
+ *
+ * **Con la opcion on, Android Auto pinta con el móvil encendido y dormido** (la lectura del rider del
+ * 2026-12-05): el frame es un bitmap que el escritor GL pinta en los dos estados, y el enrutado lo fija
+ * `MirrorPathGate.panelPathForScreen` (pintado siempre). La puerta cambia ventana → pintado si el rider
+ * enciende la opcion con el servicio vivo; en espejo (la pantalla de otra app) no diala: ahi no hay
+ * escritor GL y el dial seria un socket desperdiciado.
  */
 private var lastAutoPathWarn = 0L
 
@@ -35,9 +41,21 @@ internal fun MirrorService.androidAutoGate() {
         }
         return
     }
-    // **El camino pintado es el unico con escritor GL**: en ventana/espejo no hay nada que pintar. La
-    // linea nombra el camino medido (norma dura 5) y se throttlea: el movil despierto puede estar
-    // horas, y una linea por latido es ruido.
+    // **Con la opcion on el camino del panel es pintado en los dos estados de la pantalla**
+    // (`MirrorPathGate.panelPathForScreen`). Si el rider enciende la opcion con el servicio vivo y el
+    // móvil despierto, el camino puede quedar en ventana: aqui se cambia a pintado (la puerta escribe
+    // la linea, norma dura 5) y el dial entra en el latido siguiente.
+    if (mode == MirrorPathGate.VENTANA && encoder != null) {
+        KoveLog.add(
+            "android-auto",
+            "la opcion on fija el camino pintado (movil encendido o dormido): se cambia de ventana a " +
+                "pintado para que el escritor GL reciba el frame de Android Auto",
+        )
+        startPintado()
+        return
+    }
+    // **El camino pintado es el unico con escritor GL**: en espejo (la pantalla de otra app) no hay
+    // nada que pintar. La linea nombra el camino medido (norma dura 5) y se throttlea.
     if (encoder == null || frameSource == null) {
         if (SystemClock.elapsedRealtime() - lastAutoPathWarn > 30_000L) {
             lastAutoPathWarn = SystemClock.elapsedRealtime()

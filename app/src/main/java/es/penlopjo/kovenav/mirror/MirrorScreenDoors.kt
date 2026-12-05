@@ -33,7 +33,10 @@ internal fun MirrorService.registerScreenReceiver() {
                 val started = SystemClock.elapsedRealtime()
                 KoveLog.add("TFT", "pantalla del móvil ${if (on) "ENCENDIDA" else "APAGADA"} · inicio transición desde $before · vídeo=${KoveState.videoConnected.value}")
                 if (appPanelSelected && !benchPaint) {
-                    when (MirrorPathGate.screenTarget(appPanelSelected, mode, on)) {
+                    // Con la opcion Android Auto on el camino es pintado en los dos estados de la
+                    // pantalla (MirrorPathGate.panelPathForScreen): el frame de Android Auto lo pinta
+                    // el escritor GL igual con el móvil en la mano que en el bolsillo.
+                    when (MirrorPathGate.screenTarget(appPanelSelected, mode, on, KoveState.androidAuto.value)) {
                         MirrorPathGate.VENTANA -> startAppWindow()
                         MirrorPathGate.PINTADO -> startPintado()
                     }

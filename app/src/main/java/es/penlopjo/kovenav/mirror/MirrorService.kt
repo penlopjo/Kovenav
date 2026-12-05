@@ -169,7 +169,10 @@ class MirrorService : Service() {
                 if (KoveState.serviceRunning.value && encoder != null) {
                     appPanelSelected = true
                     KoveLog.add("TFT", "mapa KoveNav seleccionado para la pantalla de la moto")
-                    if (phoneIsAwake()) startAppWindow() else startPintado()
+                    // Con la opcion Android Auto on el panel es pintado en los dos estados de la
+                    // pantalla (MirrorPathGate.panelPathForScreen).
+                    val target = MirrorPathGate.panelPathForScreen(phoneIsAwake(), KoveState.androidAuto.value)
+                    if (target == MirrorPathGate.VENTANA) startAppWindow() else startPintado()
                 } else {
                     KoveLog.add("TFT", "el mapa KoveNav necesita iniciar antes la pantalla TFT")
                 }

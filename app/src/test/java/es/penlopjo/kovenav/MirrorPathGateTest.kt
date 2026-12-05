@@ -116,6 +116,21 @@ class MirrorPathGateTest {
     }
 
     @Test
+    fun con_android_auto_on_el_panel_es_pintado_en_los_dos_estados_de_la_pantalla() {
+        // La lectura del rider del 2026-12-05: Android Auto debe funcionar con el móvil encendido y
+        // apagado. El frame es un bitmap que el escritor GL pinta en los dos estados; lo que cambia es
+        // el enrutado: con la opcion on el camino del panel es pintado siempre. Con la opcion off se
+        // conserva el enrutado natural (la opcion no sustituye nada), y el espejo explicito no se toca.
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = true, androidAutoOn = true))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = false, androidAutoOn = true))
+        assertEquals(MirrorPathGate.VENTANA, MirrorPathGate.panelPathForScreen(screenOn = true, androidAutoOn = false))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = false, androidAutoOn = false))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.screenTarget(true, MirrorPathGate.VENTANA, true, true))
+        assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.screenTarget(true, MirrorPathGate.VENTANA, false, true))
+        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.screenTarget(false, MirrorPathGate.ESPEJO, true, true))
+    }
+
+    @Test
     fun la_pantalla_escribe_la_puerta_y_no_cambia_el_camino() {
         // La lectura del rider del 2026-11-28: el camino lo da la puerta de entrar, y la pantalla sólo
         // escribe lo que el camino vivo hace. Las cuatro palabras tienen que nombrar el camino actual, no
