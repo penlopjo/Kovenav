@@ -26,26 +26,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal var lastMirrorFrames = -1
 internal var lastMirrorAvail = -1
 internal var lastMirrorBeats = 0
-private var lastAutoPathWarn = 0L
 private val dumpPending = AtomicBoolean(false)
 
 internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     val enc = encoder
     val src = frameSource
-    // **Android Auto** (opcion opt-in por rider): el paint solo existe en el camino PINTADO (el GL
-    // writer se crea ahí); en el camino VENTANA (móvil despierto) el dial no viaja de más, y el log
-    // dice lo que falta.
-    if (KoveState.androidAuto.value && src == null) {
-        if (SystemClock.elapsedRealtime() - lastAutoPathWarn > 5_000L) {
-            lastAutoPathWarn = SystemClock.elapsedRealtime()
-            KoveLog.add(
-                "android-auto",
-                "el camino es ventana (móvil despierto): no hay GL writer, la TFT deja la pantalla del móvil; " +
-                    "para que Android Auto pinta hay que dormir el móvil (bolsillo) — el pintado se monta ahí",
-            )
-        }
-        return@tftTrace
-    }
     if (enc == null || src == null) return@tftTrace
     // La capa que el rider cambió (chip `Foto` / `Híbrida` / `Carretera` en el panel de la moto, o
     // la carta del teléfono) manda los bits por píxel: la foto paga 3, la carretera paga 2, y el
@@ -62,9 +47,11 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     if (TftBitFactor.needsRestart(enc.currentBitFactor, wantBits) || enc.currentKeyframes != wantKeys) {
         tftTrace("KoveNav TFT codec restart") { enc.restartForBitFactor(wantBits, wantKeys) }
     }
-    // **Android Auto** (opcion opt-in por rider): si esta ON, el TFT pinta lo que Android Auto manda
-    // por el servidor 5277 (decodificado y escalado al tamano del panel). Si el enlace no descifra,
-    // se loggea la caida y se cae a la carta del mapa -- nunca glass negro para el rider.
+    // **Android Auto** (opcion opt-in por rider): el latido solo **consume** el frame decodificado en
+    // el hilo del pintado; el dial, el cooldown y la caida viven en `MirrorAndroidAuto.androidAutoGate`,
+    // que late sola cada 5 s (la tanda del 2026-12-05 midio que una puerta que solo vive aqui deja el
+    // re-dial huerfano cuando el camino pasa a ventana). Con la opcion on y el enlace vivo, el frame de
+    // Android Auto sustituye a la carta; si el enlace cae, la carta del mapa sigue (nunca glass negro).
     if (KoveState.androidAuto.value) {
         val auto = androidAutoLink
         if (auto != null && auto.state != "failed" && auto.state != "lost") {
@@ -86,26 +73,6 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
                 }
             }
             return@tftTrace
-        }
-        // Estado de fallo: loggea la caida una vez, deja un cooldown, y cae a la carta del mapa.
-        if (auto != null) {
-            KoveLog.add("android-auto", "Android Auto se cayo (${auto.lastError.ifEmpty { "sin detalle" }}) -- la carta sigue (mapa) · reintento en 30 s")
-            auto.stop()
-            androidAutoLink = null
-            androidAutoFramesSeen = 0L
-            androidAutoCooldownUntil = SystemClock.elapsedRealtime() + 30_000L
-        }
-        if (SystemClock.elapsedRealtime() < androidAutoCooldownUntil) {
-            // Cooldown: la carta sigue; no se reintenta el dial.
-        } else {
-            androidAutoLink = AndroidAutoLink(this).also { it.start() }
-            return@tftTrace
-        }
-    } else {
-        if (androidAutoLink != null) {
-            androidAutoLink?.stop()
-            androidAutoLink = null
-            androidAutoFramesSeen = 0L
         }
     }
     // A frame is made only when something changed (the camera moved, the panel invalidated, tiles

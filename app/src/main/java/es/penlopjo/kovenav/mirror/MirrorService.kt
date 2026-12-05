@@ -386,6 +386,10 @@ class MirrorService : Service() {
             KoveRuntime.requestSyncFrame()
             ticks += 1
             if (ticks % 5 == 0) ensureServers()
+            // La puerta de Android Auto late aqui, no en el latido del pintado: el campo del 2026-12-05
+            // midio que una puerta que solo vive en `paintTick` huérfana el re-dial (el camino ventana
+            // cierra el bucle de pintura y nadie vuelve a dialar). Ver `MirrorAndroidAuto.kt`.
+            if (ticks % 5 == 0) androidAutoGate()
             if (ticks % 5 == 0) {
                 // The lag the rider feels is measured here, in the two numbers the phone owns: the ms
                 // from publishing a camera to the frame leaving on the wire, and the ms the TCP write
