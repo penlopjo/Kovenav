@@ -122,10 +122,7 @@ internal fun PhoneUiSettingsScreen(
     }
 
     Section("Android Auto") {
-        // La opción de la TFT: Android Auto pinta nav + llamadas + media en la pantalla de la moto
-        // en vez del mapa de KoveNav. El enlace (dial 5277 → decodificar vídeo h264 → pintar) está
-        // implementado, pero **no probado en moto**: la TFT no está conectada. Si el enlace falla,
-        // la TFT cae a la carta del mapa (nunca glass negro) y el log dice lo que ocurrió.
+        // The secondary screen is not the full Android Auto interface and has no handlebar input.
         // El botón va en su propia línea: con chip + texto largo + botón en una sola fila el
         // botón queda comprimido a un sliver inapto para tocar (se ve en el XML de la pantalla).
         Row(
@@ -134,7 +131,7 @@ internal fun PhoneUiSettingsScreen(
         ) {
             KoveStatusChip("Android Auto", androidAuto)
             Text(
-                if (androidAuto) "on — el pintado solo va con el móvil dormido (bolsillo) y el servidor de Android Auto activo; SIN prueba física en moto"
+                if (androidAuto) "on — segunda pantalla de Open Headunit; sin prueba en moto"
                 else "off",
                 style = KoveType.meta,
                 color = if (androidAuto) kovePalNow().warn else kovePalNow().soft,
@@ -142,6 +139,12 @@ internal fun PhoneUiSettingsScreen(
                 modifier = Modifier.weight(1f),
             )
         }
+        Text(
+            "En Open Headunit activa Segunda pantalla → Transmisión de red (puerto 5000) y una ruta " +
+                "en Google Maps. Muestra mapa o indicaciones, no Android Auto completo ni mando. " +
+                "La transmisión puede ser visible para otros dispositivos de la red.",
+            style = KoveType.meta,
+        )
         OutlinedButton(
             onClick = { act.onAndroidAuto(!androidAuto) },
             modifier = Modifier.fillMaxWidth(),

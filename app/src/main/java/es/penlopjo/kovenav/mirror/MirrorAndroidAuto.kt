@@ -17,7 +17,7 @@ import es.penlopjo.kovenav.core.MirrorPathGate
  * late sola cada 5 s desde el ticker del servicio, **independiente del camino**, y el latido del pintado
  * solo consume el frame decodificado.
  *
- * El enlace ([AndroidAutoLink]) escribe sus propias caidas (gearhead ausente, servidor mudo, sesion
+ * El enlace ([AndroidAutoLink]) escribe sus propias caidas (servidor ausente, servidor mudo, sesion
  * cerrada); la puerta solo observa el estado terminal, deja el cooldown y vuelve a dialar cuando el
  * camino pintado este vivo.
  *
@@ -57,6 +57,11 @@ internal fun MirrorService.androidAutoGate() {
     // **El camino pintado es el unico con escritor GL**: en espejo (la pantalla de otra app) no hay
     // nada que pintar. La linea nombra el camino medido (norma dura 5) y se throttlea.
     if (encoder == null || frameSource == null) {
+        if (auto != null) {
+            auto.stop()
+            androidAutoLink = null
+            androidAutoFramesSeen = 0L
+        }
         if (SystemClock.elapsedRealtime() - lastAutoPathWarn > 30_000L) {
             lastAutoPathWarn = SystemClock.elapsedRealtime()
             KoveLog.add(
@@ -81,6 +86,6 @@ internal fun MirrorService.androidAutoGate() {
     }
     if (auto != null) return // vivo: el latido del pintado consume sus frames
     if (SystemClock.elapsedRealtime() < androidAutoCooldownUntil) return
-    // El dial: el enlace loggea cada paso (`dialled -- phone (5277)`, `primer frame decodificado`).
-    androidAutoLink = AndroidAutoLink(this).also { it.start() }
+    // Open Headunit owns the Android Auto session; only its secondary video is read here.
+    androidAutoLink = AndroidAutoLink().also { it.start() }
 }

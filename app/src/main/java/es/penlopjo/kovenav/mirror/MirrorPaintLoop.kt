@@ -10,7 +10,12 @@ import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.SystemClock
+import androidx.compose.ui.graphics.toArgb
+import es.penlopjo.kovenav.ui.theme.RouteCasing
+import es.penlopjo.kovenav.core.AndroidAutoFrameFit
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -57,9 +62,9 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     val autoFrame = auto?.latestFrame
     if (AndroidAutoPaintRules.useAuto(KoveState.androidAuto.value, auto?.state, autoFrame != null)) {
         if (auto != null && autoFrame != null) {
-            val frameCount = auto.framesDecoded
+            val frameCount = autoFrame.number
             if (frameCount != androidAutoFramesSeen || !androidAutoDisplayed) {
-                val scaled = runCatching { scaleAndroidAutoFrame(autoFrame) }.onFailure { e ->
+                val scaled = runCatching { scaleAndroidAutoFrame(autoFrame.bitmap) }.onFailure { e ->
                     KoveLog.add("android-auto", "no se pudo escalar el frame: ${e.message}")
                 }.getOrNull()
                 if (scaled != null) {
@@ -75,6 +80,7 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
                         if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
                             runCatching { KoveState.tftPreview.value = TftPreview.copyForUi(scaled) }
                         }
+                        dumpAndroidAutoFrame(scaled)
                     }
                     scaled.recycle()
                     if (painted) return@tftTrace
@@ -181,20 +187,39 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
 }
 
 
-/** Escala el frame Android Auto al tamano del panel del Kove (600x1024). Recorta el centro para
- *  rellenar el panel: conserva el contenido (la UI completa) sin estirar a los lados. */
+/** Fits the complete secondary screen into the portrait panel without cropping. */
 private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     val targetW = MirrorService.TFT_WIDTH
     val targetH = MirrorService.TFT_HEIGHT
-    val scale = maxOf(targetW.toFloat() / bmp.width, targetH.toFloat() / bmp.height)
-    val scaledW = (bmp.width * scale).toInt().coerceAtLeast(1)
-    val scaledH = (bmp.height * scale).toInt().coerceAtLeast(1)
-    val scaled = Bitmap.createScaledBitmap(bmp, scaledW, scaledH, true)
+    val fit = AndroidAutoFrameFit.calculate(bmp.width, bmp.height, targetW, targetH)
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    val srcLeft = (scaledW - targetW) / 2
-    val srcTop = (scaledH - targetH) / 2
-    canvas.drawBitmap(scaled, -srcLeft.toFloat(), -srcTop.toFloat(), null)
-    if (scaled !== bmp) scaled.recycle()
+    canvas.drawColor(RouteCasing.toArgb())
+    canvas.drawBitmap(bmp, null, RectF(fit.left, fit.top, fit.right, fit.bottom), Paint(Paint.FILTER_BITMAP_FLAG))
     return out
+}
+
+private fun MirrorService.dumpAndroidAutoFrame(frame: Bitmap) {
+    if (!BuildConfig.DEBUG || SystemClock.elapsedRealtime() - lastDump <= 30_000L) return
+    val out = getExternalFilesDir(null)?.resolve("tft_service.png") ?: return
+    if (!dumpPending.compareAndSet(false, true)) return
+    lastDump = SystemClock.elapsedRealtime()
+    val copy = try {
+        checkNotNull(frame.copy(Bitmap.Config.ARGB_8888, false))
+    } catch (e: Exception) {
+        dumpPending.set(false)
+        KoveLog.add("TFT", "la copia del frame de segunda pantalla fallo: ${e.message}")
+        return
+    }
+    Thread({
+        try {
+            FileOutputStream(out).use { check(copy.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            KoveLog.add("pintado", "frame de segunda pantalla volcado en ${out.absolutePath}")
+        } catch (e: Exception) {
+            KoveLog.add("TFT", "el volcado de segunda pantalla fallo: ${e.message}")
+        } finally {
+            copy.recycle()
+            dumpPending.set(false)
+        }
+    }, "tft-auto-png").start()
 }

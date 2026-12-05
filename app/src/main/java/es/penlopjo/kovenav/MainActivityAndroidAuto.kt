@@ -8,7 +8,7 @@ const val ANDROID_AUTO_KEY = "android_auto"
 
 /**
  * **El interruptor de Android Auto** (Ajustes): el pintado de Android Auto en la TFT. El enlace
- * (dial 5277 → decodificar h264 → pintar en el pipeline propio) esta implementado, pero **SIN prueba
+ * (Open Headunit en 5000 → decodificar h264 → pintar) esta implementado, pero **SIN prueba
  * fisica en moto**: la moto no esta conectada, asi que la linea dice eso y no afirma nada de la TFT.
  * El pintado lo cede el latido del pintado ([mirror/MirrorPaintLoop.kt]).
  */
@@ -19,7 +19,7 @@ internal fun MainActivity.androidAutoDoor(on: Boolean) {
     prefs.edit().putBoolean(ANDROID_AUTO_KEY, on).apply()
     KoveLog.add(
         "android-auto",
-        if (on) "opcion on: el enlace (dial 5277 → decode h264 → pintar) esta implementado pero SIN prueba fisica en moto (falta la TFT)"
+        if (on) "opcion on: segunda pantalla de Open Headunit por 127.0.0.1:5000; sin prueba fisica en moto"
         else "opcion off",
     )
 }

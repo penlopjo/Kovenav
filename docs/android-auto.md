@@ -1,4 +1,31 @@
-# Android Auto en la TFT (la ruta de Rabidash)
+# Android Auto en la TFT
+
+## Integración actual: segunda pantalla de Open Headunit
+
+KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación independiente:
+
+1. Inicia el servidor de unidad principal en Android Auto y conecta Open Headunit en Self Mode.
+2. En Open Headunit activa **Pantallas → Segunda pantalla → Transmisión de red**, puerto 5000.
+   Inicia una ruta de Google Maps si la segunda pantalla no muestra contenido.
+3. En KoveNav activa **Android Auto** en Ajustes y conecta la moto. La TFT usa el camino pintado,
+   tanto con la pantalla del móvil encendida como apagada.
+
+KoveNav conecta solo a `127.0.0.1:5000`; no se conecta al 5277 ni establece la sesión Android Auto.
+Decodifica el H.264, limita la publicación a dos imágenes por segundo y encaja la imagen completa
+en la TFT vertical con bandas negras. Si no recibe imagen durante 15 segundos o se cierra la
+conexión, vuelve al mapa de KoveNav y reintenta tras 30 segundos. La salida auxiliar muestra mapa
+o indicaciones, **no** toda la interfaz de Android Auto; KoveNav no envía teclas a Open Headunit
+ni gestiona su audio.
+
+**Privacidad:** Open Headunit escucha en todas las interfaces y no documenta autenticación.
+Otros dispositivos de la red podrían acceder al vídeo: usa solo redes de confianza y desactiva
+la transmisión cuando no la necesites.
+
+**Validación:** se ha decodificado en el móvil una captura real de la salida de Open Headunit y
+se ha comprobado el encaje en el banco de pintado, sin moto. La transmisión en directo con la
+integración, el comportamiento con la pantalla apagada y la TFT física siguen pendientes de prueba.
+
+## Investigación anterior: la ruta de Rabidash
 
 Referencia de cómo Rabidash (`com.rabiauto.rabidash`, versión 0.1.33, Flutter) pinta la pantalla
 de la moto con Android Auto. Este documento **no** es una decisión de diseño de KoveNav: es el
@@ -88,7 +115,7 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
 ## Estado 2026-12-04 / 2026-12-05
 
 - El **interruptor** existe en Ajustes (`Android Auto`, off por defecto, persiste en prefs
-  `android_auto`) y **el pintado ahora esta implementado** (antes no hacia nada).
+  `android_auto`). Los siguientes puntos describen el estado anterior a la integración actual.
 - La prueba en la moto del 2026-12-05 a las 23:45 confirmó que la TFT recibía vídeo de KoveNav,
   pero Android Auto no produjo imagen. El cliente abre el socket 5277 y espera datos: **no implementa
   la negociación de una sesión Android Auto**. El puerto abierto no demuestra que la proyección esté
@@ -124,20 +151,10 @@ recepción en la TFT. Esta salida es una imagen auxiliar (mapa o indicaciones), 
 completa de Android Auto ni el mando. El encaje elegido para la TFT vertical conserva la imagen
 completa con bandas, sin recortar.
 
-**No está integrada en KoveNav**: su cliente actual intenta leer el puerto 5277, no el 5000, y el
-decodificador existente no está validado para un flujo TCP H.264. La integración necesita delimitar
-unidades de vídeo, alimentar y drenar `MediaCodec`, gestionar fallos y reconexión, y verificar la
-imagen y el mapa alternativo en la TFT. No se ha modificado la opción para apuntar al nuevo puerto
-sin esas piezas.
-
-**Privacidad:** la salida de red de Open Headunit escucha en todas las interfaces y no documenta
-autenticación; otros dispositivos de la red podrían acceder al vídeo. Úsala solo en redes de
-confianza y desactívala cuando no se necesite.
-
 Fuentes: [guía de segunda pantalla de Open Headunit](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/tools/second-screen/BUILDERS-GUIDE.md)
 y [salida TCP de la misma versión](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/app/src/main/java/com/andrerinas/openheadunit/secondscreen/network/NetworkStreamOutput.kt).
 
-## Decisión propuesta (a confirmar)
+## Decisión anterior (sustituida por la integración de segunda pantalla)
 
 **Option 1 (spike mínimo):** opción en Ajustes → "Android Auto" → dial al 5277 + pinta el frame en la
 TFT (implementado 2026-12-05). Sin teclas del mando, sin audio nuevo. **Validar sobre la moto antes

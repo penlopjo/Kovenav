@@ -129,8 +129,8 @@ class MirrorService : Service() {
      *  switch, so the field log and the status line say which picture the bike screen is getting. */
     internal var mode = MirrorPathGate.NONE
 
-    /** **Android Auto** (opcion opt-in por rider): el enlace al servidor de head-unit de Android
-     *  Auto (dial 5277), su frame decodeado y el cooldown tras un fallo. El pintado lo usa en el
+    /** **Android Auto** (opcion opt-in por rider): el enlace a la segunda pantalla de Open Headunit
+     *  (puerto 5000), su frame decodeado y el cooldown tras un fallo. El pintado lo usa en el
      *  latido; la opcion esta apagada salvo que el rider la encienda en Ajustes. */
     internal var androidAutoLink: AndroidAutoLink? = null
     internal var androidAutoCooldownUntil = 0L
