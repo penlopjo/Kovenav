@@ -148,6 +148,9 @@ fun PhoneUi(
      *  espejo) no es puerta de la forma: lo da la puerta de entrar en el mirroring. */
     onMirrorMode: (String) -> Unit,
     onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
+    /** **Android Auto** (Ajustes): la opción de la TFT. Off por defecto y sin prueba fisica en moto
+     *  todavia (ver docs/android-auto.md). La forma Ajustes no se espeja, así que es solo de teléfono. */
+    onAndroidAuto: (Boolean) -> Unit,
     onPerms: (List<String>) -> Unit,
     onRequestBattery: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -203,6 +206,7 @@ fun PhoneUi(
         onPanelAlpha = onPanelAlpha,
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
+        onAndroidAuto = onAndroidAuto,
         onPerms = onPerms,
         onRequestBattery = onRequestBattery,
         onOpenAppSettings = onOpenAppSettings,
@@ -278,6 +282,7 @@ fun PhoneUi(
     val nacc by KoveState.notificationAccessGranted.collectAsState()
     val media by KoveState.mediaTitle.collectAsState()
     val call by KoveState.incomingCall.collectAsState()
+    val androidAuto by KoveState.androidAuto.collectAsState()
     val tbt by KoveState.tbt.collectAsState()
     val stepsKeys by KoveState.stepsKeys.collectAsState()
     val navStatus by KoveState.navStatus.collectAsState()
@@ -432,6 +437,7 @@ fun PhoneUi(
                     acc = acc, qxs = qxs, nacc = nacc,
                     permsLoc = permsLoc, permsBgLoc = permsBgLoc, permsBle = permsBle, permsNotif = permsNotif,
                     overlayGranted = overlayGranted, batteryUnrestricted = batteryUnrestricted, census = census,
+                    androidAuto = androidAuto,
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
                 PhoneUiSettingsTail(form, act, log = log)

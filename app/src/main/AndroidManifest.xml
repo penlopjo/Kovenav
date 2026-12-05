@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Package visibility: Android Auto's gearhead (the 5277 head-unit server) is an
+         app we do not own, so the Android Auto path must declare it to see it (API 30+) -->
+    <queries>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <!-- Network: the phone runs TCP servers for the Kove TFT over the bike hotspot -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ internal fun PhoneUiSettingsScreen(
     overlayGranted: Boolean,
     batteryUnrestricted: Boolean,
     census: String,
+    androidAuto: Boolean,
 ) {
     var screen by form.screen
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
@@ -116,6 +118,35 @@ internal fun PhoneUiSettingsScreen(
                 fontSize = KoveSp.META.sp,
                 fontFamily = FontFamily.Monospace,
             )
+        }
+    }
+
+    Section("Android Auto") {
+        // La opción de la TFT: Android Auto pinta nav + llamadas + media en la pantalla de la moto
+        // en vez del mapa de KoveNav. El enlace (dial 5277 → decodificar vídeo h264 → pintar) está
+        // implementado, pero **no probado en moto**: la TFT no está conectada. Si el enlace falla,
+        // la TFT cae a la carta del mapa (nunca glass negro) y el log dice lo que ocurrió.
+        // El botón va en su propia línea: con chip + texto largo + botón en una sola fila el
+        // botón queda comprimido a un sliver inapto para tocar (se ve en el XML de la pantalla).
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+        ) {
+            KoveStatusChip("Android Auto", androidAuto)
+            Text(
+                if (androidAuto) "on — el pintado solo va con el móvil dormido (bolsillo) y el servidor de Android Auto activo; SIN prueba física en moto"
+                else "off",
+                style = KoveType.meta,
+                color = if (androidAuto) kovePalNow().warn else kovePalNow().soft,
+                maxLines = 3,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedButton(
+            onClick = { act.onAndroidAuto(!androidAuto) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (androidAuto) "Apagar" else "Encender", maxLines = 1)
         }
     }
 

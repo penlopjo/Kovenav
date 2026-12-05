@@ -89,6 +89,9 @@ internal data class PhoneUiActions(
      *  El **camino** (pintado / espejo) no es una fila de Ajustes: el camino lo da la puerta de entrar
      *  (`Iniciar mirroring` con la pantalla encendida, y el pintado cuando la pantalla duerne). */
     val onMirrorMode: (String) -> Unit,
+    /** **Android Auto** (Ajustes): toggle de la opción que pinta Android Auto en la TFT. Es solo de
+     *  teléfono (Ajustes no se espeja); el anillo nunca lo ve. */
+    val onAndroidAuto: (Boolean) -> Unit,
     val onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onRequestBattery: () -> Unit,

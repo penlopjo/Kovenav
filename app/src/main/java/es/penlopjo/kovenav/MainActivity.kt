@@ -366,6 +366,7 @@ class MainActivity : ComponentActivity() {
                 // forma: lo da la puerta de entrar (`Conexión con la moto` -> `Iniciar mirroring`).
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
+                onAndroidAuto = { on -> androidAutoDoor(on) },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so

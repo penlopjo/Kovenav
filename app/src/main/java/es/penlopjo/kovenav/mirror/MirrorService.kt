@@ -129,6 +129,13 @@ class MirrorService : Service() {
      *  switch, so the field log and the status line say which picture the bike screen is getting. */
     internal var mode = MirrorPathGate.NONE
 
+    /** **Android Auto** (opcion opt-in por rider): el enlace al servidor de head-unit de Android
+     *  Auto (dial 5277), su frame decodeado y el cooldown tras un fallo. El pintado lo usa en el
+     *  latido; la opcion esta apagada salvo que el rider la encienda en Ajustes. */
+    internal var androidAutoLink: AndroidAutoLink? = null
+    internal var androidAutoCooldownUntil = 0L
+    internal var androidAutoFramesSeen = 0L
+
     /** The GPS feed of the paint mode. With the phone asleep the activity's road-snapped listener is
      *  paused, so the service feeds the panel's own follow camera ([CameraMirror.panelLocation]). */
     internal var gpsListener: LocationListener? = null
@@ -467,6 +474,10 @@ class MirrorService : Service() {
         // leaves no tile socket open in the phone.
         mapSource?.stopFetching()
         mapSource = null
+        androidAutoLink?.stop()
+        androidAutoLink = null
+        androidAutoCooldownUntil = 0L
+        androidAutoFramesSeen = 0L
         ble?.disconnect()
         ble = null
         KoveRuntime.ble = null

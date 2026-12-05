@@ -130,6 +130,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |
 | `docs/tft-tiles.md` | tile cache, the two engines, the `A` parallel gate, the prefetch ring, tile licensing |
 | `docs/osm-routes.md` | GPX/GeoJSON/polyline decoder, `Rutas solo por caminos legales` (ONROAD/OFFROAD), Valhalla, router guide + recalc |
+| `docs/android-auto.md` | the Android Auto path (Rabidash): head-unit server on 5277, decode, paint to the TFT, sound to headset; not a head-unit, not a media mirror |
 | `TODO-mando-ui.md` | the task list, the `[hardware]` rule, product and licence decisions |
 
 The area detail lives in each doc; AGENTS.md keeps only the rules that must never be forgotten.

@@ -1,0 +1,126 @@
+# Android Auto en la TFT (la ruta de Rabidash)
+
+Referencia de cómo Rabidash (`com.rabiauto.rabidash`, versión 0.1.33, Flutter) pinta la pantalla
+de la moto con Android Auto. Este documento **no** es una decisión de diseño de KoveNav: es el
+registro honesto de lo que hay en el APK, para saber qué se puede integrar como opción sin cambiar
+lo que ya hay.
+
+La TFT de Kove no es una unidad de Android Auto: es la pantalla del app de KoveNav, pintada por
+`MirrorService` (`GlFrameWriter`). Android Auto es solo **el origen del contenido**; la TFT sigue
+pintándose con el pipeline propio.
+
+## Lo que dice el APK (verificado, no el marketing)
+
+**Dos rutas de pintado** (en el dex: `head-unit-dial`, `head-unit-in`, `head-unit-link`,
+`head-unit-out`, `head-unit-probe`, `head-unit-wifi`, `head-unit-coordinator`). Solo la segunda aplica
+a Kove:
+
+1. **Ruta propia de head-unit (Yamaha SDL)** — protocolo propio vía WiFi/USB-AOA, con perfiles de
+   display (`assets/display-profiles/yamaha-sdl-head-unit.json`, canvas 640x360, `tcp-wifi` /
+   `usb-aoa`). Es la ruta que pinta los displays SDL de Yamaha (TMAX 560, Tracer 9 GT...). **No aplica
+   a la TFT de Kove**: el Kove usa su propio pipeline y no es una display SDL de Yamaha.
+2. **Ruta Android Auto** — `com.google.android.projection.gearhead` (en sus `queriesPackages`).
+   No es una proyección del sistema: Rabidash **dial** a un servidor de head-unit, decodifica el
+   vídeo y pinta en la TFT. Esta es la única ruta relevante para KoveNav.
+
+**El protocolo de la ruta Android Auto** (strings del dex, no documentado por Google):
+
+- `android auto: no head-unit server on 5277` — el servidor corre en el puerto **5277**.
+- Conexión: `android auto: dialled -- phone`, `dialling in`, `connected; declaring`, `core end`.
+  Es una **sesión iniciada por Rabidash**, no un espejo de la pantalla.
+- Vídeo: `first video unit`, `no video unit 5 s after Lite restarted the session`, `decoding failed`,
+  `a picture unit dropped (no decoder input buffer, ...)`, `no new picture for ...`,
+  `no picture in 15 s`. El vídeo se decodifica **en el phone**, no en la TFT.
+- Pinta: `android auto: on -- the display gets Android Auto at its own shape`.
+- Audio: `sound on (48000 Hz stereo, usage ...)`, `sound routed to ...`, `sound kept on the headset`.
+  El audio va al intercom (headset), no al altavoz del phone ni a la TFT.
+- Teclas: `key`, `key rotary` — Rabidash envía teclas al servidor y maneja el panel Exit
+  (`Exit screen -- Lite's panel in its black area`, `Exit screen black again for 800 ms -- Lite's panel back`).
+- **«Cubrir el phone»**: `android auto: Lite covers the phone for 1200 ms while Android Auto opens` —
+  la app muestra su propia UI brevemente mientras Android Auto abre.
+- **Detección del display**: `the cluster display shows only an icon (no navigation app) -- the small glass shows Lite info`
+  — Rabidash detecta si el display de la moto pinta un mapa (→ Android Auto) o solo un ícono
+  (→ muestra la info de Lite).
+- **Errores y reinicios**: `connected, no picture yet, but the phone answers pings`,
+  `no head-unit server on 5277` → `restart it in Android Auto (⋮ › Start head unit server)`,
+  `this phone did not come back from a size restart`, `the size change ended the session`.
+
+**«Start head unit server» no es una función de Rabidash.** Es un item de menú **de Android Auto**
+(`⋮ › Start head unit server`) que arranca el servidor de head-unit de Android Auto en el 5277.
+Rabidash consume ese servidor; no lo crea.
+
+## Componentes del manifest (verificado)
+
+- `com.rabiauto.lite.clusterlink.ClusterLinkService` (foreground, `FOREGROUND_SERVICE_CONNECTED_DEVICE`)
+- `com.rabiauto.lite.androidauto.AndroidAutoBenchReceiver`
+- `com.rabiauto.lite.clusterlink.ClusterEventReceiver` (Bluetooth headset + A2DP)
+- `com.rabiauto.lite.clusterlink.SdlAccessoryAttachActivity` (USB accessory)
+- `InCallService` + `ANSWER_PHONE_CALLS` + `BIND_INCALL_SERVICE` — **responde llamadas**
+- `FOREGROUND_SERVICE_MEDIA_PROJECTION`
+- `com.google.android.projection.gearhead` — Android Auto
+- `com.rabiauto.lite.widget.DashWidgetPressReceiver` (widget)
+
+Nota: `ANSWER_PHONE_CALLS` es un permiso que el teléfono da a la app; el `InCallService` permite
+**responder** llamadas (no hacerlas, `CALL_PHONE` sigue prohibido para apps normales). El camino
+honesto para responder llamadas en KoveNav sigue siendo la intercom/headset Bluetooth.
+
+## Lo que KoveNav no tiene y tendría que replicar
+
+Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría falta:
+
+1. **Arrancar/direar Android Auto** (`gearhead`) — proceso y sesión dedicados.
+2. **Dial al servidor 5277** — handshake propio (no documentado por Google; se observa en el dex).
+3. **Decodificar el vídeo** — el dex muestra decodificación propia ("first video unit", "decoding failed");
+   KoveNav hoy usa MediaProjection + encoder, otra ruta.
+4. **Pintar el frame en la TFT** — el frame decodificado debe pasar por `GlFrameWriter`.
+5. **Audio** — routing hacia el intercom (Bluetooth), igual que hace Rabidash ("kept on the headset").
+6. **Teclas del mando hacia Android Auto** — hoy las teclas van a `KoveRuntime`/`KoveState`; pasarlas
+   al servidor de head-unit es otro camino grande (`key`, `rotary`). **Fuera del primer spike.**
+
+## Lo que NO se afirma (sin moto conectada)
+
+- Que el servidor 5277 acepte clientes terceros sin ser Android Auto — Rabidash lo consume, pero no está
+  documentado que sea público ni probado aquí.
+- Que el audio de Android Auto sea usable con el intercom — observado en el dex, no probado.
+- Que el pintado sea estable en la TFT de Kove — no se ha probado nada en hardware.
+- Que las teclas del mando pasen al servidor — no se ha probado ni diseñado en KoveNav.
+
+## Estado 2026-12-04 / 2026-12-05 (sin moto conectada)
+
+- El **interruptor** existe en Ajustes (`Android Auto`, off por defecto, persiste en prefs
+  `android_auto`) y **el pintado ahora esta implementado** (antes no hacia nada).
+- **Implementado** (`mirror/AndroidAuto.kt` + `mirror/MirrorPaintLoop.kt`):
+  dial al 5277 → decodificación h264 (`MediaCodec` + `ImageReader` YUV_420_888) → frame publicado →
+  escalado al 600x1024 del panel → `GlFrameWriter` (el pipeline propio de KoveNav). El SPS se parse
+  minimo y honesto (dims validadas; si no cuadran, null y la carta sigue). El decodificado nunca se
+  afirma como verificado: el log dice dial / first video unit / primer frame / caida.
+- **Honestidad cae-a-la-carta**: si el dial o la decodificación falla, la TFT cae a la carta del mapa
+  (nunca glass negro) con un cooldown de 30 s y una línea de log. Mientras Android Auto está ON y viva,
+  el ciclo de pintado salta el compose del mapa.
+- El audio y las teclas del mando siguen **fuera** del spike (Option 2 después).
+- **No verificado en hardware**: no hay TFT conectada; el pintado no se ha visto en la moto. El log
+  y el texto de la UI dicen "SIN prueba fisica en moto".
+- Los JVM tests pasan (443).
+
+## Decisión propuesta (a confirmar)
+
+**Option 1 (spike mínimo):** opción en Ajustes → "Android Auto" → dial al 5277 + pinta el frame en la
+TFT (implementado 2026-12-05). Sin teclas del mando, sin audio nuevo. **Validar sobre la moto antes
+de tocar diseño** (la moto sigue sin conectada).
+
+**Option 2 (completo):** además envía las teclas del mando al servidor de head-unit. Solo después de
+validar Option 1.
+
+**Queda fuera y sin diseñar:** la ruta SDL propia de Yamaha (no aplica a la TFT de Kove) y el
+audio por el intercom por Bluetooth (el audio de Android Auto va al headset vía el routing propio de
+Rabidash, no por el intercom de Kove directamente).
+
+## Fuentes
+
+- `tmp/device/2026-11-28-rabidash/` — APK descargado, dex (`apk/classes.dex`), manifest, perfiles
+  de display (`assets/display-profiles/yamaha-sdl-head-unit.json`), y el guide de proyección
+  (`projection-guide.json`). Ver `notes.txt` en esa carpeta si se hace una sesión completa.
+  Solo se usa la ruta Android Auto del APK; el perfil SDL de Yamaha es contexto, no parte del spike.
+- Version: 0.1.33 (versionCode 39), targetSdk 36.
+- La TFT de Kove se pinta con el pipeline propio de KoveNav; Android Auto no es el medio de pintado,
+  solo el origen del contenido.

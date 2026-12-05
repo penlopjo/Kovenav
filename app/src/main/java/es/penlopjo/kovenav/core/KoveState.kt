@@ -140,6 +140,13 @@ object KoveState {
      *  expects the two maps to stay independent when the app is restarted mid-ride. */
     val mirrorOn = MutableStateFlow(true)
 
+    /** **Android Auto**, la opción de la TFT que pinta Android Auto (nav + llamadas + media) en la
+     *  pantalla de la moto en vez del mapa de KoveNav. Off por defecto: no es el camino principal.
+     *  El diseño y el protocolo están en `docs/android-auto.md`; **no hay prueba física en moto**
+     *  (la moto no está conectada), así que aunque la bandera esté on, el pintado sigue sin estar
+     *  verificado en hardware. El camino se implementa en `mirror/` (pendiente). */
+    val androidAuto = MutableStateFlow(false)
+
     /** The planning UI is painted on the Kove panel window too (see [TftMirrorScreen]):
      *  the pill, the results, the route card and the radar card read the same Flows, so
      *  the rider sees on the bike screen what they are doing on the phone. Persisted.
