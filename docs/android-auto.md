@@ -1,5 +1,18 @@
 # Android Auto en la TFT
 
+## Trabajo en curso: unidad principal propia
+
+El objetivo actual es establecer la sesión en KoveNav sin Open Headunit. En una sonda independiente
+del 2026-12-06, el servidor de desarrollo de Android Auto en `127.0.0.1:5277` aceptó una petición
+de versión 1.1 y respondió versión 1.7, estado 0. Esto confirma únicamente el primer intercambio;
+no establece una sesión ni entrega vídeo. Una segunda conexión quedó sin respuesta antes de llegar
+a TLS, por lo que la aceptación de una identidad propia aún no está comprobada. No se ha copiado
+código de Open Headunit ni se han utilizado claves de terceros.
+
+Todavía faltan la autenticación TLS con una política de confianza apropiada, el descubrimiento de
+servicios, el canal de vídeo y la gestión de la sesión. La opción de Ajustes sigue utilizando la
+integración externa descrita abajo: **no es la solución autónoma solicitada**.
+
 ## Integración actual: segunda pantalla de Open Headunit
 
 KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación independiente:
