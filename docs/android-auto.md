@@ -109,6 +109,34 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
   pero no se obtuvo ningún fotograma de Android Auto para comprobar su pintado.
 - Los JVM tests pasan (443).
 
+## Alternativa con Open Headunit (prueba del 2026-12-06)
+
+Open Headunit 4.2.0-beta1, como aplicación independiente, consiguió abrir Android Auto en modo
+propio con Android Auto 18.2 en el Xiaomi. El servidor de unidad principal de Android Auto debía
+estar iniciado y KoveNav no debía conectarse al puerto 5277 a la vez. Tras reiniciar el móvil y
+abrir Open Headunit, la sesión mostró Android Auto.
+
+Con **Configuración → Pantallas → Segunda pantalla → Transmisión de red**, la salida TCP del
+puerto 5000 entregó H.264 Annex-B: una captura de 15 segundos produjo 152 fotogramas decodificados
+de 800 × 480, con un mapa de Google Maps. Una medición separada registró bytes durante unos
+40 segundos con el móvil dormido; no demuestra por sí sola el contenido de cada fotograma ni la
+recepción en la TFT. Esta salida es una imagen auxiliar (mapa o indicaciones), no la interfaz
+completa de Android Auto ni el mando. El encaje elegido para la TFT vertical conserva la imagen
+completa con bandas, sin recortar.
+
+**No está integrada en KoveNav**: su cliente actual intenta leer el puerto 5277, no el 5000, y el
+decodificador existente no está validado para un flujo TCP H.264. La integración necesita delimitar
+unidades de vídeo, alimentar y drenar `MediaCodec`, gestionar fallos y reconexión, y verificar la
+imagen y el mapa alternativo en la TFT. No se ha modificado la opción para apuntar al nuevo puerto
+sin esas piezas.
+
+**Privacidad:** la salida de red de Open Headunit escucha en todas las interfaces y no documenta
+autenticación; otros dispositivos de la red podrían acceder al vídeo. Úsala solo en redes de
+confianza y desactívala cuando no se necesite.
+
+Fuentes: [guía de segunda pantalla de Open Headunit](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/tools/second-screen/BUILDERS-GUIDE.md)
+y [salida TCP de la misma versión](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/app/src/main/java/com/andrerinas/openheadunit/secondscreen/network/NetworkStreamOutput.kt).
+
 ## Decisión propuesta (a confirmar)
 
 **Option 1 (spike mínimo):** opción en Ajustes → "Android Auto" → dial al 5277 + pinta el frame en la
