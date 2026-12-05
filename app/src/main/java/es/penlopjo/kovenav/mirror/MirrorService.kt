@@ -135,6 +135,7 @@ class MirrorService : Service() {
     internal var androidAutoLink: AndroidAutoLink? = null
     internal var androidAutoCooldownUntil = 0L
     internal var androidAutoFramesSeen = 0L
+    internal var androidAutoDisplayed = false
 
     /** The GPS feed of the paint mode. With the phone asleep the activity's road-snapped listener is
      *  paused, so the service feeds the panel's own follow camera ([CameraMirror.panelLocation]). */

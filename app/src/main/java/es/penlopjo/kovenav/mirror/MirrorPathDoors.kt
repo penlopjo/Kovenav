@@ -200,6 +200,7 @@ internal fun MirrorService.stopEspejoPath() {
  *  the socket of the video never closes. */
 internal fun MirrorService.stopPintadoPath() {
     handler.removeCallbacks(paintLoop)
+    androidAutoDisplayed = false
     stopGpsFeed()
     mapSource?.stopFetching()
     mapSource = null

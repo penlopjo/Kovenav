@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import es.penlopjo.kovenav.BuildConfig
+import es.penlopjo.kovenav.core.AndroidAutoPaintRules
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -52,46 +53,62 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     // que late sola cada 5 s (la tanda del 2026-12-05 midio que una puerta que solo vive aqui deja el
     // re-dial huerfano cuando el camino pasa a ventana). Con la opcion on y el enlace vivo, el frame de
     // Android Auto sustituye a la carta; si el enlace cae, la carta del mapa sigue (nunca glass negro).
-    if (KoveState.androidAuto.value) {
-        val auto = androidAutoLink
-        if (auto != null && auto.state != "failed" && auto.state != "lost") {
-            val bmp = auto.latestFrame
-            if (bmp != null && auto.framesDecoded != androidAutoFramesSeen) {
-                androidAutoFramesSeen = auto.framesDecoded
-                val scaled = runCatching { scaleAndroidAutoFrame(bmp) }.onFailure { e ->
+    val auto = androidAutoLink
+    val autoFrame = auto?.latestFrame
+    if (AndroidAutoPaintRules.useAuto(KoveState.androidAuto.value, auto?.state, autoFrame != null)) {
+        if (auto != null && autoFrame != null) {
+            val frameCount = auto.framesDecoded
+            if (frameCount != androidAutoFramesSeen || !androidAutoDisplayed) {
+                val scaled = runCatching { scaleAndroidAutoFrame(autoFrame) }.onFailure { e ->
                     KoveLog.add("android-auto", "no se pudo escalar el frame: ${e.message}")
                 }.getOrNull()
                 if (scaled != null) {
-                    // La preview se copia ANTES de recircular el frame: el bolsillo no paga la copia.
-                    if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
-                        runCatching { KoveState.tftPreview.value = TftPreview.copyForUi(scaled) }
-                    }
-                    runCatching { enc.paintFrame(scaled) }.onFailure { e ->
+                    val painted = runCatching { enc.paintFrame(scaled) }.onFailure { e ->
                         KoveLog.add("android-auto", "el frame Android Auto no llego al encoder: ${e.message}")
+                    }.isSuccess
+                    if (painted) {
+                        androidAutoFramesSeen = frameCount
+                        if (!androidAutoDisplayed) {
+                            KoveLog.add("android-auto", "primer frame pintado: Android Auto sustituye al mapa")
+                        }
+                        androidAutoDisplayed = true
+                        if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
+                            runCatching { KoveState.tftPreview.value = TftPreview.copyForUi(scaled) }
+                        }
                     }
                     scaled.recycle()
+                    if (painted) return@tftTrace
                 }
+            } else {
+                return@tftTrace
             }
-            return@tftTrace
         }
     }
     // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
     // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
     // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
-    if (tftTrace("KoveNav TFT needs paint") { src.needsPaint() }) {
+    if (AndroidAutoPaintRules.paintMap(
+            tftTrace("KoveNav TFT needs paint") { src.needsPaint() }, androidAutoDisplayed,
+        )
+    ) {
         // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
         // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
         val bmp = runCatching { tftTrace("KoveNav TFT compose") { src.compose() } }.onFailure { e ->
             KoveLog.add("TFT", "no se pudo componer el cuadro: ${e.javaClass.simpleName}: ${e.message}")
         }.getOrNull()
         if (bmp != null) {
-            runCatching { tftTrace("KoveNav TFT encoder input") { enc.paintFrame(bmp) } }
+            val painted = runCatching { tftTrace("KoveNav TFT encoder input") { enc.paintFrame(bmp) } }
                 .onFailure { e ->
                     KoveLog.add(
                         "TFT",
                         "el frame pintado no llegó al encoder: ${e.javaClass.simpleName}: ${e.message}",
                     )
                 }
+                .isSuccess
+            if (painted && androidAutoDisplayed) {
+                androidAutoDisplayed = false
+                KoveLog.add("android-auto", "el mapa vuelve a la TFT")
+            }
             // El preview del teléfono: con la preview cerrada el bolsillo no paga copia, y con la
             // preview abierta la copia es a media resolución y cada 10 frames (`TftPreview.publish`
             // es la regla, y la regla es el coste). Se publica **después** de pintar.
@@ -178,6 +195,6 @@ private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     val srcLeft = (scaledW - targetW) / 2
     val srcTop = (scaledH - targetH) / 2
     canvas.drawBitmap(scaled, -srcLeft.toFloat(), -srcTop.toFloat(), null)
-    scaled.recycle()
+    if (scaled !== bmp) scaled.recycle()
     return out
 }

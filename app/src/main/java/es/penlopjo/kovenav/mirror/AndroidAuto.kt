@@ -15,9 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * **Android Auto en la TFT** — la ruta que Rabidash usa: dial al servidor de head-unit de Android
- * Auto (puerto **5277**, arrancado por la app con «Start head unit server» en el menu de Android
- * Auto), decodifica el vídeo h264 y publica el frame para que lo pinte [GlFrameWriter]. No es una
- * proyección del sistema: es una sesión iniciada por esta app.
+ * Auto (puerto **5277**, arrancado desde «Start head unit server» en el menu de Android Auto).
+ * La negociación de una sesión Android Auto aún no está implementada: abrir el socket no establece
+ * una proyección ni demuestra que el servidor vaya a enviar vídeo.
  *
  * **Lo que NO se verifica (sin moto conectada):** el handshake entre el dial y la primera unidad de
  * vídeo NO está documentado por Google (solo se observa en el dex de Rabidash). Este file maneja eso
@@ -133,7 +133,7 @@ class AndroidAutoLink(private val context: Context) {
                 stream.read(buffer)
             } catch (e: java.net.SocketTimeoutException) {
                 if (System.currentTimeMillis() - lastFrameAt > 15_000) {
-                    KoveLog.add("android-auto", "no picture in 15 s -- the head-unit server is not answering; restart it in Android Auto (⋮ › Start head unit server)")
+                    KoveLog.add("android-auto", "sin imagen en 15 s: la sesion de Android Auto no esta establecida; la negociacion del protocolo aun no esta implementada")
                     state = "failed"
                     lastError = "no picture in 15 s"
                     return

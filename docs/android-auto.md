@@ -85,10 +85,17 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
 - Que el pintado sea estable en la TFT de Kove — no se ha probado nada en hardware.
 - Que las teclas del mando pasen al servidor — no se ha probado ni diseñado en KoveNav.
 
-## Estado 2026-12-04 / 2026-12-05 (sin moto conectada)
+## Estado 2026-12-04 / 2026-12-05
 
 - El **interruptor** existe en Ajustes (`Android Auto`, off por defecto, persiste en prefs
   `android_auto`) y **el pintado ahora esta implementado** (antes no hacia nada).
+- La prueba en la moto del 2026-12-05 a las 23:45 confirmó que la TFT recibía vídeo de KoveNav,
+  pero Android Auto no produjo imagen. El cliente abre el socket 5277 y espera datos: **no implementa
+  la negociación de una sesión Android Auto**. El puerto abierto no demuestra que la proyección esté
+  establecida; reiniciar el servidor por sí solo no corrige esta carencia.
+- Mientras se conecta o no hay un fotograma decodificado, el mapa sigue actualizándose. Si se había
+  pintado Android Auto y el enlace falla o se apaga, se vuelve a pintar el mapa aunque no haya cambios.
+  Esta corrección del fallback está pendiente de prueba en la TFT física.
 - **Implementado** (`mirror/AndroidAuto.kt` + `mirror/MirrorPaintLoop.kt`):
   dial al 5277 → decodificación h264 (`MediaCodec` + `ImageReader` YUV_420_888) → frame publicado →
   escalado al 600x1024 del panel → `GlFrameWriter` (el pipeline propio de KoveNav). El SPS se parse
@@ -98,8 +105,8 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
   (nunca glass negro) con un cooldown de 30 s y una línea de log. Mientras Android Auto está ON y viva,
   el ciclo de pintado salta el compose del mapa.
 - El audio y las teclas del mando siguen **fuera** del spike (Option 2 después).
-- **No verificado en hardware**: no hay TFT conectada; el pintado no se ha visto en la moto. El log
-  y el texto de la UI dicen "SIN prueba fisica en moto".
+- **Android Auto no verificado en hardware**: la TFT sí se conectó en la prueba de las 23:45,
+  pero no se obtuvo ningún fotograma de Android Auto para comprobar su pintado.
 - Los JVM tests pasan (443).
 
 ## Decisión propuesta (a confirmar)
