@@ -14,6 +14,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.security.KeyStore
+import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -23,6 +24,7 @@ import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLException
 import javax.net.ssl.TrustManagerFactory
+import javax.security.auth.x500.X500Principal
 
 class AutoTlsIdentityTest {
     private val password = "test-only-password".toCharArray()
@@ -72,14 +74,32 @@ class AutoTlsIdentityTest {
             val clientCert = store(clientFile).getCertificate("client") as X509Certificate
             val serverCert = store(serverFile).getCertificate("server") as X509Certificate
             val otherCert = store(otherFile).getCertificate("other") as X509Certificate
+            val clientKey = store(clientFile).getKey("client", password) as PrivateKey
+            val clientChain = arrayOf(clientCert)
+            val clientManager = AutoClientKeyManager(clientKey, clientChain)
+            val alias = requireNotNull(clientManager.chooseEngineClientAlias(arrayOf("RSA"), null, null))
+            org.junit.Assert.assertNull(clientManager.chooseEngineClientAlias(arrayOf("EC"), null, null))
+            org.junit.Assert.assertNull(
+                clientManager.chooseEngineClientAlias(arrayOf("RSA"), arrayOf(X500Principal("CN=untrusted")), null),
+            )
+            org.junit.Assert.assertEquals(alias, clientManager.chooseClientAlias(arrayOf("RSA"), arrayOf(clientCert.issuerX500Principal), null))
+            org.junit.Assert.assertSame(clientKey, clientManager.getPrivateKey(alias))
+            org.junit.Assert.assertNull(clientManager.getPrivateKey("other"))
+            val exposedChain = requireNotNull(clientManager.getCertificateChain(alias))
+            exposedChain[0] = otherCert
+            org.junit.Assert.assertEquals(clientCert, clientManager.getCertificateChain(alias)!![0])
+            assertThrows(IllegalArgumentException::class.java) { AutoClientKeyManager(clientKey, emptyArray()) }
             val server = sslServer(store(serverFile), clientCert)
             val good = clientFile.inputStream().use { AutoTlsIdentity.create(it, password, serverCert) }
             val bad = clientFile.inputStream().use { AutoTlsIdentity.create(it, password, otherCert) }
             val wrongClient = otherFile.inputStream().use { AutoTlsIdentity.create(it, password, serverCert) }
+            val managed = AutoTlsIdentity.create(clientKey, clientChain, serverCert)
             assertArrayEquals(byteArrayOf(42), handshake(server, good))
+            assertArrayEquals(byteArrayOf(42), handshake(server, managed))
             assertThrows(IOException::class.java) { handshake(server, bad) }
             assertThrows(IOException::class.java) { handshake(server, wrongClient) }
             aapHandshake(server, good)
+            aapHandshake(server, managed)
             aapHandshake(server, good, fragment = true)
             assertThrows(IOException::class.java) { aapHandshake(server, bad) }
             assertThrows(IOException::class.java) { aapHandshake(server, wrongClient) }

@@ -130,6 +130,16 @@ configurar de nuevo el certificado. La prueba JVM usa identidades generadas excl
 no se ha configurado la identidad autorizada de OpenCfMoto ni un certificado de Android Auto confiable.
 El contexto se ha probado con el transporte AAP solo en la JVM, no en Android.
 
+`mirror/AutoKeyChainIdentity.kt` prepara también el contexto con una clave ya instalada en el
+almacén de credenciales de Android y cuyo acceso haya autorizado el usuario mediante el selector
+de `KeyChain`. La clave no se copia al repositorio ni se empaqueta en el APK. El acceso es bloqueante
+y debe hacerse fuera del hilo principal; una credencial ausente o sin permiso falla explícitamente.
+Esta vía todavía no instala ni solicita la credencial desde la interfaz, no se ha probado con el
+KeyChain del teléfono y sigue requiriendo un certificado de servidor autenticado por otra vía.
+La prueba JVM del gestor de claves usa certificados de prueba, no la identidad de OpenCfMoto.
+Consulta la [documentación de KeyChain](https://developer.android.com/reference/android/security/KeyChain)
+para los mecanismos de instalación y selección.
+
 Todavía faltan el aprovisionamiento de la identidad autorizada y del certificado de servidor confiable,
 la prueba TLS sobre AAP en Android, la autenticación de la sesión, el descubrimiento de servicios, el canal de
 vídeo y la gestión de la sesión. La opción de Ajustes sigue utilizando la

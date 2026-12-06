@@ -6,8 +6,12 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.net.Socket
+import java.security.Principal
 import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLContext
+import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 
 /** The pinned leaf must be obtained and authenticated independently of the connection. */
@@ -22,9 +26,62 @@ internal object AutoTlsIdentity {
         require(!keys.getCertificateChain(alias).isNullOrEmpty()) { "Android Auto identity has no certificate chain" }
         val manager = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
         manager.init(keys, password)
+        return createContext(manager.keyManagers, serverLeaf)
+    }
+
+    fun create(key: PrivateKey, chain: Array<X509Certificate>, serverLeaf: X509Certificate): SSLContext {
+        require(chain.isNotEmpty()) { "Android Auto identity has no certificate chain" }
+        return createContext(arrayOf(AutoClientKeyManager(key, chain)), serverLeaf)
+    }
+
+    private fun createContext(
+        managers: Array<out javax.net.ssl.KeyManager>,
+        serverLeaf: X509Certificate,
+    ): SSLContext {
         return SSLContext.getInstance("TLS").apply {
-            init(manager.keyManagers, arrayOf(PinnedServerTrust(serverLeaf)), null)
+            init(managers, arrayOf(PinnedServerTrust(serverLeaf)), null)
         }
+    }
+}
+
+internal class AutoClientKeyManager(
+    private val key: PrivateKey,
+    chain: Array<X509Certificate>,
+) : X509ExtendedKeyManager() {
+    private val chain = chain.clone()
+
+    init {
+        require(this.chain.isNotEmpty()) { "Android Auto identity has no certificate chain" }
+        require(key.algorithm.equals(this.chain[0].publicKey.algorithm, ignoreCase = true)) {
+            "Android Auto identity key algorithm does not match its certificate"
+        }
+    }
+
+    override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? {
+        if (keyType == null || !keyType.substringBefore('_').equals(key.algorithm, ignoreCase = true)) return null
+        if (!issuers.isNullOrEmpty() &&
+            chain.none { it.issuerX500Principal in issuers || it.subjectX500Principal in issuers }
+        ) return null
+        return arrayOf(ALIAS)
+    }
+
+    override fun chooseClientAlias(
+        keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?,
+    ): String? = keyType?.firstNotNullOfOrNull { getClientAliases(it, issuers)?.firstOrNull() }
+
+    override fun chooseEngineClientAlias(
+        keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?,
+    ): String? = chooseClientAlias(keyType, issuers, null)
+
+    override fun getCertificateChain(alias: String?): Array<X509Certificate>? =
+        if (alias == ALIAS) chain.clone() else null
+
+    override fun getPrivateKey(alias: String?): PrivateKey? = if (alias == ALIAS) key else null
+    override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+    override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null
+
+    private companion object {
+        const val ALIAS = "android-auto-client"
     }
 }
 
