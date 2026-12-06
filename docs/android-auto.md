@@ -13,6 +13,14 @@ La sonda no verificaba el certificado del servidor y no es una política de segu
 producción. La identidad temporal se borró. No se ha copiado código de Open Headunit ni se han
 utilizado claves de terceros.
 
+En una repetición con el servidor reiniciado, se verificó además que la sonda **sí envió** su
+certificado de cliente antes del mismo error de cadena de confianza. Esto descarta que ese fallo
+se debiera simplemente a no haber presentado el certificado; no determina qué otras identidades
+aceptaría Android Auto. La documentación de Android permite configurar CA de confianza para
+una aplicación propia, pero no documenta una forma de configurar desde KoveNav la confianza de
+Android Auto ni demuestra que instalar una CA de usuario afecte a esta conexión:
+[configuración de seguridad de red](https://developer.android.com/privacy-and-security/security-config).
+
 Todavía faltan una identidad de unidad principal aceptada por Android Auto y la autenticación TLS
 con una política de confianza apropiada, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
