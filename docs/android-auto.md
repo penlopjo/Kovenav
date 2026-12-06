@@ -29,10 +29,16 @@ aceptara o rechazara: llevaba el indicador `0x0b`, mientras que una
 [referencia del protocolo](https://github.com/mrmees/open-android-auto/blob/main/docs/channels/architecture.md)
 describe `0x0f` para control cifrado. Un intento posterior con esa corrección agotó el tiempo de
 espera ya en la negociación de versión. Tras reiniciar otra vez, TLS volvió a completarse y la
-indicación con `0x0f` tampoco recibió respuesta durante ocho segundos. La causa sigue sin conocerse;
-las referencias consultadas discrepan sobre el orden del descubrimiento. No se estableció una sesión
-completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav. El resultado tampoco autoriza
-distribuir la identidad ni garantiza compatibilidad futura.
+indicación con `0x0f` tampoco recibió respuesta durante ocho segundos.
+
+Otra [implementación de referencia](https://github.com/f1xpl/aasdk/blob/046b3b381595509d0939fa84b14a90978f46ff63/src/Channel/Control/ControlServiceChannel.cpp)
+envía esa indicación sin cifrar. Al probarla así, Android Auto envió una petición cifrada de
+descubrimiento de servicios. En una segunda sesión se reprodujo ese resultado y se envió una
+respuesta experimental de capacidades; Android Auto registró `SDP_RESPONSE_RECEIVED` y
+`AUTHORIZATION_COMPLETE`, pero cerró la conexión antes de observar una apertura de canal. La causa
+del cierre no está determinada y la sonda no implementa los canales anunciados. No se estableció
+una proyección completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav.
+El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
