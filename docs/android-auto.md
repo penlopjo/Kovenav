@@ -420,11 +420,22 @@ real y el primer frame se pinta en la TFT. El servidor manda foco de audio (`0x1
   El logcat de gearhead muestra por qué: crea `LayoutDisplay` 720×1280 (lo descarta a los 30 ms),
   `GhostActivityDisplay` 720×1200 con el `GhostActivity` de Maps y `GhFacetBar` 720×80 — 1200 + 80 =
   1280, la declaración de KoveNav se respeta, pero el área principal no llega a renderizarse.
-- Sospecha para el splash (sin confirmar, no implementada): el descubrimiento de KoveNav no declara
-  `margins` ni `ui_config` (`Media$UiConfig`: contentInsets, margins, uiElements —CLOCK, BATTERY_LEVEL,
-  PHONE_SIGNAL, NAVIGATION_TURN_DATA_AVAILABLE—, uiTheme) dentro de `VideoConfiguration`, ni
-  `connection_configuration` (PingConfiguration) en `ServiceDiscoveryResponse`; los dos existen en el
-  proto de OHU y Rabidash declara márgenes. Falta evidencia de que sean la causa del área blanca.
+- **Resuelto 2026-12-07**: el área blanca era el splash porque el descubrimiento declaraba
+  `ui_config` con los números de campo equivocados (9 = `real_density`, no `ui_config`; 4 = `ui_theme`,
+  no `ui_elements`), y el servidor descartaba la config en silencio (desajuste de wire-type). Verificado
+  contra el descriptor proto embebido de OHU: `ui_config` = 11 de `VideoConfiguration`, `ui_elements` =
+  5 de `UiConfig`, y el orden de `Media$Insets` (top=1, bottom=2, left=3, right=4) leído de
+  `Media$Insets$Builder.mergeFrom` (tags 8/16/24/32). Con los campos corregidos el contenido pasó a ser
+  el mapa de Maps + la facet bar (ya no splash).
+- **Márgenes (encaje del contenido)**: `ui_config.margins` reserva banda alrededor del contenido AA.
+  Sólo abajo = 48 levanta el mapa + la facet bar para que la facet bar quede fuera del recorte *cover*
+  de KoveNav; arriba/laterales = 0 (el mapa va de borde a borde; feedback del rider 2026-12-07: las
+  bandas de arriba y los lados no tenían sentido). `ui_elements` [CLOCK, BATTERY_LEVEL] se declara para
+  que el servidor sepa que **KoveNav pinta el chrome él mismo**: el vídeo nunca trae reloj/batería
+  (medido 2026-12-06/07: el stream es contenido + facet bar sólo). Open CFMoto enmarca con sus campos
+  legacy `margin_width`/`margin_height` (por perfil de moto); KoveNav usa los `ui_config` nuevos.
+  Evidencia de campo: `tft_2147.png` (banda arriba 0 px, lados sólo el canto ~8 px del vídeo, facet bar
+  entera en y=962..986); el rider dio el visto bueno (`tft_2147_marcado.png`).
 - El canal 5 recibe `id 0x0` (2058 B, contador que crece, sin código de inicio H.264 en los primeros
   bytes), `0x8001` y `0x8002` (binding vacío), **pero solo en las sesiones donde se manipula el
   teléfono**; no son la causa de la caída. La sonda con recuento de códigos de inicio lleva instalada
