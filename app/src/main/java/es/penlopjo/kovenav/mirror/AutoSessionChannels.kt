@@ -1,0 +1,106 @@
+package es.penlopjo.kovenav.mirror
+
+import java.io.IOException
+
+internal data class AutoChannelReply(
+    val channel: Int,
+    val messageId: Int,
+    val body: ByteArray,
+    val control: Boolean = false,
+)
+
+/** Lifecycle of one Android Auto session on this side of the socket. */
+internal enum class AutoSessionPhase {
+    /** Messages are routed; the caller owns an open connection. */
+    ACTIVE,
+
+    /**
+     * The session is over: [close] was called or the server closed the socket. No further
+     * message is routed, so the transport can close the socket and the re-dial gate can
+     * start a new session. A close message ID for the wire is NOT invented here: the
+     * server-side close indication has not been observed yet, and the reference source is
+     * unreachable from this machine, so the door stays at the phase level until a field
+     * session confirms the ID.
+     */
+    CLOSED,
+}
+
+/**
+ * Handles the channel messages observed in the stationary probe. Sensor values and video
+ * consumption are supplied by the caller; this class does not invent vehicle state.
+ */
+internal class AutoSessionChannels(
+    private val sensorValue: (Int) -> ByteArray,
+    private val video: (ByteArray) -> Unit,
+    private val send: (AutoChannelReply) -> Unit,
+) {
+    private val opened = mutableSetOf<Int>()
+    private var videoSession: Long? = null
+
+    /** Phase of this session; the caller reads it to decide when the socket may be closed. */
+    var phase: AutoSessionPhase = AutoSessionPhase.ACTIVE
+        private set
+
+    /** Returns false for a message outside the subset implemented here, or after close. */
+    fun handle(message: AutoMessage): Boolean {
+        if (phase == AutoSessionPhase.CLOSED) return false
+        if (!message.encrypted || message.payload.size < 2) {
+            throw IOException("Invalid encrypted Android Auto message")
+        }
+        val channel = message.channel
+        val id = ((message.payload[0].toInt() and 255) shl 8) or (message.payload[1].toInt() and 255)
+        val body = message.payload.copyOfRange(2, message.payload.size)
+        when {
+            channel == 0 && id == 0x12 -> reply(0, 0x13, AutoControlResponses.audioFocus(body))
+            id == 7 && channel in 1..7 && opened.add(channel) ->
+                reply(channel, 8, AutoControlResponses.channelOpened(), control = true)
+            channel == 1 && id == 0x8002 && channel in opened ->
+                reply(channel, 0x8003, AutoControlResponses.binding(body, setOf(3L, 4L)))
+            channel in 3..6 && id == 0x8000 && channel in opened -> {
+                if (!body.contentEquals(AutoProtoEncoder.number(1, if (channel == 3) 3 else 1))) {
+                    throw IOException("Unexpected Android Auto media codec")
+                }
+                reply(channel, 0x8003, AutoControlResponses.mediaSetup())
+                if (channel == 3) reply(3, 0x8008, AutoControlResponses.videoFocus())
+            }
+            channel == 2 && id == 0x8001 && channel in opened -> {
+                if (body.size < 2 || body[0] != 8.toByte() || body[1].toInt() !in listOf(10, 13)) {
+                    throw IOException("Unexpected Android Auto sensor request")
+                }
+                val type = body[1].toInt()
+                val value = sensorValue(type)
+                reply(2, 0x8002, AutoProtoEncoder.number(1, 0))
+                reply(2, 0x8003, AutoProtoEncoder.blob(type, value))
+            }
+            channel == 3 && id == 0x8001 && channel in opened ->
+                videoSession = AutoChannelMessages.videoSessionId(body)
+            channel == 3 && id == 0x8007 && channel in opened ->
+                reply(3, 0x8008, AutoControlResponses.videoFocus())
+            channel == 3 && id in 0..1 && videoSession != null -> {
+                val offset = if (id == 0) 8 else 0
+                if (body.size < offset) throw IOException("Short Android Auto video timestamp")
+                video(body.copyOfRange(offset, body.size))
+                reply(3, 0x8004, AutoControlResponses.videoAck(checkNotNull(videoSession)))
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /**
+     * Closes this session: it stops routing messages and forgets the opened channels and
+     * the video session. The caller closes the socket right after, so the next dial starts
+     * clean instead of meeting a session the server still believes is alive.
+     */
+    fun close() {
+        if (phase == AutoSessionPhase.CLOSED) return
+        phase = AutoSessionPhase.CLOSED
+        opened.clear()
+        videoSession = null
+    }
+
+    private fun reply(channel: Int, id: Int, body: ByteArray, control: Boolean = false) {
+        require(phase == AutoSessionPhase.ACTIVE) { "Reply on a closed Android Auto session" }
+        send(AutoChannelReply(channel, id, body, control))
+    }
+}
