@@ -69,8 +69,10 @@ sensores simulados, demuestra el flujo breve hacia la sonda, **no** su decodific
 el funcionamiento con el móvil apagado, la estabilidad prolongada ni el pintado en la TFT.
 
 KoveNav contiene ya una pieza independiente de encuadre AAP (`mirror/AutoFraming.kt`), con límites
-de tamaño y reensamblado de fragmentos por canal. Todavía no está conectada a la opción de Ajustes
-ni establece TLS o una sesión: no cambia la integración externa ni habilita el receptor autónomo.
+de tamaño y reensamblado de fragmentos por canal, y un intercambio de versión aislado
+(`mirror/AutoVersionExchange.kt`) que comprueba la respuesta y su estado. Todavía no están conectados
+a la opción de Ajustes ni establecen TLS o una sesión: no cambian la integración externa ni habilitan
+el receptor autónomo. La negociación Kotlin aún no se ha probado contra el teléfono.
 
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
