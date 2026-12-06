@@ -176,11 +176,26 @@ puede requerir reiniciar el servidor de unidad principal. Sin esos argumentos la
 omiten. El certificado de la sonda no se empaqueta ni se convierte en ancla confiable.
 `AutoVideoDeviceProbe` se ejecuta solo con `autoVideoBench=true`, después de iniciar el servidor
 de unidad principal; usa la identidad elegida en KeyChain y no necesita proporcionar un certificado
-de servidor. Cierra la conexión al terminar.
+de servidor. Cierra la conexión al terminar, y desde el commit de la puerta de fase la sesión
+bench pasa por `AutoSessionChannels.close()` antes de cerrar el socket: la sonda no deja una
+sesión viva que bloquee el siguiente dial con «Already connected».
+
+Estado de la sesión autónoma (2026-12-06): `AutoSessionChannels` tiene una fase
+`AutoSessionPhase { ACTIVE, CLOSED }` con puerta `close()` idempotente — al cerrarse deja de
+enrutar mensajes, olvida canales y sesión de vídeo, y `reply()` exige fase ACTIVE. El ID de
+cable de la indicación de cierre del servidor **no está confirmado** (ni en el repo ni en este
+doc, y la referencia `aasdk` es inaccesible desde esta máquina), así que **no se ha inventado**:
+la puerta queda a nivel de fase hasta que una sesión de campo confirme el ID. La secuencia
+completa del 5277 (intercambio de versión → TLS sobre AAP → descubrimiento → canales) vive ahora
+en `mirror/AutoStandaloneSession.kt`, pieza de la app y no solo de la sonda, con test JVM contra
+un servidor falso en loopback (`AutoStandaloneSessionTest`: versión, TLS 1.2, descubrimiento,
+apertura del canal 3, un mensaje de vídeo con acuse 0x8004 y cierre por el servidor → fase
+CLOSED). La misma posición experimental que la sonda: **sin autenticar el servidor**.
 
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
-del descubrimiento de servicios, los canales de vídeo y audio y la gestión de la sesión. La opción
-de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma solicitada**.
+del descubrimiento de servicios más allá de la respuesta observada en el banco, los canales de
+audio y el ID de cable del cierre de sesión. La opción de Ajustes sigue utilizando la integración
+externa descrita abajo: **no es la solución autónoma solicitada**.
 
 ## Integración actual: segunda pantalla de Open Headunit
 
