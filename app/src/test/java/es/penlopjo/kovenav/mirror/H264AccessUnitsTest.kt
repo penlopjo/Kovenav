@@ -60,4 +60,16 @@ class H264AccessUnitsTest {
         assertEquals(692f, fit.bottom, 0.001f)
         assertTrue(fit.bottom < 1024)
     }
+
+    @Test
+    fun cover_fills_the_portrait_panel_and_crops_the_landscape_excess_centered() {
+        // 800x480 -> 600x1024: escala 2,133x, altura exacta, el excedente de ancho cae fuera
+        // por los dos lados (campo 2026-12-06: la TFT pide pantalla completa, sin bandas).
+        val cover = AndroidAutoFrameFit.cover(800, 480, 600, 1024)
+        assertEquals(0f, cover.top, 0.001f)
+        assertEquals(1024f, cover.bottom, 0.001f)
+        assertEquals(-553.333f, cover.left, 0.01f)
+        assertEquals(1153.333f, cover.right, 0.01f)
+        assertTrue(cover.left < 0f && cover.right > 600f)
+    }
 }

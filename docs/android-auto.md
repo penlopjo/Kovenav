@@ -222,8 +222,9 @@ KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación 
    tanto con la pantalla del móvil encendida como apagada.
 
 KoveNav conecta solo a `127.0.0.1:5000`; no se conecta al 5277 ni establece la sesión Android Auto.
-Decodifica el H.264, limita la publicación a dos imágenes por segundo y encaja la imagen completa
-en la TFT vertical con bandas negras. Si no recibe imagen durante 15 segundos o se cierra la
+Decodifica el H.264, limita la publicación a dos imágenes por segundo y **rellena la TFT vertical
+con recorte centrado (cover)** desde el 2026-12-06 (antes: imagen completa con bandas negras; el
+rider pidió pantalla completa). Si no recibe imagen durante 15 segundos o se cierra la
 conexión, vuelve al mapa de KoveNav y reintenta tras 30 segundos. La salida auxiliar muestra mapa
 o indicaciones, **no** toda la interfaz de Android Auto; KoveNav no envía teclas a Open Headunit
 ni gestiona su audio.
@@ -359,8 +360,9 @@ puerto 5000 entregó H.264 Annex-B: una captura de 15 segundos produjo 152 fotog
 de 800 × 480, con un mapa de Google Maps. Una medición separada registró bytes durante unos
 40 segundos con el móvil dormido; no demuestra por sí sola el contenido de cada fotograma ni la
 recepción en la TFT. Esta salida es una imagen auxiliar (mapa o indicaciones), no la interfaz
-completa de Android Auto ni el mando. El encaje elegido para la TFT vertical conserva la imagen
-completa con bandas, sin recortar.
+completa de Android Auto ni el mando. El encaje de la TFT vertical era conservar la imagen
+completa con bandas, sin recortar; desde el 2026-12-06 es **cover** (rellena, recorte centrado,
+proporción conservada) porque el rider pidió pantalla completa.
 
 Fuentes: [guía de segunda pantalla de Open Headunit](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/tools/second-screen/BUILDERS-GUIDE.md)
 y [salida TCP de la misma versión](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/app/src/main/java/com/andrerinas/openheadunit/secondscreen/network/NetworkStreamOutput.kt).

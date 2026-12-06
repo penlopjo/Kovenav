@@ -194,7 +194,9 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
 private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     val targetW = MirrorService.TFT_WIDTH
     val targetH = MirrorService.TFT_HEIGHT
-    val fit = AndroidAutoFrameFit.calculate(bmp.width, bmp.height, targetW, targetH)
+    // **Cover**: la TFT pide pantalla completa (campo 2026-12-06); el excedente lateral se
+    // recorta centrado y la proporción de Android Auto se conserva (no se estira).
+    val fit = AndroidAutoFrameFit.cover(bmp.width, bmp.height, targetW, targetH)
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(RouteCasing.toArgb())
