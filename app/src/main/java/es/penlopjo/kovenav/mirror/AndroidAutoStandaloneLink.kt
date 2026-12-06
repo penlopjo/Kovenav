@@ -135,10 +135,11 @@ internal class AndroidAutoStandaloneLink(
             )
             val decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             codec = decoder
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 800, 480)
-            format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            decoder.configure(format, null, null, 0)
-            decoder.start()
+            // The decoder is configured from the SPS the server actually sends, not from a
+            // hardcoded size: the first access unit the parser emits carries SPS+PPS, and its
+            // picture size (portrait or landscape, whatever the head-unit picks) is the one the
+            // decoder is configured for. An unreadable SPS drops the session to the map card.
+            var configured = false
             // El parser del flujo H.264 vive una vez por sesión: los mensajes de vídeo llegan
             // troceados y la unidad de acceso se reensambla entre ellos.
             val parser = H264AccessUnits()
@@ -178,6 +179,18 @@ internal class AndroidAutoStandaloneLink(
                 }
             }
             fun queue(h264: ByteArray) {
+                if (!configured) {
+                    val dims = parser.sps()?.let { H264Sps.dimensions(it) }
+                    if (dims == null) {
+                        throw IllegalStateException("el SPS del servidor no se pudo leer; vuelve el mapa")
+                    }
+                    val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, dims[0], dims[1])
+                    format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                    decoder.configure(format, null, null, 0)
+                    decoder.start()
+                    configured = true
+                    KoveLog.add("android-auto", "decoder configurado con el SPS del servidor (${dims[0]}x${dims[1]})")
+                }
                 while (running.get()) {
                     drain()
                     check(SystemClock.elapsedRealtime() - lastPicture < 15_000) { "15 s sin imagen" }

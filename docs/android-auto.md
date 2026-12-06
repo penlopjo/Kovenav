@@ -195,7 +195,12 @@ CLOSED). La misma posición experimental que la sonda: **sin autenticar el servi
 Opción autónoma en Ajustes (2026-12-06): el interruptor **Autónomo** (`android_auto_standalone`,
 off por defecto) diala al servidor de unidad principal (5277) con la sesión propia de KoveNav
 (`mirror/AndroidAutoStandaloneLink`: la secuencia de `AutoStandaloneSession`, decodificación
-H.264 y publicación a 2 imágenes/s para el latido del pintado). Las dos opciones de Android Auto
+H.264 y publicación a 2 imágenes/s para el latido del pintado). Mapa de canales confirmado contra
+el proto de la referencia: **1 = entrada** (InputSourceService: keycodes + táctil), **2 = sensores**
+(SensorSourceService), **3 = vídeo** (MediaSinkService de vídeo), **4–6 = audio** (MediaSinkService
+de audio) y **7 = media source** (MediaSourceService); el `service(1, 4, …)` del anuncio es un
+InputSourceService, no vídeo -- el comentario antiguo del repo lo llamaba «vídeo 800×480» y era
+engañoso. Las dos opciones de Android Auto
 pintan la misma TFT y las puertas mantienen **una encendida a la vez**. Sin credencial de
 KeyChain seleccionada la puerta lo nombra en el log y deja el cooldown de 30 s. Posición experimental igual que la sonda: sin autenticar el servidor, sensores simulados, audio
 anunciado y no reproducido, **sin prueba física en moto**.
@@ -219,6 +224,17 @@ log (`tecla UP sin sesión autónoma: la atiende el mapa`), la regla del mando m
 además sobre el dueño de la cámara (patrón de listener ya establecido — `NavCoordinator` hace lo
 mismo con el mute): la acción del mapa queda oculta tras el vídeo mientras pinta. **Pendiente de
 campo**: si gearhead enruta los DPAD sin binding explícito; el log de la sesión dirá qué bind pide.
+
+Vídeo vertical nativo (2026-12-06, experimento): la TFT es de 600x1024 (vertical) y el servidor
+mandaba 800x480 (apaisado), así que el encaje cover recortaba 2,13x. Ahora el anuncio pide
+**codec_resolution 6 = 720x1280** (vertical nativo, proporción 0,5625, casi la de la TFT) y el
+decodificador **se configura con el SPS que el servidor manda de verdad** (`mirror/H264Sps`: el
+parser de `H264AccessUnits` expone el SPS y el enlace lo lee antes del primer fotograma), no con un
+tamaño fijado. Si gearhead respeta el aviso, la imagen llega vertical y el recorte casi desaparece;
+si lo ignora y manda 800x480, el decoder se adapta y el cover sigue pintando sin crujir -- en los
+dos casos la línea `primer frame decodificado (WxH)` y la nueva `decoder configurado con el SPS del
+servidor (WxH)` dicen la verdad en el log. Un SPS ilegible cae la sesión a la carta del mapa con su
+razón. **Pendiente de campo**: si gearhead honra la resolución vertical.
 
 Campo 2026-12-06 (teléfono, `tmp/device/2026-12-06-auto-standalone-field/notes.txt`): el primer
 intento **no dialó**. La puerta late desde el handler del servicio y llamaba a `KeyChain` en ese

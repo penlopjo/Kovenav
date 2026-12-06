@@ -39,6 +39,9 @@ internal class H264AccessUnits {
         }
     }
 
+    /** The last SPS body seen (start code stripped), for the decoder to read its picture size. */
+    fun sps(): ByteArray? = sps
+
     private fun consumeNal(data: ByteArray, emit: (ByteArray) -> Unit) {
         val type = data[0].toInt() and 0x1f
         val slice = type == 1 || type == 5
