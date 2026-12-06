@@ -72,6 +72,10 @@ En una comparación posterior, el certificado público de cliente de OpenCfMoto 
 ninguno de los dos certificados enviados por el servidor de este teléfono. La comparación solo
 comprueba igualdad exacta de certificados; no descarta otras relaciones de firma ni establece una
 autoridad confiable. No se descargó ni utilizó la clave privada para esa comparación.
+En otra prueba se compararon en memoria los dos certificados enviados con las entradas del APK base
+y del APK arm64 de Android Auto instalado: no apareció ninguno de los certificados en DER o base64
+exactos. Eso no descarta que estén codificados, generados o descargados por otra vía, ni identifica
+al proceso que escucha en el puerto.
 
 En sondas posteriores, Android Auto pidió vincular las dos teclas anunciadas y configurar audio y
 vídeo. Tras respuestas experimentales y valores simulados de sensores **sin moto**, solicitó el foco
@@ -94,11 +98,17 @@ conduce un `SSLEngine` sobre ese transporte; el llamador debe configurar tiempos
 conexión al fallar. En JVM se ha negociado TLS 1.2 mutuo entre dos motores con certificados generados
 para la prueba, incluyendo registros TLS repartidos entre mensajes AAP; un pin incorrecto y un cliente
 no autorizado fallan. Estas piezas no están conectadas a Ajustes ni establecen una sesión: no cambian
-la integración externa ni habilitan el receptor autónomo. No se han probado contra el teléfono.
+la integración externa ni habilitan el receptor autónomo.
 `AutoTlsFrames.kt` cifra y descifra fragmentos AAP tras la negociación. Una prueba JVM intercambia
 mensajes cifrados en ambos sentidos y reensambla un mensaje de 32 KiB en dos fragmentos cifrados;
 el límite de envío actual es 16 KiB por fragmento. Exige registros TLS completos dentro de cada
 fragmento y cierra el uso del motor ante errores; esta hipótesis no se ha verificado contra Android Auto.
+En una sonda JVM conectada por ADB al teléfono, el código Kotlin negoció la versión 1.7 y completó
+TLS 1.2 con la identidad de cliente autorizada; después descifró una petición real de descubrimiento.
+Se fijó para la prueba el certificado observado previamente **sin autenticación independiente**:
+esto prueba interoperabilidad con esa conexión, no verifica la identidad del servidor. La identidad
+de cliente se utilizó temporalmente y se eliminó. No se ejecutó el Kotlin en Android, no se envió
+la respuesta de capacidades y no se probaron vídeo, móvil apagado ni TFT.
 
 `mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
