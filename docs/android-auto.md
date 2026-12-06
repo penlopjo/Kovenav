@@ -54,6 +54,8 @@ vídeo. Reiniciar solo el servidor de unidad principal bastó para tres pruebas 
 no garantiza que siempre se recupere sin reiniciar el móvil. No se estableció una proyección completa;
 la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
+Posteriormente el usuario indicó que el titular amplió el consentimiento para utilizar la identidad
+dentro de KoveNav; no consta autorización para distribuirla.
 
 Una inspección TLS separada, sin credencial de cliente, observó una cadena enviada por el servidor
 de desarrollo con dos certificados. El certificado del servidor no tenía `localhost` ni
@@ -62,6 +64,10 @@ la cadena ni la identidad del servidor: no permite confiar en ese certificado, f
 que todos los teléfonos usen la misma identidad. Una política segura necesita una fuente independiente
 y autorizada de confianza y un criterio de identidad compatible con este servidor; comprobar el nombre
 `localhost` no basta para esta sesión.
+Tras reiniciar solo el servidor, otra sonda comparó la cadena con el almacén de CA del **PC**:
+la validación la rechazó por un certificado autofirmado en la cadena. Se desactivó la comprobación
+del nombre para aislar la prueba de cadena y no se usó credencial de cliente. Esto no prueba qué
+ocurriría con el almacén de Android ni permite autenticar al servidor.
 
 En sondas posteriores, Android Auto pidió vincular las dos teclas anunciadas y configurar audio y
 vídeo. Tras respuestas experimentales y valores simulados de sensores **sin moto**, solicitó el foco
@@ -78,9 +84,11 @@ el funcionamiento con el móvil apagado, la estabilidad prolongada ni el pintado
 
 KoveNav contiene ya una pieza independiente de encuadre AAP (`mirror/AutoFraming.kt`), con límites
 de tamaño y reensamblado de fragmentos por canal, y un intercambio de versión aislado
-(`mirror/AutoVersionExchange.kt`) que comprueba la respuesta y su estado. Todavía no están conectados
-a la opción de Ajustes ni establecen TLS o una sesión: no cambian la integración externa ni habilitan
-el receptor autónomo. La negociación Kotlin aún no se ha probado contra el teléfono.
+(`mirror/AutoVersionExchange.kt`) que comprueba la respuesta y su estado. El transporte aislado
+`mirror/AutoHandshakeTransport.kt` encuadra los bytes de negociación TLS, pero no implementa TLS ni
+autentica al servidor. Ninguno está conectado a la opción de Ajustes ni establece una sesión: no cambian
+la integración externa ni habilitan el receptor autónomo. El transporte Kotlin no se ha probado contra
+el teléfono.
 
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
