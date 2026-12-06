@@ -110,6 +110,14 @@ esto prueba interoperabilidad con esa conexión, no verifica la identidad del se
 de cliente se utilizó temporalmente y se eliminó. No se ejecutó el Kotlin en Android, no se envió
 la respuesta de capacidades y no se probaron vídeo, móvil apagado ni TFT.
 
+En una prueba JVM posterior, una sonda de diagnóstico usó esos componentes Kotlin para responder al
+descubrimiento y a las aperturas de los siete canales, configurar vídeo y confirmar la recepción.
+Recibió 40 mensajes de vídeo y `H264AccessUnits` identificó 37 unidades; no se decodificaron imágenes
+ni se comprobó su contenido. La sonda simuló los sensores y anunció audio sin reproducirlo ni capturar
+el micrófono: no es apta para circular. El certificado del servidor se fijó desde una observación
+no autenticada y la identidad de cliente autorizada se eliminó al terminar. No se ejecutó en Android
+ni se probó la TFT o el móvil apagado.
+
 `mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
 ni confirma vídeo; estos parsers tampoco se han probado contra el teléfono.
