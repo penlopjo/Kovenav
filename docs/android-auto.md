@@ -94,9 +94,17 @@ el teléfono.
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
 ni confirma vídeo; estos parsers tampoco se han probado contra el teléfono.
 
-Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
-para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
-gestión de la sesión. La opción de Ajustes sigue utilizando la
+`mirror/AutoTlsIdentity.kt` prepara un contexto TLS a partir de una identidad PKCS#12 externa y un
+certificado exacto de servidor, que debe obtenerse y autenticarse **independientemente** de la conexión.
+Rechaza un certificado distinto, caducado o no válido para autenticación de servidor. Es una alternativa
+de pin del certificado completo, no validación de una CA: un cambio o renovación exige verificar y
+configurar de nuevo el certificado. La prueba JVM usa identidades generadas exclusivamente para el test;
+no se ha configurado la identidad autorizada de OpenCfMoto ni un certificado de Android Auto confiable.
+El contexto aún no está conectado al transporte AAP ni probado en Android.
+
+Todavía faltan el aprovisionamiento de la identidad autorizada y del certificado de servidor confiable,
+la negociación TLS sobre AAP, la autenticación de la sesión, el descubrimiento de servicios, el canal de
+vídeo y la gestión de la sesión. La opción de Ajustes sigue utilizando la
 integración externa descrita abajo: **no es la solución autónoma solicitada**.
 
 ## Integración actual: segunda pantalla de Open Headunit
