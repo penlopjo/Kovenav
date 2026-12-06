@@ -68,6 +68,10 @@ Tras reiniciar solo el servidor, otra sonda comparó la cadena con el almacén d
 la validación la rechazó por un certificado autofirmado en la cadena. Se desactivó la comprobación
 del nombre para aislar la prueba de cadena y no se usó credencial de cliente. Esto no prueba qué
 ocurriría con el almacén de Android ni permite autenticar al servidor.
+En una comparación posterior, el certificado público de cliente de OpenCfMoto no coincidió con
+ninguno de los dos certificados enviados por el servidor de este teléfono. La comparación solo
+comprueba igualdad exacta de certificados; no descarta otras relaciones de firma ni establece una
+autoridad confiable. No se descargó ni utilizó la clave privada para esa comparación.
 
 En sondas posteriores, Android Auto pidió vincular las dos teclas anunciadas y configurar audio y
 vídeo. Tras respuestas experimentales y valores simulados de sensores **sin moto**, solicitó el foco
