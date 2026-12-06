@@ -68,7 +68,9 @@ internal class AndroidAutoStandaloneLink(
         try {
             val context = sslContext()
             if (context == null) {
-                fail("no hay identidad seleccionada (Ajustes → Android Auto → Seleccionar credencial)")
+                // La puerta ya filtro el alias; un null aquí es acceso revocado o clave ausente
+                // (`standaloneAutoSslContext` escribió la razón en el log).
+                fail("la identidad de KeyChain no está disponible; revisa Ajustes → Android Auto")
                 return
             }
             val s = Socket()

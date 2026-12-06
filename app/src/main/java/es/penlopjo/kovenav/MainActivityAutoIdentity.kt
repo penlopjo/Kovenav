@@ -60,7 +60,7 @@ internal fun MainActivity.selectAutoIdentity() {
                                 getSharedPreferences(AUTO_IDENTITY_PREFS, Context.MODE_PRIVATE)
                                     .edit().putString(AUTO_IDENTITY_ALIAS, alias).commit()
                             }
-                            if (saved) identityNotice("Credencial seleccionada; Android Auto autónomo aún no está disponible")
+                            if (saved) identityNotice("Credencial seleccionada; enciende la opción Autónoma en Ajustes → Android Auto")
                             else identityNotice("No se pudo guardar la selección de credencial")
                         } catch (error: KeyChainException) {
                             identityNotice("Android no pudo acceder a la credencial seleccionada")

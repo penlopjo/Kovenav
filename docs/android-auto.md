@@ -200,6 +200,12 @@ pintan la misma TFT y las puertas mantienen **una encendida a la vez**. Sin cred
 KeyChain seleccionada la puerta lo nombra en el log y deja el cooldown de 30 s. Posición experimental igual que la sonda: sin autenticar el servidor, sensores simulados, audio
 anunciado y no reproducido, sin mando, **sin prueba física en moto**.
 
+Campo 2026-12-06 (teléfono, `tmp/device/2026-12-06-auto-standalone-field/notes.txt`): el primer
+intento **no dialó**. La puerta late desde el handler del servicio y llamaba a `KeyChain` en ese
+hilo; Android lo rechaza (`calling this from your main thread can lead to deadlock`). La credencial
+sí estaba instalada y seleccionada. Arreglado el mismo día: la puerta solo comprueba el alias
+(prefs) y la clave/cadena las lee el hilo del enlace.
+
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
 del descubrimiento de servicios más allá de la respuesta observada en el banco, los canales de
 audio y el ID de cable del cierre de sesión. La opción de Ajustes sigue utilizando la integración

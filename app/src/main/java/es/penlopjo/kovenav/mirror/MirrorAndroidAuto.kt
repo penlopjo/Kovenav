@@ -108,10 +108,14 @@ internal fun MirrorService.androidAutoGate() {
     if (auto != null) return // vivo: el latido del pintado consume sus frames
     if (SystemClock.elapsedRealtime() < androidAutoCooldownUntil) return
     if (standalone) {
-        // La sesión autónoma diala al servidor de unidad principal (5277) con la identidad de
-        // KeyChain; sin credencial seleccionada la puerta lo dice y deja el cooldown (norma dura 5).
-        val context = standaloneAutoSslContext()
-        if (context == null) {
+        // **KeyChain se niega al hilo principal** (campo 2026-12-06: `calling this from your
+        // main thread can lead to deadlock`; el ticker late desde el handler del servicio). La
+        // puerta solo comprueba el alias seleccionado (prefs, seguro en el hilo principal); la
+        // clave y la cadena las lee el hilo del enlace. Sin alias, la puerta lo nombra y deja
+        // el cooldown (norma dura 5).
+        val alias = getSharedPreferences(AUTO_IDENTITY_PREFS, Context.MODE_PRIVATE)
+            .getString(AUTO_IDENTITY_ALIAS, null)
+        if (alias == null) {
             KoveLog.add(
                 "android-auto",
                 "la opción autónoma falta de credencial: instala una y selecciónala en Ajustes → " +
@@ -120,7 +124,7 @@ internal fun MirrorService.androidAutoGate() {
             androidAutoCooldownUntil = SystemClock.elapsedRealtime() + 30_000L
             return
         }
-        androidAutoLink = AndroidAutoStandaloneLink { context }.also { it.start() }
+        androidAutoLink = AndroidAutoStandaloneLink { standaloneAutoSslContext() }.also { it.start() }
         return
     }
     // Open Headunit owns the Android Auto session; only its secondary video is read here.
@@ -131,8 +135,12 @@ internal fun MirrorService.androidAutoGate() {
  * El contexto TLS de la sesión autónoma: la clave de cliente instalada en KeyChain con una
  * confianza **total** en el servidor, la posición experimental del banco (docs/android-auto.md):
  * sin una fuente independiente que autentique el certificado, otra aplicación local podría
- * suplantar el servidor y recibir datos de la sesión. Devuelve null si no hay credencial
- * seleccionada o el acceso fue revocado: la puerta lo nombra en el log y no diala.
+ * suplantar el servidor y recibir datos de la sesión.
+ *
+ * **Se llama desde el hilo del enlace, nunca desde el de la puerta**: KeyChain se niega al hilo
+ * principal (`calling this from your main thread can lead to deadlock`, campo 2026-12-06) y la
+ * puerta late desde el handler del servicio. Devuelve null si el acceso fue revocado o la clave
+ * ya no está: el enlace lo nombra en su log y cae a `failed`.
  */
 internal fun MirrorService.standaloneAutoSslContext(): SSLContext? {
     val prefs = getSharedPreferences(AUTO_IDENTITY_PREFS, Context.MODE_PRIVATE)
