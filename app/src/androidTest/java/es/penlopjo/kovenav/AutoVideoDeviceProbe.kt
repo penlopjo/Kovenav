@@ -10,14 +10,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.penlopjo.kovenav.mirror.AutoChannelMessages
 import es.penlopjo.kovenav.mirror.AutoClientKeyManager
+import es.penlopjo.kovenav.mirror.AutoControlResponses
 import es.penlopjo.kovenav.mirror.AutoFrameReader
 import es.penlopjo.kovenav.mirror.AutoFrameWriter
 import es.penlopjo.kovenav.mirror.AutoHandshakeTransport
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.blob
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.join
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.number
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.text
 import es.penlopjo.kovenav.mirror.AutoTlsFrames
 import es.penlopjo.kovenav.mirror.AutoTlsHandshake
 import es.penlopjo.kovenav.mirror.AutoVersionExchange
 import es.penlopjo.kovenav.mirror.H264AccessUnits
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -108,19 +112,17 @@ private class BenchChannels(
                 val body = message.payload.copyOfRange(2, message.payload.size)
                 when {
                     channel == 0 && id == 0x12 -> {
-                        check(body.size == 2 && body[0] == 8.toByte() && body[1].toInt() in 1..4)
-                        send(0, 0x13, number(1, if (body[1].toInt() == 4) 3 else 1))
+                        send(0, 0x13, AutoControlResponses.audioFocus(body))
                     }
                     id == 7 && channel in 1..7 && opened.add(channel) ->
-                        send(channel, 8, number(1, 0), control = true)
+                        send(channel, 8, AutoControlResponses.channelOpened(), control = true)
                     channel == 1 && id == 0x8002 && channel in opened -> {
-                        val known = AutoChannelMessages.bindingCodes(body).all { it == 3L || it == 4L }
-                        send(channel, 0x8003, number(1, if (known) 0 else 1))
+                        send(channel, 0x8003, AutoControlResponses.binding(body, setOf(3L, 4L)))
                     }
                     channel in 3..6 && id == 0x8000 && channel in opened -> {
                         check(body.contentEquals(number(1, if (channel == 3) 3 else 1)))
-                        send(channel, 0x8003, join(number(1, 2), number(2, 1), number(3, 0)))
-                        if (channel == 3) send(3, 0x8008, number(1, 1))
+                        send(channel, 0x8003, AutoControlResponses.mediaSetup())
+                        if (channel == 3) send(3, 0x8008, AutoControlResponses.videoFocus())
                     }
                     channel == 2 && id == 0x8001 && channel in opened -> {
                         check(body.size >= 2 && body[0] == 8.toByte() && body[1].toInt() in listOf(10, 13))
@@ -129,13 +131,14 @@ private class BenchChannels(
                     }
                     channel == 3 && id == 0x8001 && channel in opened ->
                         videoSession = AutoChannelMessages.videoSessionId(body)
-                    channel == 3 && id == 0x8007 && channel in opened -> send(3, 0x8008, number(1, 1))
+                    channel == 3 && id == 0x8007 && channel in opened ->
+                        send(3, 0x8008, AutoControlResponses.videoFocus())
                     channel == 3 && id in 0..1 && videoSession != null -> {
                         val offset = if (id == 0) 8 else 0
                         check(body.size >= offset) { "Short video timestamp" }
                         val video = body.copyOfRange(offset, body.size)
                         h264.feed(video, video.size) { queue(decoder, it) }
-                        send(3, 0x8004, join(number(1, checkNotNull(videoSession)), number(2, 1)))
+                        send(3, 0x8004, AutoControlResponses.videoAck(checkNotNull(videoSession)))
                         videoMessages++
                     }
                 }
@@ -189,28 +192,8 @@ private class BenchChannels(
     }
 }
 
-private fun join(vararg parts: ByteArray): ByteArray = ByteArrayOutputStream().apply {
-    parts.forEach { write(it) }
-}.toByteArray()
-
-private fun varint(value: Long): ByteArray {
-    require(value >= 0)
-    var remaining = value
-    val out = ByteArrayOutputStream()
-    do {
-        val part = (remaining and 127).toInt()
-        remaining = remaining ushr 7
-        out.write(part or if (remaining != 0L) 128 else 0)
-    } while (remaining != 0L)
-    return out.toByteArray()
-}
-
-private fun number(field: Int, value: Long) = join(varint((field shl 3).toLong()), varint(value))
-private fun blob(field: Int, value: ByteArray) =
-    join(varint(((field shl 3) or 2).toLong()), varint(value.size.toLong()), value)
 private fun service(channel: Int, type: Int, content: ByteArray) =
     blob(1, join(number(1, channel.toLong()), blob(type, content)))
-private fun text(field: Int, value: String) = blob(field, value.toByteArray(Charsets.UTF_8))
 private fun audio(type: Int, rate: Int, channels: Int) = join(
     number(1, 1), number(2, type.toLong()),
     blob(3, join(number(1, rate.toLong()), number(2, 16), number(3, channels.toLong()))),

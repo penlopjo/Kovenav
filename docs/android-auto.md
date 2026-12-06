@@ -120,7 +120,10 @@ ni se probó la TFT o el móvil apagado.
 
 `mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
-ni confirma vídeo; estos parsers tampoco se han probado contra el teléfono.
+ni confirma vídeo por sí solo. `AutoProtoEncoder.kt` codifica campos protobuf sin signo y
+`AutoControlResponses.kt` genera cuerpos de respuesta para apertura de canal, foco, vinculación,
+configuración de medios y confirmación de vídeo. Son piezas aisladas, no una gestión completa de
+canales; los sensores simulados y las capacidades experimentales permanecen en la sonda.
 
 `mirror/AutoTlsIdentity.kt` prepara un contexto TLS a partir de una identidad PKCS#12 externa y un
 certificado exacto de servidor, que debe obtenerse y autenticarse **independientemente** de la conexión.
@@ -161,6 +164,9 @@ sin reproducirlo ni capturar el micrófono y no implementa el mando: es exclusiv
 estacionario, no una sesión apta para circular. La falta de verificación del servidor permite que
 otra aplicación local pueda suplantarlo y recibir datos de la sesión. La sonda está solo en
 `androidTest` y no cambia la conexión de la aplicación.
+Tras extraer el codificador y los cuerpos de respuesta, la misma sonda recibió 40 mensajes y
+decodificó 36 imágenes. Para volver a conectar hubo que reiniciar el teléfono después de que
+Android Auto informara `Already connected`; el ciclo de reconexión aún no está resuelto.
 
 Para repetirlas se compila `:app:assembleDebugAndroidTest` y se ejecuta la clase instrumentada
 `AutoKeyChainIdentityProbe` con el argumento `autoClientSha256` (huella SHA-256 hexadecimal del
