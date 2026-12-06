@@ -55,7 +55,7 @@ internal class AutoSessionChannels(
             id == 7 && channel in 1..7 && opened.add(channel) ->
                 reply(channel, 8, AutoControlResponses.channelOpened(), control = true)
             channel == 1 && id == 0x8002 && channel in opened ->
-                reply(channel, 0x8003, AutoControlResponses.binding(body, setOf(3L, 4L)))
+                reply(channel, 0x8003, AutoControlResponses.binding(body, AutoInputKeys.SUPPORTED))
             channel in 3..6 && id == 0x8000 && channel in opened -> {
                 if (!body.contentEquals(AutoProtoEncoder.number(1, if (channel == 3) 3 else 1))) {
                     throw IOException("Unexpected Android Auto media codec")
@@ -85,6 +85,15 @@ internal class AutoSessionChannels(
             else -> return false
         }
         return true
+    }
+
+    /**
+     * Sends one key event on the input channel (id `0x8001`, [AutoInputKeys]): the
+     * handlebar remote's door into the session. The phase guard lives in [reply], so a
+     * key sent after [close] throws instead of writing to a dead socket.
+     */
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long) {
+        reply(1, 0x8001, AutoInputKeys.keyEvent(keycode, down, timestampMillis))
     }
 
     /**

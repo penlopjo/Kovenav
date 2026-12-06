@@ -56,6 +56,29 @@ class AutoSessionChannelsTest {
     }
 
     @Test
+    fun the_input_channel_binds_the_declared_codes_and_sends_key_events() {
+        val replies = mutableListOf<AutoChannelReply>()
+        val session = AutoSessionChannels({ bytes(8, 1) }, { }, { replies.add(it) })
+        assertTrue(session.handle(message(1, 7)))
+        // The binding request carries the codes the server wants bound (packed field 1):
+        // the declared set is accepted, anything outside it is refused with status 1.
+        assertTrue(session.handle(message(1, 0x8002, bytes(0x0a, 0x05, 0x03, 0x04, 0x13, 0x14, 0x17))))
+        assertEquals(1, replies.last().channel)
+        assertEquals(0x8003, replies.last().messageId)
+        assertArrayEquals(bytes(0x08, 0x00), replies.last().body)
+        assertTrue(session.handle(message(1, 0x8002, bytes(0x08, 0x42))))
+        assertArrayEquals(bytes(0x08, 0x01), replies.last().body)
+        // A key event goes out on channel 1 with the reference event bytes.
+        session.sendKey(AutoInputKeys.DPAD_UP, true, 1234)
+        assertEquals(1, replies.last().channel)
+        assertEquals(0x8001, replies.last().messageId)
+        assertArrayEquals(AutoInputKeys.keyEvent(AutoInputKeys.DPAD_UP, true, 1234), replies.last().body)
+        // After close the door throws instead of writing to a dead session (require in reply).
+        session.close()
+        assertThrows(IllegalArgumentException::class.java) { session.sendKey(AutoInputKeys.BACK, false, 2) }
+    }
+
+    @Test
     fun close_ends_the_session_and_ignores_later_messages() {
         val replies = mutableListOf<AutoChannelReply>()
         val pictures = mutableListOf<ByteArray>()

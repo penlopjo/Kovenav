@@ -7,10 +7,12 @@ import es.penlopjo.kovenav.mirror.AutoProtoEncoder.text
 
 /**
  * The capability announcement of the standalone session, the same experimental declarations the
- * stationary probe sends: video 800x480, the sensor channel, and the audio channels **announced
+ * stationary probe sends: the input source service (the keycodes of [AutoInputKeys.SUPPORTED]
+ * and the touch screen), video 800x480, the sensor channel, and the audio channels **announced
  * but not played** (no audio capture, no microphone, no headset routing yet -- see
  * docs/android-auto.md). The names and texts are the probe's, word for word, so the bench and
- * the app announce the same thing.
+ * the app announce the same thing; the key code list grew from the probe's two (home, back) to
+ * the d-pad the handlebar remote drives, so the server binds the keys the rider can press.
  */
 internal object AutoCapabilities {
     private fun service(channel: Int, type: Int, content: ByteArray) =
@@ -22,7 +24,13 @@ internal object AutoCapabilities {
     )
 
     fun standalone() = join(
-        service(1, 4, join(number(1, 3), number(1, 4), blob(2, join(number(1, 800), number(2, 480))))),
+        service(
+            1, 4,
+            join(
+                *AutoInputKeys.SUPPORTED.sorted().map { number(1, it) }.toTypedArray(),
+                blob(2, join(number(1, 800), number(2, 480))),
+            ),
+        ),
         service(2, 2, join(blob(1, number(1, 10)), blob(1, number(1, 13)))),
         service(3, 3, join(number(1, 3), blob(4, join(number(1, 1), number(2, 2), number(5, 160))))),
         service(4, 3, audio(3, 48000, 2)),

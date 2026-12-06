@@ -4,8 +4,12 @@ import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.kove.HandlebarKey
+import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -25,7 +29,9 @@ import javax.net.ssl.SSLContext
  *   inventa ni se afirma;
  * - **audio anunciado y no reproducido**: los canales de audio se anuncian en las capacidades
  *   ([AutoCapabilities]) pero no hay captura ni enrutado al intercomunicador todavía;
- * - **sin mando**: las teclas del manillar no se envían al servidor.
+ * - **mando**: las cuatro teclas del manillar se envían al servidor como eventos de teclado
+ *   Android ([AutoInputKeys]) en el canal de entrada; el release se sintetiza porque el
+ *   mando Kove solo reporta la pulsación.
  *
  * El watchdog es el `soTimeout` del socket: 15 s de silencio del servidor y la sesión cae a
  * `failed`, igual que la segunda pantalla de Open Headunit. El cierre de sesión en el cable
@@ -41,16 +47,30 @@ internal class AndroidAutoStandaloneLink(
     @Volatile override var latestFrame: AutoVideoFrame? = null
         private set
     @Volatile private var socket: Socket? = null
+
+    /** The live session, published while [run] executes; the handlebar door reads it. */
+    @Volatile private var activeSession: AutoStandaloneSession? = null
+
     private val running = AtomicBoolean(false)
     private val lock = Any()
 
+    /**
+     * The handlebar door: registered while the option is on ([start]) and removed when it
+     * goes off ([stop]). The key acts on Android Auto **and** on the map owner (the
+     * established listener pattern -- [es.penlopjo.kovenav.nav.NavCoordinator] does the
+     * same for the voice mute); the map action is hidden behind the video while it paints.
+     */
+    private val handlebarListener: (HandlebarKey) -> Unit = { key -> onHandlebarKey(key) }
+
     override fun start() {
         check(running.compareAndSet(false, true))
+        HandlebarKeyManager.addListener(handlebarListener)
         state = "dialing"
         Thread({ run() }, "android-auto-standalone").apply { isDaemon = true; start() }
     }
 
     override fun stop() {
+        HandlebarKeyManager.removeListener(handlebarListener)
         synchronized(lock) {
             running.set(false)
             state = "off"
@@ -61,6 +81,30 @@ internal class AndroidAutoStandaloneLink(
         } catch (e: java.io.IOException) {
             KoveLog.add("android-auto", "no se pudo cerrar el socket: ${e.message}")
         }
+    }
+
+    /**
+     * One handlebar press becomes one Android Auto key event (press + a synthesized
+     * release: the Kove remote reports the press only, and a key left down would make the
+     * projected UI repeat it). The miss is answered in the log -- a silent press is the
+     * dead remote the rider reads -- and so is the hit, in the words the rider reads.
+     */
+    private fun onHandlebarKey(key: HandlebarKey) {
+        val (keycode, word) = when (key) {
+            HandlebarKey.ESC -> AutoInputKeys.BACK to "ESC"
+            HandlebarKey.ENTER -> AutoInputKeys.DPAD_CENTER to "ENTER"
+            HandlebarKey.UP -> AutoInputKeys.DPAD_UP to "UP"
+            HandlebarKey.DOWN -> AutoInputKeys.DPAD_DOWN to "DOWN"
+        }
+        val session = activeSession
+        if (session == null || !session.sendKey(keycode, true, SystemClock.elapsedRealtime())) {
+            KoveLog.add("manillar", "tecla $word sin sesión autónoma: la atiende el mapa")
+            return
+        }
+        KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
+        Handler(Looper.getMainLooper()).postDelayed({
+            session.sendKey(keycode, false, SystemClock.elapsedRealtime())
+        }, RELEASE_DELAY_MILLIS)
     }
 
     private fun run() {
@@ -86,7 +130,8 @@ internal class AndroidAutoStandaloneLink(
             KoveLog.add(
                 "android-auto",
                 "sesión autónoma conectada al servidor de unidad principal (127.0.0.1:5277); " +
-                    "sin autenticar el servidor, sensores simulados, audio anunciado y no reproducido, sin mando",
+                    "sin autenticar el servidor, sensores simulados, audio anunciado y no reproducido, " +
+                    "mando del manillar activo (teclas Android al canal de entrada)",
             )
             val decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             codec = decoder
@@ -155,6 +200,7 @@ internal class AndroidAutoStandaloneLink(
                 sensorValue = { AutoProtoEncoder.number(1, 0) },
                 onVideo = { bytes -> parser.feed(bytes, bytes.size, ::queue) },
             )
+            activeSession = session
             // El deadline es inalcanzable a propósito: la sesión termina por EOF del servidor o
             // por el watchdog del socket; el bucle de lectura no se corta desde aquí.
             val messages = session.run(System.currentTimeMillis() + 3_600_000L)
@@ -173,6 +219,7 @@ internal class AndroidAutoStandaloneLink(
                 KoveLog.add("android-auto", "no se pudo cerrar el socket: ${e.message}")
             }
             socket = null
+            activeSession = null
             if (codec != null) {
                 try {
                     codec.release()
@@ -181,6 +228,16 @@ internal class AndroidAutoStandaloneLink(
                 }
             }
         }
+    }
+
+    companion object {
+        /**
+         * How long the synthesized release waits after the press. The Kove remote reports
+         * the press only; the release keeps Android Auto from seeing the key held and
+         * repeating it. A rapid double press can interleave (down, down, up, up) -- the
+         * experimental remote's known edge, documented in docs/android-auto.md.
+         */
+        private const val RELEASE_DELAY_MILLIS = 80L
     }
 
     private fun fail(reason: String) {

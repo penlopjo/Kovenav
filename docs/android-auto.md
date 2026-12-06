@@ -198,7 +198,27 @@ off por defecto) diala al servidor de unidad principal (5277) con la sesión pro
 H.264 y publicación a 2 imágenes/s para el latido del pintado). Las dos opciones de Android Auto
 pintan la misma TFT y las puertas mantienen **una encendida a la vez**. Sin credencial de
 KeyChain seleccionada la puerta lo nombra en el log y deja el cooldown de 30 s. Posición experimental igual que la sonda: sin autenticar el servidor, sensores simulados, audio
-anunciado y no reproducido, sin mando, **sin prueba física en moto**.
+anunciado y no reproducido, **sin prueba física en moto**.
+
+Mando del manillar (2026-12-06): las cuatro teclas se envían al servidor como eventos de teclado
+Android en el **canal de entrada** (canal 1, el de la petición de binding observada en el banco),
+mensaje `0x8001` (`Input.MsgType.EVENT`). El formato es el que envía Open Headunit al mismo tipo de
+servidor, confirmado contra su proto empaquetado (`Input$InputReport` timestamp campo 1 varint,
+`key_event` campo 4; `Input$KeyEvent` keys campo 1; `Input$Key` keycode 1, down 2, metastate 3,
+longpress 4 — metastate y longpress a 0, como la referencia) y contra su emisor (`c91`: `p0(3,
+0x8001, report)` en self mode). Los keycodes son **keycodes Android pasados tal cual** — la lista
+que Open Headunit acepta y reenvía (`b91.a`: 19/20/21/22/23, 66, 3, 4, 85 …) — así que no hay
+mapa inventado: ESC→4 (BACK), ENTER→23 (DPAD_CENTER), UP→19, DOWN→20. El anuncio de capacidades
+lleva ahora `keycodes_supported = [3, 4, 19, 20, 23]` (la lista única `AutoInputKeys.SUPPORTED`,
+que también guarda el binding: el servidor pide bind de los códigos que anuncia y KoveNav los
+acepta; cualquier otro, status 1). El release se **sintetiza** a los 80 ms porque el mando Kove
+solo reporta la pulsación (una tecla dejada abajo haría repetir la UI proyectada); una pulsación
+muy rápida puede entrelazar down/down/up/up — edge conocido del mando experimental. Cada tecla
+escribe su línea (`mando: UP → Android Auto (keycode 19)`) y la tecla sin sesión se nombra en el
+log (`tecla UP sin sesión autónoma: la atiende el mapa`), la regla del mando muerto. La tecla actúa
+además sobre el dueño de la cámara (patrón de listener ya establecido — `NavCoordinator` hace lo
+mismo con el mute): la acción del mapa queda oculta tras el vídeo mientras pinta. **Pendiente de
+campo**: si gearhead enruta los DPAD sin binding explícito; el log de la sesión dirá qué bind pide.
 
 Campo 2026-12-06 (teléfono, `tmp/device/2026-12-06-auto-standalone-field/notes.txt`): el primer
 intento **no dialó**. La puerta late desde el handler del servicio y llamaba a `KeyChain` en ese
@@ -214,9 +234,13 @@ línea (el rider veía la carta y probaba el otro interruptor). Arreglo: al camb
 puerta limpia el cooldown y escribe la línea (`lastAutoOption` en `MirrorService`).
 
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
-del descubrimiento de servicios más allá de la respuesta observada en el banco, los canales de
-audio y el ID de cable del cierre de sesión. La opción de Ajustes sigue utilizando la integración
-externa descrita abajo: **no es la solución autónoma solicitada**.
+del descubrimiento de servicios más allá de la respuesta observada en el banco y los canales de
+audio. El ID de cable del cierre de sesión tiene ya candidatos del proto (`Control$ControlMsgType`:
+`CHANNEL_CLOSE_NOTIFICATION = 9`, `BYEBYE_REQUEST = 15`, `BYEBYE_RESPONSE = 16`) pero **ninguno
+confirmado en campo**: la puerta sigue a nivel de fase. El mando está implementado en código y
+probado en JVM (bytes conocidos contra el shape de la referencia), **sin prueba física**. La opción
+de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma
+solicitada**.
 
 ## Integración actual: segunda pantalla de Open Headunit
 
@@ -320,8 +344,9 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
    KoveNav hoy usa MediaProjection + encoder, otra ruta.
 4. **Pintar el frame en la TFT** — el frame decodificado debe pasar por `GlFrameWriter`.
 5. **Audio** — routing hacia el intercom (Bluetooth), igual que hace Rabidash ("kept on the headset").
-6. **Teclas del mando hacia Android Auto** — hoy las teclas van a `KoveRuntime`/`KoveState`; pasarlas
-   al servidor de head-unit es otro camino grande (`key`, `rotary`). **Fuera del primer spike.**
+6. **Teclas del mando hacia Android Auto** — **implementado 2026-12-06** (canal de entrada, evento
+   `0x8001`, keycodes Android pasados tal cual, release sintetizado; ver la sección de la opción
+   autónoma). Pendiente de prueba en la moto: si gearhead enruta los DPAD sin binding explícito.
 
 ## Lo que NO se afirma (sin moto conectada)
 
@@ -329,7 +354,9 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
   documentado que sea público ni probado aquí.
 - Que el audio de Android Auto sea usable con el intercom — observado en el dex, no probado.
 - Que el pintado sea estable en la TFT de Kove — no se ha probado nada en hardware.
-- Que las teclas del mando pasen al servidor — no se ha probado ni diseñado en KoveNav.
+- Que las teclas del mando pasen al servidor — diseñadas y codificadas contra el proto de la
+  referencia (2026-12-06), pero **sin prueba física**: si gearhead exige binding explícito para los
+  DPAD, la sesión lo dirá en el log y hará falta ajustarlo.
 
 ## Estado 2026-12-04 / 2026-12-05
 

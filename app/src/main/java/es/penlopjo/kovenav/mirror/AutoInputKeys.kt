@@ -1,0 +1,64 @@
+package es.penlopjo.kovenav.mirror
+
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.blob
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.join
+import es.penlopjo.kovenav.mirror.AutoProtoEncoder.number
+
+/**
+ * The input door of the standalone session: one Android Auto key event on the wire.
+ *
+ * The shape is the one Open Headunit sends to the same family of servers, confirmed
+ * against its bundled proto (`Input$InputReport`, `Input$KeyEvent`, `Input$Key`) and
+ * its sender (`c91`): an `InputReport` carrying the timestamp (field 1, varint) and
+ * one `KeyEvent` (field 4) with a single `Key` (keycode field 1, down field 2,
+ * metastate field 3, longpress field 4) inside the repeated keys list (field 1).
+ * Open Headunit sets metastate and longpress to 0 on every event; so does this door.
+ *
+ * The keycodes are **Android keycodes passed through untouched** -- the values Open
+ * Headunit accepts and forwards to the server (its supported list carries 19/20/21/
+ * 22/23, 66, 3, 4, 85 ...), which the phone maps from the event source. Nothing here
+ * is invented: the map is the handlebar remote's four keys and the d-pad/home/back
+ * keycodes a head unit is allowed to send.
+ *
+ * The message id of the event on the wire is `0x8001` (`Input.MsgType.EVENT`), on the
+ * input channel -- channel 1, the channel the binding request arrived on in the
+ * observed session ([AutoSessionChannels]).
+ */
+internal object AutoInputKeys {
+    /** Android keycode of the back key: the handlebar ESC. */
+    const val BACK = 4
+
+    /** Android keycode of the d-pad up: the handlebar UP. */
+    const val DPAD_UP = 19
+
+    /** Android keycode of the d-pad down: the handlebar DOWN. */
+    const val DPAD_DOWN = 20
+
+    /** Android keycode of the d-pad center: the handlebar ENTER. */
+    const val DPAD_CENTER = 23
+
+    /**
+     * The keycodes the head unit declares in its input source service and accepts
+     * bindings for: home (3) and back (4) as announced in the bench session, plus the
+     * d-pad keys the handlebar remote drives. One list, two readers: the announcement
+     * ([AutoCapabilities]) and the binding guard ([AutoSessionChannels]).
+     */
+    val SUPPORTED = setOf(3L, BACK.toLong(), DPAD_UP.toLong(), DPAD_DOWN.toLong(), DPAD_CENTER.toLong())
+
+    /**
+     * One `InputReport` with a single key press or release: the bytes the server reads
+     * on message id `0x8001`. [timestampMillis] is a monotonic clock value (the link
+     * passes `SystemClock.elapsedRealtime`, as the reference client does); the tests
+     * pass a fixed one.
+     */
+    fun keyEvent(keycode: Int, down: Boolean, timestampMillis: Long): ByteArray {
+        val key = join(
+            number(1, keycode.toLong()),
+            number(2, if (down) 1 else 0),
+            number(3, 0),
+            number(4, 0),
+        )
+        val keyEvent = blob(1, key)
+        return join(number(1, timestampMillis), blob(4, keyEvent))
+    }
+}

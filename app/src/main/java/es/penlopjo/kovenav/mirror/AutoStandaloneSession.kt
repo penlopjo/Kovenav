@@ -28,6 +28,28 @@ internal class AutoStandaloneSession(
     var phase: AutoSessionPhase = AutoSessionPhase.ACTIVE
         private set
 
+    /** The live channel handler, published while [run] executes; null outside it. */
+    @Volatile private var channels: AutoSessionChannels? = null
+
+    /**
+     * Serializes the writes: the run thread answers the server while the handlebar thread
+     * sends key events, and neither [javax.net.ssl.SSLEngine] nor the socket output stream
+     * is thread-safe. The frames are small; contention is negligible.
+     */
+    private val sendLock = Any()
+
+    /**
+     * Sends one key event on the input channel while the session is active. Returns
+     * false when there is no session or it has closed, so the caller logs the miss
+     * instead of leaving the rider with a dead remote (the rule the pan door follows).
+     */
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long): Boolean {
+        val session = channels ?: return false
+        if (session.phase != AutoSessionPhase.ACTIVE) return false
+        session.sendKey(keycode, down, timestampMillis)
+        return true
+    }
+
     /**
      * Runs the session until [deadlineMillis] (wall clock, [System.currentTimeMillis])
      * passes or the server closes the socket. Returns how many video messages arrived.
@@ -53,7 +75,6 @@ internal class AutoStandaloneSession(
                 discovery.payload[1] == 5.toByte(),
         ) { "Unexpected discovery request" }
         var videoMessages = 0
-        var channels: AutoSessionChannels? = null
         try {
             val session = AutoSessionChannels(
                 sensorValue = sensorValue,
@@ -71,6 +92,7 @@ internal class AutoStandaloneSession(
             }
         } finally {
             channels?.close()
+            channels = null
         }
         phase = AutoSessionPhase.CLOSED
         return videoMessages
@@ -81,8 +103,10 @@ internal class AutoStandaloneSession(
             byteArrayOf((reply.messageId shr 8).toByte(), reply.messageId.toByte()),
             reply.body,
         )
-        output.write(AutoFrameWriter.bulk(reply.channel, reply.control, true, tls.encrypt(plain)))
-        output.flush()
+        synchronized(sendLock) {
+            output.write(AutoFrameWriter.bulk(reply.channel, reply.control, true, tls.encrypt(plain)))
+            output.flush()
+        }
     }
 
     private fun closeAndCount(messages: Int): Int {
