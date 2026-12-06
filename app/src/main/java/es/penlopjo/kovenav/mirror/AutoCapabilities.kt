@@ -18,6 +18,15 @@ import es.penlopjo.kovenav.mirror.AutoProtoEncoder.text
  * the d-pad the handlebar remote drives, so the server binds the keys the rider can press.
  */
 internal object AutoCapabilities {
+    // Content margin announced to the server through ui_config.margins: the phone insets the AA
+    // Bottom content margin announced to the server through ui_config.margins: it lifts the AA
+    // content (map + facet bar) up, so the facet bar clears KoveNav's cover crop and stays whole.
+    // Only the bottom uses it -- the rider's 2026-12-07 feedback: the top and side bands made no
+    // sense, the map goes edge to edge there. Open CFMoto frames content with its legacy
+    // margin_width/margin_height fields (per bike profile); here the same idea through the
+    // ui_config margins KoveNav already announces. docs/android-auto.md.
+    private const val AA_CONTENT_MARGIN = 48L
+
     private fun service(channel: Int, type: Int, content: ByteArray) =
         blob(1, join(number(1, channel.toLong()), blob(type, content)))
 
@@ -36,9 +45,37 @@ internal object AutoCapabilities {
         ),
         service(2, 2, join(blob(1, number(1, 10)), blob(1, number(1, 13)))),
         // Channel 3, the video media sink: codec_resolution 6 = 720x1280 portrait, frame rate 2,
-        // density 160. The touchscreen below stays 800x480 -- it is input geometry, and the
-        // handlebar remote drives keycodes, not touch.
-        service(3, 3, join(number(1, 3), blob(4, join(number(1, 6), number(2, 2), number(5, 160))))),
+        // density 160, plus ui_config: the bottom content margin (the frame) and the ui_elements
+        // declaration (KoveNav paints clock/battery itself). The touchscreen below stays 800x480
+        // -- it is input geometry, and the handlebar remote drives keycodes, not touch.
+        service(
+            3, 3,
+            join(
+                number(1, 3),
+                blob(
+                    4,
+                    join(
+                        number(1, 6), number(2, 2), number(5, 160),
+                        // ui_config is field 11 of VideoConfiguration (9 is real_density, 10 the
+                        // codec type -- wire-type mismatch makes the server drop it). Inside
+                        // UiConfig: margins = 1, ui_elements = 5 (4 is ui_theme). margins insets
+                        // the content (the frame); ui_elements only declares that KoveNav paints
+                        // the clock/battery itself -- the server never sends them in the video
+                        // (measured 2026-12-06/07: the stream is content + facet bar only).
+                        blob(11, join(
+                            // Insets fields verified from OHU's Media$Insets$Builder.mergeFrom
+                            // (tags 8/16/24/32 = field 1/2/3/4): top=1, bottom=2, left=3, right=4.
+                            // Only bottom lifts the facet bar; top/left/right go back to the map.
+                            blob(1, join(
+                                number(1, 0), number(2, AA_CONTENT_MARGIN),
+                                number(3, 0), number(4, 0),
+                            )),
+                            join(number(5, 1), number(5, 2)),
+                        )),
+                    ),
+                ),
+            ),
+        ),
         service(4, 3, audio(3, 48000, 2)),
         service(5, 3, audio(1, 16000, 1)),
         service(6, 3, audio(2, 16000, 1)),
