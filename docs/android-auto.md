@@ -55,6 +55,13 @@ no garantiza que siempre se recupere sin reiniciar el móvil. No se estableció 
 la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
+En sondas posteriores, Android Auto pidió vincular las dos teclas anunciadas y configurar audio y
+vídeo. Tras respuestas experimentales y valores simulados de sensores **sin moto**, solicitó el foco
+de vídeo y envió una indicación de datos en el canal de vídeo (`0x0001`, 30 bytes de carga). La sonda
+se detuvo inmediatamente: no se guardó ni analizó la carga como H.264, no se decodificó ninguna imagen
+y no se probó un flujo sostenido. Tampoco capturó ni reprodujo audio. Las respuestas y los sensores
+simulados son exclusivos de la sonda, no una implementación válida para circular.
+
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
