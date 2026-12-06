@@ -1,8 +1,20 @@
 package es.penlopjo.kovenav.mirror
 
+import android.os.SystemClock
+import es.penlopjo.kovenav.core.KoveLog
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+
+/**
+ * Cadencia del ping de sesión (2026-12-06): OHU lo manda como "idle USB link probe" y
+ * Rabidash mantiene la sesión pinging a gearhead; KoveNav no pingueaba y gearhead liberó
+ * la proyección a los ~2:45. Cuatro segundos reproducen la constante 4000 ms de OHU.
+ */
+private const val AUTO_PING_INTERVAL_MS = 4_000L
+
+/** `Control$ControlMsgType.MESSAGE_PING_REQUEST` = 11, confirmado en el dex de OHU. */
+private const val AUTO_PING_ID = 0x0b
 
 /**
  * The standalone Android Auto session on the head-unit server port: version exchange,
@@ -26,6 +38,12 @@ internal class AutoStandaloneSession(
     private val onVideo: (ByteArray) -> Unit,
 ) {
     var phase: AutoSessionPhase = AutoSessionPhase.ACTIVE
+        private set
+
+    /** Pings enviados por [run] y pongs recibidos; la carta de estadísticas los lee. */
+    var pingsSent = 0
+        private set
+    var pongsReceived = 0
         private set
 
     /** The live channel handler, published while [run] executes; null outside it. */
@@ -75,6 +93,7 @@ internal class AutoStandaloneSession(
                 discovery.payload[1] == 5.toByte(),
         ) { "Unexpected discovery request" }
         var videoMessages = 0
+        val unhandledCounts = mutableMapOf<Int, Int>()
         try {
             val session = AutoSessionChannels(
                 sensorValue = sensorValue,
@@ -86,9 +105,76 @@ internal class AutoStandaloneSession(
             )
             channels = session
             sendEncrypted(tls, AutoChannelReply(0, 6, capabilities))
+            // El ping viaja por el canal de control con id 0x0b y timestamp en microsegundos
+            // (`elapsedRealtime` x 1_000_000), como lo construye OHU (`Control$PingRequest`).
+            // Hilo propio: el bucle de lectura bloquea hasta que el servidor manda algo.
+            val pingThread = Thread(
+                {
+                    try {
+                        while (phase == AutoSessionPhase.ACTIVE && System.currentTimeMillis() < deadlineMillis) {
+                            Thread.sleep(AUTO_PING_INTERVAL_MS)
+                            if (phase != AutoSessionPhase.ACTIVE) break
+                            val timestamp = SystemClock.elapsedRealtime() * 1_000_000L
+                            sendEncrypted(tls, AutoChannelReply(0, AUTO_PING_ID, AutoProtoEncoder.number(1, timestamp)))
+                            pingsSent++
+                            if (pingsSent == 1) {
+                                KoveLog.add(
+                                    "android-auto",
+                                    "ping al servidor enviado (id 0x${AUTO_PING_ID.toString(16)}), cada ${AUTO_PING_INTERVAL_MS / 1000} s",
+                                )
+                            }
+                        }
+                    } catch (_: InterruptedException) {
+                        // La sesión terminó mientras se esperaba; el bucle de lectura lo cierra.
+                    } catch (_: IOException) {
+                        // El socket murió; el bucle de lectura reportará el cierre con su línea.
+                    }
+                },
+                "auto-ping",
+            ).apply { isDaemon = true }
+            pingThread.start()
             while (phase == AutoSessionPhase.ACTIVE && System.currentTimeMillis() < deadlineMillis) {
                 val message = encrypted.readMessage() ?: break // server closed the session
-                session.handle(message)
+                val handled = session.handle(message)
+                // Diagnostic: the control channel in order, and anything the session leaves
+                // unanswered. The sequence before a close names the message the server waited on.
+                val id = ((message.payload[0].toInt() and 255) shl 8) or (message.payload[1].toInt() and 255)
+                if (message.channel == 0) {
+                    if (id == 0x0c) {
+                        // PingResponse: gearhead confirmó el ping; no se le responde nada.
+                        pongsReceived++
+                        if (pongsReceived == 1) {
+                            KoveLog.add("android-auto", "pong del servidor (id 0x0c): el servidor responde al ping")
+                        }
+                    } else {
+                        KoveLog.add(
+                            "android-auto",
+                            "control del servidor: id 0x${id.toString(16)}" + if (handled) "" else " (sin atender)",
+                        )
+                    }
+                } else if (!handled) {
+                    // Sonda 2026-12-06 (banco): los mensajes sin atender llevan sus primeros
+                    // bytes en hex -- un JSON del servidor (ui config) se distingue de audio o
+                    // de teclas sin adivinar. Throttle por (canal, id): los primeros 2 y uno de
+                    // cada 50, para que un flujo no tape el resto de la traza.
+                    val key = (message.channel shl 16) or id
+                    val seen = unhandledCounts.merge(key, 1, Int::plus)!!
+                    if (seen <= 2 || seen % 50 == 0) {
+                        val hex = message.payload.take(48).joinToString(" ") { "%02x".format(it) }
+                        // Sonda H.264: los códigos de inicio 00 00 01 delatan un flujo de vídeo
+                        // sin envoltorio; su ausencia apunta a audio o a datos de otro tipo.
+                        val p = message.payload
+                        var starts = 0
+                        for (i in 0 until p.size - 2) {
+                            if (p[i] == 0.toByte() && p[i + 1] == 0.toByte() && p[i + 2] == 1.toByte()) starts++
+                        }
+                        KoveLog.add(
+                            "android-auto",
+                            "mensaje del servidor sin atender: canal ${message.channel}, " +
+                                "id 0x${id.toString(16)}, ${message.payload.size} B, $starts códigos de inicio: $hex",
+                        )
+                    }
+                }
             }
         } finally {
             channels?.close()

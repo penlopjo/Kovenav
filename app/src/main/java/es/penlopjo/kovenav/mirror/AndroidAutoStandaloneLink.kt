@@ -10,6 +10,7 @@ import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
+import es.penlopjo.kovenav.kove.RemoteControlManager
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -62,15 +63,26 @@ internal class AndroidAutoStandaloneLink(
      */
     private val handlebarListener: (HandlebarKey) -> Unit = { key -> onHandlebarKey(key) }
 
+    /** Whether the down of the press currently routed to Android Auto was sent, so the matching
+     *  up is consumed instead of answering with the normal zoom/pan/UI/volume action. */
+    @Volatile private var autoKeyPending = false
+
     override fun start() {
         check(running.compareAndSet(false, true))
         HandlebarKeyManager.addListener(handlebarListener)
+        // The QXS-001 remote is the door the rider actually presses: while this link is live its
+        // d-pad keys steer the projected UI instead of the phone volume (hard rule 2: one door).
+        RemoteControlManager.androidAutoKeyInterceptor = { key, isDown ->
+            onAutoRemoteKey(key, isDown)
+        }
         state = "dialing"
         Thread({ run() }, "android-auto-standalone").apply { isDaemon = true; start() }
     }
 
     override fun stop() {
         HandlebarKeyManager.removeListener(handlebarListener)
+        RemoteControlManager.androidAutoKeyInterceptor = null
+        autoKeyPending = false
         synchronized(lock) {
             running.set(false)
             state = "off"
@@ -105,6 +117,43 @@ internal class AndroidAutoStandaloneLink(
         Handler(Looper.getMainLooper()).postDelayed({
             session.sendKey(keycode, false, SystemClock.elapsedRealtime())
         }, RELEASE_DELAY_MILLIS)
+    }
+
+    /**
+     * One QXS-001 remote press becomes one Android Auto key event, the same door as the
+     * handlebar: press plus a synthesized release, because the remote reports the press and a
+     * key left down would make the projected UI repeat it. ▲▼ arrive as a volume direction pair
+     * (down+up) and ● as a key event; both reach [RemoteControlManager.onKey], which routes the
+     * down here while the session is live. ◀ ▶ and POWER keep their normal action: the standalone
+     * announcement carries no d-pad left/right keycode yet, and a keycode the binding does not
+     * list would be rejected by the server. The hit and the miss are both logged, in the words
+     * the rider reads.
+     */
+    private fun onAutoRemoteKey(key: RemoteControlManager.Key, isDown: Boolean): Boolean {
+        val (keycode, word) = when (key) {
+            RemoteControlManager.Key.UP -> AutoInputKeys.DPAD_UP to "▲"
+            RemoteControlManager.Key.DOWN -> AutoInputKeys.DPAD_DOWN to "▼"
+            RemoteControlManager.Key.CENTER -> AutoInputKeys.DPAD_CENTER to "●"
+            else -> return false
+        }
+        if (!isDown) {
+            // Consume the release only when its press went to Android Auto; the release is
+            // synthesized there, so the projected UI never sees a key left down.
+            if (!autoKeyPending) return false
+            autoKeyPending = false
+            return true
+        }
+        val session = activeSession
+        if (session == null || !session.sendKey(keycode, true, SystemClock.elapsedRealtime())) {
+            autoKeyPending = false
+            return false // no session: the normal action answers the press
+        }
+        autoKeyPending = true
+        KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
+        Handler(Looper.getMainLooper()).postDelayed({
+            session.sendKey(keycode, false, SystemClock.elapsedRealtime())
+        }, RELEASE_DELAY_MILLIS)
+        return true
     }
 
     private fun run() {
@@ -147,6 +196,13 @@ internal class AndroidAutoStandaloneLink(
             var lastPicture = SystemClock.elapsedRealtime()
             var lastPublished = 0L
             var frames = 0L
+            // Sondas de la sesión larga (2026-12-06): el decoder se configura una sola vez con el
+            // primer SPS; si el servidor cambia de flujo a mitad de sesión (otro SPS), esto lo dice.
+            // Y las estadísticas periódicas dicen si el vídeo sigue llegando mientras la TFT muestra
+            // el splash.
+            var units = 0L
+            var lastStats = SystemClock.elapsedRealtime()
+            var lastSps: ByteArray? = null
 
             fun drain() {
                 while (running.get()) {
@@ -169,6 +225,15 @@ internal class AndroidAutoStandaloneLink(
                             }
                             lastPicture = SystemClock.elapsedRealtime()
                             lastPublished = lastPicture
+                            if (now - lastStats >= 10_000) {
+                                lastStats = now
+                                val ping = activeSession
+                                KoveLog.add(
+                                    "android-auto",
+                                    "vídeo: $units unidades recibidas, $frames frames publicados" +
+                                        (ping?.let { " · pings ${it.pingsSent} · pongs ${it.pongsReceived}" } ?: ""),
+                                )
+                            }
                             if (frames == 1L) {
                                 KoveLog.add("android-auto", "primer frame decodificado (${bitmap.width}x${bitmap.height})")
                             }
@@ -179,8 +244,18 @@ internal class AndroidAutoStandaloneLink(
                 }
             }
             fun queue(h264: ByteArray) {
+                units++
                 if (!configured) {
-                    val dims = parser.sps()?.let { H264Sps.dimensions(it) }
+                    val spsNal = parser.sps()
+                    if (spsNal != null) {
+                        // Diagnostic: the raw SPS the server sends, so a wrong size read can be
+                        // checked against the real bytes instead of guessed.
+                        val hex = spsNal.take(32).joinToString(" ") { "%02x".format(it) }
+                        KoveLog.add("android-auto", "SPS del servidor (${spsNal.size} bytes): $hex")
+                    }
+                    // The parser keeps the 1-byte NAL header (67 for an SPS); dimensions() reads
+                    // the RBSP that follows it, so the header byte is dropped here.
+                    val dims = spsNal?.drop(1)?.toByteArray()?.let { H264Sps.dimensions(it) }
                     if (dims == null) {
                         throw IllegalStateException("el SPS del servidor no se pudo leer; vuelve el mapa")
                     }
@@ -189,7 +264,16 @@ internal class AndroidAutoStandaloneLink(
                     decoder.configure(format, null, null, 0)
                     decoder.start()
                     configured = true
+                    lastSps = spsNal
                     KoveLog.add("android-auto", "decoder configurado con el SPS del servidor (${dims[0]}x${dims[1]})")
+                } else {
+                    val sps = parser.sps()
+                    if (sps != null && !sps.contentEquals(lastSps)) {
+                        lastSps = sps
+                        val dims = sps.drop(1).toByteArray().let { H264Sps.dimensions(it) }
+                        val size = dims?.let { " ${it[0]}x${it[1]}" } ?: ""
+                        KoveLog.add("android-auto", "SPS nuevo a mitad de sesión (${sps.size} bytes:$size); el decoder sigue configurado")
+                    }
                 }
                 while (running.get()) {
                     drain()

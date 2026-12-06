@@ -398,6 +398,40 @@ Para integrar Android Auto como opción en KoveNav (no como reemplazo) haría fa
   pero no se obtuvo ningún fotograma de Android Auto para comprobar su pintado.
 - Los JVM tests pasan (443).
 
+## Estado 2026-12-06 (noche): la sesión autónoma sobrevive; el contenido sigue siendo el splash
+
+La sesión autónoma contra gearhead 18.2 en `5277` (versión → TLS → descubrimiento → siete canales)
+establece vídeo en el canal 3 (ids `0x0`/`0x1`) con SPS 720×1280; el decoder se configura con el SPS
+real y el primer frame se pinta en la TFT. El servidor manda foco de audio (`0x12`) y sesión de voz
+(`0x11`, sin atender todavía).
+
+- **La sesión moría a los ~2:45** (`SocketException: Broken pipe`; el logcat de gearhead marca
+  `Projection type 1 released` justo antes de cerrar el TCP, y la carta vuelve al mapa con re-dial a
+  los 30 s). Causa encontrada: **KoveNav no enviaba pings**. En el dex de OHU, `j5.i()` construye
+  `Control$PingRequest{timestamp}` (canal 0, id `0x0b`, timestamp = `elapsedRealtime` × 10⁶) y lo
+  manda como «idle USB link probe»; Rabidash mantiene la sesión pinging y gearhead contesta.
+- **Implementado**: ping cada 4 s desde un hilo propio (`AutoStandaloneSession`, constante
+  `AUTO_PING_INTERVAL_MS` = la constante 4000 ms de OHU); el pong (`0x0c`) se marca atendido sin
+  responder y se cuenta. Verificación de campo 2026-12-06 20:15: `ping al servidor enviado (id 0xb),
+  cada 4 s` → `pong del servidor (id 0x0c): el servidor responde al ping` → sesión viva más de 6 min
+  (86 pings / 86 pongs), superando el límite de 2:45 de las sesiones anteriores.
+- **El contenido sigue siendo el splash**: el frame decodificado es zona principal blanca (brillo
+  ~230, 2 % de píxeles oscuros) + barra de estado + **banda oscura inferior de exactamente 80 px**.
+  El logcat de gearhead muestra por qué: crea `LayoutDisplay` 720×1280 (lo descarta a los 30 ms),
+  `GhostActivityDisplay` 720×1200 con el `GhostActivity` de Maps y `GhFacetBar` 720×80 — 1200 + 80 =
+  1280, la declaración de KoveNav se respeta, pero el área principal no llega a renderizarse.
+- Sospecha para el splash (sin confirmar, no implementada): el descubrimiento de KoveNav no declara
+  `margins` ni `ui_config` (`Media$UiConfig`: contentInsets, margins, uiElements —CLOCK, BATTERY_LEVEL,
+  PHONE_SIGNAL, NAVIGATION_TURN_DATA_AVAILABLE—, uiTheme) dentro de `VideoConfiguration`, ni
+  `connection_configuration` (PingConfiguration) en `ServiceDiscoveryResponse`; los dos existen en el
+  proto de OHU y Rabidash declara márgenes. Falta evidencia de que sean la causa del área blanca.
+- El canal 5 recibe `id 0x0` (2058 B, contador que crece, sin código de inicio H.264 en los primeros
+  bytes), `0x8001` y `0x8002` (binding vacío), **pero solo en las sesiones donde se manipula el
+  teléfono**; no son la causa de la caída. La sonda con recuento de códigos de inicio lleva instalada
+  pero esos mensajes no se han repetido con ella.
+- El mando del manillar (interceptor en `RemoteControlManager.onKey` hacia el canal de entrada) va en
+  el mismo commit; **pendiente de validación física** (sin manillar conectado).
+
 ## Alternativa con Open Headunit (prueba del 2026-12-06)
 
 Open Headunit 4.2.0-beta1, como aplicación independiente, consiguió abrir Android Auto en modo

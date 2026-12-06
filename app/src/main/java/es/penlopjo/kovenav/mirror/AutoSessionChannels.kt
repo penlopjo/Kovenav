@@ -76,6 +76,9 @@ internal class AutoSessionChannels(
                 videoSession = AutoChannelMessages.videoSessionId(body)
             channel == 3 && id == 0x8007 && channel in opened ->
                 reply(3, 0x8008, AutoControlResponses.videoFocus())
+            // PingResponse (id 0x0c): gearhead confirmó el ping de la unidad principal; no se
+            // responde nada, solo se marca atendido para que la traza no lo cuente como perdido.
+            channel == 0 && id == 0x0c -> true
             channel == 3 && id in 0..1 && videoSession != null -> {
                 val offset = if (id == 0) 8 else 0
                 if (body.size < offset) throw IOException("Short Android Auto video timestamp")

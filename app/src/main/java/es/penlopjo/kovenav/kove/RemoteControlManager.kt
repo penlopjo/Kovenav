@@ -147,6 +147,14 @@ object RemoteControlManager {
         KeyEvent.KEYCODE_SPACE to Key.CENTER,
     )
 
+    /** Set while an Android Auto session paints: the remote steers the projected UI instead
+     *  of zoom/pan/UI/volume. The lambda takes the mapped key and whether the press is going
+     *  down, and returns true when it consumed the press (the normal action stands down). The
+     *  Android Auto link sets it on [start] and clears it on [stop], the same listener pattern
+     *  the handlebar keys use; a press outside a session keeps its normal action. */
+    @Volatile
+    var androidAutoKeyInterceptor: ((Key, Boolean) -> Boolean)? = null
+
     /** The mode the rider is in. **UI by default** (see the class docs): the ring, with the
      *  zoom inside it as the `+` / `−` tiles. The UI side reads this flow, so the border of
      *  the ring is painted only in UI mode, and the two screens and the panel read the same
@@ -337,6 +345,13 @@ object RemoteControlManager {
                 )
             }
             return false
+        }
+        // While Android Auto paints, the same remote steers the projected UI: the press goes
+        // to the session and the zoom/pan/UI/volume action stands down, the rider having no
+        // other control on the road. The interceptor is set only while the session is live.
+        val interceptor = androidAutoKeyInterceptor
+        if (interceptor != null && interceptor(key, event.action == KeyEvent.ACTION_DOWN)) {
+            return true
         }
         return when (event.action) {
             KeyEvent.ACTION_DOWN -> onDown(key)

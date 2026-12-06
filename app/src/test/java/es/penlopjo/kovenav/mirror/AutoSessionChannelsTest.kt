@@ -35,6 +35,15 @@ class AutoSessionChannelsTest {
     }
 
     @Test
+    fun a_pong_from_the_server_is_marked_handled_without_any_reply() {
+        val replies = mutableListOf<AutoChannelReply>()
+        val session = AutoSessionChannels({ bytes(8, 1) }, { }, { replies.add(it) })
+        // PingResponse: id 0x0c en el canal de control; no se devuelve nada al servidor.
+        assertTrue(session.handle(message(0, 0x0c, bytes(8, 42))))
+        assertTrue(replies.isEmpty())
+    }
+
+    @Test
     fun forwards_supplied_sensor_values_and_rejects_invalid_messages() {
         val replies = mutableListOf<AutoChannelReply>()
         val requested = mutableListOf<Int>()
