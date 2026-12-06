@@ -206,6 +206,13 @@ hilo; Android lo rechaza (`calling this from your main thread can lead to deadlo
 sí estaba instalada y seleccionada. Arreglado el mismo día: la puerta solo comprueba el alias
 (prefs) y la clave/cadena las lee el hilo del enlace.
 
+Segunda tanda del 2026-12-06 (`kovenav-2.log`): el encaje **cover** quedó verificado -- el frame
+pintado (17:05:24) llena 600x1024 de borde a borde; las bandas que se veían eran UI de Android
+Auto, no bandas negras. Lo que falló fue la lógica de opciones: la falla de Open Headunit dejaba
+un **cooldown compartido de 30 s** y la opción autónoma encendida después no dialaba ni escribía
+línea (el rider veía la carta y probaba el otro interruptor). Arreglo: al cambiar de origen la
+puerta limpia el cooldown y escribe la línea (`lastAutoOption` en `MirrorService`).
+
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
 del descubrimiento de servicios más allá de la respuesta observada en el banco, los canales de
 audio y el ID de cable del cierre de sesión. La opción de Ajustes sigue utilizando la integración

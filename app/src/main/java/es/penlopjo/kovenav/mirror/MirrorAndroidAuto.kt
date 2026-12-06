@@ -47,7 +47,21 @@ internal fun MirrorService.androidAutoGate() {
             androidAutoLink = null
             androidAutoFramesSeen = 0L
         }
+        lastAutoOption = null
         return
+    }
+    // **El rider cambió de origen**: el cooldown de la opción anterior no bloquea el dial de la
+    // nueva. Campo 2026-12-06: la falla de Open Headunit (17:05:34) dejó 30 s de cooldown; la opción
+    // autónoma encendida a las 17:05:37 no dialó y la puerta calló -- el rider vio la carta, probó
+    // el otro interruptor y el ciclo se repitió. Ahora el cambio de opción limpia el cooldown y
+    // escribe la línea (norma dura 5).
+    val option = if (standalone) "autónoma" else "Open Headunit"
+    if (option != lastAutoOption) {
+        lastAutoOption = option
+        if (androidAutoCooldownUntil != 0L) {
+            KoveLog.add("android-auto", "el rider eligió la opción $option: el cooldown se limpia y el dial entra ya")
+            androidAutoCooldownUntil = 0L
+        }
     }
     // **Una opción encendida a la vez**: las dos pintan la misma TFT, así que un enlace del
     // origen equivocado se suelta aquí y el dial del origen elegido entra en el latido siguiente.

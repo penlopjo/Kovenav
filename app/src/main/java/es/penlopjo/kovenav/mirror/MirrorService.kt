@@ -134,6 +134,10 @@ class MirrorService : Service() {
      *  latido; la opcion esta apagada salvo que el rider la encienda en Ajustes. */
     internal var androidAutoLink: AutoVideoSource? = null
     internal var androidAutoCooldownUntil = 0L
+    /** La opción que el latido atendió por última vez ("autónoma"/"Open Headunit"/null): al cambiar
+     *  de origen la puerta limpia el cooldown, porque la falla de una opción no debe bloquear el dial
+     *  de la que el rider acaba de encender (campo 2026-12-06). */
+    internal var lastAutoOption: String? = null
     internal var androidAutoFramesSeen = 0L
     internal var androidAutoDisplayed = false
 
