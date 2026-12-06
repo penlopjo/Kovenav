@@ -68,6 +68,10 @@ ese límite. No guardó imágenes ni se inspeccionó su contenido. Esta prueba, 
 sensores simulados, demuestra el flujo breve hacia la sonda, **no** su decodificación en Android,
 el funcionamiento con el móvil apagado, la estabilidad prolongada ni el pintado en la TFT.
 
+KoveNav contiene ya una pieza independiente de encuadre AAP (`mirror/AutoFraming.kt`), con límites
+de tamaño y reensamblado de fragmentos por canal. Todavía no está conectada a la opción de Ajustes
+ni establece TLS o una sesión: no cambia la integración externa ni habilita el receptor autónomo.
+
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
