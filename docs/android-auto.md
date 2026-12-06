@@ -139,17 +139,30 @@ credencial** abre su selector; requiere un archivo PKCS#12 autorizado preparado 
 Android gestiona la instalación y la autorización del acceso. KoveNav comprueba que la clave y la
 cadena sean accesibles y guarda solo el alias en una preferencia excluida de copia y transferencia.
 Si se cancela la selección se conserva la anterior; Android puede revocar el acceso más adelante.
-Estas acciones no activan el receptor ni la conexión actual con Open Headunit. La instalación y
-selección aún no se han probado en el teléfono y siguen requiriendo un certificado de servidor
-autenticado por otra vía.
+Estas acciones no activan el receptor ni la conexión actual con Open Headunit.
 La prueba JVM del gestor de claves usa certificados de prueba, no la identidad de OpenCfMoto.
 Consulta la [documentación de KeyChain](https://developer.android.com/reference/android/security/KeyChain)
 para los mecanismos de instalación y selección.
 
-Todavía faltan el aprovisionamiento de la identidad autorizada y del certificado de servidor confiable,
-la prueba TLS sobre AAP en Android, la autenticación de la sesión, el descubrimiento de servicios, el canal de
-vídeo y la gestión de la sesión. La opción de Ajustes sigue utilizando la
-integración externa descrita abajo: **no es la solución autónoma solicitada**.
+En el Xiaomi de pruebas, la identidad autorizada se instaló y seleccionó en KeyChain. Una prueba
+instrumentada comparó la huella SHA-256 del certificado de cliente con el certificado público de
+OpenCfMoto del commit indicado y verificó una firma de desafío con su clave instalada. Después, otra
+prueba instrumentada ejecutó en Android el intercambio de versión, TLS 1.2 con esa clave y el
+descifrado de la petición de descubrimiento. El certificado del servidor se observó en una conexión
+separada y se usó como pin **solo de diagnóstico, sin autenticación independiente**. No constituye
+una política de seguridad ni verifica la identidad del servidor. Las pruebas son optativas, no
+activan el receptor y no comprueban vídeo, audio, pantalla apagada ni la TFT.
+
+Para repetirlas se compila `:app:assembleDebugAndroidTest` y se ejecuta la clase instrumentada
+`AutoKeyChainIdentityProbe` con el argumento `autoClientSha256` (huella SHA-256 hexadecimal del
+certificado público esperado). `AutoTlsDeviceProbe` requiere `autoTlsDiagnostic=true` y
+`autoObservedServerCert` (certificado DER del servidor en base64): abre el puerto local 5277 y
+puede requerir reiniciar el servidor de unidad principal. Sin esos argumentos las pruebas se
+omiten. El certificado de la sonda no se empaqueta ni se convierte en ancla confiable.
+
+Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
+del descubrimiento de servicios, los canales de vídeo y audio y la gestión de la sesión. La opción
+de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma solicitada**.
 
 ## Integración actual: segunda pantalla de Open Headunit
 
