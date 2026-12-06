@@ -35,8 +35,12 @@ Otra [implementación de referencia](https://github.com/f1xpl/aasdk/blob/046b3b3
 envía esa indicación sin cifrar. Al probarla así, Android Auto envió una petición cifrada de
 descubrimiento de servicios. En una segunda sesión se reprodujo ese resultado y se envió una
 respuesta experimental de capacidades; Android Auto registró `SDP_RESPONSE_RECEIVED` y
-`AUTHORIZATION_COMPLETE`, pero cerró la conexión antes de observar una apertura de canal. La causa
-del cierre no está determinada y la sonda no implementa los canales anunciados. No se estableció
+`AUTHORIZATION_COMPLETE`, pero la conexión terminó antes de observar una apertura de canal. Dos
+pruebas posteriores anunciaron dimensiones de entrada y datos de identificación de prueba; Android
+Auto solicitó foco de audio. En la segunda, la petición era de liberación y la sonda respondió
+experimentalmente con pérdida de foco, pero la conexión también terminó sin abrir canales. La causa
+y el iniciador del cierre no están determinados; la sonda no reproduce audio ni implementa los canales
+anunciados. No se estableció
 una proyección completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
