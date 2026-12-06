@@ -90,6 +90,10 @@ autentica al servidor. Ninguno está conectado a la opción de Ajustes ni establ
 la integración externa ni habilitan el receptor autónomo. El transporte Kotlin no se ha probado contra
 el teléfono.
 
+`mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
+y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
+ni confirma vídeo; estos parsers tampoco se han probado contra el teléfono.
+
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
