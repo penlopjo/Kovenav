@@ -41,11 +41,18 @@ Auto solicitó foco de audio. En la segunda, la petición era de liberación y l
 experimentalmente con pérdida de foco, pero la conexión también terminó sin abrir canales.
 Una captura posterior mostró `startRequiredServices failed` seguido de la transición de Android Auto
 `CONNECTING → DISCONNECTING → DISCONNECTED`, antes del fin de lectura de la sonda. La solicitud de
-liberación de audio ocurrió durante el cierre, por lo que no se ha demostrado que lo causara.
+liberación de audio apareció antes de registrar el fallo, pero no se ha demostrado que lo causara.
 Añadir anuncios experimentales de audio de voz y sistema no evitó ese fallo. El log también menciona
 `no DisplaySourceService found` y `Unsupported stream type`, sin que se haya establecido su relación
-con el fallo. La sonda no reproduce audio ni implementa los canales anunciados. No se estableció
-una proyección completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav.
+con el fallo.
+
+Al añadir el anuncio experimental de entrada de audio, Android Auto pasó a solicitar apertura de
+canales. En una prueba posterior solicitó los siete canales anunciados, incluido vídeo; la sonda
+respondió experimentalmente y recibió una petición de vinculación de entrada. La sonda cerró
+intencionadamente ahí: no implementa los canales, no captura ni reproduce audio y no ha recibido
+vídeo. Reiniciar solo el servidor de unidad principal bastó para tres pruebas consecutivas, aunque
+no garantiza que siempre se recupere sin reiniciar el móvil. No se estableció una proyección completa;
+la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
