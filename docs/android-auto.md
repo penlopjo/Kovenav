@@ -10,8 +10,7 @@ a TLS. Tras reiniciar el móvil y el servidor, una sonda con un certificado prop
 superó la negociación de versión, pero el teléfono cerró la conexión durante TLS: el log de Android
 Auto registró `CertPathValidatorException: Trust anchor for certification path not found`.
 La sonda no verificaba el certificado del servidor y no es una política de seguridad válida para
-producción. La identidad temporal se borró. No se ha copiado código de Open Headunit ni se han
-utilizado claves de terceros.
+producción. La identidad temporal se borró. No se ha copiado código de Open Headunit.
 
 En una repetición con el servidor reiniciado, se verificó además que la sonda **sí envió** su
 certificado de cliente antes del mismo error de cadena de confianza. Esto descarta que ese fallo
@@ -21,8 +20,22 @@ una aplicación propia, pero no documenta una forma de configurar desde KoveNav 
 Android Auto ni demuestra que instalar una CA de usuario afecte a esta conexión:
 [configuración de seguridad de red](https://developer.android.com/privacy-and-security/security-config).
 
-Todavía faltan una identidad de unidad principal aceptada por Android Auto y la autenticación TLS
-con una política de confianza apropiada, el descubrimiento de servicios, el canal de vídeo y la
+En una prueba posterior, con autorización del titular indicada por el usuario **solo para pruebas**,
+se utilizó temporalmente una identidad publicada por OpenCfMoto. Android Auto aceptó la cadena de
+cliente y se completó el handshake TLS, pero la sonda no verificó la identidad del servidor. Tras otro
+reinicio, TLS volvió a completarse; una indicación experimental de autenticación no recibió respuesta
+ni una petición de descubrimiento durante ocho segundos. Esto no demuestra que esa indicación se
+aceptara o rechazara: llevaba el indicador `0x0b`, mientras que una
+[referencia del protocolo](https://github.com/mrmees/open-android-auto/blob/main/docs/channels/architecture.md)
+describe `0x0f` para control cifrado. Un intento posterior con esa corrección agotó el tiempo de
+espera ya en la negociación de versión. Tras reiniciar otra vez, TLS volvió a completarse y la
+indicación con `0x0f` tampoco recibió respuesta durante ocho segundos. La causa sigue sin conocerse;
+las referencias consultadas discrepan sobre el orden del descubrimiento. No se estableció una sesión
+completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav. El resultado tampoco autoriza
+distribuir la identidad ni garantiza compatibilidad futura.
+
+Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
+para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
 integración externa descrita abajo: **no es la solución autónoma solicitada**.
 
