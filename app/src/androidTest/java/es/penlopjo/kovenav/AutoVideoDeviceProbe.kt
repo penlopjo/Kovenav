@@ -8,9 +8,7 @@ import android.os.SystemClock
 import android.security.KeyChain
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import es.penlopjo.kovenav.mirror.AutoChannelMessages
 import es.penlopjo.kovenav.mirror.AutoClientKeyManager
-import es.penlopjo.kovenav.mirror.AutoControlResponses
 import es.penlopjo.kovenav.mirror.AutoFrameReader
 import es.penlopjo.kovenav.mirror.AutoFrameWriter
 import es.penlopjo.kovenav.mirror.AutoHandshakeTransport
@@ -18,6 +16,7 @@ import es.penlopjo.kovenav.mirror.AutoProtoEncoder.blob
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.join
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.number
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.text
+import es.penlopjo.kovenav.mirror.AutoSessionChannels
 import es.penlopjo.kovenav.mirror.AutoTlsFrames
 import es.penlopjo.kovenav.mirror.AutoTlsHandshake
 import es.penlopjo.kovenav.mirror.AutoVersionExchange
@@ -88,66 +87,43 @@ private class BenchChannels(
     private val reader: AutoFrameReader,
     private val tls: AutoTlsFrames,
 ) {
-    private val opened = mutableSetOf<Int>()
-    private var videoSession: Long? = null
     private var videoMessages = 0
     private var decodedFrames = 0
 
     fun receive() {
         val decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val h264 = H264AccessUnits()
+        val channels = AutoSessionChannels(
+            sensorValue = { number(1, 0) },
+            video = { bytes ->
+                h264.feed(bytes, bytes.size) { queue(decoder, it) }
+                videoMessages++
+            },
+            send = { reply -> send(reply.channel, reply.messageId, reply.body, reply.control) },
+        )
         try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 800, 480)
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             decoder.configure(format, null, null, 0)
             decoder.start()
             send(0, 6, capabilities())
-            val h264 = H264AccessUnits()
             val deadline = SystemClock.elapsedRealtime() + 30000
             while (SystemClock.elapsedRealtime() < deadline && (videoMessages < 40 || decodedFrames < 1)) {
                 drain(decoder)
                 val message = requireNotNull(reader.readMessage()) { "Server closed session" }
-                check(message.encrypted && message.payload.size >= 2) { "Invalid encrypted message" }
-                val channel = message.channel
-                val id = ((message.payload[0].toInt() and 255) shl 8) or (message.payload[1].toInt() and 255)
-                val body = message.payload.copyOfRange(2, message.payload.size)
-                when {
-                    channel == 0 && id == 0x12 -> {
-                        send(0, 0x13, AutoControlResponses.audioFocus(body))
-                    }
-                    id == 7 && channel in 1..7 && opened.add(channel) ->
-                        send(channel, 8, AutoControlResponses.channelOpened(), control = true)
-                    channel == 1 && id == 0x8002 && channel in opened -> {
-                        send(channel, 0x8003, AutoControlResponses.binding(body, setOf(3L, 4L)))
-                    }
-                    channel in 3..6 && id == 0x8000 && channel in opened -> {
-                        check(body.contentEquals(number(1, if (channel == 3) 3 else 1)))
-                        send(channel, 0x8003, AutoControlResponses.mediaSetup())
-                        if (channel == 3) send(3, 0x8008, AutoControlResponses.videoFocus())
-                    }
-                    channel == 2 && id == 0x8001 && channel in opened -> {
-                        check(body.size >= 2 && body[0] == 8.toByte() && body[1].toInt() in listOf(10, 13))
-                        send(2, 0x8002, number(1, 0))
-                        send(2, 0x8003, blob(body[1].toInt(), number(1, 0)))
-                    }
-                    channel == 3 && id == 0x8001 && channel in opened ->
-                        videoSession = AutoChannelMessages.videoSessionId(body)
-                    channel == 3 && id == 0x8007 && channel in opened ->
-                        send(3, 0x8008, AutoControlResponses.videoFocus())
-                    channel == 3 && id in 0..1 && videoSession != null -> {
-                        val offset = if (id == 0) 8 else 0
-                        check(body.size >= offset) { "Short video timestamp" }
-                        val video = body.copyOfRange(offset, body.size)
-                        h264.feed(video, video.size) { queue(decoder, it) }
-                        send(3, 0x8004, AutoControlResponses.videoAck(checkNotNull(videoSession)))
-                        videoMessages++
-                    }
-                }
+                channels.handle(message)
             }
             drain(decoder)
             println("Android Auto bench: messages=$videoMessages decoded=$decodedFrames; sensors simulated; no audio")
             assertTrue("Fewer than 40 video messages", videoMessages >= 40)
             assertTrue("No video frames decoded", decodedFrames > 0)
         } finally {
+            // The session phase door closes before the socket: the probe never leaves a
+            // session the server still believes is alive, which is what blocked redial
+            // with "Already connected". The wire close ID is still unconfirmed; this is
+            // the client-side half of the lifecycle.
+            channels.close()
+            println("Android Auto bench: session closed; socket closing; ready to redial")
             decoder.release()
         }
     }
