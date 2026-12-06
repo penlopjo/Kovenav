@@ -258,6 +258,29 @@ probado en JVM (bytes conocidos contra el shape de la referencia), **sin prueba 
 de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma
 solicitada**.
 
+### Evidencia que falta: checklist de la próxima sesión con hardware
+
+Las sondas ya están instaladas: la de mensajes **sin atender** registra canal, id, tamaño, códigos
+de inicio y los primeros bytes en hex (throttle por canal/id), y la del **binding** registra qué
+teclas pide el servidor. Este checklist recoge, en **una sola sesión**, la evidencia que el código
+no puede dar sin la moto; cada punto dice qué hacer y qué línea del log leer:
+
+1. **Mando** (QXS-001 y manillar Kove): pulsar ▲/▼/● y ◀▶/POWER. Leer `mando: … → Android Auto
+   (keycode …)` = acierto; `… sin sesión autónoma: la atiende la acción normal` = pulsó pero no
+   llegó a la sesión; **sin línea** = la tecla no llega a la app (BLE/AVRCP del mando).
+2. **Audio**: iniciar una indicación de voz o medios en Android Auto. La sonda sin atender
+   deixará por escrito las tramas de los canales 4–6 (hex + códigos de inicio): es la evidencia
+   para identificar códec y framing **antes** de implementar la reproducción — no adivinar el
+   formato.
+3. **Cierre de sesión**: terminar la sesión (cerrar la app / perder cobertura) y leer el último
+   mensaje de control para confirmar el id del cable BYEBYE (candidatos 9/15/16). Hasta entonces
+   el cierre sigue a nivel de fase.
+4. **Sesión de voz**: disparar la entrada de voz y leer el canal 0, id `0x11` (hoy sin atender).
+5. **Sensores**: el código sólo honra los tipos 10 y 13 (cualquier otro tira la sesión). Falta
+   averiguar qué son esos tipos y si el teléfono puede darlos de fuente real (p. ej. GPS); hasta
+   entonces el 0 es un marcador neutro, **no un dato inventado de la moto**.
+6. **Marcha**: sesión sostenida, pantalla apagada y cortes de cobertura → carta + re-dial a 30 s.
+
 ## Integración actual: segunda pantalla de Open Headunit
 
 KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación independiente:
