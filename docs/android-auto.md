@@ -55,6 +55,14 @@ no garantiza que siempre se recupere sin reiniciar el móvil. No se estableció 
 la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
+Una inspección TLS separada, sin credencial de cliente, observó una cadena enviada por el servidor
+de desarrollo con dos certificados. El certificado del servidor no tenía `localhost` ni
+`127.0.0.1` en sus nombres alternativos y su sujeto difería de su emisor. La observación no verificó
+la cadena ni la identidad del servidor: no permite confiar en ese certificado, fijar un pin ni concluir
+que todos los teléfonos usen la misma identidad. Una política segura necesita una fuente independiente
+y autorizada de confianza y un criterio de identidad compatible con este servidor; comprobar el nombre
+`localhost` no basta para esta sesión.
+
 En sondas posteriores, Android Auto pidió vincular las dos teclas anunciadas y configurar audio y
 vídeo. Tras respuestas experimentales y valores simulados de sensores **sin moto**, solicitó el foco
 de vídeo y envió una indicación de datos en el canal de vídeo (`0x0001`, 30 bytes de carga). La sonda
