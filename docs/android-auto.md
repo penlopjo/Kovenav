@@ -95,6 +95,10 @@ conexión al fallar. En JVM se ha negociado TLS 1.2 mutuo entre dos motores con 
 para la prueba, incluyendo registros TLS repartidos entre mensajes AAP; un pin incorrecto y un cliente
 no autorizado fallan. Estas piezas no están conectadas a Ajustes ni establecen una sesión: no cambian
 la integración externa ni habilitan el receptor autónomo. No se han probado contra el teléfono.
+`AutoTlsFrames.kt` cifra y descifra fragmentos AAP tras la negociación. Una prueba JVM intercambia
+mensajes cifrados en ambos sentidos y reensambla un mensaje de 32 KiB en dos fragmentos cifrados;
+el límite de envío actual es 16 KiB por fragmento. Exige registros TLS completos dentro de cada
+fragmento y cierra el uso del motor ante errores; esta hipótesis no se ha verificado contra Android Auto.
 
 `mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas

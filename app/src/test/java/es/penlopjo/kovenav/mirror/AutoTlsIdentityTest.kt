@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -20,6 +21,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLException
 import javax.net.ssl.TrustManagerFactory
 
 class AutoTlsIdentityTest {
@@ -110,6 +112,18 @@ class AutoTlsIdentityTest {
                     enabledProtocols = arrayOf("TLSv1.2")
                 }
                 AutoTlsHandshake.perform(engine, transport(socket, fragment))
+                val tls = AutoTlsFrames(engine)
+                val reader = AutoFrameReader(socket.getInputStream(), tls::decrypt)
+                val message = requireNotNull(reader.readMessage())
+                assertEquals(2, message.channel)
+                assertArrayEquals(byteArrayOf(0, 7, 42), message.payload)
+                socket.getOutputStream().write(
+                    AutoFrameWriter.bulk(2, true, true, tls.encrypt(byteArrayOf(0, 8, 24))),
+                )
+                socket.getOutputStream().flush()
+                val fragmented = requireNotNull(reader.readMessage())
+                assertEquals(3, fragmented.channel)
+                assertArrayEquals(ByteArray(32768) { (it % 251).toByte() }, fragmented.payload)
             }
         }
         try {
@@ -120,6 +134,25 @@ class AutoTlsIdentityTest {
                     enabledProtocols = arrayOf("TLSv1.2")
                 }
                 AutoTlsHandshake.perform(engine, transport(socket, fragment))
+                val tls = AutoTlsFrames(engine)
+                val reader = AutoFrameReader(socket.getInputStream(), tls::decrypt)
+                socket.getOutputStream().write(
+                    AutoFrameWriter.bulk(2, true, true, tls.encrypt(byteArrayOf(0, 7, 42))),
+                )
+                socket.getOutputStream().flush()
+                assertArrayEquals(byteArrayOf(0, 8, 24), requireNotNull(reader.readMessage()).payload)
+                val large = ByteArray(32768) { (it % 251).toByte() }
+                assertThrows(IllegalArgumentException::class.java) { tls.encrypt(large) }
+                val first = tls.encrypt(large.copyOfRange(0, 16384))
+                val last = tls.encrypt(large.copyOfRange(16384, large.size))
+                val output = socket.getOutputStream()
+                output.write(byteArrayOf(3, 9, (first.size shr 8).toByte(), first.size.toByte(), 0, 0, -128, 0))
+                output.write(first)
+                output.write(byteArrayOf(3, 10, (last.size shr 8).toByte(), last.size.toByte()))
+                output.write(last)
+                output.flush()
+                assertThrows(SSLException::class.java) { tls.decrypt(byteArrayOf(23, 3, 3)) }
+                assertThrows(SSLException::class.java) { tls.encrypt(byteArrayOf(0, 1)) }
                 result.get(6, TimeUnit.SECONDS)
             }
         } finally {
