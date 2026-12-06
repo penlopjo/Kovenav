@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.mirror
 
+import es.penlopjo.kovenav.core.KoveLog
 import java.io.IOException
 
 internal data class AutoChannelReply(
@@ -54,8 +55,23 @@ internal class AutoSessionChannels(
             channel == 0 && id == 0x12 -> reply(0, 0x13, AutoControlResponses.audioFocus(body))
             id == 7 && channel in 1..7 && opened.add(channel) ->
                 reply(channel, 8, AutoControlResponses.channelOpened(), control = true)
-            channel == 1 && id == 0x8002 && channel in opened ->
+            channel == 1 && id == 0x8002 && channel in opened -> {
+                // Sonda del binding (puerta del mando, regla 5): qué teclas pide el servidor y si
+                // las acepto. Si pide alguna fuera de SUPPORTED el binding entero se rechaza y el
+                // mando queda muerto; esto lo deja por escrito en el log de campo.
+                val requested = AutoChannelMessages.bindingCodes(body)
+                val outside = requested.filter { it !in AutoInputKeys.SUPPORTED }
+                KoveLog.add(
+                    "android-auto",
+                    "el servidor pide ligar las teclas ${requested.joinToString()}; " +
+                        if (outside.isEmpty()) {
+                            "todas en SUPPORTED ${AutoInputKeys.SUPPORTED.sorted().joinToString()}, binding aceptado"
+                        } else {
+                            "FUERA de SUPPORTED: ${outside.joinToString()} → binding RECHAZADO (el mando no ligará)"
+                        },
+                )
                 reply(channel, 0x8003, AutoControlResponses.binding(body, AutoInputKeys.SUPPORTED))
+            }
             channel in 3..6 && id == 0x8000 && channel in opened -> {
                 if (!body.contentEquals(AutoProtoEncoder.number(1, if (channel == 3) 3 else 1))) {
                     throw IOException("Unexpected Android Auto media codec")

@@ -146,7 +146,10 @@ internal class AndroidAutoStandaloneLink(
         val session = activeSession
         if (session == null || !session.sendKey(keycode, true, SystemClock.elapsedRealtime())) {
             autoKeyPending = false
-            return false // no session: the normal action answers the press
+            // Miss escrito (regla 5): una pulsación que no llega a Android Auto no puede ser
+            // silenciosa, o el rider lee el mando muerto; la acción normal atiende la tecla.
+            KoveLog.add("manillar", "mando: $word sin sesión autónoma: la atiende la acción normal")
+            return false
         }
         autoKeyPending = true
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")

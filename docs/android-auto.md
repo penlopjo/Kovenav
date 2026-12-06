@@ -441,7 +441,14 @@ real y el primer frame se pinta en la TFT. El servidor manda foco de audio (`0x1
   teléfono**; no son la causa de la caída. La sonda con recuento de códigos de inicio lleva instalada
   pero esos mensajes no se han repetido con ella.
 - El mando del manillar (interceptor en `RemoteControlManager.onKey` hacia el canal de entrada) va en
-  el mismo commit; **pendiente de validación física** (sin manillar conectado).
+  el mismo commit; **pendiente de validación física** (sin manillar conectado). Sonda de binding
+  añadida el 2026-12-07: en sesión, el servidor pide ligar `{3, 4, 19, 20, 23}` (home, back, ▲, ▼, ●),
+  todas dentro de `SUPPORTED`, y el binding **se acepta** (`el servidor pide ligar las teclas 3, 4,
+  19, 20, 23; todas en SUPPORTED … binding aceptado`) — la hipótesis de un binding todo-o-nada que
+  rechace teclas ajenas queda descartada en campo. El miss del QXS-001 también se escribe ahora
+  (`mando: … sin sesión autónoma`). **Prueba pendiente en física**: pulsar ▲/▼/● y ◀▶ en el QXS-001 y
+  en el manillar Kove y confirmar en el log `mando: ▲ → Android Auto (keycode 19)` (acierto) o el miss;
+  si no aparece ninguna línea, las teclas no llegan a la app (conexión BLE/AVRCP del mando).
 
 ## Alternativa con Open Headunit (prueba del 2026-12-06)
 
