@@ -62,6 +62,12 @@ se detuvo inmediatamente: no se guardó ni analizó la carga como H.264, no se d
 y no se probó un flujo sostenido. Tampoco capturó ni reprodujo audio. Las respuestas y los sensores
 simulados son exclusivos de la sonda, no una implementación válida para circular.
 
+En otra sesión, la sonda confirmó la recepción de 22 mensajes de vídeo y decodificó en memoria
+20 fotogramas H.264 de 800 × 480 en el PC; envió confirmaciones de flujo y se detuvo al alcanzar
+ese límite. No guardó imágenes ni se inspeccionó su contenido. Esta prueba, también sin moto y con
+sensores simulados, demuestra el flujo breve hacia la sonda, **no** su decodificación en Android,
+el funcionamiento con el móvil apagado, la estabilidad prolongada ni el pintado en la TFT.
+
 Todavía faltan un aprovisionamiento autorizado de identidad y una política de confianza apropiada
 para el servidor, la autenticación de la sesión, el descubrimiento de servicios, el canal de vídeo y la
 gestión de la sesión. La opción de Ajustes sigue utilizando la
