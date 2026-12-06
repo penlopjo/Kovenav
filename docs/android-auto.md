@@ -38,9 +38,13 @@ respuesta experimental de capacidades; Android Auto registró `SDP_RESPONSE_RECE
 `AUTHORIZATION_COMPLETE`, pero la conexión terminó antes de observar una apertura de canal. Dos
 pruebas posteriores anunciaron dimensiones de entrada y datos de identificación de prueba; Android
 Auto solicitó foco de audio. En la segunda, la petición era de liberación y la sonda respondió
-experimentalmente con pérdida de foco, pero la conexión también terminó sin abrir canales. La causa
-y el iniciador del cierre no están determinados; la sonda no reproduce audio ni implementa los canales
-anunciados. No se estableció
+experimentalmente con pérdida de foco, pero la conexión también terminó sin abrir canales.
+Una captura posterior mostró `startRequiredServices failed` seguido de la transición de Android Auto
+`CONNECTING → DISCONNECTING → DISCONNECTED`, antes del fin de lectura de la sonda. La solicitud de
+liberación de audio ocurrió durante el cierre, por lo que no se ha demostrado que lo causara.
+Añadir anuncios experimentales de audio de voz y sistema no evitó ese fallo. El log también menciona
+`no DisplaySourceService found` y `Unsupported stream type`, sin que se haya establecido su relación
+con el fallo. La sonda no reproduce audio ni implementa los canales anunciados. No se estableció
 una proyección completa ni se obtuvo vídeo; la clave temporal se borró y no se incorporó a KoveNav.
 El resultado tampoco autoriza distribuir la identidad ni garantiza compatibilidad futura.
 
