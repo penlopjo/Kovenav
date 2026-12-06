@@ -153,12 +153,24 @@ separada y se usó como pin **solo de diagnóstico, sin autenticación independi
 una política de seguridad ni verifica la identidad del servidor. Las pruebas son optativas, no
 activan el receptor y no comprueban vídeo, audio, pantalla apagada ni la TFT.
 
+Tras reiniciar el teléfono por un fallo previo `Already connected` del proceso de Android Auto,
+una tercera sonda instrumentada conectó directamente al servidor local sin verificar su certificado,
+anunció capacidades experimentales y recibió 40 mensajes de vídeo; `MediaCodec` decodificó
+35 imágenes en el teléfono. La sonda no utiliza Open Headunit, pero simula sensores, anuncia audio
+sin reproducirlo ni capturar el micrófono y no implementa el mando: es exclusivamente un banco
+estacionario, no una sesión apta para circular. La falta de verificación del servidor permite que
+otra aplicación local pueda suplantarlo y recibir datos de la sesión. La sonda está solo en
+`androidTest` y no cambia la conexión de la aplicación.
+
 Para repetirlas se compila `:app:assembleDebugAndroidTest` y se ejecuta la clase instrumentada
 `AutoKeyChainIdentityProbe` con el argumento `autoClientSha256` (huella SHA-256 hexadecimal del
 certificado público esperado). `AutoTlsDeviceProbe` requiere `autoTlsDiagnostic=true` y
 `autoObservedServerCert` (certificado DER del servidor en base64): abre el puerto local 5277 y
 puede requerir reiniciar el servidor de unidad principal. Sin esos argumentos las pruebas se
 omiten. El certificado de la sonda no se empaqueta ni se convierte en ancla confiable.
+`AutoVideoDeviceProbe` se ejecuta solo con `autoVideoBench=true`, después de iniciar el servidor
+de unidad principal; usa la identidad elegida en KeyChain y no necesita proporcionar un certificado
+de servidor. Cierra la conexión al terminar.
 
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
 del descubrimiento de servicios, los canales de vídeo y audio y la gestión de la sesión. La opción
