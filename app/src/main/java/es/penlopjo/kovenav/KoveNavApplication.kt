@@ -95,6 +95,7 @@ class KoveNavApplication : Application() {
         // La opcion Android Auto tambien: se lee en la aplicacion, no en la actividad, porque el
         // servicio de la TFT arranca sin ella (bolsillo, banco) y el enlace del pintado depende de este valor.
         KoveState.androidAuto.value = prefs.getBoolean(ANDROID_AUTO_KEY, false)
+        KoveState.androidAutoStandalone.value = prefs.getBoolean(ANDROID_AUTO_STANDALONE_KEY, false)
         KoveLog.add("radar", "vigilancia de radares ${if (KoveState.radarWatchOn.value) "on" else "off"}")
         // La guía del router (P6): la voz es su propia `TextToSpeech` (la del SDK no se corta),
         // la vibración es la misma puerta que el radar, y el servidor se lee de prefs, así que

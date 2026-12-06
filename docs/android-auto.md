@@ -192,6 +192,14 @@ un servidor falso en loopback (`AutoStandaloneSessionTest`: versión, TLS 1.2, d
 apertura del canal 3, un mensaje de vídeo con acuse 0x8004 y cierre por el servidor → fase
 CLOSED). La misma posición experimental que la sonda: **sin autenticar el servidor**.
 
+Opción autónoma en Ajustes (2026-12-06): el interruptor **Autónomo** (`android_auto_standalone`,
+off por defecto) diala al servidor de unidad principal (5277) con la sesión propia de KoveNav
+(`mirror/AndroidAutoStandaloneLink`: la secuencia de `AutoStandaloneSession`, decodificación
+H.264 y publicación a 2 imágenes/s para el latido del pintado). Las dos opciones de Android Auto
+pintan la misma TFT y las puertas mantienen **una encendida a la vez**. Sin credencial de
+KeyChain seleccionada la puerta lo nombra en el log y deja el cooldown de 30 s. Posición experimental igual que la sonda: sin autenticar el servidor, sensores simulados, audio
+anunciado y no reproducido, sin mando, **sin prueba física en moto**.
+
 Todavía faltan una fuente independiente para autenticar el certificado de servidor, la integración
 del descubrimiento de servicios más allá de la respuesta observada en el banco, los canales de
 audio y el ID de cable del cierre de sesión. La opción de Ajustes sigue utilizando la integración

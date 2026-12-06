@@ -73,6 +73,7 @@ internal fun PhoneUiSettingsScreen(
     batteryUnrestricted: Boolean,
     census: String,
     androidAuto: Boolean,
+    androidAutoStandalone: Boolean,
 ) {
     var screen by form.screen
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
@@ -151,9 +152,39 @@ internal fun PhoneUiSettingsScreen(
         ) {
             Text(if (androidAuto) "Apagar" else "Encender", maxLines = 1)
         }
+        // **La opción autónoma**: la sesión propia de KoveNav al servidor de unidad principal
+        // (5277), en vez de la segunda pantalla de Open Headunit. Experimental y sin prueba en
+        // moto: el texto dice eso y no afirma imagen, mando ni audio.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+        ) {
+            KoveStatusChip("Autónomo", androidAutoStandalone)
+            Text(
+                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); experimental; sin prueba en moto"
+                else "off",
+                style = KoveType.meta,
+                color = if (androidAutoStandalone) kovePalNow().warn else kovePalNow().soft,
+                maxLines = 3,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            "Inicia el servidor de unidad principal en Android Auto (⋮ › Start head unit server) y " +
+                "selecciona antes una credencial autorizada. Sin autenticar el servidor; sin mando ni " +
+                "audio todavía. Las dos opciones de Android Auto no pueden estar encendidas a la vez.",
+            style = KoveType.meta,
+        )
+        OutlinedButton(
+            onClick = { act.onAndroidAutoStandalone(!androidAutoStandalone) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (androidAutoStandalone) "Apagar autónomo" else "Encender autónomo", maxLines = 1)
+        }
         Text(
             "Receptor propio en desarrollo: instala una credencial autorizada y selecciona su " +
-                "certificado. La conexión autónoma todavía no está disponible.",
+                "certificado; la opción autónoma de arriba la usa para diala al servidor de unidad " +
+                "principal. La sesión autónoma sigue experimental: sin prueba física en moto.",
             style = KoveType.meta,
         )
         OutlinedButton(onClick = act.onInstallAutoIdentity, modifier = Modifier.fillMaxWidth()) {

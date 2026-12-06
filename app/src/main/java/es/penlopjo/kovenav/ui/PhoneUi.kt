@@ -151,6 +151,7 @@ fun PhoneUi(
     /** **Android Auto** (Ajustes): la opción de la TFT. Off por defecto y sin prueba fisica en moto
      *  todavia (ver docs/android-auto.md). La forma Ajustes no se espeja, así que es solo de teléfono. */
     onAndroidAuto: (Boolean) -> Unit,
+    onAndroidAutoStandalone: (Boolean) -> Unit,
     onInstallAutoIdentity: () -> Unit,
     onSelectAutoIdentity: () -> Unit,
     onPerms: (List<String>) -> Unit,
@@ -209,6 +210,7 @@ fun PhoneUi(
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
         onAndroidAuto = onAndroidAuto,
+        onAndroidAutoStandalone = onAndroidAutoStandalone,
         onInstallAutoIdentity = onInstallAutoIdentity,
         onSelectAutoIdentity = onSelectAutoIdentity,
         onPerms = onPerms,
@@ -287,6 +289,7 @@ fun PhoneUi(
     val media by KoveState.mediaTitle.collectAsState()
     val call by KoveState.incomingCall.collectAsState()
     val androidAuto by KoveState.androidAuto.collectAsState()
+    val androidAutoStandalone by KoveState.androidAutoStandalone.collectAsState()
     val tbt by KoveState.tbt.collectAsState()
     val stepsKeys by KoveState.stepsKeys.collectAsState()
     val navStatus by KoveState.navStatus.collectAsState()
@@ -442,6 +445,7 @@ fun PhoneUi(
                     permsLoc = permsLoc, permsBgLoc = permsBgLoc, permsBle = permsBle, permsNotif = permsNotif,
                     overlayGranted = overlayGranted, batteryUnrestricted = batteryUnrestricted, census = census,
                     androidAuto = androidAuto,
+                    androidAutoStandalone = androidAutoStandalone,
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
                 PhoneUiSettingsTail(form, act, log = log)

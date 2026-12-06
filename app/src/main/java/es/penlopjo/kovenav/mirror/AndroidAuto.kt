@@ -12,26 +12,24 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Receives the independent Open Headunit secondary screen, not an Android Auto session. */
-internal class AndroidAutoLink {
-    data class Frame(val bitmap: Bitmap, val number: Long)
-
-    @Volatile var state = "off"
+internal class AndroidAutoLink : AutoVideoSource {
+    @Volatile override var state = "off"
         private set
-    @Volatile var lastError = ""
+    @Volatile override var lastError = ""
         private set
-    @Volatile var latestFrame: Frame? = null
+    @Volatile override var latestFrame: AutoVideoFrame? = null
         private set
     @Volatile private var socket: Socket? = null
     private val running = AtomicBoolean(false)
     private val lock = Any()
 
-    fun start() {
+    override fun start() {
         check(running.compareAndSet(false, true))
         state = "dialing"
         Thread({ run() }, "android-auto-secondary").apply { isDaemon = true; start() }
     }
 
-    fun stop() {
+    override fun stop() {
         synchronized(lock) {
             running.set(false)
             state = "off"
@@ -115,7 +113,7 @@ internal class AndroidAutoLink {
                                 return
                             }
                             frames++
-                            latestFrame = Frame(bitmap, frames)
+                            latestFrame = AutoVideoFrame(bitmap, frames)
                             state = "decoding"
                         }
                         lastPicture = SystemClock.elapsedRealtime()

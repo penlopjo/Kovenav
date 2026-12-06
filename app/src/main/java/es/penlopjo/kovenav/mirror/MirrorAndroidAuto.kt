@@ -1,9 +1,16 @@
 package es.penlopjo.kovenav.mirror
 
+import android.content.Context
 import android.os.SystemClock
+import android.security.KeyChain
+import es.penlopjo.kovenav.AUTO_IDENTITY_ALIAS
+import es.penlopjo.kovenav.AUTO_IDENTITY_PREFS
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
+import java.security.cert.X509Certificate
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 /**
  * **La puerta de Android Auto, sola.** Sale de `MirrorPaintLoop.kt` por la regla dura 9 de AGENTS.md:
@@ -32,14 +39,28 @@ private var lastAutoPathWarn = 0L
 /** Lo que la puerta hace cada 5 s: dialar, ver la caida, dejar el cooldown y nombrar el camino que falta. */
 internal fun MirrorService.androidAutoGate() {
     val auto = androidAutoLink
-    if (!KoveState.androidAuto.value) {
-        // La opcion se apago (Ajustes): el enlace se suelta y el paint loop consume la carta otra vez.
+    val standalone = KoveState.androidAutoStandalone.value
+    if (!KoveState.androidAuto.value && !standalone) {
+        // Las dos opciones se apagaron (Ajustes): el enlace se suelta y el paint loop consume la carta otra vez.
         if (auto != null) {
             auto.stop()
             androidAutoLink = null
             androidAutoFramesSeen = 0L
         }
         return
+    }
+    // **Una opción encendida a la vez**: las dos pintan la misma TFT, así que un enlace del
+    // origen equivocado se suelta aquí y el dial del origen elegido entra en el latido siguiente.
+    if (standalone != (auto is AndroidAutoStandaloneLink) && auto != null) {
+        KoveLog.add(
+            "android-auto",
+            if (standalone) "la opción autónoma toma el pintado: se suelta la segunda pantalla de Open Headunit"
+            else "la opción de Open Headunit toma el pintado: se suelta la sesión autónoma",
+        )
+        auto.stop()
+        androidAutoLink = null
+        androidAutoFramesSeen = 0L
+        androidAutoDisplayed = false
     }
     // **Con la opcion on el camino del panel es pintado en los dos estados de la pantalla**
     // (`MirrorPathGate.panelPathForScreen`). Si el rider enciende la opcion con el servicio vivo y el
@@ -86,6 +107,59 @@ internal fun MirrorService.androidAutoGate() {
     }
     if (auto != null) return // vivo: el latido del pintado consume sus frames
     if (SystemClock.elapsedRealtime() < androidAutoCooldownUntil) return
+    if (standalone) {
+        // La sesión autónoma diala al servidor de unidad principal (5277) con la identidad de
+        // KeyChain; sin credencial seleccionada la puerta lo dice y deja el cooldown (norma dura 5).
+        val context = standaloneAutoSslContext()
+        if (context == null) {
+            KoveLog.add(
+                "android-auto",
+                "la opción autónoma falta de credencial: instala una y selecciónala en Ajustes → " +
+                    "Android Auto; el dial espera -- la carta sigue (mapa) · reintento en 30 s",
+            )
+            androidAutoCooldownUntil = SystemClock.elapsedRealtime() + 30_000L
+            return
+        }
+        androidAutoLink = AndroidAutoStandaloneLink { context }.also { it.start() }
+        return
+    }
     // Open Headunit owns the Android Auto session; only its secondary video is read here.
     androidAutoLink = AndroidAutoLink().also { it.start() }
+}
+
+/**
+ * El contexto TLS de la sesión autónoma: la clave de cliente instalada en KeyChain con una
+ * confianza **total** en el servidor, la posición experimental del banco (docs/android-auto.md):
+ * sin una fuente independiente que autentique el certificado, otra aplicación local podría
+ * suplantar el servidor y recibir datos de la sesión. Devuelve null si no hay credencial
+ * seleccionada o el acceso fue revocado: la puerta lo nombra en el log y no diala.
+ */
+internal fun MirrorService.standaloneAutoSslContext(): SSLContext? {
+    val prefs = getSharedPreferences(AUTO_IDENTITY_PREFS, Context.MODE_PRIVATE)
+    val alias = prefs.getString(AUTO_IDENTITY_ALIAS, null) ?: return null
+    val key = try {
+        KeyChain.getPrivateKey(this, alias)
+    } catch (e: Exception) {
+        KoveLog.add("android-auto", "la credencial de KeyChain no está disponible: ${e.message}")
+        return null
+    } ?: return null
+    val chain = try {
+        KeyChain.getCertificateChain(this, alias)
+    } catch (e: Exception) {
+        KoveLog.add("android-auto", "la cadena de KeyChain no está disponible: ${e.message}")
+        return null
+    } ?: return null
+    val trustAll = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+    return try {
+        SSLContext.getInstance("TLS").apply {
+            init(arrayOf(AutoClientKeyManager(key, chain)), arrayOf(trustAll), null)
+        }
+    } catch (e: Exception) {
+        KoveLog.add("android-auto", "no se pudo construir el contexto TLS de la sesión autónoma: ${e.message}")
+        null
+    }
 }

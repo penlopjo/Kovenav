@@ -143,6 +143,11 @@ object KoveState {
     /** Secondary map/instructions from Open Headunit; off by default, not tested on the bike. */
     val androidAuto = MutableStateFlow(false)
 
+    /** The standalone Android Auto session (head-unit server on 5277); experimental, off by
+     *  default, not tested on the bike. The two Android Auto options paint the same TFT, so the
+     *  doors keep exactly one of them on (see `androidAutoStandaloneDoor`). */
+    val androidAutoStandalone = MutableStateFlow(false)
+
     /** The planning UI is painted on the Kove panel window too (see [TftMirrorScreen]):
      *  the pill, the results, the route card and the radar card read the same Flows, so
      *  the rider sees on the bike screen what they are doing on the phone. Persisted.

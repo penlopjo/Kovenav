@@ -60,7 +60,10 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     // Android Auto sustituye a la carta; si el enlace cae, la carta del mapa sigue (nunca glass negro).
     val auto = androidAutoLink
     val autoFrame = auto?.latestFrame
-    if (AndroidAutoPaintRules.useAuto(KoveState.androidAuto.value, auto?.state, autoFrame != null)) {
+    if (AndroidAutoPaintRules.useAuto(
+            KoveState.androidAuto.value || KoveState.androidAutoStandalone.value,
+            auto?.state, autoFrame != null,
+        )) {
         if (auto != null && autoFrame != null) {
             val frameCount = autoFrame.number
             if (frameCount != androidAutoFramesSeen || !androidAutoDisplayed) {

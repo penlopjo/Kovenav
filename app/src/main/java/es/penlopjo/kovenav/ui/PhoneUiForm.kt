@@ -92,6 +92,9 @@ internal data class PhoneUiActions(
     /** **Android Auto** (Ajustes): toggle de la opción que pinta Android Auto en la TFT. Es solo de
      *  teléfono (Ajustes no se espeja); el anillo nunca lo ve. */
     val onAndroidAuto: (Boolean) -> Unit,
+    /** **La opción autónoma** (Ajustes): la sesión propia de KoveNav al servidor de unidad
+     *  principal (5277). Solo de teléfono (Ajustes no se espeja); el anillo nunca lo ve. */
+    val onAndroidAutoStandalone: (Boolean) -> Unit,
     val onInstallAutoIdentity: () -> Unit,
     val onSelectAutoIdentity: () -> Unit,
     val onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,

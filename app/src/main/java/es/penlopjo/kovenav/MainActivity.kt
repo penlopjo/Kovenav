@@ -359,6 +359,7 @@ class MainActivity : ComponentActivity() {
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
                 onAndroidAuto = { on -> androidAutoDoor(on) },
+                onAndroidAutoStandalone = { on -> androidAutoStandaloneDoor(on) },
                 onInstallAutoIdentity = { installAutoIdentity() },
                 onSelectAutoIdentity = { selectAutoIdentity() },
                 // The radar census and its refresh live in this form now, not in the

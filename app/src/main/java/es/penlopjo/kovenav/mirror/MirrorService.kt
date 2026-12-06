@@ -132,7 +132,7 @@ class MirrorService : Service() {
     /** **Android Auto** (opcion opt-in por rider): el enlace a la segunda pantalla de Open Headunit
      *  (puerto 5000), su frame decodeado y el cooldown tras un fallo. El pintado lo usa en el
      *  latido; la opcion esta apagada salvo que el rider la encienda en Ajustes. */
-    internal var androidAutoLink: AndroidAutoLink? = null
+    internal var androidAutoLink: AutoVideoSource? = null
     internal var androidAutoCooldownUntil = 0L
     internal var androidAutoFramesSeen = 0L
     internal var androidAutoDisplayed = false
