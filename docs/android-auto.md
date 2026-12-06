@@ -85,10 +85,12 @@ el funcionamiento con el móvil apagado, la estabilidad prolongada ni el pintado
 KoveNav contiene ya una pieza independiente de encuadre AAP (`mirror/AutoFraming.kt`), con límites
 de tamaño y reensamblado de fragmentos por canal, y un intercambio de versión aislado
 (`mirror/AutoVersionExchange.kt`) que comprueba la respuesta y su estado. El transporte aislado
-`mirror/AutoHandshakeTransport.kt` encuadra los bytes de negociación TLS, pero no implementa TLS ni
-autentica al servidor. Ninguno está conectado a la opción de Ajustes ni establece una sesión: no cambian
-la integración externa ni habilitan el receptor autónomo. El transporte Kotlin no se ha probado contra
-el teléfono.
+`mirror/AutoHandshakeTransport.kt` encuadra los bytes de negociación TLS. `AutoTlsHandshake.kt`
+conduce un `SSLEngine` sobre ese transporte; el llamador debe configurar tiempos de espera y cerrar la
+conexión al fallar. En JVM se ha negociado TLS 1.2 mutuo entre dos motores con certificados generados
+para la prueba, incluyendo registros TLS repartidos entre mensajes AAP; un pin incorrecto y un cliente
+no autorizado fallan. Estas piezas no están conectadas a Ajustes ni establecen una sesión: no cambian
+la integración externa ni habilitan el receptor autónomo. No se han probado contra el teléfono.
 
 `mirror/AutoChannelMessages.kt` interpreta, de forma aislada y con límites, las peticiones de teclas
 y el identificador de sesión de vídeo observados en la sonda. No anuncia capacidades, no envía teclas
@@ -100,10 +102,10 @@ Rechaza un certificado distinto, caducado o no válido para autenticación de se
 de pin del certificado completo, no validación de una CA: un cambio o renovación exige verificar y
 configurar de nuevo el certificado. La prueba JVM usa identidades generadas exclusivamente para el test;
 no se ha configurado la identidad autorizada de OpenCfMoto ni un certificado de Android Auto confiable.
-El contexto aún no está conectado al transporte AAP ni probado en Android.
+El contexto se ha probado con el transporte AAP solo en la JVM, no en Android.
 
 Todavía faltan el aprovisionamiento de la identidad autorizada y del certificado de servidor confiable,
-la negociación TLS sobre AAP, la autenticación de la sesión, el descubrimiento de servicios, el canal de
+la prueba TLS sobre AAP en Android, la autenticación de la sesión, el descubrimiento de servicios, el canal de
 vídeo y la gestión de la sesión. La opción de Ajustes sigue utilizando la
 integración externa descrita abajo: **no es la solución autónoma solicitada**.
 

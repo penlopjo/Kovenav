@@ -7,7 +7,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.nio.file.Files
 import java.security.KeyStore
 import java.security.cert.X509Certificate
@@ -74,6 +77,10 @@ class AutoTlsIdentityTest {
             assertArrayEquals(byteArrayOf(42), handshake(server, good))
             assertThrows(IOException::class.java) { handshake(server, bad) }
             assertThrows(IOException::class.java) { handshake(server, wrongClient) }
+            aapHandshake(server, good)
+            aapHandshake(server, good, fragment = true)
+            assertThrows(IOException::class.java) { aapHandshake(server, bad) }
+            assertThrows(IOException::class.java) { aapHandshake(server, wrongClient) }
             assertThrows(IOException::class.java) {
                 clientFile.inputStream().use { AutoTlsIdentity.create(it, "incorrect".toCharArray(), serverCert) }
             }
@@ -88,6 +95,61 @@ class AutoTlsIdentityTest {
             Files.deleteIfExists(File(dir, "other.p12").toPath())
             Files.delete(dir.toPath())
         }
+    }
+
+    private fun aapHandshake(server: SSLContext, client: SSLContext, fragment: Boolean = false) {
+        val listener = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+        listener.soTimeout = 5000
+        val worker = Executors.newSingleThreadExecutor()
+        val result = worker.submit {
+            listener.accept().use { socket ->
+                socket.soTimeout = 5000
+                val engine = server.createSSLEngine().apply {
+                    useClientMode = false
+                    needClientAuth = true
+                    enabledProtocols = arrayOf("TLSv1.2")
+                }
+                AutoTlsHandshake.perform(engine, transport(socket, fragment))
+            }
+        }
+        try {
+            Socket(InetAddress.getLoopbackAddress(), listener.localPort).use { socket ->
+                socket.soTimeout = 5000
+                val engine = client.createSSLEngine().apply {
+                    useClientMode = true
+                    enabledProtocols = arrayOf("TLSv1.2")
+                }
+                AutoTlsHandshake.perform(engine, transport(socket, fragment))
+                result.get(6, TimeUnit.SECONDS)
+            }
+        } finally {
+            listener.close()
+            worker.shutdownNow()
+            check(worker.awaitTermination(6, TimeUnit.SECONDS)) { "TLS test worker did not stop" }
+        }
+    }
+
+    private fun transport(socket: Socket, fragment: Boolean): AutoHandshakeTransport {
+        val output = socket.getOutputStream()
+        val target = if (!fragment) output else object : OutputStream() {
+            override fun write(value: Int) = output.write(value)
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                check(length >= 7 && bytes[offset] == 0.toByte() && bytes[offset + 1] == 3.toByte())
+                var pos = offset + 6
+                val end = offset + length
+                while (pos < end) {
+                    val next = minOf(pos + 37, end)
+                    val payload = byteArrayOf(0, 3) + bytes.copyOfRange(pos, next)
+                    output.write(AutoFrameWriter.bulk(0, false, false, payload))
+                    pos = next
+                }
+            }
+            override fun flush() = output.flush()
+        }
+        return AutoHandshakeTransport(
+            AutoFrameReader(socket.getInputStream(), { throw IOException("Unexpected encrypted AAP frame") }),
+            target,
+        )
     }
 
     private fun handshake(server: SSLContext, client: SSLContext): ByteArray {
