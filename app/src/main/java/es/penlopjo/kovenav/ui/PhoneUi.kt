@@ -151,6 +151,8 @@ fun PhoneUi(
     /** **Android Auto** (Ajustes): la opción de la TFT. Off por defecto y sin prueba fisica en moto
      *  todavia (ver docs/android-auto.md). La forma Ajustes no se espeja, así que es solo de teléfono. */
     onAndroidAuto: (Boolean) -> Unit,
+    onInstallAutoIdentity: () -> Unit,
+    onSelectAutoIdentity: () -> Unit,
     onPerms: (List<String>) -> Unit,
     onRequestBattery: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -207,6 +209,8 @@ fun PhoneUi(
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
         onAndroidAuto = onAndroidAuto,
+        onInstallAutoIdentity = onInstallAutoIdentity,
+        onSelectAutoIdentity = onSelectAutoIdentity,
         onPerms = onPerms,
         onRequestBattery = onRequestBattery,
         onOpenAppSettings = onOpenAppSettings,

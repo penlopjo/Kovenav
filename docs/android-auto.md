@@ -134,8 +134,14 @@ El contexto se ha probado con el transporte AAP solo en la JVM, no en Android.
 almacén de credenciales de Android y cuyo acceso haya autorizado el usuario mediante el selector
 de `KeyChain`. La clave no se copia al repositorio ni se empaqueta en el APK. El acceso es bloqueante
 y debe hacerse fuera del hilo principal; una credencial ausente o sin permiso falla explícitamente.
-Esta vía todavía no instala ni solicita la credencial desde la interfaz, no se ha probado con el
-KeyChain del teléfono y sigue requiriendo un certificado de servidor autenticado por otra vía.
+En Ajustes → Android Auto, **Instalar credencial** abre el instalador de Android y **Seleccionar
+credencial** abre su selector; requiere un archivo PKCS#12 autorizado preparado fuera del APK.
+Android gestiona la instalación y la autorización del acceso. KoveNav comprueba que la clave y la
+cadena sean accesibles y guarda solo el alias en una preferencia excluida de copia y transferencia.
+Si se cancela la selección se conserva la anterior; Android puede revocar el acceso más adelante.
+Estas acciones no activan el receptor ni la conexión actual con Open Headunit. La instalación y
+selección aún no se han probado en el teléfono y siguen requiriendo un certificado de servidor
+autenticado por otra vía.
 La prueba JVM del gestor de claves usa certificados de prueba, no la identidad de OpenCfMoto.
 Consulta la [documentación de KeyChain](https://developer.android.com/reference/android/security/KeyChain)
 para los mecanismos de instalación y selección.

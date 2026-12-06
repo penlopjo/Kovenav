@@ -151,6 +151,17 @@ internal fun PhoneUiSettingsScreen(
         ) {
             Text(if (androidAuto) "Apagar" else "Encender", maxLines = 1)
         }
+        Text(
+            "Receptor propio en desarrollo: instala una credencial autorizada y selecciona su " +
+                "certificado. La conexión autónoma todavía no está disponible.",
+            style = KoveType.meta,
+        )
+        OutlinedButton(onClick = act.onInstallAutoIdentity, modifier = Modifier.fillMaxWidth()) {
+            Text("Instalar credencial", maxLines = 1)
+        }
+        OutlinedButton(onClick = act.onSelectAutoIdentity, modifier = Modifier.fillMaxWidth()) {
+            Text("Seleccionar credencial", maxLines = 1)
+        }
     }
 
     Section("Radares (censo OSM)") {

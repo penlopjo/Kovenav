@@ -41,7 +41,6 @@ import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.nav.navigate
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
-import es.penlopjo.kovenav.core.GpxKml
 import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.PhoneUi
 import es.penlopjo.kovenav.ui.RemoteUiScreen
@@ -127,15 +126,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Importing a touring route: the picker returns a content uri (GPX / KML). */
-    private val importLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val next = GpxKml.importToRoute(this, uri, KoveRuntime.route.value)
-        KoveRuntime.route.value = next
-        RouteStore.save(this, next)
-    }
+    private val importLauncher = registerRouteImport()
+    internal val autoIdentityInstaller = registerAutoIdentityInstaller()
 
     override fun onDestroy() {
         super.onDestroy()
@@ -367,6 +359,8 @@ class MainActivity : ComponentActivity() {
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
                 onAndroidAuto = { on -> androidAutoDoor(on) },
+                onInstallAutoIdentity = { installAutoIdentity() },
+                onSelectAutoIdentity = { selectAutoIdentity() },
                 // The radar census and its refresh live in this form now, not in the
                 // layers panel: this menu is a form, and the census is a dataset the map
                 // never paints (see the panel comment). Same daily cache the map uses, so
