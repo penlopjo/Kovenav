@@ -124,14 +124,17 @@ internal class AndroidAutoStandaloneLink(
             return
         }
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        // El release solo se programa si el press salió: un release huérfano (key-up sin
-        // key-down) es basura que el servidor nunca pidió (sesión de las 13:20).
-        if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
-            keyWriter.schedule(
-                { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
-                RELEASE_DELAY_MILLIS,
-                TimeUnit.MILLISECONDS,
-            )
+        // Press y release viajan los dos por auto-key: campo 13:42:50, el press síncrono del
+        // callback lanzó NetworkOnMainThreadException y la tecla nunca llegó al socket. El
+        // release solo se programa si el press salió (nada de key-up huérfano).
+        keyWriter.execute {
+            if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
+                keyWriter.schedule(
+                    { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+                    RELEASE_DELAY_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
         }
     }
 
@@ -169,14 +172,17 @@ internal class AndroidAutoStandaloneLink(
         }
         autoKeyPending = true
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        // El release solo se programa si el press salió: un release huérfano (key-up sin
-        // key-down) es basura que el servidor nunca pidió (sesión de las 13:20).
-        if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
-            keyWriter.schedule(
-                { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
-                RELEASE_DELAY_MILLIS,
-                TimeUnit.MILLISECONDS,
-            )
+        // Press y release viajan los dos por auto-key: el callback del QXS-001 llega en el hilo
+        // principal y el press síncrono lanzó NetworkOnMainThreadException (campo 13:42:50) -- la
+        // tecla nunca llegó al socket. El release solo se programa si el press salió.
+        keyWriter.execute {
+            if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
+                keyWriter.schedule(
+                    { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+                    RELEASE_DELAY_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
         }
         return true
     }
