@@ -63,10 +63,6 @@ internal class AndroidAutoStandaloneLink(
      */
     private val handlebarListener: (HandlebarKey) -> Unit = { key -> onHandlebarKey(key) }
 
-    /** Whether the down of the press currently routed to Android Auto was sent, so the matching
-     *  up is consumed instead of answering with the normal zoom/pan/UI/volume action. */
-    @Volatile private var autoKeyPending = false
-
     /**
      * Las teclas se escriben fuera del hilo principal: el callback de MediaSession del
      * QXS-001 llega en el looper principal y escribir el socket ahí lanzó
@@ -95,7 +91,6 @@ internal class AndroidAutoStandaloneLink(
     override fun stop() {
         HandlebarKeyManager.removeListener(handlebarListener)
         RemoteControlManager.androidAutoKeyInterceptor = null
-        autoKeyPending = false
         synchronized(lock) {
             running.set(false)
             state = "off"
@@ -142,52 +137,23 @@ internal class AndroidAutoStandaloneLink(
     }
 
     /**
-     * One QXS-001 remote press becomes one Android Auto key event, the same door as the
-     * handlebar: press plus a synthesized release, because the remote reports the press and a
-     * key left down would make the projected UI repeat it. ▲▼ arrive as a volume direction pair
-     * (down+up) and ● as a key event; both reach [RemoteControlManager.onKey], which routes the
-     * down here while the session is live. ◀ ▶ and POWER keep their normal action: the standalone
-     * announcement carries no d-pad left/right keycode yet, and a keycode the binding does not
-     * list would be rejected by the server. The hit and the miss are both logged, in the words
-     * the rider reads.
+     * The door the handlebar remote leaves for Android Auto. Since the bench verdict of
+     * 2026-12-07 no remote key goes to the session as a DPAD: none of them navigates the
+     * projected content (the content only accepts touches), and sending them stole the rider's
+     * volume on ▲▼ and moved phantom cursors in the gearhead chrome. The door stays open for a
+     * gesture->touch mapping when the rider chooses which gestures hand over.
      */
     private fun onAutoRemoteKey(key: RemoteControlManager.Key, isDown: Boolean): Boolean {
-        val (keycode, word) = when (key) {
-            RemoteControlManager.Key.UP -> AutoInputKeys.DPAD_UP to "▲"
-            RemoteControlManager.Key.DOWN -> AutoInputKeys.DPAD_DOWN to "▼"
-            RemoteControlManager.Key.CENTER -> AutoInputKeys.DPAD_CENTER to "●"
-            else -> return false
-        }
-        if (!isDown) {
-            // Consume the release only when its press went to Android Auto; the release is
-            // synthesized there, so the projected UI never sees a key left down.
-            if (!autoKeyPending) return false
-            autoKeyPending = false
-            return true
-        }
-        val session = activeSession
-        if (session == null || !session.canSendKey()) {
-            autoKeyPending = false
-            // Miss escrito (regla 5): una pulsación que no llega a Android Auto no puede ser
-            // silenciosa, o el rider lee el mando muerto; la acción normal atiende la tecla.
-            KoveLog.add("manillar", "mando: $word sin sesión autónoma: la atiende la acción normal")
-            return false
-        }
-        autoKeyPending = true
-        KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        // Press y release viajan los dos por auto-key: el callback del QXS-001 llega en el hilo
-        // principal y el press síncrono lanzó NetworkOnMainThreadException (campo 13:42:50) -- la
-        // tecla nunca llegó al socket. El release solo se programa si el press salió.
-        keyWriter.execute {
-            if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
-                keyWriter.schedule(
-                    { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
-                    RELEASE_DELAY_MILLIS,
-                    TimeUnit.MILLISECONDS,
-                )
-            }
-        }
-        return true
+        // Veredicto de banco 2026-12-07 (tmp/device/2026-12-07-aa-preview): ninguna tecla del
+        // mando navega el contenido AA. Las DPAD viajan por el canal de entrada y gearhead las
+        // inyecta en la ventana con foco de su chrome (la barra), que las ignora; con
+        // disp_channel_id 1..4 mueven las superficies propias de gearhead (launcher,
+        // notificaciones) pero tampoco el contenido; el contenido solo acepta toques (campo 3).
+        // Mandarlas era robarle al rider el volumen (▲▼ capturadas y sin efecto) y mover cursores
+        // fantasma en el chrome. El mando vuelve a sus roles de siempre (volumen, musica, escape)
+        // y Android Auto se maneja tocando; la puerta queda para un mapeo gesto->toque cuando el
+        // rider decida que gestos entrega.
+        return false
     }
 
     /**
