@@ -181,10 +181,18 @@ internal class AndroidAutoStandaloneLink(
      * puerta de re-dial reporta la sesión perdida.
      */
     private fun writeKey(session: AutoStandaloneSession, keycode: Int, down: Boolean, timestampMillis: Long) {
+        val edge = if (down) "press" else "release"
         try {
-            session.sendKey(keycode, down, timestampMillis)
+            // sendKey devuelve true solo si los bytes salieron al socket; false si la sesión ya
+            // estaba cerrada; y lanza si el socket murió entre la puerta canSendKey y la escritura.
+            // Las tres líneas dicen, sin ambigüedad, si la tecla llegó al servidor o no.
+            if (session.sendKey(keycode, down, timestampMillis)) {
+                KoveLog.add("manillar", "la tecla $keycode ($edge) salió al socket del servidor")
+            } else {
+                KoveLog.add("manillar", "la tecla $keycode ($edge) no se envió: la sesión ya estaba cerrada")
+            }
         } catch (e: Exception) {
-            KoveLog.add("manillar", "la tecla no llegó al servidor (sesión cerrada): ${e.message}")
+            KoveLog.add("manillar", "la tecla $keycode ($edge) no llegó al servidor (socket cerrado): ${e.message}")
         }
     }
 
