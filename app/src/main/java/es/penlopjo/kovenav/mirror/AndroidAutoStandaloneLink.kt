@@ -4,8 +4,6 @@ import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.kove.HandlebarKey
@@ -14,6 +12,8 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLContext
 
@@ -67,6 +67,16 @@ internal class AndroidAutoStandaloneLink(
      *  up is consumed instead of answering with the normal zoom/pan/UI/volume action. */
     @Volatile private var autoKeyPending = false
 
+    /**
+     * Las teclas se escriben fuera del hilo principal: el callback de MediaSession del
+     * QXS-001 llega en el looper principal y escribir el socket ahí lanzó
+     * NetworkOnMainThreadException y tumbó la app en la primera ▲ (campo 2026-12-07). Un
+     * solo hilo serializa la pulsación y el release sintetizado, en orden.
+     */
+    private val keyWriter = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "auto-key").apply { isDaemon = true }
+    }
+
     override fun start() {
         check(running.compareAndSet(false, true))
         HandlebarKeyManager.addListener(handlebarListener)
@@ -109,14 +119,17 @@ internal class AndroidAutoStandaloneLink(
             HandlebarKey.DOWN -> AutoInputKeys.DPAD_DOWN to "DOWN"
         }
         val session = activeSession
-        if (session == null || !session.sendKey(keycode, true, SystemClock.elapsedRealtime())) {
+        if (session == null || !session.canSendKey()) {
             KoveLog.add("manillar", "tecla $word sin sesión autónoma: la atiende el mapa")
             return
         }
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        Handler(Looper.getMainLooper()).postDelayed({
-            session.sendKey(keycode, false, SystemClock.elapsedRealtime())
-        }, RELEASE_DELAY_MILLIS)
+        writeKey(session, keycode, true, SystemClock.elapsedRealtime())
+        keyWriter.schedule(
+            { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+            RELEASE_DELAY_MILLIS,
+            TimeUnit.MILLISECONDS,
+        )
     }
 
     /**
@@ -144,7 +157,7 @@ internal class AndroidAutoStandaloneLink(
             return true
         }
         val session = activeSession
-        if (session == null || !session.sendKey(keycode, true, SystemClock.elapsedRealtime())) {
+        if (session == null || !session.canSendKey()) {
             autoKeyPending = false
             // Miss escrito (regla 5): una pulsación que no llega a Android Auto no puede ser
             // silenciosa, o el rider lee el mando muerto; la acción normal atiende la tecla.
@@ -153,10 +166,26 @@ internal class AndroidAutoStandaloneLink(
         }
         autoKeyPending = true
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        Handler(Looper.getMainLooper()).postDelayed({
-            session.sendKey(keycode, false, SystemClock.elapsedRealtime())
-        }, RELEASE_DELAY_MILLIS)
+        writeKey(session, keycode, true, SystemClock.elapsedRealtime())
+        keyWriter.schedule(
+            { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+            RELEASE_DELAY_MILLIS,
+            TimeUnit.MILLISECONDS,
+        )
         return true
+    }
+
+    /**
+     * Escribe un evento de tecla y nombra el fallo en el log: un socket muerto entre la
+     * puerta [canSendKey] y la escritura no puede matar el hilo escritor en silencio -- la
+     * puerta de re-dial reporta la sesión perdida.
+     */
+    private fun writeKey(session: AutoStandaloneSession, keycode: Int, down: Boolean, timestampMillis: Long) {
+        try {
+            session.sendKey(keycode, down, timestampMillis)
+        } catch (e: Exception) {
+            KoveLog.add("manillar", "la tecla no llegó al servidor (sesión cerrada): ${e.message}")
+        }
     }
 
     private fun run() {

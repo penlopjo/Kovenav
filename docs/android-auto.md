@@ -254,7 +254,12 @@ del descubrimiento de servicios más allá de la respuesta observada en el banco
 audio. El ID de cable del cierre de sesión tiene ya candidatos del proto (`Control$ControlMsgType`:
 `CHANNEL_CLOSE_NOTIFICATION = 9`, `BYEBYE_REQUEST = 15`, `BYEBYE_RESPONSE = 16`) pero **ninguno
 confirmado en campo**: la puerta sigue a nivel de fase. El mando está implementado en código y
-probado en JVM (bytes conocidos contra el shape de la referencia), **sin prueba física**. La opción
+probado en JVM (bytes conocidos contra el shape de la referencia). **Primera prueba física
+2026-12-07**: la pulsación ▲ del QXS-001 llegaba y se enrutaba a Android Auto, pero la
+escritura del socket ocurría en el hilo principal (callback de MediaSession) y
+`NetworkOnMainThreadException` tumbaba la app; las teclas viajan ahora por el hilo propio
+`auto-key` de la puerta autónoma, con la puerta síncrona `canSendKey` para el log del miss.
+Repetir la pulsación física para cerrar el punto. La opción
 de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma
 solicitada**.
 

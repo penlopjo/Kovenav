@@ -57,9 +57,18 @@ internal class AutoStandaloneSession(
     private val sendLock = Any()
 
     /**
+     * Whether a live session exists for keys: the synchronous gate the caller reads on its
+     * own thread for the miss log -- the main looper cannot write the socket, see [sendKey].
+     */
+    fun canSendKey(): Boolean = channels != null && phase == AutoSessionPhase.ACTIVE
+
+    /**
      * Sends one key event on the input channel while the session is active. Returns
      * false when there is no session or it has closed, so the caller logs the miss
      * instead of leaving the rider with a dead remote (the rule the pan door follows).
+     * **Nunca desde el hilo principal**: la escritura va al socket y lanza
+     * NetworkOnMainThreadException (campo 2026-12-07, la ▲ del QXS-001 tumbó la app); el
+     * enlace la publica en su hilo "auto-key" tras la puerta [canSendKey].
      */
     fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long): Boolean {
         val session = channels ?: return false

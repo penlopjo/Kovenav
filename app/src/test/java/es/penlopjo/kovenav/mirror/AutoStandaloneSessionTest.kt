@@ -86,6 +86,7 @@ class AutoStandaloneSessionTest {
                 assertArrayEquals(byteArrayOf(7, 8, 9), videos.single())
                 assertEquals(AutoSessionPhase.CLOSED, standalone.phase)
                 // Once the session is over the door answers false, never throws.
+                assertFalse(standalone.canSendKey())
                 assertFalse(standalone.sendKey(AutoInputKeys.BACK, false, 1))
             }
         }
@@ -161,6 +162,7 @@ class AutoStandaloneSessionTest {
             // The handlebar door fires from this thread, as the link does from the BLE thread:
             // the key event arrives on channel 1 with the reference bytes.
             val live = requireNotNull(sessionRef.get())
+            assertTrue(live.canSendKey())
             assertTrue(live.sendKey(AutoInputKeys.DPAD_CENTER, true, 1234))
             val key = requireNotNull(encrypted.readMessage())
             assertEquals(1, key.channel)
