@@ -37,6 +37,12 @@ internal object AutoInputKeys {
     /** Android keycode of the d-pad center: the handlebar ENTER. */
     const val DPAD_CENTER = 23
 
+    /** `PointerAction.DOWN`: el dedo toca la pantalla. */
+    const val TOUCH_DOWN = 0
+
+    /** `PointerAction.UP`: el dedo deja la pantalla. */
+    const val TOUCH_UP = 1
+
     /**
      * The keycodes the head unit declares in its input source service and accepts
      * bindings for: home (3) and back (4) as announced in the bench session, plus the
@@ -60,5 +66,29 @@ internal object AutoInputKeys {
         )
         val keyEvent = blob(1, key)
         return join(number(1, timestampMillis), blob(4, keyEvent))
+    }
+
+    /**
+     * One `InputReport` with a single touch action on a single pointer, the shape the
+     * Open Headunit proto declares (`Input$TouchEvent`: `pointer_data` field 1 repeated
+     * `Pointer { x=1, y=2, pointer_id=3 }`, `action_index` field 2, `action` field 3).
+     * A tap is two reports, DOWN then UP, on the same id `0x8001` and channel 1 as the
+     * key event (field 3 of the report, the key travels on field 4). This is the door
+     * of the d-pad diagnosis of 2026-12-07: the keys reach the server and the projected
+     * content does not navigate them (field 16:27), so the touch path is the next
+     * candidate; no byte here is invented, only the field numbers of the reference proto.
+     */
+    fun touchEvent(x: Int, y: Int, action: Int, timestampMillis: Long): ByteArray {
+        val pointer = join(
+            number(1, x.toLong()),
+            number(2, y.toLong()),
+            number(3, 0), // pointer_id 0: un solo dedo
+        )
+        val touch = join(
+            blob(1, pointer), // pointer_data
+            number(2, 0), // action_index: el único puntero
+            number(3, action.toLong()),
+        )
+        return join(number(1, timestampMillis), blob(3, touch))
     }
 }

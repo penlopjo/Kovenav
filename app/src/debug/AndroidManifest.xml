@@ -34,6 +34,7 @@
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_SATELLITE" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_BURST" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_RING" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_TFT_TOUCH" />
             </intent-filter>
         </receiver>
     </application>

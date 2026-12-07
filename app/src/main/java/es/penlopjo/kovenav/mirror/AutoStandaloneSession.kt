@@ -78,6 +78,17 @@ internal class AutoStandaloneSession(
     }
 
     /**
+     * Sends one touch action while the session is active. Puerta del diagnóstico del mando
+     * (2026-12-07): misma regla de hilos que [sendKey], nunca desde el hilo principal.
+     */
+    fun sendTouch(x: Int, y: Int, action: Int, timestampMillis: Long): Boolean {
+        val session = channels ?: return false
+        if (session.phase != AutoSessionPhase.ACTIVE) return false
+        session.sendTouch(x, y, action, timestampMillis)
+        return true
+    }
+
+    /**
      * Runs the session until [deadlineMillis] (wall clock, [System.currentTimeMillis])
      * passes or the server closes the socket. Returns how many video messages arrived.
      * A clean EOF is the server closing the session, not an error.

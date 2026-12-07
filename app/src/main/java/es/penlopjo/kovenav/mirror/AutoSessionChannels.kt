@@ -116,6 +116,15 @@ internal class AutoSessionChannels(
     }
 
     /**
+     * Sends one touch action on the input channel (id `0x8001`, [AutoInputKeys.touchEvent]):
+     * la puerta del diagnóstico del mando de 2026-12-07, las DPAD llegan al servidor y el
+     * contenido no las navega. Mismo guard de fase que [sendKey].
+     */
+    fun sendTouch(x: Int, y: Int, action: Int, timestampMillis: Long) {
+        reply(1, 0x8001, AutoInputKeys.touchEvent(x, y, action, timestampMillis))
+    }
+
+    /**
      * Closes this session: it stops routing messages and forgets the opened channels and
      * the video session. The caller closes the socket right after, so the next dial starts
      * clean instead of meeting a session the server still believes is alive.

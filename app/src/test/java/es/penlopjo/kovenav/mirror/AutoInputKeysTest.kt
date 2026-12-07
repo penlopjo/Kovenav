@@ -50,4 +50,44 @@ class AutoInputKeysTest {
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.DPAD_DOWN.toLong()))
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.DPAD_CENTER.toLong()))
     }
+
+    @Test
+    fun touch_down_is_the_reference_shape() {
+        // InputReport { timestamp=7 (field 1), touch_event=TouchEvent { pointer_data=[Pointer {
+        // x=100, y=200, pointer_id=0 }], action_index=0, action=0 (DOWN) } } -- field 3 del
+        // informe, el mismo 0x8001 del evento de tecla. Longitudes incluidas: el blob interno
+        // del puntero mide 7 y el TouchEvent 13 (la lección del 0x0A).
+        assertArrayEquals(
+            byteArrayOf(
+                0x08, 0x07, // timestamp 7
+                0x1A, 0x0D, // touch_event: field 3, 13 bytes
+                0x0A, 0x07, // pointer_data: field 1, 7 bytes
+                0x08, 0x64, // x 100
+                0x10, 0xC8.toByte(), 0x01, // y 200
+                0x18, 0x00, // pointer_id 0
+                0x10, 0x00, // action_index 0
+                0x18, 0x00, // action: DOWN
+            ),
+            AutoInputKeys.touchEvent(100, 200, AutoInputKeys.TOUCH_DOWN, 7),
+        )
+    }
+
+    @Test
+    fun touch_up_carries_action_one() {
+        val bytes = AutoInputKeys.touchEvent(0, 0, AutoInputKeys.TOUCH_UP, 1)
+        // Último campo del TouchEvent: action=1 (UP). El blob completo: 0x1A 0x0C + 12.
+        assertArrayEquals(
+            byteArrayOf(
+                0x08, 0x01,
+                0x1A, 0x0C,
+                0x0A, 0x06,
+                0x08, 0x00,
+                0x10, 0x00,
+                0x18, 0x00,
+                0x10, 0x00,
+                0x18, 0x01,
+            ),
+            bytes,
+        )
+    }
 }

@@ -216,6 +216,32 @@ internal class AndroidAutoStandaloneLink(
         return false
     }
 
+    /**
+     * Banco del diagnóstico del mando (2026-12-07): un toque en coordenadas del frame
+     * decodificado. Campo 16:27 con la preview en el teléfono: las DPAD (19/20) salen al
+     * socket y la UI proyectada NO cambia, así que esta puerta prueba el camino táctil del
+     * mismo InputReport (campo 3). Un toque es DOWN y un UP sintetizado al mismo retardo
+     * que el release de una tecla. Hit y miss se nombran en el log (regla 5).
+     */
+    override fun touch(x: Int, y: Int): Boolean {
+        val session = activeSession
+        if (session == null || !session.canSendKey()) {
+            KoveLog.add("android-auto", "banco: toque ($x,$y) sin sesión autónoma activa")
+            return false
+        }
+        KoveLog.add("android-auto", "banco: toque ($x,$y) → Android Auto (DOWN)")
+        keyWriter.execute {
+            if (session.sendTouch(x, y, AutoInputKeys.TOUCH_DOWN, SystemClock.elapsedRealtime())) {
+                keyWriter.schedule(
+                    { session.sendTouch(x, y, AutoInputKeys.TOUCH_UP, SystemClock.elapsedRealtime()) },
+                    RELEASE_DELAY_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
+        }
+        return true
+    }
+
     private fun run() {
         var codec: MediaCodec? = null
         try {

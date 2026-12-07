@@ -13,6 +13,7 @@ import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.mirror.AutoPreviewTap
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.appPaintProbe
@@ -53,6 +54,21 @@ class TftDebugReceiver : BroadcastReceiver() {
                         "(los puertos TFT quedan sin cliente, las frames se descartan)",
                 )
                 KoveRuntime.startMirror(context.applicationContext, "", "", benchPaint = true)
+            }
+            ACTION_TOUCH -> {
+                // El banco del diagnóstico del mando: un toque por el canal táctil del
+                // InputReport. Sin --ei x/--ei y/--ei y el toque cae en el centro del frame
+                // decodificado (el que pinta la preview del teléfono).
+                val link = AutoPreviewTap.link
+                if (link == null) {
+                    KoveLog.add("debug", "banco: el toque necesita el enlace autónomo en el tap")
+                    return
+                }
+                val frame = AutoPreviewTap.frame
+                val x = intent.getIntExtra("x", frame?.bitmap?.width?.div(2) ?: 0)
+                val y = intent.getIntExtra("y", frame?.bitmap?.height?.div(2) ?: 0)
+                val ok = link.touch(x, y)
+                KoveLog.add("debug", "banco: toque ($x,$y) ${if (ok) "programado" else "rechazado"}")
             }
             ACTION_MIRROR_DOOR -> {
                 // **La puerta del espejo en la mesa**: el diálogo de capturar entra por la misma ruta que el
@@ -415,6 +431,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_NIGHT = "es.penlopjo.kovenav.DEBUG_TFT_NIGHT"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
+        const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
         const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"
     }
 }

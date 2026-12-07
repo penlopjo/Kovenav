@@ -32,4 +32,13 @@ internal interface AutoVideoSource {
     val latestFrame: AutoVideoFrame?
     fun start()
     fun stop()
+
+    /**
+     * Puerta táctil de experimento (diagnóstico del mando, 2026-12-07): un toque en
+     * coordenadas del frame decodificado. Las DPAD llegan al servidor y el contenido no
+     * las navega, así que el camino táctil del mismo `InputReport` es el siguiente
+     * candidato. Solo lo sostiene [AndroidAutoStandaloneLink]; los demás orígenes
+     * devuelven false y quien llama escribe el miss.
+     */
+    fun touch(x: Int, y: Int): Boolean = false
 }
