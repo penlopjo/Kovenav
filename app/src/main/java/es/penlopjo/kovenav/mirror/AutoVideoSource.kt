@@ -41,4 +41,12 @@ internal interface AutoVideoSource {
      * devuelven false y quien llama escribe el miss.
      */
     fun touch(x: Int, y: Int): Boolean = false
+
+    /**
+     * Puerta de tecla de experimento (diagnóstico del mando, 2026-12-07): una tecla con
+     * `disp_channel_id` variable (campo 2 del informe). La tecla del mando real viaja con 0 y
+     * gearhead la inyecta en el display 0; esta puerta prueba si otro canal la enruta al
+     * display virtual del contenido. Solo lo sostiene [AndroidAutoStandaloneLink].
+     */
+    fun key(keycode: Int, dispChannelId: Int): Boolean = false
 }

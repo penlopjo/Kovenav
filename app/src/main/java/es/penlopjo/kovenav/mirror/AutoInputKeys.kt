@@ -57,7 +57,18 @@ internal object AutoInputKeys {
      * passes `SystemClock.elapsedRealtime`, as the reference client does); the tests
      * pass a fixed one.
      */
-    fun keyEvent(keycode: Int, down: Boolean, timestampMillis: Long): ByteArray {
+    fun keyEvent(keycode: Int, down: Boolean, timestampMillis: Long): ByteArray =
+        keyEvent(keycode, down, timestampMillis, 0)
+
+    /**
+     * La misma tecla con `disp_channel_id` (campo 2) escrito. El diagnosis de campo
+     * 2026-12-07: la tecla que gearhead inyecta lleva `displayId=-1` y cae en la
+     * ventana con foco del display 0 (la barra), no en el contenido, que vive en un
+     * display virtual; este campo es el único enderezo que el informe ofrece y el
+     * experimento de la puerta DEBUG_TFT_KEY prueba si enruta la tecla a otro
+     * destino. Con 0 el byte no sale: el informe de referencia de OHU no lo lleva.
+     */
+    fun keyEvent(keycode: Int, down: Boolean, timestampMillis: Long, dispChannelId: Int): ByteArray {
         val key = join(
             number(1, keycode.toLong()),
             number(2, if (down) 1 else 0),
@@ -65,7 +76,8 @@ internal object AutoInputKeys {
             number(4, 0),
         )
         val keyEvent = blob(1, key)
-        return join(number(1, timestampMillis), blob(4, keyEvent))
+        val disp = if (dispChannelId != 0) number(2, dispChannelId.toLong()) else byteArrayOf()
+        return join(number(1, timestampMillis), disp, blob(4, keyEvent))
     }
 
     /**

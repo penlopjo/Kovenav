@@ -242,6 +242,31 @@ internal class AndroidAutoStandaloneLink(
         return true
     }
 
+    /**
+     * Banco del diagnóstico del mando (2026-12-07): una tecla con `disp_channel_id`
+     * variable. La tecla del mando real (campo 2 a 0) la inyecta gearhead en el display
+     * 0 y el contenido no la ve; esta puerta prueba si otro canal la enruta al display
+     * virtual del contenido. Mismo par DOWN+UP sintetizado y hit/miss en el log.
+     */
+    override fun key(keycode: Int, dispChannelId: Int): Boolean {
+        val session = activeSession
+        if (session == null || !session.canSendKey()) {
+            KoveLog.add("android-auto", "banco: tecla $keycode ch=$dispChannelId sin sesión autónoma activa")
+            return false
+        }
+        KoveLog.add("android-auto", "banco: tecla $keycode ch=$dispChannelId → Android Auto (DOWN)")
+        keyWriter.execute {
+            if (session.sendKey(keycode, true, SystemClock.elapsedRealtime(), dispChannelId)) {
+                keyWriter.schedule(
+                    { session.sendKey(keycode, false, SystemClock.elapsedRealtime(), dispChannelId) },
+                    RELEASE_DELAY_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
+        }
+        return true
+    }
+
     private fun run() {
         var codec: MediaCodec? = null
         try {

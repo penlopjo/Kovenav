@@ -111,8 +111,11 @@ internal class AutoSessionChannels(
      * handlebar remote's door into the session. The phase guard lives in [reply], so a
      * key sent after [close] throws instead of writing to a dead socket.
      */
-    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long) {
-        reply(1, 0x8001, AutoInputKeys.keyEvent(keycode, down, timestampMillis))
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long) = sendKey(keycode, down, timestampMillis, 0)
+
+    /** Sobrecarga del experimento de enderezo: `dispChannelId` viaja en el campo 2. */
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long, dispChannelId: Int) {
+        reply(1, 0x8001, AutoInputKeys.keyEvent(keycode, down, timestampMillis, dispChannelId))
     }
 
     /**

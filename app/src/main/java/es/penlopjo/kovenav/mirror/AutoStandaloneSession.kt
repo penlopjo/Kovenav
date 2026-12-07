@@ -70,10 +70,14 @@ internal class AutoStandaloneSession(
      * NetworkOnMainThreadException (campo 2026-12-07, la ▲ del QXS-001 tumbó la app); el
      * enlace la publica en su hilo "auto-key" tras la puerta [canSendKey].
      */
-    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long): Boolean {
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long): Boolean =
+        sendKey(keycode, down, timestampMillis, 0)
+
+    /** Sobrecarga del experimento de enderezo (campo 2 del informe), misma regla de hilos. */
+    fun sendKey(keycode: Int, down: Boolean, timestampMillis: Long, dispChannelId: Int): Boolean {
         val session = channels ?: return false
         if (session.phase != AutoSessionPhase.ACTIVE) return false
-        session.sendKey(keycode, down, timestampMillis)
+        session.sendKey(keycode, down, timestampMillis, dispChannelId)
         return true
     }
 

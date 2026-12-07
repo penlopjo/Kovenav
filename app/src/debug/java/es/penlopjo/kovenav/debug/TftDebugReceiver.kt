@@ -70,6 +70,20 @@ class TftDebugReceiver : BroadcastReceiver() {
                 val ok = link.touch(x, y)
                 KoveLog.add("debug", "banco: toque ($x,$y) ${if (ok) "programado" else "rechazado"}")
             }
+            ACTION_KEY -> {
+                // El banco del enderezo de teclas: `--ei k 19 --ei ch 2` manda la tecla
+                // con disp_channel_id variable (campo 2 del InputReport) para ver si
+                // gearhead la enruta al display virtual del contenido.
+                val link = AutoPreviewTap.link
+                if (link == null) {
+                    KoveLog.add("debug", "banco: la tecla necesita el enlace autónomo en el tap")
+                    return
+                }
+                val k = intent.getIntExtra("k", 19)
+                val ch = intent.getIntExtra("ch", 0)
+                val ok = link.key(k, ch)
+                KoveLog.add("debug", "banco: tecla $k ch=$ch ${if (ok) "programada" else "rechazada"}")
+            }
             ACTION_MIRROR_DOOR -> {
                 // **La puerta del espejo en la mesa**: el diálogo de capturar entra por la misma ruta que el
                 // dedo del rider, y sin hotspot de la moto la puerta del rider (`Iniciar mirroring`) se queda
@@ -432,6 +446,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
+        const val ACTION_KEY = "es.penlopjo.kovenav.DEBUG_TFT_KEY"
         const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"
     }
 }

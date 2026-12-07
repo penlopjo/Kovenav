@@ -52,6 +52,29 @@ class AutoInputKeysTest {
     }
 
     @Test
+    fun key_event_with_disp_channel_writes_field_two() {
+        // El experimento de enderezo: timestamp (1), disp_channel_id (2) = 2, key_event (4).
+        // Con canal 0 el byte no sale y los bytes son los de referencia de siempre.
+        assertArrayEquals(
+            byteArrayOf(
+                0x08, 0x01, // timestamp 1
+                0x10, 0x02, // disp_channel_id 2 (field 2, varint)
+                0x22, 0x0A,
+                0x0A, 0x08,
+                0x08, 0x13, // keycode 19
+                0x10, 0x01,
+                0x18, 0x00,
+                0x20, 0x00,
+            ),
+            AutoInputKeys.keyEvent(19, true, 1, 2),
+        )
+        assertArrayEquals(
+            AutoInputKeys.keyEvent(19, true, 1),
+            AutoInputKeys.keyEvent(19, true, 1, 0),
+        )
+    }
+
+    @Test
     fun touch_down_is_the_reference_shape() {
         // InputReport { timestamp=7 (field 1), touch_event=TouchEvent { pointer_data=[Pointer {
         // x=100, y=200, pointer_id=0 }], action_index=0, action=0 (DOWN) } } -- field 3 del
