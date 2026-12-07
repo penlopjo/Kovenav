@@ -196,10 +196,10 @@ private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     val targetH = MirrorService.TFT_HEIGHT
     // **La franja, no el lienzo entero** (campo 2026-12-07): a sangre completa (cover), la
     // cabecera y el pie que la moto pinta encima (velocidad, rpm) tapaban el pie de Android
-    // Auto. El frame encaja ahora en la franja visible de los sliders Margen Cabecera/Pie --
-    // la misma mesa que el espejo del teléfono (`MirrorFrame.encajeOf`) -- sin recorte y sin
-    // estirar; el rider mide la franja con el ojo en la moto.
-    val e = MirrorFrame.encajeOf(MirrorFrame.FIT, bmp.width, bmp.height, KoveState.mirrorMargins.value)
+    // Auto. El frame encaja en la franja visible de los sliders Margen Cabecera/Pie de la carta
+    // Android Auto (`KoveState.androidAutoMargins`, suyos: el espejo del teléfono tiene los
+    // suyos) -- sin recorte y sin estirar; el rider mide la franja con el ojo en la moto.
+    val e = MirrorFrame.encajeOf(MirrorFrame.FIT, bmp.width, bmp.height, KoveState.androidAutoMargins.value)
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(RouteCasing.toArgb())

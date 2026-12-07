@@ -358,6 +358,7 @@ class MainActivity : ComponentActivity() {
                 // forma: lo da la puerta de entrar (`Conexión con la moto` -> `Iniciar mirroring`).
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
+                onAndroidAutoMargins = { margins -> androidAutoMarginsDoor(margins) },
                 onAndroidAuto = { on -> androidAutoDoor(on) },
                 onAndroidAutoStandalone = { on -> androidAutoStandaloneDoor(on) },
                 onInstallAutoIdentity = { installAutoIdentity() },
@@ -560,6 +561,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_MIRROR_MODE = "mirror_mode"
         const val KEY_MIRROR_TOP = "mirror_margin_top"
         const val KEY_MIRROR_BOTTOM = "mirror_margin_bottom"
+        const val KEY_AUTO_TOP = "android_auto_margin_top"
+        const val KEY_AUTO_BOTTOM = "android_auto_margin_bottom"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
          *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
          *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch

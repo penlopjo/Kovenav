@@ -249,6 +249,11 @@ object RemoteUiKeys {
     const val SETTINGS_MIRROR_TOP = "ajustes/mirror-top"
     const val SETTINGS_MIRROR_BOTTOM = "ajustes/mirror-bottom"
 
+    /** Sliders de encaje de la carta Android Auto (su pantalla, no se espeja). Claves de
+     *  teléfono, igual que las de Ajustes. */
+    const val ANDROID_AUTO_MARGIN_TOP = "aa/margin-top"
+    const val ANDROID_AUTO_MARGIN_BOTTOM = "aa/margin-bottom"
+
     /**
      * Las filas de **POI en la línea de ruta** de Ajustes: el tick de una categoría
      * (`RoadPois.CATS`, `gas`, `radar`, `comida`, …) escribe `KoveRuntime.roadPoiCats`, que es el

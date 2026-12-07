@@ -148,6 +148,7 @@ fun PhoneUi(
      *  espejo) no es puerta de la forma: lo da la puerta de entrar en el mirroring. */
     onMirrorMode: (String) -> Unit,
     onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
+    onAndroidAutoMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     /** **Android Auto** (Ajustes): la opción de la TFT. Off por defecto y sin prueba fisica en moto
      *  todavia (ver docs/android-auto.md). La forma Ajustes no se espeja, así que es solo de teléfono. */
     onAndroidAuto: (Boolean) -> Unit,
@@ -209,6 +210,7 @@ fun PhoneUi(
         onPanelAlpha = onPanelAlpha,
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
+        onAndroidAutoMargins = onAndroidAutoMargins,
         onAndroidAuto = onAndroidAuto,
         onAndroidAutoStandalone = onAndroidAutoStandalone,
         onInstallAutoIdentity = onInstallAutoIdentity,

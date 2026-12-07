@@ -104,6 +104,11 @@ object KoveState {
     val mirrorMode = MutableStateFlow(MirrorFrame.FIT)
     val mirrorMargins = MutableStateFlow(MirrorFrame.Margins())
 
+    /** Android Auto encaja por su cuenta: su vídeo (720x1280 vertical) tiene un encaje
+     *  distinto del del espejo del teléfono, y ajustar uno no debe mover el otro. Persistido
+     *  aparte (`KEY_AUTO_TOP`/`KEY_AUTO_BOTTOM`); mismo tipo y rango que los del espejo. */
+    val androidAutoMargins = MutableStateFlow(MirrorFrame.Margins())
+
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */
     val stepsKeys = MutableStateFlow<List<String>>(emptyList())

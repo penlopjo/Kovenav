@@ -98,6 +98,9 @@ internal data class PhoneUiActions(
     val onInstallAutoIdentity: () -> Unit,
     val onSelectAutoIdentity: () -> Unit,
     val onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
+    /** Sliders de encaje de la carta Android Auto: sus márgenes en la TFT, independientes
+     *  de los del espejo del teléfono. */
+    val onAndroidAutoMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onRequestBattery: () -> Unit,
     val onOpenAppSettings: () -> Unit,

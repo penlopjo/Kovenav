@@ -36,7 +36,7 @@ internal fun MirrorMarginControls(onChange: (MirrorFrame.Margins) -> Unit) {
 }
 
 @Composable
-private fun MirrorMarginSlider(label: String, key: String, value: Int, onChange: (Int) -> Unit) {
+internal fun MirrorMarginSlider(label: String, key: String, value: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Margen $label", fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
         Text("$value px", fontSize = KoveSp.BODY.sp, color = kovePalNow().accent)

@@ -5,12 +5,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorFrame
+import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.ui.theme.KoveSpace
+import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
 
 /**
@@ -112,4 +119,30 @@ internal fun PhoneUiAndroidAutoScreen(
             Text("Seleccionar credencial", maxLines = 1)
         }
     }
+
+    Section("Encaje en la TFT") {
+        // La moto pinta encima de la TFT su propia cabecera y pie (velocidad, rpm). Estos
+        // sliders reservan espacio para esas bandas y el vídeo de Android Auto encaja en la
+        // franja visible sin que se le tape la barra inferior. Márgenes propios de AA: el
+        // mirroring del teléfono tiene los suyos en Ajustes.
+        AndroidAutoMarginControls { act.onAndroidAutoMargins(it) }
+    }
+}
+
+@Composable
+private fun AndroidAutoMarginControls(onChange: (MirrorFrame.Margins) -> Unit) {
+    val margins by KoveState.androidAutoMargins.collectAsState()
+    MirrorMarginSlider("Cabecera", RemoteUiKeys.ANDROID_AUTO_MARGIN_TOP, margins.top) {
+        onChange(margins.copy(top = it))
+    }
+    MirrorMarginSlider("Pie", RemoteUiKeys.ANDROID_AUTO_MARGIN_BOTTOM, margins.bottom) {
+        onChange(margins.copy(bottom = it))
+    }
+    Text(
+        "Espacio reservado en la TFT para las bandas de la moto (velocidad, rpm). Reducirlo " +
+            "amplía el vídeo de Android Auto, pero puede ocultar su barra inferior. Sólo afecta " +
+            "a Android Auto; el mirroring del teléfono tiene los suyos en Ajustes.",
+        fontSize = KoveSp.META.sp,
+        fontFamily = FontFamily.Monospace,
+    )
 }
