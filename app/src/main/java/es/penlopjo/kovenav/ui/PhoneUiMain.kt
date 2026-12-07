@@ -140,6 +140,7 @@ internal fun PhoneUiMainScreen(
         { screen = PhoneUiScreen.Tracks },
     )
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
+    Tile("Android Auto", "Sesión autónoma (5277) · segunda pantalla OHU (5000) · credencial", { screen = PhoneUiScreen.AndroidAuto })
     Tile("Ajustes", "Enlace, telemetría, permisos, acceso y registro", { screen = PhoneUiScreen.Settings })
 
     // Next-turn strip: the rider glances at the phone, not the log.

@@ -429,6 +429,10 @@ fun PhoneUi(
                 bleDevices = bleDevices, bleStatus = bleStatus,
                 running = running, night = night, auto = auto, autoConnect = autoConnect,
             )
+            PhoneUiScreen.AndroidAuto -> PhoneUiAndroidAutoScreen(
+                form, act,
+                androidAuto = androidAuto, androidAutoStandalone = androidAutoStandalone,
+            )
             PhoneUiScreen.Settings -> {
                 // Las tres mitades de la forma, en el orden en que el rider la lee: el estado
                 // (enlace, moto, radares, permisos), las reglas (tipo de ruta, caminos legales,
@@ -444,8 +448,6 @@ fun PhoneUi(
                     acc = acc, qxs = qxs, nacc = nacc,
                     permsLoc = permsLoc, permsBgLoc = permsBgLoc, permsBle = permsBle, permsNotif = permsNotif,
                     overlayGranted = overlayGranted, batteryUnrestricted = batteryUnrestricted, census = census,
-                    androidAuto = androidAuto,
-                    androidAutoStandalone = androidAutoStandalone,
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
                 PhoneUiSettingsTail(form, act, log = log)

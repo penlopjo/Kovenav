@@ -7,10 +7,10 @@ import es.penlopjo.kovenav.core.RouteType
 
 /**
  * The levels of the phone menu. Each level is **one file** (see AGENTS.md, hard rule 9): `PhoneUiMain`,
- * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiSettings`, and `PhoneUi` only picks the
- * file to draw, so a rider rule is readable in one file and greppable by its screen.
+ * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
+ * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Search, Tracks, Connection, Settings }
+internal enum class PhoneUiScreen { Main, Search, Tracks, Connection, AndroidAuto, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
@@ -89,11 +89,11 @@ internal data class PhoneUiActions(
      *  El **camino** (pintado / espejo) no es una fila de Ajustes: el camino lo da la puerta de entrar
      *  (`Iniciar mirroring` con la pantalla encendida, y el pintado cuando la pantalla duerne). */
     val onMirrorMode: (String) -> Unit,
-    /** **Android Auto** (Ajustes): toggle de la opción que pinta Android Auto en la TFT. Es solo de
-     *  teléfono (Ajustes no se espeja); el anillo nunca lo ve. */
+    /** **Android Auto** (su carta, `PhoneUiAndroidAuto`): toggle de la opción que pinta Android Auto en
+     *  la TFT. Es solo de teléfono (esta carta no se espeja); el anillo nunca lo ve. */
     val onAndroidAuto: (Boolean) -> Unit,
-    /** **La opción autónoma** (Ajustes): la sesión propia de KoveNav al servidor de unidad
-     *  principal (5277). Solo de teléfono (Ajustes no se espeja); el anillo nunca lo ve. */
+    /** **La opción autónoma** (su carta): la sesión propia de KoveNav al servidor de unidad
+     *  principal (5277). Solo de teléfono (esta carta no se espeja); el anillo nunca lo ve. */
     val onAndroidAutoStandalone: (Boolean) -> Unit,
     val onInstallAutoIdentity: () -> Unit,
     val onSelectAutoIdentity: () -> Unit,

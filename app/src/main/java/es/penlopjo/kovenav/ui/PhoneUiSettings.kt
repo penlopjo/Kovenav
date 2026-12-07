@@ -72,8 +72,6 @@ internal fun PhoneUiSettingsScreen(
     overlayGranted: Boolean,
     batteryUnrestricted: Boolean,
     census: String,
-    androidAuto: Boolean,
-    androidAutoStandalone: Boolean,
 ) {
     var screen by form.screen
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
@@ -119,79 +117,6 @@ internal fun PhoneUiSettingsScreen(
                 fontSize = KoveSp.META.sp,
                 fontFamily = FontFamily.Monospace,
             )
-        }
-    }
-
-    Section("Android Auto") {
-        // The secondary screen is not the full Android Auto interface and has no handlebar input.
-        // El botón va en su propia línea: con chip + texto largo + botón en una sola fila el
-        // botón queda comprimido a un sliver inapto para tocar (se ve en el XML de la pantalla).
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
-        ) {
-            KoveStatusChip("Android Auto", androidAuto)
-            Text(
-                if (androidAuto) "on — segunda pantalla de Open Headunit; sin prueba en moto"
-                else "off",
-                style = KoveType.meta,
-                color = if (androidAuto) kovePalNow().warn else kovePalNow().soft,
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text(
-            "En Open Headunit activa Segunda pantalla → Transmisión de red (puerto 5000) y una ruta " +
-                "en Google Maps. Muestra mapa o indicaciones, no Android Auto completo ni mando. " +
-                "La transmisión puede ser visible para otros dispositivos de la red.",
-            style = KoveType.meta,
-        )
-        OutlinedButton(
-            onClick = { act.onAndroidAuto(!androidAuto) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (androidAuto) "Apagar" else "Encender", maxLines = 1)
-        }
-        // **La opción autónoma**: la sesión propia de KoveNav al servidor de unidad principal
-        // (5277), en vez de la segunda pantalla de Open Headunit. Experimental y sin prueba en
-        // moto: el texto dice eso y no afirma imagen, mando ni audio.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
-        ) {
-            KoveStatusChip("Autónomo", androidAutoStandalone)
-            Text(
-                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); experimental; sin prueba en moto"
-                else "off",
-                style = KoveType.meta,
-                color = if (androidAutoStandalone) kovePalNow().warn else kovePalNow().soft,
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text(
-            "Inicia el servidor de unidad principal en Android Auto (⋮ › Start head unit server) y " +
-                "selecciona antes una credencial autorizada. Sin autenticar el servidor; sin mando ni " +
-                "audio todavía. Las dos opciones de Android Auto no pueden estar encendidas a la vez.",
-            style = KoveType.meta,
-        )
-        OutlinedButton(
-            onClick = { act.onAndroidAutoStandalone(!androidAutoStandalone) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (androidAutoStandalone) "Apagar autónomo" else "Encender autónomo", maxLines = 1)
-        }
-        Text(
-            "Receptor propio en desarrollo: instala una credencial autorizada y selecciona su " +
-                "certificado; la opción autónoma de arriba la usa para diala al servidor de unidad " +
-                "principal. La sesión autónoma sigue experimental: sin prueba física en moto.",
-            style = KoveType.meta,
-        )
-        OutlinedButton(onClick = act.onInstallAutoIdentity, modifier = Modifier.fillMaxWidth()) {
-            Text("Instalar credencial", maxLines = 1)
-        }
-        OutlinedButton(onClick = act.onSelectAutoIdentity, modifier = Modifier.fillMaxWidth()) {
-            Text("Seleccionar credencial", maxLines = 1)
         }
     }
 

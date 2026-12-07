@@ -97,7 +97,7 @@ de tamaño y reensamblado de fragmentos por canal, y un intercambio de versión 
 conduce un `SSLEngine` sobre ese transporte; el llamador debe configurar tiempos de espera y cerrar la
 conexión al fallar. En JVM se ha negociado TLS 1.2 mutuo entre dos motores con certificados generados
 para la prueba, incluyendo registros TLS repartidos entre mensajes AAP; un pin incorrecto y un cliente
-no autorizado fallan. Estas piezas no están conectadas a Ajustes ni establecen una sesión: no cambian
+no autorizado fallan. Estas piezas no están conectadas al menú del teléfono ni establecen una sesión: no cambian
 la integración externa ni habilitan el receptor autónomo.
 `AutoTlsFrames.kt` cifra y descifra fragmentos AAP tras la negociación. Una prueba JVM intercambia
 mensajes cifrados en ambos sentidos y reensambla un mensaje de 32 KiB en dos fragmentos cifrados;
@@ -137,7 +137,7 @@ El contexto se ha probado con el transporte AAP solo en la JVM, no en Android.
 almacén de credenciales de Android y cuyo acceso haya autorizado el usuario mediante el selector
 de `KeyChain`. La clave no se copia al repositorio ni se empaqueta en el APK. El acceso es bloqueante
 y debe hacerse fuera del hilo principal; una credencial ausente o sin permiso falla explícitamente.
-En Ajustes → Android Auto, **Instalar credencial** abre el instalador de Android y **Seleccionar
+En la carta **Android Auto**, **Instalar credencial** abre el instalador de Android y **Seleccionar
 credencial** abre su selector; requiere un archivo PKCS#12 autorizado preparado fuera del APK.
 Android gestiona la instalación y la autorización del acceso. KoveNav comprueba que la clave y la
 cadena sean accesibles y guarda solo el alias en una preferencia excluida de copia y transferencia.
@@ -192,7 +192,8 @@ un servidor falso en loopback (`AutoStandaloneSessionTest`: versión, TLS 1.2, d
 apertura del canal 3, un mensaje de vídeo con acuse 0x8004 y cierre por el servidor → fase
 CLOSED). La misma posición experimental que la sonda: **sin autenticar el servidor**.
 
-Opción autónoma en Ajustes (2026-12-06): el interruptor **Autónomo** (`android_auto_standalone`,
+Opción autónoma (2026-12-06; desde el 2026-12-07 vive en su carta **Android Auto**, pidió el rider:
+no tiene sentido tenerla en Ajustes): el interruptor **Autónomo** (`android_auto_standalone`,
 off por defecto) diala al servidor de unidad principal (5277) con la sesión propia de KoveNav
 (`mirror/AndroidAutoStandaloneLink`: la secuencia de `AutoStandaloneSession`, decodificación
 H.264 y publicación a 2 imágenes/s para el latido del pintado). Mapa de canales confirmado contra
@@ -260,7 +261,7 @@ escritura del socket ocurría en el hilo principal (callback de MediaSession) y
 `NetworkOnMainThreadException` tumbaba la app; las teclas viajan ahora por el hilo propio
 `auto-key` de la puerta autónoma, con la puerta síncrona `canSendKey` para el log del miss.
 Repetir la pulsación física para cerrar el punto. La opción
-de Ajustes sigue utilizando la integración externa descrita abajo: **no es la solución autónoma
+de la carta **Android Auto** sigue utilizando la integración externa descrita abajo: **no es la solución autónoma
 solicitada**.
 
 ### Evidencia que falta: checklist de la próxima sesión con hardware
@@ -293,7 +294,7 @@ KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación 
 1. Inicia el servidor de unidad principal en Android Auto y conecta Open Headunit en Self Mode.
 2. En Open Headunit activa **Pantallas → Segunda pantalla → Transmisión de red**, puerto 5000.
    Inicia una ruta de Google Maps si la segunda pantalla no muestra contenido.
-3. En KoveNav activa **Android Auto** en Ajustes y conecta la moto. La TFT usa el camino pintado,
+3. En KoveNav, en la carta **Android Auto**, activa la opción y conecta la moto. La TFT usa el camino pintado,
    tanto con la pantalla del móvil encendida como apagada.
 
 KoveNav conecta solo a `127.0.0.1:5000`; no se conecta al 5277 ni establece la sesión Android Auto.
