@@ -55,6 +55,16 @@ internal fun MainActivity.androidAutoMarginsDoor(margins: MirrorFrame.Margins) {
     KoveLog.add("espejo", "márgenes de Android Auto: cabecera ${value.top} px · pie ${value.bottom} px")
 }
 
+internal fun MainActivity.androidAutoStretchDoor(on: Boolean) {
+    if (on == KoveState.androidAutoStretch.value) return
+    KoveState.androidAutoStretch.value = on
+    prefs.edit().putBoolean(MainActivity.KEY_AUTO_STRETCH, on).apply()
+    KoveLog.add(
+        "espejo",
+        "Android Auto: el vídeo ${if (on) "se estira a lo ancho (sin franjas laterales)" else "encaja proporcional (con franjas laterales)"}",
+    )
+}
+
 /** **La puerta de banco del espejo** (`es.penlopjo.kovenav.DEBUG_TFT_MIRROR`): lanza el diálogo de capturar con
  *  la misma ruta que el dedo del rider (`projectionLauncher` → `KoveRuntime.startMirror` con el resultado).
  *  La puerta del rider (`Iniciar mirroring`) pasa antes por `connectBike`, que pide la red del hotspot de la

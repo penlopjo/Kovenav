@@ -3,6 +3,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
@@ -24,12 +26,13 @@ import es.penlopjo.kovenav.ui.theme.KoveType
  * **Android Auto**, la carta propia que el rider pidió el 2026-12-07 («no tiene mucho sentido
  * tenerlo en ajustes»). Sale de `PhoneUiSettings.kt` **palabra por palabra** (regla dura 9:
  * partir es mover): las dos opciones, sus textos, sus botones y sus comentarios son los de antes;
- * sólo cambian de carta y se agrupan en tres secciones que el rider lee de arriba abajo: la
- * segunda pantalla de Open Headunit, la sesión autónoma y la credencial del receptor propio.
+ * sólo cambian de carta y se agrupan en secciones que el rider lee de arriba abajo: la
+ * segunda pantalla de Open Headunit, la sesión autónoma, la credencial del receptor propio y
+ * el encaje en la TFT (márgenes + estirar en horizontal).
  *
  * Las puertas viven en [PhoneUiActions] (`onAndroidAuto`, `onAndroidAutoStandalone`,
- * `onInstallAutoIdentity`, `onSelectAutoIdentity`) y el anillo nunca ve esta pantalla: igual que
- * Ajustes, no se espeja.
+ * `onInstallAutoIdentity`, `onSelectAutoIdentity`, `onAndroidAutoMargins`, `onAndroidAutoStretch`)
+ * y el anillo nunca ve esta pantalla: igual que Ajustes, no se espeja.
  */
 @Composable
 internal fun PhoneUiAndroidAutoScreen(
@@ -122,9 +125,25 @@ internal fun PhoneUiAndroidAutoScreen(
 
     Section("Encaje en la TFT") {
         // La moto pinta encima de la TFT su propia cabecera y pie (velocidad, rpm). Estos
-        // sliders reservan espacio para esas bandas y el vídeo de Android Auto encaja en la
-        // franja visible sin que se le tape la barra inferior. Márgenes propios de AA: el
-        // mirroring del teléfono tiene los suyos en Ajustes.
+        // controles reservan espacio para esas bandas y deciden cómo encaja el vídeo de
+        // Android Auto: «Estirar en horizontal» lo estira a lo ancho de la franja (desaparecen
+        // las franjas laterales) o lo encaja proporcional; los sliders afinan la franja.
+        // Márgenes y estirado propios de AA: el mirroring del teléfono tiene los suyos.
+        val stretch by KoveState.androidAutoStretch.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Estirar en horizontal", fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
+            Switch(
+                checked = stretch,
+                onCheckedChange = act.onAndroidAutoStretch,
+                modifier = Modifier
+                    .remoteUiTarget(
+                        RemoteUiKeys.ANDROID_AUTO_STRETCH,
+                        "Estirar en horizontal",
+                        { act.onAndroidAutoStretch(!stretch) },
+                    )
+                    .remoteUiRing(RemoteUiKeys.ANDROID_AUTO_STRETCH, KoveShape.FIELD.dp),
+            )
+        }
         AndroidAutoMarginControls { act.onAndroidAutoMargins(it) }
     }
 }

@@ -101,6 +101,9 @@ internal data class PhoneUiActions(
     /** Sliders de encaje de la carta Android Auto: sus márgenes en la TFT, independientes
      *  de los del espejo del teléfono. */
     val onAndroidAutoMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
+    /** Interruptor «Estirar en horizontal» de la carta Android Auto: estira el vídeo a lo
+     *  ancho de la franja (sin franjas laterales) o lo encaja proporcional. Sólo de teléfono. */
+    val onAndroidAutoStretch: (Boolean) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onRequestBattery: () -> Unit,
     val onOpenAppSettings: () -> Unit,

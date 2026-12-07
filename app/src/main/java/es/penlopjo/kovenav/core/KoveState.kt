@@ -109,6 +109,11 @@ object KoveState {
      *  aparte (`KEY_AUTO_TOP`/`KEY_AUTO_BOTTOM`); mismo tipo y rango que los del espejo. */
     val androidAutoMargins = MutableStateFlow(MirrorFrame.Margins())
 
+    /** Android Auto estira el vídeo a lo ancho de la franja (sin franjas laterales) o lo
+     *  encaja proporcional (con franjas). Persistido (`KEY_AUTO_STRETCH`). El espejo del
+     *  teléfono tiene su propio modo (`mirrorMode`); éste es sólo de Android Auto. */
+    val androidAutoStretch = MutableStateFlow(true)
+
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */
     val stepsKeys = MutableStateFlow<List<String>>(emptyList())

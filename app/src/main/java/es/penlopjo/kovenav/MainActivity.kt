@@ -359,6 +359,7 @@ class MainActivity : ComponentActivity() {
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
                 onAndroidAutoMargins = { margins -> androidAutoMarginsDoor(margins) },
+                onAndroidAutoStretch = { on -> androidAutoStretchDoor(on) },
                 onAndroidAuto = { on -> androidAutoDoor(on) },
                 onAndroidAutoStandalone = { on -> androidAutoStandaloneDoor(on) },
                 onInstallAutoIdentity = { installAutoIdentity() },
@@ -563,6 +564,7 @@ class MainActivity : ComponentActivity() {
         const val KEY_MIRROR_BOTTOM = "mirror_margin_bottom"
         const val KEY_AUTO_TOP = "android_auto_margin_top"
         const val KEY_AUTO_BOTTOM = "android_auto_margin_bottom"
+        const val KEY_AUTO_STRETCH = "android_auto_stretch"
         /** The mode of the handlebar remote (`RemoteControlManager.Mode`): `UI`, `MAP_ZOOM` or
          *  `MAP_PAN` (modo mapa zoom / modo mapa paneo, entered by `● long`). Written by
          *  the door `RemoteControlManager.modePersist` at the press of `● long`, and read at launch

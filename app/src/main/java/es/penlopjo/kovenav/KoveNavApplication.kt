@@ -77,6 +77,7 @@ class KoveNavApplication : Application() {
             prefs.getInt(MainActivity.KEY_AUTO_TOP, MirrorFrame.TOP_RESERVED),
             prefs.getInt(MainActivity.KEY_AUTO_BOTTOM, MirrorFrame.BOTTOM_RESERVED),
         ).normalized()
+        KoveState.androidAutoStretch.value = prefs.getBoolean(MainActivity.KEY_AUTO_STRETCH, true)
         RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }
         // The mode read at launch is logged here, not toasted: the toast belongs to the press (see
         // the door above), and the line of the mode read is the launch diagnosis the rider reads

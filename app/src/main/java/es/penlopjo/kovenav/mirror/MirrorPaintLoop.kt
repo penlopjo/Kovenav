@@ -198,8 +198,11 @@ private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     // cabecera y el pie que la moto pinta encima (velocidad, rpm) tapaban el pie de Android
     // Auto. El frame encaja en la franja visible de los sliders Margen Cabecera/Pie de la carta
     // Android Auto (`KoveState.androidAutoMargins`, suyos: el espejo del teléfono tiene los
-    // suyos) -- sin recorte y sin estirar; el rider mide la franja con el ojo en la moto.
-    val e = MirrorFrame.encajeOf(MirrorFrame.FIT, bmp.width, bmp.height, KoveState.androidAutoMargins.value)
+    // suyos) -- el rider mide la franja con el ojo en la moto. Con el interruptor
+    // «Estirar en horizontal» (`KoveState.androidAutoStretch`) el vídeo se estira a lo ancho
+    // de la franja y desaparecen las franjas laterales; apagado, encaja proporcional.
+    val mode = if (KoveState.androidAutoStretch.value) MirrorFrame.STRETCH else MirrorFrame.FIT
+    val e = MirrorFrame.encajeOf(mode, bmp.width, bmp.height, KoveState.androidAutoMargins.value)
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(RouteCasing.toArgb())

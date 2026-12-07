@@ -149,6 +149,7 @@ fun PhoneUi(
     onMirrorMode: (String) -> Unit,
     onMirrorMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
     onAndroidAutoMargins: (es.penlopjo.kovenav.core.MirrorFrame.Margins) -> Unit,
+    onAndroidAutoStretch: (Boolean) -> Unit,
     /** **Android Auto** (Ajustes): la opción de la TFT. Off por defecto y sin prueba fisica en moto
      *  todavia (ver docs/android-auto.md). La forma Ajustes no se espeja, así que es solo de teléfono. */
     onAndroidAuto: (Boolean) -> Unit,
@@ -211,6 +212,7 @@ fun PhoneUi(
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
         onAndroidAutoMargins = onAndroidAutoMargins,
+        onAndroidAutoStretch = onAndroidAutoStretch,
         onAndroidAuto = onAndroidAuto,
         onAndroidAutoStandalone = onAndroidAutoStandalone,
         onInstallAutoIdentity = onInstallAutoIdentity,

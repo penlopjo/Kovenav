@@ -253,6 +253,7 @@ object RemoteUiKeys {
      *  teléfono, igual que las de Ajustes. */
     const val ANDROID_AUTO_MARGIN_TOP = "aa/margin-top"
     const val ANDROID_AUTO_MARGIN_BOTTOM = "aa/margin-bottom"
+    const val ANDROID_AUTO_STRETCH = "aa/stretch"
 
     /**
      * Las filas de **POI en la línea de ruta** de Ajustes: el tick de una categoría
