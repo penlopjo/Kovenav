@@ -1,11 +1,11 @@
 package es.penlopjo.kovenav.mirror
 
-import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.RemoteCursor
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -15,6 +15,7 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLContext
 
 /**
@@ -53,6 +54,7 @@ internal class AndroidAutoStandaloneLink(
     @Volatile private var activeSession: AutoStandaloneSession? = null
 
     private val running = AtomicBoolean(false)
+    private val pendingRemoteFrameAt = AtomicLong(0)
     private val lock = Any()
 
     /**
@@ -75,9 +77,9 @@ internal class AndroidAutoStandaloneLink(
 
     override fun start() {
         check(running.compareAndSet(false, true))
+        RemoteCursor.active = false
         HandlebarKeyManager.addListener(handlebarListener)
-        // The QXS-001 remote is the door the rider actually presses: while this link is live its
-        // d-pad keys steer the projected UI instead of the phone volume (hard rule 2: one door).
+        // The QXS-001 remote controls projected focus only while a frame is available.
         RemoteControlManager.androidAutoKeyInterceptor = { key, isDown ->
             onAutoRemoteKey(key, isDown)
         }
@@ -95,6 +97,8 @@ internal class AndroidAutoStandaloneLink(
             running.set(false)
             state = "off"
             latestFrame = null
+            pendingRemoteFrameAt.set(0)
+            RemoteCursor.setAvailable(false)
         }
         try {
             socket?.close()
@@ -136,24 +140,93 @@ internal class AndroidAutoStandaloneLink(
         }
     }
 
-    /**
-     * The door the handlebar remote leaves for Android Auto. Since the bench verdict of
-     * 2026-12-07 no remote key goes to the session as a DPAD: none of them navigates the
-     * projected content (the content only accepts touches), and sending them stole the rider's
-     * volume on ▲▼ and moved phantom cursors in the gearhead chrome. The door stays open for a
-     * gesture->touch mapping when the rider chooses which gestures hand over.
-     */
+    /** QXS rotary experiment: left/right select the next focus target, centre activates it. */
     private fun onAutoRemoteKey(key: RemoteControlManager.Key, isDown: Boolean): Boolean {
-        // Veredicto de banco 2026-12-07 (tmp/device/2026-12-07-aa-preview): ninguna tecla del
-        // mando navega el contenido AA. Las DPAD viajan por el canal de entrada y gearhead las
-        // inyecta en la ventana con foco de su chrome (la barra), que las ignora; con
-        // disp_channel_id 1..4 mueven las superficies propias de gearhead (launcher,
-        // notificaciones) pero tampoco el contenido; el contenido solo acepta toques (campo 3).
-        // Mandarlas era robarle al rider el volumen (▲▼ capturadas y sin efecto) y mover cursores
-        // fantasma en el chrome. El mando vuelve a sus roles de siempre (volumen, musica, escape)
-        // y Android Auto se maneja tocando; la puerta queda para un mapeo gesto->toque cuando el
-        // rider decida que gestos entrega.
-        return false
+        if (!RemoteCursor.available) return false
+        val action = autoRemoteAction(key)
+        if (action == AutoRemoteAction.VOLUME) return false
+        if (action == AutoRemoteAction.OTHER) return false
+        val session = activeSession
+        if (session == null || !session.canSendKey()) {
+            if (isDown) KoveLog.add("mando", "Android Auto sin sesión: control no disponible")
+            return true
+        }
+        if (action == AutoRemoteAction.SELECT) {
+            // ● corto selecciona, ● retenido (>= LONG_MS) es BACK y ● muy retenido (HOME_MS) lleva el
+            // foco al pie (DPAD_DOWN): desde Waze es la única vía al menú general. El HOME de AA
+            // (tecla 3) dejó el contenido en negro (banco 20:46). Todo se decide al soltar salvo el
+            // muy largo, que sale con el timer. El doble ● no llega a la app (banco 20:01).
+            if (isDown) {
+                if (pendingSelect == null && !selectLongFired) {
+                    selectDownAt = SystemClock.elapsedRealtime()
+                    pendingSelect = keyWriter.schedule({
+                        selectLongFired = true
+                        pendingSelect = null
+                        KoveLog.add("mando", "● muy largo: foco al pie de Android Auto")
+                        sendRemoteKey(session, AutoInputKeys.DPAD_DOWN)
+                    }, HOME_MS, TimeUnit.MILLISECONDS)
+                }
+            } else {
+                val pending = pendingSelect
+                pendingSelect = null
+                pending?.cancel(false)
+                if (selectLongFired) {
+                    selectLongFired = false
+                } else if (pending != null) {
+                    if (SystemClock.elapsedRealtime() - selectDownAt >= RemoteControlManager.LONG_MS) {
+                        KoveLog.add("mando", "● largo: atrás en Android Auto")
+                        sendRemoteKey(session, AutoInputKeys.BACK)
+                    } else {
+                        KoveLog.add("mando", "● selecciona en Android Auto")
+                        sendRemoteKey(session, AutoInputKeys.DPAD_CENTER)
+                    }
+                }
+            }
+            return true
+        }
+        if (!isDown) return true
+        run {
+            val delta = if (action == AutoRemoteAction.PREVIOUS) -1 else 1
+            val requestedAt = SystemClock.elapsedRealtime()
+            KoveLog.add("mando", "${if (delta < 0) "◀" else "▶"} mueve la selección de Android Auto")
+            keyWriter.execute {
+                try {
+                    if (session.sendRotary(delta, SystemClock.elapsedRealtime())) {
+                        val sentAt = SystemClock.elapsedRealtime()
+                        pendingRemoteFrameAt.set(sentAt)
+                        KoveLog.add("mando", "selección Android Auto enviada en ${sentAt - requestedAt} ms")
+                    } else {
+                        KoveLog.add("mando", "selección Android Auto no enviada: sesión cerrada")
+                    }
+                } catch (e: Exception) {
+                    KoveLog.add("mando", "selección Android Auto no enviada: ${e.javaClass.simpleName}: ${e.message}")
+                }
+            }
+        }
+        return true
+    }
+
+    @Volatile private var pendingSelect: java.util.concurrent.ScheduledFuture<*>? = null
+    @Volatile private var selectLongFired = false
+    @Volatile private var selectDownAt = 0L
+
+    /** Press now, release after [RELEASE_DELAY_MILLIS]; runs on the key writer thread. */
+    private fun sendRemoteKey(session: AutoStandaloneSession, keycode: Int) {
+        keyWriter.execute {
+            if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
+                pendingRemoteFrameAt.set(SystemClock.elapsedRealtime())
+                keyWriter.schedule(
+                    { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+                    RELEASE_DELAY_MILLIS, TimeUnit.MILLISECONDS,
+                )
+                keyWriter.schedule(
+                    {
+                        if (session.sendVideoFocus()) KoveLog.add("android-auto", "foco de vídeo reenviado tras la tecla $keycode")
+                    },
+                    400L, TimeUnit.MILLISECONDS,
+                )
+            }
+        }
     }
 
     /**
@@ -209,6 +282,40 @@ internal class AndroidAutoStandaloneLink(
     }
 
     /**
+     * Swipe (banco 2026-12-07, patrón de selección de listas): el dedo toca en (x, y1),
+     * desliza en [SWIPE_STEPS] pasos hasta (x, y2) y se levanta. El contenido lo recibe
+     * como un gesto de dedo: la lista se desplaza, el mapa se panea. El proto tiene
+     * `PointerAction.MOVE=2`; la app solo mandaba DOWN/UP hasta esta puerta.
+     */
+    fun swipe(x: Int, y1: Int, y2: Int): Boolean {
+        val session = activeSession
+        if (session == null || !session.canSendKey()) {
+            KoveLog.add("android-auto", "banco: swipe ($x,$y1→$y2) sin sesión autónoma activa")
+            return false
+        }
+        KoveLog.add("android-auto", "banco: swipe ($x,$y1→$y2) → Android Auto")
+        keyWriter.execute {
+            if (!session.sendTouch(x, y1, AutoInputKeys.TOUCH_DOWN, SystemClock.elapsedRealtime())) {
+                return@execute
+            }
+            for (i in 1..SWIPE_STEPS) {
+                val y = y1 + (y2 - y1) * i / SWIPE_STEPS
+                keyWriter.schedule(
+                    { session.sendTouch(x, y, AutoInputKeys.TOUCH_MOVE, SystemClock.elapsedRealtime()) },
+                    i * SWIPE_STEP_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
+            keyWriter.schedule(
+                { session.sendTouch(x, y2, AutoInputKeys.TOUCH_UP, SystemClock.elapsedRealtime()) },
+                (SWIPE_STEPS + 1) * SWIPE_STEP_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+        return true
+    }
+
+    /**
      * Banco del diagnóstico del mando (2026-12-07): una tecla con `disp_channel_id`
      * variable. La tecla del mando real (campo 2 a 0) la inyecta gearhead en el display
      * 0 y el contenido no la ve; esta puerta prueba si otro canal la enruta al display
@@ -235,6 +342,7 @@ internal class AndroidAutoStandaloneLink(
 
     private fun run() {
         var codec: MediaCodec? = null
+        var publisher: AutoFramePublisher? = null
         try {
             val context = sslContext()
             if (context == null) {
@@ -245,6 +353,9 @@ internal class AndroidAutoStandaloneLink(
             }
             val s = Socket()
             socket = s
+            // Las teclas son tramas pequeñas: sin Nagle salen en el acto, no esperando al
+            // ACK pendiente de la trama anterior (el lazo de respuesta del mando lo agradece).
+            s.tcpNoDelay = true
             if (!running.get()) return
             s.connect(InetSocketAddress("127.0.0.1", 5277), 5_000)
             // 15 s de silencio del servidor caen la sesión: el mismo watchdog que la otra ruta.
@@ -270,9 +381,14 @@ internal class AndroidAutoStandaloneLink(
             // troceados y la unidad de acceso se reensambla entre ellos.
             val parser = H264AccessUnits()
             val bufferInfo = MediaCodec.BufferInfo()
-            var lastPicture = SystemClock.elapsedRealtime()
-            var lastPublished = 0L
+            // Estado del watchdog compartido entre el hilo lector y el worker de cuadros:
+            // el lector lo comprueba, el worker lo escribe al publicar cada frame.
+            val lastPicture = AtomicLong(SystemClock.elapsedRealtime())
+            val seenContent = AtomicBoolean(false)
+            val blackSince = AtomicLong(0L)
             var frames = 0L
+            var converted = 0L
+            var convertMs = 0L
             // Sondas de la sesión larga (2026-12-06): el decoder se configura una sola vez con el
             // primer SPS; si el servidor cambia de flujo a mitad de sesión (otro SPS), esto lo dice.
             // Y las estadísticas periódicas dicen si el vídeo sigue llegando mientras la TFT muestra
@@ -280,6 +396,52 @@ internal class AndroidAutoStandaloneLink(
             var units = 0L
             var lastStats = SystemClock.elapsedRealtime()
             var lastSps: ByteArray? = null
+            // La publicación vive en el worker "auto-frame": el hilo lector sólo hace la copia
+            // en bloque y libera el buffer del decoder (la conversión píxel a píxel retrasaba la
+            // entrega de los frames siguientes y el ack de vídeo, banco 2026-12-07).
+            val publisherLocal = AutoFramePublisher { bitmap, convertMillis ->
+                converted++
+                convertMs += convertMillis
+                synchronized(lock) {
+                    if (!running.get()) {
+                        bitmap.recycle()
+                        return@AutoFramePublisher
+                    }
+                    frames++
+                    latestFrame = AutoVideoFrame(bitmap, frames)
+                    // El tap del teléfono se lleva su propia copia de la referencia:
+                    // la activity lo pinta aunque el pintado no lo consume (mesa sin TFT).
+                    AutoPreviewTap.frame = latestFrame
+                    state = "decoding"
+                    RemoteCursor.setAvailable(true)
+                }
+                lastPicture.set(SystemClock.elapsedRealtime())
+                if (androidAutoContentIsBlack(bitmap)) {
+                    if (blackSince.get() == 0L) blackSince.set(lastPicture.get())
+                } else {
+                    seenContent.set(true)
+                    blackSince.set(0L)
+                }
+                val sentAt = pendingRemoteFrameAt.getAndSet(0)
+                if (sentAt != 0L) {
+                    KoveLog.add("android-auto", "primer frame tras mando: ${lastPicture.get() - sentAt} ms desde envío")
+                }
+                if (lastPicture.get() - lastStats >= 10_000) {
+                    lastStats = lastPicture.get()
+                    val ping = activeSession
+                    KoveLog.add(
+                        "android-auto",
+                        "vídeo: $units unidades recibidas, $frames frames publicados" +
+                            " · conversión media ${if (converted > 0) convertMs / converted else 0} ms" +
+                            (ping?.let { " · pings ${it.pingsSent} · pongs ${it.pongsReceived}" } ?: ""),
+                    )
+                }
+                if (frames == 1L) {
+                    KoveLog.add("android-auto", "primer frame decodificado (${bitmap.width}x${bitmap.height})")
+                }
+            }
+
+            publisher = publisherLocal
 
             fun drain() {
                 while (running.get()) {
@@ -287,36 +449,9 @@ internal class AndroidAutoStandaloneLink(
                     if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return
                     if (index < 0) continue
                     try {
-                        val now = SystemClock.elapsedRealtime()
-                        val image = if (now - lastPublished >= 500) decoder.getOutputImage(index) else null
+                        val image = decoder.getOutputImage(index)
                         if (image != null) {
-                            val bitmap: Bitmap = image.use { androidAutoImageToBitmap(it) }
-                            synchronized(lock) {
-                                if (!running.get()) {
-                                    bitmap.recycle()
-                                    return
-                                }
-                                frames++
-                                latestFrame = AutoVideoFrame(bitmap, frames)
-                                // El tap del teléfono se lleva su propia copia de la referencia:
-                                // la activity lo pinta aunque el pintado no lo consume (mesa sin TFT).
-                                AutoPreviewTap.frame = latestFrame
-                                state = "decoding"
-                            }
-                            lastPicture = SystemClock.elapsedRealtime()
-                            lastPublished = lastPicture
-                            if (now - lastStats >= 10_000) {
-                                lastStats = now
-                                val ping = activeSession
-                                KoveLog.add(
-                                    "android-auto",
-                                    "vídeo: $units unidades recibidas, $frames frames publicados" +
-                                        (ping?.let { " · pings ${it.pingsSent} · pongs ${it.pongsReceived}" } ?: ""),
-                                )
-                            }
-                            if (frames == 1L) {
-                                KoveLog.add("android-auto", "primer frame decodificado (${bitmap.width}x${bitmap.height})")
-                            }
+                            image.use { publisherLocal.submit(androidAutoImageCopy(it)) }
                         }
                     } finally {
                         decoder.releaseOutputBuffer(index, false)
@@ -357,7 +492,12 @@ internal class AndroidAutoStandaloneLink(
                 }
                 while (running.get()) {
                     drain()
-                    check(SystemClock.elapsedRealtime() - lastPicture < 15_000) { "15 s sin imagen" }
+                    check(SystemClock.elapsedRealtime() - lastPicture.get() < 15_000) { "15 s sin imagen" }
+                    // "Salir" del lanzador deja el contenido negro y el servidor abierto: sin señal de
+                    // cierre, un negro sostenido tras haber visto contenido es la salida a KoveNav.
+                    check(!seenContent.get() || blackSince.get() == 0L || SystemClock.elapsedRealtime() - blackSince.get() < BLACK_EXIT_MS) {
+                        "$AUTO_RIDER_EXIT (contenido negro ${BLACK_EXIT_MS / 1000} s)"
+                    }
                     val index = decoder.dequeueInputBuffer(10_000)
                     if (index < 0) continue
                     val input = checkNotNull(decoder.getInputBuffer(index))
@@ -397,6 +537,7 @@ internal class AndroidAutoStandaloneLink(
             }
             socket = null
             activeSession = null
+            publisher?.shutdown()
             if (codec != null) {
                 try {
                     codec.release()
@@ -415,6 +556,10 @@ internal class AndroidAutoStandaloneLink(
          * experimental remote's known edge, documented in docs/android-auto.md.
          */
         private const val RELEASE_DELAY_MILLIS = 80L
+        private const val HOME_MS = 1500L
+        private const val BLACK_EXIT_MS = 3000L
+        private const val SWIPE_STEP_MILLIS = 30L
+        private const val SWIPE_STEPS = 8
     }
 
     private fun fail(reason: String) {
@@ -422,7 +567,9 @@ internal class AndroidAutoStandaloneLink(
             if (!running.get()) return
             lastError = reason
             latestFrame = null
+            pendingRemoteFrameAt.set(0)
             state = "failed"
+            RemoteCursor.setAvailable(false)
             KoveLog.add("android-auto", "sesión autónoma no disponible: $reason; vuelve el mapa")
         }
     }

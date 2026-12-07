@@ -1,5 +1,26 @@
 # Android Auto en la TFT
 
+## Latencia del lazo de respuesta (2026-12-07)
+
+El rider informó que la sesión autónoma va lenta en la TFT. El lazo de respuesta es
+mando → tecla al socket → gearhead codifica → vídeo → decodificar → pintar, y el
+cuello de botella estaba en la entrega de frames: la conversión YUV→RGB (~45 ms en
+720x1280) se hacía **en el hilo lector del socket**, con el buffer de salida del
+decoder retenido durante toda la conversión, lo que retrasaba los frames siguientes y
+el ack de vídeo que pacea el servidor. Cambios (`mirror/AutoFramePublisher.kt`,
+`AndroidAutoImage.kt`, `AndroidAutoStandaloneLink.kt`):
+
+- el hilo lector sólo paga la **copia en bloque** de los planos y libera el buffer del
+  decoder en el acto; la conversión píxel a píxel vive en un worker propio `auto-frame`;
+- el worker conserva **sólo el último** frame recibido (los intermedios se descartan):
+  el latido del pintado (30 Hz) no puede mostrarlos todos y una cola sólo sumaría latencia;
+- el chequeo de contenido negro (muestreo `getPixel`) y las estadísticas pasan al worker;
+  el watchdog de 15 s lee `lastPicture`/`seenContent`/`blackSince` con atómicos;
+- `TCP_NODELAY` en el socket de sesión: las tramas de tecla salen sin esperar al Nagle.
+
+**Pendiente de medir en la moto/banco**: el lazo completo (primer frame tras mando) y
+las imágenes/s estables. No se afirma mejora numérica sin esa medición.
+
 ## Trabajo en curso: unidad principal propia
 
 El objetivo actual es establecer la sesión en KoveNav sin Open Headunit. En una sonda independiente
