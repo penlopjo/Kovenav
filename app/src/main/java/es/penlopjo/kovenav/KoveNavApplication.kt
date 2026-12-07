@@ -110,7 +110,7 @@ class KoveNavApplication : Application() {
         KoveState.osmRouterHost.value = osmPrefs.getString(MainActivity.KEY_OSM_HOST, OsmRouter.DEFAULT_HOST)
             ?: OsmRouter.DEFAULT_HOST
         KoveLog.add("ruta", "router ${KoveState.osmRouterHost.value} · familia ${RouteFamily.labelOf(KoveState.legalPathsOnly.value)}")
-        val autoConnectOn = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, false)
+        val autoConnectOn = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, BleAutoConnect.DEFAULT_ENABLED)
         KoveState.autoConnect.value = autoConnectOn
         if (autoConnectOn) BleAutoConnect.startBackgroundScan(this)
     }

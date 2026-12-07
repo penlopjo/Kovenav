@@ -38,6 +38,14 @@ import java.util.UUID
 object BleAutoConnect {
 
     const val KEY_AUTO_CONNECT = "auto_connect"
+
+    /**
+     * La conexión automática viene **activada** por defecto: el manillar es el único control
+     * en carretera y un interruptor que nace apagado deja al rider sin teclas sin saberlo.
+     * Quien no tenga moto sólo paga un escaneo BLE de bajo consumo; quien la tenga, conecta
+     * solo. Un solo punto de verdad para los dos lectores del defecto.
+     */
+    const val DEFAULT_ENABLED = true
     const val ACTION_BLE_FOUND = "es.penlopjo.kovenav.action.BLE_AUTO_FOUND"
     const val EXTRA_AUTO_MAC = "auto_ble_mac"
     internal const val COOLDOWN_MS = 15_000L

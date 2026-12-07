@@ -145,7 +145,7 @@ internal fun MainActivity.connectBike(mac: String, ssid: String) {
 }
 
 internal fun MainActivity.loadAutoConnect() {
-    KoveState.autoConnect.value = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, false)
+    KoveState.autoConnect.value = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, BleAutoConnect.DEFAULT_ENABLED)
 }
 
 internal fun MainActivity.toggleAutoConnect() {
