@@ -297,9 +297,10 @@ KoveNav recibe únicamente el vídeo auxiliar de Open Headunit, una aplicación 
    tanto con la pantalla del móvil encendida como apagada.
 
 KoveNav conecta solo a `127.0.0.1:5000`; no se conecta al 5277 ni establece la sesión Android Auto.
-Decodifica el H.264, limita la publicación a dos imágenes por segundo y **rellena la TFT vertical
-con recorte centrado (cover)** desde el 2026-12-06 (antes: imagen completa con bandas negras; el
-rider pidió pantalla completa). Si no recibe imagen durante 15 segundos o se cierra la
+Decodifica el H.264, limita la publicación a dos imágenes por segundo y encaja el frame en la
+**franja visible** (sliders Margen Cabecera/Pie) desde el 2026-12-07; antes fue cover a sangre
+completa desde el 2026-12-06 (el rider pidió pantalla completa) hasta que se vio que la moto pinta
+por encima cabecera y pie y tapaba los extremos del frame. Si no recibe imagen durante 15 segundos o se cierra la
 conexión, vuelve al mapa de KoveNav y reintenta tras 30 segundos. La salida auxiliar muestra mapa
 o indicaciones, **no** toda la interfaz de Android Auto; KoveNav no envía teclas a Open Headunit
 ni gestiona su audio.
@@ -464,6 +465,13 @@ real y el primer frame se pinta en la TFT. El servidor manda foco de audio (`0x1
   legacy `margin_width`/`margin_height` (por perfil de moto); KoveNav usa los `ui_config` nuevos.
   Evidencia de campo: `tft_2147.png` (banda arriba 0 px, lados sólo el canto ~8 px del vídeo, facet bar
   entera en y=962..986); el rider dio el visto bueno (`tft_2147_marcado.png`).
+- **Franja de pintado (2026-12-07)**: el cover a sangre completa dejaba el pie de Android Auto bajo
+  la cabecera y el pie que **la moto** pinta encima (velocidad, rpm): esas bandas físicas no son las
+  del frame del teléfono. El pintado (`scaleAndroidAutoFrame`, puerta compartida por las dos vías)
+  encaja ahora el frame en la **franja visible** de los sliders Margen Cabecera/Pie — la misma mesa
+  `MirrorFrame.encajeOf` que el espejo del teléfono —, sin recorte y sin estirar. La reserva 128/256
+  sigue siendo hipótesis de diseño: el rider la mide con el ojo en la moto (regla 4: bandas medidas,
+  nunca presupuestadas). El `ui_config.margins` de arriba queda declarado igual (abajo 48).
 - El canal 5 recibe `id 0x0` (2058 B, contador que crece, sin código de inicio H.264 en los primeros
   bytes), `0x8001` y `0x8002` (binding vacío), **pero solo en las sesiones donde se manipula el
   teléfono**; no son la causa de la caída. La sonda con recuento de códigos de inicio lleva instalada
@@ -491,8 +499,10 @@ de 800 × 480, con un mapa de Google Maps. Una medición separada registró byte
 40 segundos con el móvil dormido; no demuestra por sí sola el contenido de cada fotograma ni la
 recepción en la TFT. Esta salida es una imagen auxiliar (mapa o indicaciones), no la interfaz
 completa de Android Auto ni el mando. El encaje de la TFT vertical era conservar la imagen
-completa con bandas, sin recortar; desde el 2026-12-06 es **cover** (rellena, recorte centrado,
-proporción conservada) porque el rider pidió pantalla completa.
+completa con bandas, sin recortar; desde el 2026-12-06 fue **cover** (rellena, recorte centrado,
+proporción conservada) porque el rider pidió pantalla completa, y desde el 2026-12-07 vuelve a la
+**franja visible** de los sliders Margen Cabecera/Pie (sin recorte), porque la moto pinta por encima
+su cabecera y su pie y tapaban los extremos del frame.
 
 Fuentes: [guía de segunda pantalla de Open Headunit](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/tools/second-screen/BUILDERS-GUIDE.md)
 y [salida TCP de la misma versión](https://github.com/andreknieriem/open-headunit/blob/v.4.2.0-beta1/app/src/main/java/com/andrerinas/openheadunit/secondscreen/network/NetworkStreamOutput.kt).

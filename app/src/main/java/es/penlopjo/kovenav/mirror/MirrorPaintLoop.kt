@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.AndroidAutoPaintRules
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
@@ -15,7 +16,6 @@ import android.graphics.RectF
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toArgb
 import es.penlopjo.kovenav.ui.theme.RouteCasing
-import es.penlopjo.kovenav.core.AndroidAutoFrameFit
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -190,17 +190,24 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
 }
 
 
-/** Fits the complete secondary screen into the portrait panel without cropping. */
+/** Fits the complete secondary screen into the visible band without cropping. */
 private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     val targetW = MirrorService.TFT_WIDTH
     val targetH = MirrorService.TFT_HEIGHT
-    // **Cover**: la TFT pide pantalla completa (campo 2026-12-06); el excedente lateral se
-    // recorta centrado y la proporción de Android Auto se conserva (no se estira).
-    val fit = AndroidAutoFrameFit.cover(bmp.width, bmp.height, targetW, targetH)
+    // **La franja, no el lienzo entero** (campo 2026-12-07): a sangre completa (cover), la
+    // cabecera y el pie que la moto pinta encima (velocidad, rpm) tapaban el pie de Android
+    // Auto. El frame encaja ahora en la franja visible de los sliders Margen Cabecera/Pie --
+    // la misma mesa que el espejo del teléfono (`MirrorFrame.encajeOf`) -- sin recorte y sin
+    // estirar; el rider mide la franja con el ojo en la moto.
+    val e = MirrorFrame.encajeOf(MirrorFrame.FIT, bmp.width, bmp.height, KoveState.mirrorMargins.value)
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(RouteCasing.toArgb())
-    canvas.drawBitmap(bmp, null, RectF(fit.left, fit.top, fit.right, fit.bottom), Paint(Paint.FILTER_BITMAP_FLAG))
+    canvas.drawBitmap(
+        bmp, null,
+        RectF(e.x.toFloat(), e.y.toFloat(), (e.x + e.w).toFloat(), (e.y + e.h).toFloat()),
+        Paint(Paint.FILTER_BITMAP_FLAG),
+    )
     return out
 }
 
