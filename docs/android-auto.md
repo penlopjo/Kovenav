@@ -487,6 +487,36 @@ real y el primer frame se pinta en la TFT. El servidor manda foco de audio (`0x1
   en el manillar Kove y confirmar en el log `mando: ▲ → Android Auto (keycode 19)` (acierto) o el miss;
   si no aparece ninguna línea, las teclas no llegan a la app (conexión BLE/AVRCP del mando).
 
+## Estado 2026-12-07 (tarde): el mando queda absuelto; el servidor del 5277 es gearhead, verificado
+
+- **Identidad del servidor, probada en runtime**: el socket LISTEN de `127.0.0.1:5277` es **uid 10135 =
+  `com.google.android.projection.gearhead`** (`/proc/net/tcp6` + `cmd package list packages -U`,
+  2026-12-07 13:26); el lado cliente de KoveNav es uid 10547. Rabidash (uid 10540) no participa y ni
+  siquiera corría. Esto confirma en runtime lo que el dex ya decía: el servidor de head-unit del 5277
+  lo arranca Android Auto (`⋮ › Start head unit server`), y **quien cierra la sesión es gearhead**.
+  gearhead hace de fuente: codifica el vídeo (`c2.mtk.avc.encoder`) y graba el audio a 48 kHz/2ch y
+  16 kHz/1ch (`gearhead:car`, `AudioRecordImpl`) — los rates exactos que KoveNav anuncia.
+- **Veredicto del mando (instrumentación `debb653` + campo 13:19–13:22)**: el mando **no** cierra la
+  sesión. Sesión 13:20:45→13:21:01: murió por **EOF limpio del servidor** tras 268 mensajes de vídeo
+  **sin que saliera ningún evento de tecla** (el press lanzó contra un socket que el servidor ya
+  cerraba; el release encontró `phase == CLOSED`). Sesión 13:21:36→13:22:28: murió **sin pulsar nada**.
+  Y en el log previo hay caídas de 8 s, 31 s y 45 s sin tecla. El orden de las líneas (el miss «la
+  tecla no llegó» **antes** del cierre del reader) confirma que el socket ya moría al pulsar. Evidencia:
+  `tmp/device/2026-12-07-aa-key-instrumented/notes.txt` y `tmp/device/2026-12-07-aa-key-closes/`.
+- **Arreglo menor en el mismo commit**: el release sintetizado solo se programa si el press salió al
+  socket (antes, un press fallido y un release 80 ms después que sí salía dejaban un key-up huérfano,
+  sesión de las 13:20:11); y la línea de fallo registra `e.javaClass.simpleName` además del mensaje —
+  en campo el mensaje llegó `null` y la línea no dijo qué mató el socket.
+- **La duración de la sesión no es determinista**: la sesión de las 13:23 superó los 7 min (114+ pings
+  sin cortes), frente a las de 8–52 s de las 12:52–13:22. El corte no correlaciona con pulsaciones.
+- **Siguiente paso medido**: el log del servidor es el logcat, pero el buffer principal se inunda con
+  `AudioRecordImpl`/`MediaCodec` y los eventos de sesión se pierden en segundos. Captura viva a fichero
+  (`tmp/device/2026-12-07-server-identity/logcat.log`); cuando la sesión caiga, las líneas de gearhead
+  en el timestamp del cierre dirán **por qué** cierra. Sospechas vivas (sin verificar): la unidad
+  principal declarada está incompleta (faltan los servicios de fase 3: Bluetooth, MediaPlayback,
+  MediaSource, NavigationStatus); un quirk de rotación de sesiones de gearhead; o el entorno
+  (wifi/hotspot).
+
 ## Alternativa con Open Headunit (prueba del 2026-12-06)
 
 Open Headunit 4.2.0-beta1, como aplicación independiente, consiguió abrir Android Auto en modo

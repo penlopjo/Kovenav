@@ -124,12 +124,15 @@ internal class AndroidAutoStandaloneLink(
             return
         }
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        writeKey(session, keycode, true, SystemClock.elapsedRealtime())
-        keyWriter.schedule(
-            { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
-            RELEASE_DELAY_MILLIS,
-            TimeUnit.MILLISECONDS,
-        )
+        // El release solo se programa si el press salió: un release huérfano (key-up sin
+        // key-down) es basura que el servidor nunca pidió (sesión de las 13:20).
+        if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
+            keyWriter.schedule(
+                { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+                RELEASE_DELAY_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }
     }
 
     /**
@@ -166,34 +169,42 @@ internal class AndroidAutoStandaloneLink(
         }
         autoKeyPending = true
         KoveLog.add("manillar", "mando: $word → Android Auto (keycode $keycode)")
-        writeKey(session, keycode, true, SystemClock.elapsedRealtime())
-        keyWriter.schedule(
-            { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
-            RELEASE_DELAY_MILLIS,
-            TimeUnit.MILLISECONDS,
-        )
+        // El release solo se programa si el press salió: un release huérfano (key-up sin
+        // key-down) es basura que el servidor nunca pidió (sesión de las 13:20).
+        if (writeKey(session, keycode, true, SystemClock.elapsedRealtime())) {
+            keyWriter.schedule(
+                { writeKey(session, keycode, false, SystemClock.elapsedRealtime()) },
+                RELEASE_DELAY_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }
         return true
     }
 
     /**
      * Escribe un evento de tecla y nombra el fallo en el log: un socket muerto entre la
      * puerta [canSendKey] y la escritura no puede matar el hilo escritor en silencio -- la
-     * puerta de re-dial reporta la sesión perdida.
+     * puerta de re-dial reporta la sesión perdida. Devuelve si el evento salió de verdad: un
+     * press que no llegó no programa su release sintetizado, para que el servidor nunca vea un
+     * key-up sin key-down (el release huérfano de la sesión de las 13:20).
      */
-    private fun writeKey(session: AutoStandaloneSession, keycode: Int, down: Boolean, timestampMillis: Long) {
+    private fun writeKey(session: AutoStandaloneSession, keycode: Int, down: Boolean, timestampMillis: Long): Boolean {
         val edge = if (down) "press" else "release"
         try {
             // sendKey devuelve true solo si los bytes salieron al socket; false si la sesión ya
             // estaba cerrada; y lanza si el socket murió entre la puerta canSendKey y la escritura.
-            // Las tres líneas dicen, sin ambigüedad, si la tecla llegó al servidor o no.
+            // Las tres líneas dicen, sin ambigüedad, si la tecla llegó al servidor o no. La clase
+            // de la excepción viaja con el mensaje: en campo el mensaje llegó `null` y la línea
+            // no dijo qué mató el socket.
             if (session.sendKey(keycode, down, timestampMillis)) {
                 KoveLog.add("manillar", "la tecla $keycode ($edge) salió al socket del servidor")
-            } else {
-                KoveLog.add("manillar", "la tecla $keycode ($edge) no se envió: la sesión ya estaba cerrada")
+                return true
             }
+            KoveLog.add("manillar", "la tecla $keycode ($edge) no se envió: la sesión ya estaba cerrada")
         } catch (e: Exception) {
-            KoveLog.add("manillar", "la tecla $keycode ($edge) no llegó al servidor (socket cerrado): ${e.message}")
+            KoveLog.add("manillar", "la tecla $keycode ($edge) no llegó al servidor (socket cerrado): ${e.javaClass.simpleName}: ${e.message}")
         }
+        return false
     }
 
     private fun run() {
