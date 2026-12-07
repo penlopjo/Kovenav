@@ -87,7 +87,27 @@ object QxsMediaRemote {
             if (direction == RemoteControlManager.DIR_MUTE) return
             val arrow = if (direction == RemoteControlManager.DIR_HIGHER) "▲" else "▼"
             val handled = RemoteControlManager.onVolumeDirection(direction)
-            setCurrentVolume(VOL_REST)
+            if (!handled) {
+                // El anillo y el mapa no atendieron la tecla (menú, preview de AA, bolsillo):
+                // la tecla es del rider y el volumen del sistema se mueve con su barra. Banco
+                // 2026-12-07: devolver false al framework no bastaba -- «el volumen realmente
+                // no sube» --, así que la app mueve el stream de música y pinta su barra.
+                val am = appContext?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+                if (am != null) {
+                    val dir = if (direction == RemoteControlManager.DIR_HIGHER) {
+                        android.media.AudioManager.ADJUST_RAISE
+                    } else {
+                        android.media.AudioManager.ADJUST_LOWER
+                    }
+                    am.adjustStreamVolume(
+                        android.media.AudioManager.STREAM_MUSIC, dir,
+                        android.media.AudioManager.FLAG_SHOW_UI,
+                    )
+                    RemoteControlManager.volumeCueAt = System.currentTimeMillis()
+                    RemoteControlManager.volumeCueDir = if (direction == RemoteControlManager.DIR_HIGHER) 1 else -1
+                }
+            }
+            syncResting()
             KoveLog.add(
                 "mando",
                 "proveedor de volumen $arrow dir=$direction " +
@@ -95,11 +115,12 @@ object QxsMediaRemote {
             )
         }
 
-        /** Absolute path, not used with relative control: the resting value is kept so the
-         *  phone volume bar does not drift. */
+        /** Absolute path, not used with relative control: the resting value follows the real
+         *  stream so the phone volume bar does not drift (campo 2026-12-07: «baja al momento»
+         *  -- el provider devolvía 50 en cada pulsación y la barra saltaba a la mitad). */
         override fun onSetVolumeTo(newVolume: Int) {
             KoveLog.add("mando", "volumen absoluto: $newVolume")
-            setCurrentVolume(VOL_REST)
+            syncResting()
         }
     }
 
@@ -141,7 +162,20 @@ object QxsMediaRemote {
         s.setMetadata(metadataOf())
     }
 
+    /** The context of [start], so the relative provider can move the real music stream. */
+    @Volatile private var appContext: Context? = null
+
+    /** Reports the provider the real level of the music stream: the band the session claims
+     *  must never contradict the volume bar the rider sees. */
+    private fun syncResting() {
+        val am = appContext?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+        val v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        volume.setCurrentVolume(if (max > 0) v * VOL_MAX / max else VOL_REST)
+    }
+
     fun start(context: Context) {
+        appContext = context
         if (session != null) return
         val s = try {
             MediaSessionCompat(context, SESSION_TAG)

@@ -155,6 +155,13 @@ object RemoteControlManager {
     @Volatile
     var androidAutoKeyInterceptor: ((Key, Boolean) -> Boolean)? = null
 
+    /** Cue del OSD de volumen: cuando ▲▼ atiende el volumen del sistema (no el anillo ni el
+     *  mapa), [QxsMediaRemote] apunta aquí cuándo y hacia dónde; las superficies que pintan el
+     *  frame (la preview de banco y, más adelante, el pintado de la TFT) muestran su marcador
+     *  unos segundos: en la moto el rider mira la TFT, y la barra del teléfono no se ve allí. */
+    @Volatile var volumeCueAt = 0L
+    @Volatile var volumeCueDir = 0
+
     /** The mode the rider is in. **UI by default** (see the class docs): the ring, with the
      *  zoom inside it as the `+` / `−` tiles. The UI side reads this flow, so the border of
      *  the ring is painted only in UI mode, and the two screens and the panel read the same
@@ -324,9 +331,15 @@ object RemoteControlManager {
         }
         if (keyCode < 0) return false
         lastCode = keyCode
+        // ▲▼ tienen dos vidas: el anillo (modo UI con objetivos en la pantalla) y el mapa
+        // (zoom/paneo delante). Cuando ninguna las atiende -- el menú, la preview de AA, el
+        // móvil en el bolsillo -- la tecla pertenece al volumen del sistema. Banco 2026-12-07:
+        // «el volumen realmente no sube» -- capturadas para una acción que no tenía nada que
+        // hacer, el provider se las comía y el volumen del sistema nunca se movía.
+        val answered = modeInFront() != Mode.UI || RemoteUiFocus.activeTargets().isNotEmpty()
         onKey(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         onKey(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        return true
+        return answered
     }
 
     /** One key event of the remote. Returns true when consumed, so the keys do not change
