@@ -116,6 +116,11 @@ object WifiProbe {
     /** How long the arm waits for Android to join the saved hotspot before saying it failed. */
     internal const val ARM_TIMEOUT_MS = 25_000L
 
+    /** Reintentos del auto-join: Android puede tardar en aceptar la sugerencia, así que se
+     *  vuelve a pedir cada [JOIN_RETRY_MS] hasta entrar ([JOIN_RETRY_MAX] veces) o rendirse. */
+    internal const val JOIN_RETRY_MS = 5_000L
+    internal const val JOIN_RETRY_MAX = 12
+
     /**
      * The bike WiFi **saved in the phone** (the app's own record, key `hotspot_ssid`).
      * The pref is filled the first time the phone joins `CQKY_…`, and that is exactly the
@@ -247,6 +252,7 @@ object WifiProbe {
     internal var armedMac = ""
     internal var armedSsid = ""
     internal var armWatchJob: Job? = null
+    internal var joinRetryJob: Job? = null
 
     internal val _joinLanded = MutableStateFlow<String?>(null)
 

@@ -37,6 +37,8 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
         val gone = lastBike
         if (gone != null) {
             resuggestBike(app, gone)
+            // No se rinde al primer intento: se vuelve a sugerir hasta volver a entrar.
+            startJoinRetry(app, gone)
             if (KoveState.serviceRunning.value) {
                 publish("Saliste del hotspot $gone: el mirroring se para")
                 KoveRuntime.stopMirror(app)
@@ -45,6 +47,8 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
         lastBike = null
         return
     }
+    // Dentro del hotspot: el reintento ya no tiene nada que sugerir.
+    stopJoinRetry()
     val firstTime = lastBike != bike.ssid
     lastBike = bike.ssid
     val armed = armedSsid.isNotEmpty() && armedSsid == bike.ssid

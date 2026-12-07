@@ -7,6 +7,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * **La puerta de unirse al hotspot de la moto, sola.** Sale de `WifiProbe.kt` por la regla dura 9 de
@@ -42,6 +43,40 @@ internal fun WifiProbe.armBikeConnect(mac: String, ssid: String) {
             disarmBikeConnect("el teléfono no entró en $s")
         }
     }
+}
+
+/**
+ * El auto-join no se rinde al primer intento: Android puede tardar en aceptar la sugerencia
+ * (o marcar el hotspot sin internet como no deseado y soltarlo). Mientras el móvil no vuelva
+ * al hotspot de la moto, se vuelve a sugerir cada [WifiProbe.JOIN_RETRY_MS] hasta
+ * [WifiProbe.JOIN_RETRY_MAX] veces; al entrar o al agotarse, se para y deja la línea de campo.
+ */
+internal fun WifiProbe.startJoinRetry(app: Context, ssid: String) {
+    stopJoinRetry()
+    joinRetryJob = scope.launch {
+        var tries = 0
+        while (isActive && tries < WifiProbe.JOIN_RETRY_MAX) {
+            delay(WifiProbe.JOIN_RETRY_MS)
+            tries++
+            if (insideBikeHotspot) {
+                stopJoinRetry()
+                return@launch
+            }
+            resuggestBike(app, ssid)
+        }
+        if (isActive) {
+            publish(
+                "Sigo fuera de $ssid tras $tries reintentos: la contraseña no está en el móvil. " +
+                    "Ajustes WiFi: pulsa la red de la moto y acepta unirse.",
+            )
+            stopJoinRetry()
+        }
+    }
+}
+
+internal fun WifiProbe.stopJoinRetry() {
+    joinRetryJob?.cancel()
+    joinRetryJob = null
 }
 
 /** The UI took the arm and started the TFT service. */
