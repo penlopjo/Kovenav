@@ -116,6 +116,7 @@ internal fun MainActivity.refreshPerms() {
     }
     KoveState.batteryUnrestricted.value =
         getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
+    maybeRequestBatteryExemption()
 }
 
 internal fun MainActivity.requestBatteryUnrestricted() {
@@ -133,6 +134,22 @@ internal fun MainActivity.requestBatteryUnrestricted() {
             KoveLog.add("perm", "no se pudo abrir optimización de batería: ${e.message}")
         }
     }
+}
+
+private const val KEY_BATTERY_PROMPTED = "battery_prompted"
+
+/**
+ * Puerta única al arrancar: pedir al sistema eximir la app de la optimización de batería para que
+ * Doze/MIUI no suspenda el BLE (manillar) ni el auto-join del hotspot con la pantalla apagada.
+ * Se pregunta **una sola vez**; si el rider ya la eximió, no se vuelve a molestar.
+ */
+internal fun MainActivity.maybeRequestBatteryExemption() {
+    val p = PreferenceManager.getDefaultSharedPreferences(this)
+    if (p.getBoolean(KEY_BATTERY_PROMPTED, false)) return
+    p.edit().putBoolean(KEY_BATTERY_PROMPTED, true).apply()
+    val unrestricted = getSystemService(PowerManager::class.java)
+        ?.isIgnoringBatteryOptimizations(packageName) == true
+    if (!unrestricted) requestBatteryUnrestricted()
 }
 
 internal fun MainActivity.openAppSettings() {

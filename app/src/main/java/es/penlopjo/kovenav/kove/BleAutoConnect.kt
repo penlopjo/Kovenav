@@ -39,6 +39,10 @@ object BleAutoConnect {
 
     const val KEY_AUTO_CONNECT = "auto_connect"
 
+    /** Keeper del manillar: al parar el espejo, el enlace BLE no se suelta, así las teclas del
+     *  manillar siguen llegando aunque el mirroring esté parado. Apagable para ahorrar batería. */
+    const val KEY_BLE_KEEPER = "ble_keeper"
+
     /**
      * La conexión automática viene **activada** por defecto: el manillar es el único control
      * en carretera y un interruptor que nace apagado deja al rider sin teclas sin saberlo.

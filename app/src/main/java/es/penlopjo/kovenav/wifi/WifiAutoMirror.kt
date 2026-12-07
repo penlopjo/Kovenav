@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.publishConnectionSummary
 
 /**
  * **El mirroring automático con el hotspot de la moto, solo.** Sale de `WifiProbe.kt` por la regla dura 9
@@ -39,6 +40,7 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
             resuggestBike(app, gone)
             // No se rinde al primer intento: se vuelve a sugerir hasta volver a entrar.
             startJoinRetry(app, gone)
+            publishConnectionSummary()
             if (KoveState.serviceRunning.value) {
                 publish("Saliste del hotspot $gone: el mirroring se para")
                 KoveRuntime.stopMirror(app)
@@ -49,6 +51,7 @@ internal fun WifiProbe.maybeAutoMirror(app: Context, bike: WifiNetwork?) {
     }
     // Dentro del hotspot: el reintento ya no tiene nada que sugerir.
     stopJoinRetry()
+    publishConnectionSummary()
     val firstTime = lastBike != bike.ssid
     lastBike = bike.ssid
     val armed = armedSsid.isNotEmpty() && armedSsid == bike.ssid

@@ -32,6 +32,8 @@ import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
+import androidx.preference.PreferenceManager
+import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
 import es.penlopjo.kovenav.kove.NetworkBinding
@@ -342,7 +344,9 @@ class MirrorService : Service() {
         handler.postDelayed(ticker, 1000L)
 
         // BLE is the control link: handshake, mirroring flags, handlebar buttons.
-        val client = BleClient(this)
+        // El cliente vive con contexto de aplicación y se reutiliza entre espejos: así el keeper
+        // puede dejarlo vivo tras parar el espejo sin colgar del contexto de un servicio muerto.
+        val client = KoveRuntime.ble ?: BleClient(applicationContext).also { KoveRuntime.ble = it }
         client.onMirrorRequested = {
             KoveLog.add("svc", "Pair confirmed by TFT — mirroring flags sent")
             handler.post { KoveRuntime.requestSyncFrame() }
@@ -490,9 +494,19 @@ class MirrorService : Service() {
         androidAutoLink = null
         androidAutoCooldownUntil = 0L
         androidAutoFramesSeen = 0L
-        ble?.disconnect()
+        val keepBle = PreferenceManager.getDefaultSharedPreferences(this)
+            .getBoolean(BleAutoConnect.KEY_BLE_KEEPER, true)
+        if (keepBle && KoveState.bleConnected.value) {
+            // Keeper: el enlace se queda vivo (con su scheduler de reconexión) para que el
+            // manillar siga respondiendo con el espejo parado; sólo se suelta el espejo. El
+            // callback de espejo apunta al handler de este servicio, así que se suelta con él.
+            ble?.onMirrorRequested = null
+            KoveLog.add("svc", "keeper BLE: el manillar sigue vivo tras parar el espejo")
+        } else {
+            ble?.disconnect()
+            KoveRuntime.ble = null
+        }
         ble = null
-        KoveRuntime.ble = null
         encoder?.stop()
         encoder = null
         KoveRuntime.display = null

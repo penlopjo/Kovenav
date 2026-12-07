@@ -17,6 +17,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.publishConnectionSummary
 import es.penlopjo.kovenav.core.Telemetry
 import java.util.LinkedList
 import java.util.UUID
@@ -234,6 +235,14 @@ class BleClient(private val context: Context) {
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 KoveLog.add("BLE: connected, requesting MTU $TARGET_MTU")
+                // El manillar es el control en carretera: pide el enlace de prioridad alta para
+                // que la tecla llegue viva y el enlace aguante mejor la distancia.
+                try {
+                    g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                } catch (e: Exception) {
+                    KoveLog.add("BLE: connection priority request failed: ${e.message}")
+                }
+                publishConnectionSummary()
                 val requested = try {
                     g.requestMtu(TARGET_MTU)
                 } catch (e: Exception) {
@@ -243,6 +252,7 @@ class BleClient(private val context: Context) {
                 if (!requested) discoverServices(g)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 KoveLog.add("BLE: disconnected by peer")
+                publishConnectionSummary()
                 markDisconnected()
                 scheduleReconnect()
             }
