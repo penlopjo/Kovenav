@@ -10,6 +10,12 @@
         <activity
             android:name=".debug.MapTilesProbeActivity"
             android:exported="false" />
+        <!-- Banco del frame Android Auto en la mesa: `adb shell am start -n
+             es.penlopjo.kovenav/.debug.AutoPreviewActivity`. Exportada para que el shell la
+             lance; solo existe en la build de debug. -->
+        <activity
+            android:name=".debug.AutoPreviewActivity"
+            android:exported="true" />
         <service
             android:name=".debug.MapTilesProbeService"
             android:exported="false"

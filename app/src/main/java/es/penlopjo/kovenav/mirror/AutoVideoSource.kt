@@ -6,6 +6,20 @@ import android.graphics.Bitmap
 internal data class AutoVideoFrame(val bitmap: Bitmap, val number: Long)
 
 /**
+ * Banco de depuración (solo lo lee `debug/AutoPreviewActivity`, que vive en el source set de
+ * debug): el enlace autónomo deja aquí el último frame decodificado **haya o no pintado a dónde**.
+ * La TFT es la puerta normal de ese frame, pero en la mesa no hay TFT y el frame no tiene a dónde
+ * ir; este tap es la puerta del teléfono. El enlace también queda referenciado para que la
+ * activity muestre su estado (`dialing`/`connected`/`failed`) y su último error; la referencia se
+ * sobrescribe en cada arranque y **no se limpia en la parada**, para que la activity siga
+ * mostrando la pantalla donde se quedó al fallar.
+ */
+internal object AutoPreviewTap {
+    @Volatile var link: AutoVideoSource? = null
+    @Volatile var frame: AutoVideoFrame? = null
+}
+
+/**
  * Lo que el latido del pintado consume de cualquier origen de vídeo Android Auto: el estado
  * (`off`/`dialing`/`connected`/`decoding`/`failed`/`lost`), el último frame y la puerta de
  * arranque/parada. Dos orígenes viven bajo esta interfaz: la segunda pantalla de Open Headunit

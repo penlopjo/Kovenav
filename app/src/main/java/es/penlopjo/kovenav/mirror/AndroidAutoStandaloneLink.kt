@@ -85,6 +85,9 @@ internal class AndroidAutoStandaloneLink(
         RemoteControlManager.androidAutoKeyInterceptor = { key, isDown ->
             onAutoRemoteKey(key, isDown)
         }
+        // Banco del teléfono: la activity de depuración lee este enlace (estado y último error)
+        // y el tap de frames, para poder diagnosticar el mando viendo la UI proyectada en la mesa.
+        AutoPreviewTap.link = this
         state = "dialing"
         Thread({ run() }, "android-auto-standalone").apply { isDaemon = true; start() }
     }
@@ -278,6 +281,9 @@ internal class AndroidAutoStandaloneLink(
                                 }
                                 frames++
                                 latestFrame = AutoVideoFrame(bitmap, frames)
+                                // El tap del teléfono se lleva su propia copia de la referencia:
+                                // la activity lo pinta aunque el pintado no lo consume (mesa sin TFT).
+                                AutoPreviewTap.frame = latestFrame
                                 state = "decoding"
                             }
                             lastPicture = SystemClock.elapsedRealtime()
