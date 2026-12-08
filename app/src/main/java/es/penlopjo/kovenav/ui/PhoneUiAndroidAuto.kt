@@ -24,57 +24,27 @@ import es.penlopjo.kovenav.ui.theme.KoveType
 
 /**
  * **Android Auto**, la carta propia que el rider pidió el 2026-12-07 («no tiene mucho sentido
- * tenerlo en ajustes»). Sale de `PhoneUiSettings.kt` **palabra por palabra** (regla dura 9:
- * partir es mover): las dos opciones, sus textos, sus botones y sus comentarios son los de antes;
- * sólo cambian de carta y se agrupan en secciones que el rider lee de arriba abajo: la
- * segunda pantalla de Open Headunit, la sesión autónoma, la credencial del receptor propio y
- * el encaje en la TFT (márgenes + estirar en horizontal).
+ * tenerlo en ajustes»). Se lee de arriba abajo: la sesión autónoma (la senda completa, con
+ * mando y audio), la credencial del receptor propio y el encaje en la TFT (márgenes + estirar
+ * en horizontal).
  *
- * Las puertas viven en [PhoneUiActions] (`onAndroidAuto`, `onAndroidAutoStandalone`,
- * `onInstallAutoIdentity`, `onSelectAutoIdentity`, `onAndroidAutoMargins`, `onAndroidAutoStretch`)
- * y el anillo nunca ve esta pantalla: igual que Ajustes, no se espeja.
+ * La **segunda pantalla de Open Headunit** (puerto 5000) se quitó de la carta el 2026-12-08:
+ * sólo se usó en pruebas y no es la senda del producto. Su código (puerta `androidAuto`,
+ * `AndroidAutoLink`, la rama de `androidAutoGate`) queda inalcanzable a la espera de purgarlo
+ * entero; la decisión y su razón viven en `docs/android-auto.md`.
+ *
+ * Las puertas viven en [PhoneUiActions] (`onAndroidAutoStandalone`, `onInstallAutoIdentity`,
+ * `onSelectAutoIdentity`, `onAndroidAutoMargins`, `onAndroidAutoStretch`) y el anillo nunca ve
+ * esta pantalla: igual que Ajustes, no se espeja.
  */
 @Composable
 internal fun PhoneUiAndroidAutoScreen(
     form: PhoneUiForm,
     act: PhoneUiActions,
-    androidAuto: Boolean,
     androidAutoStandalone: Boolean,
 ) {
     var screen by form.screen
     TopBar("Android Auto", { screen = PhoneUiScreen.Main })
-
-    Section("Segunda pantalla (Open Headunit)") {
-        // The secondary screen is not the full Android Auto interface and has no handlebar input.
-        // El botón va en su propia línea: con chip + texto largo + botón en una sola fila el
-        // botón queda comprimido a un sliver inapto para tocar (se ve en el XML de la pantalla).
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
-        ) {
-            KoveStatusChip("Android Auto", androidAuto)
-            Text(
-                if (androidAuto) "on — segunda pantalla de Open Headunit; sin prueba en moto"
-                else "off",
-                style = KoveType.meta,
-                color = if (androidAuto) kovePalNow().warn else kovePalNow().soft,
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Text(
-            "En Open Headunit activa Segunda pantalla → Transmisión de red (puerto 5000) y una ruta " +
-                "en Google Maps. Muestra mapa o indicaciones, no Android Auto completo ni mando. " +
-                "La transmisión puede ser visible para otros dispositivos de la red.",
-            style = KoveType.meta,
-        )
-        OutlinedButton(
-            onClick = { act.onAndroidAuto(!androidAuto) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (androidAuto) "Apagar" else "Encender", maxLines = 1)
-        }
-    }
 
     Section("Sesión autónoma (unidad principal)") {
         // **La opción autónoma**: la sesión propia de KoveNav al servidor de unidad principal
@@ -86,7 +56,7 @@ internal fun PhoneUiAndroidAutoScreen(
         ) {
             KoveStatusChip("Autónomo", androidAutoStandalone)
             Text(
-                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); experimental; sin prueba en moto"
+                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); experimental"
                 else "off",
                 style = KoveType.meta,
                 color = if (androidAutoStandalone) kovePalNow().warn else kovePalNow().soft,
@@ -96,8 +66,8 @@ internal fun PhoneUiAndroidAutoScreen(
         }
         Text(
             "Inicia el servidor de unidad principal en Android Auto (⋮ › Start head unit server) y " +
-                "selecciona antes una credencial autorizada. Sin autenticar el servidor; sin mando ni " +
-                "audio todavía. Las dos opciones de Android Auto no pueden estar encendidas a la vez.",
+                "selecciona una credencial autorizada. Experimental: sin autenticar el servidor, " +
+                "sin mando ni audio todavía.",
             style = KoveType.meta,
         )
         OutlinedButton(

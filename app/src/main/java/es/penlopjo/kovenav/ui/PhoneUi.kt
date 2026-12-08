@@ -292,7 +292,6 @@ fun PhoneUi(
     val nacc by KoveState.notificationAccessGranted.collectAsState()
     val media by KoveState.mediaTitle.collectAsState()
     val call by KoveState.incomingCall.collectAsState()
-    val androidAuto by KoveState.androidAuto.collectAsState()
     val androidAutoStandalone by KoveState.androidAutoStandalone.collectAsState()
     val tbt by KoveState.tbt.collectAsState()
     val stepsKeys by KoveState.stepsKeys.collectAsState()
@@ -435,7 +434,7 @@ fun PhoneUi(
             )
             PhoneUiScreen.AndroidAuto -> PhoneUiAndroidAutoScreen(
                 form, act,
-                androidAuto = androidAuto, androidAutoStandalone = androidAutoStandalone,
+                androidAutoStandalone = androidAutoStandalone,
             )
             PhoneUiScreen.Settings -> {
                 // Las tres mitades de la forma, en el orden en que el rider la lee: el estado

@@ -97,9 +97,11 @@ class KoveNavApplication : Application() {
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
-        // La opcion Android Auto tambien: se lee en la aplicacion, no en la actividad, porque el
-        // servicio de la TFT arranca sin ella (bolsillo, banco) y el enlace del pintado depende de este valor.
-        KoveState.androidAuto.value = prefs.getBoolean(ANDROID_AUTO_KEY, false)
+        // La segunda pantalla de Open Headunit se quitó de la carta el 2026-12-08 (sólo se usó en
+        // pruebas): su código (puerta `androidAuto`, `AndroidAutoLink`, rama de `androidAutoGate`)
+        // queda inalcanzable, así que el estado arranca siempre apagado y un `android_auto=true`
+        // guardado no vuelve a dialar el puerto 5000. Ver docs/android-auto.md.
+        KoveState.androidAuto.value = false
         KoveState.androidAutoStandalone.value = prefs.getBoolean(ANDROID_AUTO_STANDALONE_KEY, false)
         KoveLog.add("radar", "vigilancia de radares ${if (KoveState.radarWatchOn.value) "on" else "off"}")
         // La guía del router (P6): la voz es su propia `TextToSpeech` (la del SDK no se corta),

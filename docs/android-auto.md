@@ -572,7 +572,18 @@ validar Option 1.
 audio por el intercom por Bluetooth (el audio de Android Auto va al headset vía el routing propio de
 Rabidash, no por el intercom de Kove directamente).
 
-## Estado 2026-12-08: densidad del panel (320), doc DHU y pendiente de campo
+## Estado 2026-12-08: Open Headunit sale de la carta, densidad del panel (320), doc DHU y pendiente de campo
+
+**La segunda pantalla de Open Headunit sale de la carta (2026-12-08).** Sólo se usó en pruebas (la
+prueba del 2026-12-06, más arriba) y no es la senda del producto: la sesión autónoma (unidad
+principal, 5277) es la que lleva mando y audio. Se quitó la sección «Segunda pantalla (Open
+Headunit)» de la carta de AA (`ui/PhoneUiAndroidAuto.kt`), se dejó de pasar el estado `androidAuto`
+a la pantalla y `KoveState.androidAuto` arranca siempre en `false` (`KoveNavApplication.kt`), así un
+`android_auto=true` guardado en pruebas no vuelve a dialar el puerto 5000. **El código de la senda
+NO se borró**: la puerta `androidAutoDoor`, el estado, `AndroidAutoLink` y la rama de
+`androidAutoGate` (`mirror/MirrorAndroidAuto.kt`) siguen ahí, ahora inalcanzables, a la espera de
+purgarlos enteros cuando el WIP de la unidad principal se resuelva (tocan ficheros en curso). La
+purga es el pendiente; hasta entonces la carta sólo ofrece la autónoma, la credencial y el encaje.
 
 **Densidad corregida (commit `1183893`).** El canal de vídeo anunciaba `density 160` a AA (el que
 AA asume para un head-unit), pero la TFT es un panel de **320 dpi** (`MirrorService.TFT_DPI`,
