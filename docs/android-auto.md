@@ -572,6 +572,33 @@ validar Option 1.
 audio por el intercom por Bluetooth (el audio de Android Auto va al headset vía el routing propio de
 Rabidash, no por el intercom de Kove directamente).
 
+## Estado 2026-12-08: densidad del panel (320), doc DHU y pendiente de campo
+
+**Densidad corregida (commit `1183893`).** El canal de vídeo anunciaba `density 160` a AA (el que
+AA asume para un head-unit), pero la TFT es un panel de **320 dpi** (`MirrorService.TFT_DPI`,
+600x1024). Con 160, AA dimensionaba la UI para un cristal de ~9" y cada elemento se leía pequeño
+en el panel de 3,7" de la moto. Ahora el density anunciado es `MirrorService.TFT_DPI` (320),
+**vinculado a la fuente única del panel**, no hardcodeado. No toca el estiramiento: el modo
+`STRETCH` se queda (el rider prefiere estirado a bandas negras). **Requiere prueba en campo**: el
+tamaño de la UI solo se verifica en la TFT física; si quedara grande o pequeño se ajusta (240 o
+480) con medición, no a ojo.
+
+**La doc DHU confirma dos cosas** (`developer.android.com/training/cars/testing/dhu`). (1) Las
+resoluciones oficiales de vídeo de AA son **tres, y todas apaisadas**: 480p (800x480, default),
+720p (1280x720) y 1080p (1920x1080). El **720x1280 vertical que pide KoveNav no está en esa
+lista**: es una apuesta no estándar que solo funciona si el servidor (gearhead) la honra; el
+decoder lee el tamaño del SPS, así que un servidor que la ignore pinta apaisado sin crack (ya
+notado como «pendiente de campo»). (2) El mecanismo oficial para proporciones que no casan son
+**márgenes (letterbox/pillarbox)** — y KoveNav **ya los usa** (`ui_config.margins`), así que
+estamos alineados: el modo `encaja` (FIT) es ese letterbox, y `estira`/`cover` son desviaciones.
+
+**Pendiente de campo (BLE del manillar, de la sesión del 2026-12-08).** Con el arreglo de MAC
+(commit `c88922b`, reconectar a la Kove enlazada en vez del `ble_mac` guardado) instalado, falta
+una sesión con la moto para: ver el chip `BLE ✓` en *Ajustes* (o `conn: estado: BLE ok` en el
+registro), pulsar cada botón (up/down/ent/esc) y buscar `MUSIC` + `BLE: firmware TFT '<versión>'`
+en el log. La sesión del 08 tuvo una ventana buena de ~40 s (BLE y vídeo OK) pero **no se
+registró ningún botón** y la TFT cerró el socket (`Broken pipe`).
+
 ## Fuentes
 
 - `tmp/device/2026-11-28-rabidash/` — APK descargado, dex (`apk/classes.dex`), manifest, perfiles
