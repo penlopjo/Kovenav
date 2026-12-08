@@ -54,6 +54,7 @@ class BleClient(private val context: Context) {
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
     private var notifyChar: BluetoothGattCharacteristic? = null
+    private var handshakeStarted = false
     private var targetMac: String = ""
     private var adapterReceiver: BroadcastReceiver? = null
     private var draining = false
@@ -82,9 +83,16 @@ class BleClient(private val context: Context) {
     }
 
     private val reconnectRunnable = Runnable {
-        if (!stopping && !isConnected && targetMac.isNotEmpty()) {
-            KoveLog.add("BLE: reconnecting to $targetMac")
-            connect(targetMac)
+        if (!stopping && !isConnected) {
+            // Red de seguridad: si hay moto Kove enlazada, la reconexión va a ella y no al
+            // targetMac obsoleto (p. ej. unos auriculares guardados por error). La caché de
+            // enlazados la refresca resolveBikeMac cuando actúa el auto-conectar.
+            val kove = BleBonds.koveDevice?.mac?.trim()?.uppercase().orEmpty()
+            val mac = kove.ifEmpty { targetMac }
+            if (mac.isNotEmpty()) {
+                KoveLog.add("BLE: reconnecting to $mac")
+                connect(mac)
+            }
         }
     }
 
@@ -319,6 +327,7 @@ class BleClient(private val context: Context) {
                 scheduleReconnect()
                 return
             }
+            logGattMap(g)
             val found = g.services
                 .firstOrNull { s ->
                     s.getCharacteristic(WRITE_CHAR_UUID) != null &&
@@ -334,7 +343,14 @@ class BleClient(private val context: Context) {
             writeChar = found.getCharacteristic(WRITE_CHAR_UUID)
             notifyChar = found.getCharacteristic(NOTIFY_CHAR_UUID)
             KoveLog.add("BLE: Kove service ${found.uuid}")
-            enableNotifications(g, notifyChar!!)
+            // Sonda: suscribirse a TODAS las notify/indicate de todos los servicios, no sólo a la
+            // ffe2 del servicio Kove, para ver por dónde llega de verdad el mando del manillar.
+            handshakeStarted = false
+            for (s in g.services) {
+                for (c in s.characteristics) {
+                    if (isNotifyChar(c)) enableNotifications(g, c)
+                }
+            }
         }
 
         override fun onDescriptorWrite(
@@ -349,6 +365,8 @@ class BleClient(private val context: Context) {
                 scheduleReconnect()
                 return
             }
+            if (handshakeStarted) return  // sonda: los CCCD extra sólo observan, no relanzan el handshake
+            handshakeStarted = true
             KoveLog.add("BLE: notifications enabled, handshake started")
             isConnected = true
             reconnectAttempt = 0
@@ -360,6 +378,8 @@ class BleClient(private val context: Context) {
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             val text = String(characteristic.value, Charsets.UTF_8)
+            // Sonda: el UUID de origen de cada notify, para saber por dónde sale el mando del manillar.
+            KoveLog.add("BLE <- [${characteristic.uuid}] ${text.take(160)}")
             handleJson(text)
         }
     }
@@ -370,7 +390,9 @@ class BleClient(private val context: Context) {
             g.setCharacteristicNotification(char, true)
             val cccd = char.getDescriptor(CCCD_UUID)
             if (cccd != null) {
-                cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                val indicate = (char.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+                cccd.value = if (indicate) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+                    else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                 g.writeDescriptor(cccd)
             } else {
                 KoveLog.add("BLE: no CCCD on notify characteristic")
@@ -380,9 +402,40 @@ class BleClient(private val context: Context) {
         }
     }
 
+    /** Sonda: letras de propiedades de una característica (R read, W write, w write-no-resp,
+     *  N notify, I indicate), para volcar el mapa GATT en el log. */
+    private fun charProps(c: BluetoothGattCharacteristic): String {
+        val p = c.properties
+        val sb = StringBuilder()
+        if ((p and BluetoothGattCharacteristic.PROPERTY_READ) != 0) sb.append('R')
+        if ((p and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) sb.append('W')
+        if ((p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) sb.append('w')
+        if ((p and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) sb.append('N')
+        if ((p and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0) sb.append('I')
+        return sb.toString()
+    }
+
+    private fun isNotifyChar(c: BluetoothGattCharacteristic): Boolean {
+        val p = c.properties
+        return (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0 ||
+            (p and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+    }
+
+    /** Sonda: vuelca el mapa GATT completo (servicio -> características + propiedades). */
+    private fun logGattMap(g: BluetoothGatt) {
+        KoveLog.add("BLE: GATT map · ${g.services.size} servicios")
+        for (s in g.services) {
+            val chars = s.characteristics.joinToString {
+                "${it.uuid.toString().substring(4, 8)}[${charProps(it)}]"
+            }
+            KoveLog.add("BLE:   svc ${s.uuid} -> $chars")
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun markDisconnected() {
         isConnected = false
+        handshakeStarted = false
         KoveState.bleConnected.value = false
         handler.removeCallbacks(heartbeat)
         try { gatt?.close() } catch (_: Exception) {}
@@ -406,6 +459,9 @@ class BleClient(private val context: Context) {
         sendJson(KoveProtocol.carInfo())
     }
 
+    /** Firmware version already logged, so it is named once (the TFT repeats telemetry). */
+    private var lastVersionLogged: String = ""
+
     private fun handleJson(text: String) {
         onJson(text)
         val json = try { JSONObject(text) } catch (_: Exception) { null }
@@ -414,6 +470,14 @@ class BleClient(private val context: Context) {
         val func = json.optString("func")
         val act = json.optString("act")
         KoveLog.add("BLE <- $text")
+
+        // Name the firmware version as soon as it arrives (item 6 of msg_id 10 or any other msg_id),
+        // so the field can identify the TFT without digging through the raw messages. Once per version.
+        val ver = json.optString("version", "")
+        if (ver.isNotEmpty() && ver != lastVersionLogged) {
+            lastVersionLogged = ver
+            KoveLog.add("BLE: firmware TFT '$ver'")
+        }
 
         if (msgId == 27 && func == "PAIR" && act == "send_pairresult" && json.optInt("result") == 1) {
             KoveLog.add("BLE: pair confirmed, enabling mirroring flags")

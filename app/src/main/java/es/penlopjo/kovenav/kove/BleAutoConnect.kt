@@ -12,6 +12,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -74,6 +75,20 @@ object BleAutoConnect {
         if (target.isNotEmpty() && address.equals(target, ignoreCase = true)) return true
         if (!name.isNullOrBlank() && BleBonds.looksKove(name)) return true
         return serviceUuids.any { it in BleClient.SERVICE_UUIDS }
+    }
+
+    /** MAC de la moto sin ambigüedad: manda el enlazado Kove (nombre CQKY/KOVE/
+     *  ThinkerRide); el ble_mac guardado sólo es red de seguridad cuando la moto
+     *  aún no está enlazada. Así un ble_mac guardado por error —p. ej. unos
+     *  auriculares— no desvía ni el escaneo ni la conexión. */
+    internal fun resolveBikeMac(context: Context, prefs: SharedPreferences): String {
+        // Refresco síncrono de los enlazados: koveDevice no debe venir vacío sólo porque la UI
+        // aún no pasó por BleBonds.refresh. Si la moto está enlazada, manda ella aunque el
+        // ble_mac guardado sea un error (p. ej. unos auriculares).
+        BleBonds.refresh(context)
+        val kove = BleBonds.koveDevice?.mac.orEmpty().trim().uppercase()
+        if (kove.isNotEmpty()) return kove
+        return prefs.getString(KEY_MAC, "").orEmpty().trim().uppercase()
     }
 
     internal fun shouldTrigger(
@@ -142,9 +157,7 @@ object BleAutoConnect {
         if (adapter == null || !adapter.isEnabled) return
         val leScanner = adapter.bluetoothLeScanner ?: return
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-        val savedMac = prefs.getString(KEY_MAC, "").orEmpty().trim()
-            .ifEmpty { BleBonds.koveDevice?.mac.orEmpty().trim() }
-            .uppercase()
+        val savedMac = resolveBikeMac(app, prefs)
         val filters = if (savedMac.isNotEmpty() && BluetoothAdapter.checkBluetoothAddress(savedMac)) {
             listOf(ScanFilter.Builder().setDeviceAddress(savedMac).build())
         } else {
@@ -193,7 +206,7 @@ object BleAutoConnect {
         KoveState.autoConnect.value = true
         if (KoveState.serviceRunning.value) return
 
-        val savedMac = prefs.getString(KEY_MAC, "").orEmpty()
+        val savedMac = resolveBikeMac(app, prefs)
         val match = results.firstOrNull { result ->
             val device = result.device ?: return@firstOrNull false
             val name = result.scanRecord?.deviceName ?: try {
@@ -316,7 +329,7 @@ object BleAutoConnect {
             }
             val uuids = result.scanRecord?.serviceUuids?.map { it.uuid }.orEmpty()
             val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-            val savedMac = prefs.getString(KEY_MAC, "").orEmpty()
+            val savedMac = resolveBikeMac(app, prefs)
             if (!matchesBike(device.address, name, uuids, savedMac)) return
 
             val now = SystemClock.elapsedRealtime()
@@ -339,7 +352,7 @@ object BleAutoConnect {
     private fun onBikeBleDetected(app: Context, detectedMac: String) {
         if (!KoveState.autoConnect.value || KoveState.serviceRunning.value) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
-        val savedMac = prefs.getString(KEY_MAC, "").orEmpty().trim()
+        val savedMac = resolveBikeMac(app, prefs)
         val mac = savedMac.ifEmpty { detectedMac }
         if (savedMac.isEmpty() && mac.isNotEmpty()) {
             prefs.edit().putString(KEY_MAC, mac).apply()
