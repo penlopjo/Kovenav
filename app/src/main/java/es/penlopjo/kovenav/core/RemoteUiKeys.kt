@@ -254,6 +254,7 @@ object RemoteUiKeys {
     const val ANDROID_AUTO_MARGIN_TOP = "aa/margin-top"
     const val ANDROID_AUTO_MARGIN_BOTTOM = "aa/margin-bottom"
     const val ANDROID_AUTO_STRETCH = "aa/stretch"
+    const val ANDROID_AUTO_DPI = "aa/dpi"
 
     /**
      * Las filas de **POI en la línea de ruta** de Ajustes: el tick de una categoría

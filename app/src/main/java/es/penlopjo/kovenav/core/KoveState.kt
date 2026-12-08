@@ -114,6 +114,23 @@ object KoveState {
      *  teléfono tiene su propio modo (`mirrorMode`); éste es sólo de Android Auto. */
     val androidAutoStretch = MutableStateFlow(true)
 
+    /** La densidad que Android Auto anuncia a la unidad principal (campo 5 de la
+     *  configuración de vídeo). Persistido (`KEY_AUTO_DPI`); surte efecto **al conectar**:
+     *  las capacidades se anuncian al dialar, así que cambiar el chip no re-anuncia la
+     *  sesión en marcha. El defecto es el dpi real del panel ([MirrorService.TFT_DPI]):
+     *  anunciado 160, AA dimensiona la UI para un cristal de ~9" y en el panel de 3.7"
+     *  se lee pequeña. */
+    val androidAutoDpi = MutableStateFlow(MirrorService.TFT_DPI)
+
+    /** Las densidades que ofrece el chip de la carta y por las que cicla la clave de anillo
+     *  `aa/dpi`; un valor fuera de la lista reinicia el ciclo en la primera. */
+    val androidAutoDpiChoices = listOf(160, 240, 320, 480)
+
+    fun nextAndroidAutoDpi(current: Int): Int {
+        val i = androidAutoDpiChoices.indexOf(current)
+        return androidAutoDpiChoices[(if (i < 0) 0 else i + 1) % androidAutoDpiChoices.size]
+    }
+
     /** Extra keys seen in the first Navigation SDK steps-data broadcast. Useful
      *  to tune the maneuver mapping on the bike. */
     val stepsKeys = MutableStateFlow<List<String>>(emptyList())

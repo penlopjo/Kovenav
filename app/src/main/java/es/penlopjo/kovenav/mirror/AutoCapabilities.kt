@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.mirror
 
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.blob
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.join
 import es.penlopjo.kovenav.mirror.AutoProtoEncoder.number
@@ -45,9 +46,10 @@ internal object AutoCapabilities {
         ),
         service(2, 2, join(blob(1, number(1, 10)), blob(1, number(1, 13)))),
         // Channel 3, the video media sink: codec_resolution 6 = 720x1280 portrait, frame rate 2,
-        // density = the panel's real dpi (MirrorService.TFT_DPI = 320, not the 160 AA assumes):
-        // told 160, AA sized the UI for a ~9" head-unit glass and it read too small on the 3.7"
-        // panel. Plus ui_config: the bottom content margin (the frame) and the ui_elements
+        // density = the dpi chosen in the AA card (KoveState.androidAutoDpi, default the panel's
+        // real dpi, MirrorService.TFT_DPI = 320, not the 160 AA assumes): told 160, AA sized the
+        // UI for a ~9" head-unit glass and it read too small on the 3.7" panel. The capabilities
+        // are announced when dialing, so the card's chips apply on the next connection. Plus ui_config: the bottom content margin (the frame) and the ui_elements
         // declaration (KoveNav paints clock/battery itself). The touchscreen below stays 800x480
         // -- it is input geometry, and the handlebar remote drives keycodes, not touch.
         service(
@@ -57,7 +59,7 @@ internal object AutoCapabilities {
                 blob(
                     4,
                     join(
-                        number(1, 6), number(2, 2), number(5, MirrorService.TFT_DPI.toLong()),
+                        number(1, 6), number(2, 2), number(5, KoveState.androidAutoDpi.value.toLong()),
                         // ui_config is field 11 of VideoConfiguration (9 is real_density, 10 the
                         // codec type -- wire-type mismatch makes the server drop it). Inside
                         // UiConfig: margins = 1, ui_elements = 5 (4 is ui_theme). margins insets

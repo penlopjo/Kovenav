@@ -104,6 +104,10 @@ internal data class PhoneUiActions(
     /** Interruptor «Estirar en horizontal» de la carta Android Auto: estira el vídeo a lo
      *  ancho de la franja (sin franjas laterales) o lo encaja proporcional. Sólo de teléfono. */
     val onAndroidAutoStretch: (Boolean) -> Unit,
+    /** Chips de **densidad de Android Auto** (160/240/320/480 dpi): la densidad que se anuncia
+     *  a la unidad principal, que surte efecto **al conectar** (las capacidades se anuncian al
+     *  dialar). Sólo de teléfono. */
+    val onAndroidAutoDpi: (Int) -> Unit,
     val onPerms: (List<String>) -> Unit,
     val onRequestBattery: () -> Unit,
     val onOpenAppSettings: () -> Unit,

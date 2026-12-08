@@ -1,7 +1,10 @@
 package es.penlopjo.kovenav.ui
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -18,6 +21,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
@@ -113,6 +117,32 @@ internal fun PhoneUiAndroidAutoScreen(
                     )
                     .remoteUiRing(RemoteUiKeys.ANDROID_AUTO_STRETCH, KoveShape.FIELD.dp),
             )
+        }
+        // La densidad que Android Auto anuncia a la unidad principal: el defecto es el dpi real
+        // del panel (320); anunciado 160, AA dimensiona la UI para un cristal de ~9" y en el
+        // panel de 3.7" se lee pequeña. Surte efecto **al conectar**: las capacidades se
+        // anuncian al dialar, la sesión en marcha no se re-anuncia.
+        val dpi by KoveState.androidAutoDpi.collectAsState()
+        Text("Densidad de Android Auto (se aplica al conectar)", fontSize = KoveSp.BODY.sp)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.ANDROID_AUTO_DPI, "Densidad de Android Auto $dpi dpi") {
+                    act.onAndroidAutoDpi(KoveState.nextAndroidAutoDpi(dpi))
+                }
+                .remoteUiRing(RemoteUiKeys.ANDROID_AUTO_DPI, KoveShape.CHIP.dp),
+        ) {
+            KoveState.androidAutoDpiChoices.forEach { choice ->
+                KoveChipShell(
+                    selected = dpi == choice,
+                    modifier = Modifier
+                        .clickable { act.onAndroidAutoDpi(choice) }
+                        .height(KoveSize.CHIP_ROW.dp)
+                        .padding(horizontal = KoveSpace.MD.dp),
+                ) {
+                    Text("$choice", fontSize = KoveSp.BODY.sp)
+                }
+            }
         }
         AndroidAutoMarginControls { act.onAndroidAutoMargins(it) }
     }

@@ -37,6 +37,9 @@ internal fun MainActivity.mirrorModeDoor(m: String) {
     KoveLog.add("espejo", "modo de encajar: $m · ${MirrorPathGate.modeLine(m)}")
 }
 
+// La puerta del encaje vive en `MainActivityTft.kt` y escribe su línea. El **camino**
+// (pintado / espejo) no tiene puerta de forma: lo da la puerta de entrar (`Conexión con la
+// moto` -> `Iniciar mirroring`).
 internal fun MainActivity.mirrorMarginsDoor(margins: MirrorFrame.Margins) {
     val value = margins.normalized()
     if (value == KoveState.mirrorMargins.value) return
@@ -63,6 +66,13 @@ internal fun MainActivity.androidAutoStretchDoor(on: Boolean) {
         "espejo",
         "Android Auto: el vídeo ${if (on) "se estira a lo ancho (sin franjas laterales)" else "encaja proporcional (con franjas laterales)"}",
     )
+}
+
+internal fun MainActivity.androidAutoDpiDoor(dpi: Int) {
+    if (dpi == KoveState.androidAutoDpi.value) return
+    KoveState.androidAutoDpi.value = dpi
+    prefs.edit().putInt(MainActivity.KEY_AUTO_DPI, dpi).apply()
+    KoveLog.add("espejo", "Android Auto: densidad $dpi dpi — se aplica al conectar la sesión")
 }
 
 /** **La puerta de banco del espejo** (`es.penlopjo.kovenav.DEBUG_TFT_MIRROR`): lanza el diálogo de capturar con
