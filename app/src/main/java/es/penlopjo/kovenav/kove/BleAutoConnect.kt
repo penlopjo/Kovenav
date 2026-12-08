@@ -86,9 +86,16 @@ object BleAutoConnect {
         // aún no pasó por BleBonds.refresh. Si la moto está enlazada, manda ella aunque el
         // ble_mac guardado sea un error (p. ej. unos auriculares).
         BleBonds.refresh(context)
-        val kove = BleBonds.koveDevice?.mac.orEmpty().trim().uppercase()
+        return pickBikeMac(BleBonds.koveDevice?.mac, prefs.getString(KEY_MAC, ""))
+    }
+
+    /** Pure selection rule, testable without the bike: the Kove bonded MAC wins after
+     *  trim+uppercase; the saved `ble_mac` is only the fallback when the bike is not
+     *  bonded, so a MAC saved by mistake (e.g. a pair of headphones) never wins. */
+    internal fun pickBikeMac(koveBondMac: String?, savedMac: String?): String {
+        val kove = koveBondMac.orEmpty().trim().uppercase()
         if (kove.isNotEmpty()) return kove
-        return prefs.getString(KEY_MAC, "").orEmpty().trim().uppercase()
+        return savedMac.orEmpty().trim().uppercase()
     }
 
     internal fun shouldTrigger(
