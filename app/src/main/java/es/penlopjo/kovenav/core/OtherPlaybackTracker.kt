@@ -1,0 +1,102 @@
+package es.penlopjo.kovenav.core
+
+/**
+ * Detects "another app is playing media-type audio" from the raw playback-configuration list
+ * that `AudioManager.registerAudioPlaybackCallback` delivers. Pure logic, no Android: the
+ * monitor (commit 3b) pulls the `usage` int out of each `AudioPlaybackConfiguration` and feeds
+ * [onEvent]; this class filters by usage, counts, debounces and applies the own-action ignore
+ * window, and answers the debounced "is another playback live?" that [ClaimPolicy] consumes.
+ *
+ * **Usage filter** — only these count as "media the rider would want the remote for":
+ * [USAGE_UNKNOWN] (0), [USAGE_MEDIA] (1) and [USAGE_GAME] (14). Ignored: voice communication,
+ * alarm, every `NOTIFICATION*`, accessibility, navigation guidance and assistance sonification,
+ * so a Maps voice turn or a notification sound never triggers a yield. Constants mirror
+ * `android.media.AudioAttributes` (verified against the android-37 jar).
+ *
+ * **Count threshold** — while CLAIMED our own silent track shows up in the callback, so a second
+ * config means "another app": CLAIMED needs `>= [claimedThreshold]` (default 2). If the field
+ * check shows MIUI does *not* list our own track, CLAIMED must drop to `>= 1`; that is why the
+ * threshold is a constructor parameter and not a hard-coded number. YIELDED always uses 1, since
+ * our own track is stopped there.
+ *
+ * **Debounce** — the answer only flips once the raw value has held for [debounceMillis], so a
+ * track that ends and another that starts inside the window does not oscillate the remote.
+ *
+ * **Ignore window** — our own `start()`/`stop()`/`release()` also fire callbacks. [noteOwnAction]
+ * opens an [ignoreWindowMillis] window during which events are dropped, so yielding cannot feed
+ * back into a re-claim (the loop the field review warned about: yield -> our track stops -> the
+ * count changes -> claim again -> ...). The controller must call [noteOwnAction] right after every
+ * own start/stop/release, including the YIELD release.
+ *
+ * The controller drives time: it calls [onEvent] on every callback and [tick] when it wants the
+ * debounce to be re-evaluated without a new event (e.g. a `postDelayed` after the last event), so
+ * the final "other playback stopped" flip still lands. The clock is injected for the JVM tests.
+ */
+class OtherPlaybackTracker(
+    private val now: () -> Long,
+    private val debounceMillis: Long = DEFAULT_DEBOUNCE_MS,
+    private val ignoreWindowMillis: Long = DEFAULT_IGNORE_MS,
+    private val claimedThreshold: Int = DEFAULT_CLAIMED_THRESHOLD,
+) {
+
+    private var lastUsages: List<Int> = emptyList()
+    private var settled = false
+    private var pendingValue = false
+    private var pendingSince = 0L
+    private var lastActionAt: Long? = null
+
+    /** Marks an own start/stop/release so the callbacks it triggers are ignored. */
+    fun noteOwnAction() {
+        lastActionAt = now()
+    }
+
+    /** Feeds one callback event (the `usage` of every live playback config). */
+    fun onEvent(usages: List<Int>, state: ClaimPolicy.State): Boolean {
+        lastUsages = usages
+        return evaluate(state)
+    }
+
+    /** Re-evaluates the debounce at the current time, without a new event. */
+    fun tick(state: ClaimPolicy.State): Boolean = evaluate(state)
+
+    private fun evaluate(state: ClaimPolicy.State): Boolean {
+        val t = now()
+        val last = lastActionAt
+        if (last != null && t - last < ignoreWindowMillis) return settled
+        val count = lastUsages.count { it in COUNTED }
+        val raw = count >= threshold(state)
+        if (raw == settled) {
+            pendingValue = raw
+            pendingSince = t
+        } else {
+            if (pendingValue != raw) {
+                pendingValue = raw
+                pendingSince = t
+            }
+            if (t - pendingSince >= debounceMillis) {
+                settled = raw
+                pendingValue = raw
+            }
+        }
+        return settled
+    }
+
+    private fun threshold(state: ClaimPolicy.State): Int =
+        if (state == ClaimPolicy.State.CLAIMED) claimedThreshold else YIELDED_THRESHOLD
+
+    companion object {
+        // Mirror of android.media.AudioAttributes, verified against the android-37 jar.
+        const val USAGE_UNKNOWN = 0
+        const val USAGE_MEDIA = 1
+        const val USAGE_GAME = 14
+
+        const val DEFAULT_DEBOUNCE_MS = 1_500L
+        const val DEFAULT_IGNORE_MS = 2_000L
+
+        /** CLAIMED count threshold; drop to 1 if the field check shows our own track is not listed. */
+        const val DEFAULT_CLAIMED_THRESHOLD = 2
+
+        private const val YIELDED_THRESHOLD = 1
+        private val COUNTED = setOf(USAGE_UNKNOWN, USAGE_MEDIA, USAGE_GAME)
+    }
+}

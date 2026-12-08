@@ -1,0 +1,182 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.ClaimPolicy
+import es.penlopjo.kovenav.core.OtherPlaybackTracker
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * `core/OtherPlaybackTracker` on a fake clock — pure JVM, no device, no real time. These are the
+ * sequences the field review asked for: the triple callback firing, a notification next to our own
+ * track, a track hand-off inside the debounce, and the two risks (the own-release feedback loop and
+ * the count threshold as a parameter, not a fixed number).
+ *
+ * Usage ints mirror `android.media.AudioAttributes` (android-37): the counted ones are
+ * UNKNOWN=0 / MEDIA=1 / GAME=14; the ignored ones below are the noise the filter must drop.
+ */
+class OtherPlaybackTrackerTest {
+
+    private var now = 0L
+
+    private fun tracker(
+        debounce: Long = 1_000,
+        ignore: Long = 1_000,
+        claimedThreshold: Int = OtherPlaybackTracker.DEFAULT_CLAIMED_THRESHOLD,
+    ) = OtherPlaybackTracker(
+        now = { now },
+        debounceMillis = debounce,
+        ignoreWindowMillis = ignore,
+        claimedThreshold = claimedThreshold,
+    )
+
+    private val claimed = ClaimPolicy.State.CLAIMED
+    private val yielded = ClaimPolicy.State.YIELDED
+
+    @Test
+    fun noPlaybackIsNotOther() {
+        val t = tracker()
+        now = 0
+        assertFalse(t.onEvent(emptyList(), claimed))
+        now = 5_000
+        assertFalse(t.tick(claimed))
+    }
+
+    @Test
+    fun notificationAlongsideOwnTrackDoesNotCount() {
+        val t = tracker()
+        now = 0
+        // CLAIMED: our own silent track (MEDIA) plus a notification sound. Only MEDIA counts, so
+        // the count stays 1 < 2 and this is NOT "another app". If the notification leaked past the
+        // filter the count would be 2 and the tick below would flip to true.
+        assertFalse(t.onEvent(listOf(MEDIA, NOTIFICATION), claimed))
+        now = 5_000
+        assertFalse("la notificación no debe contar como otra reproducción", t.tick(claimed))
+    }
+
+    @Test
+    fun navigationAndSonificationAreIgnored() {
+        val t = tracker()
+        now = 0
+        // A Maps voice turn (navigation guidance) + a sonification + voice communication: none count.
+        assertFalse(t.onEvent(listOf(NAVIGATION, SONIFICATION, VOICE_COMM), claimed))
+        now = 5_000
+        assertFalse(t.tick(claimed))
+    }
+
+    @Test
+    fun gameAndUnknownAreCounted() {
+        val tg = tracker(claimedThreshold = 1)
+        now = 0
+        tg.onEvent(listOf(GAME), claimed)
+        now = 1_000
+        assertTrue("USAGE_GAME cuenta", tg.tick(claimed))
+
+        val tu = tracker(claimedThreshold = 1)
+        now = 0
+        tu.onEvent(listOf(UNKNOWN), claimed)
+        now = 1_000
+        assertTrue("USAGE_UNKNOWN cuenta", tu.tick(claimed))
+    }
+
+    @Test
+    fun trackHandoffInsideDebounceDoesNotOscillate() {
+        val t = tracker()
+        // Another app is playing and the answer has settled to true.
+        now = 0
+        t.onEvent(listOf(MEDIA, MEDIA), claimed)
+        now = 1_000
+        assertTrue(t.tick(claimed))
+        // Track A ends (count 0) and track B starts 100 ms later, both inside the debounce window.
+        now = 1_100
+        assertTrue("el hueco no apaga la reproducción", t.onEvent(emptyList(), claimed))
+        now = 1_200
+        assertTrue(t.onEvent(listOf(MEDIA, MEDIA), claimed))
+        now = 5_000
+        assertTrue("no debe oscilar durante el debounce", t.tick(claimed))
+    }
+
+    @Test
+    fun tripleFiringIsASingleAnswerChange() {
+        val t = tracker()
+        now = 0
+        // MIUI fires the callback three times in a row for the same change.
+        assertFalse(t.onEvent(listOf(MEDIA, MEDIA), claimed))
+        assertFalse(t.onEvent(listOf(MEDIA, MEDIA), claimed))
+        assertFalse(t.onEvent(listOf(MEDIA, MEDIA), claimed))
+        now = 1_000
+        assertTrue("un único cambio tras el debounce", t.tick(claimed))
+        assertTrue(t.tick(claimed))
+    }
+
+    @Test
+    fun debounceHoldsTheFlipUntilTheWindowElapses() {
+        val t = tracker()
+        now = 0
+        t.onEvent(listOf(MEDIA, MEDIA), claimed)
+        now = 999
+        assertFalse(t.tick(claimed))
+        now = 1_000
+        assertTrue(t.tick(claimed))
+    }
+
+    @Test
+    fun claimedThresholdIsAParameter() {
+        // Threshold 2 (our own track IS listed): a single config is ours, not "another".
+        val t2 = tracker(claimedThreshold = 2)
+        now = 0
+        t2.onEvent(listOf(MEDIA), claimed)
+        now = 5_000
+        assertFalse(t2.tick(claimed))
+        // Threshold 1 (our own track is NOT listed — the pending field check): a single config is
+        // another app, so it must trigger. This is why the threshold is a parameter.
+        val t1 = tracker(claimedThreshold = 1)
+        now = 0
+        t1.onEvent(listOf(MEDIA), claimed)
+        now = 5_000
+        assertTrue(t1.tick(claimed))
+    }
+
+    @Test
+    fun yieldedThresholdIsOneRegardlessOfClaimedThreshold() {
+        val t = tracker(claimedThreshold = 2)
+        now = 0
+        // In YIELDED our own track is stopped, so a single config is "another app".
+        t.onEvent(listOf(MEDIA), yielded)
+        now = 1_000
+        assertTrue(t.tick(yielded))
+    }
+
+    @Test
+    fun ownActionIgnoreWindowCoversTheRelease() {
+        val t = tracker(debounce = 1_000, ignore = 1_000)
+        // Another app is playing; the answer has settled to true (the controller would YIELD here).
+        now = 0
+        t.onEvent(listOf(MEDIA, MEDIA), claimed)
+        now = 1_000
+        assertTrue(t.tick(claimed))
+        // The controller yields and stops its own track: noteOwnAction opens the ignore window.
+        t.noteOwnAction()
+        // The release of our own track fires callbacks that drop the count. They must be ignored,
+        // otherwise the answer would fall to false and the controller would re-claim in a loop.
+        now = 1_200
+        assertTrue("el release propio se ignora", t.onEvent(emptyList(), claimed))
+        now = 1_500
+        assertTrue(t.onEvent(emptyList(), claimed))
+        // Past the ignore window the drop is real again, but the debounce still holds it briefly.
+        now = 2_500
+        assertTrue(t.onEvent(emptyList(), claimed))
+        now = 4_000
+        assertFalse("tras la ventana y el debounce cae a false", t.tick(claimed))
+    }
+
+    private companion object {
+        const val UNKNOWN = 0
+        const val MEDIA = 1
+        const val GAME = 14
+        const val NOTIFICATION = 5
+        const val SONIFICATION = 13
+        const val NAVIGATION = 12
+        const val VOICE_COMM = 2
+    }
+}
