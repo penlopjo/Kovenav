@@ -7,6 +7,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
+import es.penlopjo.kovenav.core.RemoteCursor
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import android.graphics.Bitmap
@@ -15,6 +16,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toArgb
+import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.RouteCasing
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -211,7 +213,33 @@ private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
         RectF(e.x.toFloat(), e.y.toFloat(), (e.x + e.w).toFloat(), (e.y + e.h).toFloat()),
         Paint(Paint.FILTER_BITMAP_FLAG),
     )
+    if (RemoteCursor.active && RemoteCursor.available) {
+        drawRemoteCursor(canvas, e, bmp.width, bmp.height)
+    }
     return out
+}
+
+/** The cursor ring in panel space: bigger than one step so the rider sees where `●` will tap.
+ *  The bench preview ([es.penlopjo.kovenav.debug.AutoPreviewActivity]) paints the same ring as a
+ *  View over the ImageView; this is the TFT paint side of that rule (banco 2026-12-07). */
+private const val CURSOR_RING_PX = 64f
+private const val CURSOR_STROKE_PX = 5f
+private const val CURSOR_FILL_ALPHA = 0x55 / 255f
+
+/** Draws the AA cursor ([RemoteCursor]) over the already scaled frame: the point travels in
+ *  decoded-frame coordinates (720×1280) and the ring is painted in panel coordinates (600×1024)
+ *  through the same [e] the video occupies, so the ring lands on the cursor in both encajes. */
+private fun drawRemoteCursor(canvas: Canvas, e: MirrorFrame.Encaje, srcW: Int, srcH: Int) {
+    val cx = e.x + RemoteCursor.x * (e.w.toFloat() / srcW)
+    val cy = e.y + RemoteCursor.y * (e.h.toFloat() / srcH)
+    val r = CURSOR_RING_PX / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = RouteCasing.copy(alpha = CURSOR_FILL_ALPHA).toArgb()
+    canvas.drawCircle(cx, cy, r, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = CURSOR_STROKE_PX
+    paint.color = CartWhite.toArgb()
+    canvas.drawCircle(cx, cy, r, paint)
 }
 
 private fun MirrorService.dumpAndroidAutoFrame(frame: Bitmap) {
