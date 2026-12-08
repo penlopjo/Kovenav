@@ -210,6 +210,9 @@ object QxsMediaRemote {
         )
         session = s
         claim(s)
+        // La pista silenciosa hace elegible la sesión ante HyperOS con la pantalla apagada
+        // (campo 2026-12-08); el interruptor persistido arranca en ON por defecto.
+        if (SilentAudioPrefs.enabled(context)) SilentAudioPlayer.start(context)
         handler?.postDelayed(keep, KEEP_MS)
         KoveLog.add("mando", "sesión de media creada desde el servicio: a la escucha del QXS-001")
     }
@@ -221,6 +224,7 @@ object QxsMediaRemote {
 
     fun stop() {
         handler?.removeCallbacks(keep)
+        SilentAudioPlayer.stop()
         try { session?.release() } catch (_: Exception) {}
         session = null
     }

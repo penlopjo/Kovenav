@@ -27,6 +27,12 @@ class QxsMediaBrowserService : MediaBrowserServiceCompat() {
         KoveLog.add("mando", "servicio de sesión de media vivo: KoveNav reclama los botones")
     }
 
+    /** Al morir el servicio se suelta la sesión y la pista silenciosa, para no dejar nada colgado. */
+    override fun onDestroy() {
+        QxsMediaRemote.stop()
+        super.onDestroy()
+    }
+
     override fun onGetRoot(
         clientPackageName: String,
         clientUid: Int,
