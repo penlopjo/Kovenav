@@ -9,7 +9,10 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -52,6 +55,7 @@ class BleClient(private val context: Context) {
     private var writeChar: BluetoothGattCharacteristic? = null
     private var notifyChar: BluetoothGattCharacteristic? = null
     private var targetMac: String = ""
+    private var adapterReceiver: BroadcastReceiver? = null
     private var draining = false
     private var reconnectAttempt = 0
     private var stopping = false
@@ -89,11 +93,48 @@ class BleClient(private val context: Context) {
         reconnectAttempt = 0
         targetMac = mac
         KoveState.bleMac.value = mac
+        registerAdapterReceiver()
         doConnect(mac)
+    }
+
+    /**
+     * El adaptador Bluetooth puede apagarse (a mano o por MIUI) y entonces [doConnect] sólo puede
+     * desistir: sin esto, al reencenderlo el BLE quedaba `off` para siempre. Este receiver escucha
+     * [BluetoothAdapter.ACTION_STATE_CHANGED] y, al pasar el adaptador a [BluetoothAdapter.STATE_ON],
+     * relanza la reconexión al MAC guardado. Se registra con [ContextCompat.RECEIVER_NOT_EXPORTED]
+     * porque el objetivo es Android 13+ (broadcast de sistema, ninguna app externa lo envía).
+     */
+    private fun registerAdapterReceiver() {
+        if (adapterReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                if (state != BluetoothAdapter.STATE_ON) return
+                KoveLog.add("BLE: adapter turned on")
+                if (!stopping && !isConnected && targetMac.isNotEmpty()) {
+                    reconnectAttempt = 0
+                    connect(targetMac)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        adapterReceiver = receiver
+    }
+
+    private fun unregisterAdapterReceiver() {
+        adapterReceiver?.let {
+            try { context.unregisterReceiver(it) } catch (_: Exception) {}
+        }
+        adapterReceiver = null
     }
 
     fun disconnect() {
         stopping = true
+        unregisterAdapterReceiver()
         handler.removeCallbacks(reconnectRunnable)
         handler.removeCallbacks(heartbeat)
         handler.removeCallbacks(drainRunnable)
