@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
+import es.penlopjo.kovenav.kove.QxsMediaRemote
+import es.penlopjo.kovenav.kove.ReclaimOnScreenOffPrefs
 import android.os.Build
 import android.os.SystemClock
 
@@ -42,6 +44,23 @@ internal fun MirrorService.registerScreenReceiver() {
                     }
                 }
                 screenDoor(on)
+                // Re-claim de los botones multimedia al apagarse la pantalla: MIUI puede soltar
+                // la propiedad mientras el teléfono duerme (campo 2026-12-08). El interruptor
+                // persistido arranca en ON; respetar el estado YIELDED (no robar a otra app que
+                // reproduce) llega en el commit 3, por lo que estos dos commits se integran juntos.
+                if (!on) {
+                    val flag = ReclaimOnScreenOffPrefs.enabled(this@registerScreenReceiver)
+                    if (flag) {
+                        val claimed = QxsMediaRemote.reclaim()
+                        KoveLog.add(
+                            "mando",
+                            if (claimed) "pantalla apagada: sesión re-clamada (flag ON, había sesión)"
+                            else "pantalla apagada: nada que re-clamar (flag ON, no había sesión)",
+                        )
+                    } else {
+                        KoveLog.add("mando", "pantalla apagada: re-claim omitido (flag OFF)")
+                    }
+                }
                 KoveLog.add(
                     "TFT",
                     "transición $before → $mode · ${SystemClock.elapsedRealtime() - started} ms · " +

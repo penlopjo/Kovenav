@@ -217,9 +217,18 @@ object QxsMediaRemote {
         KoveLog.add("mando", "sesión de media creada desde el servicio: a la escucha del QXS-001")
     }
 
-    /** Re-claim the media buttons. Called by the [keep] timer and the media poll. */
-    fun reclaim() {
-        session?.let { claim(it) }
+    /**
+     * Re-claim the media buttons. Called by the [keep] timer, the media poll and the screen-off
+     * door. Returns whether there was a session to claim. Re-claiming without real audio is not
+     * enough (field lesson 2026-12-08: MIUI keeps the keys on real playback, not on declared
+     * state), so the silent track is rearmed here, idempotently, when it is enabled.
+     */
+    fun reclaim(): Boolean {
+        val s = session ?: return false
+        claim(s)
+        val ctx = appContext
+        if (ctx != null && SilentAudioPrefs.enabled(ctx)) SilentAudioPlayer.start(ctx)
+        return true
     }
 
     fun stop() {
