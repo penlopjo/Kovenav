@@ -59,11 +59,14 @@ class OtherPlaybackTracker(
     /** Re-evaluates the debounce at the current time, without a new event. */
     fun tick(state: ClaimPolicy.State): Boolean = evaluate(state)
 
+    /** How many of [usages] pass the usage filter — the ones that count as "media". */
+    fun filteredCount(usages: List<Int>): Int = usages.count { it in COUNTED }
+
     private fun evaluate(state: ClaimPolicy.State): Boolean {
         val t = now()
         val last = lastActionAt
         if (last != null && t - last < ignoreWindowMillis) return settled
-        val count = lastUsages.count { it in COUNTED }
+        val count = filteredCount(lastUsages)
         val raw = count >= threshold(state)
         if (raw == settled) {
             pendingValue = raw
