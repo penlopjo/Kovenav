@@ -164,6 +164,39 @@ object QxsMediaRemote {
         s.setMetadata(metadataOf())
     }
 
+    /**
+     * Yield the media buttons to another app — the YIELD action of the claim controller. The
+     * session is left paused and inactive and the silent track is stopped, so the system routes
+     * the keys to the session that is really playing (field evidence 3c: MIUI keeps the keys on
+     * real playback, not on declared state — no real audio plus an inactive session is what moves
+     * them). The session is built with the two-argument constructor, so it carries no explicit
+     * media button receiver to remove; ownership is what the [claim] `isActive` off/on pair
+     * re-takes, exactly as it takes it the first time.
+     */
+    fun yield(): Boolean {
+        val s = session ?: return false
+        SilentAudioPlayer.stop()
+        runCatching {
+            s.setPlaybackState(
+                PlaybackStateCompat.Builder()
+                    .setActions(
+                        PlaybackStateCompat.ACTION_PLAY or
+                            PlaybackStateCompat.ACTION_PAUSE or
+                            PlaybackStateCompat.ACTION_PLAY_PAUSE,
+                    )
+                    .setState(PlaybackStateCompat.STATE_PAUSED, 0L, 1f)
+                    .build(),
+            )
+        }
+        s.isActive = false
+        KoveLog.add(
+            "mando",
+            "cedo los botones de media a otra app (YIELDED): " +
+                "pista silenciosa parada, sesión inactiva y estado en pausa",
+        )
+        return true
+    }
+
     /** The context of [start], so the relative provider can move the real music stream. */
     @Volatile private var appContext: Context? = null
 
@@ -194,6 +227,15 @@ object QxsMediaRemote {
                     null
                 }
                 if (event == null) return false
+                if (MediaClaimState.yielded()) {
+                    // Detector del fallo sin necesidad de `dumpsys`: una tecla que llega aquí
+                    // estando en YIELDED significa que el yield no saco a KoveNav del ruteo.
+                    KoveLog.add(
+                        "mando",
+                        "tecla en YIELDED: código ${event.keyCode} " +
+                            "(${KeyEvent.keyCodeToString(event.keyCode)}) llega a la sesión pese a haber cedido",
+                    )
+                }
                 val handled = RemoteControlManager.onKey(event)
                 KoveState.qxsKeys.value =
                     "última tecla ${KeyEvent.keyCodeToString(event.keyCode)} por la sesión de media"
