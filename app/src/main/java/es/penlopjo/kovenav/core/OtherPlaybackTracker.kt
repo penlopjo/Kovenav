@@ -13,11 +13,13 @@ package es.penlopjo.kovenav.core
  * so a Maps voice turn or a notification sound never triggers a yield. Constants mirror
  * `android.media.AudioAttributes` (verified against the android-37 jar).
  *
- * **Count threshold** — while CLAIMED our own silent track shows up in the callback, so a second
- * config means "another app": CLAIMED needs `>= [claimedThreshold]` (default 2). If the field
- * check shows MIUI does *not* list our own track, CLAIMED must drop to `>= 1`; that is why the
- * threshold is a constructor parameter and not a hard-coded number. YIELDED always uses 1, since
- * our own track is stopped there.
+ * **Count threshold** — the field check (2026-12-09, tanzanite/MIUI, Android 16) showed our own
+ * silent track is *not* listed by the playback callback in steady state: it shows up once at start
+ * (`crudo=1 filtrado=1`) and drops out the moment it is `clientVolume`-muted (`crudo=0`), while
+ * `dumpsys audio` keeps it `state:started` for minutes. So a single media config *is* another app:
+ * CLAIMED needs `>= [claimedThreshold]` (default **1**). The threshold stays a constructor parameter
+ * because a device that *does* list our own track would need 2 (at 1 it would yield/claim-loop); the
+ * value is a per-model decision. YIELDED always uses 1, since our own track is stopped there.
  *
  * **Debounce** — the answer only flips once the raw value has held for [debounceMillis], so a
  * track that ends and another that starts inside the window does not oscillate the remote.
@@ -96,8 +98,13 @@ class OtherPlaybackTracker(
         const val DEFAULT_DEBOUNCE_MS = 1_500L
         const val DEFAULT_IGNORE_MS = 2_000L
 
-        /** CLAIMED count threshold; drop to 1 if the field check shows our own track is not listed. */
-        const val DEFAULT_CLAIMED_THRESHOLD = 2
+        /**
+         * CLAIMED count threshold. Default 1: the 2026-12-09 field check showed MIUI does NOT list our
+         * own silent track in steady state (it drops out once clientVolume-muted), so a single media
+         * config is another app. A device that DOES list our own track would need 2 (at 1 it would
+         * yield/claim-loop), which is why this stays a parameter and not a hard-coded rule.
+         */
+        const val DEFAULT_CLAIMED_THRESHOLD = 1
 
         private const val YIELDED_THRESHOLD = 1
         private val COUNTED = setOf(USAGE_UNKNOWN, USAGE_MEDIA, USAGE_GAME)

@@ -43,15 +43,20 @@ class OtherPlaybackTrackerTest {
     }
 
     @Test
-    fun notificationAlongsideOwnTrackDoesNotCount() {
-        val t = tracker()
+    fun notificationIsFilteredButAMediaBesideItCounts() {
+        val t = tracker() // default threshold is now 1 (field check 2026-12-09: our own track is NOT listed)
         now = 0
-        // CLAIMED: our own silent track (MEDIA) plus a notification sound. Only MEDIA counts, so
-        // the count stays 1 < 2 and this is NOT "another app". If the notification leaked past the
-        // filter the count would be 2 and the tick below would flip to true.
-        assertFalse(t.onEvent(listOf(MEDIA, NOTIFICATION), claimed))
+        // A notification sound alone is filtered out (count 0) — it never becomes "another app".
+        assertFalse(t.onEvent(listOf(NOTIFICATION), claimed))
         now = 5_000
-        assertFalse("la notificación no debe contar como otra reproducción", t.tick(claimed))
+        assertFalse("la notificación sola no es otra reproducción", t.tick(claimed))
+        // Field reality: our own silent track drops out of the callback (clientVolume muted), so a
+        // single real media config IS another app at threshold 1. The notification beside it is still
+        // filtered (count stays 1); the media is what flips the answer.
+        now = 10_000
+        t.onEvent(listOf(MEDIA, NOTIFICATION), claimed)
+        now = 11_000
+        assertTrue("un solo media cuenta; la notificación se filtra", t.tick(claimed))
     }
 
     @Test
@@ -128,8 +133,9 @@ class OtherPlaybackTrackerTest {
         t2.onEvent(listOf(MEDIA), claimed)
         now = 5_000
         assertFalse(t2.tick(claimed))
-        // Threshold 1 (our own track is NOT listed — the pending field check): a single config is
-        // another app, so it must trigger. This is why the threshold is a parameter.
+        // Threshold 1 (our own track is NOT listed — confirmed by the 2026-12-09 field check, and
+        // now the default): a single config is another app, so it must trigger. This is why the
+        // threshold is a parameter.
         val t1 = tracker(claimedThreshold = 1)
         now = 0
         t1.onEvent(listOf(MEDIA), claimed)
