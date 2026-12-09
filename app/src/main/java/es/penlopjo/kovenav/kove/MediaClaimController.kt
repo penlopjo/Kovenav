@@ -25,12 +25,19 @@ import es.penlopjo.kovenav.core.OtherPlaybackTracker
  * track for one debounce window. The [awaitingSettle] guard holds the YIELDED until the tracker either
  * confirms the music (`other = true`) or — having confirmed it — reports it gone. AA still wins during
  * the guard: an `aaActive` event claims immediately, as everywhere else.
+ *
+ * **The executor** — `onAction` runs after every transition (CLAIM / YIELD), never on KEEP, and only
+ * after the new state is written and the ignore window opened, so the playback callbacks our own
+ * start()/stop() trigger are already covered when the executor acts. It runs on the main looper and
+ * must not call back into `onEvent`/`tick` synchronously; the ignore window makes a stray reentrant
+ * call harmless.
  */
 class MediaClaimController(
     private val tracker: OtherPlaybackTracker,
     private val claimState: MediaClaimState,
     private val aaActive: () -> Boolean = { false },
     private val musicActive: () -> Boolean = { false },
+    private val onAction: (Action) -> Unit = {},
 ) {
 
     /** What the Android layer must execute after [onStart]/[onEvent]/[tick]. */
@@ -52,6 +59,10 @@ class MediaClaimController(
         if (musicActive()) {
             claimState.state = ClaimPolicy.State.YIELDED
             awaitingSettle = true
+            // No noteOwnAction here: the startup yield never armed our track, so there is no own
+            // start/stop echo to ignore, and opening the window would only delay the music
+            // confirmation the awaitingSettle guard waits for.
+            onAction(Action.YIELD)
             return Action.YIELD
         }
         return Action.KEEP
@@ -75,17 +86,23 @@ class MediaClaimController(
         return apply(ClaimPolicy.decide(claimState.state, ClaimPolicy.Context(aaActive(), other)))
     }
 
-    private fun apply(decision: ClaimPolicy.Decision): Action = when (decision) {
-        ClaimPolicy.Decision.CLAIM -> {
-            claimState.state = ClaimPolicy.State.CLAIMED
-            tracker.noteOwnAction() // our start()/reclaim() fires a callback: ignore the echo
-            Action.CLAIM
+    private fun apply(decision: ClaimPolicy.Decision): Action {
+        val action = when (decision) {
+            ClaimPolicy.Decision.CLAIM -> {
+                claimState.state = ClaimPolicy.State.CLAIMED
+                tracker.noteOwnAction() // our start()/reclaim() fires a callback: ignore the echo
+                Action.CLAIM
+            }
+            ClaimPolicy.Decision.YIELD -> {
+                claimState.state = ClaimPolicy.State.YIELDED
+                tracker.noteOwnAction() // our stop() fires a callback: ignore the echo
+                Action.YIELD
+            }
+            ClaimPolicy.Decision.KEEP -> Action.KEEP
         }
-        ClaimPolicy.Decision.YIELD -> {
-            claimState.state = ClaimPolicy.State.YIELDED
-            tracker.noteOwnAction() // our stop() fires a callback: ignore the echo
-            Action.YIELD
-        }
-        ClaimPolicy.Decision.KEEP -> Action.KEEP
+        // Only transitions notify the executor, and only after the state is written and the ignore
+        // window is open, so the callbacks our own start()/stop() trigger are already covered.
+        if (action != Action.KEEP) onAction(action)
+        return action
     }
 }

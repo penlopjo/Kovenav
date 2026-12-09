@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.OtherPlaybackTracker
 import es.penlopjo.kovenav.kove.MediaClaimController
 import es.penlopjo.kovenav.kove.MediaClaimState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -189,6 +190,54 @@ class MediaClaimControllerTest {
         now = 6_500
         assertEquals(MediaClaimController.Action.YIELD, c.tick())
         assertEquals(ClaimPolicy.State.YIELDED, state.state)
+    }
+
+    @Test
+    fun actionExecutorIsCalledOnlyOnTransitions() {
+        // onAction fires on CLAIM and YIELD, never on KEEP. Count the calls.
+        val state = MediaClaimState()
+        val tracker = OtherPlaybackTracker(now = { now }, ignoreWindowMillis = 1_000)
+        val calls = mutableListOf<MediaClaimController.Action>()
+        val c = MediaClaimController(tracker, state, onAction = { calls.add(it) })
+        now = 0
+        assertEquals(MediaClaimController.Action.KEEP, c.onStart()) // no music: KEEP, no call
+        assertEquals(MediaClaimController.Action.CLAIM, c.onEvent(emptyList())) // CLAIMED -> CLAIM
+        now = 1_200
+        assertEquals(MediaClaimController.Action.KEEP, c.onEvent(listOf(MEDIA))) // debounce pending
+        now = 2_800
+        assertEquals(MediaClaimController.Action.YIELD, c.tick()) // debounce elapsed -> YIELD
+        assertEquals(
+            listOf(MediaClaimController.Action.CLAIM, MediaClaimController.Action.YIELD),
+            calls,
+        )
+        assertEquals(ClaimPolicy.State.YIELDED, state.state)
+    }
+
+    @Test
+    fun reentrantCallFromActionIsAbsorbedByTheIgnoreWindow() {
+        // The executor must not reenter, but the note opened before onAction makes a stray reentrant
+        // call harmless: the ignore window absorbs it, so the state stays at the transition target.
+        val state = MediaClaimState()
+        val tracker = OtherPlaybackTracker(now = { now }, ignoreWindowMillis = 2_000)
+        lateinit var c: MediaClaimController
+        var reentered = false
+        c = MediaClaimController(
+            tracker = tracker,
+            claimState = state,
+            onAction = {
+                if (!reentered) {
+                    reentered = true
+                    c.onEvent(listOf(MEDIA)) // a naive executor reentering the controller
+                }
+            },
+        )
+        now = 0
+        c.onStart() // IDLE, no music
+        assertEquals(MediaClaimController.Action.CLAIM, c.onEvent(emptyList())) // CLAIMED -> CLAIM
+        // The reentrant onEvent([MEDIA]) fell inside the ignore window (noteOwnAction ran first):
+        // it answered `settled = false` and the policy stayed at CLAIMED. No oscillation, no loop.
+        assertEquals(ClaimPolicy.State.CLAIMED, state.state)
+        assertTrue(reentered)
     }
 
     private companion object {
