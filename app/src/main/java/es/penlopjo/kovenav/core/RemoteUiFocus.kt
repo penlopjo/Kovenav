@@ -204,6 +204,17 @@ object RemoteUiFocus {
         normalize()
     }
 
+    /** Whether the menu ring must leave the ring when its activity stops.
+     *
+     * The ring is released only when the screen is on: another surface (the route card, another
+     * app) covers KoveNav, and a `●` must not press a tile hidden behind it. With the screen off
+     * the ring stays — the rider may still use the QXS remote from the pocket, and the focused
+     * control is the ring's memory: dropping it on every stop reset the ring to the first control
+     * when the screen woke, and `●` answered "no hay controles que accionar en pantalla"
+     * (field 2026-12-09). The caller reads the screen with PowerManager.isInteractive, because
+     * with the phone alone no mirror stamps the awake flag. */
+    fun dropRingOnStop(screenInteractive: Boolean): Boolean = screenInteractive
+
     /**
      * The escape door of each screen: **one level back** on the screen that is in front, run by the
      * two keys that mean "atrás" — `● doble` of the remote (see `kove/RemoteControlManager`) and the

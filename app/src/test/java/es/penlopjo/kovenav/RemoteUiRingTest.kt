@@ -100,6 +100,33 @@ class RemoteUiRingTest {
     }
 
     @Test
+    fun asleepScreenKeepsTheMenuRingAndItsFocus() {
+        // The rider rings a menu tile, sleeps the phone and presses ●: the stop rule keeps the
+        // ring, so the tile still answers and the ring keeps its focus. That focus is the ring's
+        // memory — waking the screen must bring the ring back to the tile they left it on
+        // (field 2026-12-09: the stop dropped the ring and ● answered "no hay controles").
+        RemoteUiFocus.activeOwner.value = "main"
+        chip("main", "buscar", 0f, 0f, 300f, 80f)
+        chip("main", "mapa", 0f, 100f, 300f, 180f)
+        RemoteUiFocus.moveDown()
+        assertEquals("mapa", focused())
+        assertFalse(RemoteUiFocus.dropRingOnStop(screenInteractive = false))
+        assertEquals("mapa", focused())
+        assertEquals(2, RemoteUiFocus.activeTargets().size)
+    }
+
+    @Test
+    fun coveringScreenReleasesTheMenuRingOnTheStop() {
+        // The route card (or another app) covers the menu with the screen on: the stop rule drops
+        // the menu ring and the focus leaves with it, so ● cannot press a tile hidden behind it.
+        RemoteUiFocus.activeOwner.value = "main"
+        chip("main", "buscar", 0f, 0f, 300f, 80f)
+        assertTrue(RemoteUiFocus.dropRingOnStop(screenInteractive = true))
+        RemoteUiFocus.dropOwner("main")
+        assertNull(focused())
+    }
+
+    @Test
     fun tftTilesPageBeforeMovingToAnotherControlBelow() {
         val owner = RemoteUiFocus.OWNER_TFT
         RemoteUiFocus.activeOwner.value = owner
