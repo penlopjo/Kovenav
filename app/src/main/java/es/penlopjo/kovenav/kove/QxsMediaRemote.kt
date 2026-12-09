@@ -265,9 +265,19 @@ object QxsMediaRemote {
      * Re-claim the media buttons. Called by the [keep] timer, the media poll and the screen-off
      * door. Returns whether there was a session to claim. Re-claiming without real audio is not
      * enough (field lesson 2026-12-08: MIUI keeps the keys on real playback, not on declared
-     * state), so the silent track is rearmed here, idempotently, when it is enabled.
+     * state), so the silent track is rearmed here, idempotently, when it is enabled. It never acts
+     * while the claim state is YIELDED: the screen-off door already skips via
+     * [ScreenOffReclaimRules], and this guard is the backstop for the other callers (field
+     * evidence 2026-12-09: six re-claims while another app was really playing).
      */
     fun reclaim(): Boolean {
+        if (MediaClaimState.yielded()) {
+            // Defense in depth: la puerta de pantalla ya mira ScreenOffReclaimRules, pero
+            // reclaim() la llaman también el poll de media y el servicio de accesibilidad.
+            // Ninguna debe robar los botones estando en YIELDED (campo 2026-12-09).
+            KoveLog.add("mando", "re-claim rechazado (YIELDED, otra app reproduce)")
+            return false
+        }
         val s = session ?: return false
         claim(s)
         val ctx = appContext
