@@ -1,0 +1,91 @@
+package es.penlopjo.kovenav.kove
+
+import es.penlopjo.kovenav.core.ClaimPolicy
+import es.penlopjo.kovenav.core.OtherPlaybackTracker
+
+/**
+ * The brain of the media-button claim (commit 3c). Pure state machine: no Android and no clock of
+ * its own — [OtherPlaybackTracker] owns the debounce (injected clock) and [ClaimPolicy] owns the
+ * rules. The controller reads the debounced "is another app playing?" answer, asks the policy what
+ * to do, transitions the shared [MediaClaimState] and reports the action the Android layer must
+ * execute (start / stop the silent track, claim / release the session).
+ *
+ * It is the **sole writer** of the claim state: the playback monitor only reads it and the screen-off
+ * door only reads it. Every transition through [apply] calls [OtherPlaybackTracker.noteOwnAction],
+ * because our own start()/stop() also fire playback callbacks — without the ignore window a YIELD
+ * would feed back into a re-claim (yield -> our track stops -> the count drops -> claim again -> …),
+ * the loop the field review warned about. The note covers **both** directions: the CLAIM's start and
+ * the YIELD's stop.
+ *
+ * **Startup with music already playing** (field requirement): if another app is playing when the
+ * mirror starts, the controller goes straight to [ClaimPolicy.State.YIELDED] and the silent track is
+ * never started over it ([musicActive] is `AudioManager.isMusicActive`, read before the track is
+ * armed). The tracker's debounce starts at `settled = false`, so the very first playback event answers
+ * `other = false` even while the music is playing; taking that at face value would CLAIM and start the
+ * track for one debounce window. The [awaitingSettle] guard holds the YIELDED until the tracker either
+ * confirms the music (`other = true`) or — having confirmed it — reports it gone. AA still wins during
+ * the guard: an `aaActive` event claims immediately, as everywhere else.
+ */
+class MediaClaimController(
+    private val tracker: OtherPlaybackTracker,
+    private val claimState: MediaClaimState,
+    private val aaActive: () -> Boolean = { false },
+    private val musicActive: () -> Boolean = { false },
+) {
+
+    /** What the Android layer must execute after [onStart]/[onEvent]/[tick]. */
+    enum class Action { CLAIM, YIELD, KEEP }
+
+    /** True during the startup-with-music transient, before the tracker has confirmed the music. */
+    private var awaitingSettle = false
+
+    /** The current claim state (read from the shared holder, written only by this controller). */
+    val state: ClaimPolicy.State get() = claimState.state
+
+    /**
+     * Startup. Music already playing -> [Action.YIELD]: the state goes to
+     * [ClaimPolicy.State.YIELDED] and the silent track is not armed. AA live -> [Action.CLAIM].
+     * Otherwise stay [ClaimPolicy.State.IDLE] and let the first playback event decide.
+     */
+    fun onStart(): Action {
+        if (aaActive()) return apply(ClaimPolicy.Decision.CLAIM)
+        if (musicActive()) {
+            claimState.state = ClaimPolicy.State.YIELDED
+            awaitingSettle = true
+            return Action.YIELD
+        }
+        return Action.KEEP
+    }
+
+    /** One playback callback (the raw `usage` list of every live config). Returns the action. */
+    fun onEvent(usages: List<Int>): Action = decideAndApply(tracker.onEvent(usages, claimState.state))
+
+    /** Re-evaluates the debounce without a new event (e.g. a `postDelayed` after the last one). */
+    fun tick(): Action = decideAndApply(tracker.tick(claimState.state))
+
+    private fun decideAndApply(other: Boolean): Action {
+        // Startup-with-music transient: the tracker answers `false` until it settles, so a `false`
+        // here means "not yet confirmed", not "the music stopped". Hold the YIELDED; drop the guard
+        // once the music is confirmed. AA overrides and claims immediately, guard or no guard.
+        if (awaitingSettle && !aaActive()) {
+            if (other) awaitingSettle = false
+            return Action.KEEP
+        }
+        awaitingSettle = false
+        return apply(ClaimPolicy.decide(claimState.state, ClaimPolicy.Context(aaActive(), other)))
+    }
+
+    private fun apply(decision: ClaimPolicy.Decision): Action = when (decision) {
+        ClaimPolicy.Decision.CLAIM -> {
+            claimState.state = ClaimPolicy.State.CLAIMED
+            tracker.noteOwnAction() // our start()/reclaim() fires a callback: ignore the echo
+            Action.CLAIM
+        }
+        ClaimPolicy.Decision.YIELD -> {
+            claimState.state = ClaimPolicy.State.YIELDED
+            tracker.noteOwnAction() // our stop() fires a callback: ignore the echo
+            Action.YIELD
+        }
+        ClaimPolicy.Decision.KEEP -> Action.KEEP
+    }
+}
