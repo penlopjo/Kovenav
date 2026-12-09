@@ -4,31 +4,55 @@ import android.content.Context
 import android.media.AudioManager
 import es.penlopjo.kovenav.core.ClaimPolicy
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OtherPlaybackTracker
 import es.penlopjo.kovenav.kove.AudioPlaybackMonitor
+import es.penlopjo.kovenav.kove.MediaClaimController
 import es.penlopjo.kovenav.kove.MediaClaimState
+import es.penlopjo.kovenav.kove.QxsMediaRemote
 
 /**
- * Anchors the playback monitor (commit 3b) to [MirrorService]'s lifecycle, the same way the screen
- * receiver is anchored in [MirrorScreenDoors]: registered when mirroring starts, unregistered when
- * it stops, and idempotent so a restart cannot leave two callbacks running.
+ * Anchors the playback monitor (commit 3b) and the claim controller (3c) to [MirrorService]'s
+ * lifecycle, the same way the screen receiver is anchored in [MirrorScreenDoors]: registered when
+ * mirroring starts, unregistered when it stops, and idempotent so a restart cannot leave two
+ * callbacks running.
  *
- * The monitor only informs. The claim state ([MirrorService.claimState]) is written only by the
- * controller (3c); on stop it goes back to [ClaimPolicy.State.IDLE], so a restarted service starts
- * clean and never inherits a stale `YIELDED`.
+ * The controller is the **sole writer** of the claim state ([MirrorService.claimState]); the
+ * monitor only feeds it and the screen-off door only reads it. On stop the state goes back to
+ * [ClaimPolicy.State.IDLE], so a restarted service starts clean and never inherits a stale
+ * `YIELDED`.
  */
 internal fun MirrorService.registerPlaybackMonitor() {
     if (playbackMonitor != null) return
     val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    val controller = MediaClaimController(
+        tracker = playbackTracker,
+        claimState = claimState,
+        // Both are read at decision time, never captured here: the rider can start AA or another
+        // app while the mirror is already running, and the policy must see it on the next event.
+        aaActive = { KoveState.androidAuto.value },
+        musicActive = { am.isMusicActive },
+        onAction = { action ->
+            when (action) {
+                MediaClaimController.Action.CLAIM -> QxsMediaRemote.reclaim()
+                MediaClaimController.Action.YIELD -> QxsMediaRemote.yield()
+                MediaClaimController.Action.KEEP -> Unit
+            }
+        },
+    )
     val monitor = AudioPlaybackMonitor(
         audioManager = am,
         handler = handler,
-        tracker = playbackTracker,
+        controller = controller,
+        debounceMillis = OtherPlaybackTracker.DEFAULT_DEBOUNCE_MS,
         stateProvider = { claimState.state },
     )
     monitor.register()
     playbackMonitor = monitor
     MediaClaimState.current = claimState
-    KoveLog.add("mando", "monitor de reproducción activo")
+    // Startup: if another app is already playing, go straight to YIELDED instead of claiming over it.
+    val start = controller.onStart()
+    KoveLog.add("mando", "monitor de reproducción activo (arranque: $start)")
 }
 
 internal fun MirrorService.unregisterPlaybackMonitor() {

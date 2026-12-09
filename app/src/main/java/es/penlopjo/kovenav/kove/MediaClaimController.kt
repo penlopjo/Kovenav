@@ -49,6 +49,9 @@ class MediaClaimController(
     /** The current claim state (read from the shared holder, written only by this controller). */
     val state: ClaimPolicy.State get() = claimState.state
 
+    /** How many of [usages] pass the usage filter — a pure read the monitor logs per callback. */
+    fun filteredCount(usages: List<Int>): Int = tracker.filteredCount(usages)
+
     /**
      * Startup. Music already playing -> [Action.YIELD]: the state goes to
      * [ClaimPolicy.State.YIELDED] and the silent track is not armed. AA live -> [Action.CLAIM].
