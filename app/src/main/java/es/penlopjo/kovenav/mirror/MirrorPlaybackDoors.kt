@@ -5,6 +5,7 @@ import android.media.AudioManager
 import es.penlopjo.kovenav.core.ClaimPolicy
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.kove.AudioPlaybackMonitor
+import es.penlopjo.kovenav.kove.MediaClaimState
 
 /**
  * Anchors the playback monitor (commit 3b) to [MirrorService]'s lifecycle, the same way the screen
@@ -26,6 +27,7 @@ internal fun MirrorService.registerPlaybackMonitor() {
     )
     monitor.register()
     playbackMonitor = monitor
+    MediaClaimState.current = claimState
     KoveLog.add("mando", "monitor de reproducción activo")
 }
 
@@ -34,5 +36,6 @@ internal fun MirrorService.unregisterPlaybackMonitor() {
     playbackMonitor = null
     monitor?.unregister()
     claimState.state = ClaimPolicy.State.IDLE
+    MediaClaimState.current = null
     if (monitor != null) KoveLog.add("mando", "monitor de reproducción parado")
 }

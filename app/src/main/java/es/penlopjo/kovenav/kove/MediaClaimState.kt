@@ -19,4 +19,18 @@ class MediaClaimState {
 
     @Volatile
     var state: ClaimPolicy.State = ClaimPolicy.State.IDLE
+
+    companion object {
+
+        /** The instance the running mirror service owns, so [QxsMediaRemote] — an `object` with no
+         *  reference to the service — can read the claim state. Set when the playback monitor
+         *  registers and cleared when it unregisters; between mirrors it is null, which reads as
+         *  "not yielded", so the ownership timer keeps claiming exactly as before. */
+        @Volatile
+        var current: MediaClaimState? = null
+
+        /** True when the running mirror has yielded the media buttons to another app. Read by the
+         *  [QxsMediaRemote] ownership timer so a yield is not undone five seconds later. */
+        fun yielded(): Boolean = current?.state == ClaimPolicy.State.YIELDED
+    }
 }

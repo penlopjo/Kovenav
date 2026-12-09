@@ -124,10 +124,12 @@ object QxsMediaRemote {
         }
     }
 
-    /** The beat that re-claims the keys. */
+    /** The beat that re-claims the keys. While the mirror has yielded the buttons to another app
+     *  (field decision 3c) this beat must not steal them back, so the whole claim is skipped by
+     *  state — not stopped and rearmed — and the silent track is left alone. */
     private val keep = object : Runnable {
         override fun run() {
-            session?.let { claim(it) }
+            if (!MediaClaimState.yielded()) session?.let { claim(it) }
             handler?.postDelayed(this, KEEP_MS)
         }
     }
