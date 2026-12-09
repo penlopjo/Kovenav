@@ -240,6 +240,43 @@ class MediaClaimControllerTest {
         assertTrue(reentered)
     }
 
+    @Test
+    fun startupFalseYieldSelfHealsAfterDebounceWithoutAnyMusic() {
+        // Field 2026-12-09 (bench): the mirror started with `musicActive` true because of its OWN
+        // silent track (armed seconds earlier by QxsMediaRemote.start), not another app. The
+        // controller went straight to YIELDED + armed the startup guard, then stayed YIELDED for
+        // 70 s because the guard only released on `other=true` and no real music ever confirmed.
+        // The fix: the no-music streak releases the guard after one debounce, so the false yield
+        // heals itself with a normal CLAIM (noteOwnAction included). The monitor posts the tick;
+        // here the test plays its part by calling tick() one debounce after the start.
+        music = true
+        val (c, state) = controller(debounce = 1_000)
+        now = 0
+        assertEquals(MediaClaimController.Action.YIELD, c.onStart())
+        assertEquals(ClaimPolicy.State.YIELDED, state.state)
+        // No music events at all between the start and the tick.
+        now = 1_000
+        assertEquals(MediaClaimController.Action.CLAIM, c.tick())
+        assertEquals(ClaimPolicy.State.CLAIMED, state.state)
+    }
+
+    @Test
+    fun realMusicBeforeTheDebounceKeepsTheStartupYield() {
+        // The inverse: real music appears before the no-music streak can elapse. The streak resets
+        // on the music event, the guard stays armed, and the controller keeps YIELDED (it must not
+        // claim over the music that just started). Only after the music stops does it re-claim.
+        music = true
+        val (c, state) = controller(debounce = 1_000)
+        now = 0
+        assertEquals(MediaClaimController.Action.YIELD, c.onStart())
+        // Real music lands inside the debounce window: the streak resets, the guard holds.
+        now = 500
+        assertEquals(MediaClaimController.Action.KEEP, c.onEvent(listOf(MEDIA)))
+        now = 1_000
+        assertEquals(MediaClaimController.Action.KEEP, c.tick())
+        assertEquals(ClaimPolicy.State.YIELDED, state.state)
+    }
+
     private companion object {
         const val MEDIA = 1
     }

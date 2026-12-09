@@ -33,6 +33,15 @@ package es.penlopjo.kovenav.core
  * The controller drives time: it calls [onEvent] on every callback and [tick] when it wants the
  * debounce to be re-evaluated without a new event (e.g. a `postDelayed` after the last event), so
  * the final "other playback stopped" flip still lands. The clock is injected for the JVM tests.
+ *
+ * **No-music streak** — separately from the debounce settle, the tracker remembers how long the
+ * filtered count has stayed *below* the threshold continuously ([noMusicSince]). [noteWaitingForMusic]
+ * starts the streak at a given moment and [noMusicHeldForDebounce] reports whether it has lasted a
+ * full [debounceMillis]. The startup guard in `MediaClaimController` uses it to heal a **false
+ * yield**: field 2026-12-09 (bench) showed `onStart` saw `musicActive` true because of our OWN
+ * silent track, yielded, and then stayed `YIELDED` for 70 s because the guard only released on
+ * `other=true` and no real music ever confirmed. With the streak the guard releases after one
+ * debounce of no music and re-claims. Any event with music resets the streak.
  */
 class OtherPlaybackTracker(
     private val now: () -> Long,
@@ -46,11 +55,33 @@ class OtherPlaybackTracker(
     private var pendingValue = false
     private var pendingSince = 0L
     private var lastActionAt: Long? = null
+    private var noMusicSince: Long? = null
 
     /** Marks an own start/stop/release so the callbacks it triggers are ignored. */
     fun noteOwnAction() {
         lastActionAt = now()
     }
+
+    /**
+     * Starts (or restarts) the "no music seen" streak at the current time. The startup guard in
+     * `MediaClaimController` calls this when it yields at startup and waits for music confirmation,
+     * so the debounce is measured from that moment and not from the first callback: a startup with
+     * no callback at all would otherwise never complete the streak and stay `YIELDED` forever.
+     */
+    fun noteWaitingForMusic() {
+        noMusicSince = now()
+    }
+
+    /**
+     * True when no media playback (filtered count below the threshold) has been seen continuously
+     * for a full [debounceMillis]. Any event carrying music resets it. Read by the startup guard to
+     * release itself when the startup yield was a false positive and no real music shows up.
+     */
+    val noMusicHeldForDebounce: Boolean
+        get() {
+            val s = noMusicSince ?: return false
+            return now() - s >= debounceMillis
+        }
 
     /** Feeds one callback event (the `usage` of every live playback config). */
     fun onEvent(usages: List<Int>, state: ClaimPolicy.State): Boolean {
@@ -70,6 +101,12 @@ class OtherPlaybackTracker(
         if (last != null && t - last < ignoreWindowMillis) return settled
         val count = filteredCount(lastUsages)
         val raw = count >= threshold(state)
+        // Keep the no-music streak for the startup guard: music breaks it, no-music starts it.
+        if (raw) {
+            noMusicSince = null
+        } else if (noMusicSince == null) {
+            noMusicSince = t
+        }
         if (raw == settled) {
             pendingValue = raw
             pendingSince = t

@@ -31,7 +31,17 @@ internal fun MirrorService.registerPlaybackMonitor() {
         // Both are read at decision time, never captured here: the rider can start AA or another
         // app while the mirror is already running, and the policy must see it on the next event.
         aaActive = { KoveState.androidAuto.value },
-        musicActive = { am.isMusicActive },
+        // Read the live config list (the same one that feeds the callback) through the same usage
+        // filter, instead of AudioManager.isMusicActive: the probe (2026-12-08) showed isMusicActive
+        // lags ~2 s and answers true with zero configs, so at startup it counted our OWN silent
+        // track (or a track that just stopped) as "another app" and false-yielded. Same source, same
+        // filter as the callback -> controller and tracker see the same thing, no lag.
+        musicActive = {
+            val usages = am.activePlaybackConfigurations.map {
+                it.audioAttributes?.usage ?: OtherPlaybackTracker.USAGE_UNKNOWN
+            }
+            playbackTracker.filteredCount(usages) > 0
+        },
         onAction = { action ->
             when (action) {
                 MediaClaimController.Action.CLAIM -> QxsMediaRemote.reclaim()
@@ -53,6 +63,13 @@ internal fun MirrorService.registerPlaybackMonitor() {
     // Startup: if another app is already playing, go straight to YIELDED instead of claiming over it.
     val start = controller.onStart()
     KoveLog.add("mando", "monitor de reproducción activo (arranque: $start)")
+    // Startup false-yield safety net: if we went straight to YIELDED, post the one-shot tick that
+    // evaluates the no-music streak one debounce later, so a false yield heals itself even if no
+    // playback callback ever arrives (field 2026-12-09: 70 s stuck in YIELDED).
+    if (start == MediaClaimController.Action.YIELD) {
+        monitor.postStartupHealTick()
+        monitor.postStartupStuckCheck()
+    }
 }
 
 internal fun MirrorService.unregisterPlaybackMonitor() {

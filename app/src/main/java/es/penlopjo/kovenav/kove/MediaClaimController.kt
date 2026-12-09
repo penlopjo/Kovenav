@@ -23,8 +23,12 @@ import es.penlopjo.kovenav.core.OtherPlaybackTracker
  * armed). The tracker's debounce starts at `settled = false`, so the very first playback event answers
  * `other = false` even while the music is playing; taking that at face value would CLAIM and start the
  * track for one debounce window. The [awaitingSettle] guard holds the YIELDED until the tracker either
- * confirms the music (`other = true`) or — having confirmed it — reports it gone. AA still wins during
- * the guard: an `aaActive` event claims immediately, as everywhere else.
+ * confirms the music (`other = true`), reports it gone, or — the self-heal for a **false** startup
+ * yield — sees no music at all for a full debounce ([OtherPlaybackTracker.noMusicHeldForDebounce],
+ * seeded by [OtherPlaybackTracker.noteWaitingForMusic] at the start). Field 2026-12-09 (bench):
+ * `musicActive` was true because of our OWN silent track, and without the streak the controller sat
+ * in YIELDED for 70 s because no real music ever confirmed. AA still wins during the guard: an
+ * `aaActive` event claims immediately, as everywhere else.
  *
  * **The executor** — `onAction` runs after every transition (CLAIM / YIELD), never on KEEP, and only
  * after the new state is written and the ignore window opened, so the playback callbacks our own
@@ -62,6 +66,10 @@ class MediaClaimController(
         if (musicActive()) {
             claimState.state = ClaimPolicy.State.YIELDED
             awaitingSettle = true
+            // Start the no-music streak now so the debounce is measured from this moment: if no real
+            // music confirms within one debounce the guard releases and we re-claim (the startup
+            // yield was a false positive -- our own silent track, field 2026-12-09).
+            tracker.noteWaitingForMusic()
             // No noteOwnAction here: the startup yield never armed our track, so there is no own
             // start/stop echo to ignore, and opening the window would only delay the music
             // confirmation the awaitingSettle guard waits for.
@@ -82,8 +90,14 @@ class MediaClaimController(
         // here means "not yet confirmed", not "the music stopped". Hold the YIELDED; drop the guard
         // once the music is confirmed. AA overrides and claims immediately, guard or no guard.
         if (awaitingSettle && !aaActive()) {
-            if (other) awaitingSettle = false
-            return Action.KEEP
+            // Release the guard when the music is confirmed (`other`) OR when no music has been seen
+            // for a full debounce (the no-music streak): the latter heals a startup false-yield. On
+            // release we fall through to the policy -- with no music, decide(YIELDED, false) is CLAIM.
+            if (other || tracker.noMusicHeldForDebounce) {
+                awaitingSettle = false
+            } else {
+                return Action.KEEP
+            }
         }
         awaitingSettle = false
         return apply(ClaimPolicy.decide(claimState.state, ClaimPolicy.Context(aaActive(), other)))

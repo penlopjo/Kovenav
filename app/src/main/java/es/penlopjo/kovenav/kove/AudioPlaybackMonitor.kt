@@ -35,6 +35,7 @@ class AudioPlaybackMonitor(
     private val controller: MediaClaimController,
     private val debounceMillis: Long,
     private val stateProvider: () -> ClaimPolicy.State,
+    private val startupWarnMillis: Long = DEFAULT_STARTUP_WARN_MS,
 ) {
 
     private var registered = false
@@ -42,6 +43,32 @@ class AudioPlaybackMonitor(
     /** The debounce re-evaluation post. Cancelled and re-posted on every event and removed on
      *  [unregister], so a stopped service leaves no tick firing against a stale controller. */
     private val tick = Runnable { controller.tick() }
+
+    /**
+     * Startup safety net (field 2026-12-09): the startup guard's no-music streak is seeded when the
+     * controller yields at start, but the streak is only *observed* when the controller is driven.
+     * If no playback callback ever arrives (nothing changes), the guard would never release and a
+     * false startup yield would sit forever. This one post evaluates the streak one debounce after
+     * the start, so the false yield heals itself. Cancelled on [unregister] like [tick].
+     */
+    private val startupHealTick = Runnable {
+        val action = controller.tick()
+        KoveLog.add("mando", "tick de arranque: acción=$action estado=${stateProvider()}")
+    }
+
+    /**
+     * Field tripwire (asked for after the 2026-12-09 bench): if we are STILL in YIELDED with zero
+     * media configs [startupWarnMillis] after a startup yield, the no-music self-heal did not run
+     * (or something keeps re-yielding). One log line so a field report shows it without a live debug.
+     */
+    private val startupStuckCheck = Runnable {
+        val state = stateProvider()
+        val usages = audioManager.activePlaybackConfigurations
+            .map { it.audioAttributes?.usage ?: OtherPlaybackTracker.USAGE_UNKNOWN }
+        if (state == ClaimPolicy.State.YIELDED && controller.filteredCount(usages) == 0) {
+            KoveLog.add("mando", "AVISO: YIELDED ${startupWarnMillis}ms con 0 reproducciones; el auto-chequeo no reclamó")
+        }
+    }
 
     private val callback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
@@ -68,11 +95,31 @@ class AudioPlaybackMonitor(
         registered = true
     }
 
+    /**
+     * Posts the one-shot startup heal tick after [debounceMillis]. Called right after the controller
+     * starts in YIELDED, so the no-music streak is evaluated by time even with no callbacks.
+     */
+    fun postStartupHealTick() {
+        handler.postDelayed(startupHealTick, debounceMillis)
+    }
+
+    /** Posts the one-shot startup stuck tripwire after [startupWarnMillis]. */
+    fun postStartupStuckCheck() {
+        handler.postDelayed(startupStuckCheck, startupWarnMillis)
+    }
+
     /** Unregisters the callback and cancels the pending tick. Idempotent. */
     fun unregister() {
         if (!registered) return
         runCatching { audioManager.unregisterAudioPlaybackCallback(callback) }
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(startupHealTick)
+        handler.removeCallbacks(startupStuckCheck)
         registered = false
+    }
+
+    companion object {
+        /** How long after a startup yield before the "still YIELDED with 0 playbacks" tripwire fires. */
+        const val DEFAULT_STARTUP_WARN_MS = 30_000L
     }
 }

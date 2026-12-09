@@ -176,6 +176,42 @@ class OtherPlaybackTrackerTest {
         assertFalse("tras la ventana y el debounce cae a false", t.tick(claimed))
     }
 
+    @Test
+    fun noMusicStreakHealsTheStartupGuardAfterTheDebounce() {
+        // Field 2026-12-09: a false startup yield (our own track) must release the guard after one
+        // debounce of no music. noteWaitingForMusic seeds the streak at the start; the signal is
+        // false before the debounce elapses and true once it has, with no music event in between.
+        val t = tracker(debounce = 1_000)
+        now = 0
+        t.noteWaitingForMusic()
+        assertFalse(t.noMusicHeldForDebounce)
+        now = 999
+        assertFalse("aún no ha vencido el debounce", t.noMusicHeldForDebounce)
+        now = 1_000
+        assertTrue("un debounce sin música suelta la guarda", t.noMusicHeldForDebounce)
+    }
+
+    @Test
+    fun musicResetsTheNoMusicStreak() {
+        // Any event carrying music breaks the streak, so a REAL startup yield (Spotify playing) does
+        // not self-heal into a false CLAIM. The signal only completes after a fresh full debounce.
+        val t = tracker(debounce = 1_000)
+        now = 0
+        t.noteWaitingForMusic()
+        now = 500
+        t.onEvent(listOf(MEDIA), yielded) // real music appears inside the window
+        assertFalse("la música rompe la racha", t.noMusicHeldForDebounce)
+        now = 1_400
+        t.onEvent(listOf(MEDIA), yielded)
+        assertFalse(t.noMusicHeldForDebounce)
+        // The music stops and a fresh debounce of silence elapses: the streak completes.
+        now = 1_500
+        t.onEvent(emptyList(), yielded)
+        assertFalse(t.noMusicHeldForDebounce)
+        now = 2_600
+        assertTrue(t.noMusicHeldForDebounce)
+    }
+
     private companion object {
         const val UNKNOWN = 0
         const val MEDIA = 1
