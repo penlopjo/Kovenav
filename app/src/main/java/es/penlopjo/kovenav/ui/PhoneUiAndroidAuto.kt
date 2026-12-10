@@ -50,18 +50,19 @@ internal fun PhoneUiAndroidAutoScreen(
     var screen by form.screen
     TopBar("Android Auto", { screen = PhoneUiScreen.Main })
 
-    Section("Sesión autónoma (unidad principal)") {
-        // **La opción autónoma**: la sesión propia de KoveNav al servidor de unidad principal
-        // (5277), en vez de la segunda pantalla de Open Headunit. Experimental y sin prueba en
-        // moto: el texto dice eso y no afirma imagen, mando ni audio.
+    Section("Android Auto (sesión propia)") {
+        // **La opción Android Auto (sesión propia)**: la sesión propia de KoveNav al servidor de
+        // unidad principal (5277), en vez de la segunda pantalla de Open Headunit. Off por
+        // defecto en cada arranque: sólo este botón la activa (decisión del rider 2026-12-10).
+        // Experimental y sin prueba en moto: el texto dice eso y no afirma imagen, mando ni audio.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
         ) {
-            KoveStatusChip("Autónomo", androidAutoStandalone)
+            KoveStatusChip("Android Auto", androidAutoStandalone)
             Text(
-                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); experimental"
-                else "off",
+                if (androidAutoStandalone) "on — sesión propia al servidor de unidad principal (5277); el camino se fija a pintado"
+                else "off — la TFT pinta el mapa; se activa con «Iniciar Android Auto»",
                 style = KoveType.meta,
                 color = if (androidAutoStandalone) kovePalNow().warn else kovePalNow().soft,
                 maxLines = 3,
@@ -78,7 +79,7 @@ internal fun PhoneUiAndroidAutoScreen(
             onClick = { act.onAndroidAutoStandalone(!androidAutoStandalone) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (androidAutoStandalone) "Apagar autónomo" else "Encender autónomo", maxLines = 1)
+            Text(if (androidAutoStandalone) "Apagar Android Auto" else "Iniciar Android Auto", maxLines = 1)
         }
     }
 

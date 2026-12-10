@@ -104,7 +104,11 @@ class KoveNavApplication : Application() {
         // queda inalcanzable, así que el estado arranca siempre apagado y un `android_auto=true`
         // guardado no vuelve a dialar el puerto 5000. Ver docs/android-auto.md.
         KoveState.androidAuto.value = false
-        KoveState.androidAutoStandalone.value = prefs.getBoolean(ANDROID_AUTO_STANDALONE_KEY, false)
+        // **Android Auto, sesión única (decisión del rider 2026-12-10)**: las dos opciones arrancan
+        // apagadas en cada arranque y sólo su botón las activa. El `standalone=true` guardado en
+        // prefs dejaba el camino fijado a pintado entre sesiones sin que nadie pulsara nada
+        // (campo 2026-12-10 16:03:58: "la opcion on fija el camino pintado" en cada encendido).
+        KoveState.androidAutoStandalone.value = false
         KoveLog.add("radar", "vigilancia de radares ${if (KoveState.radarWatchOn.value) "on" else "off"}")
         // La guía del router (P6): la voz es su propia `TextToSpeech` (la del SDK no se corta),
         // la vibración es la misma puerta que el radar, y el servidor se lee de prefs, así que
