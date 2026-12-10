@@ -31,12 +31,15 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MirrorPathGate
+import es.penlopjo.kovenav.core.OtherPlaybackTracker
 import es.penlopjo.kovenav.core.TftBitFactor
 import es.penlopjo.kovenav.core.TftPreview
 import androidx.preference.PreferenceManager
+import es.penlopjo.kovenav.kove.AudioPlaybackMonitor
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.BleClient
 import es.penlopjo.kovenav.kove.KoveTcpServer
+import es.penlopjo.kovenav.kove.MediaClaimState
 import es.penlopjo.kovenav.kove.NetworkBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +103,13 @@ class MirrorService : Service() {
     internal var ble: BleClient? = null
     internal var wakeLock: CpuWakeLock? = null
     internal var wifiLock: WifiManager.WifiLock? = null
+
+    // Media-claim state and playback monitor (commit 3b). The controller (3c) is the only writer
+    // of claimState; the tracker is the pure detector; the monitor is the Android callback that
+    // feeds it. Their lifecycle follows this service (see MirrorPlaybackDoors).
+    internal val claimState = MediaClaimState()
+    internal val playbackTracker = OtherPlaybackTracker(now = { SystemClock.elapsedRealtime() })
+    internal var playbackMonitor: AudioPlaybackMonitor? = null
 
     /** The picture the app paints ([TftFrameSource]) and the map image it asks for. In this mode
      *  there is **no** virtual display and no window: the app draws the frame, so the phone can be
@@ -341,6 +351,7 @@ class MirrorService : Service() {
         encoder = enc
         KoveRuntime.display = enc
         registerScreenReceiver()
+        registerPlaybackMonitor()
         KoveLog.add(
             "svc",
             "camino $startPath: el móvil está ${if (phoneIsAwake()) "encendido" else "apagado"} · teléfono " +
@@ -506,6 +517,7 @@ class MirrorService : Service() {
         projData = null
         projSpent = false
         unregisterScreenReceiver()
+        unregisterPlaybackMonitor()
         stopGpsFeed()
         handler.removeCallbacks(paintLoop)
         frameSource = null

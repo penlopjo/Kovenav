@@ -126,6 +126,18 @@ class MirrorFrameTest {
         assertFalse(MirrorFrame.needsRedraw(newFrame = false, hasFrame = true, changed = false))
     }
 
+    @Test
+    fun map_density_is_the_phone_relative_parity() {
+        // Field 2026-12-10 (`tmp/bench/2026-12-10-tft-paneles/notes.txt`): the ventana map was built at
+        // density 0.86 = phoneDensity * 600/phoneWidth * 0.55 (MAP_UI_SCALE, "calibrate by eye"): the
+        // tiles, the blue dot and the marca were 0.55x of the parity `ba4a38c` promised. Parity is the
+        // formula without the scale; a zero input falls back to the panel density, never to zero.
+        assertEquals(1.5625f, MirrorFrame.mapDensityFor(2.8125f, 1080, 600, 2.0f), 1e-4f)
+        assertEquals(1.2f, MirrorFrame.mapDensityFor(2.0f, 1000, 600, 0f), 1e-4f)
+        assertEquals(2.0f, MirrorFrame.mapDensityFor(0f, 1080, 600, 2.0f), 0f)
+        assertEquals(2.0f, MirrorFrame.mapDensityFor(2.8125f, 0, 600, 2.0f), 0f)
+    }
+
     private fun assertFullTexture(e: MirrorFrame.Encaje) {
         assertEquals(0f, e.u0, 0f)
         assertEquals(0f, e.v0, 0f)

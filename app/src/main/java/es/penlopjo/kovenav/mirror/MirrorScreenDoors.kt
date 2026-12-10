@@ -7,7 +7,10 @@ import android.content.IntentFilter
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
+import es.penlopjo.kovenav.kove.MediaClaimState
 import es.penlopjo.kovenav.kove.QxsMediaRemote
+import es.penlopjo.kovenav.kove.ReclaimOnScreenOffPrefs
+import es.penlopjo.kovenav.kove.ScreenOffReclaimRules
 import android.os.Build
 import android.os.SystemClock
 
@@ -43,12 +46,33 @@ internal fun MirrorService.registerScreenReceiver() {
                     }
                 }
                 screenDoor(on)
-                // El banco del enrutado de teclas (campo 2026-12-08): con el interruptor
-                // `reclaimOnScreenOff` puesto, el apagado devuelve la propiedad de los botones
-                // multimedia a la sesión antes de que el rider pulse nada. Apagado por defecto.
-                if (!on && QxsMediaRemote.reclaimOnScreenOff) {
-                    QxsMediaRemote.reclaim()
-                    KoveLog.add("mando", "pantalla apagada: sesión re-clamada (interruptor reclaimOnScreenOff)")
+                // Re-claim de los botones multimedia al apagarse la pantalla: MIUI puede soltar
+                // la propiedad mientras el teléfono duerme (campo 2026-12-08). El interruptor
+                // persistido arranca en ON. Se respeta el estado YIELDED (ScreenOffReclaimRules):
+                // con otra app reproduciendo la puerta omite el re-claim en vez de robarle los
+                // botones -- demostrado en banco 2026-12-09, seis re-claims en YIELDED. El estado
+                // se lee AQUÍ, en el momento de decidir (dentro del handler.post), no al registrar
+                // el receiver: el yield puede haber cambiado entre medias.
+                if (!on) {
+                    val flag = ReclaimOnScreenOffPrefs.enabled(this@registerScreenReceiver)
+                    val yielded = MediaClaimState.yielded()
+                    when (ScreenOffReclaimRules.decide(flag, yielded)) {
+                        ScreenOffReclaimRules.Outcome.RECLAIM -> {
+                            val claimed = QxsMediaRemote.reclaim()
+                            KoveLog.add(
+                                "mando",
+                                if (claimed) "pantalla apagada: sesión re-clamada (flag ON, había sesión)"
+                                else "pantalla apagada: nada que re-clamar (flag ON, no había sesión)",
+                            )
+                        }
+                        ScreenOffReclaimRules.Outcome.SKIP_FLAG_OFF ->
+                            KoveLog.add("mando", "pantalla apagada: re-claim omitido (flag OFF)")
+                        ScreenOffReclaimRules.Outcome.SKIP_YIELDED ->
+                            KoveLog.add(
+                                "mando",
+                                "pantalla apagada: re-claim omitido (YIELDED, otra app reproduce)",
+                            )
+                    }
                 }
                 KoveLog.add(
                     "TFT",

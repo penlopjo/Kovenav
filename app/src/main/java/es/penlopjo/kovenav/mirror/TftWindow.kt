@@ -20,6 +20,7 @@ import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MirrorFrame
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.StylingOptions
@@ -86,9 +87,6 @@ import kotlinx.coroutines.launch
  * The awake app panel is a separate map, not a screen capture. [CameraMirror] synchronizes its camera
  * when enabled; the screen-capture option remains separate. Sleep switches to [TftPaintPanel].
  */
-/** Shrinks the SDK's own map UI (watermark, speed limit, speedometer, GPS puck) on the 600 px panel. */
-private const val MAP_UI_SCALE = 0.55f
-
 class TftWindow(
     base: Context,
     private val display: Display,
@@ -100,23 +98,23 @@ class TftWindow(
         .createDisplayContext(display)
         .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 
-    /** The map context renders at the phone's relative density: the same CSS size on the 600 px
-     * Kove screen as the same CSS size on the ~1080 px phone. Everything the SDK draws on the map —
-     * the tiles, the blue dot, the Google marca — lives in the map context, so they all land at
-     * the same relative size the phone shows. The panel stays in the 320 dpi window context (it
-     * is calibrated against 2.0).
+    /** The map context renders at the phone-relative parity ([MirrorFrame.mapDensityFor], the
+     * promise of `ba4a38c`): the same CSS size on the 600 px Kove screen as the same CSS size on
+     * the ~1080 px phone. Everything the SDK draws on the map — the tiles, the blue dot, the
+     * Google marca — lives in the map context, so they all land at the same relative size the
+     * phone shows. The panel stays in the 320 dpi window context (it is calibrated against 2.0).
      *
-     * [MAP_UI_SCALE] shrinks that relative size a bit: the SDK has no knob for the size of the
-     * marca, the speed-limit icon or the speedometer, and they read oversized on the bike screen,
-     * so the map context density is scaled down before the view is built. Calibrate by eye on the
-     * real screen: the log prints the density in force. */
+     * The old `MAP_UI_SCALE` 0.55 broke that parity (field 2026-12-10, `tmp/bench/
+     * 2026-12-10-tft-paneles/notes.txt`: density 0.86 instead of 1.5625) and the SDK elements
+     * stopped being phone-relative. The log prints the density in force, so the parity is
+     * checkable in the field. */
     private val panelDensity: Float = windowContext.resources.displayMetrics.density
-    private val phoneDensity: Float = base.resources.displayMetrics.density
-    private val phoneWidthPx: Int = base.resources.displayMetrics.widthPixels
-    private val mapDensity: Float =
-        if (phoneDensity > 0f && phoneWidthPx > 0)
-            phoneDensity * MirrorService.TFT_WIDTH / phoneWidthPx * MAP_UI_SCALE
-        else panelDensity
+    private val mapDensity: Float = MirrorFrame.mapDensityFor(
+        base.resources.displayMetrics.density,
+        base.resources.displayMetrics.widthPixels,
+        MirrorService.TFT_WIDTH,
+        panelDensity,
+    )
     private val mapContext: Context = base
         .createDisplayContext(display)
         .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(120) })

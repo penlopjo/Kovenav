@@ -529,9 +529,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         stopBikeWatch()
-        // The screen the rider was looking at is covered: its controls leave the ring, so
-        // `●` cannot press a tile that is behind the map.
-        RemoteUiFocus.dropOwner("main")
+        // The ring leaves only when the screen is on; asleep it stays (remote + its memory).
+        releaseMenuRing()
         super.onStop()
     }
 
