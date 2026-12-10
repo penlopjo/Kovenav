@@ -106,6 +106,12 @@ selección automática del espejo y la ausencia de ventana no describen el compo
   arriba y abajo si es más ancho). `Estira` llena la franja central deformando los gráficos.
   Los controles de recorte se han retirado. Las preferencias de `encaja` y `estira` se conservan;
   la antigua preferencia `recorta` se migra a `encaja`, que también es el valor inicial.
+- **No hay spec publicada de las bandas físicas del firmware**: el KoveMirror de GitHub (APK
+  `KF-Mirror-1.11.4` descargado a `Downloads`) usa padding configurable arriba/abajo y no establece su
+  tamaño físico, así que de ahí no sale la medida (AGENTS.md regla dura 10, commit `91bec83`). Lo que
+  manda en el pintado son los insets de campo de `core/TftVisibleArea.kt` (TOP 90 / BOTTOM 101 px sobre
+  el lienzo de 1024, foto de las 20:37 del 2026-12-10), y en el espejo las reservas de los sliders
+  **Margen Cabecera / Margen Pie** (iniciales 128/256 px), que el rider ajusta en Ajustes.
 - En Ajustes, los sliders **Margen Cabecera** y **Margen Pie** reservan independientemente entre 0 y
   384 px, en pasos de 16 px, dentro del lienzo TFT de 1024 px. Sus valores iniciales son 128 y 256 px;
   se guardan y cambian el mirroring en marcha, también con la imagen quieta. `●` avanza un paso y vuelve
