@@ -68,7 +68,16 @@ object MirrorPathGate {
      *  la app pinta su cuadro. Lo que sí es regla es que **el códec no se para al cambiar de camino**: cambiar
      *  de productor (la textura del espejo o el bitmap del pintado) es cambiar la superficie, no el códec, y
      *  `stop()` + `configure()` cerraba el socket de vídeo de la Kove (la lluvia de parpadeos, `frames=0`). */
-    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) VENTANA else PINTADO
+    /** **La opción A del rider (2026-12-10): pantalla encendida, la TFT espeja la pantalla del
+     *  teléfono.** Medido el mismo día en campo: dentro de la ventana propia la tarjeta de giro del
+     *  SDK sale `vis=0 0x0` (log 20:36:02, `TurnCardContainerLayout vis=0 0x0`) — el SDK no maqueta
+     *  su carta dentro de una ventana del servicio —, así que en la ventana no hay cabecera ni pie
+     *  que pintara nadie. La pantalla del teléfono sí es la superficie donde la carta del SDK vive,
+     *  y el espejo la copia tal cual. Sin consentimiento de captura la puerta del espejo queda
+     *  cerrada y el pintado toma el encoder (la regla de siempre, [mirrorStartAllowed]). La cadena
+     *  `VENTANA` se conserva: la ventana propia sigue existiendo para el banco, pero la puerta de la
+     *  pantalla ya no la elige. */
+    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) ESPEJO else PINTADO
 
     /** **Con la opcion Android Auto on, el camino del panel es pintado en los dos estados de la pantalla**
      *  (la lectura del rider del 2026-12-05: Android Auto debe funcionar con el móvil encendido y apagado).
