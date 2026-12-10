@@ -215,6 +215,22 @@ object RemoteUiFocus {
      * with the phone alone no mirror stamps the awake flag. */
     fun dropRingOnStop(screenInteractive: Boolean): Boolean = screenInteractive
 
+    /** The activity stop door of a screen that owns its ring and its escape together (the map):
+     *  the ring and the back door (`● doble`) leave only when the screen is interactive — another
+     *  surface covers KoveNav, so `●` must not press a control hidden behind it and the screen
+     *  cannot close a panel the rider is not looking at. With the screen off both stay: the rider
+     *  drives the QXS remote from the pocket and the focused control is the ring's memory (field
+     *  2026-12-09: the map's stop dropped the ring and the remote died on the map with the screen
+     *  off; the menu ring was fixed in a8f4614 with [dropRingOnStop], the map follows with this
+     *  door). The menu does not use it: its escape is registered in Compose (`ui/PhoneUi.kt`), so
+     *  it survives `onStop` on its own. Returns true when the owner's doors went out. */
+    fun releaseScreenOnStop(owner: String, screenInteractive: Boolean): Boolean {
+        if (!dropRingOnStop(screenInteractive)) return false
+        dropOwner(owner)
+        unregisterEscape(owner)
+        return true
+    }
+
     /**
      * The escape door of each screen: **one level back** on the screen that is in front, run by the
      * two keys that mean "atrás" — `● doble` of the remote (see `kove/RemoteControlManager`) and the

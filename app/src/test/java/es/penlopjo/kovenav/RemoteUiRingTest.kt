@@ -127,6 +127,39 @@ class RemoteUiRingTest {
     }
 
     @Test
+    fun asleepScreenKeepsTheMapRingAndItsBackDoor() {
+        // El rider anilla una teja del mapa, apaga la pantalla y pulsa ●: la regla del stop
+        // conserva el anillo DEL MAPA y su atrás (● doble), así la teja sigue respondiendo y el
+        // foco se guarda (campo 2026-12-09: el stop del mapa mataba el anillo y con la pantalla
+        // apagada el mando no respondía en el mapa; el menú se arregló en a8f4614, el mapa sigue).
+        RemoteUiFocus.activeOwner.value = "map"
+        chip("map", "pill", 0f, 20f, 300f, 70f)
+        var backDoor = 0
+        RemoteUiFocus.registerEscape("map") { backDoor += 1; true }
+        assertFalse(RemoteUiFocus.releaseScreenOnStop("map", screenInteractive = false))
+        // El anillo sigue: la teja está y mantiene el foco.
+        assertEquals(1, RemoteUiFocus.activeTargets().size)
+        assertEquals("pill", focused())
+        // ● doble tiene puerta todavía: el escape NO se unregistera.
+        assertTrue(RemoteUiFocus.escape("● doble"))
+        assertEquals(1, backDoor)
+    }
+
+    @Test
+    fun coveringScreenReleasesTheMapRingAndItsBackDoor() {
+        // La carta de ruta (u otra app) cubre el mapa con la pantalla encendida: la regla del stop
+        // suelta el anillo Y el atrás del mapa, para que ● no pulse una teja que queda detrás y el
+        // mapa no cierre un panel que el rider no está mirando.
+        RemoteUiFocus.activeOwner.value = "map"
+        chip("map", "pill", 0f, 20f, 300f, 70f)
+        RemoteUiFocus.registerEscape("map") { true }
+        assertTrue(RemoteUiFocus.releaseScreenOnStop("map", screenInteractive = true))
+        assertNull(focused())
+        // ● doble ya no tiene puerta en el mapa:
+        assertFalse(RemoteUiFocus.escape("● doble"))
+    }
+
+    @Test
     fun tftTilesPageBeforeMovingToAnotherControlBelow() {
         val owner = RemoteUiFocus.OWNER_TFT
         RemoteUiFocus.activeOwner.value = owner

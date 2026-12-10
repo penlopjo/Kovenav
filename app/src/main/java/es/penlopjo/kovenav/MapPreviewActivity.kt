@@ -1,11 +1,13 @@
 package es.penlopjo.kovenav
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.location.Geocoder
 import android.os.Bundle
+import android.os.PowerManager
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
@@ -530,11 +532,15 @@ class MapPreviewActivity : ComponentActivity() {
         // The map is not the visible window any more: the flag of this window stops counting, so
         // the phone can sleep. The mirror keeps running in the pocket, and the panel is the
         // window the handlebar drives (see [CameraMirror.onPhonePause]).
-        // The screen the rider was looking at is covered, so its doors go out: the map cannot
-        // close a panel the rider is not looking at, and its controls leave the ring, so `●`
-        // cannot press a chip that is behind.
-        RemoteUiFocus.unregisterEscape("map")
-        RemoteUiFocus.dropOwner("map")
+        // The map's doors (ring + back) go out only when the screen is on: another app covers the
+        // map and `●` must not press a chip behind it. With the screen off they stay alive — the
+        // rider drives the QXS remote from the pocket and the focus is the ring's memory (field
+        // 2026-12-09: the remote died on the map with the screen off; the menu was fixed in
+        // a8f4614, the map follows the same recipe through [RemoteUiFocus.releaseScreenOnStop]).
+        val screenOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        if (!RemoteUiFocus.releaseScreenOnStop("map", screenOn)) {
+            KoveLog.add("mando", "pantalla apagada: el anillo del mapa y el atras (● doble) siguen vivos: el mando responde y el foco se guarda")
+        }
         super.onStop()
     }
 
