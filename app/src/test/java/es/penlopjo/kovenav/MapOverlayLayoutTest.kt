@@ -63,4 +63,29 @@ class MapOverlayLayoutTest {
         // menos el borde menos su ancho medido.
         assertEquals(1080 - 11 - 566, MapOverlayLayout.telemetryLeftPx(1080, 566, 11))
     }
+
+    @Test
+    fun painted_bands_hang_on_the_canvas_edges_when_guidance_is_hidden() {
+        // Campo 2026-12-10 18:06 (ImagenTFTEncendido.jpg): el chrome del firmware (18:06 / GEAR /
+        // RPM) vive FUERA de la ventana de vídeo, así que las bandas reservadas 128/256 eran mapa
+        // visible perdido. Sin guidance, la píldora y las cartas cuelgan del borde del lienzo.
+        assertEquals(8, MapOverlayLayout.bandTopPx(1024, false, 0, 8))
+        assertEquals(1024 - 8, MapOverlayLayout.bandBottomPx(1024, false, 0, 8))
+    }
+
+    @Test
+    fun guidance_header_and_footer_still_own_their_strips_when_visible() {
+        // Con guidance visible la cabecera mide desde el borde 0 y el pie acaba en el borde:
+        // las bandas son la medida real (norma dura 4), no la reserva.
+        assertEquals(128, MapOverlayLayout.bandTopPx(1024, true, 128, 8))
+        assertEquals(1024 - 256, MapOverlayLayout.bandBottomPx(1024, true, 256, 8))
+        // Una cabecera medida más pequena que el borde mínimo no se come el borde.
+        assertEquals(8, MapOverlayLayout.bandTopPx(1024, true, 4, 8))
+    }
+
+    @Test
+    fun painted_bands_on_a_dead_canvas_fall_back_to_zero() {
+        assertEquals(0, MapOverlayLayout.bandTopPx(0, false, 128, 8))
+        assertEquals(0, MapOverlayLayout.bandBottomPx(0, true, 256, 8))
+    }
 }

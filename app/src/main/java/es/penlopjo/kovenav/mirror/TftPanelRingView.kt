@@ -75,9 +75,9 @@ internal fun PanelRing.visibleInOverlay(v: View): UiRect? {
     clips.add(
         UiRect(
             0f,
-            topStrip.toFloat(),
+            topBand().toFloat(),
             root.width.toFloat(),
-            (root.height - bottomStrip).toFloat(),
+            (root.height - bottomBand()).toFloat(),
         ),
     )
     var out = r

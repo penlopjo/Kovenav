@@ -61,8 +61,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 internal class PanelRing(
     internal val root: TftPanelOverlay,
     private val skin: PanelSkin,
-    internal val topStrip: Int,
-    internal val bottomStrip: Int,
+    internal val topBand: () -> Int,
+    internal val bottomBand: () -> Int,
     internal val rerender: () -> Unit,
 ) {
     // ---------------------------------------------------------- the ring of the remote
@@ -390,7 +390,7 @@ internal class PanelRing(
         val left = (cx - w / 2f).coerceAtLeast(padX)
         val right = (cx + w / 2f).coerceAtMost(root.width - padX)
         val boxH = PanelBand.burstBoxPx(skin.density, skin.scale)
-        val (top, bottom) = PanelBand.burstEdges(boxH, topStrip, root.height - bottomStrip)
+        val (top, bottom) = PanelBand.burstEdges(boxH, topBand(), root.height - bottomBand())
         burstBox.color = p.fill
         burstEdge.color = p.accent
         burstEdge.strokeWidth = skin.dpf(KoveStroke.ACCENT)
@@ -495,7 +495,7 @@ internal class PanelRing(
         val label = RemoteUiFocus.labelOf(key)
         val w = ringLabel.measureText(label)
         val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(KoveSpace.SM)).coerceAtLeast(skin.dpf(KoveSpace.EDGE))
-        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topStrip + skin.dpf(KoveSpace.EDGE))
+        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topBand() + skin.dpf(KoveSpace.EDGE))
         canvas.drawText(label, x, y, ringLabel)
         // The page of the section the ring is in, painted under the ring: the panel window has
         // **no scroll**, so the rider has to read that the list continues past the rows drawn,
@@ -506,7 +506,7 @@ internal class PanelRing(
         if (!page.isNullOrEmpty()) {
             val pw = ringLabel.measureText(page)
             val pxx = (r.right - pw).coerceAtLeast(skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.width - pw - skin.dpf(KoveShape.TILE))
-            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.height - bottomStrip - skin.dpf(KoveStroke.HAIR))
+            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.height - bottomBand() - skin.dpf(KoveStroke.HAIR))
             canvas.drawText(page, pxx, py, ringLabel)
         }
     }

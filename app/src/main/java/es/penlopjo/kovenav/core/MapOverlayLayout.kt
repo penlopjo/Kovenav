@@ -37,4 +37,23 @@ object MapOverlayLayout {
     /** El borde izquierdo de la telemetría: la superficie menos su borde derecho y su ancho medido. */
     fun telemetryLeftPx(surfaceWidthPx: Int, telemetryWidthPx: Int, edgePx: Int): Int =
         if (surfaceWidthPx <= 0) 0 else surfaceWidthPx - edgePx - telemetryWidthPx
+
+    /**
+     * El borde superior de la banda pintada: con la cabecera de guidance visible ocupa desde el
+     * borde 0 hasta su altura **medida**; sin ella, la píldora y las cartas cuelgan del borde del
+     * lienzo. Campo 2026-12-10 18:06 (ImagenTFTEncendido.jpg): el chrome del firmware (18:06 /
+     * GEAR / RPM) vive **fuera** de la ventana de vídeo, así que la reserva de 128/256 px era mapa
+     * visible tirado con la guidance oculta.
+     */
+    fun bandTopPx(canvasH: Int, headerVisible: Boolean, headerHPx: Int, edgePx: Int): Int {
+        if (canvasH <= 0) return 0
+        return if (headerVisible) maxOf(edgePx, headerHPx) else edgePx
+    }
+
+    /** El borde inferior de la banda pintada: el pie, si es visible, acaba a su altura medida desde
+     *  el borde del lienzo; sin él, las cartas cuelgan de ese borde. */
+    fun bandBottomPx(canvasH: Int, footerVisible: Boolean, footerHPx: Int, edgePx: Int): Int {
+        if (canvasH <= 0) return 0
+        return canvasH - if (footerVisible) maxOf(edgePx, footerHPx) else edgePx
+    }
 }

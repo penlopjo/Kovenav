@@ -138,7 +138,7 @@ internal fun TftPanelOverlay.attachPanelCards() {
             Gravity.BOTTOM or Gravity.END,
         ).apply {
             marginEnd = skin.dp(KoveSpace.PAD.toInt())
-            bottomMargin = bottomStrip
+            bottomMargin = MirrorService.TFT_HEIGHT - bandBottom
         },
     )
     addView(radarClip, skin.fl(
@@ -223,7 +223,7 @@ internal fun TftPanelOverlay.attachGuidance() {
     // so the bike's HUD never eats the icon or distance.
     guidance.header.setPadding(
         guidance.header.paddingLeft,
-        PanelBand.headerTopInset(topStrip),
+        PanelBand.headerTopInset(bandTop),
         guidance.header.paddingRight,
         guidance.header.paddingBottom,
     )
@@ -237,7 +237,7 @@ internal fun TftPanelOverlay.attachGuidance() {
         guidance.footer.paddingLeft,
         guidance.footer.paddingTop,
         guidance.footer.paddingRight,
-        PanelBand.arrivalBottomInset(bottomStrip),
+        PanelBand.arrivalBottomInset(MirrorService.TFT_HEIGHT - bandBottom),
     )
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
         bottomMargin = 0
