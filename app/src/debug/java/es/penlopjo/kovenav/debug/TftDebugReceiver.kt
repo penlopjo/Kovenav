@@ -15,6 +15,8 @@ import es.penlopjo.kovenav.kove.SilentAudioPrefs
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.mirror.AutoPreviewTap
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
@@ -218,6 +220,31 @@ class TftDebugReceiver : BroadcastReceiver() {
                 // re-reads the prefs at relaunch, so the phone goes back to the rider's setting.
                 KoveState.nightMode.value = true
                 paintBench(context, KoveState.mapType.value, 0f, true)
+            }
+            ACTION_NAV -> {
+                // Banco sin UI: la navegación simulada del rider (tres paradas montadas por
+                // RouteOps, regla dura 6, y la puerta guiding abierta) para ver las teselas y
+                // las bandas en guía con el teléfono bloqueado en el bolsillo.
+                val ctx = context.applicationContext
+                if (intent.getIntExtra("clear", 0) == 1) {
+                    RouteOps.clearRoute(ctx, "el banco")
+                    KoveState.navRunning.value = false
+                    KoveLog.add("banco", "navegación simulada vaciada: la ruta queda fuera y la puerta guiding cerrada")
+                    paintBench(ctx, KoveState.mapType.value, 0f, false)
+                    return
+                }
+                RouteOps.clearRoute(ctx, "el banco")
+                listOf(
+                    Prediction("bench-1", "Molina el Mola", "C. Carifiena"),
+                    Prediction("bench-2", "San Bernardo", "C. del Pez"),
+                    Prediction("bench-3", "Plaza Mayor", "Madrid"),
+                ).forEach { RouteOps.appendWp(ctx, it) }
+                KoveState.navRunning.value = true
+                KoveLog.add(
+                    "banco",
+                    "navegación simulada: 3 paradas por RouteOps y la puerta guiding abierta",
+                )
+                paintBench(ctx, KoveState.mapType.value, 0f, false)
             }
             ACTION_BURST -> burstBench(context)
             ACTION_RING -> ringBench(context)
@@ -485,6 +512,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_HYBRID = "es.penlopjo.kovenav.DEBUG_TFT_HYBRID"
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
         const val ACTION_NIGHT = "es.penlopjo.kovenav.DEBUG_TFT_NIGHT"
+        const val ACTION_NAV = "es.penlopjo.kovenav.DEBUG_TFT_NAV"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
