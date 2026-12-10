@@ -125,7 +125,7 @@ class TftWindow(
 
     /** The planning UI of the panel, as a view tree. It is the control layer of the ring on
      *  the bike screen (see [TftPanelOverlay]). */
-    private val panel = TftPanelOverlay(windowContext).apply { wireUi(scope) }
+    private val panel = TftPanelOverlay(windowContext, paintsGuidance = false).apply { wireUi(scope) }
 
     /** `RemoteUiScreen("tft")`: the panel is the screen whose controls the ring walks when the
      *  phone sleeps, and the ring is painted on its chips while the phone is awake, so the
