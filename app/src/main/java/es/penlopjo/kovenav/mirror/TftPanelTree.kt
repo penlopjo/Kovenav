@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.TftVisibleArea
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -218,29 +219,29 @@ internal fun TftPanelOverlay.buildTileColumn() {
 }
 
 internal fun TftPanelOverlay.attachGuidance() {
-    // The header sits flush at the top (topMargin = 0) with topStrip as paddingTop: the yellow card
-    // fills behind the bike's top HUD without leaving a map gap, and the content starts below topStrip
-    // so the bike's HUD never eats the icon or distance.
+    // La cabecera y el pie cuelgan de los bordes **visibles** del lienzo, no del lienzo en bruto:
+    // el chrome del firmware se come el techo y el suelo del vídeo (foto de campo 2026-12-10
+    // `PantallaNoche.jpg`: la cabecera salía comida por la barra y el pie entero bajo la inferior),
+    // y el relleno flush viejo se fijaba una sola vez en el attach con un `bandTop` medido con la
+    // cabecera todavía GONE. El contenido se envuelve con el hueco de diseño.
+    val gap = skin.dp(KoveSpace.SM.toInt())
     guidance.header.setPadding(
         guidance.header.paddingLeft,
-        PanelBand.headerTopInset(bandTop),
+        gap,
         guidance.header.paddingRight,
-        guidance.header.paddingBottom,
+        gap,
     )
     addView(guidance.header, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = 0
+        topMargin = TftVisibleArea.TOP_PX
     })
-    // The footer sits flush at the bottom (bottomMargin = 0) with arrivalBottomInset as paddingBottom:
-    // the dark card fills behind the bike's bottom HUD without leaving a map gap, and wraps its text
-    // above the HUD instead of forcing a 256 px slab.
     guidance.footer.setPadding(
         guidance.footer.paddingLeft,
-        guidance.footer.paddingTop,
+        gap,
         guidance.footer.paddingRight,
-        PanelBand.arrivalBottomInset(MirrorService.TFT_HEIGHT - bandBottom),
+        gap,
     )
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-        bottomMargin = 0
+        bottomMargin = TftVisibleArea.BOTTOM_PX
     })
 }
 

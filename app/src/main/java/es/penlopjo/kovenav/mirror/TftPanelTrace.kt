@@ -67,7 +67,11 @@ internal object PanelTraceGate {
         lastBeatMs = Long.MIN_VALUE
     }
 
-    /** La línea a escribir, o `null` cuando la firma repite y el latido aún no toca. */
+    /** La línea a escribir, o `null` cuando la firma repite y el latido aún no toca.
+     *  Sincronizado: el pintado compone en su hilo de pintado y la ventana en el principal.
+     *  Foto de campo 2026-12-10 19:37: el panel pintado no está attachado a ninguna ventana, así
+     *  que `post`/`postDelayed` se quedan en cola y el latido sólo llega si el compose llama directo. */
+    @Synchronized
     fun line(sig: PanelTraceSig, nowMs: Long): String? {
         val sigText = sig.signature()
         if (sigText == lastSig && nowMs - lastBeatMs < BEAT_MS) return null

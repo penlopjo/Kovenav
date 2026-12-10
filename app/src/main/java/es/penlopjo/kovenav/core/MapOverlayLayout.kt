@@ -39,21 +39,25 @@ object MapOverlayLayout {
         if (surfaceWidthPx <= 0) 0 else surfaceWidthPx - edgePx - telemetryWidthPx
 
     /**
-     * El borde superior de la banda pintada: con la cabecera de guidance visible ocupa desde el
-     * borde 0 hasta su altura **medida**; sin ella, la píldora y las cartas cuelgan del borde del
-     * lienzo. Campo 2026-12-10 18:06 (ImagenTFTEncendido.jpg): el chrome del firmware (18:06 /
-     * GEAR / RPM) vive **fuera** de la ventana de vídeo, así que la reserva de 128/256 px era mapa
-     * visible tirado con la guidance oculta.
+     * El borde superior de la banda pintada: cuelga del **área visible**, no del lienzo en bruto.
+     * Con la cabecera de guidance visible ocupa desde el inset del chrome hasta su altura
+     * **medida**; sin ella, la píldora y las cartas cuelgan del inset inferior. Campo 2026-12-10
+     * 18:06 (ImagenTFTEncendido.jpg): el chrome del firmware (18:06 / GEAR / RPM) vive **fuera**
+     * de la ventana de vídeo. Campo 2026-12-10 19:22 (PantallaNoche.jpg): el firmware además
+     * recorta bordes del vídeo (overscan), así que la regla viva es [TftVisibleArea]: la banda
+     * empieza donde el rider ve, ni un píxel antes.
      */
-    fun bandTopPx(canvasH: Int, headerVisible: Boolean, headerHPx: Int, edgePx: Int): Int {
+    fun bandTopPx(canvasH: Int, headerVisible: Boolean, headerHPx: Int, edgePx: Int, topInsetPx: Int): Int {
         if (canvasH <= 0) return 0
-        return if (headerVisible) maxOf(edgePx, headerHPx) else edgePx
+        val top = maxOf(edgePx, topInsetPx)
+        return if (headerVisible) top + headerHPx else top
     }
 
-    /** El borde inferior de la banda pintada: el pie, si es visible, acaba a su altura medida desde
-     *  el borde del lienzo; sin él, las cartas cuelgan de ese borde. */
-    fun bandBottomPx(canvasH: Int, footerVisible: Boolean, footerHPx: Int, edgePx: Int): Int {
+    /** El borde inferior de la banda pintada: el pie, si es visible, acaba a su altura medida
+     *  desde el inset inferior del área visible; sin él, las cartas cuelgan de ese inset. */
+    fun bandBottomPx(canvasH: Int, footerVisible: Boolean, footerHPx: Int, edgePx: Int, bottomInsetPx: Int): Int {
         if (canvasH <= 0) return 0
-        return canvasH - if (footerVisible) maxOf(edgePx, footerHPx) else edgePx
+        val bottom = canvasH - maxOf(edgePx, bottomInsetPx)
+        return bottom - if (footerVisible) footerHPx else 0
     }
 }
