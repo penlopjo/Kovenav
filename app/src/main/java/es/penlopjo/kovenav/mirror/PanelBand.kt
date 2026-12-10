@@ -32,11 +32,13 @@ object PanelBand {
     // de campo del 2026-12-10 19:22 (PantallaNoche.jpg): el chrome del firmware y el overscan se
     // comen los bordes del lienzo, así que las piezas de guidance cuelgan de los insets de
     // TftVisibleArea y su relleno es el hueco de diseño (attachGuidance), no una reserva flush.
-    /** The arrival footer hangs flush at the bottom of the window (the Kove HUD paints the bike data
-     *  over the bottom), so the panels band ends where the dark card begins; the telemetry hangs just
-     *  above that top edge. */
+    /** The arrival footer no longer hangs flush at the canvas edge: it hangs from the firmware inset
+     *  ([TftVisibleArea.BOTTOM_PX], rule 10), so the telemetry has to pay that inset too or it lands
+     *  behind the footer inside the chrome zone — field 2026-12-10 21:42, rider: «la telemetría se
+     *  pinta debajo del pie de navegación». With a visible footer the telemetry hangs above it plus a
+     *  gap; with no footer it keeps the plain inset. */
     fun telemetryBottomInset(bottomStrip: Int, footerHeight: Int, gap: Int): Int =
-        if (footerHeight > 0) footerHeight + gap.coerceAtLeast(0)
+        if (footerHeight > 0) bottomStrip.coerceAtLeast(0) + footerHeight + gap.coerceAtLeast(0)
         else bottomStrip.coerceAtLeast(0)
 
     fun tileAvailableHeight(bandTop: Int, bandBottom: Int, telemetryTop: Int?, gap: Int): Int =

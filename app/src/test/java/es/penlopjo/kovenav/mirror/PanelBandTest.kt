@@ -40,10 +40,13 @@ class PanelBandTest {
         val footerHeight = 180
         val gap = 10
         val inset = PanelBand.telemetryBottomInset(bottomStrip, footerHeight, gap)
-        assertEquals(190, inset)
+        // Campo 2026-12-10 21:42 (rider): «la telemetría se pinta debajo del pie de navegación».
+        // El pie ya no cuelga flush del lienzo sino del inset de TftVisibleArea, así que la
+        // telemetría paga el inset más el pie más el hueco: bottomStrip + footerHeight + gap.
+        assertEquals(bottomStrip + footerHeight + gap, inset)
         assertEquals(256, PanelBand.telemetryBottomInset(bottomStrip, 0, gap))
         val telemetryBottom = 1024 - inset
-        val footerTop = 1024 - footerHeight
+        val footerTop = 1024 - bottomStrip - footerHeight
         assertEquals(gap, footerTop - telemetryBottom)
         assertEquals(400, PanelBand.tileAvailableHeight(200, 768, 610, gap))
         assertEquals(568, PanelBand.tileAvailableHeight(200, 768, null, gap))

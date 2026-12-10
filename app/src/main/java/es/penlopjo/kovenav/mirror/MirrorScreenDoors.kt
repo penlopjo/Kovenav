@@ -169,5 +169,13 @@ internal fun MirrorService.startMirrorScreenDoor() {
             "sin consentimiento de captura la puerta cede al pintado",
     )
     stopAppWindow()
+    if (encoder != null) {
+        // Sesión viva: el códec y el socket ya existen y `startMirror` saldría en silencio por
+        // `tcp != null` (medido en campo 21:40:37: la puerta pidió el espejo y el pintado siguió
+        // alimentando el códec). El relevo de productor es `startEspejo`, que guarda consentimiento
+        // y token por su cuenta y escribe su propia línea de puerta.
+        startEspejo()
+        return
+    }
     startMirror(mac, ssid)
 }
