@@ -10,6 +10,8 @@ import es.penlopjo.kovenav.benchMirrorDoor
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.kove.ReclaimOnScreenOffPrefs
+import es.penlopjo.kovenav.kove.SilentAudioPrefs
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -226,9 +228,12 @@ class TftDebugReceiver : BroadcastReceiver() {
                 val sw = intent.getStringExtra("switch")
                 val on = intent.getBooleanExtra("on", true)
                 when (sw) {
-                    "silentAudio" -> QxsMediaRemote.setSilentAudio(on)
+                    "silentAudio" -> {
+                        SilentAudioPrefs.setEnabled(context, on)
+                        KoveLog.add("debug", "banco: interruptor silentAudio=$on (persistido; el player lo lee al arrancar)")
+                    }
                     "reclaimOnScreenOff" -> {
-                        QxsMediaRemote.reclaimOnScreenOff = on
+                        ReclaimOnScreenOffPrefs.setEnabled(context, on)
                         KoveLog.add("debug", "banco: interruptor reclaimOnScreenOff=$on")
                     }
                     else -> KoveLog.add("debug", "banco: switch desconocido \"$sw\" (silentAudio | reclaimOnScreenOff)")
