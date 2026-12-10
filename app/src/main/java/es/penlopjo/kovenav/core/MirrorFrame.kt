@@ -49,6 +49,18 @@ object MirrorFrame {
         return Encaje((PANEL_W - w) / 2, bottom + (visibleHeight - h) / 2, w, h)
     }
 
+    /** Density for the map context: the phone-relative parity `ba4a38c` promised ("Same relative
+     *  size on TFT as phone, both paths"). A phone of `phoneWidthPx` at `phoneDensity` sees the SDK
+     *  elements at `dp * phoneDensity` px out of `phoneWidthPx`; the same ratio on the panel is
+     *  `dp * density` out of `panelWidthPx`, so `density = phoneDensity * panelWidthPx / phoneWidthPx`.
+     *  Field 2026-12-10 (`tmp/bench/2026-12-10-tft-paneles/notes.txt`): the `MAP_UI_SCALE` 0.55 in
+     *  `TftWindow` broke the parity (density 0.86 instead of 1.5625) and the tiles, the blue dot and
+     *  the marca stopped being phone-relative. Zero or negative inputs fall back, never to zero. */
+    fun mapDensityFor(phoneDensity: Float, phoneWidthPx: Int, panelWidthPx: Int, fallback: Float): Float {
+        if (phoneDensity <= 0f || phoneWidthPx <= 0 || panelWidthPx <= 0) return fallback
+        return phoneDensity * panelWidthPx.toFloat() / phoneWidthPx.toFloat()
+    }
+
     data class Encaje(val x: Int, val y: Int, val w: Int, val h: Int) {
         val u0 = 0f
         val v0 = 0f
