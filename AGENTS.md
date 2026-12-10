@@ -120,8 +120,11 @@ Package: `es.penlopjo.kovenav`
    (top bar, bottom bar) **over** the start and end of the video and crops the sides (overscan), so the
    600x1024 canvas the app paints into is not what the rider sees: field photo 2026-12-10 19:22
    (`PantallaNoche.jpg`) showed the guidance header eaten by the top bar and the arrival footer entirely
-   under the bottom one. `core/TftVisibleArea.kt` owns the insets (TOP 48 / BOTTOM 48 / SIDE 32 px, read
-   off that photo) and **every** painted edge hangs from them: the guidance header and footer get their
+   under the bottom one. `core/TftVisibleArea.kt` owns the insets: TOP 90 / BOTTOM 101 / SIDE 32 px
+   on the 600x1024 canvas. The vertical values are approximate estimates from the later 20:37 field
+   photo, not published firmware specifications; KoveMirror uses configurable top/bottom padding and
+   does not establish their physical sizes (see `docs/tft-feed.md`). **Every** painted edge hangs from
+   these insets: the guidance header and footer get their
    margins from the insets, the bands (`MapOverlayLayout.bandTopPx/bandBottomPx`) are measured inside
    them, and the side pieces (rail, tile column, telemetry) add `SIDE_PX` to the edge. A new painted
    piece that hangs from 0 of the raw canvas is the bug of 2026-12-10 coming back.

@@ -1,5 +1,19 @@
 # Alimentación de la TFT (`MirrorService`)
 
+## Barras reservadas de la Kove 800X Pro
+
+En el lienzo de vídeo de **600 × 1024 px**, `core/TftVisibleArea.kt` reserva actualmente **90 px
+arriba** y **101 px abajo**, además de 32 px por lateral. Son estimaciones sobre la foto de campo
+del 10-12-2026 a las 20:37: aproximadamente el 8,8 % y el 9,9 % de la altura del lienzo. No son
+medidas oficiales ni deben confundirse con dp; necesitan confirmación en la TFT física. Las reservas
+anteriores de 48 px arriba y abajo resultaron insuficientes.
+
+[KoveMirror identifica 600 × 1024 como preset para Kove 800X](https://github.com/nakturk/kovemirror/blob/7c01f8ddec4315479d2075673dc9ffff41a1f77a/app/src/main/res/values/strings.xml)
+y permite configurar por separado los [márgenes superior e inferior](https://github.com/nakturk/kovemirror/blob/7c01f8ddec4315479d2075673dc9ffff41a1f77a/app/src/main/java/com/kove/mirror/MainActivity.kt);
+sus valores predeterminados son cero. Eso no es una medición de las barras del firmware ni confirma
+los insets estimados de KoveNav. El código de `TftVisibleArea` es la fuente de los valores usados
+por la app; cualquier cambio requiere contrastarlo en la moto.
+
 La conexión normal usa el mapa propio de KoveNav. Con el móvil encendido, una display virtual
 `PRESENTATION | OWN_CONTENT_ONLY | PUBLIC` escribe directamente en la superficie H.264, como en
 KoveMirror. `TftWindow` monta el mapa y los controles en una ventana del servicio y requiere el
