@@ -23,6 +23,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import android.os.SystemClock
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapOverlayLayout
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.Telemetry
@@ -160,23 +161,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         dirty.mapNotNull { ring.sectionRect(it) }
 
 
-    // The Kove HUD strips are **window geometry**: the head unit paints the turn arrow and the bike data
-    // over the video, and the panel window is the whole display (600 x 1024 px), so the strips enter the
-    // layout as px of the window. `skin.dpf(dp)` is px of the same window, so the tiles, the pill and the
-    // panels are measured against the edge the rider really sees, in one unit.
-    internal val topStrip = es.penlopjo.kovenav.core.MirrorFrame.TOP_RESERVED
-    internal val bottomStrip = es.penlopjo.kovenav.core.MirrorFrame.BOTTOM_RESERVED
-    /** The band the rider can see, in window px: from y 128 (turn arrow) to y 768 (bike data) = 640 px. */
+    // **La banda cuelga del borde del lienzo** (rider 2026-12-10, foto de campo 18:06): el chrome
+    // del firmware (hora, GEAR, RPM) vive **fuera** de la ventana de vídeo, así que la reserva vieja
+    // de 128/256 px era mapa visible tirado con la guidance oculta. Ahora la píldora, las cartas y
+    // la columna de teselas cuelgan del borde con `EDGE`; con la guidance visible, la cabecera y el
+    // pie son dueños de su altura **medida** desde el borde (norma dura 4: se mide, no se presupuesta).
+    internal val edgePx: Int get() = skin.dpf(KoveSpace.EDGE).toInt()
     internal val guidance = TftGuidance(this)
-    // The header fills the turn-arrow strip flush at the top (minHeight = topStrip), so its measured
-    // height IS that edge: the panels hang at the bottom of the yellow card, not below a reservation.
-    internal val bandTop: Int get() = if (guidance.header.visibility == VISIBLE) guidance.header.measuredHeight else topStrip
-    // The footer fills the bike-data strip flush at the bottom (minHeight = bottomStrip), so the panels
-    // end where the dark card begins — the map is not hidden by any gap.
-    internal val bandBottom: Int get() = MirrorService.TFT_HEIGHT - if (guidance.footer.visibility == VISIBLE) guidance.footer.measuredHeight else bottomStrip
+    internal val bandTop: Int get() = MapOverlayLayout.bandTopPx(
+        MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight, edgePx,
+    )
+    internal val bandBottom: Int get() = MapOverlayLayout.bandBottomPx(
+        MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight, edgePx,
+    )
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)
-    internal val ring = PanelRing(this, skin, topStrip, bottomStrip, { post { renderAll() } })
+    internal val ring = PanelRing(this, skin, { bandTop }, { bandBottom }, { post { renderAll() } })
 
     internal var followAnchor = true
     /** Route framing keeps the centre; guidance places the rider in the lower third. */
