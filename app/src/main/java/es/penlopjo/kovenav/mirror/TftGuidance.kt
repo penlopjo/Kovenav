@@ -57,6 +57,21 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         footer.visibility = View.GONE
     }
 
+    /** La geometría medida de las dos bandas de guía: la línea de campo que las ve.
+     *  Evidencia: banco `ventana-geometria` (2026-12-10) y foto del rider de las 18:46,
+     *  donde la línea dijo «visibles» y el frame no traía banda amarilla arriba ni abajo. */
+    private fun logGuidanceGeometry() {
+        val h = IntArray(2); val f = IntArray(2)
+        header.getLocationOnScreen(h)
+        footer.getLocationOnScreen(f)
+        KoveLog.add(
+            "TFT",
+            "geometría guía: cabecera ${header.width}x${header.height} en (${h[0]},${h[1]}) · " +
+                "llegada ${footer.width}x${footer.height} en (${f[0]},${f[1]}) · " +
+                "lienzo ${panel.width}x${panel.height} · vis ${header.visibility}/${footer.visibility}",
+        )
+    }
+
     fun render() {
         val visible = KoveState.navRunning.value
         val tbt = KoveState.tbt.value
@@ -98,6 +113,15 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         if (lastVisible != visible) {
             lastVisible = visible
             KoveLog.add("TFT", "cabecera y llegada ${if (visible) "visibles" else "cerradas"}")
+            if (visible) {
+                // La puerta deja su geometría real: en el banco de la TFT la línea dijo
+                // «visibles» y el frame de la foto del rider (2026-12-10 18:46) no traía la
+                // banda amarilla arriba ni abajo, así que la línea lleva los límites medidos
+                // de cada vista para separar layout de stream. El post espera al layout:
+                // medido en el mismo tick de la visibilidad todo sale 0x0 y no dice nada.
+                header.post { logGuidanceGeometry() }
+                header.postDelayed({ logGuidanceGeometry() }, 600)
+            }
         }
         if (wasVisible != visible || !visible) {
             panel.invalidateTagged("guía-TFT")

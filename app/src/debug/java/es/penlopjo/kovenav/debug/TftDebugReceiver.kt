@@ -22,6 +22,7 @@ import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.mirror.PresentationEncoder
 import es.penlopjo.kovenav.mirror.appPaintProbe
 import es.penlopjo.kovenav.mirror.appSurfaceProbe
+import es.penlopjo.kovenav.mirror.wireUi
 import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
 import es.penlopjo.kovenav.mirror.TftPanelOverlay
@@ -221,6 +222,17 @@ class TftDebugReceiver : BroadcastReceiver() {
                 KoveState.nightMode.value = true
                 paintBench(context, KoveState.mapType.value, 0f, true)
             }
+            ACTION_VENTANA -> {
+                // El camino ventana se decide en una puerta del servicio que no está exportada
+                // (ACTION_APP_PANEL), así que el banco la abre desde dentro de la app: sin
+                // teléfono desbloqueado y sin tocar la UI del rider.
+                KoveRuntime.useAppPanel(context.applicationContext)
+                KoveLog.add(
+                    "banco",
+                    "la puerta del panel de la app abierta desde el banco: el camino ventana " +
+                        "depende de la pantalla encendida en el momento de la puerta",
+                )
+            }
             ACTION_NAV -> {
                 // Banco sin UI: la navegación simulada del rider (tres paradas montadas por
                 // RouteOps, regla dura 6, y la puerta guiding abierta) para ver las teselas y
@@ -239,7 +251,15 @@ class TftDebugReceiver : BroadcastReceiver() {
                     Prediction("bench-2", "San Bernardo", "C. del Pez"),
                     Prediction("bench-3", "Plaza Mayor", "Madrid"),
                 ).forEach { RouteOps.appendWp(ctx, it) }
-                KoveState.navRunning.value = true
+                // El vaciado de ruta para la guía de forma asíncrona (el coordinator mira el
+                // Flow de ruta), así que un `navRunning = true` escrito en el mismo tick que
+                // clearRoute lo pisa un instante después: en el log del banco del 2026-12-10
+                // «visibles» y «cerradas» salían en el mismo segundo. La puerta guiding se
+                // abre con retardo para caer después del parada del coordinator.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    KoveState.navRunning.value = true
+                    KoveLog.add("banco", "la puerta guiding abierta tras el retardo del coordinator")
+                }, 500)
                 KoveLog.add(
                     "banco",
                     "navegación simulada: 3 paradas por RouteOps y la puerta guiding abierta",
@@ -513,6 +533,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_SATELLITE = "es.penlopjo.kovenav.DEBUG_TFT_SATELLITE"
         const val ACTION_NIGHT = "es.penlopjo.kovenav.DEBUG_TFT_NIGHT"
         const val ACTION_NAV = "es.penlopjo.kovenav.DEBUG_TFT_NAV"
+        const val ACTION_VENTANA = "es.penlopjo.kovenav.DEBUG_TFT_VENTANA"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"

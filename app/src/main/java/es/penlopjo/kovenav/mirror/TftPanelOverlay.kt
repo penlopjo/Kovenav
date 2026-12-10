@@ -200,6 +200,9 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         // The ring rect is the **measured** rect: the chips wrap and the rows are measured on
         // every render, so the registration runs after layout, not at render time.
         ring.syncRing()
+        // La huella del panel se mide aquí: el layout es el momento en que las piezas tienen su
+        // tamaño real, y la firma decide si la línea sale o espera al latido (TftPanelTrace).
+        traceTick(SystemClock.uptimeMillis())
     }
 
     override fun dispatchDraw(canvas: Canvas) {
@@ -532,67 +535,4 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         return "${h.toInt()} px de caja, de y ${e.first.toInt()} a ${e.second.toInt()}"
     }
 
-    /** The collectors: each flow event repaints the panel with the current values. They
-     *  run in the **mirroring service** scope (the window context has no lifecycle of its
-     *  own), so the mirror lives exactly as long as the mirroring session: with them in
-     *  the shell activity, the overlay text froze the moment the rider touched the phone
-     *  UI and the shell was destroyed. */
-    fun wireUi(scope: CoroutineScope?) {
-        scope ?: return
-        scope.launch { KoveState.tftUiMirror.collect { renderAll() } }
-        scope.launch { KoveState.searchQuery.collect { renderAll() } }
-        scope.launch { KoveRuntime.searchResults.collect { renderAll() } }
-        scope.launch { KoveRuntime.route.collect { renderAll() } }
-        scope.launch { KoveState.radarAhead.collect { renderAll() } }
-        scope.launch { KoveState.radarWatchOn.collect { renderAll() } }
-        scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
-        scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
-        scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }
-        // La transparencia de las cartas es una carta nueva: el fill de la píldora, la carta de ruta y
-        // el chip se escribe al dibujar el árbol, así que un slider movido en Ajustes tiene que
-        // repintar la capa de la TFT (el móvil y la moto leen la misma mesa, y la moto solo cambia
-        // cuando algo del árbol cambió). No hay anillo aquí: la forma Ajustes no se espeja.
-        scope.launch { KoveState.panelTransparency.collect { renderAll() } }
-        scope.launch { KoveState.mapType.collect { renderAll() } }
-        scope.launch { KoveState.trafficEnabled.collect { renderAll() } }
-        scope.launch { KoveState.layersOpen.collect { renderAll() } }
-        scope.launch { KoveState.routesOpen.collect { renderAll() } }
-        scope.launch { KoveState.routeCardOpen.collect { renderAll() } }
-        scope.launch { KoveState.routeEnvelope.collect { renderAll() } }
-        scope.launch { KoveState.osmPlan.collect { renderAll() } }
-        scope.launch { KoveState.poisOpen.collect { renderAll() } }
-        scope.launch { KoveRuntime.roadPois.collect { renderAll() } }
-        scope.launch { KoveRuntime.roadPoiCats.collect { renderAll() } }
-        scope.launch { KoveRuntime.radars.collect { renderAll() } }
-        scope.launch { KoveState.position.collect { renderAll() } }
-        scope.launch { RouteStore.coords.collect { renderAll() } }
-        scope.launch { CameraMirror.owner.collect { renderAll() } }
-        scope.launch { RadarStore.census.collect { renderAll() } }
-        scope.launch { KoveState.routeType.collect { renderAll() } }
-        scope.launch { KoveState.voiceGuidance.collect { renderAll() } }
-        scope.launch { KoveState.mirrorOn.collect { renderAll() } }
-        // The routes of the sweep: the probe answers row by row, and `Calcular` pressed on the
-        // panel is answered by the SDK, so the list must be rebuilt on each answer. Without these
-        // the panel showed `Calcular` as a dead word. The `Alternativas` switch is not drawn on
-        // the panel (it is a form switch of the phone), so there is no collector for it here.
-        scope.launch { KoveState.routeVariants.collect { renderAll() } }
-        scope.launch { KoveState.variantsBusy.collect { renderAll() } }
-        scope.launch { RemoteUiFocus.focused.collect { invalidate() } }
-        scope.launch { RemoteUiFocus.activeOwner.collect { invalidate() } }
-        scope.launch { RemoteControlManager.mode.collect { invalidate() } }
-        // The burst of the press is collected, and its expiry is **posted**: the core answers `visible`
-        // with the clock it is given, so the panel posts the end of the life and the words go out of the
-        // band by themselves (the rider asked for a small time, not a panel that has to be dismissed).
-        scope.launch {
-            RemoteControlManager.modeBurst.collect { b ->
-                if (b != null) {
-                    postDelayed(
-                        { RemoteControlManager.expireBurst(System.currentTimeMillis()) },
-                        b.lifeMs.toLong(),
-                    )
-                }
-                invalidate()
-            }
-        }
-    }
 }
