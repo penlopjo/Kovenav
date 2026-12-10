@@ -9,16 +9,20 @@ package es.penlopjo.kovenav.core
  * (overscan). Evidencia de campo del 2026-12-10 (`C:\Borrar\PantallaNoche.jpg`, rodadura nocturna
  * a las 19:22): la cabecera de giro de 88 px solo asomaba una franja de ~40 px bajo la barra
  * superior, el pie de llegada de 48 px desaparecía bajo la barra inferior y la carta del raíl y la
- * botonera se cortaban ~30 px por costado. La foto manda: un recorte que no se puede medir desde
- * la app se declara aquí, con las palabras de la foto en el KDoc, y todo lo que pinta la TFT cuelga
- * de estos insets y no de cero.
+ * botonera se cortaban ~30 px por costado. Los 48 px de entonces salieron de leer esa foto a ojo y
+ * fueron demasiado pocos: la foto de las 20:37 (`tmp/field/2026-12-10-tft-encendida2/2036.jpg`,
+ * guiando de noche con el build 20:27) muestra la barra superior tapando el primer botón de la
+ * columna derecha y la inferior tapando la burbuja de velocidad y la píldora de la calle: medida
+ * sobre esa foto, la barra superior ocupa ~8,8 % del panel (90 px de lienzo) y la inferior ~9,9 %
+ * (101 px). La foto manda: un recorte que no se puede medir desde la app se declara aquí, con las
+ * palabras de la foto en el KDoc, y todo lo que pinta la TFT cuelga de estos insets y no de cero.
  */
 object TftVisibleArea {
     /** Chrome superior del firmware: píxeles de lienzo que el rider no ve. */
-    const val TOP_PX = 48
+    const val TOP_PX = 90
 
     /** Chrome inferior del firmware: píxeles de lienzo que el rider no ve. */
-    const val BOTTOM_PX = 48
+    const val BOTTOM_PX = 101
 
     /** Overscan lateral del firmware: píxeles de lienzo recortados por costado. */
     const val SIDE_PX = 32
