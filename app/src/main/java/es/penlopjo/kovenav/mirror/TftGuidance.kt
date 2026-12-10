@@ -73,6 +73,14 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     }
 
     fun render() {
+        // La barra de guía la pinta la app sólo en el camino pintado (teléfono apagado, el SDK no
+        // pinta nada en la TFT). En el camino ventana la NavigationView del SDK dentro de la ventana
+        // ya la pinta (decisión del rider 2026-12-10): pintar la nuestra encima era duplicarla.
+        if (!panel.paintsGuidance) {
+            header.visibility = View.GONE
+            footer.visibility = View.GONE
+            return
+        }
         val visible = KoveState.navRunning.value
         val tbt = KoveState.tbt.value
         val pal = skin.pal(KoveState.nightMode.value)
