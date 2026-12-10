@@ -54,7 +54,7 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     )
 
     /** The planning UI as a view tree the frame source draws. It carries the ring. */
-    val panel = TftPanelOverlay(ctx).apply { wireUi(scope) }
+    val panel = TftPanelOverlay(ctx, paintsGuidance = true).apply { wireUi(scope) }
 
     /** The ring screen door, the same host `TftWindow` creates for its window. */
     private val ringHost = RemoteUiScreen(RemoteUiFocus.OWNER_TFT, panel, ctx, scope)
