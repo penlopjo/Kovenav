@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
@@ -11,6 +12,8 @@ import es.penlopjo.kovenav.kove.MediaClaimState
 import es.penlopjo.kovenav.kove.QxsMediaRemote
 import es.penlopjo.kovenav.kove.ReclaimOnScreenOffPrefs
 import es.penlopjo.kovenav.kove.ScreenOffReclaimRules
+import es.penlopjo.kovenav.kove.BleAutoConnect
+import es.penlopjo.kovenav.wifi.WifiProbe
 import android.os.Build
 import android.os.SystemClock
 
@@ -19,8 +22,9 @@ import android.os.SystemClock
  * por la regla dura 9 de AGENTS.md, y por la norma dura 5: una puerta sin línea no se puede medir en
  * campo.
  *
- * El panel propio usa ventana con el móvil encendido y pintado GL al dormir; el espejo explícito
- * conserva su camino. La puerta escribe el estado medido de la display y los contadores.
+ * El panel propio espeja la pantalla del teléfono con el móvil encendido (opción A del rider,
+ * 2026-12-10) y pinta su cuadro GL al dormir; el espejo explícito conserva su camino. La puerta
+ * escribe el estado medido de la display y los contadores.
  *
  * **La regla que se conserva:** el receptor es del servicio. El caso de campo es el teléfono en el bolsillo,
  * donde no hay actividad viva que oiga la pantalla. Los dos broadcast son protegidos, así que API 33 no exige
@@ -42,6 +46,7 @@ internal fun MirrorService.registerScreenReceiver() {
                     // el escritor GL igual con el móvil en la mano que en el bolsillo.
                     when (MirrorPathGate.screenTarget(appPanelSelected, mode, on, KoveState.androidAuto.value)) {
                         MirrorPathGate.VENTANA -> startAppWindow()
+                        MirrorPathGate.ESPEJO -> startMirrorScreenDoor()
                         MirrorPathGate.PINTADO -> startPintado()
                     }
                 }
@@ -147,4 +152,22 @@ internal fun MirrorService.scheduleFieldCheck() {
             },
         )
     }, 12_000L)
+}
+
+/** **La opción A del rider (2026-12-10): pantalla encendida, la TFT espeja la pantalla del
+ *  teléfono.** La puerta es la del espejo de siempre: con consentimiento, el productor del códec
+ *  pasa a ser la textura de la captura; sin consentimiento la puerta queda cerrada y el pintado
+ *  toma el encoder ([MirrorPathGate.mirrorStartAllowed]), así que la TFT nunca se queda sin cuadro.
+ *  Una línea por puerta (norma dura 5): el rider puede medir en campo qué camino abrió. */
+internal fun MirrorService.startMirrorScreenDoor() {
+    val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+    val mac = BleAutoConnect.resolveBikeMac(this, prefs)
+    val ssid = prefs.getString(WifiProbe.KEY_SSID, "").orEmpty()
+    KoveLog.add(
+        "TFT",
+        "pantalla del móvil encendida: el camino pide el espejo · mac $mac · ssid $ssid · " +
+            "sin consentimiento de captura la puerta cede al pintado",
+    )
+    stopAppWindow()
+    startMirror(mac, ssid)
 }
