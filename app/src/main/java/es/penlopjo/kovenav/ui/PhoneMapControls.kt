@@ -114,7 +114,7 @@ internal fun MapChip(
             .border(KoveStroke.HAIR.dp, if (selected) pal.accent else pal.outline, shape)
             .remoteUiRing(id, KoveShape.CHIP.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
+            .padding(horizontal = KoveSpace.EDGE.dp, vertical = KoveSpace.SM.dp),
     )
 }
 

@@ -212,7 +212,7 @@ if (!navRunning && routeEmpty) {
                     rail = pillRail,
                 )
                 if (poisOpen) {
-                    Box(modifier = Modifier.padding(end = KoveSpace.MD.dp + rail).height(chipsH)) {
+                    Box(modifier = Modifier.padding(end = KoveSpace.EDGE.dp + rail).height(chipsH)) {
                         ChipsRow(night, chipQuery) { onCloseChips() }
                     }
                 }

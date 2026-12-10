@@ -304,8 +304,8 @@ internal class PanelRing(
         r.top -= padY
         r.bottom += padY
         val w = if (label.isNullOrEmpty()) 0 else ringLabel.measureText(label).toInt()
-        r.left -= w + skin.dpf(KoveSpace.MD).toInt()
-        r.right += w + skin.dpf(KoveSpace.MD).toInt()
+        r.left -= w + skin.dpf(KoveSpace.EDGE).toInt()
+        r.right += w + skin.dpf(KoveSpace.EDGE).toInt()
         r.intersect(0, 0, root.width, root.height)
         return r
     }
@@ -494,8 +494,8 @@ internal class PanelRing(
         // bike screen too, so `●` says what it is about to press.
         val label = RemoteUiFocus.labelOf(key)
         val w = ringLabel.measureText(label)
-        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(KoveSpace.SM)).coerceAtLeast(skin.dpf(KoveSpace.MD))
-        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topStrip + skin.dpf(KoveSpace.MD))
+        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(KoveSpace.SM)).coerceAtLeast(skin.dpf(KoveSpace.EDGE))
+        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topStrip + skin.dpf(KoveSpace.EDGE))
         canvas.drawText(label, x, y, ringLabel)
         // The page of the section the ring is in, painted under the ring: the panel window has
         // **no scroll**, so the rider has to read that the list continues past the rows drawn,
@@ -505,8 +505,8 @@ internal class PanelRing(
         val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
         if (!page.isNullOrEmpty()) {
             val pw = ringLabel.measureText(page)
-            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(KoveSpace.MD)).coerceAtMost(root.width - pw - skin.dpf(KoveShape.TILE))
-            val py = (r.bottom + skin.dpf(KoveSpace.MD)).coerceAtMost(root.height - bottomStrip - skin.dpf(KoveStroke.HAIR))
+            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.width - pw - skin.dpf(KoveShape.TILE))
+            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.height - bottomStrip - skin.dpf(KoveStroke.HAIR))
             canvas.drawText(page, pxx, py, ringLabel)
         }
     }

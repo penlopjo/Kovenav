@@ -57,6 +57,11 @@ object KoveShape {
 // ------------------------------------------------------------------ the spacing scale (dp)
 object KoveSpace {
     const val XS = 4f
+    /** **El borde mínimo sobre el mapa** (decisión del rider 2026-12-10): todo elemento que se
+     *  monta sobre el mapa cuelga de los bordes con este respiro para que el mapa visible sea el
+     *  mayor posible. Lo lee `core/MapOverlayLayout.edgePx`, escalado por la densidad de cada
+     *  superficie (teléfono y TFT pintada). */
+    const val EDGE = 4f
     const val SM = 8f
     /** The rider's margin: every card, every panel and the pill hangs 12 dp inside the safe area. */
     const val MD = 12f

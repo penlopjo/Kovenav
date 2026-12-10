@@ -282,7 +282,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val pillRow = LinearLayout(context).apply {
         orientation = skin.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(skin.dpf(KoveSpace.MD).toInt(), 0, skin.dpf(KoveSpace.MD).toInt(), 0)
+        setPadding(skin.dpf(KoveSpace.EDGE).toInt(), 0, skin.dpf(KoveSpace.EDGE).toInt(), 0)
     }
     internal val pillLens = skin.tv("🔍", KoveSp.SECTION, 0)
     internal val pillText = skin.tv("", KoveSp.CARD, 0)
