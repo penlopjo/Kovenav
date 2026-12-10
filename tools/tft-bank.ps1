@@ -58,6 +58,7 @@ param(
     [switch]$Keep,                 # no para el servicio al final
     [switch]$NoRoute,              # hoja sin ruta, sin guia y sin vigilancia: el panel solo, para medir la forma
     [switch]$Night,                # la capa nocturna (2D Tiles oscuro): el mismo banco con el estilo noche
+    [switch]$Nav,                  # navegación simulada (DEBUG_TFT_NAV: ruta por RouteOps + guiding)
     [int]$DozeMs = 15000,          # el timeout de pantalla que el banco pone para llegar a Dozing
     [int]$DozeMax = 45,            # segundos que el banco espera a Dozing antes de dar la puerta por cerrada
     [string]$Serial = ''
@@ -243,6 +244,9 @@ $wake1 = Wakefulness $adb
 Start-Sleep -Seconds 4
 
 # 3. el receiver compone y calienta la pantalla: el broadcast bloquea hasta que el thread del banco acaba
+if ($Nav) {
+    & cmd /c "$target shell am broadcast -n $pkg/.debug.TftDebugReceiver -a es.penlopjo.kovenav.DEBUG_TFT_NAV > NUL" | Out-Null
+}
 $action = 'DEBUG_TFT_PAINT'
 if ($Layer -eq 'y') { $action = 'DEBUG_TFT_HYBRID' }
 if ($Layer -eq 's') { $action = 'DEBUG_TFT_SATELLITE' }
