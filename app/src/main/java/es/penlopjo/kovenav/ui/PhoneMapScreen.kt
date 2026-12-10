@@ -544,16 +544,13 @@ fun PhoneMapScreen(
                 onCalcVariants = onCalcVariants,
                 onPickRow = onPickRow,
                 modifierCard = Modifier
-                    .fillMaxWidth(0.78f)
                     .align(Alignment.BottomStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .heightIn(max = cardH)
-                    .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
                     .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
                 modifierTele = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = KoveSpace.SM.dp, end = KoveSpace.MD.dp, bottom = KoveSpace.MD.dp)
                     .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
             )
 

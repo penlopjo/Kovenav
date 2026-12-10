@@ -44,6 +44,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import es.penlopjo.kovenav.core.MapOverlayLayout
+import kotlin.math.roundToInt
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,6 +133,19 @@ internal fun BottomCards(
     modifierCard: Modifier,
     modifierTele: Modifier,
 ) {
+    // **La regla del mapa como protagonista** (rider 2026-12-10): la franja inferior reparte el
+    // ancho entre la carta de ruta y la telemetría sin solape, con el borde mínimo `EDGE` pegado a
+    // los bordes. El ancho de la telemetría entra **medido** (norma dura 4): la carta toma lo que
+    // queda tras los dos bordes, el hueco y la telemetría. El padding viejo se aplicaba dos veces
+    // (llamada + caja) y dejaba 24 dp por lado: aquí vive una sola vez.
+    val density = LocalDensity.current.density
+    val surfacePx = (LocalConfiguration.current.screenWidthDp * density).roundToInt()
+    val edgePx = MapOverlayLayout.edgePx(density, KoveSpace.EDGE)
+    val edgeDp = with(LocalDensity.current) { edgePx.toDp() }
+    val gapPx = (KoveSpace.GAP * density).roundToInt()
+    var teleWpx by remember { mutableIntStateOf(0) }
+    val routeWpx = MapOverlayLayout.routeWidthPx(surfacePx, teleWpx, edgePx, gapPx)
+    val routeDp = with(LocalDensity.current) { routeWpx.toDp() }
 // ------------------------------------------------ the route card (bottom-left, the **only** route surface)
 // One surface for the routes, anchored bottom-left, painted in planning **and** guiding:
 // the stops, `Seguir`, `Vaciar`, `Calcular`, and — with `🛣` open — the rows of the 4
@@ -160,10 +177,10 @@ if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRo
     if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen)) {
         Box(
             modifier = modifierCard
-                .fillMaxWidth(0.78f)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .heightIn(max = cardH)
-                .padding(start = KoveSpace.MD.dp, end = KoveSpace.SM.dp)
+                .padding(start = edgeDp)
+                .width(routeDp)
                 .bottomBandSlot(MapBottomBand.SLOT_ROUTE_CARD),
         ) {
             RouteCard(
@@ -189,7 +206,8 @@ if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRo
         Box(
             modifier = modifierTele
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = KoveSpace.SM.dp, end = KoveSpace.MD.dp, bottom = KoveSpace.MD.dp)
+                .padding(end = edgeDp, bottom = edgeDp)
+                .onGloballyPositioned { teleWpx = it.size.width }
                 .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
         ) {
             TelemetryCard(telemetryRows, telemetryValues)

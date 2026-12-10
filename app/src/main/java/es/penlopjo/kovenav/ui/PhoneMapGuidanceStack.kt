@@ -120,7 +120,7 @@ if (radarWatch && ahead != null) {
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(
-                start = KoveSpace.MD.dp,
+                start = KoveSpace.EDGE.dp,
                 // The room the app has always left the SDK card: the guiding search is not drawn
                 // with a loaded route ([SearchRules]), so there is no pill row above this column.
                 top = KoveSize.SDK_TOP.dp,
