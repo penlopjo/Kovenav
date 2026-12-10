@@ -14,6 +14,9 @@ internal data class AutoVideoFrame(val bitmap: Bitmap, val number: Long)
  * sobrescribe en cada arranque y **no se limpia en la parada**, para que la activity siga
  * mostrando la pantalla donde se quedó al fallar.
  */
+/** Prefix of the failure reason when the rider left Android Auto from its launcher ("Salir"). */
+internal const val AUTO_RIDER_EXIT = "Android Auto cerrado desde su lanzador"
+
 internal object AutoPreviewTap {
     @Volatile var link: AutoVideoSource? = null
     @Volatile var frame: AutoVideoFrame? = null

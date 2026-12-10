@@ -118,6 +118,14 @@ internal class AutoSessionChannels(
         reply(1, 0x8001, AutoInputKeys.keyEvent(keycode, down, timestampMillis, dispChannelId))
     }
 
+    fun sendRotary(delta: Int, timestampMillis: Long) {
+        reply(1, 0x8001, AutoInputKeys.rotaryEvent(delta, timestampMillis))
+    }
+
+    fun sendVideoFocus() {
+        reply(3, 0x8008, AutoControlResponses.videoFocusUnrequested())
+    }
+
     /**
      * Sends one touch action on the input channel (id `0x8001`, [AutoInputKeys.touchEvent]):
      * la puerta del diagnóstico del mando de 2026-12-07, las DPAD llegan al servidor y el

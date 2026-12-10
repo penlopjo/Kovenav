@@ -21,6 +21,31 @@ el ack de vídeo que pacea el servidor. Cambios (`mirror/AutoFramePublisher.kt`,
 **Pendiente de medir en la moto/banco**: el lazo completo (primer frame tras mando) y
 las imágenes/s estables. No se afirma mejora numérica sin esa medición.
 
+## Experimento de mando por selección (2026-12-07)
+
+La sesión autónoma anuncia un control giratorio y el QXS-001 traduce ◀/▶ a pasos de
+selección y ● a seleccionar; ▲/▼ conservan el volumen. No requiere apuntar con un cursor.
+La asignación es experimental, no existe todavía un selector de modos en Ajustes y se
+aplica mientras hay imagen autónoma disponible. Con el emulador oficial DHU el usuario
+confirmó selección y activación; en la vista de KoveNav también confirmó ambas con el
+mando físico, pero observó latencia variable. En la TFT de la moto se observó la misma
+lentitud; el funcionamiento con la pantalla apagada sigue pendiente de prueba.
+
+El log registra la demora hasta escribir cada paso y el tiempo hasta el primer frame
+posterior; este último no garantiza que el frame ya contenga el cambio de selección.
+En una muestra de banco, con el antiguo límite de dos imágenes por segundo, se
+registraron envíos de 2–6 ms y primeros frames entre 43 y 912 ms. La causa principal del
+lag era la conversión YUV→bitmap (lectura por píxel desde `ByteBuffer`) en el hilo lector,
+que retrasaba los acks de vídeo y los pongs (~1,5 imágenes/s). Con el límite retirado y la
+conversión sobre copias en bloque (~45 ms por frame) se midieron ~20 imágenes/s, pongs
+iguales a pings y primeros frames tras el mando entre 9 y 95 ms. Con un menú quieto el
+servidor envía menos de 1 unidad/s: es del servidor, no de KoveNav. Las teclas solo
+llegan al log si la ventana con foco es KoveNav: al arrancar la sesión el foco puede pasar a
+`GhostActivity` de Maps (ventana virtual); en el banco se recupera con `am start` sobre
+`AutoPreviewActivity`. La recepción con otra ventana en foco o con la pantalla apagada
+sigue sin resolverse. Si el mando no responde tras instalar, comprobar que
+se ha abierto `MainActivity`: esta inicia el servicio de botones multimedia.
+
 ## Trabajo en curso: unidad principal propia
 
 El objetivo actual es establecer la sesión en KoveNav sin Open Headunit. En una sonda independiente

@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RemoteCursor
 import es.penlopjo.kovenav.core.RouteOps
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -271,6 +272,9 @@ object RemoteControlManager {
     private var centerUpAt = 0L
     private var pendingCenter: Runnable? = null
 
+    /** El ▶ guarda la subida para su doble (puerta del modo cursor AA, banco 2026-12-07). */
+    private var rightUpAt = 0L
+
     /** The long-click timer, for the held keys (`●` and the power stream). */
     private val longRunnable = Runnable {
         val key = pressed
@@ -282,7 +286,12 @@ object RemoteControlManager {
             pendingCenter?.let { handler?.removeCallbacks(it) }
             pendingCenter = null
             centerUpAt = 0L
-            fire(longOf(key))
+            // Dentro del modo cursor, el ▶ retenido es el toque al cursor: el ▶ corto mueve un
+            // paso a la derecha y la retención es el «toca» (el ● lo roba la sesión de radio de
+            // gearhead, banco 17:18: el 85 no llega a ninguna parte). Fuera del modo cursor el
+            // ▶ retenido sigue siendo POWER como siempre.
+            if (RemoteCursor.active && key == Key.RIGHT) fire(Action.CENTER_CLICK)
+            else fire(longOf(key))
         }
     }
 
@@ -336,7 +345,9 @@ object RemoteControlManager {
         // móvil en el bolsillo -- la tecla pertenece al volumen del sistema. Banco 2026-12-07:
         // «el volumen realmente no sube» -- capturadas para una acción que no tenía nada que
         // hacer, el provider se las comía y el volumen del sistema nunca se movía.
-        val answered = modeInFront() != Mode.UI || RemoteUiFocus.activeTargets().isNotEmpty()
+        val answered = !RemoteCursor.available && (
+            modeInFront() != Mode.UI || RemoteUiFocus.activeTargets().isNotEmpty()
+        )
         onKey(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         onKey(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         return answered
@@ -359,6 +370,7 @@ object RemoteControlManager {
             }
             return false
         }
+        if (volumePassesToSystem(key, RemoteCursor.available)) return false
         // While Android Auto paints, the same remote steers the projected UI: the press goes
         // to the session and the zoom/pan/UI/volume action stands down, the rider having no
         // other control on the road. The interceptor is set only while the session is live.
@@ -372,6 +384,9 @@ object RemoteControlManager {
             else -> false
         }
     }
+
+    internal fun volumePassesToSystem(key: Key, autoFrameAvailable: Boolean): Boolean =
+        autoFrameAvailable && (key == Key.UP || key == Key.DOWN)
 
     private fun onDown(key: Key): Boolean {
         // The ▲/▼ long press arrives as a stream of short presses. Each pair is taken as a
@@ -395,12 +410,40 @@ object RemoteControlManager {
             return true
         }
         if (SystemClock.elapsedRealtime() - downAt >= LONG_MS) return true
-        // `●` is the only key with a doble, so only its press waits for the double window. The
-        // direction keys must answer at once: ▲▼ of a long press is a stream of zoom steps, and
-        // delaying each by [DOUBLE_MS] would kill the fast zoom the rider feels.
+        // `●` waits for the double window and ▶ carries a doble that does NOT wait (the first
+        // press fires at once, [rightDouble] only reads the gap). The direction keys must answer
+        // at once: ▲▼ of a long press is a stream of zoom steps, and delaying each by
+        // [DOUBLE_MS] would kill the fast zoom the rider feels.
         if (key == Key.CENTER) return centerDouble()
+        // El ● doble quedó robado: con gearhead conectado su sesión de radio (tunein.player,
+        // active en dumpsys media_session) se traga el KEYCODE_PLAYPAUSE y la ventana nunca lo
+        // ve (banco 17:18: ▲▼◀▶ llegan por la ventana, el 85 no llega a ninguna parte). El ▶ sí
+        // llega, así que el doble de ▶ es la puerta del modo cursor mientras hay frame.
+        if (key == Key.RIGHT && rightDouble()) return true
         fire(shortOf(key))
         return true
+    }
+
+    /**
+     * El segundo ▶ corto soltado dentro de [DOUBLE_MS] con frame proyectado entra y sale del
+     * modo cursor (la puerta [Action.ESCAPE] ya lo hace cuando [RemoteCursor] está disponible).
+     * El primer ▶ sigue respondiendo al instante (mover el cursor un paso o el foco a la
+     * derecha): delaying it would break the fast walk of the ring, y un paso de cursor de más
+     * al entrar al modo es lo que cuesta un doble sin ventana de espera.
+     */
+    private fun rightDouble(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val prev = rightUpAt
+        rightUpAt = now
+        if (prev != 0L && now - prev <= DOUBLE_MS && RemoteCursor.available) {
+            KoveLog.add(
+                "mando",
+                "▶ second: ${now - prev} ms from the previous one (window: ${DOUBLE_MS} ms) · doble = modo cursor",
+            )
+            fire(Action.ESCAPE)
+            return true
+        }
+        return false
     }
 
     /**

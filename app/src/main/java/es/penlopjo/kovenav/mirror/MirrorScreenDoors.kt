@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
+import es.penlopjo.kovenav.kove.QxsMediaRemote
 import android.os.Build
 import android.os.SystemClock
 
@@ -42,6 +43,13 @@ internal fun MirrorService.registerScreenReceiver() {
                     }
                 }
                 screenDoor(on)
+                // El banco del enrutado de teclas (campo 2026-12-08): con el interruptor
+                // `reclaimOnScreenOff` puesto, el apagado devuelve la propiedad de los botones
+                // multimedia a la sesión antes de que el rider pulse nada. Apagado por defecto.
+                if (!on && QxsMediaRemote.reclaimOnScreenOff) {
+                    QxsMediaRemote.reclaim()
+                    KoveLog.add("mando", "pantalla apagada: sesión re-clamada (interruptor reclaimOnScreenOff)")
+                }
                 KoveLog.add(
                     "TFT",
                     "transición $before → $mode · ${SystemClock.elapsedRealtime() - started} ms · " +

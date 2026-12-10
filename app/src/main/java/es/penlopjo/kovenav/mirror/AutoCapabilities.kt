@@ -26,7 +26,7 @@ internal object AutoCapabilities {
     // sense, the map goes edge to edge there. Open CFMoto frames content with its legacy
     // margin_width/margin_height fields (per bike profile); here the same idea through the
     // ui_config margins KoveNav already announces. docs/android-auto.md.
-    private const val AA_CONTENT_MARGIN = 48L
+    private const val AA_CONTENT_MARGIN = 0L
 
     private fun service(channel: Int, type: Int, content: ByteArray) =
         blob(1, join(number(1, channel.toLong()), blob(type, content)))

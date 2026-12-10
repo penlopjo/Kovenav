@@ -21,6 +21,8 @@ import es.penlopjo.kovenav.mirror.appSurfaceProbe
 import es.penlopjo.kovenav.mirror.TftFrameSource
 import es.penlopjo.kovenav.mirror.TftMapSource
 import es.penlopjo.kovenav.mirror.TftPanelOverlay
+import es.penlopjo.kovenav.kove.KoveAccessibilityService
+import es.penlopjo.kovenav.kove.QxsMediaRemote
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.kove.modeCardLines
 
@@ -83,6 +85,26 @@ class TftDebugReceiver : BroadcastReceiver() {
                 val ch = intent.getIntExtra("ch", 0)
                 val ok = link.key(k, ch)
                 KoveLog.add("debug", "banco: tecla $k ch=$ch ${if (ok) "programada" else "rechazada"}")
+            }
+            ACTION_SWIPE -> {
+                // Sonda del patrón de listas (banco 2026-12-07): un swipe debe desplazar
+                // la lista del contenido; `--ei x 360 --ei y1 900 --ei y2 300`.
+                val link = AutoPreviewTap.link
+                if (link == null) {
+                    KoveLog.add("debug", "banco: el swipe necesita el enlace autónomo en el tap")
+                    return
+                }
+                val x = intent.getIntExtra("x", 360)
+                val y1 = intent.getIntExtra("y1", 900)
+                val y2 = intent.getIntExtra("y2", 300)
+                val ok = (link as? es.penlopjo.kovenav.mirror.AndroidAutoStandaloneLink)
+                    ?.swipe(x, y1, y2) ?: false
+                KoveLog.add("debug", "banco: swipe $ok")
+            }
+            ACTION_A11Y -> {
+                // Sonda del cursor por nodos (banco 2026-12-07): ¿el servicio de accesibilidad
+                // ve la ventana del contenido AA en el display virtual de gearhead?
+                KoveAccessibilityService.dumpWindows()
             }
             ACTION_MIRROR_DOOR -> {
                 // **La puerta del espejo en la mesa**: el diálogo de capturar entra por la misma ruta que el
@@ -197,6 +219,21 @@ class TftDebugReceiver : BroadcastReceiver() {
             }
             ACTION_BURST -> burstBench(context)
             ACTION_RING -> ringBench(context)
+            ACTION_REMOTE -> {
+                // El banco del enrutado de teclas con la pantalla apagada (campo 2026-12-08):
+                // dos interruptores independientes, `--es switch silentAudio|reclaimOnScreenOff`
+                // y `--ez on true|false`, para probar la matriz por separado y combinada.
+                val sw = intent.getStringExtra("switch")
+                val on = intent.getBooleanExtra("on", true)
+                when (sw) {
+                    "silentAudio" -> QxsMediaRemote.setSilentAudio(on)
+                    "reclaimOnScreenOff" -> {
+                        QxsMediaRemote.reclaimOnScreenOff = on
+                        KoveLog.add("debug", "banco: interruptor reclaimOnScreenOff=$on")
+                    }
+                    else -> KoveLog.add("debug", "banco: switch desconocido \"$sw\" (silentAudio | reclaimOnScreenOff)")
+                }
+            }
         }
     }
 
@@ -448,5 +485,8 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
         const val ACTION_KEY = "es.penlopjo.kovenav.DEBUG_TFT_KEY"
         const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"
+        const val ACTION_A11Y = "es.penlopjo.kovenav.DEBUG_TFT_A11Y"
+        const val ACTION_SWIPE = "es.penlopjo.kovenav.DEBUG_TFT_SWIPE"
+        const val ACTION_REMOTE = "es.penlopjo.kovenav.DEBUG_REMOTE"
     }
 }

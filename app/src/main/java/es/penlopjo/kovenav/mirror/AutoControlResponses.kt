@@ -24,6 +24,11 @@ internal object AutoControlResponses {
 
     fun videoFocus(): ByteArray = AutoProtoEncoder.number(1, 1)
 
+    fun videoFocusUnrequested(): ByteArray = AutoProtoEncoder.join(
+        AutoProtoEncoder.number(1, 1),
+        AutoProtoEncoder.number(2, 1),
+    )
+
     fun videoAck(sessionId: Long): ByteArray {
         require(sessionId in 0..0xffffffffL) { "Invalid Android Auto video session ID" }
         return AutoProtoEncoder.join(

@@ -20,6 +20,15 @@
             android:name=".debug.MapTilesProbeService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Sonda del callback de reproducción (¿usage real o anonimizado? ¿llega con la
+             pantalla apagada?): `adb shell am start-foreground-service -n
+             es.penlopjo.kovenav/.debug.PlaybackProbeService`. Solo en debug. -->
+        <!-- exported para que `am start-foreground-service` desde el banco lo arranque
+             (MIUI rechaza servicios no exportados desde uid shell); sólo build de debug. -->
+        <service
+            android:name=".debug.PlaybackProbeService"
+            android:exported="true"
+            android:foregroundServiceType="dataSync" />
         <receiver
             android:name=".debug.TftDebugReceiver"
             android:exported="true">
@@ -36,6 +45,7 @@
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_RING" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_TOUCH" />
                 <action android:name="es.penlopjo.kovenav.DEBUG_TFT_KEY" />
+                <action android:name="es.penlopjo.kovenav.DEBUG_REMOTE" />
             </intent-filter>
         </receiver>
     </application>

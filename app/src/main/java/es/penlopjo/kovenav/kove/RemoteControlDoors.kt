@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.kove
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.ModeBurstRules
+import es.penlopjo.kovenav.core.RemoteCursor
 import es.penlopjo.kovenav.core.RemoteUiFocus
 
 /**
@@ -48,6 +49,30 @@ internal fun RemoteControlManager.fire(action: RemoteControlManager.Action) {
  *  that owns the camera and the panel that owns it when the phone sleeps keep one
  *  single rule, and the ENTER listener of the guidance mute is reused. */
 internal fun RemoteControlManager.apply(action: RemoteControlManager.Action) {
+    // Modo cursor AA (banco 2026-12-07): mientras haya frame proyectado y el rider haya
+    // entrado con `● larga`, ▲▼◀▶ mueven el cursor que las superficies dibujan sobre el
+    // frame y `●` toca sus coordenadas (la puerta del toque vive en el enlace). El resto
+    // de acciones no tienen nada que hacer aquí: el modo se sale con `● larga`.
+    if (RemoteCursor.active) {
+        when (action) {
+            RemoteControlManager.Action.UP_CLICK -> { RemoteCursor.move(0, -1); cursorLog() }
+            RemoteControlManager.Action.DOWN_CLICK -> { RemoteCursor.move(0, 1); cursorLog() }
+            RemoteControlManager.Action.LEFT_CLICK -> { RemoteCursor.move(-1, 0); cursorLog() }
+            RemoteControlManager.Action.RIGHT_CLICK -> { RemoteCursor.move(1, 0); cursorLog() }
+            // El toque al cursor sale por la puerta del enlace (el interceptor): el ▶ retenido
+            // llega aquí como CENTER_CLICK (longRunnable) y el ● nunca llegaría.
+            RemoteControlManager.Action.CENTER_CLICK -> {
+                val interceptor = androidAutoKeyInterceptor
+                if (interceptor == null) {
+                    KoveLog.add("mando", "el toque al cursor no encontró puerta: sesión autónoma muerta")
+                } else {
+                    interceptor(RemoteControlManager.Key.CENTER, true)
+                }
+            }
+            else -> Unit
+        }
+        return
+    }
     when (action) {
         RemoteControlManager.Action.POWER_LONG -> toggleNavigation()
         RemoteControlManager.Action.CENTER_LONG -> switchMode()
@@ -87,17 +112,37 @@ internal fun RemoteControlManager.apply(action: RemoteControlManager.Action) {
             RemoteControlManager.Mode.MAP_PAN -> KoveLog.add("mando", "● no hace nada en modo mapa(paneo)")
             RemoteControlManager.Mode.MAP_ZOOM -> HandlebarKeyManager.dispatch(HandlebarKey.ENTER)
         }
-        // `● doble` is the arrow atrás of the screen in front, and the door belongs to the
-        // screen (see [RemoteUiFocus.escape]): the menu knows its sub-screens, the map knows
-        // the shared panels, the panel knows its own. The door writes Compose state and
-        // finishes activities, so it runs on the main thread.
-        RemoteControlManager.Action.ESCAPE -> runOnMain { RemoteUiFocus.escape() }
+        // `● doble`: con frame proyectado entra y sale del modo cursor (banco 2026-12-07, opción
+        // A del rider: el ● largo lo roba el perfil Bluetooth headset y salta Gemini -- medido a
+        // las 17:12, logcat FloatyActivity --). Sin Android Auto encendido `● doble` sigue siendo
+        // la flecha atrás de la pantalla en frente (see [RemoteUiFocus.escape]): el menú conoce
+        // sus sub-pantallas, el mapa los paneles compartidos, el panel el suyo. La puerta escribe
+        // estado Compose y termina activities, así que corre en el hilo principal.
+        RemoteControlManager.Action.ESCAPE -> if (RemoteCursor.available) {
+            val on = RemoteCursor.toggle()
+            KoveLog.add(
+                "mando",
+                if (on) "modo cursor AA: ▲▼◀▶ mueven el cursor · ● toca su punto · ● doble sale"
+                else "modo cursor AA apagado: el mando vuelve a sus roles",
+            )
+            announce(
+                if (on) "Modo cursor AA: ▲▼◀▶ mueven el cursor · ● toca" else "Modo cursor AA apagado",
+            )
+        } else {
+            runOnMain { RemoteUiFocus.escape() }
+        }
     }
 }
 
 /** What the rider reads on the phone when a press changes the mode (see [switchMode]).
  *  The line names the mode the rider has **entered**, and what ▲▼◀▶ and
  *  `●` do in it: the rider reads the toast in the field, with gloves on. */
+/** La línea de log del cursor: dónde quedó, en palabras de frame (la misma escala que
+ *  lee el pintado y el toque del enlace). */
+private fun RemoteControlManager.cursorLog() {
+    KoveLog.add("mando", "cursor AA en (${RemoteCursor.x}, ${RemoteCursor.y})")
+}
+
 internal fun RemoteControlManager.modeToast() = when (mode.value) {
     RemoteControlManager.Mode.UI -> "Modo UI: ▲▼◀▶ mueven el anillo · ● acciona"
     RemoteControlManager.Mode.MAP_PAN -> "Modo mapa(paneo): ▲▼◀▶ mueven la cámara · ● nada"

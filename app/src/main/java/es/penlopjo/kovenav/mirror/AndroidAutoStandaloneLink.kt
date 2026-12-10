@@ -492,7 +492,13 @@ internal class AndroidAutoStandaloneLink(
                 }
                 while (running.get()) {
                     drain()
-                    check(SystemClock.elapsedRealtime() - lastPicture.get() < 15_000) { "15 s sin imagen" }
+                    // Un menú estático de AA para los frames mientras la sesión sigue atendiendo
+                    // pings: una sesión sana no es un enlace muerto (campo 2026-12-08: entrar en el
+                    // menú de AA la tumbaba con "15 s sin imagen"). Sólo se vuelve al mapa si no hay
+                    // frame Y la sesión ya no puede atender; la muerte del socket la cierra su timeout.
+                    val live = activeSession
+                    val sessionRunable = live?.canSendKey() == true
+                    check(sessionRunable || SystemClock.elapsedRealtime() - lastPicture.get() < 15_000) { "15 s sin imagen" }
                     // "Salir" del lanzador deja el contenido negro y el servidor abierto: sin señal de
                     // cierre, un negro sostenido tras haber visto contenido es la salida a KoveNav.
                     check(!seenContent.get() || blackSince.get() == 0L || SystemClock.elapsedRealtime() - blackSince.get() < BLACK_EXIT_MS) {

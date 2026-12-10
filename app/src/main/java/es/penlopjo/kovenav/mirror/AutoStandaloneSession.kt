@@ -81,6 +81,21 @@ internal class AutoStandaloneSession(
         return true
     }
 
+    fun sendRotary(delta: Int, timestampMillis: Long): Boolean {
+        val session = channels ?: return false
+        if (session.phase != AutoSessionPhase.ACTIVE) return false
+        session.sendRotary(delta, timestampMillis)
+        return true
+    }
+
+    /** Experimento 2026-12-07: foco de vídeo sin petición, por si gearhead apaga la pantalla virtual. */
+    fun sendVideoFocus(): Boolean {
+        val session = channels ?: return false
+        if (session.phase != AutoSessionPhase.ACTIVE) return false
+        session.sendVideoFocus()
+        return true
+    }
+
     /**
      * Sends one touch action while the session is active. Puerta del diagnóstico del mando
      * (2026-12-07): misma regla de hilos que [sendKey], nunca desde el hilo principal.

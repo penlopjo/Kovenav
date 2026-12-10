@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -60,6 +61,8 @@ class MirrorService : Service() {
         const val ACTION_APP_PANEL = "es.penlopjo.kovenav.action.APP_PANEL"
         /** Notification action: open the app and share the log. */
         const val ACTION_SHARE = "es.penlopjo.kovenav.action.SHARE_LOG"
+        /** El rider mudó la densidad de AA con la sesión en marcha: suelta el enlace y diala ya. */
+        const val ACTION_AA_REDIAL = "es.penlopjo.kovenav.action.AA_REDIAL"
         const val EXTRA_BLE_MAC = "ble_mac"
         const val EXTRA_SSID = "ssid"
         const val EXTRA_BENCH_PAINT = "bench_paint"
@@ -96,6 +99,7 @@ class MirrorService : Service() {
     internal var encoder: PresentationEncoder? = null
     internal var ble: BleClient? = null
     internal var wakeLock: CpuWakeLock? = null
+    internal var wifiLock: WifiManager.WifiLock? = null
 
     /** The picture the app paints ([TftFrameSource]) and the map image it asks for. In this mode
      *  there is **no** virtual display and no window: the app draws the frame, so the phone can be
@@ -171,6 +175,21 @@ class MirrorService : Service() {
                 stopMirror()
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_AA_REDIAL -> {
+                // Las capabilities (densidad incluida) se anuncian al dialar, así que con la sesión
+                // en marcha hay que soltar el enlace y dejar que la puerta diala ya con la nueva
+                // densidad (campo 2026-12-08: el selector de dpi sólo se aplicaba al reconectar).
+                val auto = androidAutoLink
+                if (auto != null) {
+                    KoveLog.add("android-auto", "densidad de AA cambiada en marcha: se reinicia la sesión autónoma")
+                    auto.stop()
+                    androidAutoLink = null
+                    androidAutoFramesSeen = 0L
+                    androidAutoDisplayed = false
+                    androidAutoGate()
+                }
+                return START_STICKY
             }
             ACTION_APP_PANEL -> {
                 if (KoveState.serviceRunning.value && encoder != null) {
@@ -289,6 +308,13 @@ class MirrorService : Service() {
         )
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
+        // The bike hotspot has no internet, so Android drops it when the screen sleeps
+        // (field 2026-12-08: screen off -> the phone roams to the internet WiFi and the
+        // TFT goes black). A high-performance WiFi lock keeps the radio on the hotspot
+        // through the sleep -- the door this app has to stay inside CQKY.
+        wifiLock = (getSystemService(Context.WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KoveNav::Mirror")
+            .apply { acquire() }
 
         // **Un códec, dos productores.** El códec se monta una vez; lo que cambia es el productor de la
         // superficie. El camino lo da la puerta de entrar (`MirrorPathGate.pathOfScreen`): `Iniciar mirroring`
@@ -516,6 +542,8 @@ class MirrorService : Service() {
         KoveRuntime.tcp = null
         wakeLock?.release()
         wakeLock = null
+        wifiLock?.release()
+        wifiLock = null
         KoveLog.add("svc", "Mirror stopped")
     }
 

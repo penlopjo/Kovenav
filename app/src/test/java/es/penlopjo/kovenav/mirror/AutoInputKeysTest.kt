@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** The key event bytes against the reference shape Open Headunit sends to the same server. */
@@ -44,11 +45,28 @@ class AutoInputKeysTest {
     @Test
     fun supported_codes_are_the_declared_and_bound_set() {
         // One list feeds the announcement and the binding guard: home, back and the d-pad.
-        assertEquals(setOf(3L, 4L, 19L, 20L, 23L), AutoInputKeys.SUPPORTED)
+        assertEquals(setOf(3L, 4L, 19L, 20L, 23L, 65536L), AutoInputKeys.SUPPORTED)
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.BACK.toLong()))
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.DPAD_UP.toLong()))
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.DPAD_DOWN.toLong()))
         assertTrue(AutoInputKeys.SUPPORTED.contains(AutoInputKeys.DPAD_CENTER.toLong()))
+    }
+
+    @Test
+    fun rotary_encodes_signed_steps_on_relative_input_field() {
+        assertArrayEquals(
+            byteArrayOf(8, 1, 0x32, 0x08, 0x0a, 0x06, 0x08, 0x80.toByte(), 0x80.toByte(), 0x04, 0x10, 0x01),
+            AutoInputKeys.rotaryEvent(1, 1),
+        )
+        assertArrayEquals(
+            byteArrayOf(
+                8, 1, 0x32, 0x11, 0x0a, 0x0f, 0x08, 0x80.toByte(), 0x80.toByte(), 0x04, 0x10,
+                0xff.toByte(), 0xff.toByte(), 0xff.toByte(), 0xff.toByte(), 0xff.toByte(),
+                0xff.toByte(), 0xff.toByte(), 0xff.toByte(), 0xff.toByte(), 0x01,
+            ),
+            AutoInputKeys.rotaryEvent(-1, 1),
+        )
+        assertThrows(IllegalArgumentException::class.java) { AutoInputKeys.rotaryEvent(0, 1) }
     }
 
     @Test

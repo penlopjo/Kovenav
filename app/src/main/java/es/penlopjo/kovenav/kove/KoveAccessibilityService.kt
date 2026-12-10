@@ -37,6 +37,44 @@ class KoveAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastTitle = ""
 
+    companion object {
+        /** Sonda del banco 2026-12-07: ¿ve este servicio la ventana del contenido AA que vive
+         *  en el display virtual de gearhead? La puerta de banco la dispara
+         *  [es.penlopjo.kovenav.debug.TftDebugReceiver]. */
+        @Volatile
+        var instance: KoveAccessibilityService? = null
+            private set
+
+        fun dumpWindows() {
+            val s = instance
+            if (s == null) {
+                KoveLog.add("debug", "a11y: servicio no conectado, nada que dumpar")
+                return
+            }
+            s.dump()
+        }
+    }
+
+    /** Una línea por ventana visible: display, paquete y raíz del nodo. Sin edición de
+     *  captura: lo capturado no se edita, el análisis va al log (docs/testing.md). */
+    private fun dump() {
+        val ws = try {
+            windows
+        } catch (e: Exception) {
+            KoveLog.add("debug", "a11y: windows() falló: ${e.message}")
+            return
+        }
+        KoveLog.add("debug", "a11y: ${ws.size} ventanas visibles:")
+        ws.forEach { w ->
+            val root = w.root
+            KoveLog.add(
+                "debug",
+                "a11y: display=${w.displayId} pkg=${root?.packageName ?: "?"} " +
+                    "root=${root?.className ?: "sin raíz"} hijos=${root?.childCount ?: 0}",
+            )
+        }
+    }
+
     private val poll = object : Runnable {
         override fun run() {
             if (KoveState.mirroring.value) {
@@ -57,6 +95,7 @@ class KoveAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         KoveState.accessibilityGranted.value = true
         // Android 14 (API 34) made the key-event filter opt-in: without this flag the
         // service sees the presses but cannot consume them, so a direction key of the
@@ -80,6 +119,7 @@ class KoveAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(poll)
+        instance = null
         KoveState.accessibilityGranted.value = false
         KoveLog.add("media", "servicio de accesibilidad destruido")
         super.onDestroy()

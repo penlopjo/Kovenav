@@ -15,6 +15,9 @@ internal object AutoProtoEncoder {
         return join(tag(field, 0), varint(value))
     }
 
+    fun signedInt32(field: Int, value: Int): ByteArray =
+        join(tag(field, 0), varint(value.toLong()))
+
     fun blob(field: Int, value: ByteArray): ByteArray =
         join(tag(field, 2), varint(value.size.toLong()), value)
 

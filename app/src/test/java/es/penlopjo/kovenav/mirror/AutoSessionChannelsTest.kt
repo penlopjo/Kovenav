@@ -82,9 +82,16 @@ class AutoSessionChannelsTest {
         assertEquals(1, replies.last().channel)
         assertEquals(0x8001, replies.last().messageId)
         assertArrayEquals(AutoInputKeys.keyEvent(AutoInputKeys.DPAD_UP, true, 1234), replies.last().body)
+        assertTrue(session.handle(message(1, 0x8002, bytes(8, 0x80, 0x80, 4))))
+        assertArrayEquals(bytes(8, 0), replies.last().body)
+        session.sendRotary(-1, 1234)
+        assertEquals(1, replies.last().channel)
+        assertEquals(0x8001, replies.last().messageId)
+        assertArrayEquals(AutoInputKeys.rotaryEvent(-1, 1234), replies.last().body)
         // After close the door throws instead of writing to a dead session (require in reply).
         session.close()
         assertThrows(IllegalArgumentException::class.java) { session.sendKey(AutoInputKeys.BACK, false, 2) }
+        assertThrows(IllegalArgumentException::class.java) { session.sendRotary(1, 2) }
     }
 
     @Test

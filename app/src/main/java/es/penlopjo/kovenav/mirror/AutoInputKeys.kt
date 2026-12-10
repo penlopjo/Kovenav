@@ -26,6 +26,7 @@ import es.penlopjo.kovenav.mirror.AutoProtoEncoder.number
  */
 internal object AutoInputKeys {
     /** Android keycode of the back key: the handlebar ESC. */
+    const val HOME = 3
     const val BACK = 4
 
     /** Android keycode of the d-pad up: the handlebar UP. */
@@ -37,11 +38,16 @@ internal object AutoInputKeys {
     /** Android keycode of the d-pad center: the handlebar ENTER. */
     const val DPAD_CENTER = 23
 
+    const val ROTARY_CONTROLLER = 65536
+
     /** `PointerAction.DOWN`: el dedo toca la pantalla. */
     const val TOUCH_DOWN = 0
 
     /** `PointerAction.UP`: el dedo deja la pantalla. */
     const val TOUCH_UP = 1
+
+    /** `PointerAction.MOVE`: el dedo desliza sobre la pantalla (el swipe de listas). */
+    const val TOUCH_MOVE = 2
 
     /**
      * The keycodes the head unit declares in its input source service and accepts
@@ -49,7 +55,13 @@ internal object AutoInputKeys {
      * d-pad keys the handlebar remote drives. One list, two readers: the announcement
      * ([AutoCapabilities]) and the binding guard ([AutoSessionChannels]).
      */
-    val SUPPORTED = setOf(3L, BACK.toLong(), DPAD_UP.toLong(), DPAD_DOWN.toLong(), DPAD_CENTER.toLong())
+    val SUPPORTED = setOf(3L, BACK.toLong(), DPAD_UP.toLong(), DPAD_DOWN.toLong(), DPAD_CENTER.toLong(), ROTARY_CONTROLLER.toLong())
+
+    fun rotaryEvent(delta: Int, timestampMillis: Long): ByteArray {
+        require(delta == -1 || delta == 1) { "Expected one rotary step" }
+        val step = join(number(1, ROTARY_CONTROLLER.toLong()), AutoProtoEncoder.signedInt32(2, delta))
+        return join(number(1, timestampMillis), blob(6, blob(1, step)))
+    }
 
     /**
      * One `InputReport` with a single key press or release: the bytes the server reads

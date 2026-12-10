@@ -173,6 +173,11 @@ class AutoStandaloneSessionTest {
                 AutoInputKeys.keyEvent(AutoInputKeys.DPAD_CENTER, true, 1234),
                 key.payload.copyOfRange(2, key.payload.size),
             )
+            assertTrue(live.sendRotary(-1, 1235))
+            val rotary = requireNotNull(encrypted.readMessage())
+            assertEquals(1, rotary.channel)
+            assertEquals(0x8001, (rotary.payload[0].toInt() and 255) shl 8 or (rotary.payload[1].toInt() and 255))
+            assertArrayEquals(AutoInputKeys.rotaryEvent(-1, 1235), rotary.payload.copyOfRange(2, rotary.payload.size))
             // Channel 3 opens, then video arrives, then the server closes the session.
             output.write(AutoFrameWriter.bulk(3, true, true, tls.encrypt(byteArrayOf(0, 7))))
             output.flush()

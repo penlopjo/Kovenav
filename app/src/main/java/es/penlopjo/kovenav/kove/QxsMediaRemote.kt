@@ -1,7 +1,12 @@
 package es.penlopjo.kovenav.kove
 
+import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.support.v4.media.MediaMetadataCompat
@@ -69,6 +74,20 @@ object QxsMediaRemote {
 
     private var session: MediaSessionCompat? = null
 
+    /** Debug switch (field 2026-12-08, bench matrix): a silent [AudioTrack] turns this session into
+     *  a real player for MIUI's key routing -- a session that declares `PLAYING` without emitting
+     *  audio is easy to discard, and the field log showed MIUI keeping the keys with YouTube's
+     *  "last known PendingIntent" even while this session was `active=true`. `USAGE_MEDIA`, real
+     *  zero volume, stream mode with a small buffer. Off by default. */
+    internal var silentAudio = false
+
+    /** Debug switch: re-claim the session on `ACTION_SCREEN_OFF` (the door in
+     *  [es.penlopjo.kovenav.mirror.registerScreenReceiver]), so the ownership MIUI may have dropped
+     *  while the screen sleeps is taken back before the rider presses a key. Off by default. */
+    internal var reclaimOnScreenOff = false
+
+    private var silentTrack: AudioTrack? = null
+
     /** The main-thread post of the ownership timer, guarded as in [KoveLog]: a JVM unit test
      *  has no main looper. */
     private val handler: Handler? = runCatching { Handler(Looper.getMainLooper()) }.getOrNull()
@@ -106,8 +125,12 @@ object QxsMediaRemote {
                     RemoteControlManager.volumeCueAt = System.currentTimeMillis()
                     RemoteControlManager.volumeCueDir = if (direction == RemoteControlManager.DIR_HIGHER) 1 else -1
                 }
+                // La sincronización del nivel del provider va SOLO cuando la app ha movido el
+                // stream: setCurrentVolume hacía que MIUI pintara su barra de volumen en cada
+                // pulsación (stream 148), y dentro del modo cursor eso era «sube el volumen»
+                // cuando el nivel medido no cambiaba (5 -> 5 en dumpsys audio).
+                syncResting()
             }
-            syncResting()
             KoveLog.add(
                 "mando",
                 "proveedor de volumen $arrow dir=$direction " +
@@ -178,7 +201,22 @@ object QxsMediaRemote {
         appContext = context
         if (session != null) return
         val s = try {
-            MediaSessionCompat(context, SESSION_TAG)
+            // Receiver explícito de los botones multimedia (campo 2026-12-08): la sesión se
+            // creaba sin él y MIUI nunca la registró como «last known PendingIntent» -- con la
+            // pantalla apagada las teclas caían en YouTube (dumpsys: «Media button session is
+            // null»). Con ComponentName + PendingIntent el enlace de botones apunta a
+            // QxsButtonReceiver, que ya las lleva a RemoteControlManager.onKey. MUTABLE: el
+            // sistema rellena el KeyEvent al lanzarla (IMMUTABLE impediría ese relleno).
+            val buttonPi = PendingIntent.getBroadcast(
+                context, 0,
+                Intent(context, QxsButtonReceiver::class.java)
+                    .setAction(Intent.ACTION_MEDIA_BUTTON),
+                PendingIntent.FLAG_MUTABLE,
+            )
+            MediaSessionCompat(
+                context, SESSION_TAG,
+                ComponentName(context, QxsButtonReceiver::class.java), buttonPi,
+            )
         } catch (e: Exception) {
             KoveLog.add("mando", "no se pudo crear la MediaSessionCompat: ${e.message}")
             return
@@ -212,6 +250,87 @@ object QxsMediaRemote {
         claim(s)
         handler?.postDelayed(keep, KEEP_MS)
         KoveLog.add("mando", "sesión de media creada desde el servicio: a la escucha del QXS-001")
+        registerButtonReceiver(context)
+        if (silentAudio) startSilentAudio()
+    }
+
+    /**
+     * Registers [QxsButtonReceiver] with AudioManager as the media-button receiver
+     * (field 2026-12-08): MIUI/HyperOS sends the remote's keys with the screen off to the
+     * "last known PendingIntent" (`PendingIntentHolder: Sending KeyEvent ... to the last
+     * known PendingIntent`) and that slot belonged to YouTube -- the keys vanished. The
+     * session alone does not take the slot; this deprecated API is still present in API 36
+     * and it is the only door an app has to claim it.
+     */
+    @Suppress("DEPRECATION")
+    private fun registerButtonReceiver(context: Context) {
+        runCatching {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            am.registerMediaButtonEventReceiver(ComponentName(context, QxsButtonReceiver::class.java))
+            KoveLog.add("mando", "receiver de botones registrado en AudioManager (slot de MIUI)")
+        }.onFailure { e ->
+            KoveLog.add("mando", "AudioManager rechazó el receiver: ${e.message}")
+        }
+    }
+
+    /** Toggles the silent-audio switch from the debug bench (`am broadcast … DEBUG_REMOTE`):
+     *  starting it while the session lives starts the track at once; stopping it releases it. */
+    fun setSilentAudio(on: Boolean) {
+        silentAudio = on
+        KoveLog.add("mando", "interruptor silentAudio=$on")
+        if (session == null) return
+        if (on) startSilentAudio() else stopSilentAudio()
+    }
+
+    /**
+     * A silent [AudioTrack] in **static** mode ([AudioTrack.MODE_STATIC]), [AudioAttributes.USAGE_MEDIA],
+     * **real zero volume** (`setVolume(0f)`), 8 kHz mono and a small buffer the HAL loops with
+     * [AudioTrack.setLoopPoints] -- no writer thread, the cheapest way for the system to see an
+     * active playback configuration for this uid (`dumpsys audio`), which is what makes MIUI treat
+     * the session as "the one that is playing" and give it the media keys instead of an old
+     * PendingIntent (field 2026-12-08). If MIUI discards a zero-volume track, the next iteration is
+     * an inaudible very-low-amplitude signal before reaching for audio focus.
+     */
+    @Suppress("DEPRECATION")
+    private fun startSilentAudio() {
+        if (silentTrack != null) return
+        runCatching {
+            val sampleRate = 8_000
+            val minBuf = AudioTrack.getMinBufferSize(
+                sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
+            ).coerceAtLeast(2_048)
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(minBuf)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            // Static: the whole buffer is written once and the HAL loops it forever (-1).
+            track.write(ByteArray(minBuf), 0, minBuf)
+            track.setVolume(0f)
+            track.setLoopPoints(0, minBuf / 2, -1) // 16-bit mono: 2 bytes per frame
+            track.play()
+            silentTrack = track
+            KoveLog.add("mando", "audio silencioso en marcha: USAGE_MEDIA · volumen 0 · static ${minBuf} B en bucle")
+        }.onFailure { e ->
+            KoveLog.add("mando", "audio silencioso rechazado: ${e.message}")
+        }
+    }
+
+    private fun stopSilentAudio() {
+        silentTrack?.let { t -> runCatching { t.stop(); t.release() } }
+        silentTrack = null
     }
 
     /** Re-claim the media buttons. Called by the [keep] timer and the media poll. */
@@ -221,6 +340,7 @@ object QxsMediaRemote {
 
     fun stop() {
         handler?.removeCallbacks(keep)
+        stopSilentAudio()
         try { session?.release() } catch (_: Exception) {}
         session = null
     }

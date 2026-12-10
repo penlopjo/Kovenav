@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import android.media.projection.MediaProjectionManager
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
@@ -72,7 +73,15 @@ internal fun MainActivity.androidAutoDpiDoor(dpi: Int) {
     if (dpi == KoveState.androidAutoDpi.value) return
     KoveState.androidAutoDpi.value = dpi
     prefs.edit().putInt(MainActivity.KEY_AUTO_DPI, dpi).apply()
-    KoveLog.add("espejo", "Android Auto: densidad $dpi dpi — se aplica al conectar la sesión")
+    if (KoveState.androidAutoStandalone.value) {
+        // Las capabilities se anuncian al dialar: con la sesión autónoma en marcha hay que
+        // reiniciarla para anunciar la densidad nueva (campo 2026-12-08: antes sólo se
+        // aplicaba al reconectar). El servicio suelta el enlace y la puerta diala al momento.
+        KoveLog.add("espejo", "Android Auto: densidad $dpi dpi — se reinicia la sesión para aplicarla")
+        KoveRuntime.requestAutoRedial(this)
+    } else {
+        KoveLog.add("espejo", "Android Auto: densidad $dpi dpi — se aplica al conectar la sesión")
+    }
 }
 
 /** **La puerta de banco del espejo** (`es.penlopjo.kovenav.DEBUG_TFT_MIRROR`): lanza el diálogo de capturar con

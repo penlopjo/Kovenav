@@ -108,15 +108,20 @@ internal fun MirrorService.androidAutoGate() {
         return
     }
     if (auto != null && (auto.state == "failed" || auto.state == "lost")) {
+        val riderExit = auto.lastError.startsWith(AUTO_RIDER_EXIT)
         KoveLog.add(
             "android-auto",
-            "Android Auto se cayo (${auto.lastError.ifEmpty { "sin detalle" }}) -- la carta sigue (mapa) · " +
-                "reintento en 30 s",
+            if (riderExit) {
+                "Android Auto cerrado desde su lanzador (Salir) -- vuelve el mapa · no se reabre en 10 min"
+            } else {
+                "Android Auto se cayo (${auto.lastError.ifEmpty { "sin detalle" }}) -- la carta sigue (mapa) · " +
+                    "reintento en 30 s"
+            },
         )
         auto.stop()
         androidAutoLink = null
         androidAutoFramesSeen = 0L
-        androidAutoCooldownUntil = SystemClock.elapsedRealtime() + 30_000L
+        androidAutoCooldownUntil = SystemClock.elapsedRealtime() + if (riderExit) 600_000L else 30_000L
         return
     }
     if (auto != null) return // vivo: el latido del pintado consume sus frames

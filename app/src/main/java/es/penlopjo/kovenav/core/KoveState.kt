@@ -555,6 +555,15 @@ object KoveRuntime {
         })
     }
 
+    /** El rider mudó la densidad de AA con la sesión en marcha: las capabilities se anuncian al
+     *  dialar, así que se pide a [MirrorService] soltar el enlace y dialar ya con la nueva densidad
+     *  (campo 2026-12-08: antes el selector sólo se aplicaba al reconectar). */
+    fun requestAutoRedial(context: Context) {
+        context.startService(Intent(context, MirrorService::class.java).apply {
+            action = MirrorService.ACTION_AA_REDIAL
+        })
+    }
+
     fun requestSyncFrame() {
         display?.requestSyncFrame()
     }
