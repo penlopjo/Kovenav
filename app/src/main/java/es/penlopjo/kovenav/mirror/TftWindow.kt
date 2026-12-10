@@ -8,6 +8,8 @@ import android.graphics.PixelFormat
 import android.os.Bundle
 import android.view.Display
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
@@ -301,6 +303,11 @@ class TftWindow(
             KoveState.navRunning.collectLatest { running ->
                 mapPadding?.update()
                 if (running) overlay?.releaseForGuidance() else drawPanelRoute(overlay)
+                // Campo 2026-12-10 20:08: al quitar las barras de la app en ventana la TFT se
+                // quedó sin guía. Antes de decidir quién pinta, el log tiene que contestar si
+                // la tarjeta del SDK nace en esta ventana: una línea por arranque de guía
+                // (norma dura 5), sin esfuerzo extra para el rider.
+                if (running) logSdkCardState()
             }
         }
         // The gray trail already driven, from the 1 Hz feed.
@@ -392,6 +399,27 @@ class TftWindow(
         if (resumed) return
         resumed = true
         navStep("onResume") { navigationView.onResume() }
+    }
+
+    /** Una línea por arranque de guía: qué tarjetas del SDK viven dentro de esta ventana. */
+    private fun logSdkCardState() {
+        val sb = StringBuilder()
+        fun walk(v: View) {
+            val name = v.javaClass.simpleName.ifBlank { v.javaClass.name }
+            if (name.contains("Turn") || name.contains("Trip") || name.contains("Sheet") ||
+                name.contains("Card") || name.contains("Maneuver")
+            ) {
+                sb.append("\n  ").append(name).append(" vis=").append(v.visibility)
+                    .append(' ').append(v.width).append('x').append(v.height)
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(navigationView)
+        if (sb.isEmpty()) {
+            KoveLog.add("TFT", "tarjetas del SDK en ventana: ninguna vista con nombre de tarjeta")
+        } else {
+            KoveLog.add("TFT", "tarjetas del SDK en ventana:${sb}")
+        }
     }
 
     /** NavView `onPause`: stop drawing and guidance updates. */
