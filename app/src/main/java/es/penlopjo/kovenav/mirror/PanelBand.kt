@@ -28,12 +28,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
  */
 object PanelBand {
     const val INITIAL_RAIL_ROWS = 5
-    /** Top reservation paid as internal padding of the flush guidance header (three-quarters of
-     *  [topStrip] clears the bike's top HUD without leaving an empty yellow band above the distance). */
-    fun headerTopInset(topStrip: Int): Int = (topStrip.coerceAtLeast(0) * 3) / 4
-    /** Bottom reservation paid as internal padding of the flush arrival footer (half of [bottomStrip]
-     *  already cleared the bike's bottom HUD in field testing). */
-    fun arrivalBottomInset(bottomStrip: Int): Int = bottomStrip.coerceAtLeast(0) / 2
+    // Las reservas flush de cabecera y pie (headerTopInset/arrivalBottomInset) murieron con la foto
+    // de campo del 2026-12-10 19:22 (PantallaNoche.jpg): el chrome del firmware y el overscan se
+    // comen los bordes del lienzo, así que las piezas de guidance cuelgan de los insets de
+    // TftVisibleArea y su relleno es el hueco de diseño (attachGuidance), no una reserva flush.
     /** The arrival footer hangs flush at the bottom of the window (the Kove HUD paints the bike data
      *  over the bottom), so the panels band ends where the dark card begins; the telemetry hangs just
      *  above that top edge. */

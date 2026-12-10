@@ -27,6 +27,7 @@ import es.penlopjo.kovenav.core.MapOverlayLayout
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.TftVisibleArea
 import kotlin.math.min
 
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -161,18 +162,22 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         dirty.mapNotNull { ring.sectionRect(it) }
 
 
-    // **La banda cuelga del borde del lienzo** (rider 2026-12-10, foto de campo 18:06): el chrome
-    // del firmware (hora, GEAR, RPM) vive **fuera** de la ventana de vídeo, así que la reserva vieja
-    // de 128/256 px era mapa visible tirado con la guidance oculta. Ahora la píldora, las cartas y
-    // la columna de teselas cuelgan del borde con `EDGE`; con la guidance visible, la cabecera y el
-    // pie son dueños de su altura **medida** desde el borde (norma dura 4: se mide, no se presupuesta).
-    internal val edgePx: Int get() = skin.dpf(KoveSpace.EDGE).toInt()
+    // **La banda cuelga del área visible, no del lienzo en bruto** (rider 2026-12-10: foto de
+    // campo 18:06 ImagenTFTEncendido.jpg y foto nocturna 19:22 PantallaNoche.jpg): el chrome del
+    // firmware (hora, GEAR, RPM) vive **fuera** de la ventana de vídeo y además el firmware recorta
+    // los bordes del vídeo (overscan). Ahora la píldora, las cartas y la columna de teselas cuelgan
+    // del borde con `EDGE` más el recorte lateral; con la guidance visible, la cabecera y el pie son
+    // dueños de su altura **medida** desde los insets del chrome (norma dura 4: se mide, no se
+    // presupuesta).
+    internal val edgePx: Int get() = skin.dpf(KoveSpace.EDGE).toInt() + TftVisibleArea.SIDE_PX
     internal val guidance = TftGuidance(this)
     internal val bandTop: Int get() = MapOverlayLayout.bandTopPx(
-        MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight, edgePx,
+        MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight,
+        edgePx, TftVisibleArea.TOP_PX,
     )
     internal val bandBottom: Int get() = MapOverlayLayout.bandBottomPx(
-        MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight, edgePx,
+        MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight,
+        edgePx, TftVisibleArea.BOTTOM_PX,
     )
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)

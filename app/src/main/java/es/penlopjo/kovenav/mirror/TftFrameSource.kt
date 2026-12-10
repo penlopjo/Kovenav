@@ -187,6 +187,12 @@ class TftFrameSource(
             panelMs = SystemClock.elapsedRealtime() - t1
             probePanelLayer()
         }
+        // Norma dura 5: la puerta pintada también suelta línea, y fuera del `if` de capa sucia:
+        // el panel pintado no está attachado a ninguna ventana (el cuadro se compone fuera de
+        // pantalla), así que `post`/`postDelayed` se quedarían en cola, y con la guía quieta no hay
+        // capa sucia que dispare el bloque de arriba. El tick se llama directo desde el hilo de
+        // pintado y la puerta está sincronizada (PanelTraceGate.line).
+        panel.traceTick(SystemClock.uptimeMillis())
         val t2 = SystemClock.elapsedRealtime()
         canvas.drawColor(Color.rgb(20, 27, 34))
         var drawn = 0

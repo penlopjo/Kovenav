@@ -29,26 +29,10 @@ class PanelBandTest {
     private val bandH = 640
     private val bandTop = 128
 
-    @Test
-    fun `guidance header sits flush at the top with reduced internal padding`() {
-        val topStrip = 128
-        assertEquals(96, PanelBand.headerTopInset(topStrip))
-        assertTrue(PanelBand.headerTopInset(topStrip) < topStrip)
-        assertEquals(0, PanelBand.headerTopInset(-1))
-    }
-
-    @Test
-    fun `arrival footer sits flush at the bottom with internal padding instead of a 256 px slab`() {
-        val bottomStrip = 256
-        val contentHeight = 52
-        val footerHeight = PanelBand.arrivalBottomInset(bottomStrip) + contentHeight
-        val footerTop = 1024 - footerHeight
-        assertEquals(128, PanelBand.arrivalBottomInset(bottomStrip))
-        assertEquals(180, footerHeight)
-        assertEquals(844, footerTop)
-        assertTrue(footerHeight < bottomStrip)
-        assertEquals(0, PanelBand.arrivalBottomInset(-1))
-    }
+    // Los dos tests flush de cabecera y pie murieron con las funciones flush (foto de campo
+    // 2026-12-10 19:22, PantallaNoche.jpg): las piezas de guidance cuelgan ahora de los insets de
+    // TftVisibleArea y su relleno es el hueco de diseño; la regla viva de las bandas se testea en
+    // MapOverlayLayoutTest.
 
     @Test
     fun `telemetry hangs just above the flush arrival footer`() {
