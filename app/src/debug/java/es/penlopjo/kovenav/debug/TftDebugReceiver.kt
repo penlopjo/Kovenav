@@ -3,6 +3,8 @@ package es.penlopjo.kovenav.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.BuildConfig
@@ -232,6 +234,38 @@ class TftDebugReceiver : BroadcastReceiver() {
                     "la puerta del panel de la app abierta desde el banco: el camino ventana " +
                         "depende de la pantalla encendida en el momento de la puerta",
                 )
+            }
+            ACTION_DUMPNAV -> {
+                // Diagnóstico sin foto: el árbol de vistas de la NavigationView que vive dentro
+                // de la ventana de la TFT, para ver si la tarjeta de giro del SDK nace ahí o si
+                // se queda muerta (campo 2026-12-10 20:08: quité mis barras y la TFT se quedó
+                // sin guía: o la tarjeta del SDK no nace en la ventana, o la tapo).
+                val win = KoveRuntime.panel as? es.penlopjo.kovenav.mirror.TftWindow
+                val nav = win?.navigationView as? ViewGroup
+                if (nav == null) {
+                    KoveLog.add("banco", "dumpnav: no hay ventana viva de la TFT que pintar")
+                } else {
+                    var lines = 0
+                    fun walk(v: View, depth: Int) {
+                        if (lines >= 60) return
+                        val name = v.javaClass.simpleName.ifBlank { v.javaClass.name }
+                        val sdkCard = name.contains("Turn") || name.contains("Trip") ||
+                            name.contains("Sheet") || name.contains("Card") ||
+                            name.contains("Maneuver")
+                        if (v.height > 0 || (sdkCard && v.visibility != View.VISIBLE)) {
+                            lines++
+                            KoveLog.add(
+                                "banco",
+                                "dumpnav: ${"  ".repeat(depth)}$name vis=${v.visibility} ${v.width}x${v.height}",
+                            )
+                        }
+                        if (v is ViewGroup) {
+                            for (i in 0 until v.childCount) walk(v.getChildAt(i), depth + 1)
+                        }
+                    }
+                    walk(nav, 0)
+                    KoveLog.add("banco", "dumpnav: fin · $lines nodos con altura")
+                }
             }
             ACTION_NAV -> {
                 // Banco sin UI: la navegación simulada del rider (tres paradas montadas por
@@ -534,6 +568,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_NIGHT = "es.penlopjo.kovenav.DEBUG_TFT_NIGHT"
         const val ACTION_NAV = "es.penlopjo.kovenav.DEBUG_TFT_NAV"
         const val ACTION_VENTANA = "es.penlopjo.kovenav.DEBUG_TFT_VENTANA"
+        const val ACTION_DUMPNAV = "es.penlopjo.kovenav.DEBUG_TFT_DUMPNAV"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
