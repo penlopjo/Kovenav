@@ -33,9 +33,10 @@ una copia visual del mapa de KoveMirror.
 El panel propio mantiene al entrar en la ventana los parámetros con los que se creó el códec:
 en carretera, 2 bits por píxel y clave cada 5 s, tanto en ventana como en pintado. Cambiar de capa
 o recuperar una superficie GL fallida puede seguir reiniciando el códec; el log lo identifica.
-La selección de la ventana SDK se recuperó el 11-12-2026; no usa la captura del teléfono. En una
-medición anterior la tarjeta de giro del SDK apareció con tamaño `0x0` en esa ventana, por lo que su
-presentación y los cambios de pantalla siguen pendientes de comprobar en la moto.
+La ventana SDK no usa la captura del teléfono. En la TFT sus tarjetas de giro y llegada del SDK
+están desactivadas; la app dibuja las mismas tarjetas propias que en el pintado, con datos de guía
+compartidos y dentro de las franjas configuradas. Su presentación y los cambios de pantalla siguen
+pendientes de comprobar en la moto.
 Cada cinco latidos, `TFT: medida` separa los cuadros GL nuevos de las salidas del códec (que pueden
 repetirse) y los bytes escritos al socket. No mide la recepción ni la imagen en la TFT. Las líneas
 de transición registran la pantalla del móvil, el camino, el códec y el vídeo; la pausa de la

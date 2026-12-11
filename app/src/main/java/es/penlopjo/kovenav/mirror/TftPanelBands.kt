@@ -103,7 +103,9 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     }
     val telemetryLp = telemetryCard.layoutParams as FrameLayout.LayoutParams
     val footerHeight = if (guidance.footer.visibility == View.VISIBLE) guidance.footer.measuredHeight else 0
-    val telemetryBottom = PanelBand.telemetryBottomInset(MirrorService.TFT_HEIGHT - bandBottom, footerHeight, gap)
+    val telemetryBottom = PanelBand.telemetryBottomInset(
+        MirrorService.TFT_HEIGHT - bandBottom - footerHeight, footerHeight, gap,
+    )
     if (telemetryLp.bottomMargin != telemetryBottom) {
         telemetryLp.bottomMargin = telemetryBottom
         telemetryCard.layoutParams = telemetryLp

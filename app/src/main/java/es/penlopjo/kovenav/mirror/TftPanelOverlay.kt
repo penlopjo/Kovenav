@@ -101,13 +101,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  * here (the phone scrolls them in a `LazyRow`), so the number of chips that fit per line
  * is a panel measurement.
  */
-class TftPanelOverlay(
-    context: Context,
-    // La barra de guía la pinta la app sólo en el camino pintado (teléfono apagado): en el camino
-    // ventana la NavigationView del SDK dentro de la ventana de la TFT ya la pinta (decisión del
-    // rider 2026-12-10). Cada factory lo fija: [TftWindow] en falso, [TftPaintPanel] en verdadero.
-    internal val paintsGuidance: Boolean = true,
-) : FrameLayout(context) {
+class TftPanelOverlay(context: Context) : FrameLayout(context) {
     internal val skin = PanelSkin(context)
 
     // **La contabilidad de los rect sucios vive en [TftDirtyMarks]** (regla dura 9 de AGENTS.md: la
@@ -402,7 +396,7 @@ class TftPanelOverlay(
         buildSearchColumn()
         attachPanelCards()
         buildTileColumn()
-        if (paintsGuidance) attachGuidance()
+        attachGuidance()
         registerPillKeys()
     }
     /**

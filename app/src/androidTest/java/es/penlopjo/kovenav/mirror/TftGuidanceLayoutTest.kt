@@ -1,0 +1,57 @@
+package es.penlopjo.kovenav.mirror
+
+import android.content.res.Configuration
+import android.view.View
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.TftVisibleArea
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TftGuidanceLayoutTest {
+    @Test
+    fun guidanceCardsStayInsideConfiguredVisibleArea() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val oldNav = KoveState.navRunning.value
+            val oldInsets = KoveState.tftVisibleInsets.value
+            try {
+                KoveState.tftVisibleInsets.value = TftVisibleArea.Insets(130, 160)
+                KoveState.navRunning.value = true
+                val context = instrumentation.targetContext.createConfigurationContext(
+                    Configuration().apply { densityDpi = MirrorService.TFT_DPI },
+                )
+                val panel = TftPanelOverlay(context)
+                panel.guidance.render()
+                repeat(4) {
+                    panel.measure(
+                        View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(1024, View.MeasureSpec.EXACTLY),
+                    )
+                    panel.layout(0, 0, 600, 1024)
+                }
+                val header = panel.visibleBounds(panel.guidance.header)
+                val footer = panel.visibleBounds(panel.guidance.footer)
+                assertNotNull(header)
+                assertNotNull(footer)
+                assertEquals(130, header!!.top)
+                assertEquals(1024 - 160, footer!!.bottom)
+                assertTrue(header.left >= TftVisibleArea.SIDE_PX && header.right <= 600 - TftVisibleArea.SIDE_PX)
+                assertTrue(footer.left >= TftVisibleArea.SIDE_PX && footer.right <= 600 - TftVisibleArea.SIDE_PX)
+                assertEquals(footer.top, panel.bandBottom)
+                KoveState.navRunning.value = false
+                panel.guidance.render()
+                assertEquals(View.GONE, panel.guidance.header.visibility)
+                assertEquals(View.GONE, panel.guidance.footer.visibility)
+            } finally {
+                KoveState.navRunning.value = oldNav
+                KoveState.tftVisibleInsets.value = oldInsets
+            }
+        }
+    }
+}

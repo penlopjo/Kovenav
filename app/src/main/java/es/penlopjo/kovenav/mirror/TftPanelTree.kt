@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.TftVisibleArea
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -233,6 +234,8 @@ internal fun TftPanelOverlay.attachGuidance() {
     )
     addView(guidance.header, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
         topMargin = KoveState.tftVisibleInsets.value.top
+        marginStart = TftVisibleArea.SIDE_PX
+        marginEnd = TftVisibleArea.SIDE_PX
     })
     guidance.footer.setPadding(
         guidance.footer.paddingLeft,
@@ -242,6 +245,8 @@ internal fun TftPanelOverlay.attachGuidance() {
     )
     addView(guidance.footer, skin.fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
         bottomMargin = KoveState.tftVisibleInsets.value.bottom
+        marginStart = TftVisibleArea.SIDE_PX
+        marginEnd = TftVisibleArea.SIDE_PX
     })
 }
 

@@ -48,6 +48,9 @@ class PanelBandTest {
         val telemetryBottom = 1024 - inset
         val footerTop = 1024 - bottomStrip - footerHeight
         assertEquals(gap, footerTop - telemetryBottom)
+        val measuredBandBottom = 1024 - bottomStrip - footerHeight
+        val actualInset = PanelBand.telemetryBottomInset(1024 - measuredBandBottom - footerHeight, footerHeight, gap)
+        assertEquals(footerTop - gap, 1024 - actualInset)
         assertEquals(400, PanelBand.tileAvailableHeight(200, 768, 610, gap))
         assertEquals(568, PanelBand.tileAvailableHeight(200, 768, null, gap))
     }
