@@ -70,6 +70,9 @@ una vez**, y las dos superficies no pueden llevarse mal.
   en los dos modos, así que el amarillo lee 19,6:1 sobre ella. `KovePal.ring` / `KovePalInt.ring`
   es la mesa, y `RemoteUiCompose.remoteUiRing` y `TftPanelRing.paintRing` la leen (el panel
   repinta sus pinturas en cada pasada de anillo).
+- En la TFT, ventana SDK y pintado comparten el mismo anillo: sus límites y controles registrados
+  se recortan por la banda medida y las franjas configuradas, incluidos los laterales. El dueño de
+  las teclas sigue siendo el teléfono despierto y la TFT dormida; falta comprobarlo en la moto.
 
 ## Superficies compartidas
 

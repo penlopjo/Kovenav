@@ -31,6 +31,7 @@ import es.penlopjo.kovenav.core.RingMount
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
+import es.penlopjo.kovenav.core.TftVisibleArea
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -474,6 +475,12 @@ internal class PanelRing(
         // The ring is painted on the rect the rider sees: a row cut by the strip is not ringed,
         // and a ring painted on a row the rider cannot see is the lie the panel paints.
         val vis = visibleInOverlay(spec.view) ?: return
+        val insets = KoveState.tftVisibleInsets.value
+        val save = canvas.save()
+        canvas.clipRect(
+            TftVisibleArea.SIDE_PX, insets.top,
+            root.width - TftVisibleArea.SIDE_PX, root.height - insets.bottom,
+        )
         val r = Rect(
             vis.left.toInt(),
             vis.top.toInt(),
@@ -494,8 +501,8 @@ internal class PanelRing(
         // bike screen too, so `●` says what it is about to press.
         val label = RemoteUiFocus.labelOf(key)
         val w = ringLabel.measureText(label)
-        val x = r.left.toFloat().coerceAtMost(root.width - w - skin.dpf(KoveSpace.SM)).coerceAtLeast(skin.dpf(KoveSpace.EDGE))
-        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topBand() + skin.dpf(KoveSpace.EDGE))
+        val x = r.left.toFloat().coerceAtMost(root.width - TftVisibleArea.SIDE_PX - w).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
+        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topBand() - ringLabel.fontMetrics.ascent)
         canvas.drawText(label, x, y, ringLabel)
         // The page of the section the ring is in, painted under the ring: the panel window has
         // **no scroll**, so the rider has to read that the list continues past the rows drawn,
@@ -505,10 +512,12 @@ internal class PanelRing(
         val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
         if (!page.isNullOrEmpty()) {
             val pw = ringLabel.measureText(page)
-            val pxx = (r.right - pw).coerceAtLeast(skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.width - pw - skin.dpf(KoveShape.TILE))
-            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(root.height - bottomBand() - skin.dpf(KoveStroke.HAIR))
+            val pxx = (r.right - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
+                .coerceAtMost((root.width - TftVisibleArea.SIDE_PX - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat()))
+            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(bottomBand() - ringLabel.fontMetrics.descent)
             canvas.drawText(page, pxx, py, ringLabel)
         }
+        canvas.restoreToCount(save)
     }
 
     /** A paginated section drawn on this render: the container that gives the measured rect, and

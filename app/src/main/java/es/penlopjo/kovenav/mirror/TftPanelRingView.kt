@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.mirror
 
 import android.view.View
 import android.view.ViewGroup
+import es.penlopjo.kovenav.core.TftVisibleArea
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiFocus.UiRect
 
@@ -36,9 +37,7 @@ internal fun PanelRing.sectionRect(section: String): IntArray? {
  * clips it:
  *
  * - every ancestor `ViewGroup` that clips children, including the measured panel windows;
- * - the band the rider can see: `topStrip` (128 px, the turn arrow) and `bottomStrip`
- *   (256 px, the bike data) are the HUD of the manillar, and a row that lands under them is
- *   **not on the bike screen**.
+ * - the measured band between the guidance cards and the configured visible-area insets.
  *
  * `null` when the window leaves nothing of the view: a key registered at a rect the rider
  * cannot see is the dead button the rider reads when they press `●` (P2 of the TODO list),
@@ -74,10 +73,10 @@ internal fun PanelRing.visibleInOverlay(v: View): UiRect? {
     }
     clips.add(
         UiRect(
-            0f,
+            TftVisibleArea.SIDE_PX.toFloat(),
             topBand().toFloat(),
-            root.width.toFloat(),
-            (root.height - bottomBand()).toFloat(),
+            (root.width - TftVisibleArea.SIDE_PX).toFloat(),
+            bottomBand().toFloat(),
         ),
     )
     var out = r
