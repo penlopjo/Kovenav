@@ -30,6 +30,8 @@ Package: `es.penlopjo.kovenav`
   `tmp/jvm/<date>-<slug>/`.
 - Install: `.\gradlew.bat installDebug` (needs a device/emulator connected).
 - Gradle via `gradle/libs.versions.toml` (version catalog): AGP, Kotlin Compose, secrets plugin.
+- The rider cannot use the IDE debugger while the TFT is active. Diagnose TFT behavior with field
+  logs and bench or device evidence instead; do not ask the rider to reproduce it under the debugger.
 
 ## Secrets
 
