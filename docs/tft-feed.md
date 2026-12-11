@@ -38,6 +38,9 @@ las franjas configuradas en su `NavigationView`. Las demás piezas del panel res
 medidos de esas tarjetas cuando el SDK las presenta. Con la pantalla apagada se usan las tarjetas
 propias. Una medición anterior del SDK en la ventana del servicio mostró la cabecera con tamaño 0×0;
 la disponibilidad real y los cambios de pantalla siguen pendientes de comprobar en la moto.
+El mapa SDK ocupa todo el ancho del lienzo: el padding lateral de `NavigationView` dejaba dos franjas
+negras de 32 px. Las piezas propias y el anillo siguen respetando el recorte lateral de la moto, pero
+las tarjetas y controles del SDK pueden quedar parcialmente recortados: requiere comprobación física.
 En Ajustes, **Tamaño del mapa SDK en la TFT** permite reducir de 0 a 40 % la densidad equivalente
 al móvil, en pasos de 5 % (20 % por defecto), con un mínimo de 120 dpi que puede limitar la reducción
 efectiva. Al soltar el deslizador se recrea la ventana SDK activa sin cerrar el códec ni el socket;

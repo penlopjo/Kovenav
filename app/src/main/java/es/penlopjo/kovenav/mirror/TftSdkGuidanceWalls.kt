@@ -6,7 +6,6 @@ import android.view.ViewTreeObserver
 import com.google.android.libraries.navigation.R as NavR
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.core.TftVisibleArea
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -30,11 +29,11 @@ internal class TftSdkGuidanceWalls(
 
     private fun applyInsets() {
         val insets = KoveState.tftVisibleInsets.value
-        if (navigation.paddingLeft == TftVisibleArea.SIDE_PX && navigation.paddingTop == insets.top &&
-            navigation.paddingRight == TftVisibleArea.SIDE_PX && navigation.paddingBottom == insets.bottom
+        if (navigation.paddingLeft == 0 && navigation.paddingTop == insets.top &&
+            navigation.paddingRight == 0 && navigation.paddingBottom == insets.bottom
         ) return
-        navigation.setPadding(TftVisibleArea.SIDE_PX, insets.top, TftVisibleArea.SIDE_PX, insets.bottom)
-        KoveLog.add("TFT", "ventana SDK: franjas ${insets.top}/${insets.bottom} px · laterales ${TftVisibleArea.SIDE_PX} px")
+        navigation.setPadding(0, insets.top, 0, insets.bottom)
+        KoveLog.add("TFT", "ventana SDK: franjas ${insets.top}/${insets.bottom} px · mapa hasta los laterales")
     }
 
     override fun onGlobalLayout() = update()

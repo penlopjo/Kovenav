@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.libraries.navigation.NavigationView
@@ -18,6 +19,32 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TftGuidanceLayoutTest {
+    @Test
+    fun sdkWindowKeepsVerticalInsetsAndFullMapWidth() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val oldInsets = KoveState.tftVisibleInsets.value
+            try {
+                KoveState.tftVisibleInsets.value = TftVisibleArea.Insets(130, 160)
+                val context = instrumentation.targetContext
+                val navigation = FrameLayout(context)
+                val panel = TftPanelOverlay(context, paintsGuidance = false)
+                val walls = TftSdkGuidanceWalls(navigation, panel, null)
+                try {
+                    walls.start()
+                    assertEquals(0, navigation.paddingLeft)
+                    assertEquals(130, navigation.paddingTop)
+                    assertEquals(0, navigation.paddingRight)
+                    assertEquals(160, navigation.paddingBottom)
+                } finally {
+                    walls.close()
+                }
+            } finally {
+                KoveState.tftVisibleInsets.value = oldInsets
+            }
+        }
+    }
+
     @Test
     fun sdkContextKeepsRequestedDensityAfterWindowCreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
