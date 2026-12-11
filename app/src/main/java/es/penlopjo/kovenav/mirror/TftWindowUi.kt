@@ -21,10 +21,10 @@ import es.penlopjo.kovenav.ui.theme.kovePalInt
 /**
  * The Kove panel's Google Maps shape, decided for the Kove 800X HUD:
  *
- * - the app paints the turn and arrival cards inside the visible band, shared with paint mode;
+ * - the SDK paints its turn and arrival cards inside the configured visible area;
  * - the **speedometer + speed limit** are on: those are the two things a rider
  *   wants on a bike screen, and they sit in the corners, away from the Kove HUD;
- * - the SDK header and ETA card are off to avoid duplicates beneath those cards;
+ * - the app's own guidance cards are reserved for the painted path;
  * - the recenter button is off: the TFT is not a touch screen the rider can use
  *   with gloves, the handlebar keys move the camera;
  * - the theme colour is CartoDroid's yellow road line, so the SDK cards match the phone
@@ -53,14 +53,14 @@ internal fun TftWindow.configureUi() {
         )
     }
     navStep("navUi") { navigationView.setNavigationUiEnabled(true) }
-    navStep("header") { navigationView.setHeaderEnabled(false) }
+    navStep("header") { navigationView.setHeaderEnabled(true) }
     navStep("speedometer") { navigationView.setSpeedometerEnabled(true) }
     navStep("speedLimit") { navigationView.setSpeedLimitIconEnabled(true) }
     // Same as the phone: the SDK bar is asked off, and measured on the phone it stays in
     // the footer (the SDK owns it, `StylingOptions` has no knob for it). The marked bar
     // the rider reads is the app's strip (see `TftPanelRender`).
     navStep("tripProgress") { navigationView.setTripProgressBarEnabled(false) }
-    navStep("etaCard") { navigationView.setEtaCardEnabled(false) }
+    navStep("etaCard") { navigationView.setEtaCardEnabled(true) }
     navStep("recenter") { navigationView.setRecenterButtonEnabled(false) }
     navStep("reportIncident") { navigationView.setReportIncidentButtonEnabled(false) }
     // The speedometer, same colours as the phone: the card of the palette (`pal.fill` with

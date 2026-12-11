@@ -8,7 +8,8 @@ SDK no son de la app**, y `StylingOptions` no da puerta para ellas.
 
 ## Maniobras para la TFT
 
-El panel del móvil lo dibuja el SDK directamente; el de la TFT lee `KoveState.tbt`. El SDK entrega las
+El móvil y la ventana SDK de la TFT piden al SDK sus propias tarjetas. Con el móvil apagado, el panel
+pintado de la TFT lee `KoveState.tbt`. El SDK entrega las
 maniobras a `StepsDataService` mediante un servicio enlazado y `Messenger` (`MSG_NAV_INFO`), registrado
 con el paquete y el nombre completo de la clase. El resultado del registro se anota en el log `steps` y
 se retira al parar la guía. Las actualizaciones de tiempo y distancia del destino llegan por otro

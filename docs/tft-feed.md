@@ -33,10 +33,11 @@ una copia visual del mapa de KoveMirror.
 El panel propio mantiene al entrar en la ventana los parámetros con los que se creó el códec:
 en carretera, 2 bits por píxel y clave cada 5 s, tanto en ventana como en pintado. Cambiar de capa
 o recuperar una superficie GL fallida puede seguir reiniciando el códec; el log lo identifica.
-La ventana SDK no usa la captura del teléfono. En la TFT sus tarjetas de giro y llegada del SDK
-están desactivadas; la app dibuja las mismas tarjetas propias que en el pintado, con datos de guía
-compartidos y dentro de las franjas configuradas. Su presentación y los cambios de pantalla siguen
-pendientes de comprobar en la moto.
+La ventana SDK no usa la captura del teléfono: pide al SDK sus tarjetas de giro y llegada, y reserva
+las franjas configuradas en su `NavigationView`. Las demás piezas del panel respetan los bordes
+medidos de esas tarjetas cuando el SDK las presenta. Con la pantalla apagada se usan las tarjetas
+propias. Una medición anterior del SDK en la ventana del servicio mostró la cabecera con tamaño 0×0;
+la disponibilidad real y los cambios de pantalla siguen pendientes de comprobar en la moto.
 Cada cinco latidos, `TFT: medida` separa los cuadros GL nuevos de las salidas del códec (que pueden
 repetirse) y los bytes escritos al socket. No mide la recepción ni la imagen en la TFT. Las líneas
 de transición registran la pantalla del móvil, el camino, el códec y el vídeo; la pausa de la
@@ -455,14 +456,12 @@ legibilidad y el acceso a las páginas con el mando.
 la llegada antes de distribuir las marcas. Ahora ocupa el hueco medido completo, sin superar las paredes
 de capas y ruta, y usa las mismas marcas del móvil; los puntos del raíl usan los mismos colores y tamaño
 relativo. La telemetría se ajusta al ancho real de sus filas, con letra monoespaciada y padding `XS`
-como el móvil, para que se lean `Aut 393 km` y `Comb 0,0 l`. La cabecera amarilla del SDK sigue
-desactivada en la ventana TFT. Durante el guiado, la app dibuja cabecera de maniobra y pie de llegada
-propios en la ventana y en el pintado, con los datos compartidos de `TbtInfo`; los datos ausentes se
-marcan con `–`. La ETA del SDK también se desactiva en la ventana para no duplicar el pie. Las dos
-cartas ocupan las bandas interior superior e inferior y sus alturas medidas desplazan las demás
-superficies. Las tejas usan las filas completas que caben entre ambas y el mando pagina en los bordes
-sin crear nuevas claves. El mirroring sigue capturando el móvil, no añade estas cartas. **Pendiente
-prueba física** de las reservas de la moto, la legibilidad y el mando.
+como el móvil, para que se lean `Aut 393 km` y `Comb 0,0 l`. En esa ronda se usaban tarjetas propias
+también en la ventana SDK; esta decisión se ha sustituido por la descrita arriba. En el pintado, la
+cabecera y el pie propios usan `TbtInfo` y marcan los datos ausentes con `–`. Las tejas usan las filas
+completas que caben entre las bandas medidas y el mando pagina sin crear nuevas claves. El mirroring
+sigue capturando el móvil, no añade estas cartas. **Pendiente prueba física** de las reservas de la
+moto, la legibilidad y el mando.
 
 **Ajuste tras las pruebas en la moto (tercera ronda):** la cabecera y el pie de llegada siguen
 **flush** (márgenes a `0` para que no quede mapa antes de la cabecera ni después del pie), pero sin

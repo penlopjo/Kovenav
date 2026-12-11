@@ -15,6 +15,37 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TftGuidanceLayoutTest {
     @Test
+    fun sdkWindowUsesMeasuredWallsWithoutAttachingPaintedCards() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val oldNav = KoveState.navRunning.value
+            val oldInsets = KoveState.tftVisibleInsets.value
+            try {
+                KoveState.tftVisibleInsets.value = TftVisibleArea.Insets(130, 160)
+                KoveState.navRunning.value = true
+                val context = instrumentation.targetContext.createConfigurationContext(
+                    Configuration().apply { densityDpi = MirrorService.TFT_DPI },
+                )
+                val panel = TftPanelOverlay(context, paintsGuidance = false)
+                panel.guidance.render()
+                assertEquals(null, panel.guidance.header.parent)
+                assertEquals(null, panel.guidance.footer.parent)
+                panel.sdkTopBottom = 240
+                panel.sdkBottomTop = 760
+                assertEquals(240, panel.bandTop)
+                assertEquals(760, panel.bandBottom)
+                panel.sdkTopBottom = null
+                panel.sdkBottomTop = null
+                assertEquals(130, panel.bandTop)
+                assertEquals(864, panel.bandBottom)
+            } finally {
+                KoveState.navRunning.value = oldNav
+                KoveState.tftVisibleInsets.value = oldInsets
+            }
+        }
+    }
+
+    @Test
     fun guidanceCardsStayInsideConfiguredVisibleArea() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

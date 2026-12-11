@@ -101,7 +101,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
  * here (the phone scrolls them in a `LazyRow`), so the number of chips that fit per line
  * is a panel measurement.
  */
-class TftPanelOverlay(context: Context) : FrameLayout(context) {
+class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = true) : FrameLayout(context) {
     internal val skin = PanelSkin(context)
 
     // **La contabilidad de los rect sucios vive en [TftDirtyMarks]** (regla dura 9 de AGENTS.md: la
@@ -171,14 +171,16 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
     // presupuesta).
     internal val edgePx: Int get() = skin.dpf(KoveSpace.EDGE).toInt() + TftVisibleArea.SIDE_PX
     internal val guidance = TftGuidance(this)
-    internal val bandTop: Int get() = MapOverlayLayout.bandTopPx(
+    internal var sdkTopBottom: Int? = null
+    internal var sdkBottomTop: Int? = null
+    internal val bandTop: Int get() = maxOf(sdkTopBottom ?: 0, MapOverlayLayout.bandTopPx(
         MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight,
         edgePx, KoveState.tftVisibleInsets.value.top,
-    )
-    internal val bandBottom: Int get() = MapOverlayLayout.bandBottomPx(
+    ))
+    internal val bandBottom: Int get() = minOf(sdkBottomTop ?: MirrorService.TFT_HEIGHT, MapOverlayLayout.bandBottomPx(
         MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight,
         edgePx, KoveState.tftVisibleInsets.value.bottom,
-    )
+    ))
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)
     internal val ring = PanelRing(this, skin, { bandTop }, { bandBottom }, { post { renderAll() } })
@@ -396,7 +398,7 @@ class TftPanelOverlay(context: Context) : FrameLayout(context) {
         buildSearchColumn()
         attachPanelCards()
         buildTileColumn()
-        attachGuidance()
+        if (paintsGuidance) attachGuidance()
         registerPillKeys()
     }
     /**

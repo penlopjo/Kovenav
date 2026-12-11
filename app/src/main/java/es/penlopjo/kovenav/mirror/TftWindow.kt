@@ -127,7 +127,8 @@ class TftWindow(
 
     /** The planning UI of the panel, as a view tree. It is the control layer of the ring on
      *  the bike screen (see [TftPanelOverlay]). */
-    private val panel = TftPanelOverlay(windowContext).apply { wireUi(scope) }
+    private val panel = TftPanelOverlay(windowContext, paintsGuidance = false).apply { wireUi(scope) }
+    private var sdkGuidanceWalls: TftSdkGuidanceWalls? = null
 
     /** `RemoteUiScreen("tft")`: the panel is the screen whose controls the ring walks when the
      *  phone sleeps, and the ring is painted on its chips while the phone is awake, so the
@@ -218,6 +219,7 @@ class TftWindow(
         // The token is managed by the WindowManager of the window context; `Context`
         // does not expose getWindowToken to apps.
         windowManager.addView(root, params)
+        sdkGuidanceWalls = TftSdkGuidanceWalls(navigationView, panel, scope).also { it.start() }
 
         created = true
         navStep("onCreate") { navigationView.onCreate(null) }
@@ -539,6 +541,8 @@ class TftWindow(
     override fun close() {
         if (closed) return
         closed = true
+        sdkGuidanceWalls?.close()
+        sdkGuidanceWalls = null
         mapPadding?.close()
         mapPadding = null
         if (!created) {

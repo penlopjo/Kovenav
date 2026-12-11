@@ -20,7 +20,7 @@ import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import java.text.DateFormat
 import java.util.Date
 
-/** Read-only navigation surfaces for both TFT rendering paths. */
+/** Read-only navigation surfaces for the painted TFT path. */
 internal class TftGuidance(private val panel: TftPanelOverlay) {
     private val skin = panel.skin
     val header = skin.Card(KoveShape.CARD, KoveStroke.NONE, KoveSpace.SM.toInt(), horizontal = true)
@@ -73,6 +73,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     }
 
     fun render() {
+        if (!panel.paintsGuidance) return
         val visible = KoveState.navRunning.value
         val tbt = KoveState.tbt.value
         val pal = skin.pal(KoveState.nightMode.value)

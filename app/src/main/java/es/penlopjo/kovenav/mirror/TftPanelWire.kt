@@ -35,13 +35,15 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         scope.launch { KoveState.panelTransparency.collect { renderAll() } }
         scope.launch {
             KoveState.tftVisibleInsets.collect { insets ->
-                (guidance.header.layoutParams as FrameLayout.LayoutParams).let {
-                    it.topMargin = insets.top
-                    guidance.header.layoutParams = it
-                }
-                (guidance.footer.layoutParams as FrameLayout.LayoutParams).let {
-                    it.bottomMargin = insets.bottom
-                    guidance.footer.layoutParams = it
+                if (paintsGuidance) {
+                    (guidance.header.layoutParams as FrameLayout.LayoutParams).let {
+                        it.topMargin = insets.top
+                        guidance.header.layoutParams = it
+                    }
+                    (guidance.footer.layoutParams as FrameLayout.LayoutParams).let {
+                        it.bottomMargin = insets.bottom
+                        guidance.footer.layoutParams = it
+                    }
                 }
                 requestLayout()
                 invalidateTagged("franjas-TFT")
