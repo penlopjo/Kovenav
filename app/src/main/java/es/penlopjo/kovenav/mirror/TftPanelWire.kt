@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
+import android.widget.FrameLayout
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.kove.expireBurst
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,22 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         // repintar la capa de la TFT (el móvil y la moto leen la misma mesa, y la moto solo cambia
         // cuando algo del árbol cambió). No hay anillo aquí: la forma Ajustes no se espeja.
         scope.launch { KoveState.panelTransparency.collect { renderAll() } }
+        scope.launch {
+            KoveState.tftVisibleInsets.collect { insets ->
+                if (paintsGuidance) {
+                    (guidance.header.layoutParams as FrameLayout.LayoutParams).let {
+                        it.topMargin = insets.top
+                        guidance.header.layoutParams = it
+                    }
+                    (guidance.footer.layoutParams as FrameLayout.LayoutParams).let {
+                        it.bottomMargin = insets.bottom
+                        guidance.footer.layoutParams = it
+                    }
+                }
+                requestLayout()
+                invalidateTagged("franjas-TFT")
+            }
+        }
         scope.launch { KoveState.mapType.collect { renderAll() } }
         scope.launch { KoveState.trafficEnabled.collect { renderAll() } }
         scope.launch { KoveState.layersOpen.collect { renderAll() } }

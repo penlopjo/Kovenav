@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.TftVisibleArea
+import es.penlopjo.kovenav.core.MapOverlayLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +13,24 @@ import org.junit.Test
  * regla debe decir «recortada» — el rider la fotografió sin verla entera.
  */
 class TftVisibleAreaTest {
+
+    @Test
+    fun `las franjas ajustables conservan los valores iniciales y limitan su rango`() {
+        assertEquals(TftVisibleArea.Insets(90, 101), TftVisibleArea.Insets())
+        assertEquals(TftVisibleArea.Insets(0, 250), TftVisibleArea.Insets(-1, 300).normalized())
+        assertEquals(111, TftVisibleArea.nextInset(101))
+        assertEquals(250, TftVisibleArea.nextInset(245))
+        assertEquals(0, TftVisibleArea.nextInset(250))
+    }
+
+    @Test
+    fun `la banda del panel sigue los insets elegidos y las alturas medidas`() {
+        val insets = TftVisibleArea.Insets(130, 160)
+        assertEquals(130, MapOverlayLayout.bandTopPx(1024, false, 0, 40, insets.top))
+        assertEquals(218, MapOverlayLayout.bandTopPx(1024, true, 88, 40, insets.top))
+        assertEquals(864, MapOverlayLayout.bandBottomPx(1024, false, 0, 40, insets.bottom))
+        assertEquals(816, MapOverlayLayout.bandBottomPx(1024, true, 48, 40, insets.bottom))
+    }
 
     @Test
     fun `la geometría de la foto está recortada por el chrome del firmware`() {

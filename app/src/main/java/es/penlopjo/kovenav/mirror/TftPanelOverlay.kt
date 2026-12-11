@@ -179,11 +179,11 @@ class TftPanelOverlay(
     internal val guidance = TftGuidance(this)
     internal val bandTop: Int get() = MapOverlayLayout.bandTopPx(
         MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight,
-        edgePx, TftVisibleArea.TOP_PX,
+        edgePx, KoveState.tftVisibleInsets.value.top,
     )
     internal val bandBottom: Int get() = MapOverlayLayout.bandBottomPx(
         MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight,
-        edgePx, TftVisibleArea.BOTTOM_PX,
+        edgePx, KoveState.tftVisibleInsets.value.bottom,
     )
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
     internal val strip: Int get() = (bandBottom - bandTop).coerceAtLeast(0)

@@ -246,6 +246,9 @@ object RemoteUiKeys {
      *  pintada de la moto llevan el mismo. La forma Ajustes **no** se espeja, y `tools/ring-keys.ps1`
      *  no escanea `ui/PhoneUi.kt`, así que esta clave es teléfono. */
     const val SETTINGS_PANEL_ALPHA = "ajustes/panel-alpha"
+    const val SETTINGS_TFT_TOP = "ajustes/tft-top"
+    const val SETTINGS_TFT_BOTTOM = "ajustes/tft-bottom"
+    const val SETTINGS_TFT_RESET = "ajustes/tft-reset"
     const val SETTINGS_MIRROR_TOP = "ajustes/mirror-top"
     const val SETTINGS_MIRROR_BOTTOM = "ajustes/mirror-bottom"
 

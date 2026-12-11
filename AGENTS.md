@@ -123,7 +123,8 @@ Package: `es.penlopjo.kovenav`
    600x1024 canvas the app paints into is not what the rider sees: field photo 2026-12-10 19:22
    (`PantallaNoche.jpg`) showed the guidance header eaten by the top bar and the arrival footer entirely
    under the bottom one. `core/TftVisibleArea.kt` owns the insets: TOP 90 / BOTTOM 101 / SIDE 32 px
-   on the 600x1024 canvas. The vertical values are approximate estimates from the later 20:37 field
+   on the 600x1024 canvas by default; the rider can adjust and persist the vertical insets in Settings.
+   The default vertical values are approximate estimates from the later 20:37 field
    photo, not published firmware specifications; KoveMirror uses configurable top/bottom padding and
    does not establish their physical sizes (see `docs/tft-feed.md`). **Every** painted edge hangs from
    these insets: the guidance header and footer get their

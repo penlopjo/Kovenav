@@ -27,6 +27,15 @@ object TftVisibleArea {
     /** Overscan lateral del firmware: píxeles de lienzo recortados por costado. */
     const val SIDE_PX = 32
 
+    const val MAX_INSET_PX = 250
+    const val INSET_STEP_PX = 10
+
+    data class Insets(val top: Int = TOP_PX, val bottom: Int = BOTTOM_PX) {
+        fun normalized() = Insets(top.coerceIn(0, MAX_INSET_PX), bottom.coerceIn(0, MAX_INSET_PX))
+    }
+
+    fun nextInset(value: Int): Int = if (value >= MAX_INSET_PX) 0 else (value + INSET_STEP_PX).coerceAtMost(MAX_INSET_PX)
+
     /** El inset de borde de una pieza legible: el borde de diseño más el recorte del firmware. */
     fun edgeInset(baseDp: Int): Int = baseDp + SIDE_PX
 

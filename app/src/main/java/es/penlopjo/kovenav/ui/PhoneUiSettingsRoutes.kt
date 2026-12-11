@@ -334,6 +334,9 @@ internal fun PhoneUiSettingsRoutesScreen(
                 .remoteUiRing(alphaKey, KoveShape.FIELD.dp),
         )
     }
+    Section("Franjas del mapa propio de la TFT") {
+        TftInsetControls()
+    }
     Section("Encaje del espejo en la TFT") {
         // El modo es del rider; el camino pintado/espejo lo decide el servicio.
         // La lista perezosa registra sólo las filas visibles en el anillo.

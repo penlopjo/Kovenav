@@ -40,7 +40,10 @@ internal class TftWindowPadding(
                 panel.riderBottomBandPx(x),
             )
         } else {
-            intArrayOf(0, MirrorService.TFT_HEIGHT / 8, 0, MirrorService.TFT_HEIGHT / 4)
+            intArrayOf(
+                0, maxOf(MirrorService.TFT_HEIGHT / 8, KoveState.tftVisibleInsets.value.top),
+                0, maxOf(MirrorService.TFT_HEIGHT / 4, KoveState.tftVisibleInsets.value.bottom),
+            )
         }
         val next = padding.toList()
         if (last == next) return
