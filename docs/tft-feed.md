@@ -38,6 +38,11 @@ las franjas configuradas en su `NavigationView`. Las demás piezas del panel res
 medidos de esas tarjetas cuando el SDK las presenta. Con la pantalla apagada se usan las tarjetas
 propias. Una medición anterior del SDK en la ventana del servicio mostró la cabecera con tamaño 0×0;
 la disponibilidad real y los cambios de pantalla siguen pendientes de comprobar en la moto.
+Para dejar más mapa a la vista, el contexto del SDK de la TFT usa el 80 % de la densidad equivalente
+al móvil, con un mínimo de 120 dpi. Es un cambio deliberado respecto a la paridad de tamaño anterior:
+puede afectar también a textos, teselas y otros elementos del SDK, no solo a las tarjetas. El teléfono,
+el panel pintado y el mirroring conservan su escala. El log indica la densidad SDK efectiva; la
+legibilidad y el tamaño real de cada elemento requieren comprobación en la TFT física.
 Cada cinco latidos, `TFT: medida` separa los cuadros GL nuevos de las salidas del códec (que pueden
 repetirse) y los bytes escritos al socket. No mide la recepción ni la imagen en la TFT. Las líneas
 de transición registran la pantalla del móvil, el camino, el códec y el vídeo; la pausa de la

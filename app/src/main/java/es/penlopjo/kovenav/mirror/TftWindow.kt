@@ -100,26 +100,18 @@ class TftWindow(
         .createDisplayContext(display)
         .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 
-    /** The map context renders at the phone-relative parity ([MirrorFrame.mapDensityFor], the
-     * promise of `ba4a38c`): the same CSS size on the 600 px Kove screen as the same CSS size on
-     * the ~1080 px phone. Everything the SDK draws on the map — the tiles, the blue dot, the
-     * Google marca — lives in the map context, so they all land at the same relative size the
-     * phone shows. The panel stays in the 320 dpi window context (it is calibrated against 2.0).
-     *
-     * The old `MAP_UI_SCALE` 0.55 broke that parity (field 2026-12-10, `tmp/bench/
-     * 2026-12-10-tft-paneles/notes.txt`: density 0.86 instead of 1.5625) and the SDK elements
-     * stopped being phone-relative. The log prints the density in force, so the parity is
-     * checkable in the field. */
+    /** The SDK view is deliberately smaller than phone-relative parity to leave more map visible.
+     * The app's panel remains in the separate 320 dpi window context. */
     private val panelDensity: Float = windowContext.resources.displayMetrics.density
-    private val mapDensity: Float = MirrorFrame.mapDensityFor(
+    private val mapDensityDpi: Int = MirrorFrame.tftSdkDensityDpi(MirrorFrame.mapDensityFor(
         base.resources.displayMetrics.density,
         base.resources.displayMetrics.widthPixels,
         MirrorService.TFT_WIDTH,
         panelDensity,
-    )
+    ))
     private val mapContext: Context = base
         .createDisplayContext(display)
-        .createConfigurationContext(Configuration().apply { densityDpi = (mapDensity * 160).toInt().coerceAtLeast(120) })
+        .createConfigurationContext(Configuration().apply { densityDpi = mapDensityDpi })
         .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 
 
@@ -269,7 +261,7 @@ class TftWindow(
         KoveLog.add(
             "TFT",
             "mapa listo (padding top ${MirrorService.TFT_HEIGHT / 8} · bottom " +
-                "${MirrorService.TFT_HEIGHT / 4} px · densidad ${String.format("%.2f", mapDensity)})",
+                "${MirrorService.TFT_HEIGHT / 4} px · densidad SDK $mapDensityDpi dpi)",
         )
 
         // The blue dot and the panel's own GPS feed need the location permission. The

@@ -61,6 +61,10 @@ object MirrorFrame {
         return phoneDensity * panelWidthPx.toFloat() / phoneWidthPx.toFloat()
     }
 
+    /** Compact SDK view on the awake TFT; the phone and painted panel keep their own densities. */
+    fun tftSdkDensityDpi(parityDensity: Float): Int =
+        (parityDensity * 160f * 0.8f).toInt().coerceAtLeast(120)
+
     data class Encaje(val x: Int, val y: Int, val w: Int, val h: Int) {
         val u0 = 0f
         val v0 = 0f
