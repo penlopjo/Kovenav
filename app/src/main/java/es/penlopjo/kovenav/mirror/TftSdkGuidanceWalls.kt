@@ -56,8 +56,10 @@ internal class TftSdkGuidanceWalls(
         val topEdge = edge(top, true)
         val bottomEdge = edge(bottom, false)
         val probe = if (guiding) {
-            "cabecera ${top?.javaClass?.simpleName} vis=${top?.visibility} altura=${top?.height} borde=$topEdge · " +
-                "llegada ${bottom?.javaClass?.simpleName} vis=${bottom?.visibility} altura=${bottom?.height} borde=$bottomEdge"
+            "cabecera ${top?.javaClass?.simpleName} vis=${top?.visibility} altura=${top?.height} " +
+                "borde=$topEdge dpi=${top?.resources?.displayMetrics?.densityDpi} · " +
+                "llegada ${bottom?.javaClass?.simpleName} vis=${bottom?.visibility} altura=${bottom?.height} " +
+                "borde=$bottomEdge dpi=${bottom?.resources?.displayMetrics?.densityDpi}"
         } else "guía cerrada"
         if (probe != lastProbe) {
             lastProbe = probe

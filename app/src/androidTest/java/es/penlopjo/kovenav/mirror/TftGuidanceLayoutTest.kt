@@ -1,9 +1,13 @@
 package es.penlopjo.kovenav.mirror
 
+import android.content.Context
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.view.View
+import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.libraries.navigation.NavigationView
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.TftVisibleArea
 import org.junit.Assert.assertEquals
@@ -14,6 +18,25 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TftGuidanceLayoutTest {
+    @Test
+    fun sdkContextKeepsRequestedDensityAfterWindowCreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val base = instrumentation.targetContext
+            val display = base.getSystemService(DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            val window = base.createDisplayContext(display)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            val panelDensity = window.resources.displayMetrics.densityDpi
+            for (dpi in listOf(150, 250)) {
+                val context: Context = tftSdkContext(window, dpi)
+                val navigation = NavigationView(context)
+                assertEquals(dpi, context.resources.displayMetrics.densityDpi)
+                assertEquals(dpi, navigation.resources.displayMetrics.densityDpi)
+                assertEquals(panelDensity, window.resources.displayMetrics.densityDpi)
+            }
+        }
+    }
+
     @Test
     fun sdkWindowUsesMeasuredWallsWithoutAttachingPaintedCards() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

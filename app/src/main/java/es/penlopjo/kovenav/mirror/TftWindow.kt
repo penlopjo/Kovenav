@@ -2,7 +2,6 @@ package es.penlopjo.kovenav.mirror
 
 import android.Manifest
 import android.content.Context
-import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.Bundle
@@ -109,10 +108,10 @@ class TftWindow(
         MirrorService.TFT_WIDTH,
         panelDensity,
     ), KoveState.tftSdkReduction.value)
-    private val mapContext: Context = base
-        .createDisplayContext(display)
-        .createConfigurationContext(Configuration().apply { densityDpi = mapDensityDpi })
-        .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+    private val mapContext: Context = tftSdkContext(
+        base.createDisplayContext(display).createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null),
+        mapDensityDpi,
+    )
 
 
     internal val navigationView = NavigationView(mapContext)
@@ -261,7 +260,8 @@ class TftWindow(
         KoveLog.add(
             "TFT",
             "mapa listo (padding top ${MirrorService.TFT_HEIGHT / 8} · bottom " +
-                "${MirrorService.TFT_HEIGHT / 4} px · densidad SDK $mapDensityDpi dpi)",
+                "${MirrorService.TFT_HEIGHT / 4} px · densidad SDK solicitada $mapDensityDpi dpi · " +
+                "vista ${navigationView.resources.displayMetrics.densityDpi} dpi)",
         )
 
         // The blue dot and the panel's own GPS feed need the location permission. The

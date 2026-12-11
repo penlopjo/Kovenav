@@ -43,8 +43,10 @@ al móvil, en pasos de 5 % (20 % por defecto), con un mínimo de 120 dpi que pue
 efectiva. Al soltar el deslizador se recrea la ventana SDK activa sin cerrar el códec ni el socket;
 puede producirse un parpadeo. El valor se guarda entre arranques. Puede afectar también a textos,
 teselas y otros elementos del SDK, no solo a las tarjetas. El teléfono, el panel pintado, Android Auto
-y el mirroring conservan su escala. El log indica la densidad SDK efectiva; la legibilidad y el tamaño
-real de cada elemento requieren comprobación en la TFT física.
+y el mirroring conservan su escala. La densidad se aplica después de crear el contexto de ventana:
+en Android 16 la creación de la ventana reconstruía sus recursos sin la configuración anterior.
+El log distingue la densidad solicitada y la de la vista, y registra la de las tarjetas cuando aparecen;
+la legibilidad y el tamaño real de cada elemento requieren comprobación en la TFT física.
 Cada cinco latidos, `TFT: medida` separa los cuadros GL nuevos de las salidas del códec (que pueden
 repetirse) y los bytes escritos al socket. No mide la recepción ni la imagen en la TFT. Las líneas
 de transición registran la pantalla del móvil, el camino, el códec y el vídeo; la pausa de la
