@@ -207,7 +207,9 @@ class MirrorService : Service() {
                     KoveLog.add("TFT", "mapa KoveNav seleccionado para la pantalla de la moto")
                     // Con la opcion Android Auto on el panel es pintado en los dos estados de la
                     // pantalla (MirrorPathGate.panelPathForScreen).
-                    val target = MirrorPathGate.panelPathForScreen(phoneIsAwake(), KoveState.androidAuto.value)
+                    val target = MirrorPathGate.panelPathForScreen(
+                        phoneIsAwake(), KoveState.androidAuto.value || KoveState.androidAutoStandalone.value,
+                    )
                     if (target == MirrorPathGate.VENTANA) startAppWindow() else startPintado()
                 } else {
                     KoveLog.add("TFT", "el mapa KoveNav necesita iniciar antes la pantalla TFT")
@@ -326,13 +328,17 @@ class MirrorService : Service() {
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KoveNav::Mirror")
             .apply { acquire() }
 
-        // **Un códec, dos productores.** El códec se monta una vez; lo que cambia es el productor de la
-        // superficie. El camino lo da la puerta de entrar (`MirrorPathGate.pathOfScreen`): `Iniciar mirroring`
-        // con el móvil encendido da el espejo, y el pintado entra cuando el móvil se duerme. La mesa de los
-        // bits/píxel es `core/TftBitFactor.kt`: el espejo paga fotografía (3) con clave cada 1, y el pintado
-        // paga por capa (carretera 2, satélite 3) con clave cada 5.
+        // El panel propio usa el SDK despierto y el pintado dormido; el espejo explícito es independiente.
+        // El panel conserva los parámetros del pintado al cambiar de superficie.
         val phone = phoneMetrics()
-        val startPath = MirrorPathGate.pathOfScreen(phoneIsAwake())
+        val awake = phoneIsAwake()
+        val startPath = if (appPanelSelected) {
+            if (benchPaint) MirrorPathGate.PINTADO else MirrorPathGate.panelPathForScreen(
+                awake, KoveState.androidAuto.value || KoveState.androidAutoStandalone.value,
+            )
+        } else {
+            if (awake) MirrorPathGate.ESPEJO else MirrorPathGate.PINTADO
+        }
         val codecPath = if (appPanelSelected) MirrorPathGate.PINTADO else startPath
         mode = startPath
         KoveState.tftPath.value = startPath

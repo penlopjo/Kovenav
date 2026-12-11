@@ -66,15 +66,10 @@ class MirrorPathGateTest {
 
     @Test
     fun el_camino_lo_da_la_pantalla_de_entrar_y_no_un_ajuste() {
-        // La lectura del rider del 2026-11-28: `la proyección la hace bien` sin tocar ninguna fila de camino,
-        // y las dos tandas del 2026-11-24: `espejo` con el móvil encendido, `pintado` con el móvil apagado.
-        // Con la pantalla encendida la TFT espeja; con la pantalla apagada la app pinta su cuadro.
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.pathOfScreen(screenOn = true))
+        // El mapa propio usa el SDK despierto y el cuadro pintado cuando el teléfono duerme.
+        assertEquals(MirrorPathGate.VENTANA, MirrorPathGate.pathOfScreen(screenOn = true))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.pathOfScreen(screenOn = false))
-        // Lo que sí es regla es que el camino que da la pantalla decide la superficie y el anillo: con la
-        // pantalla encendida la superficie es la pantalla ajena, y el anillo de la Kove no se pinta sobre
-        // ella; con la pantalla apagada la app pinta su cuadro y su anillo.
-        assertFalse(MirrorPathGate.ringPainted(MirrorPathGate.pathOfScreen(screenOn = true)))
+        assertTrue(MirrorPathGate.ringPainted(MirrorPathGate.pathOfScreen(screenOn = true)))
         assertTrue(MirrorPathGate.ringPainted(MirrorPathGate.pathOfScreen(screenOn = false)))
     }
 
@@ -109,7 +104,7 @@ class MirrorPathGateTest {
 
     @Test
     fun pantalla_cambia_panel_propio_sin_alterar_el_espejo_explicito() {
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.screenTarget(true, MirrorPathGate.PINTADO, true))
+        assertEquals(MirrorPathGate.VENTANA, MirrorPathGate.screenTarget(true, MirrorPathGate.PINTADO, true))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.screenTarget(true, MirrorPathGate.VENTANA, false))
         assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.screenTarget(false, MirrorPathGate.ESPEJO, false))
         assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.screenTarget(false, MirrorPathGate.ESPEJO, true))
@@ -123,7 +118,7 @@ class MirrorPathGateTest {
         // conserva el enrutado natural (la opcion no sustituye nada), y el espejo explicito no se toca.
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = true, androidAutoOn = true))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = false, androidAutoOn = true))
-        assertEquals(MirrorPathGate.ESPEJO, MirrorPathGate.panelPathForScreen(screenOn = true, androidAutoOn = false))
+        assertEquals(MirrorPathGate.VENTANA, MirrorPathGate.panelPathForScreen(screenOn = true, androidAutoOn = false))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.panelPathForScreen(screenOn = false, androidAutoOn = false))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.screenTarget(true, MirrorPathGate.VENTANA, true, true))
         assertEquals(MirrorPathGate.PINTADO, MirrorPathGate.screenTarget(true, MirrorPathGate.VENTANA, false, true))

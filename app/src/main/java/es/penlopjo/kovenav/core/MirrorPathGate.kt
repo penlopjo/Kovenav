@@ -62,22 +62,10 @@ object MirrorPathGate {
     fun openMirrorOnConsent(consentJustArrived: Boolean, socketsAlive: Boolean): Boolean =
         consentJustArrived && socketsAlive
 
-    /** **El camino lo da la puerta de entrar, no un ajuste del rider** (la lectura del rider del 2026-11-28,
-     *  y las dos tandas del 2026-11-24: `pintado` con el móvil apagado, `frames=0`, y `espejo` con el móvil
-     *  encendido, `pantalla TFT OFF`). Con el móvil encendido la TFT espeja la pantalla; con el móvil apagado
-     *  la app pinta su cuadro. Lo que sí es regla es que **el códec no se para al cambiar de camino**: cambiar
-     *  de productor (la textura del espejo o el bitmap del pintado) es cambiar la superficie, no el códec, y
-     *  `stop()` + `configure()` cerraba el socket de vídeo de la Kove (la lluvia de parpadeos, `frames=0`). */
-    /** **La opción A del rider (2026-12-10): pantalla encendida, la TFT espeja la pantalla del
-     *  teléfono.** Medido el mismo día en campo: dentro de la ventana propia la tarjeta de giro del
-     *  SDK sale `vis=0 0x0` (log 20:36:02, `TurnCardContainerLayout vis=0 0x0`) — el SDK no maqueta
-     *  su carta dentro de una ventana del servicio —, así que en la ventana no hay cabecera ni pie
-     *  que pintara nadie. La pantalla del teléfono sí es la superficie donde la carta del SDK vive,
-     *  y el espejo la copia tal cual. Sin consentimiento de captura la puerta del espejo queda
-     *  cerrada y el pintado toma el encoder (la regla de siempre, [mirrorStartAllowed]). La cadena
-     *  `VENTANA` se conserva: la ventana propia sigue existiendo para el banco, pero la puerta de la
-     *  pantalla ya no la elige. */
-    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) ESPEJO else PINTADO
+    /** El panel propio usa la ventana del SDK despierto y el pintado al dormir. El espejo de pantalla
+     *  es una opción independiente. La carta de giro del SDK en la ventana propia quedó pendiente de
+     *  comprobar: en campo se observó `TurnCardContainerLayout vis=0 0x0` (2026-12-10). */
+    fun pathOfScreen(screenOn: Boolean): String = if (screenOn) VENTANA else PINTADO
 
     /** **Con la opcion Android Auto on, el camino del panel es pintado en los dos estados de la pantalla**
      *  (la lectura del rider del 2026-12-05: Android Auto debe funcionar con el móvil encendido y apagado).
