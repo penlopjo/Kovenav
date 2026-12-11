@@ -27,7 +27,8 @@ flecha; si no está disponible, utiliza el glifo de la aplicación.
   noche (medido: 69 % de la banda de arriba), así que sus letras e iconos tienen que ser
   `CartBrownDark` en los dos modos (10,6:1). Las letras blancas del SDK sobre esa carta midieron
   1,3:1, y la tinta blanca nocturna `pal.ink` de la app midió 1,7:1. Secundario es marrón
-  (`TrailBrown`).
+  (`TrailBrown`). En la ventana SDK de la TFT, las instrucciones y la distancia de la cabecera
+  amarilla usan negro (`GuidanceArrowInk`); la tarjeta secundaria conserva el estilo del SDK.
 - `setForceNightMode(FORCE_DAY / FORCE_NIGHT)` es la **única** puerta que mueve la carta del SDK
   con `🌙`: dejado en `AUTO`, la carta del SDK sigue la hora del lugar, no la bandera de la app, y
   `🌙` pintaba letras que no cuadraban con la carta. El estilo es imperativo, así que

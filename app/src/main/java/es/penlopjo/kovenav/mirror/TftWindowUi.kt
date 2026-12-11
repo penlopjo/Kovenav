@@ -6,6 +6,7 @@ import com.google.android.libraries.navigation.StylingOptions
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.ui.theme.CartBrownDark
 import es.penlopjo.kovenav.ui.theme.CartYellow
+import es.penlopjo.kovenav.ui.theme.GuidanceArrowInk
 import es.penlopjo.kovenav.ui.theme.RouteYellow
 import es.penlopjo.kovenav.ui.theme.TrailBrown
 import es.penlopjo.kovenav.ui.theme.kovePalInt
@@ -49,7 +50,10 @@ internal fun TftWindow.configureUi() {
                 .primaryDayModeThemeColor(yellow)
                 .primaryNightModeThemeColor(yellow)
                 .secondaryDayModeThemeColor(brown)
-                .secondaryNightModeThemeColor(brown),
+                .secondaryNightModeThemeColor(brown)
+                .headerInstructionsTextColor(GuidanceArrowInk.toArgb())
+                .headerDistanceValueTextColor(GuidanceArrowInk.toArgb())
+                .headerDistanceUnitsTextColor(GuidanceArrowInk.toArgb()),
         )
     }
     navStep("navUi") { navigationView.setNavigationUiEnabled(true) }
