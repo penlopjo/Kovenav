@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.libraries.navigation.NavigationView
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.TftVisibleArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -19,6 +20,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TftGuidanceLayoutTest {
+    @Test
+    fun paintedTelemetryStaysAboveArrivalWhenGuidanceStartsAndStops() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val oldNav = KoveState.navRunning.value
+            val oldInsets = KoveState.tftVisibleInsets.value
+            val oldUi = KoveState.tftUiMirror.value
+            val oldFlags = KoveState.telemetryFlags.value
+            try {
+                KoveState.tftVisibleInsets.value = TftVisibleArea.Insets(81, 122)
+                KoveState.tftUiMirror.value = true
+                KoveState.telemetryFlags.value = setOf(Telemetry.BATTERY, Telemetry.RANGE, Telemetry.FUEL)
+                KoveState.navRunning.value = false
+                val context = instrumentation.targetContext.createConfigurationContext(
+                    Configuration().apply { densityDpi = MirrorService.TFT_DPI },
+                )
+                val panel = TftPanelOverlay(context)
+                fun layout() {
+                    panel.guidance.render()
+                    panel.renderAll()
+                    panel.layoutPaintedPanel(600, 1024)
+                }
+                layout()
+                KoveState.navRunning.value = true
+                layout()
+                val footer = panel.visibleBounds(panel.guidance.footer)
+                val telemetry = panel.visibleBounds(panel.telemetryCard)
+                assertNotNull(footer)
+                assertNotNull(telemetry)
+                assertTrue("telemetry $telemetry overlaps arrival $footer", telemetry!!.bottom < footer!!.top)
+                KoveState.navRunning.value = false
+                layout()
+                assertEquals(1024 - 122, panel.visibleBounds(panel.telemetryCard)!!.bottom)
+            } finally {
+                KoveState.navRunning.value = oldNav
+                KoveState.tftVisibleInsets.value = oldInsets
+                KoveState.tftUiMirror.value = oldUi
+                KoveState.telemetryFlags.value = oldFlags
+            }
+        }
+    }
+
     @Test
     fun sdkWindowKeepsVerticalInsetsAndFullMapWidth() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

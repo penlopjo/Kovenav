@@ -96,6 +96,11 @@ de ruta y el mosaico se filtra al girar. Los PNG periódicos de diagnóstico se 
 hilo de pintura, con una copia del cuadro y sin repetir el volcado del mismo contador. Todo ello
 está pendiente de comprobar en la TFT física.
 
+El panel pintado vuelve a medir y colocar su árbol fuera de pantalla cuando el layout modifica las
+bandas: así la telemetría queda por encima del pie de llegada medido, con el hueco de diseño, también
+al iniciar y detener la guía. El banco del móvil lo comprobó con guía simulada; sigue pendiente de
+verificación en la TFT física.
+
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
 consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo
 está disponible mientras corre el pintado, y se limpia al abrir la ventana.

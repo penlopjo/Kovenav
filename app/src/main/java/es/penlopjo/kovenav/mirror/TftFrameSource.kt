@@ -147,16 +147,7 @@ class TftFrameSource(
             lastDirty = dirty
             if (PanelLayers.needsLayout(dirty) || panel.isLayoutRequested || panel.bandLayoutPending) {
                 tftTrace("KoveNav TFT panel layout") {
-                    for (pass in 0 until 4) {
-                        panel.bandLayoutPending = false
-                        panel.measure(
-                            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-                        )
-                        panel.layout(0, 0, width, height)
-                        val rebuilt = panel.flushMeasuredContent()
-                        if (!rebuilt && !panel.isLayoutRequested && !panel.bandLayoutPending) break
-                    }
+                    panel.layoutPaintedPanel(width, height)
                 }
                 // Moving or closing a card also exposes its old pixels in the cached layer.
                 panel.invalidateTagged("panel-layout")

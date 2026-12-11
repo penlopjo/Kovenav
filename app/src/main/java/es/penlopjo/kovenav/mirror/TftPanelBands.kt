@@ -203,6 +203,21 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     return changed
 }
 
+internal fun TftPanelOverlay.layoutPaintedPanel(width: Int, height: Int) {
+    for (pass in 0 until 4) {
+        bandLayoutPending = false
+        measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        layout(0, 0, width, height)
+        val rebuilt = flushMeasuredContent()
+        if (!rebuilt && !isLayoutRequested && !bandLayoutPending) break
+        // A detached root can clear a requestLayout made inside its own onLayout.
+        forceLayout()
+    }
+}
+
 internal fun TftPanelOverlay.flushMeasuredContent(): Boolean {
     val changed = pendingResultsLayout || pendingLineLayout || pendingTilesLayout
     if (pendingTilesLayout) {
