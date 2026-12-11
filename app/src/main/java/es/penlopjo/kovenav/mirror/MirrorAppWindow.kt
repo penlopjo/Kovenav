@@ -10,6 +10,20 @@ import es.penlopjo.kovenav.core.MirrorPathGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+
+internal fun MirrorService.watchTftSdkScale() {
+    scope.launch {
+        KoveState.tftSdkReduction.drop(1).collect { reduction ->
+            if (windowPanel != null && mode == MirrorPathGate.VENTANA) {
+                KoveLog.add("TFT", "reducción SDK $reduction %: se vuelve a abrir la ventana sin cerrar el vídeo")
+                stopAppWindow()
+                startAppWindow()
+            }
+        }
+    }
+}
 
 /** The app's live panel writes directly to the codec, without screen capture. */
 internal fun MirrorService.startAppWindow() {

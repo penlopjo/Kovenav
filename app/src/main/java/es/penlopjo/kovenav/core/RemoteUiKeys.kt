@@ -249,6 +249,7 @@ object RemoteUiKeys {
     const val SETTINGS_TFT_TOP = "ajustes/tft-top"
     const val SETTINGS_TFT_BOTTOM = "ajustes/tft-bottom"
     const val SETTINGS_TFT_RESET = "ajustes/tft-reset"
+    const val SETTINGS_TFT_SDK_REDUCTION = "ajustes/tft-sdk-reduction"
     const val SETTINGS_MIRROR_TOP = "ajustes/mirror-top"
     const val SETTINGS_MIRROR_BOTTOM = "ajustes/mirror-bottom"
 

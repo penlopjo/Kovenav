@@ -140,8 +140,16 @@ class MirrorFrameTest {
 
     @Test
     fun awake_tft_sdk_density_is_compact_and_keeps_minimum() {
-        assertEquals(200, MirrorFrame.tftSdkDensityDpi(1.5625f))
-        assertEquals(120, MirrorFrame.tftSdkDensityDpi(0.75f))
+        assertEquals(20, MirrorFrame.TFT_SDK_REDUCTION_DEFAULT)
+        assertEquals(250, MirrorFrame.tftSdkDensityDpi(1.5625f, 0))
+        assertEquals(200, MirrorFrame.tftSdkDensityDpi(1.5625f, 20))
+        assertEquals(150, MirrorFrame.tftSdkDensityDpi(1.5625f, 40))
+        assertEquals(120, MirrorFrame.tftSdkDensityDpi(0.75f, 40))
+        assertEquals(0, MirrorFrame.tftSdkReduction(-1))
+        assertEquals(40, MirrorFrame.tftSdkReduction(100))
+        assertEquals(25, MirrorFrame.tftSdkReduction(23))
+        assertEquals(25, MirrorFrame.nextTftSdkReduction(20))
+        assertEquals(0, MirrorFrame.nextTftSdkReduction(40))
     }
 
     private fun assertFullTexture(e: MirrorFrame.Encaje) {

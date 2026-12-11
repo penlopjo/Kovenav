@@ -176,6 +176,7 @@ class MirrorService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        watchTftSdkScale()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -71,6 +71,7 @@ class KoveNavApplication : Application() {
         // comes back the moment the mapa opens.
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         es.penlopjo.kovenav.core.TftInsetsStore.load(this)
+        es.penlopjo.kovenav.core.TftSdkScaleStore.load(this)
         KoveState.mirrorMargins.value = MirrorFrame.Margins(
             prefs.getInt(MainActivity.KEY_MIRROR_TOP, MirrorFrame.TOP_RESERVED),
             prefs.getInt(MainActivity.KEY_MIRROR_BOTTOM, MirrorFrame.BOTTOM_RESERVED),

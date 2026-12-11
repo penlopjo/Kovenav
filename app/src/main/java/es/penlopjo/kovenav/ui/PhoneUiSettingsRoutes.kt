@@ -337,6 +337,9 @@ internal fun PhoneUiSettingsRoutesScreen(
     Section("Franjas del mapa propio de la TFT") {
         TftInsetControls()
     }
+    Section("Tamaño del mapa SDK en la TFT") {
+        TftSdkScaleControl()
+    }
     Section("Encaje del espejo en la TFT") {
         // El modo es del rider; el camino pintado/espejo lo decide el servicio.
         // La lista perezosa registra sólo las filas visibles en el anillo.

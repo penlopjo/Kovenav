@@ -61,9 +61,21 @@ object MirrorFrame {
         return phoneDensity * panelWidthPx.toFloat() / phoneWidthPx.toFloat()
     }
 
+    const val TFT_SDK_REDUCTION_DEFAULT = 20
+    const val TFT_SDK_REDUCTION_MAX = 40
+    const val TFT_SDK_REDUCTION_STEP = 5
+
+    fun tftSdkReduction(value: Int): Int =
+        ((value.coerceIn(0, TFT_SDK_REDUCTION_MAX) + TFT_SDK_REDUCTION_STEP / 2) /
+            TFT_SDK_REDUCTION_STEP * TFT_SDK_REDUCTION_STEP).coerceAtMost(TFT_SDK_REDUCTION_MAX)
+
+    fun nextTftSdkReduction(value: Int): Int =
+        if (tftSdkReduction(value) >= TFT_SDK_REDUCTION_MAX) 0
+        else tftSdkReduction(value) + TFT_SDK_REDUCTION_STEP
+
     /** Compact SDK view on the awake TFT; the phone and painted panel keep their own densities. */
-    fun tftSdkDensityDpi(parityDensity: Float): Int =
-        (parityDensity * 160f * 0.8f).toInt().coerceAtLeast(120)
+    fun tftSdkDensityDpi(parityDensity: Float, reduction: Int): Int =
+        (parityDensity * 160f * (100 - tftSdkReduction(reduction)) / 100f).toInt().coerceAtLeast(120)
 
     data class Encaje(val x: Int, val y: Int, val w: Int, val h: Int) {
         val u0 = 0f

@@ -104,6 +104,7 @@ object KoveState {
     val mirrorMode = MutableStateFlow(MirrorFrame.FIT)
     val mirrorMargins = MutableStateFlow(MirrorFrame.Margins())
     val tftVisibleInsets = MutableStateFlow(TftVisibleArea.Insets())
+    val tftSdkReduction = MutableStateFlow(MirrorFrame.TFT_SDK_REDUCTION_DEFAULT)
 
     /** Android Auto encaja por su cuenta: su vídeo (720x1280 vertical) tiene un encaje
      *  distinto del del espejo del teléfono, y ajustar uno no debe mover el otro. Persistido

@@ -108,7 +108,7 @@ class TftWindow(
         base.resources.displayMetrics.widthPixels,
         MirrorService.TFT_WIDTH,
         panelDensity,
-    ))
+    ), KoveState.tftSdkReduction.value)
     private val mapContext: Context = base
         .createDisplayContext(display)
         .createConfigurationContext(Configuration().apply { densityDpi = mapDensityDpi })
