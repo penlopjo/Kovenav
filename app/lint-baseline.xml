@@ -63,7 +63,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/MirrorService.kt"
-            line="509"
+            line="520"
             column="33"/>
     </issue>
 
@@ -74,7 +74,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="182"
+            line="183"
             column="25"/>
     </issue>
 
@@ -85,7 +85,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="183"
+            line="184"
             column="25"/>
     </issue>
 
@@ -618,7 +618,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="164"
+            line="165"
             column="21"/>
     </issue>
 
@@ -851,50 +851,6 @@
             file="src/main/java/es/penlopjo/kovenav/MainActivityAutoIdentity.kt"
             line="60"
             column="33"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="                cue.text = &quot;$arrow volumen $pct%&quot;"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/debug/java/es/penlopjo/kovenav/debug/AutoPreviewActivity.kt"
-            line="62"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="                cue.text = &quot;$arrow volumen $pct%&quot;"
-        errorLine2="                                  ~~~~~~~~~">
-        <location
-            file="src/debug/java/es/penlopjo/kovenav/debug/AutoPreviewActivity.kt"
-            line="62"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="        radarTitle.text = &quot;Radar · $meters&quot;"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="77"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="        radarTitle.text = &quot;Radar · $meters&quot;"
-        errorLine2="                           ~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="77"
-            column="28"/>
     </issue>
 
 </issues>

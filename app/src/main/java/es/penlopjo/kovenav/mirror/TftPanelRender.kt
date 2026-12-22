@@ -18,6 +18,7 @@ import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.R
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
@@ -74,7 +75,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // 1.7:1, so a 30 km/h limit painted in white is not a limit the rider reads.
         radarCircle.setTextColor(p.onWarn)
         radarCircle.background = skin.rounded(21f, p.warn, KoveStroke.NONE, 0)
-        radarTitle.text = "Radar · $meters"
+        radarTitle.text = context.getString(R.string.tft_radar_title, meters)
         radarTitle.setTextColor(p.ink)
         radarLabel.text = ahead.label
         radarLabel.setTextColor(p.soft)

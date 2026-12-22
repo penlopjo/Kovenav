@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">KoveNav</string>
     <string name="accessibility_desc">KoveNav lee el título de la música que suena en el teléfono para mostrarlo en la pantalla de la Kove 800X, y lee los botones del mando QXS-001 (teclado Bluetooth) para mandar zoom, centrado, capas y navegación. No toca la interfaz ni envía datos.</string>
+    <!-- La carta de radar de la TFT (TftPanelRender). El metro formateado ("500 m" / "3.2 km")
+         llega como argumento: el formato vive en el código, el texto en el recurso. -->
+    <string name="tft_radar_title">Radar · %1$s</string>
+    <!-- Cue de volumen del banco de Android Auto (solo debug; el resource shrinking lo quita
+         del release porque el código que lo usa tampoco está). -->
+    <string name="volume_cue">%1$s volumen %2$d%%</string>
 </resources>

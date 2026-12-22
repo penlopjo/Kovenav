@@ -93,3 +93,16 @@ no verificable en JVM. Decisión: dejarlo estático.
 4. **Acotar los catches amplios BLE/TCP**: aplazado a sesión de campo (cambiaría
    comportamiento en código no verificable sin la moto). Auditado: ya cumple la convención
    del repo (línea de log etiquetada en cada puerta).
+
+## Decisiones de producto (revisión 2026-12-22, lista de mejoras F/C/D)
+
+- **i18n (F5) — sólo español, por diseño.** Las palabras del rider (la voz, los
+  registros, las cartas de estado, la ayuda) son en español y no hay decisión de
+  producto a otro idioma. Los dos `setText` con literal ya van a recursos
+  (`tft_radar_title` en la carta de radar de la TFT, `volume_cue` en el banco de
+  Android Auto; baseline 82 → 78). Extraer los ~246 literales de Compose a
+  `strings.xml` **no se planea**: sería un refactor amplio sobre todas las cartas
+  sin valor de producto hoy. Si algún día hay un segundo idioma, esa extracción es
+  el alcance, y estos dos recursos son el precedente.
+- **Reglas de backup (F6) — descartada** por el rider (2026-12-22): no se pide
+  revisión ni cambio de `allowBackup` / `@xml/backup_rules` / `@xml/data_extraction_rules`.

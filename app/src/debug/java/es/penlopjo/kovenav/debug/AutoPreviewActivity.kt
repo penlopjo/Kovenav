@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import es.penlopjo.kovenav.R
 import es.penlopjo.kovenav.core.RemoteCursor
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.AutoPreviewTap
@@ -59,7 +60,7 @@ class AutoPreviewActivity : Activity() {
                 val max = am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
                 val pct = if (max > 0) (am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0) * 100 / max else 0
                 val arrow = if (RemoteControlManager.volumeCueDir > 0) "▲" else "▼"
-                cue.text = "$arrow volumen $pct%"
+                cue.text = getString(R.string.volume_cue, arrow, pct)
                 cue.visibility = View.VISIBLE
             } else {
                 cue.visibility = View.GONE
