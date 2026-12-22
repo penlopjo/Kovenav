@@ -16,7 +16,7 @@ son aproximados: **verifica siempre en el código antes de editar**. Si algo no 
 ### 0.1 Antes de cada tarea
 1. Lee `AGENTS.md` (normas duras) y el doc del área según su índice.
 2. Una tarea cada vez, en el orden de las fases. Respeta las dependencias (`Depende de`).
-3. Si la tarea toca una **decisión abierta** (sección 6), pregunta al rider antes de programar.
+3. Respeta las decisiones del rider (sección 6). Alcance: **todas las fases, en orden**.
 
 ### 0.2 Normas que más se rompen
 - Las reglas de estado viven en `core/`, nunca en un layout de Compose.
@@ -166,7 +166,7 @@ Cancelar** y luego abre `MainActivity`. No cambies el `launchMode` de `MainActiv
 
 ### T1.3 Aviso de autonomía y repostaje
 **Objetivo:** avisar si la autonomía no llega al destino. **Depende de:** T0.3, T0.5.
-La 800X es de gasolina (`AGENTS.md` dice "eléctrica": confirmar con el rider, decisión D1).
+La moto es una 800X de **gasolina**: se buscan gasolineras, no puntos de carga.
 - [ ] Usar `Telemetry.rangeOf(KoveState.bike)` (`endurance`, km; sí llega en los logs).
       Valores `<= 0` = sin dato. Añadir hora de la lectura y descartar lecturas viejas.
 - [ ] Los litros (`remaining_oil`) llegan **siempre a 0**: no usarlos.
@@ -183,7 +183,7 @@ La 800X es de gasolina (`AGENTS.md` dice "eléctrica": confirmar con el rider, d
 
 ### T1.4 Tiempo en la ruta
 **Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D.
-Proveedor propuesto: Open-Meteo (sin clave; verificar condiciones de uso y atribución, decisión D2).
+Proveedor: **Open-Meteo** (sin clave, uso personal no comercial; cumplir sus condiciones y atribución).
 - [ ] `core/WeatherPlan.kt` (puro): muestrear la ruta cada ~30 km (máx. 10 puntos), calcular la hora
       de paso y clasificar (lluvia ≥ 50 %, rachas ≥ 50 km/h, ≤ 3 °C, códigos de tormenta ≥ 95).
       Temperaturas y lluvia con `JsonSmall` `d()`, no `i()`.
@@ -222,7 +222,7 @@ Proveedor propuesto: Open-Meteo (sin clave; verificar condiciones de uso y atrib
 - [ ] Tests de parciales, cambio de parada y ángulos en 0/360.
 
 ### T2.2 Detección de caída y SOS
-**Depende de:** T0.4, T0.5. Decisión D3. **Apagado por defecto.** No es un dispositivo certificado:
+**Depende de:** T0.4, T0.5. **Apagado por defecto.** No es un dispositivo certificado:
 decirlo en la pantalla de ajustes.
 - [ ] `core/FallDetector.kt` (puro): impacto fuerte → velocidad < 5 km/h y sin movimiento durante
       30 s, con cambio de orientación → alarma. Sensibilidad ajustable.
@@ -260,9 +260,10 @@ La presión no es viable hoy.
 
 ### T2.5 Remitente de mensajes en la TFT
 `kove/KoveNotificationListener.kt` hoy solo reenvía llamadas (y solo con espejo activo).
-El protocolo (`kove/KoveProtocol.kt`) no tiene tipo de mensaje. Decisión D4.
+El protocolo (`kove/KoveProtocol.kt`) no tiene tipo de mensaje. Solo **WhatsApp, Telegram y SMS**.
 - [ ] `core/MessageRule.kt`: solo `CATEGORY_MESSAGE`, sin resúmenes de grupo ni persistentes, lista
-      de apps permitidas, sin repetir el mismo remitente en 60 s.
+      de apps permitidas (WhatsApp, Telegram y la app de SMS por defecto,
+      `Telephony.Sms.getDefaultSmsPackage`), sin repetir el mismo remitente en 60 s.
 - [ ] Interruptor en Ajustes, apagado por defecto. **Nunca** enviar ni registrar el texto del mensaje.
 - [ ] Primera vía: `callJson(remitente, "Mensaje")`. **[campo]** Ver si la TFT lo muestra como
       llamada y molesta; si es así, banner propio en el panel pintado.
@@ -326,24 +327,23 @@ El protocolo (`kove/KoveProtocol.kt`) no tiene tipo de mensaje. Decisión D4.
 
 ## Fase 4: ambiciosas (primero informe, luego código)
 
-No programar sin aprobación del rider. Entregar un informe corto con opciones, licencias y coste.
+No programar sin aprobación del rider. Entregar un informe corto con opciones y licencias.
 
 ### T4.1 Mapas sin cobertura
 - [ ] Hoy: mapa del móvil con Navigation SDK y teselas propias para la TFT
       (`mirror/TftMapSource.kt`, `Tft2DTiles.kt`). No hay modo offline.
-- [ ] No se pueden descargar en bloque teselas de Google ni del servidor público de OSM
-      (ver `docs/tft-tiles.md`). Evaluar MapLibre/Mapsforge con proveedor con licencia, **solo** para
-      el panel pintado. La guía sin red queda fuera. Decisión D5.
+- [ ] **Solo opciones gratuitas** (sin cuotas ni proveedores de pago) y con licencia que permita
+      el uso offline. No se pueden descargar en bloque teselas de Google ni del servidor público
+      de OSM (ver `docs/tft-tiles.md`).
+- [ ] Informe: evaluar Mapsforge o MapLibre con extractos de datos OSM descargables, **solo** para
+      el panel pintado (tamaño, atribución, actualización). La guía sin red queda fuera.
 
 ### T4.2 Roadbook OpenRally
-**Depende de:** T2.1.
-- [ ] Conseguir la especificación oficial y ficheros de ejemplo del rider; no inventar el formato.
+**Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
+- [ ] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
+      formato ni copiar ficheros sin permiso. Si no aparecen, informar al rider y no programar.
 - [ ] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
       y corrección manual en el móvil. Panel de solo lectura en la TFT.
-
-### T4.3 Grupo en vivo
-- [ ] Requiere servidor, identidad, consentimiento y red móvil con la WiFi de la moto. Decisión D6.
-      Mientras tanto basta T2.3.
 
 ---
 
@@ -353,17 +353,20 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones, 
 - Idiomas, reglas de backup (descartados).
 - Dashcam, radar trasero, OBD u otro hardware.
 - Contestar o hacer llamadas desde la app.
+- Grupo en vivo (descartado por el rider el 2026-12-22). Para eso basta T2.3.
 
-## 6. Decisiones abiertas (preguntar antes de la tarea)
+## 6. Decisiones del rider (2026-12-22)
 
-| id | pregunta | propuesta | tarea |
+| id | tema | decisión | tarea |
 | --- | --- | --- | --- |
-| D1 | ¿La moto es de gasolina? | Sí (800X): buscar gasolineras | T1.3 |
-| D2 | ¿Open-Meteo para el tiempo? | Sí, si el uso es personal | T1.4 |
-| D3 | ¿SOS por SMS? ¿A quién? | SMS, hasta 3 contactos | T2.2 |
-| D4 | ¿Qué apps de mensajería? | WhatsApp, Telegram, SMS | T2.5 |
-| D5 | ¿Pagar un proveedor de mapas offline? | Decidir tras el informe | T4.1 |
-| D6 | ¿Montar un servidor para grupos? | No por ahora | T4.3 |
+| D0 | Alcance | Todas las fases, en orden | todas |
+| D1 | Combustible | Gasolina (800X): gasolineras | T1.3 |
+| D2 | Tiempo | Open-Meteo, uso personal no comercial | T1.4 |
+| D3 | Caída sin cancelar en 30 s | SMS automático a hasta 3 contactos | T2.2 |
+| D4 | Mensajes en la TFT | WhatsApp, Telegram y SMS; solo remitente | T2.5 |
+| D5 | Mapas sin cobertura | Solo opciones gratuitas | T4.1 |
+| D6 | Grupo en vivo | No se quiere | descartado |
+| D7 | Roadbook | Interesa; no tiene ficheros de ejemplo | T4.2 |
 
 ## 7. Estado
 
@@ -392,4 +395,3 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones, 
 | T3.3 Curvas | [ ] | |
 | T4.1 Offline | [ ] | |
 | T4.2 Roadbook | [ ] | sí |
-| T4.3 Grupo | [ ] | sí |

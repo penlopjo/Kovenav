@@ -1,6 +1,6 @@
 # KoveNav
 
-Android app (Kotlin + Compose) for Kove electric-bike handlebar integration: BLE handlebar key,
+Android app (Kotlin + Compose) for Kove 800X (petrol) handlebar integration: BLE handlebar key,
 Google Maps/Places/Navigation, TFT screen mirroring, notification mirroring.
 
 Package: `es.penlopjo.kovenav`
