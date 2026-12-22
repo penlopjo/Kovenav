@@ -274,6 +274,7 @@ fun PhoneUi(
     val ble by KoveState.bleConnected.collectAsState()
     val control by KoveState.controlConnected.collectAsState()
     val video by KoveState.videoConnected.collectAsState()
+    val videoEverConnected by KoveState.videoEverConnected.collectAsState()
     val heartbeat by KoveState.heartbeatConnected.collectAsState()
     val mirroring by KoveState.mirroring.collectAsState()
     val running by KoveState.serviceRunning.collectAsState()
@@ -447,6 +448,7 @@ fun PhoneUi(
                     form, act,
                     night = night,
                     ble = ble, control = control, video = video, heartbeat = heartbeat,
+                    videoEverConnected = videoEverConnected,
                     mirroring = mirroring, running = running, ip = ip, gateway = gateway,
                     bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
                     bike = bike, media = media, call = call, handlebar = handlebar,

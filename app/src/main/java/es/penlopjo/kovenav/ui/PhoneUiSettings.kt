@@ -50,6 +50,7 @@ internal fun PhoneUiSettingsScreen(
     ble: Boolean,
     control: Boolean,
     video: Boolean,
+    videoEverConnected: Boolean,
     heartbeat: Boolean,
     mirroring: Boolean,
     running: Boolean,
@@ -90,6 +91,7 @@ internal fun PhoneUiSettingsScreen(
     // the same shapes, so diagnosing a ride needs no new learning.
     StatusCard(
         ble = ble, control = control, video = video, heartbeat = heartbeat,
+        videoEverConnected = videoEverConnected,
         mirroring = mirroring, running = running, ip = ip, gateway = gateway,
         bytes = bytes, frames = frames, tftWindow = tftWindow, tftDisplay = tftDisplay,
     )

@@ -155,6 +155,7 @@ internal fun StatusCard(
     ble: Boolean,
     control: Boolean,
     video: Boolean,
+    videoEverConnected: Boolean,
     heartbeat: Boolean,
     mirroring: Boolean,
     running: Boolean,
@@ -196,9 +197,13 @@ internal fun StatusCard(
         // Field diagnosis: the rider reads the missing step in words, no PC needed.
         if (running && !video) {
             Text(
-                "La moto no abre el puerto de vídeo (15456): el teléfono tiene que estar " +
-                    "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
-                    "recibir la orden de mirroring.",
+                if (videoEverConnected)
+                    "Se cayó el vídeo de la TFT: la pantalla se queda sin imagen. La TFT " +
+                        "vuelve a llamar sola; si no vuelve, revisa el hotspot de la moto."
+                else
+                    "La moto no abre el puerto de vídeo (15456): el teléfono tiene que estar " +
+                        "en el hotspot CQKY_… de la moto; la TFT arranca la pantalla al " +
+                        "recibir la orden de mirroring.",
                 style = KoveType.meta,
                 color = kovePalNow().accent,
             )

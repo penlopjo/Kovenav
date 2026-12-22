@@ -226,6 +226,8 @@ class MirrorService : Service() {
                 val d = intent?.getParcelableExtra<Intent>(EXTRA_PROJECTION_DATA)
                 if (!KoveState.serviceRunning.value) {
                     benchPaint = BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_BENCH_PAINT, false) == true
+                    // New session: the video diagnosis (fallen vs never opened) starts from zero.
+                    KoveState.videoEverConnected.value = false
                 }
                 if (!KoveState.serviceRunning.value && d == null) appPanelSelected = true
                 if (d != null) {

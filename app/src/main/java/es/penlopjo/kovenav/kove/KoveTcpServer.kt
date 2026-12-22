@@ -266,9 +266,16 @@ class KoveTcpServer(
     private fun acceptVideo(socket: Socket) {
         val os = socket.getOutputStream()
         synchronized(videoLock) { videoOut = os }
+        val firstVideo = !KoveState.videoEverConnected.value
         videoConnected.set(true)
         KoveState.videoConnected.value = true
+        KoveState.videoEverConnected.value = true
         KoveLog.add("TCP: TFT video connected from ${socket.inetAddress?.hostAddress}")
+        KoveLog.add(
+            "TCP",
+            if (firstVideo) "vídeo de la TFT: abierto, el teléfono ya manda la imagen"
+            else "vídeo de la TFT: ha vuelto, la TFT volvió a llamar",
+        )
 
         os.write(KoveProtocol.videoSizeHeader(width, height))
         os.flush()
@@ -291,6 +298,11 @@ class KoveTcpServer(
         KoveState.videoConnected.value = false
         closeQuietly(socket)
         KoveLog.add("TCP: TFT video disconnected")
+        KoveLog.add(
+            "TCP",
+            "se cayó el vídeo de la TFT: la pantalla se queda sin imagen hasta que la TFT " +
+                "vuelve a llamar",
+        )
         onVideoDisconnected()
     }
 

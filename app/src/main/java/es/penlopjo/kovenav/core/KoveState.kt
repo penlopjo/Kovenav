@@ -68,6 +68,11 @@ object KoveState {
     val bleConnected = MutableStateFlow(false)
     val controlConnected = MutableStateFlow(false)
     val videoConnected = MutableStateFlow(false)
+    /** El vídeo de la TFT ha estado abierto al menos una vez en esta sesión de mirroring. La carta
+     *  de Ajustes lo lee para decir «se cayó» (estuvo abierto y ahora no) o «nunca abrió» (no ha
+     *  abierto). Lo resetea `MirrorService` cuando arranca una sesión nueva (ACTION_START con el
+     *  servicio parado). */
+    val videoEverConnected = MutableStateFlow(false)
     val heartbeatConnected = MutableStateFlow(false)
     val mirroring = MutableStateFlow(false)
     val serviceRunning = MutableStateFlow(false)
