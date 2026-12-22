@@ -1,0 +1,76 @@
+package es.penlopjo.kovenav
+
+import es.penlopjo.kovenav.core.MOVING_MPS
+import es.penlopjo.kovenav.core.carriedBearing
+import es.penlopjo.kovenav.nav.RideUsers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Todo T0.4: las reglas puras de la fuente común de posición.
+ *
+ * - [RideUsers]: el GPS corre mientras haya usuarios (**sin usuarios, no hay GPS**); el
+ *   mismo owner dos veces es un solo usuario y soltar un owner que no está no cambia nada.
+ * - [carriedBearing]: el rumbo vale solo con velocidad > [MOVING_MPS] m/s; **parado
+ *   conserva el último** (un fix parado reporta la dirección del último movimiento, que es
+ *   ruido para una flecha).
+ *
+ * `RideLocationSource.acquire`/`release` sí necesitan Android (Context + FusedLocation) y
+ * se ven en campo por sus líneas de log (`posición: alta/baja de …`).
+ */
+class RideLocationSourceTest {
+
+    @Test fun the_gps_runs_while_there_are_users() {
+        val u = RideUsers()
+        assertTrue("el primer usuario arranca el GPS", u.acquire("espejo"))
+        assertEquals(1, u.count)
+        assertFalse("el mismo owner dos veces es un solo usuario", u.acquire("espejo"))
+        assertEquals(1, u.count)
+        assertFalse("un segundo usuario no vuelve a arrancarlo", u.acquire("noche"))
+        assertEquals(2, u.count)
+    }
+
+    @Test fun releasing_the_last_user_stops_the_gps() {
+        val u = RideUsers()
+        u.acquire("espejo")
+        u.acquire("noche")
+        assertFalse("soltar uno de dos no para el GPS", u.release("noche"))
+        assertEquals(1, u.count)
+        assertTrue("soltar el último para el GPS", u.release("espejo"))
+        assertEquals(0, u.count)
+        assertFalse("soltar un owner que no está no cambia nada", u.release("espejo"))
+        assertEquals(0, u.count)
+    }
+
+    @Test fun a_new_user_after_the_gps_stopped_starts_it_again() {
+        val u = RideUsers()
+        u.acquire("espejo")
+        u.release("espejo")
+        assertTrue(u.acquire("sos"))
+        assertEquals(1, u.count)
+    }
+
+    @Test fun moving_fixes_carry_their_own_bearing() {
+        // Por encima de 1,5 m/s el rumbo del fix vale.
+        assertEquals(235f, carriedBearing(MOVING_MPS + 0.1f, 235f, -1f), 0f)
+        assertEquals(90f, carriedBearing(20f, 90f, 235f), 0f)
+    }
+
+    @Test fun a_stopped_rider_keeps_the_last_bearing() {
+        // Parado (velocidad <= 1,5 m/s): conserva el último rumbo válido.
+        assertEquals(235f, carriedBearing(0f, 12f, 235f), 0f)
+        assertEquals(235f, carriedBearing(MOVING_MPS, 12f, 235f), 0f)
+        // Velocidad desconocida (-1): tampoco se fía del rumbo del fix.
+        assertEquals(235f, carriedBearing(-1f, 12f, 235f), 0f)
+    }
+
+    @Test fun a_moving_fix_without_bearing_keeps_the_last_one() {
+        // Se mueve pero el fix no trae rumbo (-1): conserva el último.
+        assertEquals(235f, carriedBearing(10f, -1f, 235f), 0f)
+        // Y sin último rumbo válido, queda -1 (aún no hay rumbo que conservar).
+        assertEquals(-1f, carriedBearing(0f, -1f, -1f), 0f)
+        assertEquals(-1f, carriedBearing(10f, -1f, -1f), 0f)
+    }
+}

@@ -1,0 +1,41 @@
+package es.penlopjo.kovenav.core
+
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * Todo T0.4: un fix de GPS con lo que las funciones del rider necesitan y `LatLng` no
+ * lleva: velocidad, rumbo, precisión y hora. Lo escribe `nav/RideLocationSource` mientras
+ * tiene usuarios; **el último fix se queda** cuando el último usuario se va, porque T1.5
+ * (amanecer/anochecer) lee la **última posición** y `timeMs` dice qué tan vieja es.
+ *
+ * `speedMps` y `bearingDeg` llevan `-1` cuando el fix no los trae (Android los marca
+ * así): la regla que decide qué rumbo vale vive en [carriedBearing], no en el layout.
+ */
+data class RideFix(
+    val lat: Double,
+    val lng: Double,
+    val speedMps: Float,
+    val bearingDeg: Float,
+    val accuracyM: Float,
+    val timeMs: Long,
+)
+
+/**
+ * La fuente de posición de la app: un fix por callback de GPS, `null` hasta el primero.
+ * No pisa a [KoveState.position] (ése es el punto pegado a la carretera que usan la
+ * cámara y el radar, y durante la guía lo manda el SDK): [rideFix] es el GPS crudo con
+ * velocidad y rumbo, la fuente de T1.5, T2.1, T2.2, T2.3, T2.6 y T2.7.
+ */
+val rideFix = MutableStateFlow<RideFix?>(null)
+
+/** La velocidad por encima de la cual el rumbo de un fix se fía (m/s ≈ 5,4 km/h): un fix
+ *  parado reporta la dirección del último movimiento, que es ruido para una flecha. */
+const val MOVING_MPS = 1.5f
+
+/**
+ * El rumbo que lleva un fix: el propio cuando la velocidad dice que el rider se mueve y
+ * el fix trae rumbo, **el último válido cuando está parado** (Todo T0.4: parado conserva
+ * el último), `-1` cuando aún no hay ninguno. Pura, para que la prueba JVM la camine.
+ */
+fun carriedBearing(fixSpeed: Float, fixBearing: Float, lastValidBearing: Float): Float =
+    if (fixSpeed > MOVING_MPS && fixBearing >= 0f) fixBearing else lastValidBearing

@@ -118,12 +118,19 @@ vacía vacía la carta y borra la línea del SDK (`clearPreviewRoute`), como `cl
 ### T0.4 Fuente común de posición (`RideFix`)
 `KoveState.position` no tiene velocidad, rumbo ni hora y puede estar caducada. El feed GPS de
 `mirror/MirrorGpsFeed.kt` solo corre en modo pintado.
-- [ ] `core/RideFix.kt`: `RideFix(lat, lng, speedMps, bearingDeg, accuracyM, timeMs)` y un Flow.
-- [ ] `nav/RideLocationSource.kt`: `acquire(owner)` / `release(owner)` con contador de usuarios;
+- [x] `core/RideFix.kt`: `RideFix(lat, lng, speedMps, bearingDeg, accuracyM, timeMs)` y un Flow.
+- [x] `nav/RideLocationSource.kt`: `acquire(owner)` / `release(owner)` con contador de usuarios;
       sin usuarios, no hay GPS. Un log por alta y baja.
-- [ ] Rumbo válido solo con velocidad > 1,5 m/s; parado conserva el último.
-- [ ] En segundo plano necesita un servicio en primer plano activo (`MirrorService` o el propio
+- [x] Rumbo válido solo con velocidad > 1,5 m/s; parado conserva el último.
+- [x] En segundo plano necesita un servicio en primer plano activo (`MirrorService` o el propio
       de la función). No crees uno permanente.
+
+Hecho: `RideFix` + `rideFix` (flow, el último fix se queda al parar el GPS: T1.5 lee la última
+posición) + `carriedBearing` (pura) en `core/RideFix.kt`; `RideUsers` (contador puro) y
+`RideLocationSource` (FusedLocation 1 Hz, log `posición: alta/baja de …`, permiso denegado →
+`false` sin contar) en `nav/RideLocationSource.kt`. No pisa `KoveState.position` (ése es el punto
+pegado a la carretera de cámara/radar, que durante la guía manda el SDK). `RideLocationSourceTest`
+(6). Sin usuarios nuevos todavía: los adquieren T1.5, T2.1, T2.2, T2.3, T2.6 y T2.7.
 
 ### T0.5 Avisador común de voz y vibración
 `core/RadarWatch.kt` tiene `speak` y `buzz` privados.
@@ -384,7 +391,7 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 | T0.1 GPX exportado | [x] | |
 | T0.2 Paradas importadas | [x] | sí |
 | T0.3 replaceRoute | [x] | |
-| T0.4 RideFix | [ ] | |
+| T0.4 RideFix | [x] | |
 | T0.5 RideAlerter | [ ] | |
 | T0.6 Unidades odómetro | [ ] | sí |
 | T1.1 Abrir y compartir | [ ] | sí |

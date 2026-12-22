@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **90 clases y 600 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **91 clases y 606 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -245,7 +245,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 89 clases
+powershell -File tools/test-jvm.ps1                                    # las 91 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -322,6 +322,17 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   `"%.5f"` partiría la clave en cuatro trozos); `destinationsOf` manda `placeId = null` + el
   `LatLng`; `migratedId` convierte las entradas `import:` guardadas con coordenadas; y la línea de
   aviso de muchas paradas sale sobre el umbral conservador y no por debajo.
+- `RouteReplaceTest` (3) — la puerta `RouteOps.replaceRoute` (Todo T0.3) con un contexto de
+  preferencias en memoria: **con guía en marcha no sustituye** (devuelve `false`, la carta no se
+toca, y el log dice `hay una guía en marcha`); sustituye escribiendo la carta, registrando las
+coordenadas de los stops `coord:` y guardando el JSON; y la lista vacía vacía la carta por la misma
+puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `org.json:json`.
+- `RideLocationSourceTest` (6) — las reglas puras de la fuente común de posición (Todo T0.4):
+  `RideUsers` (el GPS corre mientras haya usuarios; el mismo owner dos veces es uno; soltar un
+  owner que no está no cambia nada; soltar el último para el GPS) y `carriedBearing` (el rumbo
+  vale solo con velocidad > 1,5 m/s; **parado conserva el último**; fix sin rumbo conserva el
+  último; sin último, -1). `acquire`/`release` necesitan Android y se ven en campo por sus
+  líneas de log (`posición: alta/baja de …`).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
