@@ -1,12 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.speech.tts.TextToSpeech
 import com.google.android.gms.maps.model.LatLng
-import java.util.Locale
 
 /** The next radar ahead of the rider, the card the phone map shows. */
 data class RadarAhead(
@@ -51,15 +46,12 @@ data class RadarAlert(
  * ([RadarOnRoute.facing] = false): a camera looking at the opposite carriageway is not
  * a risk on this ride, and alerting for it trains the rider to ignore the alerts.
  *
- * The voice goes through the phone's own `TextToSpeech`, queued **after** the SDK's
- * guidance voice (never flushing it: the SDK's turn voice is more important than the
- * radar voice), and only when the voice guidance switch is on. The buzz needs `VIBRATE`.
+ * The voice and the buzz go through [RideAlerter] (Todo T0.5, extracted **without changing
+ * this behaviour**): the voice is queued **after** the SDK's guidance voice (never flushing
+ * it: the SDK's turn voice is more important than the radar voice), only with the voice
+ * guidance switch on, and once per radar per band; the buzz needs `VIBRATE`.
  */
 object RadarWatch {
-
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var vibrator: Vibrator? = null
 
     /** The route polyline and its radars, as RadarStore computed them for this route. */
     private var routePts: List<Pair<Double, Double>> = emptyList()
@@ -71,28 +63,10 @@ object RadarWatch {
     /** radar id → the deepest band already announced, so each radar alerts once per band. */
     private val announced = HashMap<Long, Int>()
 
-    /** Built at app launch: TTS init is async, and it needs the es-ES voice. */
+    /** Built at app launch: keeps the context the corridor search needs. The voice and the
+     *  buzz live in [RideAlerter] (Todo T0.5), built next to this one at launch. */
     fun init(context: Context) {
-        val app = context.applicationContext
-        appContext = app
-        runCatching {
-            vibrator = (app.getSystemService(VibratorManager::class.java))?.defaultVibrator
-        }.onFailure { e -> KoveLog.add("radar", "vibrador no disponible: ${e.message}") }
-        runCatching {
-            tts = TextToSpeech(app) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                if (!ttsReady) {
-                    KoveLog.add("radar", "el teléfono no tiene voz TTS: los radares sólo se ven, no se anuncian")
-                    return@TextToSpeech
-                }
-                runCatching {
-                    // `Locale("es","ES")` is deprecated; the language tag is the form Android
-                    // wants for TTS, and it picks the Spanish voice the phone has.
-                    tts?.language = Locale.forLanguageTag("es-ES")
-                }
-                KoveLog.add("radar", "voz de radares lista (${tts?.voice?.name ?: "voz del sistema"})")
-            }
-        }.onFailure { e -> KoveLog.add("radar", "TextToSpeech no se ha podido crear: ${e.message}") }
+        appContext = context.applicationContext
     }
 
     /** The route changed: the alert memory is dropped, the watch restarts on the new corridor. */
@@ -100,6 +74,9 @@ object RadarWatch {
         routePts = points
         radars = radarList
         announced.clear()
+        // The same camera on a new route is a new episode: the alerter's memory goes too
+        // (Todo T0.5), or the radar would stay silent on the second ride of the same camera.
+        RideAlerter.resetEpisodes()
         KoveState.radarAhead.value = null
         KoveState.radarAlert.value = null
         val facing = radarList.count { it.facing }
@@ -178,9 +155,14 @@ object RadarWatch {
         announced[next.radar.id] = band
         KoveState.radarAlert.value = RadarAlert(next.radar.id, label, next.radar.limitKmh, meters, band)
         KoveLog.add("radar", "radar a $meters m (banda $band) · $label")
-        if (band == 200) buzz()
-        if (band >= 500 && KoveState.voiceGuidance.value) {
-            speak(if (band == 200) "$label, inmediato" else "$label, $meters metros")
+        if (band == 200) RideAlerter.buzz()
+        if (band >= 500) {
+            // Once per radar per band: the episode key is the memory `announced` keeps, and
+            // `RideAlerter` repeats neither the episode nor a muted voice (Todo T0.5).
+            RideAlerter.speak(
+                if (band == 200) "$label, inmediato" else "$label, $meters metros",
+                "radar:${next.radar.id}:$band",
+            )
         }
     }
 
@@ -188,27 +170,5 @@ object RadarWatch {
     private fun radarLabel(r: RadarOnRoute): String {
         val limit = r.radar.limitKmh?.let { "Radar $it" } ?: "Radar"
         return if (r.radar.label.isBlank()) limit else "$limit · ${r.radar.label}"
-    }
-
-    private fun speak(text: String) {
-        val t = tts ?: return
-        if (!ttsReady) return
-        // QUEUE_ADD: the radar voice goes **after** the SDK's turn voice, never over it.
-        runCatching { t.speak(text, TextToSpeech.QUEUE_ADD, null, "kove-radar") }
-            .onFailure { e -> KoveLog.add("radar", "anunciar el radar falló: ${e.message}") }
-    }
-
-    private fun buzz() {
-        val v = vibrator ?: return
-        runCatching {
-            if (v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE))
-        }.onFailure { e -> KoveLog.add("radar", "vibrar el aviso del radar falló: ${e.message}") }
-    }
-
-    /** Called by the activity that owns the TTS: a dead TTS keeps the app leaking. */
-    fun shutdown() {
-        runCatching { tts?.stop(); tts?.shutdown() }
-        tts = null
-        ttsReady = false
     }
 }

@@ -134,8 +134,13 @@ pegado a la carretera de cámara/radar, que durante la guía manda el SDK). `Rid
 
 ### T0.5 Avisador común de voz y vibración
 `core/RadarWatch.kt` tiene `speak` y `buzz` privados.
-- [ ] Extraer a `core/RideAlerter.kt` sin cambiar el comportamiento del radar.
-- [ ] Respetar el interruptor de voz (`voiceGuidance`). Cada aviso nuevo se dice una vez por episodio.
+- [x] Extraer a `core/RideAlerter.kt` sin cambiar el comportamiento del radar.
+- [x] Respetar el interruptor de voz (`voiceGuidance`). Cada aviso nuevo se dice una vez por episodio.
+
+Hecho: `RideAlerter` (TTS + vibrador + episodios) con `shouldAlert` pura; `RadarWatch` pierde su
+TTS privado y habla/buzza por el avisador con key `radar:<id>:<banda>`; `setRoute` cae la memoria de
+episodios (`resetEpisodes`); `KoveNavApplication` construye el avisador al lado del radar. El
+buecer **no** mira el interruptor (comportamiento del radar, intacto). `RideAlerterTest` (4).
 
 ### T0.6 [campo] Unidades del odómetro
 En los logs de `tmp/`, `subtotal` y `total` de `BleClient.parseTelemetry` parecen ir en décimas de km
@@ -392,7 +397,7 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 | T0.2 Paradas importadas | [x] | sí |
 | T0.3 replaceRoute | [x] | |
 | T0.4 RideFix | [x] | |
-| T0.5 RideAlerter | [ ] | |
+| T0.5 RideAlerter | [x] | |
 | T0.6 Unidades odómetro | [ ] | sí |
 | T1.1 Abrir y compartir | [ ] | sí |
 | T1.2 Biblioteca y favoritos | [ ] | |

@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **91 clases y 606 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **92 clases y 610 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -245,7 +245,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 91 clases
+powershell -File tools/test-jvm.ps1                                    # las 92 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -333,6 +333,11 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   vale solo con velocidad > 1,5 m/s; **parado conserva el último**; fix sin rumbo conserva el
   último; sin último, -1). `acquire`/`release` necesitan Android y se ven en campo por sus
   líneas de log (`posición: alta/baja de …`).
+- `RideAlerterTest` (4) — las reglas puras del avisador común de voz y vibración (Todo T0.5,
+  extraído de `RadarWatch` sin cambiar su comportamiento): `shouldAlert` — con el interruptor de
+  voz apagado no se habla; un episodio nuevo se dice; **el episodio ya dicho no se repite**; y la
+  memoria de episodios cae con `resetEpisodes` (el mismo radar en otra ruta es un episodio nuevo).
+  El buecer no mira el interruptor (el radar lo avisa por las dos vías).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -99,6 +100,9 @@ class KoveNavApplication : Application() {
         // once a day, on the wifi the phone has at launch — never on the ride.
         RadarStore.init(this)
         RadarWatch.init(this)
+        // El avisador común de voz y vibración (Todo T0.5): lo construyen el radar y los
+        // avisos nuevos (curvas, velocidad…) con el mismo TTS y el mismo vibrador.
+        RideAlerter.init(this)
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
