@@ -266,7 +266,7 @@ class BleClient(private val context: Context) {
 
     private fun scheduleReconnect() {
         if (stopping) return
-        val delay = minOf(1000L shl reconnectAttempt.coerceAtMost(4), MAX_RECONNECT_DELAY_MS)
+        val delay = bleReconnectDelayMs(reconnectAttempt)
         reconnectAttempt++
         KoveLog.add("BLE: retry in ${delay / 1000} s (attempt $reconnectAttempt)")
         handler.removeCallbacks(reconnectRunnable)
@@ -535,3 +535,11 @@ class BleClient(private val context: Context) {
         HandlebarKeyManager.processJson(text)
     }
 }
+
+/**
+ * BLE reconnect backoff: 1 s, 2 s, 4 s, 8 s on attempts 0..3, capped at
+ * [BleClient.MAX_RECONNECT_DELAY_MS] (16 s) from attempt 4 on. Pure formula, split out so a JVM
+ * test pins the sequence without a GATT stack (P1: extract reconnect rules into testable units).
+ */
+internal fun bleReconnectDelayMs(attempt: Int): Long =
+    minOf(1000L shl attempt.coerceAtMost(4), BleClient.MAX_RECONNECT_DELAY_MS)

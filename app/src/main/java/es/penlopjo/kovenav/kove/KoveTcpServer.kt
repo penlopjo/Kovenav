@@ -352,81 +352,44 @@ class KoveTcpServer(
         }
     }
 
-    /** Deframing loop: heartbeat echo, framed JSON, raw JSON, resync on garbage. */
+    /** Deframing loop: heartbeat echo, framed JSON, raw JSON, resync on garbage. The byte logic
+     *  lives in [ControlDeframer] (a pure unit, JVM-tested); this loop runs it and performs the
+     *  side effects, exactly as before the split. */
     private fun drainControl(buffer: ByteArrayOutputStream, os: OutputStream) {
         while (buffer.size() > 0) {
             val bytes = buffer.toByteArray()
-
-            if (bytes.size >= 6 && bytes.startsWith(KoveProtocol.HEARTBEAT_PACKET)) {
-                // The TFT (2026 models) pings on the control port and expects the
-                // exact same bytes back, otherwise it refuses to open video.
-                try {
-                    os.write(KoveProtocol.HEARTBEAT_PACKET)
-                    os.flush()
-                } catch (_: Exception) {
-                    controlConnected.set(false)
+            when (val step = ControlDeframer.step(bytes)) {
+                is ControlDeframer.Step.NeedMore -> return
+                is ControlDeframer.Step.Discard -> {
+                    buffer.reset()
                     return
                 }
-                reset(buffer, bytes, 6)
-                completeHandshake(os)
-                continue
-            }
-
-            if (bytes.size >= 2 && bytes[0] == KoveProtocol.FRAME_HEAD_HIGH &&
-                bytes[1] == KoveProtocol.FRAME_HEAD_LOW
-            ) {
-                if (bytes.size < 6) return // wait for the length header
-                val len = ((bytes[2].toInt() and 0xFF) shl 24) or
-                    ((bytes[3].toInt() and 0xFF) shl 16) or
-                    ((bytes[4].toInt() and 0xFF) shl 8) or
-                    (bytes[5].toInt() and 0xFF)
-                if (len < 0 || len > 65536) {
-                    KoveLog.add("TCP: bad control frame length $len, resyncing")
-                    reset(buffer, bytes, 2)
-                    continue
-                }
-                val frameLen = 2 + 4 + len + 1
-                if (bytes.size < frameLen) return
-                val payload = String(bytes, 6, len, Charsets.UTF_8)
-                KoveLog.add("TCP <- control: ${payload.take(120)}")
-                onControlJson(payload)
-                reset(buffer, bytes, frameLen)
-                completeHandshake(os)
-                continue
-            }
-
-            if (bytes[0] == '{'.code.toByte()) {
-                var depth = 0
-                var end = -1
-                for (i in bytes.indices) {
-                    when (bytes[i]) {
-                        '{'.code.toByte() -> depth++
-                        '}'.code.toByte() -> {
-                            depth--
-                            if (depth == 0) { end = i; break }
+                is ControlDeframer.Step.Parsed -> {
+                    step.note?.let { KoveLog.add("TCP: $it") }
+                    for (event in step.events) {
+                        when (event) {
+                            is ControlDeframer.Event.Heartbeat -> {
+                                // The TFT (2026 models) pings on the control port and expects the
+                                // exact same bytes back, otherwise it refuses to open video.
+                                try {
+                                    os.write(KoveProtocol.HEARTBEAT_PACKET)
+                                    os.flush()
+                                } catch (_: Exception) {
+                                    controlConnected.set(false)
+                                    return
+                                }
+                                completeHandshake(os)
+                            }
+                            is ControlDeframer.Event.Json -> {
+                                KoveLog.add("TCP <- control: ${event.payload.take(120)}")
+                                onControlJson(event.payload)
+                                completeHandshake(os)
+                            }
                         }
                     }
+                    reset(buffer, bytes, step.consumed)
                 }
-                if (end == -1) return
-                val payload = String(bytes, 0, end + 1, Charsets.UTF_8)
-                KoveLog.add("TCP <- control: ${payload.take(120)}")
-                onControlJson(payload)
-                reset(buffer, bytes, end + 1)
-                completeHandshake(os)
-                continue
             }
-
-            // Unrecognised byte: skip forward to the next known header.
-            val sync = (1 until bytes.size).firstOrNull {
-                bytes[it] == KoveProtocol.FRAME_HEAD_HIGH ||
-                    bytes[it] == KoveProtocol.HEARTBEAT_PACKET[0] ||
-                    bytes[it] == '{'.code.toByte()
-            }
-            if (sync == null) {
-                buffer.reset()
-                return
-            }
-            reset(buffer, bytes, sync)
         }
     }
 
@@ -493,10 +456,4 @@ class KoveTcpServer(
         /** 256 KB: ~50 frames of 5 KB, so a slow read by the TFT does not immediately block the pump. */
         private const val SEND_BUFFER_BYTES = 256 * 1024
     }
-}
-
-private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
-    if (size < prefix.size) return false
-    for (i in prefix.indices) if (this[i] != prefix[i]) return false
-    return true
 }
