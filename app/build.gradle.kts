@@ -35,8 +35,14 @@ android {
 
     buildTypes {
         release {
+            // AGP 9's unified switch: `enable = true` turns on R8 code shrinking AND resource
+            // optimization (it replaces isMinifyEnabled + isShrinkResources). Safe here because the
+            // app code has no reflection, the manifest components are kept by AGP, and the
+            // Navigation/Maps SDKs ship consumer ProGuard rules. Debug builds are untouched, so the
+            // dev/bench workflow does not change. A release build still needs a device pass (Maps/Nav
+            // render under R8) before it ships.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
