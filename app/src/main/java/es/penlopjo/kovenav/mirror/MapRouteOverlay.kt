@@ -16,6 +16,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.core.graphics.createBitmap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
@@ -158,7 +159,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
      */
     private fun pinBitmap(label: String, color: Int, ink: Int): Bitmap {
         val s = PIN_PX
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         fill.color = color

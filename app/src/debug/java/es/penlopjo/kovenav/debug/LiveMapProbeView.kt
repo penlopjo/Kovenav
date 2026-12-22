@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.withClip
 
 class LiveMapProbeView(context: Context, initial: Bitmap) : View(context) {
     data class Position(val x: Float, val y: Float, val progress: Float)
@@ -48,12 +49,11 @@ class LiveMapProbeView(context: Context, initial: Bitmap) : View(context) {
         val scale = minOf(width.toFloat() / frame.width, height.toFloat() / frame.height)
         val left = (width - frame.width * scale) / 2f
         val top = (height - frame.height * scale) / 2f
-        canvas.save()
-        canvas.clipRect(left, top, left + frame.width * scale, top + frame.height * scale)
-        canvas.translate(left, top)
-        canvas.scale(scale, scale)
-        canvas.drawBitmap(frame, dx, dy, paint)
-        canvas.restore()
+        canvas.withClip(left, top, left + frame.width * scale, top + frame.height * scale) {
+            canvas.translate(left, top)
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(frame, dx, dy, paint)
+        }
         if (position.progress < 1f) postInvalidateOnAnimation()
     }
 

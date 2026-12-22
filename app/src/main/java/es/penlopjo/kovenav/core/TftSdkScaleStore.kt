@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 object TftSdkScaleStore {
@@ -15,7 +16,7 @@ object TftSdkScaleStore {
     fun set(context: Context, reduction: Int) {
         val value = MirrorFrame.tftSdkReduction(reduction)
         if (value == KoveState.tftSdkReduction.value) return
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(REDUCTION, value).apply()
+        PreferenceManager.getDefaultSharedPreferences(context).edit { putInt(REDUCTION, value) }
         KoveLog.add("TFT", "reducción del mapa SDK: $value %")
         KoveState.tftSdkReduction.value = value
     }

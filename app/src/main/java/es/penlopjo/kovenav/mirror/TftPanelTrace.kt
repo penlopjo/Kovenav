@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.mirror
 
 import android.os.SystemClock
 import android.view.View
+import androidx.core.view.isVisible
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 
@@ -86,11 +87,11 @@ internal fun TftPanelOverlay.traceTick(nowMs: Long) {
     val g = guidance
     val tbt = KoveState.tbt.value
     val sig = PanelTraceSig(
-        headerVis = g.header.visibility == View.VISIBLE,
+        headerVis = g.header.isVisible,
         headerW = g.header.measuredWidth,
         headerH = g.header.measuredHeight,
         headerY = g.header.y.toInt(),
-        footerVis = g.footer.visibility == View.VISIBLE,
+        footerVis = g.footer.isVisible,
         footerW = g.footer.measuredWidth,
         footerH = g.footer.measuredHeight,
         footerY = g.footer.y.toInt(),

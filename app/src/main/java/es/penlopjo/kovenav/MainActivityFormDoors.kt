@@ -5,6 +5,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import androidx.core.net.toUri
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.armBikeConnect
@@ -59,7 +60,7 @@ internal fun MainActivity.capturePhoneDoor(mac: String, ssid: String) {
 internal fun MainActivity.requestOverlayDoor() {
     val intent = Intent(
         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:$packageName"),
+        "package:$packageName".toUri(),
     )
     overlayLauncher.launch(intent)
 }

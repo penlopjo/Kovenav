@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import android.os.SystemClock
+import androidx.core.view.isVisible
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapOverlayLayout
@@ -174,11 +175,11 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal var sdkTopBottom: Int? = null
     internal var sdkBottomTop: Int? = null
     internal val bandTop: Int get() = maxOf(sdkTopBottom ?: 0, MapOverlayLayout.bandTopPx(
-        MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight,
+        MirrorService.TFT_HEIGHT, guidance.header.isVisible, guidance.header.measuredHeight,
         edgePx, KoveState.tftVisibleInsets.value.top,
     ))
     internal val bandBottom: Int get() = minOf(sdkBottomTop ?: MirrorService.TFT_HEIGHT, MapOverlayLayout.bandBottomPx(
-        MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight,
+        MirrorService.TFT_HEIGHT, guidance.footer.isVisible, guidance.footer.measuredHeight,
         edgePx, KoveState.tftVisibleInsets.value.bottom,
     ))
     /** The height of that band, the slot the pill column, the panels and the tile column share. */
@@ -492,7 +493,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         // gate, so it is recomputed when **either** of the two sections was painted.
         if (PanelLayers.RADAR in changed || PanelLayers.BAR in changed) {
             radarStack.visibility =
-                if (uiMirrored && (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))
+                if (uiMirrored && (radarCard.isVisible || lineCard.isVisible))
                     VISIBLE
                 else GONE
         }

@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.content.Context
+import androidx.core.content.edit
 import es.penlopjo.kovenav.ui.Prediction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,9 +136,9 @@ object RouteStore {
             arr.put(o)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_WAYPOINTS, arr.toString())
-            .apply()
+            .edit {
+                putString(KEY_WAYPOINTS, arr.toString())
+            }
         KoveLog.add("route", "${route.size} waypoint(s) guardados")
     }
 

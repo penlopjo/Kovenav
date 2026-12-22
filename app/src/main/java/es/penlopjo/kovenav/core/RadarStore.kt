@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -157,7 +158,7 @@ object RadarStore {
             if (ok.isFailure) {
                 KoveLog.add("radar", "escribir el censo en fichero falló: ${ok.exceptionOrNull()?.message}")
             }
-            prefs.edit().putString(KEY_LAST, today).apply()
+            prefs.edit { putString(KEY_LAST, today) }
             dataset = list
             loadedFrom = "Overpass"
             loadedDate = today

@@ -11,6 +11,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.SystemClock
+import androidx.core.graphics.createBitmap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
@@ -205,7 +206,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
                     var layer = layerBmp
                     if (layer == null || layer.width != layerWidth || layer.height != layerHeight) {
                         layer?.recycle()
-                        layer = Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
+                        layer = createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)
                         layerBmp = layer
                     }
                     layer.eraseColor(Color.TRANSPARENT)

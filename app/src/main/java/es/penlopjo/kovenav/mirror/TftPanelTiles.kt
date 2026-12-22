@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.view.View
+import androidx.core.view.isVisible
 import android.view.Gravity
 import android.util.TypedValue
 import android.widget.TextView
@@ -86,7 +87,7 @@ internal fun TftPanelOverlay.renderTiles(p: PanelSkin.Pal, night: Boolean) {
         val h = tilesBox.measuredHeight
         if (h > 0 && lastTilesBar != h) {
             lastTilesBar = h
-            val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).visibility == View.VISIBLE }
+            val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).isVisible }
             val vis = on.joinToString(" ") { (tilesBox.getChildAt(it) as TextView).text.toString() }
             val top = tilesBox.top
             val bottom = top + h

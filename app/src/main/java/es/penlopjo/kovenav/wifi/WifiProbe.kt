@@ -17,6 +17,7 @@ import android.net.wifi.WifiNetworkSuggestion
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -149,7 +150,7 @@ object WifiProbe {
         val s = ssid.trim()
         if (s.isEmpty()) return
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-            .edit().putString(KEY_SSID, s).apply()
+            .edit { putString(KEY_SSID, s) }
         KoveState.ssid.value = s
         if (_savedSsid.value != s) {
             _savedSsid.value = s

@@ -14,6 +14,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withClip
+import androidx.core.view.isVisible
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
@@ -97,7 +99,7 @@ internal class PanelRing(
     /** The one answer of the mount rule: a control is on the ring when its tree is mounted and it is
      *  drawn. A `GONE` container draws nothing, so its control is not on the screen. */
     private fun mounted(v: View): Boolean =
-        RingMount.mounted(v.isAttachedToWindow, treeLive, v.visibility == View.VISIBLE)
+        RingMount.mounted(v.isAttachedToWindow, treeLive, v.isVisible)
 
     /** The keys of the chips rebuilt on every render, and the keys of the tile column, which
      *  is a static view tree repainted on every render. */
@@ -478,48 +480,47 @@ internal class PanelRing(
         // and a ring painted on a row the rider cannot see is the lie the panel paints.
         val vis = visibleInOverlay(spec.view) ?: return
         val insets = KoveState.tftVisibleInsets.value
-        val save = canvas.save()
-        canvas.clipRect(
+        canvas.withClip(
             TftVisibleArea.SIDE_PX, insets.top,
             root.width - TftVisibleArea.SIDE_PX, root.height - insets.bottom,
-        )
-        val r = Rect(
-            vis.left.toInt(),
-            vis.top.toInt(),
-            vis.right.toInt(),
-            vis.bottom.toInt(),
-        )
-        r.inset(-skin.px(KoveStroke.ACCENT), -skin.px(KoveStroke.ACCENT))
-        canvas.drawRoundRect(
-            r.left.toFloat(),
-            r.top.toFloat(),
-            r.right.toFloat(),
-            r.bottom.toFloat(),
-            skin.dpf(KoveShape.ACTION),
-            skin.dpf(KoveShape.ACTION),
-            ringStroke,
-        )
-        // The word the rider reads, painted above the ring: the ringed control is named on the
-        // bike screen too, so `●` says what it is about to press.
-        val label = RemoteUiFocus.labelOf(key)
-        val w = ringLabel.measureText(label)
-        val x = r.left.toFloat().coerceAtMost(root.width - TftVisibleArea.SIDE_PX - w).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
-        val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topBand() - ringLabel.fontMetrics.ascent)
-        canvas.drawText(label, x, y, ringLabel)
-        // The page of the section the ring is in, painted under the ring: the panel window has
-        // **no scroll**, so the rider has to read that the list continues past the rows drawn,
-        // and that ▲▼ at the edge of the section brings them in. The phone prints its own window
-        // line (`RemoteUiScrollHint`), so the rider reads the same rule on both screens.
-        val ft = RemoteUiFocus.focusedTarget()
-        val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
-        if (!page.isNullOrEmpty()) {
-            val pw = ringLabel.measureText(page)
-            val pxx = (r.right - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
-                .coerceAtMost((root.width - TftVisibleArea.SIDE_PX - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat()))
-            val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(bottomBand() - ringLabel.fontMetrics.descent)
-            canvas.drawText(page, pxx, py, ringLabel)
+        ) {
+            val r = Rect(
+                vis.left.toInt(),
+                vis.top.toInt(),
+                vis.right.toInt(),
+                vis.bottom.toInt(),
+            )
+            r.inset(-skin.px(KoveStroke.ACCENT), -skin.px(KoveStroke.ACCENT))
+            canvas.drawRoundRect(
+                r.left.toFloat(),
+                r.top.toFloat(),
+                r.right.toFloat(),
+                r.bottom.toFloat(),
+                skin.dpf(KoveShape.ACTION),
+                skin.dpf(KoveShape.ACTION),
+                ringStroke,
+            )
+            // The word the rider reads, painted above the ring: the ringed control is named on the
+            // bike screen too, so `●` says what it is about to press.
+            val label = RemoteUiFocus.labelOf(key)
+            val w = ringLabel.measureText(label)
+            val x = r.left.toFloat().coerceAtMost(root.width - TftVisibleArea.SIDE_PX - w).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
+            val y = (r.top - skin.dpf(KoveSpace.XS)).coerceAtLeast(topBand() - ringLabel.fontMetrics.ascent)
+            canvas.drawText(label, x, y, ringLabel)
+            // The page of the section the ring is in, painted under the ring: the panel window has
+            // **no scroll**, so the rider has to read that the list continues past the rows drawn,
+            // and that ▲▼ at the edge of the section brings them in. The phone prints its own window
+            // line (`RemoteUiScrollHint`), so the rider reads the same rule on both screens.
+            val ft = RemoteUiFocus.focusedTarget()
+            val page = ft?.let { RemoteUiFocus.viewportOf(it)?.pageLabel() }
+            if (!page.isNullOrEmpty()) {
+                val pw = ringLabel.measureText(page)
+                val pxx = (r.right - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat())
+                    .coerceAtMost((root.width - TftVisibleArea.SIDE_PX - pw).coerceAtLeast(TftVisibleArea.SIDE_PX.toFloat()))
+                val py = (r.bottom + skin.dpf(KoveSpace.EDGE)).coerceAtMost(bottomBand() - ringLabel.fontMetrics.descent)
+                canvas.drawText(page, pxx, py, ringLabel)
+            }
         }
-        canvas.restoreToCount(save)
     }
 
     /** A paginated section drawn on this render: the container that gives the measured rect, and

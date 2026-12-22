@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import androidx.core.view.isVisible
 import com.google.android.libraries.navigation.R as NavR
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -72,7 +73,7 @@ internal class TftSdkGuidanceWalls(
     }
 
     private fun findEta(view: View): View? {
-        if (view.visibility == View.VISIBLE && view.height > 0 &&
+        if (view.isVisible && view.height > 0 &&
             view.contentDescription?.toString()?.contains("min", ignoreCase = true) == true
         ) return view
         if (view is ViewGroup) {

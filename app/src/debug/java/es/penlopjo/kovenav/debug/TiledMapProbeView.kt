@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.withClip
 
 class TiledMapProbeView(context: Context, initial: Bitmap, initialLeft: Float, initialTop: Float) : View(context) {
     data class Snapshot(val x: Float, val y: Float, val progress: Float)
@@ -52,12 +53,11 @@ class TiledMapProbeView(context: Context, initial: Bitmap, initialLeft: Float, i
         val scale = minOf(width / 600f, height / 1024f)
         val screenLeft = (width - 600f * scale) / 2f
         val screenTop = (height - 1024f * scale) / 2f
-        canvas.save()
-        canvas.clipRect(screenLeft, screenTop, screenLeft + 600f * scale, screenTop + 1024f * scale)
-        canvas.translate(screenLeft, screenTop)
-        canvas.scale(scale, scale)
-        canvas.drawBitmap(frame, x, y, paint)
-        canvas.restore()
+        canvas.withClip(screenLeft, screenTop, screenLeft + 600f * scale, screenTop + 1024f * scale) {
+            canvas.translate(screenLeft, screenTop)
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(frame, x, y, paint)
+        }
         if (camera.progress < 1f) postInvalidateOnAnimation()
     }
 

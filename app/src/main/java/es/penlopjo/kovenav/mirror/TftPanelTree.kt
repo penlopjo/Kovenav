@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.view.isNotEmpty
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.KoveState
@@ -204,7 +205,7 @@ internal fun TftPanelOverlay.buildTileColumn() {
     ).forEach { t ->
         val lp = skin.lin(skin.dpf(KoveSize.TILE).toInt(), skin.dpf(KoveSize.TILE).toInt())
         // The column: tiles pay a gap **between** them along y, so 8 tiles + 7 gaps must fit the band.
-        if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())
+        if (tilesBox.isNotEmpty()) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())
         tilesBox.addView(t, lp)
     }
 

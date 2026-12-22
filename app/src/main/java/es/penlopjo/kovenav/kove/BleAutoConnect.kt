@@ -21,6 +21,7 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.KoveLog
@@ -239,7 +240,7 @@ object BleAutoConnect {
         lastAttemptMs = now
         val mac = savedMac.trim().ifEmpty { match.device.address }
         if (savedMac.trim().isEmpty() && mac.isNotEmpty()) {
-            prefs.edit().putString(KEY_MAC, mac).apply()
+            prefs.edit { putString(KEY_MAC, mac) }
             KoveLog.add("ble", "MAC detectado y guardado: $mac")
         }
 
@@ -362,7 +363,7 @@ object BleAutoConnect {
         val savedMac = resolveBikeMac(app, prefs)
         val mac = savedMac.ifEmpty { detectedMac }
         if (savedMac.isEmpty() && mac.isNotEmpty()) {
-            prefs.edit().putString(KEY_MAC, mac).apply()
+            prefs.edit { putString(KEY_MAC, mac) }
             KoveLog.add("ble", "MAC detectado y guardado: $mac")
         }
 

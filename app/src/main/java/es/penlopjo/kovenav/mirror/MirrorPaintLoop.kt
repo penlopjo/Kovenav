@@ -15,6 +15,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
 import es.penlopjo.kovenav.ui.theme.RouteCasing
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -203,7 +204,7 @@ private fun scaleAndroidAutoFrame(bmp: Bitmap): Bitmap {
     // de la franja y desaparecen las franjas laterales; apagado, encaja proporcional.
     val mode = if (KoveState.androidAutoStretch.value) MirrorFrame.STRETCH else MirrorFrame.FIT
     val e = MirrorFrame.encajeOf(mode, bmp.width, bmp.height, KoveState.androidAutoMargins.value)
-    val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+    val out = createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(RouteCasing.toArgb())
     canvas.drawBitmap(

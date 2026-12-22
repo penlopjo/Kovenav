@@ -18,6 +18,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.maps.GoogleMap
@@ -124,7 +126,7 @@ internal fun MainActivity.requestBatteryUnrestricted() {
         startActivity(
             Intent(
                 Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:$packageName"),
+                "package:$packageName".toUri(),
             ),
         )
     } catch (_: Exception) {
@@ -146,7 +148,7 @@ private const val KEY_BATTERY_PROMPTED = "battery_prompted"
 internal fun MainActivity.maybeRequestBatteryExemption() {
     val p = PreferenceManager.getDefaultSharedPreferences(this)
     if (p.getBoolean(KEY_BATTERY_PROMPTED, false)) return
-    p.edit().putBoolean(KEY_BATTERY_PROMPTED, true).apply()
+    p.edit { putBoolean(KEY_BATTERY_PROMPTED, true) }
     val unrestricted = getSystemService(PowerManager::class.java)
         ?.isIgnoringBatteryOptimizations(packageName) == true
     if (!unrestricted) requestBatteryUnrestricted()
@@ -157,7 +159,7 @@ internal fun MainActivity.openAppSettings() {
         startActivity(
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName"),
+                "package:$packageName".toUri(),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (e: Exception) {

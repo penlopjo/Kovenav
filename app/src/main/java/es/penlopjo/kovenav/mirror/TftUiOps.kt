@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import android.content.Context
+import androidx.core.content.edit
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
@@ -136,7 +137,7 @@ class TftUiOps(private val ctx: Context) {
             KoveRuntime.roadPoiCats.value + key
         }
         KoveRuntime.roadPoiCats.value = next
-        prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(",")).apply()
+        prefs().edit { putString(MainActivity.KEY_POI_CATS, next.joinToString(",")) }
         KoveLog.add("pois", "categoría ${if (next.contains(key)) "activada" else "apagada"}: $key (desde la TFT)")
         RouteOps.refreshCorridor(ctx)
     }
@@ -147,38 +148,38 @@ class TftUiOps(private val ctx: Context) {
 
     fun mapType(t: Int, word: String) {
         KoveState.mapType.value = t
-        prefs().edit().putInt(MainActivity.KEY_MAP_TYPE, t).apply()
+        prefs().edit { putInt(MainActivity.KEY_MAP_TYPE, t) }
         KoveLog.add("map", "capa del mapa: $word (desde la TFT)")
     }
 
     fun traffic(on: Boolean) {
         KoveState.trafficEnabled.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_TRAFFIC, on) }
         KoveLog.add("map", "capa de tráfico ${if (on) "activada" else "apagada"} (desde la TFT)")
     }
 
     fun voice(on: Boolean) {
         KoveState.voiceGuidance.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_VOICE, on) }
         KoveRuntime.nav?.applyAudioGuidance()
         KoveLog.add("map", "voz de guía ${if (on) "encendida" else "apagada"} (desde la TFT)")
     }
 
     fun night(on: Boolean) {
         KoveState.nightMode.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_NIGHT, on) }
         KoveLog.add("map", "paleta ${if (on) "noche" else "día"} (desde la TFT)")
     }
 
     fun radarWatch(on: Boolean) {
         KoveState.radarWatchOn.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_RADAR_WATCH, on) }
         KoveLog.add("radar", "vigilancia ${if (on) "on" else "off"} (desde la TFT)")
     }
 
     fun mirrorCam(on: Boolean) {
         KoveState.mirrorOn.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_MIRROR, on) }
         KoveLog.add("espejo", "espejo de cámara ${if (on) "activado" else "apagado"} (desde la TFT)")
     }
 
@@ -188,7 +189,7 @@ class TftUiOps(private val ctx: Context) {
      *  reaches this chip with the phone asleep, and the ring needs a tile to walk. The log says so. */
     fun tftUi(on: Boolean) {
         KoveState.tftUiMirror.value = on
-        prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()
+        prefs().edit { putBoolean(MainActivity.KEY_TFT_UI, on) }
         KoveLog.add("TFT", "espejo de UI ${if (on) "activado" else "apagado"} (desde la TFT)")
     }
 

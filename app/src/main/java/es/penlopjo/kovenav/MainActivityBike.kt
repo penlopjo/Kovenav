@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.maps.GoogleMap
@@ -91,7 +92,7 @@ import es.penlopjo.kovenav.wifi.suggestJoin
 internal fun MainActivity.connectBike(mac: String, ssid: String) {
     val m = mac.trim()
     val s = ssid.trim()
-    prefs.edit().putString(MainActivity.KEY_MAC, m).apply()
+    prefs.edit { putString(MainActivity.KEY_MAC, m) }
     // The SSID has one writer (`WifiProbe.saveBikeSsid`), so the Flow, the prefs and the
     // log line cannot drift.
     if (s.isNotEmpty()) WifiProbe.saveBikeSsid(this, s)
@@ -150,7 +151,7 @@ internal fun MainActivity.loadAutoConnect() {
 
 internal fun MainActivity.toggleAutoConnect() {
     val on = !KoveState.autoConnect.value
-    prefs.edit().putBoolean(BleAutoConnect.KEY_AUTO_CONNECT, on).apply()
+    prefs.edit { putBoolean(BleAutoConnect.KEY_AUTO_CONNECT, on) }
     BleAutoConnect.setEnabled(this, on)
 }
 

@@ -13,6 +13,7 @@ import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.isAutoMirror
 import es.penlopjo.kovenav.wifi.setAutoMirror
+import androidx.core.content.edit
 
 /**
  * Puertas de la forma Ajustes: el bloque de ruta, los interruptores, las filas de POI, el grupo
@@ -29,7 +30,7 @@ import es.penlopjo.kovenav.wifi.setAutoMirror
 internal fun MainActivity.routeTypeDoor(t: RouteType) {
     if (RouteFamily.typesEnabled(KoveState.legalPathsOnly.value)) {
         KoveState.setRouteType(t)
-        prefs.edit().putString(MainActivity.KEY_ROUTE_TYPE, t.key).apply()
+        prefs.edit { putString(MainActivity.KEY_ROUTE_TYPE, t.key) }
     } else {
         // OFFROAD: las dos esclusas son mandos del SDK, y el servidor público medido las
         // ignora, así que la fila no escribe la preferencia: la razón se escribe en el log.
@@ -39,7 +40,7 @@ internal fun MainActivity.routeTypeDoor(t: RouteType) {
 
 internal fun MainActivity.showAltDoor(on: Boolean) {
     KoveState.showAltRoutes.value = on
-    prefs.edit().putBoolean(MainActivity.KEY_SHOW_ALT, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_SHOW_ALT, on) }
     KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
 }
 
@@ -48,7 +49,7 @@ internal fun MainActivity.showAltDoor(on: Boolean) {
 // única puerta que mete un `track` y un camino legal en la carretera.
 internal fun MainActivity.legalPathsDoor(on: Boolean) {
     KoveState.setLegalPathsOnly(on, "Ajustes")
-    prefs.edit().putBoolean(MainActivity.KEY_LEGAL_PATHS, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_LEGAL_PATHS, on) }
 }
 
 // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las
@@ -59,7 +60,7 @@ internal fun MainActivity.legalPathsDoor(on: Boolean) {
 internal fun MainActivity.linePoiDoor(key: String, on: Boolean) {
     val next = if (on) KoveRuntime.roadPoiCats.value + key else KoveRuntime.roadPoiCats.value - key
     KoveRuntime.roadPoiCats.value = next
-    prefs.edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(",")).apply()
+    prefs.edit { putString(MainActivity.KEY_POI_CATS, next.joinToString(",")) }
     val cat = RoadPois.CATS.firstOrNull { it.key == key }
     KoveLog.add(
         "pois",
@@ -75,7 +76,7 @@ internal fun MainActivity.linePoiDoor(key: String, on: Boolean) {
 internal fun MainActivity.telemetryDoor(key: String, on: Boolean) {
     val next = if (on) KoveState.telemetryFlags.value + key else KoveState.telemetryFlags.value - key
     KoveState.telemetryFlags.value = next
-    prefs.edit().putString(MainActivity.KEY_TELEMETRY, next.joinToString(" ")).apply()
+    prefs.edit { putString(MainActivity.KEY_TELEMETRY, next.joinToString(" ")) }
     KoveLog.add("ajustes", Telemetry.stateLine(next))
 }
 
@@ -84,7 +85,7 @@ internal fun MainActivity.telemetryDoor(key: String, on: Boolean) {
 // mirando, y el bitmap de 300x512 no se queda vivo en el proceso).
 internal fun MainActivity.tftPreviewDoor(on: Boolean) {
     KoveState.tftPreviewOn.value = on
-    prefs.edit().putBoolean(MainActivity.KEY_TFT_PREVIEW, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_TFT_PREVIEW, on) }
     if (!on) {
         KoveState.tftPreview.value = null
         KoveState.tftStatusLine.value = ""
@@ -107,18 +108,18 @@ internal fun MainActivity.panelAlphaDoor(t: Int) {
             "la transparencia de las cartas queda en $v % (0 es la carta opaca; 80 deja la carretera casi entera detrás)",
         )
     }
-    prefs.edit().putInt(MainActivity.KEY_PANEL_ALPHA, v).apply()
+    prefs.edit { putInt(MainActivity.KEY_PANEL_ALPHA, v) }
 }
 
 internal fun MainActivity.toggleNightDoor() {
     val on = !KoveState.nightMode.value
     KoveState.nightMode.value = on
-    prefs.edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_NIGHT, on) }
     KoveLog.add("TFT", "estilo de mapa ${if (on) "nocturno" else "diurno"}")
 }
 
 internal fun MainActivity.toggleAutoDoor() {
     val on = !WifiProbe.isAutoMirror()
     WifiProbe.setAutoMirror(on)
-    prefs.edit().putBoolean(MainActivity.KEY_AUTO, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_AUTO, on) }
 }

@@ -15,6 +15,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withClip
+import androidx.core.view.isNotEmpty
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
@@ -211,7 +213,7 @@ internal class PanelSkin(val context: Context) {
                 used = 0
             }
             val lp = lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            if (row.childCount > 0) lp.leftMargin = dp(KoveSpace.SM.toInt())
+            if (row.isNotEmpty()) lp.leftMargin = dp(KoveSpace.SM.toInt())
             row.addView(c, lp)
             used += w + dp(KoveSpace.SM.toInt())
         }
@@ -265,10 +267,9 @@ internal class PanelSkin(val context: Context) {
     internal inner class Clip : FrameLayout(context) {
         override fun dispatchDraw(canvas: Canvas) {
             if (width > 0 && height > 0) {
-                val save = canvas.save()
-                canvas.clipRect(0, 0, width, height)
-                super.dispatchDraw(canvas)
-                canvas.restoreToCount(save)
+                canvas.withClip(0, 0, width, height) {
+                    super.dispatchDraw(canvas)
+                }
             } else {
                 super.dispatchDraw(canvas)
             }

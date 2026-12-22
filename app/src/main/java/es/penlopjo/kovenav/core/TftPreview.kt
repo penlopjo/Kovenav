@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 
 /**
  * The phone preview of the frame the service paints for the Kove.
@@ -33,7 +34,7 @@ object TftPreview {
     fun publish(previewOn: Boolean, frames: Long): Boolean = previewOn && frames % BEATS == 0L
 
     /** The copy that goes to the UI (the encoder bitmap is not mutated). */
-    fun copyForUi(bmp: Bitmap): Bitmap = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, false)
+    fun copyForUi(bmp: Bitmap): Bitmap = bmp.scale(bmp.width / 2, bmp.height / 2, filter = false)
 
     /** The Kove canvas ratio, the number the preview box is drawn with (600x1024). */
     const val ASPECT = 600f / 1024f

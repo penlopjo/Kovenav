@@ -2,6 +2,7 @@ package es.penlopjo.kovenav.mirror
 
 import android.graphics.Bitmap
 import android.media.Image
+import androidx.core.graphics.get
 
 /**
  * True when the content area (above the footer, banco 2026-12-07 20:49) is pure black on a
@@ -18,7 +19,7 @@ internal fun androidAutoContentIsBlack(bitmap: Bitmap): Boolean {
     while (y < bottom) {
         var x = left
         while (x < right) {
-            val p = bitmap.getPixel(x, y)
+            val p = bitmap[x, y]
             if ((p shr 16 and 0xff) > 6 || (p shr 8 and 0xff) > 6 || (p and 0xff) > 6) return false
             x += stepX
         }

@@ -4,6 +4,8 @@ import android.view.View
 import android.graphics.Rect
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isVisible
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -21,9 +23,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  *  primera pasada, antes de medir; una banda pintada con presupuesto saca la **flecha** del área que el
  *  rider ve (norma dura 4, y el centro pintado lo lee: [visibleCentre]). */
 internal fun TftPanelOverlay.bottomBandPx(): Int {
-    val tel = if (telemetryCard.visibility == View.VISIBLE && telemetryCard.height > 0)
+    val tel = if (telemetryCard.isVisible && telemetryCard.height > 0)
         MirrorService.TFT_HEIGHT - telemetryCard.top else 0
-    val rc = if (routeCard.visibility == View.VISIBLE && routeCard.height > 0) MirrorService.TFT_HEIGHT - (bandTop + routeCard.top) else 0
+    val rc = if (routeCard.isVisible && routeCard.height > 0) MirrorService.TFT_HEIGHT - (bandTop + routeCard.top) else 0
     return maxOf(tel, rc, MirrorService.TFT_HEIGHT - bandBottom)
 }
 
@@ -60,7 +62,7 @@ internal fun TftPanelOverlay.leftBandPx(): Int {
  *  and guidance pay it; the tile column remains beside the card.
  *     Measured, never budgeted: 0 when the card is GONE, `layersCard.height` when it is drawn. */
 internal fun TftPanelOverlay.layersBlockPx(): Int =
-    if (layersCard.visibility == View.VISIBLE) layersCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0
+    if (layersCard.isVisible) layersCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0
 
 /** The band offsets of the open layers card: the pill goes down. Applied on the
  *  render pass, after the card content is built; the layout pass measures the card, and the next
@@ -85,14 +87,14 @@ internal fun TftPanelOverlay.applyBandOffsets() {
         pillLp.topMargin = pillTop
         pill.layoutParams = pillLp
     }
-    telemetryHpx = if (telemetryCard.visibility == View.VISIBLE) telemetryCard.measuredHeight else 0
+    telemetryHpx = if (telemetryCard.isVisible) telemetryCard.measuredHeight else 0
 }
 
 /** Reconcile the actual card bounds after layout, including changes made without another state event. */
 internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     val gap = skin.dp(KoveSpace.SM.toInt())
-    val routeTop = if (routeCard.visibility == View.VISIBLE && routeCard.height > 0) routeCard.top else null
-    val layersBottom = if (layersCard.visibility == View.VISIBLE && layersCard.height > 0) layersCard.bottom else null
+    val routeTop = if (routeCard.isVisible && routeCard.height > 0) routeCard.top else null
+    val layersBottom = if (layersCard.isVisible && layersCard.height > 0) layersCard.bottom else null
     var changed = false
     val planLp = planClip.layoutParams as FrameLayout.LayoutParams
     if (planLp.topMargin != bandTop || planLp.height != strip) {
@@ -102,7 +104,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         changed = true
     }
     val telemetryLp = telemetryCard.layoutParams as FrameLayout.LayoutParams
-    val footerHeight = if (guidance.footer.visibility == View.VISIBLE) guidance.footer.measuredHeight else 0
+    val footerHeight = if (guidance.footer.isVisible) guidance.footer.measuredHeight else 0
     val telemetryBottom = PanelBand.telemetryBottomInset(
         MirrorService.TFT_HEIGHT - bandBottom - footerHeight, footerHeight, gap,
     )
@@ -125,7 +127,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
     }
     val tileSize = skin.dpf(KoveSize.TILE).toInt()
     val tileGap = skin.dp(KoveSpace.GAP.toInt())
-    val telemetryTop = if (telemetryCard.visibility == View.VISIBLE && telemetryCard.measuredHeight > 0)
+    val telemetryTop = if (telemetryCard.isVisible && telemetryCard.measuredHeight > 0)
         MirrorService.TFT_HEIGHT - telemetryBottom - telemetryCard.measuredHeight else null
     val tileHeight = PanelBand.tileAvailableHeight(bandTop, bandBottom, telemetryTop, gap)
     val tileRows = PanelBand.resultRows(tileHeight, tileSize, tileGap, 7)
@@ -140,7 +142,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         routeCard.requestLayout()
         changed = true
     }
-    val telemetryHeight = if (telemetryCard.visibility == View.VISIBLE) telemetryCard.height else 0
+    val telemetryHeight = if (telemetryCard.isVisible) telemetryCard.height else 0
     if (telemetryHpx != telemetryHeight) {
         telemetryHpx = telemetryHeight
         changed = true
@@ -163,7 +165,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         changed = true
     }
     val lineLp = lineCard.layoutParams as LinearLayout.LayoutParams
-    val radarHeightUsed = if (radarCard.visibility == View.VISIBLE) radarCard.height else 0
+    val radarHeightUsed = if (radarCard.isVisible) radarCard.height else 0
     val lineHeight = PanelBand.lineHeight(radarHeight, radarHeightUsed, lineLp.topMargin, lineLp.bottomMargin)
     if (lineLp.height != lineHeight) {
         lineLp.height = lineHeight
@@ -178,7 +180,7 @@ internal fun TftPanelOverlay.applyMeasuredPanelBounds(): Boolean {
         pill.layoutParams = pillLp
         changed = true
     }
-    val row = if (resultsBox.childCount > 0) resultsBox.getChildAt(0) else null
+    val row = if (resultsBox.isNotEmpty()) resultsBox.getChildAt(0) else null
     if (row != null && row.height > 0) {
         val rows = PanelBand.resultRows(
             searchHeight - resultsBox.top,

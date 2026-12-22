@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.PorterDuff
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
@@ -75,11 +77,11 @@ class TftFrameSource(
     private val height: Int,
 ) {
 
-    private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private var bitmap: Bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
 
     /** The panel layer: the view tree drawn once, blitted on every frame. */
-    private val panelBmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val panelBmp: Bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val panelCanvas = Canvas(panelBmp)
 
     /** The camera the last painted frame used, so a press that did not move the camera costs nothing. */
@@ -164,15 +166,14 @@ class TftFrameSource(
             val clip = if (panel.takeFullDoor()) intArrayOf(0, 0, width, height) else sectionsRect
             lastClip = clip
             if (clip != null) {
-                panelCanvas.save()
-                panelCanvas.clipRect(clip[0], clip[1], clip[2], clip[3])
-                // La capa se borra **dentro del rect sucio** (CLEAR). La `eraseColor` de la bitmap entera
-                // estaba justo antes de este bloque, y vaciaba la capa **fuera** del rect: las cartas del
-                // rider desaparecían y el árbol tenía que repintarse entero para volver a llenarlas
-                // (`quien raiz` en los 749 frames de `tmp/bench/2026-11-27-bank17/`).
-                panelCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                tftTrace("KoveNav TFT panel draw") { panel.draw(panelCanvas) }
-                panelCanvas.restore()
+                panelCanvas.withClip(clip[0], clip[1], clip[2], clip[3]) {
+                    // La capa se borra **dentro del rect sucio** (CLEAR). La `eraseColor` de la bitmap entera
+                    // estaba justo antes de este bloque, y vaciaba la capa **fuera** del rect: las cartas del
+                    // rider desaparecían y el árbol tenía que repintarse entero para volver a llenarlas
+                    // (`quien raiz` en los 749 frames de `tmp/bench/2026-11-27-bank17/`).
+                    panelCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                    tftTrace("KoveNav TFT panel draw") { panel.draw(panelCanvas) }
+                }
             }
             lastFull = panel.takeFullTag()
             panelMs = SystemClock.elapsedRealtime() - t1

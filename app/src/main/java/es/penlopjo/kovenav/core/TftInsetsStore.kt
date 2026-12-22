@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.core
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 object TftInsetsStore {
@@ -18,8 +19,10 @@ object TftInsetsStore {
     fun set(context: Context, insets: TftVisibleArea.Insets) {
         val value = insets.normalized()
         if (value == KoveState.tftVisibleInsets.value) return
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putInt(TOP, value.top).putInt(BOTTOM, value.bottom).apply()
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putInt(TOP, value.top)
+            putInt(BOTTOM, value.bottom)
+        }
         KoveState.tftVisibleInsets.value = value
         KoveLog.add("TFT", "franjas del mapa propio: superior ${value.top} px · inferior ${value.bottom} px")
     }

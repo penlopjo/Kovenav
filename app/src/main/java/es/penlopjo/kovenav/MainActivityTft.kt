@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import android.media.projection.MediaProjectionManager
+import androidx.core.content.edit
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -25,7 +26,7 @@ internal fun MainActivity.loadMirrorFit() {
     val mode = MirrorFrame.modeOf(saved)
     KoveState.mirrorMode.value = mode
     if (saved != null && saved != mode) {
-        prefs.edit().putString(MainActivity.KEY_MIRROR_MODE, mode).apply()
+        prefs.edit { putString(MainActivity.KEY_MIRROR_MODE, mode) }
         KoveLog.add("espejo", "modo anterior $saved cambiado a $mode · ${MirrorPathGate.modeLine(mode)}")
     }
 }
@@ -34,7 +35,7 @@ internal fun MainActivity.loadMirrorFit() {
 internal fun MainActivity.mirrorModeDoor(m: String) {
     require(m in MirrorFrame.modes) { "Modo de encaje desconocido: $m" }
     KoveState.mirrorMode.value = m
-    prefs.edit().putString(MainActivity.KEY_MIRROR_MODE, m).apply()
+    prefs.edit { putString(MainActivity.KEY_MIRROR_MODE, m) }
     KoveLog.add("espejo", "modo de encajar: $m · ${MirrorPathGate.modeLine(m)}")
 }
 
@@ -45,8 +46,10 @@ internal fun MainActivity.mirrorMarginsDoor(margins: MirrorFrame.Margins) {
     val value = margins.normalized()
     if (value == KoveState.mirrorMargins.value) return
     KoveState.mirrorMargins.value = value
-    prefs.edit().putInt(MainActivity.KEY_MIRROR_TOP, value.top)
-        .putInt(MainActivity.KEY_MIRROR_BOTTOM, value.bottom).apply()
+    prefs.edit {
+        putInt(MainActivity.KEY_MIRROR_TOP, value.top)
+        putInt(MainActivity.KEY_MIRROR_BOTTOM, value.bottom)
+    }
     KoveLog.add("espejo", "márgenes del espejo: cabecera ${value.top} px · pie ${value.bottom} px")
 }
 
@@ -54,15 +57,17 @@ internal fun MainActivity.androidAutoMarginsDoor(margins: MirrorFrame.Margins) {
     val value = margins.normalized()
     if (value == KoveState.androidAutoMargins.value) return
     KoveState.androidAutoMargins.value = value
-    prefs.edit().putInt(MainActivity.KEY_AUTO_TOP, value.top)
-        .putInt(MainActivity.KEY_AUTO_BOTTOM, value.bottom).apply()
+    prefs.edit {
+        putInt(MainActivity.KEY_AUTO_TOP, value.top)
+        putInt(MainActivity.KEY_AUTO_BOTTOM, value.bottom)
+    }
     KoveLog.add("espejo", "márgenes de Android Auto: cabecera ${value.top} px · pie ${value.bottom} px")
 }
 
 internal fun MainActivity.androidAutoStretchDoor(on: Boolean) {
     if (on == KoveState.androidAutoStretch.value) return
     KoveState.androidAutoStretch.value = on
-    prefs.edit().putBoolean(MainActivity.KEY_AUTO_STRETCH, on).apply()
+    prefs.edit { putBoolean(MainActivity.KEY_AUTO_STRETCH, on) }
     KoveLog.add(
         "espejo",
         "Android Auto: el vídeo ${if (on) "se estira a lo ancho (sin franjas laterales)" else "encaja proporcional (con franjas laterales)"}",
@@ -72,7 +77,7 @@ internal fun MainActivity.androidAutoStretchDoor(on: Boolean) {
 internal fun MainActivity.androidAutoDpiDoor(dpi: Int) {
     if (dpi == KoveState.androidAutoDpi.value) return
     KoveState.androidAutoDpi.value = dpi
-    prefs.edit().putInt(MainActivity.KEY_AUTO_DPI, dpi).apply()
+    prefs.edit { putInt(MainActivity.KEY_AUTO_DPI, dpi) }
     if (KoveState.androidAutoStandalone.value) {
         // Las capabilities se anuncian al dialar: con la sesión autónoma en marcha hay que
         // reiniciarla para anunciar la densidad nueva (campo 2026-12-08: antes sólo se

@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.kove
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 
 /**
@@ -32,6 +33,6 @@ object ReclaimOnScreenOffPrefs {
     }
 
     fun setEnabled(context: Context, on: Boolean) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
+        PreferenceManager.getDefaultSharedPreferences(context).edit { putBoolean(KEY, on) }
     }
 }

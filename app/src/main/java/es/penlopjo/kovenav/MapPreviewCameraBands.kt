@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -180,7 +181,7 @@ internal var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
         val topPanel = runCatching { nv.findViewById<View>(NavR.id.trip_pager_container) }.getOrNull()
         val prevTop = MapTopBand.slotPx(MapTopBand.SLOT_SDK)
         val topBottom = topPanel?.let { card ->
-            if (card.visibility == View.VISIBLE && card.height > 0) {
+            if (card.isVisible && card.height > 0) {
                 val loc = IntArray(2)
                 card.getLocationInWindow(loc)
                 loc[1] + card.height
@@ -210,7 +211,7 @@ internal var sdkLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
             )
         }
         val etaTop = eta?.let { card ->
-            if (card.visibility == View.VISIBLE && card.height > 0) {
+            if (card.isVisible && card.height > 0) {
                 val loc = IntArray(2)
                 card.getLocationInWindow(loc)
                 loc[1]

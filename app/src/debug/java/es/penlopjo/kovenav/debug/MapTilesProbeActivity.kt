@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withClip
 import es.penlopjo.kovenav.ui.theme.CartDarkGray
 import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.KoveSp
@@ -141,12 +142,11 @@ class MapTilesProbeActivity : Activity() {
             val x = (width - displayWidth) / 2f
             val y = (height - displayHeight) / 2f
             destination.set(x, y, x + displayWidth, y + displayHeight)
-            canvas.save()
-            canvas.clipRect(destination)
-            canvas.translate(destination.left, destination.top)
-            canvas.scale(scale, scale)
-            canvas.drawBitmap(frame, -source.left, -source.top, paint)
-            canvas.restore()
+            canvas.withClip(destination) {
+                canvas.translate(destination.left, destination.top)
+                canvas.scale(scale, scale)
+                canvas.drawBitmap(frame, -source.left, -source.top, paint)
+            }
             if (progress < 1f) postInvalidateOnAnimation()
         }
 

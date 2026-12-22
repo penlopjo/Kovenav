@@ -58,6 +58,7 @@ import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.edit
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import es.penlopjo.kovenav.ui.theme.CartBrownDark
 import es.penlopjo.kovenav.ui.theme.CartYellow
@@ -280,12 +281,12 @@ class MapPreviewActivity : ComponentActivity() {
                     },
                     onTraffic = { on ->
                         KoveState.trafficEnabled.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_TRAFFIC, on) }
                         KoveLog.add("map", "capa de tráfico ${if (on) "activada" else "apagada"}")
                     },
                     onVoiceGuidance = { on ->
                         KoveState.voiceGuidance.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_VOICE, on) }
                         KoveRuntime.nav?.applyAudioGuidance()
                         KoveLog.add("map", "voz de guía ${if (on) "encendida" else "apagada"}")
                     },
@@ -295,7 +296,7 @@ class MapPreviewActivity : ComponentActivity() {
                     // ruta guiada cuando el Flow cambia (collector abajo).
                     onNight = { on ->
                         KoveState.nightMode.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_NIGHT, on) }
                         KoveLog.add("map", "paleta ${if (on) "noche" else "día"}")
                     },
                     // The camera mirror switch: the phone map and the TFT panel share one
@@ -303,14 +304,14 @@ class MapPreviewActivity : ComponentActivity() {
                     // behaviour, which is the escape hatch when the mirror misbehaves.
                     onMirrorCam = { on ->
                         KoveState.mirrorOn.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_MIRROR, on) }
                         KoveLog.add("espejo", "espejo de cámara ${if (on) "activado" else "apagado"}")
                     },
                     // The UI mirror: the planning UI is drawn on the panel window too, so
                     // the rider reads the pill, the results and the cards on the TFT.
                     onTftUi = { on ->
                         KoveState.tftUiMirror.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_TFT_UI, on) }
                         KoveLog.add("TFT", "espejo de UI ${if (on) "activado" else "apagado"}")
                     },
                     onVoice = { launchVoice() },
@@ -332,7 +333,7 @@ class MapPreviewActivity : ComponentActivity() {
                             KoveRuntime.roadPoiCats.value + key
                         }
                         KoveRuntime.roadPoiCats.value = next
-                        prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(",")).apply()
+                        prefs().edit { putString(MainActivity.KEY_POI_CATS, next.joinToString(",")) }
                         KoveLog.add("pois", "categoría ${if (next.contains(key)) "activada" else "apagada"}: $key")
                         refreshRoadPois()
                     },
@@ -344,7 +345,7 @@ class MapPreviewActivity : ComponentActivity() {
                     // (Flows), and the route card paints **no** radar.
                     onRadarWatch = { on ->
                         KoveState.radarWatchOn.value = on
-                        prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()
+                        prefs().edit { putBoolean(MainActivity.KEY_RADAR_WATCH, on) }
                         KoveLog.add("radar", "vigilancia ${if (on) "on" else "off"}")
                     },
                     // The radar census has no button on this screen now: the Ajustes form of
@@ -369,9 +370,9 @@ class MapPreviewActivity : ComponentActivity() {
                         RouteOps.pickRow(n, "la carta")
                         val v = KoveState.routeVariants.value.getOrNull(n)
                         if (v != null) {
-                            prefs().edit()
-                                .putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
-                                .apply()
+                            prefs().edit {
+                                putString(MainActivity.KEY_ROUTE_TYPE, v.type.key)
+                            }
                         }
                     },
                 )

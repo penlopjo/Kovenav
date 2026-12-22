@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import android.app.Application
 import android.widget.Toast
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
 import es.penlopjo.kovenav.core.KoveLog
@@ -82,7 +83,7 @@ class KoveNavApplication : Application() {
         ).normalized()
         KoveState.androidAutoStretch.value = prefs.getBoolean(MainActivity.KEY_AUTO_STRETCH, true)
         KoveState.androidAutoDpi.value = prefs.getInt(MainActivity.KEY_AUTO_DPI, MirrorService.TFT_DPI)
-        RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }
+        RemoteControlManager.modePersist = { m -> prefs.edit { putString(MainActivity.KEY_MODE, m.name) } }
         // The mode read at launch is logged here, not toasted: the toast belongs to the press (see
         // the door above), and the line of the mode read is the launch diagnosis the rider reads
         // in the field. A pref that names no mode of the enum — a first launch, an old pref,

@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.maps.GoogleMap
@@ -231,7 +232,7 @@ class MainActivity : ComponentActivity() {
                 onScanBle = { BleBonds.refresh(this) },
                 onRequestOverlay = { requestOverlayDoor() },
                 onUseBondedMac = { mac ->
-                    prefs.edit().putString(KEY_MAC, mac).apply()
+                    prefs.edit { putString(KEY_MAC, mac) }
                     KoveLog.add("ble", "MAC guardado: $mac")
                 },
                 onShareLog = { KoveLog.share(this) },

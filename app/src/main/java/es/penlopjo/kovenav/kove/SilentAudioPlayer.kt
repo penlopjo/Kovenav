@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.core.KoveLog
 
@@ -108,6 +109,6 @@ object SilentAudioPrefs {
     }
 
     fun setEnabled(context: Context, on: Boolean) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
+        PreferenceManager.getDefaultSharedPreferences(context).edit { putBoolean(KEY, on) }
     }
 }

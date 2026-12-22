@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -76,7 +78,7 @@ import kotlinx.coroutines.launch
      * a zero height child is not on screen, so the parent that is laid out is the slot the app pays.
      */
     internal fun MapPreviewActivity.findViewByContent(v: View, needle: String): View? {
-        if (v.visibility == View.VISIBLE && v.height > 0) {
+        if (v.isVisible && v.height > 0) {
             val d = v.contentDescription?.toString()?.lowercase()
             if (d?.contains(needle) == true) return v
         }
@@ -208,7 +210,7 @@ import kotlinx.coroutines.launch
 
     internal fun MapPreviewActivity.applyMapType(type: Int) {
         KoveState.mapType.value = type
-        prefs().edit().putInt(MainActivity.KEY_MAP_TYPE, type).apply()
+        prefs().edit { putInt(MainActivity.KEY_MAP_TYPE, type) }
         KoveLog.add("map", "tipo de mapa: ${labelOf(type)}")
     }
 

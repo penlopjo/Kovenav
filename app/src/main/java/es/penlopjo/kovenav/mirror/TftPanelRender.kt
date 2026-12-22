@@ -14,6 +14,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isVisible
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.CameraMirror
@@ -122,7 +124,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         lineCard.visibility = if (uiMirrored && total > 0.0 && placed.isNotEmpty()) View.VISIBLE else View.GONE
         // el stack del top-left: la carta de radar y la línea de la ruta; la barra horizontal pintada ya
         // no existe, así que la línea es la única carta de progreso del panel
-        radarStack.visibility = if (uiMirrored && (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE
+        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible)) View.VISIBLE else View.GONE
         if (lineCard.visibility != View.VISIBLE) {
             // la **razón de la carta cerrada** se escribe una vez (norma dura 5): sin `UI en TFT`, sin carretera
             // medida o sin filas, la carta no se pinta, y medido en el banco del 2026-11-28 la sesión entera no
@@ -194,11 +196,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         telemetryCard.paint(p)
         // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las tres filas son la carta, y
         // la carta entera es la sección pagada, así que las filas se reconstruyen todas.
-        while (telemetryCard.childCount > 0) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
+        while (telemetryCard.isNotEmpty()) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
         val values = Telemetry.valuesOf(KoveState.batteryPct.value, KoveState.bike.value)
         rows.forEach { label ->
             val lp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            if (telemetryCard.childCount > 0) lp.topMargin = skin.dp(KoveSpace.XS.toInt())
+            if (telemetryCard.isNotEmpty()) lp.topMargin = skin.dp(KoveSpace.XS.toInt())
             telemetryCard.addView(
                 skin.tv(Telemetry.rowLine(label, values.getValue(label)), KoveSp.META, p.ink).apply {
                     typeface = Typeface.MONOSPACE
