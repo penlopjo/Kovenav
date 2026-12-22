@@ -93,6 +93,14 @@ object RouteStore {
         return route.reversed()
     }
 
+    /** Todo T0.2: the old imports saved `import:file:i` ids, and the routing backend cannot
+     *  resolve them (the SDK builder accepts any non-empty string, and the guidance loses the
+     *  stop). An entry that saved coordinates becomes a `coord:lat,lng` pin on load; an entry
+     *  without coordinates keeps its id (there is nothing to migrate to). Pure, so the JVM
+     *  test walks it without a Context. */
+    internal fun migratedId(placeId: String, lat: Double?, lng: Double?): String =
+        if (placeId.startsWith("import:") && lat != null && lng != null) GpxKml.coordId(lat, lng) else placeId
+
     fun load(context: Context): List<Prediction> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_WAYPOINTS, "")
@@ -102,15 +110,17 @@ object RouteStore {
             val arr = JSONArray(raw)
             val list = (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
+                val lat = if (o.has("lat")) o.getDouble("lat") else null
+                val lng = if (o.has("lng")) o.getDouble("lng") else null
                 val p = Prediction(
-                    placeId = o.optString("placeId"),
+                    placeId = migratedId(o.optString("placeId"), lat, lng),
                     primary = o.optString("primary"),
                     secondary = o.optString("secondary"),
                 )
                 // Coordinates survive the MIUI process kill: FetchPlace caches them
                 // in the saved JSON, so the map and the GPX have them after a restart.
-                if (o.has("lat") && o.has("lng")) {
-                    _coords.value = _coords.value + (p.placeId to (o.getDouble("lat") to o.getDouble("lng")))
+                if (lat != null && lng != null) {
+                    _coords.value = _coords.value + (p.placeId to (lat to lng))
                 }
                 p
             }

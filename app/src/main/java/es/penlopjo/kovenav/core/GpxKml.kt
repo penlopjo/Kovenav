@@ -206,6 +206,49 @@ object GpxKml {
         return out
     }
 
+    /** The synthetic place id of a map point: `coord:lat,lng`, the key
+     *  [es.penlopjo.kovenav.ui.coordPin] reads and the SDK takes as a plain `LatLng`
+     *  (`NavDestination` with no place id). The id is a **key**, not a word: `"%.5f"`
+     *  follows the phone's locale, and on a Spanish phone it writes `coord:40,00000,-1,50000`,
+     *  which `coordPin()` cannot split (its `split(",")` gives 4 chunks → null), so the stop
+     *  loses its coordinates when exporting the GPX and when guiding. The key is written with
+     *  `Locale.US`; the `secondary` stays local, that is the word the rider reads. */
+    fun coordId(lat: Double, lng: Double): String = "coord:%.5f,%.5f".format(Locale.US, lat, lng)
+
+    /** The stops of an imported file, in file order: one `coord:` pin per point with the name
+     *  in `primary` (Todo T0.2). The old `import:file:i` ids are not Places place ids: the SDK
+     *  builder accepts any non-empty string, but the routing backend cannot resolve them and
+     *  the guidance loses the imported stops. A point that repeats the coordinates of a
+     *  previous one is **dropped**: a closed track (start = end) would otherwise carry two
+     *  stops with the same key, and the ring rows and the `✕` key by place id (no suffix goes
+     *  into the coord id: `coordPin()` requires exactly `lat,lng`). The fallback name of a
+     *  nameless point counts the kept stops, so the numbering does not skip. */
+    fun routeOf(name: String, pts: List<Point>): List<Prediction> {
+        val kept = pts.distinctBy { coordId(it.lat, it.lon) }
+        return kept.mapIndexed { i, p ->
+            Prediction(
+                placeId = coordId(p.lat, p.lon),
+                primary = p.name.ifEmpty { "$name · ${i + 1}" },
+                secondary = "%.5f, %.5f".format(p.lat, p.lon),
+            )
+        }
+    }
+
+    /** The SDK publishes no maximum number of destinations (javadoc of 8.1.0), so this is a
+     *  **conservative warning line, not a cutoff**: with many stops the guidance may drop some
+     *  and the rider should know before pressing `Seguir`, instead of the silent failure the
+     *  fake place ids used to cause (Todo T0.2). */
+    const val MANY_STOPS = 25
+
+    /** The warning line of an import with more than [MANY_STOPS] stops; null when there is
+     *  nothing to warn about. */
+    fun manyStopsLine(n: Int): String? =
+        if (n > MANY_STOPS) {
+            "la ruta importada tiene $n paradas: la guía del SDK puede recortar paradas, la carretera importada se pinta entera"
+        } else {
+            null
+        }
+
     /** Reads a picked content uri into route waypoints, with coordinates registered. */
     fun importToRoute(context: Context, uri: Uri, current: List<Prediction>): List<Prediction> {
         val name = uri.lastPathSegment ?: "ruta"
@@ -217,22 +260,19 @@ object GpxKml {
         } ?: return current
         val pts = simplify(parse(text, name))
         if (pts.isEmpty()) return current
-        pts.forEachIndexed { i, p ->
-            val placeId = "import:$name:$i"
-            RouteStore.rememberCoord(placeId, p.lat, p.lon)
+        val stops = routeOf(name, pts)
+        stops.forEach { p ->
+            // The file already has the coordinates: no Places call needed.
+            OsmRecalc.manualCoord(p.placeId)?.let { RouteStore.rememberCoord(p.placeId, it.first, it.second) }
         }
         // The imported line is the road, so it is published as the envelope: the phone overlay,
         // the TFT paint and the framing (`MapCentre.frameOf`, 5 % margin) read the same points.
+        // The envelope keeps **all** the simplified points, including the closing one a closed
+        // track drops from the stops: the road is drawn whole, the stops are the key.
         OsmRoute.publish(pts.map { LatLng(it.lat, it.lon) }, "ruta importada de $name")
-        val added = pts.mapIndexed { i, p ->
-            Prediction(
-                placeId = "import:$name:$i",
-                primary = p.name.ifEmpty { "${name} · ${i + 1}" },
-                secondary = "%.5f, %.5f".format(p.lat, p.lon),
-            )
-        }
-        KoveLog.add("route", "$name importada: ${added.size} waypoint(s)")
-        return current + added
+        KoveLog.add("route", "$name importada: ${stops.size} waypoint(s)")
+        manyStopsLine(stops.size)?.let { KoveLog.add("route", it) }
+        return current + stops
     }
 
     private fun java.io.InputStream.readToString(): String =

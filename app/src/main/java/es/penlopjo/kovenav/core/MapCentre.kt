@@ -2,7 +2,6 @@ package es.penlopjo.kovenav.core
 
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
-import java.util.Locale
 import es.penlopjo.kovenav.ui.Prediction
 import kotlin.math.cos
 import kotlin.math.pow
@@ -80,12 +79,10 @@ object MapCentre {
      *  its coordinates, and the SDK takes it as a plain LatLng (`NavDestination` with no place
      *  id), because there is no Places place for a point of the map. */
     fun pinOf(lat: Double, lng: Double): Prediction = Prediction(
-        // El id es una **clave**, no una palabra: `"%.5f"` sigue el locale del teléfono, y en un
-        // móvil español escribe `coord:40,00000,-1,50000`, que `coordPin()` no puede partir (su
-        // `split(",")` da 4 trozos → null), así que la parada pierde sus coordenadas al exportar
-        // el GPX y al guiar. La clave se escribe con `Locale.US`; el `secondary` se deja local, que
-        // es la palabra que el rider lee.
-        placeId = "coord:%.5f,%.5f".format(Locale.US, lat, lng),
+        // El id es una **clave** y se escribe con `Locale.US` en un solo sitio
+        // (`GpxKml.coordId`, con su comentario del bug del locale español): la parada y el
+        // punto del mapa llevan la misma clave, y `coordPin()` la parte en las dos.
+        placeId = GpxKml.coordId(lat, lng),
         primary = "centro del mapa",
         secondary = "%.5f, %.5f".format(lat, lng),
     )

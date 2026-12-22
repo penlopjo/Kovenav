@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **88 clases y 590 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **89 clases y 597 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -245,7 +245,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 88 clases
+powershell -File tools/test-jvm.ps1                                    # las 89 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -314,6 +314,14 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   por `creator="KoveNav"`, los nombres con `& < > "` sobreviven al escape, el orden de los atributos no
   importa, un fichero sin `wpt` lee vacío, y una vuelta cerrada (inicio = fin) entra con sus dos
   paradas gemelas.
+- `RouteImportTest` (7) — las paradas de un fichero importado llegan al SDK como **coordenadas**
+  (Todo T0.2): `routeOf` da a cada punto la clave `coord:lat,lng` con el nombre en `primary` (los
+  ids `import:fichero:i` viejos los rechaza el backend del routing y la guía perdía las paradas);
+  una vuelta cerrada **no lleva claves duplicadas** (el punto de cierre se cae, sin sufijos: la
+  anilla y el `✕` clavean por place id); la clave se escribe con `Locale.US` (en un móvil español
+  `"%.5f"` partiría la clave en cuatro trozos); `destinationsOf` manda `placeId = null` + el
+  `LatLng`; `migratedId` convierte las entradas `import:` guardadas con coordenadas; y la línea de
+  aviso de muchas paradas sale sobre el umbral conservador y no por debajo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

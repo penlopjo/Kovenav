@@ -29,6 +29,20 @@ Tres puertas que viven juntas: la **fila de puntos** que entra en el pintor actu
   que sólo leen tracks), y reimportar ese export pasa por `parseKoveNavGpx`, que lee **sólo los `wpt`**:
   las mismas paradas, no dobladas. Los nombres con `& < > "` sobreviven al escape, y la prueba JVM
 camina el mismo código que la app (`XmlPullParser` necesita Android, la lectura KoveNav no).
+- **Las paradas importadas llegan al SDK como coordenadas** (Todo T0.2, `RouteImportTest`): los ids
+  `import:fichero:i` de antes **no son** place ids de Places — el builder del SDK acepta cualquier
+  cadena no vacía, pero el backend del routing no las resuelve y la guía perdía las paradas
+  importadas. Ahora `GpxKml.routeOf` da a cada punto la clave `coord:lat,lng` de un pin del mapa
+  (`GpxKml.coordId`, escrita con `Locale.US`: en un móvil español `"%.5f"` partiría la clave en
+  cuatro trozos y `coordPin()` daría null), con el nombre del punto en `primary`; `destinationsOf`
+  manda así `placeId = null` + el `LatLng`. Una vuelta cerrada (inicio = fin) **no lleva claves
+  duplicadas**: el punto que repite coordenadas de uno previo se cae en la importación (la anilla y
+  el `✕` clavean por place id), sin sufijos en la clave — `coordPin()` exige exactamente `lat,lng`.
+  La carretera pintada (la envelope) conserva **todos** los puntos simplificados, incluido el de
+  cierre. Las entradas `import:` guardadas antes del arreglo se migran a `coord:` al cargar
+  (`RouteStore.migratedId`). El SDK no publica cuántas paradas admite (javadoc 8.1.0), así que un
+  track largo simplificado dispara una **línea de aviso** al rider al importar (`manyStopsLine`,
+  umbral conservador 25), no un fallo silencioso.
 - **Guiar una carretera OSM necesita sus propios pasos (próxima fase)**: el `Navigator` del SDK no
   puede guiar una carretera que Google no calculó, así que esa guía corre con el turn-by-turn del
   router (OSRM/Valhalla `maneuver`/`distance`/`instruction`) por `StepsDataService`/`TtsQueue`, con la

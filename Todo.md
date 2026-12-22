@@ -93,12 +93,17 @@ haber Internet: reutiliza la petición de red móvil de `mirror/TftMapFetch.kt` 
 `GpxKml.importToRoute` crea `placeId = "import:<fichero>:<i>"`. `RouteOps.destinationsOf` solo usa
 coordenadas en ids `coord:lat,lng`, así que el SDK recibe un Place ID falso (visto en el código,
 sin reproducir en el móvil).
-- [ ] Usar `coord:<lat>,<lng>` como `placeId` y dejar el nombre en `primary`.
-- [ ] Migrar en `RouteStore.load` las entradas `import:` que tengan `lat/lng`.
-- [ ] Probar un track cerrado (inicio = fin): no puede haber claves duplicadas en las listas.
-      `coordPin()` exige exactamente `lat,lng`, así que no añadas sufijos.
-- [ ] Comprobar cuántas paradas admite el SDK; un track largo simplificado puede pasarse.
-      Si pasa, informar al rider con un mensaje, no fallar en silencio.
+- [x] Usar `coord:<lat>,<lng>` como `placeId` y dejar el nombre en `primary`. — `GpxKml.routeOf` +
+      `GpxKml.coordId` ( Locale.US, el mismo formato que `MapCentre.pinOf`).
+- [x] Migrar en `RouteStore.load` las entradas `import:` que tengan `lat/lng`. — `RouteStore.migratedId`.
+- [x] Probar un track cerrado (inicio = fin): no puede haber claves duplicadas en las listas.
+      `coordPin()` exige exactamente `lat,lng`, así que no añadas sufijos. — El punto de cierre se
+      cae en la importación (`distinctBy` por clave); `RouteImportTest` lo fija.
+- [x] Comprobar cuántas paradas admite el SDK; un track largo simplificado puede pasarse.
+      Si pasa, informar al rider con un mensaje, no fallar en silencio. — El javadoc 8.1.0 no publica
+      límite; el builder del SDK sólo rechaza place id vacío/nulo (verificado en el bytecode). Línea
+      de aviso conservadora al importar (`GpxKml.manyStopsLine`, umbral 25). **[campo]** confirmar en
+      móvil cuántas paradas guía de verdad el SDK.
 
 ### T0.3 Puerta `RouteOps.replaceRoute(ctx, list, tag)`
 La usan T1.1, T1.5 y T3.2.
@@ -373,7 +378,7 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 | tarea | estado | [campo] pendiente |
 | --- | --- | --- |
 | T0.1 GPX exportado | [x] | |
-| T0.2 Paradas importadas | [ ] | |
+| T0.2 Paradas importadas | [x] | sí |
 | T0.3 replaceRoute | [ ] | |
 | T0.4 RideFix | [ ] | |
 | T0.5 RideAlerter | [ ] | |
