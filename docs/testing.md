@@ -496,7 +496,11 @@ powershell -File tools/sweeps.ps1 -Apply   # los dos token sweeps (EDITAN) + la 
   `ui/theme/KoveDesign.kt`. Editan código, así que solo se ejecutan cuando se piden, y la
   revisión es `git diff`. En un árbol limpio son idemponentes (medido: `-Apply` no produce
   diff), así que correrlos antes de un commit es seguro.
-- La cadena de cierre de una tarea es `test-jvm.ps1`, `sweeps.ps1` y `root-sweep.ps1`.
+- La cadena de cierre de una tarea es `test-jvm.ps1`, `sweeps.ps1`, el lint con baseline
+  (`gradlew :app:lintDebug`) y `root-sweep.ps1`. El lint lleva `app/lint-baseline.xml`: los
+  hallazgos revisados a mano (las llamadas de ubicación del SDK con permisos que la app ya pide)
+  viven ahí; un error **nuevo** rompe el build, los de la baseline no. Los warnings se reportan
+  pero nunca son fatales.
 
 ## Benchmarks de campo
 
@@ -901,7 +905,8 @@ pueden borrar sin perder la evidencia.
 ## Checklist de cierre de una tarea (`TODO-mando-ui.md`)
 
 1. `powershell -File tools/tmp-setup.ps1` antes de la sesión (árbol + banda de entrada vacía).
-2. La medición: `test-jvm.ps1` (JVM), `sweeps.ps1` (anillos y rampa), y en campo
+2. La medición: `test-jvm.ps1` (JVM), `sweeps.ps1` (anillos y rampa),
+   `gradlew :app:lintDebug` (el baseline filtra lo revisado; un error nuevo falla), y en campo
    `capture.ps1` / `bench.ps1` con la bici y el manillar.
 3. `powershell -File tools/root-sweep.ps1` al final: la raíz vuelve a ser el repo.
 4. Rellenar `notes.txt` de la sesión con el resultado, y pegar la línea de campo en el commit.

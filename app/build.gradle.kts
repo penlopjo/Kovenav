@@ -22,8 +22,11 @@ android {
         applicationId = "es.penlopjo.kovenav"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Convention: bump versionCode on every build that gets installed (phone or
+        // bench), and versionName per field-verified milestone. The field notes in
+        // tmp/ name the build, so the two must never repeat.
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // MAPS_API_KEY from secrets.properties is injected by the secrets plugin as
@@ -46,10 +49,12 @@ android {
         compose = true
         buildConfig = true
     }
-    // Lint findings are reviewed by hand (the SDK calls need permissions the app
-    // already requests), so lint reports them without failing the build.
+    // The hand-reviewed findings (the SDK location calls need permissions the app
+    // already requests) live in lint-baseline.xml; everything not in the baseline is
+    // new, and a new error fails the build. Warnings are reported, never fatal.
     lint {
-        abortOnError = false
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
         warningsAsErrors = false
     }
     // The Navigation SDK ships locales for many languages; keep only the ones we

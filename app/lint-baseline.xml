@@ -1,0 +1,1945 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.3.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.3.3)" variant="all" version="9.3.3">
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/CameraMirror.kt"
+            line="280"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/CameraMirror.kt"
+            line="361"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            m.followMyLocation("
+        errorLine2="            ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCamera.kt"
+            line="154"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="        LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, l, handler.looper)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MirrorGpsFeed.kt"
+            line="28"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ImplicitSamInstance"
+        message="Implicit new `Runnable` instance being passed to method which ends up checking instance equality; this can lead to subtle bugs"
+        errorLine1="        handler.removeCallbacks(::openServersWhenIp)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MirrorServers.kt"
+            line="51"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="ImplicitSamInstance"
+        message="Implicit new `Runnable` instance being passed to method which ends up checking instance equality; this can lead to subtle bugs"
+        errorLine1="        handler.removeCallbacks(::openServersWhenIp)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MirrorService.kt"
+            line="509"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 31): `android.Manifest.permission#POST_NOTIFICATIONS`"
+        errorLine1="                        Manifest.permission.POST_NOTIFICATIONS,"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
+            line="182"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 31): `android.Manifest.permission#NEARBY_WIFI_DEVICES`"
+        errorLine1="                        Manifest.permission.NEARBY_WIFI_DEVICES,"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
+            line="183"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="SuspiciousIndentation"
+        message="Suspicious indentation: This is indented but is not nested under the previous expression (`if (r &lt; 0 || b &lt; 0) `...)"
+        errorLine1="        return intArrayOf(l, t, r, b)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRingView.kt"
+            line="31"
+            column="9"/>
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRingView.kt"
+            line="30"
+            column="5"
+            message="Previous statement here"/>
+    </issue>
+
+    <issue
+        id="WrongConstant"
+        message="Must be one or more of: DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC, DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION, DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR"
+        errorLine1="            &quot;KoveNavMirror&quot;, dw, dh, dpi, flags, prod.vdSurface, null, null,"
+        errorLine2="                                          ~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/PresentationEncoder.kt"
+            line="273"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="BatteryLife"
+        message="Use of `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html"
+        errorLine1="                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
+            line="126"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RedundantLabel"
+        message="Redundant label can be removed"
+        errorLine1="            android:label=&quot;@string/app_name&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="89"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RepeatOnLifecycleWrongUsage"
+        message="Wrong usage of repeatOnLifecycle from MapPreviewActivity.onStart."
+        errorLine1="            repeatOnLifecycle(Lifecycle.State.STARTED) {"
+        errorLine2="            ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="477"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="AndroidGradlePluginVersion"
+        message="A newer version of com.android.application than 9.3.3 is available: 9.5.3"
+        errorLine1="agp = &quot;9.3.3&quot;"
+        errorLine2="      ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="2"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.android.libraries.navigation:navigation than 8.1.0 is available: 8.2.0"
+        errorLine1="navigation = &quot;8.1.0&quot;"
+        errorLine2="             ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="3"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.android.libraries.places:places than 4.4.1 is available: 6.1.0"
+        errorLine1="places = &quot;4.4.1&quot;"
+        errorLine2="         ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="4"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.core:core-ktx than 1.10.1 is available: 1.20.0"
+        errorLine1="coreKtx = &quot;1.10.1&quot;"
+        errorLine2="          ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="7"
+            column="11"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.test.ext:junit than 1.1.5 is available: 1.3.0"
+        errorLine1="junitVersion = &quot;1.1.5&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="9"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.test.espresso:espresso-core than 3.5.1 is available: 3.7.0"
+        errorLine1="espressoCore = &quot;3.5.1&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="10"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.6.1 is available: 2.11.1"
+        errorLine1="lifecycleRuntimeKtx = &quot;2.6.1&quot;"
+        errorLine2="                      ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="11"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.activity:activity-compose than 1.8.0 is available: 1.13.1"
+        errorLine1="activityCompose = &quot;1.8.0&quot;"
+        errorLine2="                  ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="12"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.media:media than 1.7.0 is available: 1.8.0"
+        errorLine1="media = &quot;1.7.0&quot;"
+        errorLine2="        ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="14"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose:compose-bom than 2026.02.01 is available: 2026.12.00"
+        errorLine1="composeBom = &quot;2026.02.01&quot;"
+        errorLine2="             ~~~~~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="16"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="LockedOrientationActivity"
+        message="Expecting `android:screenOrientation=&quot;unspecified&quot;` or `&quot;fullSensor&quot;` for this activity so the user can use the application in any orientation and provide a great experience on Chrome OS devices"
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="87"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="LockedOrientationActivity"
+        message="Expecting `android:screenOrientation=&quot;unspecified&quot;` or `&quot;fullSensor&quot;` for this activity so the user can use the application in any orientation and provide a great experience on Chrome OS devices"
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="102"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.10 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.2.10&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="15"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="525"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="527"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                                      ~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="527"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="525"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="527"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`KoveNav`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                                      ~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="527"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="ConfigurationScreenWidthHeight"
+        message="Using Configuration.screenWidthDp instead of LocalWindowInfo.current.containerSize"
+        errorLine1="    val surfacePx = (LocalConfiguration.current.screenWidthDp * density).roundToInt()"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneMapBottomCards.kt"
+            line="142"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/KoveStyle.kt"
+            line="131"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="    modifierCard: Modifier,"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneMapBottomCards.kt"
+            line="133"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="287"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="348"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="SwitchIntDef"
+        message="Don&apos;t use a constant here; expected one of: `Display.STATE_DOZE`, `Display.STATE_DOZE_SUSPEND`, `Display.STATE_OFF`, `Display.STATE_ON`, `Display.STATE_ON_SUSPEND`, `Display.STATE_UNKNOWN`, `Display.STATE_VR`"
+        errorLine1="        7 -> &quot;DIM&quot;"
+        errorLine2="        ~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/PresentationEncoderProbes.kt"
+            line="109"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="87"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="102"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="DiscouragedApi"
+        message="Use of `scheduleAtFixedRate` is strongly discouraged because it can lead to unexpected behavior when Android processes become cached (tasks may unexpectedly execute hundreds or thousands of times in quick succession when a process changes from cached to uncached); prefer using `scheduleWithFixedDelay`"
+        errorLine1="        scheduler.scheduleAtFixedRate({ sendTbtNow() }, 0, 1000, TimeUnit.MILLISECONDS)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/nav/NavCoordinator.kt"
+            line="469"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CustomX509TrustManager"
+        message="Implementing a custom `X509TrustManager` is error-prone and likely to be insecure. It is likely to disable certificate validation altogether, and is non-trivial to implement correctly without calling Android&apos;s default implementation."
+        errorLine1="private class PinnedServerTrust(serverLeaf: X509Certificate) : X509TrustManager {"
+        errorLine2="              ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/AutoTlsIdentity.kt"
+            line="88"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="CustomX509TrustManager"
+        message="Implementing a custom `X509TrustManager` is error-prone and likely to be insecure. It is likely to disable certificate validation altogether, and is non-trivial to implement correctly without calling Android&apos;s default implementation."
+        errorLine1="    val trustAll = object : X509TrustManager {"
+        errorLine2="                   ~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MirrorAndroidAuto.kt"
+            line="179"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ExportedReceiver"
+        message="Exported receiver does not require permission"
+        errorLine1="        &lt;receiver"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/debug/AndroidManifest.xml"
+            line="32"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ExportedService"
+        message="Exported service does not require permission"
+        errorLine1="        &lt;service"
+        errorLine2="         ~~~~~~~">
+        <location
+            file="src/debug/AndroidManifest.xml"
+            line="28"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ExportedService"
+        message="Exported service does not require permission"
+        errorLine1="        &lt;service"
+        errorLine2="         ~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="149"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val track = Paint().apply { isAntiAlias = true; color = p.border }"
+        errorLine2="                        ~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="310"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                val fill = Paint().apply { isAntiAlias = true; color = p.accent }"
+        errorLine2="                           ~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="320"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                val arrow = Path()"
+        errorLine2="                            ~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="324"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val disc = Paint().apply { isAntiAlias = true }"
+        errorLine2="                       ~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="331"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="WakelockTimeout"
+        message="Provide a timeout when requesting a wakelock with `PowerManager.Wakelock.acquire(long timeout)`. This will ensure the OS will cleanup any wakelocks that last longer than you intend, and will save your user&apos;s battery."
+        errorLine1="            .apply { acquire() }"
+        errorLine2="                     ~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/PlaybackProbeService.kt"
+            line="93"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="        tools:targetApi=&quot;s&quot; />"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="39"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="151"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="274"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="    KoveState.permsBgLoc.value = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
+            line="103"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
+            line="164"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `BleAutoConnect` which has field `activeContext` pointing to `Context`); this is a memory leak"
+        errorLine1="/**"
+        errorLine2="^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="34"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    private var activeContext: Context? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="63"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `BleClient` which has field `context` pointing to `Context`); this is a memory leak"
+        errorLine1="    var ble: BleClient? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/KoveState.kt"
+            line="466"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `PresentationEncoder` which has field `context` pointing to `Context`); this is a memory leak"
+        errorLine1="    var display: PresentationEncoder? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/KoveState.kt"
+            line="468"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="FrequentlyChangingValue"
+        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
+        errorLine1="    val li = state.layoutInfo"
+        errorLine2="                   ~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="466"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="FrequentlyChangingValue"
+        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
+        errorLine1="    val first = state.firstVisibleItemIndex + 1"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="468"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FrequentlyChangingValue"
+        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
+        errorLine1="    val last = (state.firstVisibleItemIndex + li.visibleItemsInfo.size).coerceAtMost(li.totalItemsCount)"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="469"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
+        errorLine1="    val speed = mutableStateOf(60f)"
+        errorLine2="                ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiForm.kt"
+            line="30"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }"
+        errorLine2="                             ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="296"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="    var target by remember { mutableStateOf(state.firstVisibleItemIndex) }"
+        errorLine2="                             ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/RemoteUiCompose.kt"
+            line="355"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.kove_white` appears to be unused"
+        errorLine1="    &lt;color name=&quot;kove_white&quot;>#FFFFFFFF&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="6"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.kove_cyan_selected` appears to be unused"
+        errorLine1="    &lt;color name=&quot;kove_cyan_selected&quot;>#FF0099CC&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="10"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.kove_yellow` appears to be unused"
+        errorLine1="    &lt;color name=&quot;kove_yellow&quot;>#FFFFFF00&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="12"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.kove_separator` appears to be unused"
+        errorLine1="    &lt;color name=&quot;kove_separator&quot;>#AAFFFFFF&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="13"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.kove_disabled` appears to be unused"
+        errorLine1="    &lt;color name=&quot;kove_disabled&quot;>#FF6E6E6E&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="14"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.black` appears to be unused"
+        errorLine1="    &lt;color name=&quot;black&quot;>#FF000000&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="15"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.white` appears to be unused"
+        errorLine1="    &lt;color name=&quot;white&quot;>#FFFFFFFF&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/colors.xml"
+            line="16"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `LiveMapProbeView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="class LiveMapProbeView(context: Context, initial: Bitmap) : View(context) {"
+        errorLine2="      ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/LiveMapProbeView.kt"
+            line="10"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `TftPanelOverlay` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = true) : FrameLayout(context) {"
+        errorLine2="      ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="104"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `TiledMapProbeView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="class TiledMapProbeView(context: Context, initial: Bitmap, initialLeft: Float, initialTop: Float) : View(context) {"
+        errorLine2="      ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/TiledMapProbeView.kt"
+            line="10"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Bitmap.get` instead?"
+        errorLine1="            val p = bitmap.getPixel(x, y)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/AndroidAutoImage.kt"
+            line="21"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            prefs.edit().putString(KEY_MAC, mac).apply()"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="242"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            prefs.edit().putString(KEY_MAC, mac).apply()"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/BleAutoConnect.kt"
+            line="365"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        RemoteControlManager.modePersist = { m -> prefs.edit().putString(MainActivity.KEY_MODE, m.name).apply() }"
+        errorLine2="                                                  ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/KoveNavApplication.kt"
+            line="85"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="        canvas.save()"
+        errorLine2="        ~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/LiveMapProbeView.kt"
+            line="51"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                        Uri.parse(&quot;package:$packageName&quot;),"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="265"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putString(KEY_MAC, mac).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="270"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()"
+        errorLine2="                        ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="282"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="291"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(KEY_LEGAL_PATHS, on).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="299"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putString(KEY_POI_CATS, next.joinToString(&quot;,&quot;)).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="309"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putString(KEY_TELEMETRY, next.joinToString(&quot; &quot;)).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="324"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(KEY_TFT_PREVIEW, on).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="332"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="354"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(KEY_NIGHT, on).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="460"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(KEY_AUTO, on).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
+            line="466"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                                getSharedPreferences(AUTO_IDENTITY_PREFS, Context.MODE_PRIVATE)"
+        errorLine2="                                ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityAutoIdentity.kt"
+            line="60"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putString(MainActivity.KEY_MAC, m).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityBike.kt"
+            line="94"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(BleAutoConnect.KEY_AUTO_CONNECT, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityBike.kt"
+            line="153"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                Uri.parse(&quot;package:$packageName&quot;),"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
+            line="127"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    p.edit().putBoolean(KEY_BATTERY_PROMPTED, true).apply()"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
+            line="149"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                Uri.parse(&quot;package:$packageName&quot;),"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
+            line="160"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putString(MainActivity.KEY_MIRROR_MODE, mode).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="28"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putString(MainActivity.KEY_MIRROR_MODE, m).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="37"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putInt(MainActivity.KEY_MIRROR_TOP, value.top)"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="48"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putInt(MainActivity.KEY_AUTO_TOP, value.top)"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="57"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_AUTO_STRETCH, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="65"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putInt(MainActivity.KEY_AUTO_DPI, dpi).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityTft.kt"
+            line="75"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="283"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="288"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="298"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="306"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="313"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(&quot;,&quot;)).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="335"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                        prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()"
+        errorLine2="                        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="347"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                            prefs().edit()"
+        errorLine2="                            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
+            line="372"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="            if (card.visibility == View.VISIBLE &amp;&amp; card.height > 0) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCameraBands.kt"
+            line="183"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="            if (card.visibility == View.VISIBLE &amp;&amp; card.height > 0) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCameraBands.kt"
+            line="213"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        if (v.visibility == View.VISIBLE &amp;&amp; v.height > 0) {"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCameraDoors.kt"
+            line="79"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putInt(MainActivity.KEY_MAP_TYPE, type).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCameraDoors.kt"
+            line="211"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MapRouteOverlay.kt"
+            line="161"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="            canvas.save()"
+        errorLine2="            ~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/MapTilesProbeActivity.kt"
+            line="144"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="    val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)"
+        errorLine2="              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/MirrorPaintLoop.kt"
+            line="206"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            prefs.edit().putString(KEY_LAST, today).apply()"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/RadarStore.kt"
+            line="160"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/ReclaimOnScreenOffPrefs.kt"
+            line="35"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)"
+        errorLine2="        ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/RouteStore.kt"
+            line="137"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/kove/SilentAudioPlayer.kt"
+            line="111"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="    private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftFrameSource.kt"
+            line="78"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="    private val panelBmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftFrameSource.kt"
+            line="82"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="                panelCanvas.save()"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftFrameSource.kt"
+            line="167"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        PreferenceManager.getDefaultSharedPreferences(context).edit()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/TftInsetsStore.kt"
+            line="21"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="                        layer = Bitmap.createBitmap(layerWidth, layerHeight, Bitmap.Config.ARGB_8888)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftMapSource.kt"
+            line="208"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val tel = if (telemetryCard.visibility == View.VISIBLE &amp;&amp; telemetryCard.height > 0)"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="24"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val rc = if (routeCard.visibility == View.VISIBLE &amp;&amp; routeCard.height > 0) MirrorService.TFT_HEIGHT - (bandTop + routeCard.top) else 0"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="26"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    if (layersCard.visibility == View.VISIBLE) layersCard.height + skin.dp(KoveSpace.GAP.toInt()) else 0"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="63"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    telemetryHpx = if (telemetryCard.visibility == View.VISIBLE) telemetryCard.measuredHeight else 0"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="88"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val routeTop = if (routeCard.visibility == View.VISIBLE &amp;&amp; routeCard.height > 0) routeCard.top else null"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="94"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val layersBottom = if (layersCard.visibility == View.VISIBLE &amp;&amp; layersCard.height > 0) layersCard.bottom else null"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="95"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val footerHeight = if (guidance.footer.visibility == View.VISIBLE) guidance.footer.measuredHeight else 0"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="105"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val telemetryTop = if (telemetryCard.visibility == View.VISIBLE &amp;&amp; telemetryCard.measuredHeight > 0)"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="128"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val telemetryHeight = if (telemetryCard.visibility == View.VISIBLE) telemetryCard.height else 0"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="143"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="    val radarHeightUsed = if (radarCard.visibility == View.VISIBLE) radarCard.height else 0"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="166"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="    val row = if (resultsBox.childCount > 0) resultsBox.getChildAt(0) else null"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelBands.kt"
+            line="181"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        MirrorService.TFT_HEIGHT, guidance.header.visibility == VISIBLE, guidance.header.measuredHeight,"
+        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="177"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        MirrorService.TFT_HEIGHT, guidance.footer.visibility == VISIBLE, guidance.footer.measuredHeight,"
+        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="181"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="                if (uiMirrored &amp;&amp; (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="495"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="                if (uiMirrored &amp;&amp; (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="495"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="                if (uiMirrored &amp;&amp; (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="495"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="                if (uiMirrored &amp;&amp; (radarCard.visibility == VISIBLE || lineCard.visibility == VISIBLE))"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelOverlay.kt"
+            line="495"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        radarStack.visibility = if (uiMirrored &amp;&amp; (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="449"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        radarStack.visibility = if (uiMirrored &amp;&amp; (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="449"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        radarStack.visibility = if (uiMirrored &amp;&amp; (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE"
+        errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="449"
+            column="92"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        radarStack.visibility = if (uiMirrored &amp;&amp; (radarCard.visibility == View.VISIBLE || lineCard.visibility == View.VISIBLE)) View.VISIBLE else View.GONE"
+        errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="449"
+            column="92"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="        while (telemetryCard.childCount > 0) telemetryCard.removeViewAt(telemetryCard.childCount - 1)"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="521"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="            if (telemetryCard.childCount > 0) lp.topMargin = skin.dp(KoveSpace.XS.toInt())"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="525"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        RingMount.mounted(v.isAttachedToWindow, treeLive, v.visibility == View.VISIBLE)"
+        errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRing.kt"
+            line="100"
+            column="59"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="        val save = canvas.save()"
+        errorLine2="                   ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRing.kt"
+            line="481"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="            if (row.childCount > 0) lp.leftMargin = dp(KoveSpace.SM.toInt())"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="214"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="                val save = canvas.save()"
+        errorLine2="                           ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelSkin.kt"
+            line="268"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="            val on = (0 until tilesBox.childCount).filter { tilesBox.getChildAt(it).visibility == View.VISIBLE }"
+        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelTiles.kt"
+            line="89"
+            column="61"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        headerVis = g.header.visibility == View.VISIBLE,"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelTrace.kt"
+            line="89"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        footerVis = g.footer.visibility == View.VISIBLE,"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelTrace.kt"
+            line="93"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="        if (tilesBox.childCount > 0) lp.topMargin = skin.dp(KoveSpace.GAP.toInt())"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelTree.kt"
+            line="207"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Bitmap.scale` instead?"
+        errorLine1="    fun copyForUi(bmp: Bitmap): Bitmap = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, false)"
+        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/TftPreview.kt"
+            line="36"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="        if (view.visibility == View.VISIBLE &amp;&amp; view.height > 0 &amp;&amp;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftSdkGuidanceWalls.kt"
+            line="75"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(REDUCTION, value).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/TftSdkScaleStore.kt"
+            line="18"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(&quot;,&quot;)).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="139"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putInt(MainActivity.KEY_MAP_TYPE, t).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="150"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_TRAFFIC, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="156"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_VOICE, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="162"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="169"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_RADAR_WATCH, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="175"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_MIRROR, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="181"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs().edit().putBoolean(MainActivity.KEY_TFT_UI, on).apply()"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftUiOps.kt"
+            line="191"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withClip` instead?"
+        errorLine1="        canvas.save()"
+        errorLine2="        ~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/TiledMapProbeView.kt"
+            line="55"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        PreferenceManager.getDefaultSharedPreferences(context.applicationContext)"
+        errorLine2="        ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/wifi/WifiProbe.kt"
+            line="151"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                cue.text = &quot;$arrow volumen $pct%&quot;"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/AutoPreviewActivity.kt"
+            line="62"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                cue.text = &quot;$arrow volumen $pct%&quot;"
+        errorLine2="                                  ~~~~~~~~~">
+        <location
+            file="src/debug/java/es/penlopjo/kovenav/debug/AutoPreviewActivity.kt"
+            line="62"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        radarTitle.text = &quot;Radar · $meters&quot;"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="399"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        radarTitle.text = &quot;Radar · $meters&quot;"
+        errorLine2="                           ~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
+            line="399"
+            column="28"/>
+    </issue>
+
+</issues>
