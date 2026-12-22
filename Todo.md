@@ -107,9 +107,13 @@ sin reproducir en el móvil).
 
 ### T0.3 Puerta `RouteOps.replaceRoute(ctx, list, tag)`
 La usan T1.1, T1.5 y T3.2.
-- [ ] Escribe `KoveRuntime.route`, coordenadas (`RouteStore.rememberCoord`), `RouteStore.save`,
+- [x] Escribe `KoveRuntime.route`, coordenadas (`RouteStore.rememberCoord`), `RouteStore.save`,
       `KoveRuntime.nav?.invalidateVariants()` y log con `tag`.
-- [ ] Con guía en marcha, no sustituye: devuelve `false` y lo dice en el log.
+- [x] Con guía en marcha, no sustituye: devuelve `false` y lo dice en el log.
+
+Hecho: puerta en `core/RouteOps.kt` + `RouteReplaceTest` (3, contexto de preferencias en memoria;
+primera prueba que cruza `RouteStore.save`, de ahí la dependencia de test `org.json:json`). La lista
+vacía vacía la carta y borra la línea del SDK (`clearPreviewRoute`), como `clearRoute`.
 
 ### T0.4 Fuente común de posición (`RideFix`)
 `KoveState.position` no tiene velocidad, rumbo ni hora y puede estar caducada. El feed GPS de
@@ -379,7 +383,7 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 | --- | --- | --- |
 | T0.1 GPX exportado | [x] | |
 | T0.2 Paradas importadas | [x] | sí |
-| T0.3 replaceRoute | [ ] | |
+| T0.3 replaceRoute | [x] | |
 | T0.4 RideFix | [ ] | |
 | T0.5 RideAlerter | [ ] | |
 | T0.6 Unidades odómetro | [ ] | sí |

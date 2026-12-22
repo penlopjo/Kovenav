@@ -206,7 +206,11 @@ sólo cuando el anillo está dentro de la sección, y esta pantalla no tiene scr
 ## Todas las escrituras de ruta pasan por `RouteOps`
 
 `RouteOps.appendWp`, `RouteOps.removeWp`, `RouteOps.moveWp`, `RouteOps.clearRoute(ctx, tag)`,
-`RouteOps.invertWp(ctx, tag)`. Ajustes, la carta del mapa, la carta de la Kove
+`RouteOps.invertWp(ctx, tag)` y `RouteOps.replaceRoute(ctx, list, tag)` (Todo T0.3: sustituye la
+**carta entera** — GPX compartido, biblioteca guardada, ruta circular; registra las coordenadas de
+los stops `coord:` y guarda). **Con guía en marcha `replaceRoute` no sustituye**: devuelve `false`
+y registra `hay una guía en marcha: la carta no se sustituye` — un fichero no reescribe un viaje
+que el rider está haciendo (`RouteReplaceTest`). Ajustes, la carta del mapa, la carta de la Kove
 (`TftUiOps.clearRoute()` → tag `la TFT`) y la carta del teléfono escriben por estas puertas, así que
 **`KoveLog` nombra la superficie** en cada escritura; los
 escritores silenciosos `KoveRuntime.route.value = ...` + `RouteStore.save` de
@@ -223,7 +227,8 @@ ruta que invertir), fijada en `RouteOrderTest`.
   de rutas (`card/variants` y sus filas `card/alt::<n>`) **sí** se escanea. `PhoneGuidanceCards.kt`
   se escanea por la carta de radar, que no lleva teclas propias.
 - Pruebas JVM: `RouteCardRulesTest`, `CalcVariantsActiveTest`, `RouteVariantsTest`,
-  `RouteDrawTest`, `RouteFrameTest`, `RouteOrderTest`, `PanelSlotTest`, `MapBottomBandTest`. La
+  `RouteDrawTest`, `RouteFrameTest`, `RouteOrderTest`, `PanelSlotTest`, `MapBottomBandTest`,
+  `RouteReplaceTest`. La
   lista de qué fija cada clase está en `docs/testing.md`.
 - **Prueba física requerida**: la carta cuelga abajo a la izquierda en la Kove (600x1024 a 320 dpi),
   sus filas se plegan dentro, y la línea amarilla no pasa por detrás. Las filas `card/alt::<n>` de la

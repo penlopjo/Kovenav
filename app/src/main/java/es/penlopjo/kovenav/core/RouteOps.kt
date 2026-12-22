@@ -218,6 +218,35 @@ object RouteOps {
         KoveLog.add("ruta", "$tag invierte la ruta: el destino pasa a ser el primer stop")
     }
 
+    /** Todo T0.3: la puerta de **sustituir la carta entera** (GPX compartido, biblioteca
+     *  guardada, ruta circular): escribe la lista, registra las coordenadas de los stops
+     *  `coord:` (las trae la propia clave), guarda y avisa al SDK de que sus variantes ya no
+     *  valen. **Con guía en marcha no sustituye**: devuelve `false` y lo dice en el log — un
+     *  fichero no reescribe un viaje que el rider está haciendo. El `tag` nombra la superficie
+     *  en la línea del log (hard rule 6: toda escritura de ruta pasa por `RouteOps`, y el log
+     *  dice quién la escribió). */
+    fun replaceRoute(ctx: Context, list: List<Prediction>, tag: String): Boolean {
+        if (KoveState.navRunning.value) {
+            KoveLog.add("ruta", "$tag: hay una guía en marcha: la carta no se sustituye, para la guía primero")
+            return false
+        }
+        list.forEach { p ->
+            // Los stops `coord:` traen sus coordenadas en la clave (importaciones, rutas
+            // circulares); los de Places las trae `FetchPlace` y ya están registradas.
+            OsmRecalc.manualCoord(p.placeId)?.let { RouteStore.rememberCoord(p.placeId, it.first, it.second) }
+        }
+        KoveRuntime.route.value = list
+        RouteStore.save(ctx, list)
+        KoveRuntime.nav?.invalidateVariants()
+        if (list.isEmpty()) {
+            // La línea del SDK pintada es de la carta anterior: `Vaciar` la borra y esta puerta
+            // también, porque la carta queda vacía y la línea pintada ya no es de este viaje.
+            KoveRuntime.nav?.clearPreviewRoute(tag)
+        }
+        KoveLog.add("ruta", "$tag: la carta pasa a ${list.size} parada(s)")
+        return true
+    }
+
     /**
      * `●` on a **search result row** (the phone row and the painted Kove row, the same door): the stop
      * goes **into** the route at the km it projects on the corridor. The door answers **with an empty
