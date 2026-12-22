@@ -21,9 +21,14 @@ Tres puertas que viven juntas: la **fila de puntos** que entra en el pintor actu
 - **GeoJSON es `[lon, lat]`** (el estándar), y GPX/KML son atributos `lat`/`lon`: cada formato lee su
   orden con su decodificador, y la altitud se ignora (`[lon,lat,alt]` es legal). `points(pts)` da
   `lat to lng`, el tipo que consumen `MapCentre.frameOf` y `MapRouteOverlay`.
-- **`GpxKml.importFrom` manda el texto no-XML a `OsmRoute`**, así que *Importar ruta* acepta
+- **`GpxKml.importToRoute` manda el texto no-XML a `OsmRoute`**, así que *Importar ruta* acepta
   `.geojson` / `.polyline` / `.txt` junto a `.gpx` / `.kml`, y las carreteras importadas siguen viviendo
   en `RouteStore` (`rememberCoord`) y bajo *Limpiar rutas*.
+- **La ida y vuelta del GPX es código puro** (Todo T0.1, `GpxKmlTest`): `RouteStore.exportGpx` escribe
+  con `GpxKml.buildGpx` (`creator="KoveNav"`, los puntos como `wpt` **y** como `trkpt`, porque hay apps
+  que sólo leen tracks), y reimportar ese export pasa por `parseKoveNavGpx`, que lee **sólo los `wpt`**:
+  las mismas paradas, no dobladas. Los nombres con `& < > "` sobreviven al escape, y la prueba JVM
+camina el mismo código que la app (`XmlPullParser` necesita Android, la lectura KoveNav no).
 - **Guiar una carretera OSM necesita sus propios pasos (próxima fase)**: el `Navigator` del SDK no
   puede guiar una carretera que Google no calculó, así que esa guía corre con el turn-by-turn del
   router (OSRM/Valhalla `maneuver`/`distance`/`instruction`) por `StepsDataService`/`TtsQueue`, con la

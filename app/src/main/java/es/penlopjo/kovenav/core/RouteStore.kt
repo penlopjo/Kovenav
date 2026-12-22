@@ -153,35 +153,21 @@ object RouteStore {
      * autocomplete has place ids, not coordinates, until `FetchPlace` runs.
      */
     fun exportGpx(context: Context, route: List<Prediction>): File? {
-        val pts = route.mapNotNull { p -> _coords.value[p.placeId]?.let { p to it }}
+        val pts = route.mapNotNull { p ->
+            _coords.value[p.placeId]?.let { GpxKml.Point(lat = it.first, lon = it.second, name = p.primary) }
+        }
         if (pts.isEmpty()) {
             KoveLog.add("route", "sin coordenadas: la ruta sólo tiene nombres de lugar")
             return null
         }
         val dir = File(context.getExternalFilesDir(null), "routes")
         if (!dir.exists()) dir.mkdirs()
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+        val now = Date()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(now)
         val file = File(dir, "kovenav-$stamp.gpx")
-        val body = buildString {
-            appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
-            appendLine("""<gpx version="1.1" creator="KoveNav" xmlns="http://www.topografix.com/GPX/1/1">""")
-            appendLine("""<metadata><name>KoveNav route</name><time">${
-                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).format(Date())
-            }</time></metadata>""")
-            pts.forEach { (p, c) ->
-                appendLine(
-                    """<wpt lat="${c.first}" lon="${c.second}"><name>${
-                        p.primary.escapeXml()
-                    }</name></wpt>""",
-                )
-            }
-            appendLine("""<trk><name>KoveNav</name><trkseg>""")
-            pts.forEach { (p, c) ->
-                appendLine("""<trkpt lat="${c.first}" lon="${c.second}"><name>${p.primary.escapeXml()}</name></trkpt>""")
-            }
-            appendLine("""</trkseg></trk>""")
-            appendLine("""</gpx>""")
-        }
+        // The text is built by the pure `GpxKml.buildGpx`, so the JVM test does the round
+        // trip export -> re-import and the writer and the reader cannot drift (Todo T0.1).
+        val body = GpxKml.buildGpx(pts, now)
         return try {
             file.writeText(body)
             KoveLog.add("route", "GPX escrito: ${file.absolutePath} (${pts.size} puntos)")
@@ -191,7 +177,4 @@ object RouteStore {
             null
         }
     }
-
-    private fun String.escapeXml(): String =
-        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }

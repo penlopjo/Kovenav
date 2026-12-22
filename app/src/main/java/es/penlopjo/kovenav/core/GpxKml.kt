@@ -7,6 +7,9 @@ import es.penlopjo.kovenav.ui.Prediction
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Imports touring routes into KoveNav: GPX (`wpt`, `trkpt`) and KML (`Placemark` point
@@ -14,6 +17,11 @@ import java.io.StringReader
  * waypoints, and their coordinates are registered in [RouteStore] so the TFT panel
  * draws the line the same second the file is picked — no Places call needed, the file
  * already has the coordinates.
+ *
+ * A GPX written by [buildGpx] (`creator="KoveNav"`) carries the same points twice
+ * (`wpt` + `trkpt`, because some apps only read tracks), so re-importing one of those
+ * files with the generic reader would double every stop: those files go through
+ * [parseKoveNavGpx], a pure reader that takes only the `wpt`.
  *
  * A long tour GPX has hundreds of track points; the Kove panel draws them all, so
  * [simplify] keeps the route readable: every `stride`-th point, always keeping the
@@ -33,6 +41,7 @@ object GpxKml {
      *  never walks this branch ([OsmRouteTest] proves the two decoders). */
     fun parse(text: String, fileName: String): List<Point> {
         val t = text.trim()
+        if (isKoveNavGpx(t)) return parseKoveNavGpx(t, fileName)
         if (t.isNotEmpty() && !t.startsWith("<")) {
             val pts = OsmRoute.decode(text, fileName).map { Point(it.latitude, it.longitude, "") }
             if (pts.isEmpty()) {
@@ -92,6 +101,98 @@ object GpxKml {
         } catch (e: Exception) {
             KoveLog.add("route", "analizar $fileName falló: ${e.message}")
             emptyList()
+        }
+    }
+
+    /** Writes the GPX text of [points]: one `<wpt>` per point plus the same points as a
+     *  `<trk>` segment (apps that only read tracks need it). Pure — no Android — so the
+     *  JVM test does the round trip [buildGpx] → [parseKoveNavGpx]. */
+    fun buildGpx(points: List<Point>, date: Date): String = buildString {
+        appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+        appendLine("""<gpx version="1.1" creator="KoveNav" xmlns="http://www.topografix.com/GPX/1/1">""")
+        appendLine("""<metadata><name>KoveNav route</name><time>${
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).format(date)
+        }</time></metadata>""")
+        points.forEach { p ->
+            appendLine(
+                """<wpt lat="${p.lat}" lon="${p.lon}"><name>${
+                    p.name.escapeXml()
+                }</name></wpt>""",
+            )
+        }
+        appendLine("""<trk><name>KoveNav</name><trkseg>""")
+        points.forEach { p ->
+            appendLine("""<trkpt lat="${p.lat}" lon="${p.lon}"><name>${p.name.escapeXml()}</name></trkpt>""")
+        }
+        appendLine("""</trkseg></trk>""")
+        appendLine("""</gpx>""")
+    }
+
+    /** True when the text is a GPX written by [buildGpx] (`creator="KoveNav"`). */
+    fun isKoveNavGpx(text: String): Boolean =
+        GPX_OPEN_RE.find(text)?.value?.let { CREATOR_KOVE_NAV_RE.containsMatchIn(it) } == true
+
+    /** Reads a KoveNav GPX export with a pure regex parser (`XmlPullParser` needs Android,
+     *  so the JVM test never walks it): only `<wpt>` elements are taken, so re-importing
+     *  an export never duplicates the stops. */
+    fun parseKoveNavGpx(text: String, fileName: String): List<Point> {
+        val points = WPT_BLOCK_RE.findAll(text).mapNotNull { m ->
+            val attrs = m.groupValues[1]
+            val lat = ATTR_LAT_RE.find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            val lon = ATTR_LON_RE.find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            val name = NAME_RE.find(m.groupValues[2])?.groupValues?.get(1)?.unescapeXml().orEmpty()
+            Point(lat, lon, name)
+        }.toList()
+        if (points.isEmpty()) {
+            KoveLog.add("route", "$fileName no tenía puntos (wpt de un GPX KoveNav)")
+        }
+        return points
+    }
+
+    private val GPX_OPEN_RE = Regex("""<gpx\b[^>]*>""")
+    private val CREATOR_KOVE_NAV_RE = Regex("""creator\s*=\s*["']KoveNav["']""")
+    private val WPT_BLOCK_RE = Regex("""<wpt\b([^>]*)>(.*?)</wpt>""", setOf(RegexOption.DOT_MATCHES_ALL))
+    private val ATTR_LAT_RE = Regex("""\blat\s*=\s*"([^"]+)"""")
+    private val ATTR_LON_RE = Regex("""\blon\s*=\s*"([^"]+)"""")
+    private val NAME_RE = Regex("""<name>(.*?)</name>""", setOf(RegexOption.DOT_MATCHES_ALL))
+
+    private fun String.escapeXml(): String =
+        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+    private fun String.unescapeXml(): String {
+        // `src` is the receiver: inside `buildString` the bare `length`/`indexOf` would
+        // resolve to the StringBuilder being built (0 at the start, so the loop never ran).
+        val src = this
+        return buildString {
+            var i = 0
+            while (i < src.length) {
+                val c = src[i]
+                if (c == '&') {
+                    val end = src.indexOf(';', i)
+                    if (end > i) {
+                        val entity = src.substring(i + 1, end)
+                        val decoded = when {
+                            entity == "amp" -> "&"
+                            entity == "lt" -> "<"
+                            entity == "gt" -> ">"
+                            entity == "quot" -> "\""
+                            entity == "apos" -> "'"
+                            entity.startsWith("#x") || entity.startsWith("#X") ->
+                                entity.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
+                            entity.startsWith("#") ->
+                                entity.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                            else -> null
+                        }
+                        if (decoded != null) {
+                            append(decoded)
+                            i = end + 1
+                            continue
+                        }
+                    }
+                }
+                append(c)
+                i++
+            }
         }
     }
 

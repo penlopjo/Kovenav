@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **87 clases y 584 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **88 clases y 590 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -245,7 +245,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 87 clases
+powershell -File tools/test-jvm.ps1                                    # las 88 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -309,6 +309,11 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   bandas de voz 400/120/150 con memoria por paso, la URL `lon,lat`, la línea polyline/GeoJSON/GPX, y el
   **recálculo fuera de la ruta** (`OsmRecalcTest`: 8 s sostenidos, no repite en 120 s, el rider entra
   primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
+- `GpxKmlTest` (6) — la ida y vuelta del GPX en código puro: `buildGpx` escribe (`wpt` + `trkpt`),
+  `parseKoveNavGpx` lee **sólo los `wpt`** (reimportar un export no duplica paradas), el reconocimiento
+  por `creator="KoveNav"`, los nombres con `& < > "` sobreviven al escape, el orden de los atributos no
+  importa, un fichero sin `wpt` lee vacío, y una vuelta cerrada (inicio = fin) entra con sus dos
+  paradas gemelas.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

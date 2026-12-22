@@ -83,11 +83,11 @@ haber Internet: reutiliza la petición de red móvil de `mirror/TftMapFetch.kt` 
 
 ### T0.1 Arreglar el GPX exportado
 `core/RouteStore.kt`, `exportGpx`: escribe `<time">` (XML mal formado).
-- [ ] Cambiar a `<time>`.
-- [ ] El fichero lleva `wpt` y `trkpt` iguales: reimportarlo duplica las paradas. En
+- [x] Cambiar a `<time>`. — **Ya era correcto en el código** (`<time>...</time>`); manda el código.
+- [x] El fichero lleva `wpt` y `trkpt` iguales: reimportarlo duplica las paradas. En
       `core/GpxKml.kt`, si `creator="KoveNav"`, leer solo `wpt`.
-- [ ] Test de ida y vuelta (extrae la construcción del texto y el parseo a funciones puras si usan
-      clases de Android).
+- [x] Test de ida y vuelta (extrae la construcción del texto y el parseo a funciones puras si usan
+      clases de Android). Hecho: `GpxKml.buildGpx` / `GpxKml.parseKoveNavGpx` puros + `GpxKmlTest` (6).
 
 ### T0.2 Paradas importadas sin coordenadas para el SDK
 `GpxKml.importToRoute` crea `placeId = "import:<fichero>:<i>"`. `RouteOps.destinationsOf` solo usa
@@ -372,7 +372,7 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 
 | tarea | estado | [campo] pendiente |
 | --- | --- | --- |
-| T0.1 GPX exportado | [ ] | |
+| T0.1 GPX exportado | [x] | |
 | T0.2 Paradas importadas | [ ] | |
 | T0.3 replaceRoute | [ ] | |
 | T0.4 RideFix | [ ] | |
