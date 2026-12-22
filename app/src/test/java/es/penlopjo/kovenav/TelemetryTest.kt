@@ -90,4 +90,22 @@ class TelemetryTest {
         assertEquals("pintado: telemetría · 1 fila(s)", Telemetry.paintLine(setOf("battery")))
         assertTrue(Telemetry.paintLine(emptySet()).contains("0 fila(s)"))
     }
+
+    /** Todo T0.6: la unidad del odómetro y del viaje vive en **una sola función**
+     *  ([Telemetry.bikeKm], factor inferido 0,1 — décimas de km). Los logs de `tmp/` midieron
+     *  el cuadro: `total` avanza de 10 en 10 (cuantizado a 1 km) y `subtotal` muestra décimas
+     *  (4395 = 439,5 km). Si el rider confirma que la unidad es otra, el factor cambia en un
+     *  único sitio y esta prueba lo camina. */
+    @Test
+    fun `the odometer unit has a single door`() {
+        // Los crudos de campo: total 4570 -> 457,0 km; subtotal 4395 -> 439,5 km.
+        assertEquals(457.0, Telemetry.bikeKm(4570), 1e-9)
+        assertEquals(439.5, Telemetry.bikeKm(4395), 1e-9)
+        assertEquals(0.0, Telemetry.bikeKm(0), 1e-9)
+        // La palabra que el rider lee, con la unidad y el centinela -1 como `-`. El decimal
+        // sigue el locale del teléfono (la regla de `rangeLabel`/`fuelLabel`: en España `457,0`).
+        assertEquals("457,0 km", Telemetry.odoLabel(4570))
+        assertEquals("439,5 km", Telemetry.odoLabel(4395))
+        assertEquals("-", Telemetry.odoLabel(-1))
+    }
 }

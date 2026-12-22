@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -99,7 +100,7 @@ internal fun PhoneUiSettingsScreen(
     Section("Moto (telemetría del BLE de control)") {
         if (bike.version.isNotEmpty() || bike.odometer >= 0 || bike.tirePressure >= 0) {
             Text(
-                "Moto: odómetro ${bike.odometer} · viaje ${bike.trip} · presión " +
+                "Moto: odómetro ${Telemetry.odoLabel(bike.odometer)} · viaje ${Telemetry.odoLabel(bike.trip)} · presión " +
                     "${bike.tirePressure} · aceite ${bike.remainingOil} · " +
                     "autonomía ${bike.endurance} · firmware ${bike.version}",
                 fontSize = KoveSp.META.sp,

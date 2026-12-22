@@ -55,6 +55,24 @@ object Telemetry {
 
     fun fuelOf(bike: BikeInfo): Double? = if (bike.remainingOil < 0) null else bike.remainingOil.toDouble()
 
+    /** **La unidad del odómetro y del viaje de la cabecera** (Todo T0.6): los crudos `total` y
+     *  `subtotal` (msg_id 10, item 2) parecen ir en **décimas de km** — inferido, sin
+     *  especificación: en los logs de `tmp/` el `total` avanza de 10 en 10 (4300 → 4310; el
+     *  cuadro lo cuantiza a 1 km) y el `subtotal` muestra décimas (4395 = 439,5 km). **El
+     *  rider lo confirma** comparando el odómetro del cuadro con la línea de Ajustes (Todo
+     *  T0.6, campo); si la unidad resultara ser km, el factor es 1.0 y **este es el único
+     *  sitio donde cambia**.
+     *  El -1 de `BikeInfo` es el centinela de «la cabecera no ha mandado el campo»: [odoLabel]
+     *  lo guarda antes de llamar, igual que [rangeLabel] y [fuelLabel]. */
+    const val BIKE_KM_FACTOR = 0.1
+
+    /** El crudo de la cabecera (`total`/`subtotal`) en km: la única puerta de su unidad. */
+    fun bikeKm(raw: Int): Double = raw * BIKE_KM_FACTOR
+
+    /** El odómetro o el viaje en la palabra que el rider lee: `457,0 km`; sin lectura `-`
+     *  (la regla de [rangeLabel]: el valor que falta es `-`). */
+    fun odoLabel(raw: Int): String = if (raw < 0) "-" else "${"%.1f".format(bikeKm(raw))} km"
+
     /** **Las lecturas indexadas por la palabra que el rider lee** (`Bat`, `Aut`, `Comb`), no por el nombre
      *  interno de la fila. **El crash del 2026-11-27** fue una carta del teléfono que pedía `values["Bat"]` a un
      *  mapa indexado por `battery`, y `getValue` de Kotlin reventó con `NoSuchElementException` (la letra es de

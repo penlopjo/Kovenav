@@ -146,7 +146,15 @@ buecer **no** mira el interruptor (comportamiento del radar, intacto). `RideAler
 En los logs de `tmp/`, `subtotal` y `total` de `BleClient.parseTelemetry` parecen ir en décimas de km
 (inferido, sin especificación). Ajustes los imprime en crudo.
 - [ ] Pedir al rider el odómetro del cuadro y compararlo con la línea de Ajustes.
-- [ ] Guardar el factor en una sola función de `core/Telemetry.kt` y usarla en todas partes.
+- [x] Guardar el factor en una sola función de `core/Telemetry.kt` y usarla en todas partes.
+
+Hecho (código): `Telemetry.bikeKm(raw)` es la única puerta de la unidad (factor `BIKE_KM_FACTOR = 0,1`,
+inferido), y `Telemetry.odoLabel` pinta la palabra del rider (`457,0 km`; sin lectura `-`). La línea de
+Ajustes ya no imprime en crudo. Evidencia de los logs de `tmp/`: `total` avanza de 10 en 10 (4300 → 4310;
+el cuadro cuantiza a 1 km) y `subtotal` muestra décimas (4395 = 439,5 km); la progresión 174 → 304 → 439 →
+457 km entre sesiones es coherente con una misma bici. Falta el [campo]: el rider compara el odómetro del
+cuadro con la línea de Ajustes; si la unidad no son décimas, el factor cambia en un único sitio
+(`TelemetryTest` lo camina).
 
 ---
 
