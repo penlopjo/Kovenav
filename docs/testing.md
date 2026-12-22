@@ -498,9 +498,14 @@ powershell -File tools/sweeps.ps1 -Apply   # los dos token sweeps (EDITAN) + la 
   diff), así que correrlos antes de un commit es seguro.
 - La cadena de cierre de una tarea es `test-jvm.ps1`, `sweeps.ps1`, el lint con baseline
   (`gradlew :app:lintDebug`) y `root-sweep.ps1`. El lint lleva `app/lint-baseline.xml`: los
-  hallazgos revisados a mano (las llamadas de ubicación del SDK con permisos que la app ya pide)
-  viven ahí; un error **nuevo** rompe el build, los de la baseline no. Los warnings se reportan
-  pero nunca son fatales.
+  hallazgos revisados a mano viven ahí — las llamadas de ubicación del SDK
+  (`followMyLocation`, `requestLocationUpdates`) ya envueltas en `runCatching` con su línea de
+  log para el rider, y los `StaticFieldLeak` de singletons que guardan el contexto de la
+  aplicación (`BleAutoConnect.activeContext`, `KoveRuntime.ble`/`display`, revisados el
+  2026-12-22: ninguno es fuga real); un error **nuevo** rompe el build, los de la baseline no.
+  Los warnings se reportan pero nunca son fatales. Para regenerar el baseline: borrar el
+  fichero y correr `lintDebug` (el primer run falla porque los errores dejan de filtrarse, pero
+  reescribe el baseline; el segundo pasa).
 
 ## Benchmarks de campo
 
