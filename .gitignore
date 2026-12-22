@@ -18,6 +18,7 @@
 # Machine-local config and the API key (the key is never committed, never printed)
 local.properties
 /secrets.properties
+/keystore.properties
 /.git-commit-msg.txt
 
 # The scratch area of the tests, probes, benchmarks and field sessions: every artifact of a

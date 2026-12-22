@@ -38,6 +38,9 @@ Package: `es.penlopjo.kovenav`
 - `secrets.properties` holds `MAPS_API_KEY` (gitignored, never commit it, never print its value).
 - `local.defaults.properties` is the fallback used by the `secrets-gradle-plugin`.
 - Key is injected as manifest placeholder and as `BuildConfig.MAPS_API_KEY`.
+- `keystore.properties` (gitignored, never commit it, same rules) feeds the release
+  signing in `app/build.gradle.kts`: `storeFile`, `storePassword`, `keyAlias`,
+  `keyPassword`. Without it the release builds unsigned, exactly as before.
 
 ## Hardware del rider
 

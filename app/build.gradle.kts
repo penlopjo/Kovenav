@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -11,6 +13,18 @@ secrets {
     propertiesFileName = "secrets.properties"
     defaultPropertiesFileName = "local.defaults.properties"
 }
+
+// Release signing (C5, 2026-12-22). The keystore never lives in the repo: if
+// `keystore.properties` (gitignored, same rules as secrets.properties) exists at the
+// repo root the release build is signed with it; without it the release stays unsigned,
+// exactly as before, so a clean clone still builds. Expected keys:
+//   storeFile=<path, relative to the repo root or absolute>
+//   storePassword=...  keyAlias=...  keyPassword=...
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val hasKeystore = !keystoreProps.getProperty("storeFile").isNullOrBlank()
 
 android {
     namespace = "es.penlopjo.kovenav"
@@ -33,6 +47,16 @@ android {
         // BuildConfig.MAPS_API_KEY and as the ${MAPS_API_KEY} manifest placeholder.
     }
 
+    if (hasKeystore) {
+        signingConfigs {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             // AGP 9's unified switch: `enable = true` turns on R8 code shrinking AND resource
@@ -44,6 +68,7 @@ android {
             optimization {
                 enable = true
             }
+            if (hasKeystore) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
