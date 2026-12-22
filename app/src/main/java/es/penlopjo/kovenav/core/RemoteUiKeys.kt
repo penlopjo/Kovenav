@@ -179,6 +179,10 @@ object RemoteUiKeys {
     const val MAIN_EXPORT_GPX = "main-export-gpx"
     /** `Importar GPX/KML`: el track se reemplaza con el fichero elegido. */
     const val MAIN_IMPORT_GPX = "main-import-gpx"
+    /** `Añadir gasolinera en ruta` (Todo T1.3): busca con `PlacesSearch.nearby` alrededor del km
+     *  `actual + 0,6 × autonomía`, filtra por distancia a la ruta (`RoadPois.projectFull`) e inserta
+     *  con `RouteOps.insertStopInRoute`. Sólo de teléfono (el menú no se espeja). */
+    const val MAIN_FUEL_STOP = "main-fuel-stop"
     /** El interruptor `Simular` (guía sin mover la moto). */
     const val MAIN_SIMULATE = "main-simulate"
     /** La velocidad de la simulación. Un `Slider` no se arrastra con el mando, así que

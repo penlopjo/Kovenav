@@ -53,6 +53,7 @@ internal fun PhoneUiTracksScreen(
     val onClearRoute = act.onClearRoute
     val onExportGpx = act.onExportGpx
     val onImportRoute = act.onImportRoute
+    val onAddFuelStop = act.onAddFuelStop
     val onRemoveFromRoute = act.onRemoveFromRoute
     val onShowMap = act.onShowMap
     val onStartNav = act.onStartNav
@@ -179,6 +180,27 @@ internal fun PhoneUiTracksScreen(
                     .remoteUiTarget(RemoteUiKeys.MAIN_IMPORT_GPX, "Importar GPX/KML", onImportRoute)
                     .remoteUiRing(RemoteUiKeys.MAIN_IMPORT_GPX, KoveShape.FIELD.dp),
             ) { Text("Importar GPX/KML", maxLines = 1) }
+        }
+        // **Añadir gasolinera en ruta** (Todo T1.3): busca con Places alrededor del km
+        // `actual + 0,6 × autonomía` e inserta la más cercana a la ruta. Se habilita sólo con track
+        // (la puerta lo pide: «en ruta»), y registra su clave sólo cuando puede pulsarse (la regla
+        // del anillo de esta carta: un anillo sobre un botón disabled es una pulsación que no responde).
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            OutlinedButton(
+                onClick = onAddFuelStop,
+                enabled = canNav,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (canNav) {
+                            Modifier
+                                .remoteUiTarget(RemoteUiKeys.MAIN_FUEL_STOP, "Añadir gasolinera en ruta", onAddFuelStop)
+                                .remoteUiRing(RemoteUiKeys.MAIN_FUEL_STOP, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ),
+            ) {
+                Text("Añadir gasolinera en ruta", maxLines = 1)
+            }
         }
         // A switch is a **toggle**: `●` writes the opposite of the value being
         // drawn, so the log line is the press the rider sees, not the value the

@@ -5,6 +5,8 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RangeWarning
+import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
@@ -65,6 +67,10 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         battery = Telemetry.pctLabel(KoveState.batteryPct.value),
         range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
         fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
+        // **La firma del banner de autonomía** (Todo T1.3): el texto que la carta pinta (vacío si no hay
+        // aviso). La firma es la lectura pintada: un aviso que se enciende, se apaga o cambia sus km
+        // repinta sólo el banner (`PanelLayers.RANGE`), y el latido de la GPS no lo toca.
+        rangeBanner = RangeWarning.bannerText(RangeWatcher.status.value).orEmpty(),
         lineData = listOf(
             KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,
             KoveRuntime.roadPois.value, KoveRuntime.roadPoiCats.value, KoveRuntime.radars.value,

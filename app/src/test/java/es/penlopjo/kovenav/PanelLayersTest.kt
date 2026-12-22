@@ -48,6 +48,7 @@ class PanelLayersTest {
         battery = "87 %",
         range = "sin dato",
         fuel = "sin dato",
+        rangeBanner = "",
     )
 
     @Test
@@ -144,7 +145,7 @@ class PanelLayersTest {
     /** A section the panel does not know is not a section: the order is the whole set. */
     @Test
     fun `the order is the whole set of sections`() {
-        assertEquals(9, PanelLayers.ORDER.size)
+        assertEquals(10, PanelLayers.ORDER.size)
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
     }
@@ -164,6 +165,31 @@ class PanelLayersTest {
         assertTrue(PanelLayers.TELEMETRY in PanelLayers.GEOMETRY)
         // Un temblor que no cambia la lectura pintada no repinta.
         assertEquals(emptySet<String>(), PanelLayers.dirtySections(base, base.copy(battery = "87 %")))
+    }
+
+    /** **El banner de autonomía paga su propia sección** (Todo T1.3): la firma es el texto que la carta
+     *  pinta (`rangeBanner`), así que un aviso que se enciende, se apaga o cambia sus km repinta sólo
+     *  el banner; el latido de la GPS y la lectura de autonomía de la carta de telemetría no lo tocan. */
+    @Test
+    fun `the range banner pays its own section`() {
+        val warn = base.copy(rangeBanner = "Repostaje: faltan 180 km")
+        assertEquals(setOf(PanelLayers.RANGE), PanelLayers.dirtySections(base, warn))
+        // El banner se apaga: el texto vacío también es un cambio pintado.
+        assertEquals(setOf(PanelLayers.RANGE), PanelLayers.dirtySections(warn, base))
+        // Un aviso que cambia sus km (otro texto) repinta el banner.
+        assertEquals(
+            setOf(PanelLayers.RANGE),
+            PanelLayers.dirtySections(warn, base.copy(rangeBanner = "Repostaje: faltan 170 km")),
+        )
+        // El banner es geometría: su altura medida cambia el stack de arriba a la izquierda.
+        assertTrue(PanelLayers.RANGE in PanelLayers.GEOMETRY)
+        // Un latido de GPS no toca el banner, y una lectura de autonomía de la carta de telemetría
+        // tampoco: son secciones distintas (la firma es la lectura que cada carta pinta).
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
+        assertEquals(
+            setOf(PanelLayers.TELEMETRY),
+            PanelLayers.dirtySections(base, base.copy(range = "142 km")),
+        )
     }
 
     /** **La segunda mitad del coste** (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de

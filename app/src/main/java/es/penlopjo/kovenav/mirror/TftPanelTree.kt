@@ -59,6 +59,11 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
     radarCol.addView(radarMode, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = skin.dpf(KoveSpace.XS).toInt() })
     radarCard.addView(radarCol, skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+    // el banner del aviso de autonomía (Todo T1.3): va **el primero** del stack — un aviso de
+    // repostaje es lo que el rider tiene que ver — y es solo lectura (no registra clave).
+    rangeCard.addView(rangeText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    radarStack.addView(rangeCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
     radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
     // y las letras a la derecha, colgadas a la y del `lay` de la TFT.

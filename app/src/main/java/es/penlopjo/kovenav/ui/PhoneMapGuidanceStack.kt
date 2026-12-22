@@ -93,18 +93,23 @@ import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.kovePalNow
 import es.penlopjo.kovenav.core.RadarAhead
+import es.penlopjo.kovenav.core.RangeWarning
 
 /**
  * **El stack de guía de arriba a la izquierda, solo.** Sale de `PhoneMapScreen.kt` por la regla dura 9 de
  * AGENTS.md. La carta de giro de la app está **fuera** del teléfono: el panel de navegación del SDK
  * (cabecera de giros y carta de ETA) es el panel de guía del teléfono; la TFT tiene su propio panel
- * de guiado (`TftGuidance`), que no depende de este stack. Lo único que queda aquí es la carta de radar.
+ * de guiado (`TftGuidance`), que no depende de este stack. Lo único que queda aquí es la carta de radar
+ * y, desde Todo T1.3, el **banner del aviso de autonomía** (receta C: solo lectura, sin clave de
+ * anillo): cuelga de la misma ranura medida `guidance`, debajo de la sala de la carta del SDK, y va
+ * **el primero** — un aviso de repostaje es lo que el rider tiene que ver.
  */
 @Composable
 internal fun GuidanceStack(
     navRunning: Boolean,
     radarWatch: Boolean,
     radarAhead: RadarAhead?,
+    rangeStatus: RangeWarning.Status,
     night: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -115,7 +120,9 @@ internal fun GuidanceStack(
 // search is **not** drawn with a route loaded ([SearchRules]), so this column hangs at the room
 // the app has always left the SDK card, under the measured SDK wall.
 val ahead = radarAhead
-if (radarWatch && ahead != null) {
+val showRadar = radarWatch && ahead != null
+val showRange = rangeStatus.state == RangeWarning.State.WARN
+if (showRadar || showRange) {
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -128,7 +135,9 @@ if (radarWatch && ahead != null) {
             .topBandSlot(MapTopBand.SLOT_GUIDANCE),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
     ) {
-        RadarCard(ahead, night, navRunning)
+        // El aviso de autonomía primero (Todo T1.3): la carta de radar, después.
+        if (showRange) RangeBanner(rangeStatus)
+        if (showRadar && ahead != null) RadarCard(ahead, night, navRunning)
     }
 }
 }

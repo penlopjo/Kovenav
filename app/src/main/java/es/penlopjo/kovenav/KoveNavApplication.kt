@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLibraryStore
@@ -107,6 +108,9 @@ class KoveNavApplication : Application() {
         // La biblioteca de rutas y favoritos (Todo T1.2): se lee al arrancar, como el censo del
         // radar; un fichero corrupto deja la biblioteca vacía y lo dice su línea de log.
         RouteLibraryStore.init(this)
+        // El aviso de autonomía y repostaje (Todo T1.3): muestrea la cabecera y la ruta y publica
+        // su estado; la voz sale por el avisador, así que va después de su init.
+        RangeWatcher.start()
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)

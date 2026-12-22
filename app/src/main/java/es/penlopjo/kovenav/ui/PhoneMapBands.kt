@@ -85,6 +85,10 @@ import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RangeWarning
+import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveStroke
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveScroll
@@ -202,5 +206,39 @@ internal fun TelemetryCard(rows: List<String>, values: Map<String, String>, modi
                 maxLines = 1,
             )
         }
+    }
+}
+
+/**
+ * **El banner del aviso de autonomía y repostaje** (Todo T1.3, receta C): pinta el texto que
+ * [RangeWarning.bannerText] escribe en `core` — la misma mesa que lee la TFT, norma dura 3 —.
+ * **Superficie de solo lectura**: no registra clave de anillo (norma dura 2, la línea de progreso
+ * y la carta de telemetría son el precedente), y `tools/ring-keys.ps1` no ve clave nueva.
+ *
+ * El estado lo publica [es.penlopjo.kovenav.core.RangeWatcher]; el banner cuelga del stack de guía
+ * (la ranura `guidance` de la banda medida, debajo de la sala de la carta del SDK) para no pelear
+ * con el panel de giros. El borde es el acento de aviso (`pal.warn`, la misma carta de lenguaje que
+ * la carta de radar): un aviso que no destaca no es un aviso.
+ */
+@Composable
+internal fun RangeBanner(status: RangeWarning.Status, modifier: Modifier = Modifier) {
+    val text = RangeWarning.bannerText(status) ?: return
+    val pal = kovePalNow()
+    Row(
+        modifier = modifier
+            .width(260.dp)
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                stroke = KoveStroke.ACCENT,
+                accent = pal.warn,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+    ) {
+        Text("⛽", style = KoveType.cardTitle, color = pal.warn)
+        Text(text, style = KoveType.meta, color = pal.ink, maxLines = 3)
     }
 }

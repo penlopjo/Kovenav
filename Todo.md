@@ -226,19 +226,35 @@ corrupto, renombrar, favoritos). Falta el [campo]: probar con el rider.
 ### T1.3 Aviso de autonomía y repostaje
 **Objetivo:** avisar si la autonomía no llega al destino. **Depende de:** T0.3, T0.5.
 La moto es una 800X de **gasolina**: se buscan gasolineras, no puntos de carga.
-- [ ] Usar `Telemetry.rangeOf(KoveState.bike)` (`endurance`, km; sí llega en los logs).
+- [x] Usar `Telemetry.rangeOf(KoveState.bike)` (`endurance`, km; sí llega en los logs).
       Valores `<= 0` = sin dato. Añadir hora de la lectura y descartar lecturas viejas.
-- [ ] Los litros (`remaining_oil`) llegan **siempre a 0**: no usarlos.
-- [ ] `core/RangeWarning.kt` (puro): con ruta, avisa si `km_restantes > autonomía - reserva`
+- [x] Los litros (`remaining_oil`) llegan **siempre a 0**: no usarlos.
+- [x] `core/RangeWarning.kt` (puro): con ruta, avisa si `km_restantes > autonomía - reserva`
       (reserva por defecto 30 km, ajustable); sin ruta, si `autonomía <= reserva`. Con histéresis.
       Km restantes con `core/RouteLine.progress` y `core/RouteRoad`.
-- [ ] Banner de solo lectura en móvil y TFT (receta C, sin clave) y una frase de voz.
-- [ ] Puerta en `Gestión de tracks`: "Añadir gasolinera en ruta". Buscar con `PlacesSearch.nearby`
+- [x] Banner de solo lectura en móvil y TFT (receta C, sin clave) y una frase de voz.
+- [x] Puerta en `Gestión de tracks`: "Añadir gasolinera en ruta". Buscar con `PlacesSearch.nearby`
       alrededor del km `actual + 0,6 × autonomía`, filtrar por distancia a la ruta
       (`RoadPois.projectFull`) e insertar con `RouteOps.insertStopInRoute`.
       Las llamadas a Places se facturan: cachear y no repetir solas. No uses `RoadPois.refresh`
       (borra los POI compartidos).
-- [ ] Tests de la regla.
+- [x] Tests de la regla.
+
+**Hecho (código):** la regla vive en `core/RangeWarning.kt` (pura: `evaluate` con histéresis de 5 km,
+reserva de 30 km, lecturas más viejas de 10 min se descartan; `bannerText`/`voiceText` en las palabras
+del rider) y el muestreo en `core/RangeWatcher.kt` (merge de los Flows de cabecera/posición/ruta/Tbt,
+km restantes por `RouteLine.progress`/`RouteRoad`, voz por `RideAlerter` con episodio por encendido,
+una línea de log `autonomía:` por cambio de estado). La hora de la lectura es `BikeInfo.enduranceAt`
+(lo escribe `parseTelemetry` del `item` 3). Banner de móvil `RangeBanner` en el stack de guía
+(ranura `guidance` medida, solo lectura, sin clave) y banner de TFT `renderRange` (sección `autonomía`
+de `PanelLayers`, firmada como texto pintado `rangeBanner`, recolectado en `TftPanelWire`). Puerta
+`addFuelStopDoor` en `MainActivityRouteDoors.kt` (cache por celda 0,1°, radio 10 km, filtro
+perpendicular 1 km, inserción por `RouteOps.insertStopInRoute` con `rememberCoord` previo) y botón en
+`PhoneUiTracks` (clave `main-fuel-stop`, sólo de teléfono). **Tests:** `RangeWarningTest` (6) y
+`PanelLayersTest` ampliado (14). **Campo pendiente:** ver el aviso en carretera con la cabecera real
+(y comprobar que la reserva de 30 km es la que el rider quiere).
+
+`docs/range-warning.md` cuenta la regla, el watcher y la puerta.
 
 ### T1.4 Tiempo en la ruta
 **Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D.

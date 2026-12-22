@@ -338,6 +338,14 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal val radarLabel = skin.tv("", KoveSp.META, 0, lines = 2)
     internal val radarMode = skin.tv("", KoveSp.META, 0)
 
+    /** **El banner del aviso de autonomía y repostaje** (Todo T1.3, receta C): pinta el texto que
+     *  `RangeWarning.bannerText` escribe en `core` — la misma mesa que lee el banner del teléfono
+     *  (norma dura 3). Cuelga del `radarStack` (top-left), **encima** de la carta de radar, y es
+     *  **superficie de solo lectura**: no registra clave de anillo (norma dura 2; el precedente es la
+     *  línea de progreso y la carta de telemetría). */
+    internal val rangeCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
+    internal val rangeText = skin.tv("", KoveSp.META, 0, lines = 3)
+
     /** La **línea de la izquierda** de la TFT: la misma carta, la misma [RouteLine] y las mismas claves
      *  de color que `ui/PhoneRouteLine.kt` (ver [renderLine]). Cuelga del `radarStack` (top-left), debajo
      *  de la carta de radar, y es **read-only**: no registra clave, la puerta del
@@ -485,15 +493,16 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         if (PanelLayers.RESULTS in changed) renderResults(p)
         if (PanelLayers.CARD in changed) renderRouteCard(p, availW)
         if (PanelLayers.RADAR in changed) renderRadar(p, uiMirrored)
+        if (PanelLayers.RANGE in changed) renderRange(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)
         if (PanelLayers.BAR in changed) renderLine(p, uiMirrored)
         if (PanelLayers.TELEMETRY in changed) renderTelemetry(p, uiMirrored)
-        // The stack of the top-left is shared by the radar card and the line card: the stack is the
-        // gate, so it is recomputed when **either** of the two sections was painted.
-        if (PanelLayers.RADAR in changed || PanelLayers.BAR in changed) {
+        // The stack of the top-left is shared by the radar card, the range banner and the line card:
+        // the stack is the gate, so it is recomputed when **any** of the three sections was painted.
+        if (PanelLayers.RADAR in changed || PanelLayers.BAR in changed || PanelLayers.RANGE in changed) {
             radarStack.visibility =
-                if (uiMirrored && (radarCard.isVisible || lineCard.isVisible))
+                if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible))
                     VISIBLE
                 else GONE
         }

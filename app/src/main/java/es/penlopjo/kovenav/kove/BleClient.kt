@@ -510,6 +510,10 @@ class BleClient(private val context: Context) {
                 tirePressure = json.optInt("tire_pressure", bike.tirePressure),
                 remainingOil = json.optInt("remaining_oil", bike.remainingOil),
                 endurance = json.optInt("endurance", bike.endurance),
+                // Todo T1.3: la hora de la lectura de autonomía. Sólo cuando el campo viene en el
+                // mensaje: si falta, se conserva la lectura vieja **y su hora** (una lectura sin
+                // hora nueva no se vuelve vigente).
+                enduranceAt = if (json.has("endurance")) System.currentTimeMillis() else bike.enduranceAt,
             )
             6 -> bike.copy(version = json.optString("version", bike.version))
             11 -> bike.copy(wifiFeature = json.optInt("wifi", bike.wifiFeature))

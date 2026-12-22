@@ -40,14 +40,19 @@ object PanelLayers {
      *  superficie de **solo lectura**, así que no registra clave de anillo (norma dura 2), y su altura medida
      *  es la banda de abajo de la Kove. */
     const val TELEMETRY = "telemetría"
+    /** **El banner del aviso de autonomía y repostaje** (Todo T1.3, receta C): pinta el texto que
+     *  [RangeWarning.bannerText] escribe en `core` — la misma mesa que lee el banner del teléfono.
+     *  Superficie de **solo lectura**: no registra clave de anillo (norma dura 2; el precedente es la
+     *  línea de progreso y la carta de telemetría), y cuelga del stack de arriba a la izquierda. */
+    const val RANGE = "autonomía"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR, TELEMETRY)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, LAYERS, TILES, BAR, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -97,6 +102,11 @@ object PanelLayers {
         val battery: String,
         val range: String,
         val fuel: String,
+        /** **El banner del aviso de autonomía** (Todo T1.3): el texto que la carta pinta, vacío si no hay
+         *  aviso. La firma es la lectura pintada, no el estado crudo (la regla de [TftPanelSig]): un cambio
+         *  de autonomía que no cambia el texto no repinta el banner, y un texto nuevo (otro estado, otros
+         *  km) sí. */
+        val rangeBanner: String,
         val lineData: Int = 0,
     )
 
@@ -156,6 +166,10 @@ object PanelLayers {
         ) {
             d += TELEMETRY
         }
+        // **El banner de autonomía paga su propia sección** (Todo T1.3): la firma es el texto que la carta
+        // pinta (`rangeBanner`), así que un aviso que se enciende, se apaga o cambia sus km repinta sólo
+        // el banner, y el latido de la GPS (que cambia `kmNow`) no lo toca.
+        if (prev.rangeBanner != now.rangeBanner) d += RANGE
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
         if (prev.pages != now.pages) d += ORDER

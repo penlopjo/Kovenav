@@ -51,6 +51,10 @@ data class BikeInfo(
     val tirePressure: Int = -1,
     val remainingOil: Int = -1,
     val endurance: Int = -1,
+    /** Todo T1.3: la hora (epoch millis) de la última lectura de `endurance` (el `item` 3 de la
+     *  cabecera). 0 = nunca llegó una lectura. [RangeWarning] descarta las lecturas más viejas que
+     *  [RangeWarning.MAX_READING_AGE_MS]: la moto apagada horas no predice el repostaje. */
+    val enduranceAt: Long = 0,
     val version: String = "",
     val wifiFeature: Int = -1,
 )

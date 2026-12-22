@@ -72,6 +72,11 @@ internal data class PhoneUiActions(
     val onToggleAutoConnect: () -> Unit,
     val onExportGpx: () -> Unit,
     val onImportRoute: () -> Unit,
+    /** **Añadir gasolinera en ruta** (Todo T1.3): busca con `PlacesSearch.nearby` alrededor del km
+     *  `actual + 0,6 × autonomía`, filtra por distancia a la ruta e inserta con
+     *  `RouteOps.insertStopInRoute`. Las llamadas a Places se facturan: la puerta cachea por celda
+     *  y no repite sola. Sólo de teléfono (el menú no se espeja). */
+    val onAddFuelStop: () -> Unit,
     /** **Biblioteca de rutas** (Todo T1.2, su pantalla `PhoneUiLibrary`): guardar la carta con
      *  un nombre, cargar una entrada guardada (sustituye la carta por `RouteOps.replaceRoute`),
      *  borrar una entrada, renombrarla y exportar su GPX. El menú nunca se espeja, así que son

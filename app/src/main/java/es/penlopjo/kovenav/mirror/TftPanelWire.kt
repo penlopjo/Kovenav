@@ -4,6 +4,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
+import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
 import android.widget.FrameLayout
@@ -25,6 +26,10 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         scope.launch { KoveRuntime.route.collect { renderAll() } }
         scope.launch { KoveState.radarAhead.collect { renderAll() } }
         scope.launch { KoveState.radarWatchOn.collect { renderAll() } }
+        // El aviso de autonomía y repostaje (Todo T1.3, receta C): el estado lo publica `RangeWatcher`
+        // (core) y la firma lo firma como texto pintado (`rangeBanner`), así que un evento del Flow
+        // repinta sólo la sección `autonomía` si el texto cambió (norma dura 3: una mesa, dos superficies).
+        scope.launch { RangeWatcher.status.collect { renderAll() } }
         scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }

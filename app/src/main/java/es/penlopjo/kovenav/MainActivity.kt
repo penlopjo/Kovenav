@@ -269,6 +269,8 @@ class MainActivity : ComponentActivity() {
                 onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
                 onExportGpx = { exportGpxDoor() },
                 onImportRoute = { importRouteDoor() },
+                // La gasolinera en ruta (Todo T1.3): su puerta vive en MainActivityRouteDoors.kt.
+                onAddFuelStop = { addFuelStopDoor() },
                 // La biblioteca de rutas y favoritos (Todo T1.2): sus puertas viven en
                 // MainActivityLibraryDoors.kt y las reglas en RouteLibraryStore (core).
                 onSaveRoute = { name -> saveRouteDoor(name) },

@@ -106,6 +106,9 @@ fun PhoneUi(
     onToggleAutoConnect: () -> Unit,
     onExportGpx: () -> Unit,
     onImportRoute: () -> Unit,
+    /** **Añadir gasolinera en ruta** (Todo T1.3): la puerta de `Gestión de tracks`, divorciada de
+     *  `MainActivity` (norma dura 9): vive en `MainActivityRouteDoors.kt`. */
+    onAddFuelStop: () -> Unit,
     // Puertas de la biblioteca de rutas y favoritos (Todo T1.2, su pantalla PhoneUiLibrary):
     // guardar la carta, cargar una entrada, borrarla, renombrarla, exportar su GPX y el ★ de
     // los resultados. Sólo de teléfono: el menú nunca se espeja.
@@ -209,6 +212,7 @@ fun PhoneUi(
         onToggleAutoConnect = onToggleAutoConnect,
         onExportGpx = onExportGpx,
         onImportRoute = onImportRoute,
+        onAddFuelStop = onAddFuelStop,
         onSaveRoute = onSaveRoute,
         onLoadRoute = onLoadRoute,
         onDeleteRoute = onDeleteRoute,
