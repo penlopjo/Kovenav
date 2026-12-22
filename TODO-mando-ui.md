@@ -106,3 +106,6 @@ no verificable en JVM. Decisión: dejarlo estático.
   el alcance, y estos dos recursos son el precedente.
 - **Reglas de backup (F6) — descartada** por el rider (2026-12-22): no se pide
   revisión ni cambio de `allowBackup` / `@xml/backup_rules` / `@xml/data_extraction_rules`.
+- **Historial de viajes (F1) — fuera de la lista por el momento**, por decisión del
+  rider (2026-12-22): no se planifica; una revisión futura no lo vuelve a marcar
+  sin un pedido explícito.
