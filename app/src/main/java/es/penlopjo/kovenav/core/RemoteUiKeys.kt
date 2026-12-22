@@ -284,6 +284,54 @@ object RemoteUiKeys {
     /** El modo de encajar la pantalla entera en la TFT. Clave de teléfono. */
     fun settingsMirrorMode(mode: String) = "ajustes/mirror-mode::$mode"
 
+    // -------------------------------------------------- biblioteca y favoritos (Todo T1.2)
+    /** La **biblioteca de rutas** (`PhoneUiLibrary.kt`): rutas guardadas con nombre y lugares
+     *  favoritos. El menú **nunca se espeja**, así que son claves sólo de teléfono, como las de
+     *  `ajustes/…`; la TFT no las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`. */
+    const val SECTION_LIBRARY = "library"
+
+    /** La lista de **favoritos** de «Buscar destino» (con el campo vacío): sus filas son
+     *  [favRow] + [favDel], y la puerta de scroll la conoce por [rowsOfFavorites]. */
+    const val SECTION_FAVORITES = "favorites"
+
+    /** El campo del nombre de la ruta: `●` lo enfoca y abre el teclado del teléfono (la misma
+     *  puerta de teclado que [SEARCH_FIELD]). */
+    const val LIB_NAME = "lib/name"
+
+    /** `Guardar la actual`: guarda la carta con el nombre escrito (sin ruta o sin nombre, la
+     *  puerta lo dice en el log y no guarda). */
+    const val LIB_SAVE = "lib/save"
+
+    /** La fila de una entrada guardada: `Cargar` (sustituye la carta por `RouteOps.replaceRoute`,
+     *  la única puerta), `Renombrar` (campo en línea), `GPX` (exporta) y `✕` (borra, con
+     *  confirmación). */
+    fun libLoad(id: String) = "lib/load::$id"
+    fun libRen(id: String) = "lib/ren::$id"
+    fun libGpx(id: String) = "lib/gpx::$id"
+    fun libDel(id: String) = "lib/del::$id"
+
+    /** La confirmación del `✕`: el primer `✕` pregunta, `Sí` borra y `No` vuelve. Mientras la
+     *  pregunta está abierta, la fila es `No` + `Sí` (los otros botones salen hasta que el rider
+     *  contesta: un anillo sobre un botón que ya no está pintado pulsaría nada). */
+    fun libDelNo(id: String) = "lib/del-no::$id"
+    fun libDelYes(id: String) = "lib/del-yes::$id"
+
+    /** El renombrar en línea: el campo (su clave propia, porque la fila guardada y la fila que
+     *  se renombra pueden estar pintadas a la vez), `Guardar` y `Cancelar` cierran el campo. */
+    fun libRenField(id: String) = "lib/ren-field::$id"
+    fun libRenSave(id: String) = "lib/ren-save::$id"
+    fun libRenCancel(id: String) = "lib/ren-cancel::$id"
+
+    /** La fila de un favorito: el nombre (pulsar = añadirlo a la carta, la misma puerta que el
+     *  `Añadir` de un resultado) y su `✕` (quitarlo). */
+    fun favRow(name: String) = "fav::$name"
+    fun favDel(name: String) = "fav-del::$name"
+
+    /** El `★` de la fila de un resultado: lo guarda o lo quita de favoritos. Sólo de teléfono:
+     *  el menú no se espeja, y en la superficie del mapa la fila **no lleva `★`** (su puerta de
+     *  detalle es el enlace del título, [resCard]). */
+    fun resFav(placeId: String) = "res-fav::$placeId"
+
     // -------------------------------------------------- the rows (id = key of the row family)
     /** The whole autocomplete row: `●` adds the place to the route. The row is drawn **only with an
      *  empty card** ([SearchRules]), so the press is the append of the card the rider is filling, and
@@ -364,12 +412,15 @@ object RemoteUiKeys {
 
     /** An autocomplete row: the row itself, then `★` (only on the phone, the panel draws it un-rung).
      *  The row exists **only with an empty card** ([SearchRules]), so the route actions `＋`/`🏁` are not
-     *  in the walk. */
-    fun rowsOfResults(results: List<Prediction>, starRung: Boolean) =
+     *  in the walk. [starRung] adds the place-card door (the title link of the map surface);
+     *  [favRung] adds the favorites star of the menu rows (Todo T1.2), which the panel and the map
+     *  surface do not draw. */
+    fun rowsOfResults(results: List<Prediction>, starRung: Boolean, favRung: Boolean = false) =
         results.map { p ->
             buildList {
                 add(resRow(p.placeId))
                 if (starRung) add(resCard(p.placeId))
+                if (favRung) add(resFav(p.placeId))
             }
         }
 
@@ -386,6 +437,22 @@ object RemoteUiKeys {
      *  tracks» has no arrows (the order of a saved track is edited in the search screen), so
      *  the rows the scroll door knows are exactly the rows drawn. */
     fun rowsOfWayDel(route: List<Prediction>) = route.map { listOf(wayDel(it.placeId)) }
+
+    /** Las filas de la biblioteca (Todo T1.2), escritas **una vez** en el orden en que la
+     *  pantalla las dibuja: `Cargar`, `Renombrar`, `GPX`, `✕`. Mientras la confirmación del `✕`
+     *  está abierta, la fila es `No` + `Sí`; mientras se renombra, es el campo + `Guardar` +
+     *  `Cancelar` (los otros botones no están pintados y el anillo no puede caminar sobre ellos). */
+    fun rowsOfLibrary(entries: List<LibraryEntry>, confirming: String?, renaming: String?) =
+        entries.map { e ->
+            when {
+                e.id == confirming -> listOf(libDelNo(e.id), libDelYes(e.id))
+                e.id == renaming -> listOf(libRenField(e.id), libRenSave(e.id), libRenCancel(e.id))
+                else -> listOf(libLoad(e.id), libRen(e.id), libGpx(e.id), libDel(e.id))
+            }
+        }
+
+    /** Las filas de favoritos: el nombre (pulsar = añadir a la carta) y su `✕`. */
+    fun rowsOfFavorites(favorites: List<Favorite>) = favorites.map { listOf(favRow(it.name), favDel(it.name)) }
 
     /** `Usar` en una fila WiFi: el SSID se guarda como el par de la conexión. */
     fun wifiUsar(ssid: String) = "wifi-usar::$ssid"

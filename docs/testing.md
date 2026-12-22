@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **93 clases y 622 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **94 clases y 630 tests** (2026-12-22, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -348,6 +348,14 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   punto, un enlace pegado a mano manda la regla del enlace y un URL que no es de Maps es búsqueda.
   Valida rangos de lat/lng (95, 0 no es un punto). La actividad `ShareImportActivity` y sus
   lecturas de fichero/enlaces necesitan Android y se ven en campo por su línea de log (`share:`).
+- `RouteLibraryTest` (8) — la biblioteca de rutas y favoritos (Todo T1.2) en código puro: la ida y
+  vuelta del JSON (coordenadas sí, sin coordenadas `null`), guardar un nombre ya usado **sustituye**
+  paradas y fecha y se queda la id y el nombre originales, renombrar a un nombre usado no hace nada,
+  borrar dos veces no borra otra cosa, el **fichero corrupto** es una biblioteca vacía sin lanzar
+  (y lo que falte dentro de una entrada se lee como vacío), los favoritos clavean por nombre y el
+  `★` sabe si un resultado ya es favorito. La persistencia (`RouteLibraryStore`, filesDir, escritura
+  atómica) y las puertas de la carta necesitan Android y se ven en campo por su línea de log
+  (`biblioteca:`).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

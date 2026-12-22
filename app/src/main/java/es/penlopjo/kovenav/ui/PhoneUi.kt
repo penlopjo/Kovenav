@@ -106,6 +106,17 @@ fun PhoneUi(
     onToggleAutoConnect: () -> Unit,
     onExportGpx: () -> Unit,
     onImportRoute: () -> Unit,
+    // Puertas de la biblioteca de rutas y favoritos (Todo T1.2, su pantalla PhoneUiLibrary):
+    // guardar la carta, cargar una entrada, borrarla, renombrarla, exportar su GPX y el ★ de
+    // los resultados. Sólo de teléfono: el menú nunca se espeja.
+    onSaveRoute: (String) -> Boolean,
+    onLoadRoute: (String) -> Unit,
+    onDeleteRoute: (String) -> Unit,
+    onRenameRoute: (String, String) -> Unit,
+    onExportEntryGpx: (String) -> Unit,
+    onToggleFavorite: (Prediction) -> Unit,
+    onUseFavorite: (String) -> Unit,
+    onRemoveFavorite: (String) -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onShowMap: () -> Unit,
@@ -198,6 +209,14 @@ fun PhoneUi(
         onToggleAutoConnect = onToggleAutoConnect,
         onExportGpx = onExportGpx,
         onImportRoute = onImportRoute,
+        onSaveRoute = onSaveRoute,
+        onLoadRoute = onLoadRoute,
+        onDeleteRoute = onDeleteRoute,
+        onRenameRoute = onRenameRoute,
+        onExportEntryGpx = onExportEntryGpx,
+        onToggleFavorite = onToggleFavorite,
+        onUseFavorite = onUseFavorite,
+        onRemoveFavorite = onRemoveFavorite,
         onOpenAccessibility = onOpenAccessibility,
         onOpenNotificationAccess = onOpenNotificationAccess,
         onShowMap = onShowMap,
@@ -427,6 +446,10 @@ fun PhoneUi(
                 form, act,
                 route = route, navRunning = navRunning, navStatus = navStatus, tbt = tbt,
                 stepsKeys = stepsKeys, night = night,
+            )
+            PhoneUiScreen.Library -> PhoneUiLibraryScreen(
+                form, act,
+                night = night, route = route,
             )
             PhoneUiScreen.Connection -> PhoneUiConnectionScreen(
                 form, act,

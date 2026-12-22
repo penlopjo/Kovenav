@@ -13,6 +13,7 @@ import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
+import es.penlopjo.kovenav.core.RouteLibraryStore
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.MirrorService
@@ -103,6 +104,9 @@ class KoveNavApplication : Application() {
         // El avisador común de voz y vibración (Todo T0.5): lo construyen el radar y los
         // avisos nuevos (curvas, velocidad…) con el mismo TTS y el mismo vibrador.
         RideAlerter.init(this)
+        // La biblioteca de rutas y favoritos (Todo T1.2): se lee al arrancar, como el censo del
+        // radar; un fichero corrupto deja la biblioteca vacía y lo dice su línea de log.
+        RouteLibraryStore.init(this)
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)

@@ -10,7 +10,7 @@ import es.penlopjo.kovenav.core.RouteType
  * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Search, Tracks, Connection, AndroidAuto, Settings }
+internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Connection, AndroidAuto, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
@@ -72,6 +72,22 @@ internal data class PhoneUiActions(
     val onToggleAutoConnect: () -> Unit,
     val onExportGpx: () -> Unit,
     val onImportRoute: () -> Unit,
+    /** **Biblioteca de rutas** (Todo T1.2, su pantalla `PhoneUiLibrary`): guardar la carta con
+     *  un nombre, cargar una entrada guardada (sustituye la carta por `RouteOps.replaceRoute`),
+     *  borrar una entrada, renombrarla y exportar su GPX. El menú nunca se espeja, así que son
+     *  puertas sólo de teléfono. */
+    val onSaveRoute: (String) -> Boolean,
+    val onLoadRoute: (String) -> Unit,
+    val onDeleteRoute: (String) -> Unit,
+    val onRenameRoute: (String, String) -> Unit,
+    val onExportEntryGpx: (String) -> Unit,
+    /** El `★` de la fila de un resultado: lo guarda o lo quita de favoritos (la fila pinta el
+     *  `★` encendido o apagado leyendo [RouteLibraryStore.data], no el valor de esta puerta). */
+    val onToggleFavorite: (Prediction) -> Unit,
+    /** La fila de un favorito: pulsar el nombre lo añade a la carta (la misma puerta que el
+     *  `Añadir` de un resultado, con sus coordenadas registradas), y su `✕` lo quita. */
+    val onUseFavorite: (String) -> Unit,
+    val onRemoveFavorite: (String) -> Unit,
     val onOpenAccessibility: () -> Unit,
     val onOpenNotificationAccess: () -> Unit,
     val onShowMap: () -> Unit,

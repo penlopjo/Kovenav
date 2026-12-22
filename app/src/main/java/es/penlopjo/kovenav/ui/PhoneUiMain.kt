@@ -139,6 +139,10 @@ internal fun PhoneUiMainScreen(
         else "${route.size} waypoints · navegar · GPX",
         { screen = PhoneUiScreen.Tracks },
     )
+    // La biblioteca de rutas y favoritos (Todo T1.2): varias rutas con nombre y lugares favoritos.
+    // Tile propio porque es una pantalla propia (regla dura 9); sus puertas viven en
+    // MainActivityLibraryDoors.kt y sus reglas en RouteLibrary/RouteLibraryStore (core).
+    Tile("Biblioteca de rutas", "Guardar y cargar rutas con nombre · favoritos", { screen = PhoneUiScreen.Library })
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
     Tile("Android Auto", "Sesión autónoma (5277) · segunda pantalla OHU (5000) · credencial", { screen = PhoneUiScreen.AndroidAuto })
     Tile("Ajustes", "Enlace, telemetría, permisos, acceso y registro", { screen = PhoneUiScreen.Settings })

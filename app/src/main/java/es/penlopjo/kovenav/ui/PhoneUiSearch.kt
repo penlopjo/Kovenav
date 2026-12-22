@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteLibrary
+import es.penlopjo.kovenav.core.RouteLibraryStore
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -67,6 +70,13 @@ internal fun PhoneUiSearchScreen(
     val onShowMap = act.onShowMap
     val onStartNav = act.onStartNav
     val onVoiceSearch = act.onVoiceSearch
+    val onToggleFavorite = act.onToggleFavorite
+    val onUseFavorite = act.onUseFavorite
+    val onRemoveFavorite = act.onRemoveFavorite
+    // La biblioteca se lee del store (hard rule 3): el ★ de cada fila y la lista de favoritos
+    // pintan el mismo Flow que la pantalla «Biblioteca de rutas», así que las dos superficies no
+    // se pueden desdar (norma dura 3).
+    val library by RouteLibraryStore.data.collectAsState()
     TopBar("Buscar destino", { screen = PhoneUiScreen.Main })
 
     Section("Buscar lugar") {
@@ -132,69 +142,132 @@ internal fun PhoneUiSearchScreen(
         }
         RemoteUiScrollHint(chipsState, night, "chips")
 
-        // The results as a **lazy** list, not as the `forEach` this screen used:
-        // inside the screen's `verticalScroll` every row is composed, so the ring
-        // walked rows below the fold the rider cannot see, and `●` added a stop
-        // nobody was looking at. Here the rows outside the card are not composed,
-        // and the door of `SECTION_RESULTS` brings them in.
-        //
-        // `●` on a row is the press the row gets with a thumb: **añadir al track**,
-        // the same press as its `Añadir`, so the row carries `res::<placeId>`.
-        val resultsState = rememberLazyListState()
-        RemoteUiLazyColumn(
-            RemoteUiKeys.SECTION_RESULTS,
-            "resultados",
-            resultsState,
-            // One key per row: this screen draws no `🏁` and no `★`, so the
-            // rows the door knows (`starRung = false`) are exactly the rows drawn.
-            rowsOf = {
-                RemoteUiKeys.rowsOfResults(
-                    predictions,
-                    starRung = false,
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = KoveScroll.PAGE_WIDE.dp),
-            verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-        ) {
-            items(predictions) { p ->
-                val rowKey = RemoteUiKeys.resRow(p.placeId)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .remoteUiTarget(rowKey, p.primary, { onAddToRoute(p) })
-                        .remoteUiRing(rowKey, KoveShape.CARD.dp)
-                        .clickable { onAddToRoute(p) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                p.primary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = KoveSp.CARD.sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                            // Google Maps shows how far each result is.
-                            val d = p.distanceLabel()
-                            if (d.isNotEmpty()) {
-                                Text(d, fontSize = KoveSp.BODY.sp, fontWeight = FontWeight.Bold)
-                            }
+        // Con el campo vacío, la lista de **favoritos** (Todo T1.2): los lugares que el rider
+        // guardó con ★. Pulsar el nombre los añade al track (la misma puerta que el `Añadir` de
+        // un resultado, con sus coordenadas registradas), y su ✕ los quita. La lista es **lazy**
+        // por la misma regla que los resultados, y su puerta de scroll conoce sus filas
+        // (`rowsOfFavorites`: nombre + ✕).
+        if (query.isBlank()) {
+            val favsState = rememberLazyListState()
+            RemoteUiLazyColumn(
+                RemoteUiKeys.SECTION_FAVORITES,
+                "favoritos",
+                favsState,
+                rowsOf = { RemoteUiKeys.rowsOfFavorites(library.favorites) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = KoveScroll.PAGE_WIDE.dp),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
+            ) {
+                items(library.favorites) { f ->
+                    val rowKey = RemoteUiKeys.favRow(f.name)
+                    val delKey = RemoteUiKeys.favDel(f.name)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .remoteUiTarget(rowKey, f.name, { onUseFavorite(f.name) })
+                            .remoteUiRing(rowKey, KoveShape.CARD.dp)
+                            .clickable { onUseFavorite(f.name) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(f.name, fontWeight = FontWeight.Bold, fontSize = KoveSp.CARD.sp)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
-                            Text(p.secondary, fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
-                            val c = p.categoryLabel()
-                            if (c.isNotEmpty()) Text(c, fontSize = KoveSp.BODY.sp)
-                        }
+                        OutlinedButton(
+                            onClick = { onRemoveFavorite(f.name) },
+                            modifier = Modifier
+                                .remoteUiTarget(delKey, "Quitar ${f.name}", { onRemoveFavorite(f.name) })
+                                .remoteUiRing(delKey, KoveShape.FIELD.dp),
+                        ) { Text("✕") }
                     }
-                    OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
                 }
             }
-        }
-        RemoteUiScrollHint(resultsState, night, "resultados")
-        if (query.isNotBlank() && predictions.isEmpty()) {
-            Text("Sin coincidencias…", fontSize = KoveSp.BODY.sp)
+            RemoteUiScrollHint(favsState, night, "favoritos")
+            Text(
+                if (library.favorites.isEmpty()) "Sin favoritos todavía: pulsa ★ en un resultado para guardarlos."
+                else "Pulsa un favorito para añadirlo al track; ✕ lo quita.",
+                fontSize = KoveSp.META.sp,
+            )
+        } else {
+            // The results as a **lazy** list, not as the `forEach` this screen used:
+            // inside the screen's `verticalScroll` every row is composed, so the ring
+            // walked rows below the fold the rider cannot see, and `●` added a stop
+            // nobody was looking at. Here the rows outside the card are not composed,
+            // and the door of `SECTION_RESULTS` brings them in.
+            //
+            // `●` on a row is the press the row gets with a thumb: **añadir al track**,
+            // the same press as its `Añadir`, so the row carries `res::<placeId>`. El `★` es
+            // la otra puerta de la fila (guardar/quitar de favoritos, Todo T1.2), con su clave
+            // propia (`res-fav::…`) porque su acción no es la de la fila.
+            val resultsState = rememberLazyListState()
+            RemoteUiLazyColumn(
+                RemoteUiKeys.SECTION_RESULTS,
+                "resultados",
+                resultsState,
+                // Two keys per row: the row (`res::…`, añadir al track) and its star
+                // (`res-fav::…`, favoritos). The `Añadir` button carries no key: it is the
+                // row's own press, and the ring walks the row it is drawn on.
+                rowsOf = {
+                    RemoteUiKeys.rowsOfResults(
+                        predictions,
+                        starRung = false,
+                        favRung = true,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = KoveScroll.PAGE_WIDE.dp),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
+            ) {
+                items(predictions) { p ->
+                    val rowKey = RemoteUiKeys.resRow(p.placeId)
+                    val favKey = RemoteUiKeys.resFav(p.placeId)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .remoteUiTarget(rowKey, p.primary, { onAddToRoute(p) })
+                            .remoteUiRing(rowKey, KoveShape.CARD.dp)
+                            .clickable { onAddToRoute(p) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    p.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = KoveSp.CARD.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                // Google Maps shows how far each result is.
+                                val d = p.distanceLabel()
+                                if (d.isNotEmpty()) {
+                                    Text(d, fontSize = KoveSp.BODY.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
+                                Text(p.secondary, fontSize = KoveSp.BODY.sp, modifier = Modifier.weight(1f))
+                                val c = p.categoryLabel()
+                                if (c.isNotEmpty()) Text(c, fontSize = KoveSp.BODY.sp)
+                            }
+                        }
+                        // El ★: guarda o quita el resultado de favoritos. El estado que pinta lo
+                        // da RouteLibraryStore.data (hard rule 3), no el valor de la pulsación.
+                        OutlinedButton(
+                            onClick = { onToggleFavorite(p) },
+                            modifier = Modifier
+                                .remoteUiTarget(favKey, if (RouteLibrary.isFavorite(library, p.placeId))
+                                    "Quitar ${p.primary} de favoritos" else "Guardar ${p.primary} en favoritos",
+                                    { onToggleFavorite(p) })
+                                .remoteUiRing(favKey, KoveShape.FIELD.dp),
+                        ) { Text(if (RouteLibrary.isFavorite(library, p.placeId)) "★" else "☆") }
+                        OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
+                    }
+                }
+            }
+            RemoteUiScrollHint(resultsState, night, "resultados")
+            if (predictions.isEmpty()) {
+                Text("Sin coincidencias…", fontSize = KoveSp.BODY.sp)
+            }
         }
     }
 

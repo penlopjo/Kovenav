@@ -197,13 +197,31 @@ desde WhatsApp, Drive y Maps.
 ### T1.2 Biblioteca de rutas y favoritos
 **Objetivo:** guardar varias rutas con nombre y destinos favoritos. Hoy `RouteStore` guarda una sola.
 **Depende de:** T0.3.
-- [ ] `core/RouteLibrary.kt`: entradas `{id, name, savedAt, stops[{placeId, primary, secondary,
+- [x] `core/RouteLibrary.kt`: entradas `{id, name, savedAt, stops[{placeId, primary, secondary,
       lat, lng}]}` y favoritos `{name, placeId, lat, lng}`. Codificar y decodificar puro y testeable.
-- [ ] Persistencia en `filesDir` (escritura atómica). Fichero corrupto: log y lista vacía, sin borrarlo.
-- [ ] Pantalla `PhoneUiLibrary.kt` (receta B): guardar la actual, cargar (`replaceRoute`),
+- [x] Persistencia en `filesDir` (escritura atómica). Fichero corrupto: log y lista vacía, sin borrarlo.
+- [x] Pantalla `PhoneUiLibrary.kt` (receta B): guardar la actual, cargar (`replaceRoute`),
       renombrar, borrar con confirmación, exportar GPX.
-- [ ] En `ui/PhoneUiSearch.kt`: botón `★` en cada resultado y lista de favoritos con el campo vacío.
-- [ ] Tests: ida y vuelta, nombres duplicados, fichero corrupto.
+- [x] En `ui/PhoneUiSearch.kt`: botón `★` en cada resultado y lista de favoritos con el campo vacío.
+- [x] Tests: ida y vuelta, nombres duplicados, fichero corrupto.
+
+**Aceptación:** guardar la carta con un nombre, cargarla desde la biblioteca y añadirla a la carta
+sin buscarla; el `★` guarda un resultado y la lista de favoritos lo añade al track con el campo vacío.
+**[campo]** Probar guardar/cargar/renombrar/borrar y el `★` con el rider.
+
+Hecho (código): `core/RouteLibrary.kt` (puro: codificar/decodificar, nombres duplicados — guardar
+sustituye paradas y fecha y **se queda la id y el nombre originales**, renombrar a un nombre usado
+no hace nada, favoritos claveados por nombre) y `core/RouteLibraryStore.kt` (persistencia en
+`filesDir` con escritura **atómica** — temporal + renombre —; un fichero corrupto es una biblioteca
+vacía **y una línea de log**, el fichero no se toca; `Cargar` registra las coordenadas de la entrada
+y sustituye la carta por `RouteOps.replaceRoute`, hard rule 6). Pantalla `PhoneUiLibrary.kt` (tile
+propio del Main): guardar la carta actual, cargar, renombrar en línea, borrar **con confirmación**
+y exportar GPX (la misma hoja para compartir que la carta). En «Buscar destino»: `★` en cada
+resultado (guarda/quita de favoritos) y **lista de favoritos con el campo vacío** (pulsar = añadir
+al track por la puerta de siempre, ✕ = quitar). Las reglas viven en core y la pantalla las lee de
+`RouteLibraryStore.data` (hard rule 3); las claves `lib/…`, `fav…` y `res-fav::…` son **sólo de
+teléfono** (el menú nunca se espeja). `RouteLibraryTest` (8 pruebas: ida y vuelta, duplicados,
+corrupto, renombrar, favoritos). Falta el [campo]: probar con el rider.
 
 ### T1.3 Aviso de autonomía y repostaje
 **Objetivo:** avisar si la autonomía no llega al destino. **Depende de:** T0.3, T0.5.

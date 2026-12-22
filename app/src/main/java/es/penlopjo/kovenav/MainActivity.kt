@@ -269,6 +269,16 @@ class MainActivity : ComponentActivity() {
                 onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
                 onExportGpx = { exportGpxDoor() },
                 onImportRoute = { importRouteDoor() },
+                // La biblioteca de rutas y favoritos (Todo T1.2): sus puertas viven en
+                // MainActivityLibraryDoors.kt y las reglas en RouteLibraryStore (core).
+                onSaveRoute = { name -> saveRouteDoor(name) },
+                onLoadRoute = { id -> loadRouteDoor(id) },
+                onDeleteRoute = { id -> deleteRouteDoor(id) },
+                onRenameRoute = { id, name -> renameRouteDoor(id, name) },
+                onExportEntryGpx = { id -> exportEntryGpxDoor(id) },
+                onToggleFavorite = { p -> toggleFavoriteDoor(p) },
+                onUseFavorite = { name -> useFavoriteDoor(name) },
+                onRemoveFavorite = { name -> removeFavoriteDoor(name) },
                 // Special access pages the rider grants once (media reader, caller reader).
                 onOpenAccessibility = { openAccessibilityDoor() },
                 onOpenNotificationAccess = { openNotificationAccessDoor() },

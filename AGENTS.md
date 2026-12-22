@@ -8,7 +8,8 @@ Package: `es.penlopjo.kovenav`
 ## Layout
 
 - `app/src/main/java/es/penlopjo/kovenav/core/` — state, logging, GPX/KML, route store, map bands,
-  route rules (RouteLine, RouteFamily, RouteCard, MapCentre, OsmRoute, OsmRecalc)
+  route rules (RouteLine, RouteFamily, RouteCard, MapCentre, OsmRoute, OsmRecalc), route library
+  (RouteLibrary pure + RouteLibraryStore in `filesDir`)
 - `.../kove/` — BLE client, bonds, handlebar key, accessibility/notification services
 - `.../mirror/` — TFT window/display launcher, map route overlay, paint panel + encoder, CPU wake lock
 - `.../nav/` — navigation steps services
@@ -26,7 +27,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root, cmd/PowerShell).
-- Full check: `.\gradlew.bat test` (93 classes, 622 tests, 2026-12-22). The report lands in
+- Full check: `.\gradlew.bat test` (94 classes, 630 tests, 2026-12-22). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes;
   `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -146,6 +147,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/nav-sdk.md` | anything the Nav SDK paints (guidance card, footer, trip bar, theme colours, force night) |
 | `docs/map-ui.md` | search pill/chips/results, the `🗺`/`📍` slot, right tile column, escape ladder, top band, radar card |
 | `docs/route-card.md` | route card, `🛣`, `Calcular`/`Seguir`/`Vaciar`, route type, framing, envelope, route rows |
+| `docs/route-library.md` | route library (`RouteLibrary`/`RouteLibraryStore`), saved routes, favorites, `★`, `PhoneUiLibrary` |
 | `docs/route-line.md` | left progress line, rail marks, SDK road, internal recalc, rail height, SDK walls |
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |
 | `docs/tft-tiles.md` | tile cache, the two engines, the `A` parallel gate, the prefetch ring, tile licensing |
