@@ -24,7 +24,8 @@ $known = @('.gitignore', 'AGENTS.md', 'TODO-mando-ui.md', 'build.gradle.kts', 's
           'secrets.properties', '.git-commit-msg.txt')
 # `.pi/` esta en la lista: es el dir del asistente (settings.json del repo), no un artefacto de sesion, y
 # esta en `.gitignore` para que tampoco se commita
-$dirs = @('.git', '.idea', '.gradle', '.kotlin', '.venv-scan', 'app', 'build', 'gradle', 'tools', 'tmp', 'docs', '.pi')
+# `.github/` esta en la lista: el workflow de CI (ci.yml) vive ahi, es parte permanente del repo
+$dirs = @('.git', '.github', '.idea', '.gradle', '.kotlin', '.venv-scan', 'app', 'build', 'gradle', 'tools', 'tmp', 'docs', '.pi')
 
 foreach ($d in (Get-ChildItem -LiteralPath $root -Directory)) {
     if ($dirs -notcontains $d.Name) { "fuera del mapa: la carpeta $($d.Name)/ no esta en la lista" }

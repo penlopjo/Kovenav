@@ -1,0 +1,72 @@
+name: CI
+
+# The closing chain of a task (docs/testing.md): the JVM tests, the static checks
+# (size-check = hard rule 9, ring-keys = hard rule 2), lint against the baseline,
+# and root-sweep as the last step. The checks are Windows PowerShell scripts, and
+# AGENTS.md rule 8 keeps them ASCII because Windows PowerShell 5.1 reads a .ps1 in
+# the system ANSI codepage -- so the runner is Windows, not Ubuntu.
+#
+# NOT YET RUN ON A GITHUB RUNNER. The first run is the verification. The part most
+# likely to need a tweak is the Android SDK: the runner image ships one, but
+# compileSdk 37 may be missing and Gradle has to fetch it (see the test step note).
+# If that step fails on a missing platform, add an explicit
+#   sdkmanager --install "platforms;android-37"
+# before the Gradle run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # Local builds run on the Android Studio JBR (JDK 25); CI pins 21, the LTS
+          # AGP 9 + Gradle 9.5 fully support. The app bytecode targets Java 11, so the
+          # Gradle JVM version does not change compilation. Bump to 25 if a JDK-sensitive
+          # check ever diverges between local and CI.
+          java-version: '21'
+          cache: gradle
+
+      # MAPS_API_KEY: secrets.properties is gitignored and absent on the runner, so the
+      # secrets-gradle-plugin falls back to the committed local.defaults.properties (a
+      # 15-char placeholder). That compiles and runs the JVM tests; the real key is only
+      # needed at runtime for Maps/Navigation, never for the build or the tests.
+
+      - name: JVM unit tests
+        # Gradle resolves the Android SDK from ANDROID_HOME (the runner image ships one).
+        # compileSdk 37 may not be preinstalled; if this fails on a missing platform, add
+        # an explicit sdkmanager install step before it (see the header note).
+        run: .\gradlew.bat test
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          retention-days: 14
+
+      - name: Size check (hard rule 9 - no app file over 600 lines)
+        run: powershell -File tools/size-check.ps1
+
+      - name: Ring keys (hard rule 2 - one surface, one door, one key, one ring)
+        run: powershell -File tools/ring-keys.ps1
+
+      - name: Lint (new issues fail; the baseline holds the reviewed ones)
+        run: .\gradlew.bat :app:lintDebug
+
+      - name: Root sweep (last step of the closing chain)
+        run: powershell -File tools/root-sweep.ps1
