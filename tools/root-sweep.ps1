@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-$known = @('.gitignore', 'AGENTS.md', 'TODO-mando-ui.md', 'build.gradle.kts', 'settings.gradle.kts',
+$known = @('.gitignore', 'AGENTS.md', 'TODO-mando-ui.md', 'Todo.md', 'build.gradle.kts', 'settings.gradle.kts',
           'gradle.properties', 'gradlew', 'gradlew.bat', 'local.properties', 'local.defaults.properties',
           'secrets.properties', '.git-commit-msg.txt')
 # `.pi/` esta en la lista: es el dir del asistente (settings.json del repo), no un artefacto de sesion, y

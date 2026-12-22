@@ -1,0 +1,395 @@
+# KoveNav: funcionalidades nuevas y guía de implementación
+
+Documento para el agente que escribe el código. Redactado el 2026-12-22 a partir del código actual
+y de una comparativa con KoveMirror, RabiDash, DMD2, calimoto, Kurviger, OffRaid y Liberty Rider.
+
+Regla del rider: **no duplicar** funciones, sí **mejorar** lo que hay. Todo se integra en la app
+actual (`es.penlopjo.kovenav`); no se crea otra app ni otro proyecto.
+
+Las rutas de fichero son relativas a `app/src/main/java/es/penlopjo/kovenav/`. Los números de línea
+son aproximados: **verifica siempre en el código antes de editar**. Si algo no coincide, manda el código.
+
+---
+
+## 0. Cómo trabajar
+
+### 0.1 Antes de cada tarea
+1. Lee `AGENTS.md` (normas duras) y el doc del área según su índice.
+2. Una tarea cada vez, en el orden de las fases. Respeta las dependencias (`Depende de`).
+3. Si la tarea toca una **decisión abierta** (sección 6), pregunta al rider antes de programar.
+
+### 0.2 Normas que más se rompen
+- Las reglas de estado viven en `core/`, nunca en un layout de Compose.
+- Máximo **600 líneas por fichero**. Al límite hoy: `MirrorService` y `AndroidAutoStandaloneLink` (582),
+  `PhoneMapScreen` (574), `TftPanelRing` (571), `TftWindow` (569), `PresentationEncoder` (568),
+  `KoveState` (552), `TftPanelOverlay` (546), `BleClient` (545), `RemoteUiFocus` (543),
+  `RemoteControlManager` (518), `NavCoordinator` (516). Pon lo nuevo en ficheros nuevos.
+- Formas, tamaños y letras salen de `ui/theme/KoveDesign.kt`; colores de `ui/theme/Color.kt`.
+- Un control del mapa = **una clave** en `core/RemoteUiKeys.kt`, pintada en móvil y TFT.
+  Una superficie de solo lectura **no registra clave**. Los menús `ui/PhoneUi*.kt` son solo móvil.
+- Toda escritura de la ruta pasa por `core/RouteOps.kt`.
+- Cada puerta del rider escribe **una línea de log** (`KoveLog.add(tag, msg)`) por cambio de estado.
+- Lo pintado en la TFT respeta `core/TftVisibleArea.kt`.
+- Textos para el rider en español; código e identificadores en inglés.
+- Rutas siempre `DRIVING`.
+
+### 0.3 Definición de terminado (cada tarea)
+- [ ] Regla pura en `core/` con test JVM en `app/src/test/java/es/penlopjo/kovenav/`.
+- [ ] `.\gradlew.bat test`
+- [ ] `powershell -File tools/size-check.ps1`
+- [ ] `powershell -File tools/ring-keys.ps1` (si añades un fichero con claves, mételo en su lista)
+- [ ] `.\gradlew.bat :app:lintDebug`
+- [ ] `powershell -File tools/root-sweep.ps1`
+- [ ] Doc del área actualizado.
+- [ ] Commit propio con mensaje claro. Sube `versionCode` si se va a instalar.
+- [ ] Lo marcado **[campo]** no se da por probado sin moto o móvil real. Avisa al rider.
+
+### 0.4 Recetas de integración
+
+**A. Ajuste nuevo (interruptor o valor persistido)**
+1. Flow en un objeto nuevo de `core/` (no engordes `KoveState`).
+2. Cárgalo de `prefs` al arrancar, como `telemetry_flags` en `MainActivity.kt` (~l.193). Si un
+   servicio lo necesita sin `MainActivity`, cárgalo en `KoveNavApplication`.
+3. Puerta en `MainActivitySettingsDoors.kt` (modelo: `telemetryDoor`): estado, `prefs`, log.
+4. Acción en `PhoneUiActions` (`ui/PhoneUiForm.kt`), parámetro en `ui/PhoneUi.kt`, cableado en
+   `MainActivity.setContent`.
+5. UI con `Section(...)` en `ui/PhoneUiSettings*.kt`.
+
+**B. Pantalla nueva del menú (solo móvil)**
+1. Valor en `enum PhoneUiScreen` (`ui/PhoneUiForm.kt`).
+2. Fichero `ui/PhoneUiXxx.kt` (modelo: `PhoneUiTracks.kt`): `TopBar`, `Section`,
+   `RemoteUiLazyColumn`, `remoteUiTarget` + `remoteUiRing`.
+3. Rama en el `when (screen)` de `ui/PhoneUi.kt` (~l.415).
+4. `Tile(...)` en `ui/PhoneUiMain.kt`.
+
+**C. Superficie nueva en el mapa (móvil + TFT)**
+1. Regla y texto en `core/`.
+2. Móvil: composable en `ui/PhoneMapBands.kt` / `PhoneMapGuidanceStack.kt` / `PhoneMapBottomCards.kt`,
+   medido por su banda (`MapTopBand`, `MapBottomBand`, `MapLeftBand`).
+3. TFT: pintado en `mirror/TftPanelRender*.kt` o fichero nuevo, colgado de `TftPanelOverlay`.
+4. Repintado: añade el dato a `mirror/TftPanelSig.kt` y a `core/PanelLayers.kt` (`Sig` y
+   `dirtySections`). Comprueba que `mirror/TftPanelWire.kt` recolecta el Flow; si no, no se refresca.
+5. Ampliar `PanelLayersTest`.
+
+**D. Petición de red**
+`HttpURLConnection` (no hay OkHttp), fuera del hilo principal, con `User-Agent` y timeouts.
+Parsea con `core/JsonSmall` (funciona en tests JVM; `org.json` no). Con la WiFi de la moto puede no
+haber Internet: reutiliza la petición de red móvil de `mirror/TftMapFetch.kt` (~l.216) y
+`network.openConnection(url)`. Cachea y falla en silencio con una línea de log.
+
+---
+
+## Fase 0: cimientos y arreglos previos
+
+### T0.1 Arreglar el GPX exportado
+`core/RouteStore.kt`, `exportGpx`: escribe `<time">` (XML mal formado).
+- [ ] Cambiar a `<time>`.
+- [ ] El fichero lleva `wpt` y `trkpt` iguales: reimportarlo duplica las paradas. En
+      `core/GpxKml.kt`, si `creator="KoveNav"`, leer solo `wpt`.
+- [ ] Test de ida y vuelta (extrae la construcción del texto y el parseo a funciones puras si usan
+      clases de Android).
+
+### T0.2 Paradas importadas sin coordenadas para el SDK
+`GpxKml.importToRoute` crea `placeId = "import:<fichero>:<i>"`. `RouteOps.destinationsOf` solo usa
+coordenadas en ids `coord:lat,lng`, así que el SDK recibe un Place ID falso (visto en el código,
+sin reproducir en el móvil).
+- [ ] Usar `coord:<lat>,<lng>` como `placeId` y dejar el nombre en `primary`.
+- [ ] Migrar en `RouteStore.load` las entradas `import:` que tengan `lat/lng`.
+- [ ] Probar un track cerrado (inicio = fin): no puede haber claves duplicadas en las listas.
+      `coordPin()` exige exactamente `lat,lng`, así que no añadas sufijos.
+- [ ] Comprobar cuántas paradas admite el SDK; un track largo simplificado puede pasarse.
+      Si pasa, informar al rider con un mensaje, no fallar en silencio.
+
+### T0.3 Puerta `RouteOps.replaceRoute(ctx, list, tag)`
+La usan T1.1, T1.5 y T3.2.
+- [ ] Escribe `KoveRuntime.route`, coordenadas (`RouteStore.rememberCoord`), `RouteStore.save`,
+      `KoveRuntime.nav?.invalidateVariants()` y log con `tag`.
+- [ ] Con guía en marcha, no sustituye: devuelve `false` y lo dice en el log.
+
+### T0.4 Fuente común de posición (`RideFix`)
+`KoveState.position` no tiene velocidad, rumbo ni hora y puede estar caducada. El feed GPS de
+`mirror/MirrorGpsFeed.kt` solo corre en modo pintado.
+- [ ] `core/RideFix.kt`: `RideFix(lat, lng, speedMps, bearingDeg, accuracyM, timeMs)` y un Flow.
+- [ ] `nav/RideLocationSource.kt`: `acquire(owner)` / `release(owner)` con contador de usuarios;
+      sin usuarios, no hay GPS. Un log por alta y baja.
+- [ ] Rumbo válido solo con velocidad > 1,5 m/s; parado conserva el último.
+- [ ] En segundo plano necesita un servicio en primer plano activo (`MirrorService` o el propio
+      de la función). No crees uno permanente.
+
+### T0.5 Avisador común de voz y vibración
+`core/RadarWatch.kt` tiene `speak` y `buzz` privados.
+- [ ] Extraer a `core/RideAlerter.kt` sin cambiar el comportamiento del radar.
+- [ ] Respetar el interruptor de voz (`voiceGuidance`). Cada aviso nuevo se dice una vez por episodio.
+
+### T0.6 [campo] Unidades del odómetro
+En los logs de `tmp/`, `subtotal` y `total` de `BleClient.parseTelemetry` parecen ir en décimas de km
+(inferido, sin especificación). Ajustes los imprime en crudo.
+- [ ] Pedir al rider el odómetro del cuadro y compararlo con la línea de Ajustes.
+- [ ] Guardar el factor en una sola función de `core/Telemetry.kt` y usarla en todas partes.
+
+---
+
+## Fase 1: mayor valor, menor riesgo
+
+### T1.1 Abrir y compartir desde otras apps
+**Objetivo:** abrir un GPX/KML/GeoJSON desde WhatsApp, Drive o el gestor de ficheros, y compartir un
+sitio desde Google Maps hacia KoveNav. **Depende de:** T0.1, T0.2, T0.3.
+
+**Diseño:** actividad nueva `ShareImportActivity` (exportada) que confirma **Añadir / Sustituir /
+Cancelar** y luego abre `MainActivity`. No cambies el `launchMode` de `MainActivity`.
+- [ ] Manifest: `VIEW` (`content:`) para GPX, KML, GeoJSON y `application/octet-stream`; `SEND`
+      `text/plain` y ficheros (`EXTRA_STREAM`); `VIEW` del esquema `geo:`.
+- [ ] `core/SharedLink.kt` (puro): reconoce `geo:`, URLs de Maps (`@lat,lng`, `!3d..!4d..`, `q=`,
+      `query=`, `destination=`), enlaces cortos y texto suelto. Valida rangos de lat/lng.
+- [ ] Enlaces cortos (`maps.app.goo.gl`): seguir redirecciones fuera del hilo principal, solo
+      `https` y solo hosts de Google, con máximo de saltos.
+- [ ] Texto sin coordenadas: buscar con `PlacesSearch.predictions` y dejar elegir.
+- [ ] Ficheros: nombre con `OpenableColumns.DISPLAY_NAME`, tope de tamaño (p. ej. 5 MB), lectura
+      fuera del hilo principal. Nunca pasar una URL a `GpxKml.parse`.
+- [ ] Añadir soporte `rte/rtept` al parser. KMZ queda fuera.
+- [ ] No reimportar al recrear la actividad (rotación o proceso muerto).
+- [ ] Tests: `SharedLinkTest` con URLs reales de ejemplo y ficheros inválidos.
+
+**Aceptación:** compartir un sitio desde Maps lo añade a la ruta; abrir un GPX permite sustituirla.
+**[campo]** Probar desde WhatsApp, Drive y Maps.
+
+### T1.2 Biblioteca de rutas y favoritos
+**Objetivo:** guardar varias rutas con nombre y destinos favoritos. Hoy `RouteStore` guarda una sola.
+**Depende de:** T0.3.
+- [ ] `core/RouteLibrary.kt`: entradas `{id, name, savedAt, stops[{placeId, primary, secondary,
+      lat, lng}]}` y favoritos `{name, placeId, lat, lng}`. Codificar y decodificar puro y testeable.
+- [ ] Persistencia en `filesDir` (escritura atómica). Fichero corrupto: log y lista vacía, sin borrarlo.
+- [ ] Pantalla `PhoneUiLibrary.kt` (receta B): guardar la actual, cargar (`replaceRoute`),
+      renombrar, borrar con confirmación, exportar GPX.
+- [ ] En `ui/PhoneUiSearch.kt`: botón `★` en cada resultado y lista de favoritos con el campo vacío.
+- [ ] Tests: ida y vuelta, nombres duplicados, fichero corrupto.
+
+### T1.3 Aviso de autonomía y repostaje
+**Objetivo:** avisar si la autonomía no llega al destino. **Depende de:** T0.3, T0.5.
+La 800X es de gasolina (`AGENTS.md` dice "eléctrica": confirmar con el rider, decisión D1).
+- [ ] Usar `Telemetry.rangeOf(KoveState.bike)` (`endurance`, km; sí llega en los logs).
+      Valores `<= 0` = sin dato. Añadir hora de la lectura y descartar lecturas viejas.
+- [ ] Los litros (`remaining_oil`) llegan **siempre a 0**: no usarlos.
+- [ ] `core/RangeWarning.kt` (puro): con ruta, avisa si `km_restantes > autonomía - reserva`
+      (reserva por defecto 30 km, ajustable); sin ruta, si `autonomía <= reserva`. Con histéresis.
+      Km restantes con `core/RouteLine.progress` y `core/RouteRoad`.
+- [ ] Banner de solo lectura en móvil y TFT (receta C, sin clave) y una frase de voz.
+- [ ] Puerta en `Gestión de tracks`: "Añadir gasolinera en ruta". Buscar con `PlacesSearch.nearby`
+      alrededor del km `actual + 0,6 × autonomía`, filtrar por distancia a la ruta
+      (`RoadPois.projectFull`) e insertar con `RouteOps.insertStopInRoute`.
+      Las llamadas a Places se facturan: cachear y no repetir solas. No uses `RoadPois.refresh`
+      (borra los POI compartidos).
+- [ ] Tests de la regla.
+
+### T1.4 Tiempo en la ruta
+**Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D.
+Proveedor propuesto: Open-Meteo (sin clave; verificar condiciones de uso y atribución, decisión D2).
+- [ ] `core/WeatherPlan.kt` (puro): muestrear la ruta cada ~30 km (máx. 10 puntos), calcular la hora
+      de paso y clasificar (lluvia ≥ 50 %, rachas ≥ 50 km/h, ≤ 3 °C, códigos de tormenta ≥ 95).
+      Temperaturas y lluvia con `JsonSmall` `d()`, no `i()`.
+- [ ] `core/WeatherClient.kt`: petición, caché de 30 min. Redondear coordenadas a 2 decimales.
+- [ ] Duración: comprobar si `tbt.remainingSeconds` es hasta la **próxima parada** y no hasta el final;
+      sin guía, usar los datos de `routeVariants` o una velocidad media.
+- [ ] Sección "Tiempo en ruta" en `Gestión de tracks` y una línea de aviso de solo lectura en la carta.
+- [ ] Atribución del proveedor visible. Tests de muestreo y clasificación.
+
+### T1.5 Modo noche automático
+**Objetivo:** cambiar día/noche con el amanecer y anochecer. **Depende de:** T0.4 (última posición).
+- [ ] `core/SunTimes.kt` (cálculo solar puro; casos polares sin error).
+- [ ] Modo `auto/día/noche` persistido; `KoveState.nightMode` sigue siendo el valor efectivo.
+      Quien ya tenga la app conserva su elección manual.
+- [ ] Una sola puerta para las tres que escriben hoy: `toggleNightDoor`
+      (`MainActivitySettingsDoors.kt`), `MapPreviewCompose.kt` (~l.108) y `mirror/TftUiOps.kt` (~l.169).
+- [ ] Mismo control y misma clave: cicla `Día → Noche → Auto`.
+- [ ] Revisar cada 60 s; sin posición, no cambiar. El SDK sigue forzado
+      (`FORCE_DAY/FORCE_NIGHT`, ver `docs/nav-sdk.md`).
+- [ ] Tests con fechas y coordenadas conocidas.
+
+---
+
+## Fase 2: en marcha y seguridad
+
+### T2.1 Parciales A/B y rumbo al siguiente waypoint
+**Depende de:** T0.4, T0.6.
+- [ ] `core/TripMeter.kt`: parciales persistidos. Fuente: `bike.trip`; si no hay, GPS filtrado por
+      precisión. No mezclar fuentes en un mismo tramo. Ignorar -1, 0 y saltos hacia atrás.
+- [ ] Filas `Parcial A/B` en la carta de telemetría (`core/Telemetry.kt`), apagadas por defecto.
+      Ojo: la rama `else` de `valuesOf` significa combustible; añade ramas explícitas.
+- [ ] Reiniciar desde Ajustes (solo móvil). Log por reinicio.
+- [ ] `core/WaypointBearing.kt`: siguiente parada no superada (proyección en km), rumbo y distancia.
+      Flecha relativa = rumbo a la parada − rumbo actual.
+- [ ] Dato de solo lectura en móvil y TFT: `CAP 235° · 4,2 km` con flecha (receta C).
+- [ ] Tests de parciales, cambio de parada y ángulos en 0/360.
+
+### T2.2 Detección de caída y SOS
+**Depende de:** T0.4, T0.5. Decisión D3. **Apagado por defecto.** No es un dispositivo certificado:
+decirlo en la pantalla de ajustes.
+- [ ] `core/FallDetector.kt` (puro): impacto fuerte → velocidad < 5 km/h y sin movimiento durante
+      30 s, con cambio de orientación → alarma. Sensibilidad ajustable.
+- [ ] `ride/SosService.kt`: servicio en primer plano `location` propio (parar el espejo no debe
+      apagar el SOS). Acelerómetro por debajo de 200 Hz. Vigilar el consumo de batería.
+- [ ] Cuenta atrás de 30 s con sonido, vibración y notificación a pantalla completa con **Cancelar**.
+- [ ] SMS a un máximo de 3 contactos con hora y `https://maps.google.com/?q=lat,lng`.
+      Permiso `SEND_SMS` en ejecución; elegir contacto con el selector del sistema.
+- [ ] Botón "Probar" (con confirmación y texto "PRUEBA"). Nunca enviar en modo simulación.
+- [ ] En el log, teléfonos enmascarados. Tests de la máquina de estados (baches, frenada, móvil
+      caído del soporte, cancelación).
+
+**[campo]** Probar falsos positivos en una salida real sin envío activado.
+
+### T2.3 Compartir ubicación y "Dónde he aparcado"
+**Depende de:** T0.4.
+- [ ] "Compartir ubicación": `Intent.ACTION_SEND` (modelo en `core/KoveLog.kt`) con enlace de Maps y
+      hora estimada. Es una foto del momento, no seguimiento en vivo (eso exige servidor).
+- [ ] `core/ParkingRule.kt`: guardar última posición y hora al perder el BLE **solo** si antes hubo
+      conexión, velocidad < 3 km/h y no reconecta en 60 s. Hay caídas BLE en marcha (status 8 y 147).
+- [ ] Gancho mínimo en `BleClient.markDisconnected` (545 líneas: la lógica va fuera).
+- [ ] Puerta en el menú: abre el mapa del teléfono en ese punto. Documentar que si Android mata el
+      proceso no se guarda.
+- [ ] Tests de la regla.
+
+### T2.4 Odómetro y presión en el mapa y la TFT
+**Depende de:** T0.6.
+**Dato de campo:** en 412 muestras, `tire_pressure` y `remaining_oil` llegan **a 0**.
+La presión no es viable hoy.
+- [ ] Fila `Odo` en la carta de telemetría, apagada por defecto.
+- [ ] Fila de presión solo si alguna vez llega un valor > 0. Sin alertas hasta conocer la unidad.
+- [ ] Repintado (receta C, punto 4).
+- [ ] Corregir `docs/tft-feed.md` (§ telemetría) y el comentario de `core/BatteryReader.kt`, que
+      dicen que la telemetría no llega.
+
+### T2.5 Remitente de mensajes en la TFT
+`kove/KoveNotificationListener.kt` hoy solo reenvía llamadas (y solo con espejo activo).
+El protocolo (`kove/KoveProtocol.kt`) no tiene tipo de mensaje. Decisión D4.
+- [ ] `core/MessageRule.kt`: solo `CATEGORY_MESSAGE`, sin resúmenes de grupo ni persistentes, lista
+      de apps permitidas, sin repetir el mismo remitente en 60 s.
+- [ ] Interruptor en Ajustes, apagado por defecto. **Nunca** enviar ni registrar el texto del mensaje.
+- [ ] Primera vía: `callJson(remitente, "Mensaje")`. **[campo]** Ver si la TFT lo muestra como
+      llamada y molesta; si es así, banner propio en el panel pintado.
+- [ ] Actualizar la etiqueta del servicio en el manifest ("llamadas en la TFT").
+- [ ] Tests de la regla.
+
+### T2.6 Aviso de velocidad y curva peligrosa
+**Depende de:** T0.4, T0.5. Ambos apagados por defecto.
+- [ ] Velocidad: `setSpeedingListener` del Navigation SDK (comprobar API en 8.1.0). Solo con guía
+      del SDK. Hoy se llama `setSpeedAlertOptions(null)` en `NavCoordinator.kt` (~l.312).
+      No existe en la guía por caminos legales: decirlo en el ajuste.
+- [ ] Curvas: `core/CurveAhead.kt` sobre `RouteRoad.of(...)`, remuestreado a ~20 m; antelación según
+      velocidad (mínimo 150 m); un aviso por curva; nunca con geometría de líneas rectas.
+- [ ] No tocar los avisos de radar existentes. Tests con curvas, rectas y cruces.
+
+**[campo]** Ajustar umbrales.
+
+### T2.7 Mantenimiento
+**Depende de:** T0.6, T0.4.
+- [ ] `core/Maintenance.kt`: elementos `{name, intervalKm, lastDoneKm}` (cadena, aceite,
+      neumáticos...). Intervalos editables; no inventar los del fabricante.
+- [ ] Guardar el último odómetro (`BikeInfo` se pierde al morir el proceso). Sin BLE, sumar km GPS y
+      reconciliar al volver, sin contar doble.
+- [ ] Pantalla propia (receta B) con "Hecho hoy". Aviso al conectar la moto.
+- [ ] Tests.
+
+---
+
+## Fase 3: planificación de rutas
+
+### T3.1 Perfil de altitud
+- [ ] Conservar `<ele>` del GPX en el parser.
+- [ ] Sin `<ele>`: Valhalla `/height` (`{"shape":[...],"range":true}`). **Verificar** que el servidor
+      público de `KoveState.osmRouterHost` lo ofrece.
+- [ ] `core/ElevationProfile.kt`: máximo 200 puntos, desnivel con umbral de ruido de 10 m.
+- [ ] Gráfica y desnivel en `Gestión de tracks`. En la TFT, solo si el rider lo pide.
+- [ ] Invalidar al cambiar la ruta. Tests.
+
+### T3.2 Rutas circulares
+**Depende de:** T0.3.
+- [ ] `core/RoundTrip.kt`: con origen, km y dirección, generar 3 puntos sobre un círculo de
+      circunferencia `km / 1,3` que pasa por el origen.
+- [ ] Extraer de `nav/OsmRouter.kt` una petición **sin efectos** (`request` escribe `osmPlan` y la guía).
+- [ ] Ajustar el radio hasta quedar en ±15 % (máximo 4 intentos, sin abusar del servidor público).
+- [ ] Vista previa con km y tiempo; "Usar" llama a `replaceRoute` con pins `coord:` y vuelta al origen.
+- [ ] Revisar `core/OsmRecalc.kt` y `OsmNav.stopsOf`: proyectan paradas por km y pueden fallar en
+      bucles. El SDK puede trazar otro camino entre puntos y anunciarlos como paradas: avisar.
+- [ ] Tests de geometría.
+
+### T3.3 Puntuar curvas en las alternativas
+- [ ] `core/Curviness.kt`: grados de cambio de rumbo por km, sin contar giros de cruce.
+- [ ] Obtener geometría de cada alternativa: en `nav/NavRouting.kt` (`sweepStep`) capturar
+      `routeEnvelopeOf` en cada sondeo; en Valhalla, decodificar `alternates` (hoy solo `trip`;
+      el servidor público puede devolver una sola).
+- [ ] Mostrar la puntuación en las filas de alternativas (`ui/PhoneRouteCard.kt`,
+      `mirror/TftPanelRenderRouteCard.kt`), mismas claves. Ver `docs/route-card.md`.
+- [ ] No existe una opción "ruta con curvas" en el SDK: solo se puntúa y se elige.
+- [ ] Tests.
+
+---
+
+## Fase 4: ambiciosas (primero informe, luego código)
+
+No programar sin aprobación del rider. Entregar un informe corto con opciones, licencias y coste.
+
+### T4.1 Mapas sin cobertura
+- [ ] Hoy: mapa del móvil con Navigation SDK y teselas propias para la TFT
+      (`mirror/TftMapSource.kt`, `Tft2DTiles.kt`). No hay modo offline.
+- [ ] No se pueden descargar en bloque teselas de Google ni del servidor público de OSM
+      (ver `docs/tft-tiles.md`). Evaluar MapLibre/Mapsforge con proveedor con licencia, **solo** para
+      el panel pintado. La guía sin red queda fuera. Decisión D5.
+
+### T4.2 Roadbook OpenRally
+**Depende de:** T2.1.
+- [ ] Conseguir la especificación oficial y ficheros de ejemplo del rider; no inventar el formato.
+- [ ] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
+      y corrección manual en el móvil. Panel de solo lectura en la TFT.
+
+### T4.3 Grupo en vivo
+- [ ] Requiere servidor, identidad, consentimiento y red móvil con la WiFi de la moto. Decisión D6.
+      Mientras tanto basta T2.3.
+
+---
+
+## 5. Fuera de alcance
+- Historial, grabación y estadísticas de viajes (descartado por el rider el 2026-12-22).
+- Control desde los botones del manillar: la TFT no los transmite (cerrado el 2026-12-08).
+- Idiomas, reglas de backup (descartados).
+- Dashcam, radar trasero, OBD u otro hardware.
+- Contestar o hacer llamadas desde la app.
+
+## 6. Decisiones abiertas (preguntar antes de la tarea)
+
+| id | pregunta | propuesta | tarea |
+| --- | --- | --- | --- |
+| D1 | ¿La moto es de gasolina? | Sí (800X): buscar gasolineras | T1.3 |
+| D2 | ¿Open-Meteo para el tiempo? | Sí, si el uso es personal | T1.4 |
+| D3 | ¿SOS por SMS? ¿A quién? | SMS, hasta 3 contactos | T2.2 |
+| D4 | ¿Qué apps de mensajería? | WhatsApp, Telegram, SMS | T2.5 |
+| D5 | ¿Pagar un proveedor de mapas offline? | Decidir tras el informe | T4.1 |
+| D6 | ¿Montar un servidor para grupos? | No por ahora | T4.3 |
+
+## 7. Estado
+
+| tarea | estado | [campo] pendiente |
+| --- | --- | --- |
+| T0.1 GPX exportado | [ ] | |
+| T0.2 Paradas importadas | [ ] | |
+| T0.3 replaceRoute | [ ] | |
+| T0.4 RideFix | [ ] | |
+| T0.5 RideAlerter | [ ] | |
+| T0.6 Unidades odómetro | [ ] | sí |
+| T1.1 Abrir y compartir | [ ] | sí |
+| T1.2 Biblioteca y favoritos | [ ] | |
+| T1.3 Autonomía | [ ] | sí |
+| T1.4 Tiempo | [ ] | sí |
+| T1.5 Noche automática | [ ] | sí |
+| T2.1 Parciales y CAP | [ ] | sí |
+| T2.2 Caída y SOS | [ ] | sí |
+| T2.3 Ubicación y aparcado | [ ] | sí |
+| T2.4 Odómetro y presión | [ ] | sí |
+| T2.5 Mensajes | [ ] | sí |
+| T2.6 Velocidad y curvas | [ ] | sí |
+| T2.7 Mantenimiento | [ ] | |
+| T3.1 Altitud | [ ] | |
+| T3.2 Rutas circulares | [ ] | sí |
+| T3.3 Curvas | [ ] | |
+| T4.1 Offline | [ ] | |
+| T4.2 Roadbook | [ ] | sí |
+| T4.3 Grupo | [ ] | sí |

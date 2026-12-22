@@ -150,5 +150,6 @@ Package: `es.penlopjo.kovenav`
 | `docs/osm-routes.md` | GPX/GeoJSON/polyline decoder, `Rutas solo por caminos legales` (ONROAD/OFFROAD), Valhalla, router guide + recalc |
 | `docs/android-auto.md` | the Android Auto path (Rabidash): head-unit server on 5277, decode, paint to the TFT, sound to headset; not a head-unit, not a media mirror |
 | `TODO-mando-ui.md` | the task list, the `[hardware]` rule, product and licence decisions |
+| `Todo.md` | new features roadmap with implementation steps, order, dependencies and open decisions |
 
 The area detail lives in each doc; AGENTS.md keeps only the rules that must never be forgotten.
