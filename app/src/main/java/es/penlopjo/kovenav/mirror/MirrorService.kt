@@ -319,6 +319,17 @@ class MirrorService : Service() {
                 "gw=${KoveState.gateway.value} (sólo los puertos TFT van a esta red; " +
                 "el proceso mantiene internet)",
         )
+        // The battery diagnosis in the rider's words (hard rule 5): the mirror service is foreground,
+        // but with optimization on, MIUI/Doze can take it down with the screen off. One line per
+        // session: the log then tells the story of "the TFT died mid-ride" without a PC.
+        val batteryFree = getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(packageName) == true
+        KoveLog.add(
+            "svc",
+            if (batteryFree) "batería sin restricciones: el espejo y el manillar siguen con la pantalla apagada" else
+                "batería con optimización activa: el sistema puede parar el espejo con la pantalla " +
+                    "apagada (Ajustes → Batería sin restricciones)",
+        )
 
         wakeLock = CpuWakeLock(this).apply { acquire() }
         // The bike hotspot has no internet, so Android drops it when the screen sleeps

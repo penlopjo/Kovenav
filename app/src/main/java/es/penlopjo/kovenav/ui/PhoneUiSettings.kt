@@ -7,6 +7,7 @@ import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -225,6 +226,19 @@ internal fun PhoneUiSettingsScreen(
             batteryUnrestricted,
             { act.onRequestBattery() },
         )
+        // The diagnosis the status card makes for the video, in the rider's words: the row says
+        // "falta", this line says what the permission is for. Without the exemption MIUI/Doze can
+        // take the foreground mirror service down with the screen off, and the mirror and the
+        // handlebar die mid-ride.
+        if (!batteryUnrestricted) {
+            Text(
+                "Con la optimización activa, Android puede suspender el espejo y el manillar con la " +
+                    "pantalla apagada: exime la app para que el espejo siga vivo",
+                style = KoveType.micro,
+                color = kovePalNow().warn,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+            )
+        }
         OutlinedButton(
             onClick = act.onOpenAppSettings,
             modifier = Modifier

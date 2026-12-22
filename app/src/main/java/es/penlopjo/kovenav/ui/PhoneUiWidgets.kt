@@ -218,7 +218,10 @@ internal fun StatusCard(
  * One permission row: the state word and its grant door. The row carries the ring, keyed on
  * the short id (not on the label, which changes with `✓` / `— falta`), so the ring stays on the
  * permission after it is granted, and `●` opens the door of the permission (Ajustes, el launcher
- * de overlays, el recognizador: puertas de Activity, que sólo el teléfono puede abrir).
+ * de overlays, el recognizador: puertas de Activity, que sólo el teléfono puede abrir). The word
+ * is `accent` when the permission is there and `warn` when it is missing: the same semantics as
+ * the status card chips (a link that is not there is yellow, never cyan), so a missing permission
+ * reads yellow from a distance, in the sun.
  */
 @Composable
 internal fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit) {
@@ -231,7 +234,7 @@ internal fun PermRow(id: String, label: String, ok: Boolean, action: () -> Unit)
             if (ok) "✓ $label" else "$label — falta",
             style = KoveType.body,
             modifier = Modifier.weight(1f),
-            color = if (ok) kovePalNow().accent else kovePalNow().accent,
+            color = if (ok) kovePalNow().accent else kovePalNow().warn,
         )
         OutlinedButton(
             onClick = action,
