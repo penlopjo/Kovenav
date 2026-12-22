@@ -5,9 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
-import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -23,42 +20,28 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RouteFamily
-import es.penlopjo.kovenav.core.RouteLine
-import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.BatteryReader
-import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.nav.OsmRouter
-import es.penlopjo.kovenav.core.TftPreview
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
-import es.penlopjo.kovenav.nav.NavDestination
-import es.penlopjo.kovenav.nav.navigate
-import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.mirror.MirrorService
 import es.penlopjo.kovenav.ui.PhoneUi
 import es.penlopjo.kovenav.ui.RemoteUiScreen
-import es.penlopjo.kovenav.ui.Prediction
-import es.penlopjo.kovenav.ui.coordPin
 import es.penlopjo.kovenav.ui.isManualPin
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
-import es.penlopjo.kovenav.wifi.armBikeConnect
 import es.penlopjo.kovenav.wifi.clearJoinLanded
-import es.penlopjo.kovenav.wifi.isAutoMirror
 import es.penlopjo.kovenav.wifi.openWifiSettings
-import es.penlopjo.kovenav.wifi.selectSavedBike
 import es.penlopjo.kovenav.wifi.setAutoMirror
-import es.penlopjo.kovenav.wifi.start
-import es.penlopjo.kovenav.wifi.stop
-import es.penlopjo.kovenav.wifi.suggestJoin
 
 /**
  * Phone UI: find the bike hotspot, search destinations, build the route, start /
@@ -83,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
     /** Dictated destination: the system voice UI returns the phrase, which the phone
      *  UI picks up through KoveState.voiceSearch (one-shot channel). */
-    private val voiceLauncher = registerForActivityResult(
+    internal val voiceLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { res ->
         val q = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -94,7 +77,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The rider grants "display over other apps" in the system page; re-check on return. */
-    private val overlayLauncher = registerForActivityResult(
+    internal val overlayLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { _ ->
         val ok = Settings.canDrawOverlays(this)
@@ -126,7 +109,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val importLauncher = registerRouteImport()
+    internal val importLauncher = registerRouteImport()
     internal val autoIdentityInstaller = registerAutoIdentityInstaller()
 
     override fun onDestroy() {
@@ -234,20 +217,7 @@ class MainActivity : ComponentActivity() {
                 onLocateWifi = { WifiProbe.refresh(this) },
                 onOpenWifiSettings = { WifiProbe.openWifiSettings(this) },
                 onUseNetwork = { ssid -> WifiProbe.saveBikeSsid(this, ssid) },
-                onJoinNetwork = { ssid ->
-                    // La fila usa la misma puerta de `Conectar`: la red **guardada** la selecciona la app
-                    // (sugerencia sin preguntar + red actual soltada, y el mirroring arranca al entrar), y
-                    // la red sin guardar es la que tiene que pedir la contraseña al sistema.
-                    val saved = ssid == WifiProbe.savedSsid.value
-                    if (saved) {
-                        WifiProbe.armBikeConnect(prefs.getString(KEY_MAC, "").orEmpty(), ssid)
-                        WifiProbe.selectSavedBike(this, ssid)
-                    } else {
-                        WifiProbe.suggestJoin(this, ssid, autoJoin = false)
-                        WifiProbe.openWifiSettings(this)
-                    }
-                    WifiProbe.refresh(this)
-                },
+                onJoinNetwork = { ssid -> joinNetworkDoor(ssid) },
                 onJoinLanded = { ssid ->
                     KoveRuntime.startMirror(this, prefs.getString(KEY_MAC, "").orEmpty(), ssid)
                     WifiProbe.clearJoinLanded()
@@ -259,100 +229,20 @@ class MainActivity : ComponentActivity() {
                 // sit on mobile data and the TFT can never reach the phone.
                 onConnectBike = { mac, ssid -> connectBike(mac, ssid) },
                 onScanBle = { BleBonds.refresh(this) },
-                onRequestOverlay = {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"),
-                    )
-                    overlayLauncher.launch(intent)
-                },
+                onRequestOverlay = { requestOverlayDoor() },
                 onUseBondedMac = { mac ->
                     prefs.edit().putString(KEY_MAC, mac).apply()
                     KoveLog.add("ble", "MAC guardado: $mac")
                 },
                 onShareLog = { KoveLog.share(this) },
                 onClearLog = { KoveLog.clear() },
-                // El bloque **Tipo de ruta** y el interruptor `Alternativas` de la forma Ajustes: el
-                // tipo se aplica a las `RoutingOptions` del SDK, y el mapa recolecta el Flow y
-                // recompute la ruta guiada (ver MapPreviewActivity). El bloque es de una sola
-                // opción, así que se guarda la clave del tipo, no dos boleanos.
-                onRouteType = { t ->
-                    if (RouteFamily.typesEnabled(KoveState.legalPathsOnly.value)) {
-                        KoveState.setRouteType(t)
-                        prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()
-                    } else {
-                        // OFFROAD: las dos esclusas son mandos del SDK, y el servidor público medido las
-                        // ignora, así que la fila no escribe la preferencia: la razón se escribe en el log.
-                        KoveLog.add("ruta", "tipo ${t.label} desactivado: ${RouteFamily.reasonDisabled(true)}")
-                    }
-                },
-                onShowAlt = { on ->
-                    KoveState.showAltRoutes.value = on
-                    prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()
-                    KoveLog.add("ruta", "líneas alternativas ${if (on) "encendidas" else "apagadas"}")
-                },
-                // El interruptor **Rutas solo por caminos legales**: la elección se persiste, y es la
-                // familia entera (`RouteFamily.engineOf`): off = el SDK de Google, on = el router OSM, la
-                // única puerta que mete un `track` y un camino legal en la carretera.
-                onLegalPaths = { on ->
-                    KoveState.setLegalPathsOnly(on, "Ajustes")
-                    prefs.edit().putBoolean(KEY_LEGAL_PATHS, on).apply()
-                },
-                // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las
-                // categorías (`roadPoiCats`), que manda la búsqueda del corredor (`MapPreviewActivity` lo
-                // recolecta con `combine(route, roadPoiCats)`, así que no hay que refrescar aquí) y lo que
-                // la línea de la izquierda pinta. Una línea de log por cambio, en las palabras que el
-                // rider lee, y la misma clave de prefs que el tick del panel (`TftUiOps.poiCat`).
-                onLinePoi = { key, on ->
-                    val next = if (on) KoveRuntime.roadPoiCats.value + key else KoveRuntime.roadPoiCats.value - key
-                    KoveRuntime.roadPoiCats.value = next
-                    prefs.edit().putString(KEY_POI_CATS, next.joinToString(",")).apply()
-                    val cat = RoadPois.CATS.firstOrNull { it.key == key }
-                    KoveLog.add(
-                        "pois",
-                        "línea de ruta ${if (on) "activada" else "apagada"}: ${cat?.label ?: key} · " +
-                            RouteLine.kindsLabel(next),
-                    )
-                },
-                // **El grupo Telemetría de Ajustes** (A35, la petición del rider del 2026-11-27): una bandera
-                // por fila de la carta (`Bat`, `Aut`, `Comb`). Las dos superficies leen el mismo Flow, y la regla
-                // de qué filas se pintan vive en `core/Telemetry.kt` (norma dura 3). La carta es **superficie de
-                // solo lectura**: no registra clave de anillo (norma dura 2).
-                onTelemetry = { key, on ->
-                    val next = if (on) KoveState.telemetryFlags.value + key else KoveState.telemetryFlags.value - key
-                    KoveState.telemetryFlags.value = next
-                    prefs.edit().putString(KEY_TELEMETRY, next.joinToString(" ")).apply()
-                    KoveLog.add("ajustes", Telemetry.stateLine(next))
-                },
-                // El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
-                // el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está
-                // mirando, y el bitmap de 300x512 no se queda vivo en el proceso).
-                onTftPreview = { on ->
-                    KoveState.tftPreviewOn.value = on
-                    prefs.edit().putBoolean(KEY_TFT_PREVIEW, on).apply()
-                    if (!on) {
-                        KoveState.tftPreview.value = null
-                        KoveState.tftStatusLine.value = ""
-                    }
-                    KoveLog.add(
-                        "tft-preview",
-                        "preview del pintado ${if (on) "on (cada ${TftPreview.BEATS} frames, media resolución)" else "off"}",
-                    )
-                },
-                // El slider **Transparencia de las cartas** de Ajustes: el alfa lo escribe la mesa de
-                // diseño, y el móvil (`kovePal`) y la TFT pintada (`kovePalInt`) leen el mismo Flow, así
-                // que aquí solo se persiste lo que la mesa ya escribió.
-                onPanelAlpha = { t ->
-                    val v = t.coerceIn(0, KovePanelAlpha.MAX)
-                    if (v != KoveState.panelTransparency.value) {
-                        KoveState.panelTransparency.value = v
-                        KoveLog.add(
-                            "carta",
-                            "la transparencia de las cartas queda en $v % (0 es la carta opaca; 80 deja la carretera casi entera detrás)",
-                        )
-                    }
-                    prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()
-                },
+                onRouteType = { t -> routeTypeDoor(t) },
+                onShowAlt = { on -> showAltDoor(on) },
+                onLegalPaths = { on -> legalPathsDoor(on) },
+                onLinePoi = { key, on -> linePoiDoor(key, on) },
+                onTelemetry = { key, on -> telemetryDoor(key, on) },
+                onTftPreview = { on -> tftPreviewDoor(on) },
+                onPanelAlpha = { t -> panelAlphaDoor(t) },
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
                 onAndroidAutoMargins = { margins -> androidAutoMarginsDoor(margins) },
@@ -370,116 +260,29 @@ class MainActivity : ComponentActivity() {
                 onSearch = { query, result ->
                     KoveRuntime.search?.predictions(query, lastLocation, result)
                 },
-                onAddToRoute = { p ->
-                    // La misma puerta del `＋` de la carta (`RouteOps.appendWp`): el par repetido se niega
-                    // y la escritura se loga. `route.value = next` a secas era un escritor silencioso, y
-                    // el log de campo 2026-11-21 (`carta-no-abre`) midió la carta que se vaciaba stop a
-                    // stop sin que ninguna línea escribiera quién la vació.
-                    RouteOps.appendWp(this, p)
-                    // Coordinates are needed for the map line, the TFT overlay and the
-                    // GPX export: the autocomplete gives place ids, so FindPlace fills
-                    // them in the background; when one lands, persist it.
-                    KoveRuntime.search?.placeCoord(p.placeId) { _, _ ->
-                        RouteStore.save(this, KoveRuntime.route.value)
-                    }
-                },
+                onAddToRoute = { p -> addToRouteDoor(p) },
                 onRemoveFromRoute = { p -> RouteOps.removeWp(this, p) },
                 onClearRoute = { RouteOps.clearRoute(this, "Ajustes") },
                 onMoveUp = { p -> RouteOps.moveWp(this, p, -1) },
                 onMoveDown = { p -> RouteOps.moveWp(this, p, 1) },
                 onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
-                onExportGpx = {
-                    val file = RouteStore.exportGpx(this, KoveRuntime.route.value)
-                    if (file != null) KoveLog.shareFile(this, file, "application/gpx+xml", "ruta KoveNav")
-                },
-                onImportRoute = {
-                    importLauncher.launch(
-                        arrayOf(
-                            "application/gpx+xml",
-                            "application/vnd.google-earth.kml+xml",
-                            "text/xml",
-                            "text/plain",
-                            // Un router OSM (OSRM, Valhalla, GraphHopper) responde GeoJSON o
-                            // polyline: el rider guarda la respuesta y la importa por esta puerta.
-                            "application/geo+json",
-                            "application/json",
-                        ),
-                    )
-                },
+                onExportGpx = { exportGpxDoor() },
+                onImportRoute = { importRouteDoor() },
                 // Special access pages the rider grants once (media reader, caller reader).
-                onOpenAccessibility = {
-                    try {
-                        startActivity(
-                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    } catch (e: Exception) {
-                        KoveLog.add("perm", "abrir ajustes de accesibilidad falló: ${e.message}")
-                    }
-                },
-                onOpenNotificationAccess = {
-                    try {
-                        startActivity(
-                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    } catch (e: Exception) {
-                        KoveLog.add("perm", "abrir acceso a notificaciones falló: ${e.message}")
-                    }
-                },
+                onOpenAccessibility = { openAccessibilityDoor() },
+                onOpenNotificationAccess = { openNotificationAccessDoor() },
                 onShowMap = { startActivity(Intent(this, MapPreviewActivity::class.java)) },
-                onStartNav = { simulate, speed ->
-                    KoveRuntime.nav?.navigate(
-                        // A pin dropped on the map has no Places place id: its own
-                        // coordinates are the destination, so the route keeps them.
-                        KoveRuntime.route.value.map {
-                            NavDestination(
-                                title = it.primary,
-                                placeId = if (it.isManualPin()) null else it.placeId,
-                                latLng = it.coordPin(),
-                            )
-                        },
-                        simulate,
-                        speed,
-                    )
-                },
+                onStartNav = { simulate, speed -> startNavDoor(simulate, speed) },
                 onStopNav = { KoveRuntime.nav?.stopNavigation() },
                 onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
                 onStartMirror = { mac, ssid -> connectBike(mac, ssid) },
-                onCapturePhone = { mac, ssid ->
-                    pendingMac = mac.trim()
-                    pendingSsid = ssid.trim()
-                    KoveLog.add("espejo", "reflejar el móvil: se pide la captura de pantalla")
-                    projectionLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
-                },
+                onCapturePhone = { mac, ssid -> capturePhoneDoor(mac, ssid) },
                 onUseAppPanel = { KoveRuntime.useAppPanel(this) },
                 onStopMirror = { KoveRuntime.stopMirror(this) },
-                onToggleNight = {
-                    val on = !KoveState.nightMode.value
-                    KoveState.nightMode.value = on
-                    prefs.edit().putBoolean(KEY_NIGHT, on).apply()
-                    KoveLog.add("TFT", "estilo de mapa ${if (on) "nocturno" else "diurno"}")
-                },
-                onToggleAuto = {
-                    val on = !WifiProbe.isAutoMirror()
-                    WifiProbe.setAutoMirror(on)
-                    prefs.edit().putBoolean(KEY_AUTO, on).apply()
-                },
+                onToggleNight = { toggleNightDoor() },
+                onToggleAuto = { toggleAutoDoor() },
                 onToggleAutoConnect = { toggleAutoConnect() },
-                onVoiceSearch = {
-                    try {
-                        voiceLauncher.launch(
-                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                .putExtra(
-                                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                                )
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES"),
-                        )
-                    } catch (e: Exception) {
-                        KoveLog.add("voz", "el teléfono no tiene reconocimiento de voz: ${e.message}")
-                    }
-                },
+                onVoiceSearch = { voiceSearchDoor() },
                 onPerms = { perms -> grantMissing(perms) },
                 onRequestBattery = { requestBatteryUnrestricted() }, onOpenAppSettings = { openAppSettings() },
                 // `● doble` at the root of the menu and the Android arrow atrás are the same door

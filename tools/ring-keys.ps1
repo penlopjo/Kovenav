@@ -75,12 +75,15 @@ $phoneFiles = if ($PhoneFile) {
 # the columns that hang the keys, `TftPanelRender` = the cards, chips and rows), and the cards live in
 # `TftPanelRender`, so scanning only the overlay reported drift on a clean tree (`PILL`, `PILL_CLEAR`).
 # After the split of AGENTS.md rule 9 the keys live in `TftPanelTree.kt` (the tile column and the two
-# pill doors), so the panel side is the **set of panel files that paint keys**, by name.
+# pill doors), so the panel side is the **set of panel files that paint keys**, by name. `TftPanelRender`
+# split by surface too (search rows -> `TftPanelRenderSearch.kt`, route card -> `TftPanelRenderRouteCard.kt`);
+# all three paint keys, so all three are in the list the same day they were born.
 $mirrorDir = "app/src/main/java/es/penlopjo/kovenav/mirror"
 $panelFiles = if ($PanelFile) {
     @($PanelFile)
 } else {
-    @('TftPanelOverlay.kt', 'TftPanelTree.kt', 'TftPanelRender.kt', 'TftPanelRing.kt', 'TftPanelPages.kt') |
+    @('TftPanelOverlay.kt', 'TftPanelTree.kt', 'TftPanelRender.kt', 'TftPanelRenderSearch.kt',
+      'TftPanelRenderRouteCard.kt', 'TftPanelRing.kt', 'TftPanelPages.kt') |
         ForEach-Object { Join-Path $root "$mirrorDir\$_" }
 }
 
@@ -124,7 +127,7 @@ foreach ($m in $rawPanel) { $rawKeys += "TFT: $($m.Groups[1].Value) con literal"
 # paridad que mantener: el panel dibuja la pill sin anillo en esos dos controles.
 #
 # The alternatives section is **not** a gap: `🛣` is a tile of the phone column **and** of the panel
-# column, and `renderRouteCard` in `TftPanelRender.kt` draws the `Calcular` / rows of the routes
+# column, and `renderRouteCard` in `TftPanelRenderRouteCard.kt` draws the `Calcular` / rows of the routes
 # block **inside** the route card, with the `card` prefix the phone card carries, paginating
 # `card/variants` with the same page window. There is **one** prefix: the routes panel that drew the
 # section with a second prefix (`routes`) is gone, so the allowlist stays strict.

@@ -299,7 +299,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="525"
+            line="328"
             column="18"/>
     </issue>
 
@@ -310,7 +310,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="527"
+            line="330"
             column="22"/>
     </issue>
 
@@ -321,7 +321,7 @@
         errorLine2="                                      ~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="527"
+            line="330"
             column="39"/>
     </issue>
 
@@ -899,122 +899,12 @@
 
     <issue
         id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                        Uri.parse(&quot;package:$packageName&quot;),"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="265"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
         message="Use the KTX extension function `SharedPreferences.edit` instead?"
         errorLine1="                    prefs.edit().putString(KEY_MAC, mac).apply()"
         errorLine2="                    ~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="270"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                        prefs.edit().putString(KEY_ROUTE_TYPE, t.key).apply()"
-        errorLine2="                        ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="282"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putBoolean(KEY_SHOW_ALT, on).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="291"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putBoolean(KEY_LEGAL_PATHS, on).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="299"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putString(KEY_POI_CATS, next.joinToString(&quot;,&quot;)).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="309"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putString(KEY_TELEMETRY, next.joinToString(&quot; &quot;)).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="324"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putBoolean(KEY_TFT_PREVIEW, on).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="332"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putInt(KEY_PANEL_ALPHA, v).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="354"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putBoolean(KEY_NIGHT, on).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="460"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                    prefs.edit().putBoolean(KEY_AUTO, on).apply()"
-        errorLine2="                    ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="466"
+            line="234"
             column="21"/>
     </issue>
 
@@ -1054,6 +944,17 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        Uri.parse(&quot;package:$packageName&quot;),"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivityFormDoors.kt"
+            line="62"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
         errorLine1="                Uri.parse(&quot;package:$packageName&quot;),"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -1082,6 +983,105 @@
             file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
             line="160"
             column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putString(MainActivity.KEY_ROUTE_TYPE, t.key).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="32"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_SHOW_ALT, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="42"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_LEGAL_PATHS, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="51"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putString(MainActivity.KEY_POI_CATS, next.joinToString(&quot;,&quot;)).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="62"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putString(MainActivity.KEY_TELEMETRY, next.joinToString(&quot; &quot;)).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="78"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_TFT_PREVIEW, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="87"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putInt(MainActivity.KEY_PANEL_ALPHA, v).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="110"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_NIGHT, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="116"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="    prefs.edit().putBoolean(MainActivity.KEY_AUTO, on).apply()"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MainActivitySettingsDoors.kt"
+            line="123"
+            column="5"/>
     </issue>
 
     <issue
@@ -1608,7 +1608,7 @@
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="449"
+            line="125"
             column="52"/>
     </issue>
 
@@ -1619,7 +1619,7 @@
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="449"
+            line="125"
             column="52"/>
     </issue>
 
@@ -1630,7 +1630,7 @@
         errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="449"
+            line="125"
             column="92"/>
     </issue>
 
@@ -1641,7 +1641,7 @@
         errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="449"
+            line="125"
             column="92"/>
     </issue>
 
@@ -1652,7 +1652,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="521"
+            line="197"
             column="16"/>
     </issue>
 
@@ -1663,7 +1663,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="525"
+            line="201"
             column="17"/>
     </issue>
 
@@ -1927,7 +1927,7 @@
         errorLine2="                          ~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="399"
+            line="75"
             column="27"/>
     </issue>
 
@@ -1938,7 +1938,7 @@
         errorLine2="                           ~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/TftPanelRender.kt"
-            line="399"
+            line="75"
             column="28"/>
     </issue>
 
