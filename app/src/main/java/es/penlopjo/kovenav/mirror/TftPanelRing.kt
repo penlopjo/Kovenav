@@ -307,7 +307,9 @@ internal class PanelRing(
         val w = if (label.isNullOrEmpty()) 0 else ringLabel.measureText(label).toInt()
         r.left -= w + skin.dpf(KoveSpace.EDGE).toInt()
         r.right += w + skin.dpf(KoveSpace.EDGE).toInt()
-        r.intersect(0, 0, root.width, root.height)
+        // **Fuera del lienzo, fuera.** `intersect` devuelve `false` y deja el rect original
+        // intacto si no hay intersección; sin su resultado el anillo pintaba con el rect sin recortar.
+        if (!r.intersect(0, 0, root.width, root.height)) return Rect()
         return r
     }
 

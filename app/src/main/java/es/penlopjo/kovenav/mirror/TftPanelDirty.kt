@@ -109,8 +109,10 @@ internal class TftDirtyMarks(
     fun invalidateChildInParent(location: IntArray, dirty: Rect): ViewParent? {
         val r = Rect(dirty)
         r.offset(location[0] - scrollX(), location[1] - scrollY())
-        r.intersect(0, 0, boxW(), boxH())
-        if (!r.isEmpty) {
+        // **El rect se recorta o no existe.** `intersect` devuelve `false` y deja el rect
+        // original intacto si no hay intersección, así que el resultado manda: sin intersección
+        // no hay rect que ensuciar (el comment de arriba lo prometía y el bug lo rompía).
+        if (r.intersect(0, 0, boxW(), boxH()) && !r.isEmpty) {
             panelDirty = true
             // **Quién trae el rect.** `invalidateChild` es final en ViewGroup, así que el hijo se identifica
             // por el rect subido al lienzo: la sección cuyo contenedor contiene el centro del rect
