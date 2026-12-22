@@ -51,3 +51,45 @@ la TFT de la Kove 800X Pro 2026 **no manda las teclas del manillar por BLE ni po
 **Decisión de producto**: la vía «mando del manillar → teléfono» queda **cerrada** por
 este canal. Los botones siguen controlando la TFT localmente. Un mando por manillar en
 el futuro pasaría por otra vía (el intercomunicador Asmax S1), no diseñada aún.
+
+## Estado 2026-12-22: plan de mejoras P0-P2 ejecutado (revisión de código, no las rondas de arriba)
+
+Sesión de revisión que produjo un plan priorizado (P0/P1/P2), **distinto** de las rondas
+P0-P5 de «Cerrados» (aquellas eran claves/scroll/anillo). Qué se cerró y qué queda.
+
+**Hecho (commiteado):**
+
+- **P0 higiene** (`d07bd70`): versionCode 2 / versionName «1.1», baseline de lint
+  (`app/lint-baseline.xml`) y la sección «Cerrados» de esta lista.
+- **TFT rects de invalidación** (`3b540f4`): los dos rects de `TftPanelDirty`/`TftPanelRing`
+  se recortan o no existen (rect vacío = no pinta nada).
+- **P1 splitting por superficie** (`f1bc9df`, norma dura 9): `MainActivity` (599→403) y
+  `TftPanelRender` (593→268) divididos por superficie; `tools/ring-keys.ps1` actualizado
+  el mismo día.
+- **P1 tests de las unidades puras BLE/TCP** (`2db2323`): `ControlDeframer` (puerto de
+  control 17818) y el backoff BLE extraídos a unidades testeables; +23 tests (total 585,
+  0 fallos). `looksKove`/`koveIcon`/`videoSizeHeader` ya eran puras.
+- **P2 minify** (`9effd2c`): release `optimization.enable = true` (interruptor unificado
+  de AGP 9); APK 113 → 59.6 MB (DEX 63 → 14.5 MB). Los debug no cambian.
+- **P2 CI** (`06f996a`): `.github/workflows/ci.yml` corre la cadena de cierre en
+  `windows-latest` (test + informe, size-check, ring-keys, lint, root-sweep); `.github`
+  nombrado en `root-sweep.ps1`.
+
+**En pausa (con evidencia, no pendiente):** el módulo Android Auto. Los 17 `Auto*`
+(1.384 líneas) ya son casi autocontenidos: 3 dependencias finas (`KoveState.androidAutoDpi`,
+`RemoteControlManager.Key`, ~9 llamadas `KoveLog`) y 1 inversa (`MainActivityAutoIdentity`).
+Extraerlos a un módulo Gradle obligaría a *reescribir* (invertir esas dependencias:
+`KoveState` es un hub que no se comparte, `KoveLog` depende de `BuildConfig`) sobre un path
+no verificable en JVM. Decisión: dejarlo estático.
+
+**Pendiente (campo/real, no código):**
+
+1. **Verificación en campo (prioridad real)**: los commits del 10-11 dic (TFT/SDK:
+   densidad/escala ajustable, contraste del guidance, mapa a los bordes laterales, área
+   visible) + el fix de rects `3b540f4`. No se verifica en JVM/banco.
+2. **Pase del release**: Maps/Nav renderizando bajo R8 en un móvil físico (`9effd2c`).
+3. **Primer run del CI**: `compileSdk 37` puede faltar en la imagen del runner; si el paso
+   de test falla por plataforma ausente, añadir `sdkmanager --install "platforms;android-37"`.
+4. **Acotar los catches amplios BLE/TCP**: aplazado a sesión de campo (cambiaría
+   comportamiento en código no verificable sin la moto). Auditado: ya cumple la convención
+   del repo (línea de log etiquetada en cada puerta).
