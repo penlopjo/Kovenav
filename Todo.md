@@ -166,21 +166,33 @@ sitio desde Google Maps hacia KoveNav. **Depende de:** T0.1, T0.2, T0.3.
 
 **Diseño:** actividad nueva `ShareImportActivity` (exportada) que confirma **Añadir / Sustituir /
 Cancelar** y luego abre `MainActivity`. No cambies el `launchMode` de `MainActivity`.
-- [ ] Manifest: `VIEW` (`content:`) para GPX, KML, GeoJSON y `application/octet-stream`; `SEND`
+- [x] Manifest: `VIEW` (`content:`) para GPX, KML, GeoJSON y `application/octet-stream`; `SEND`
       `text/plain` y ficheros (`EXTRA_STREAM`); `VIEW` del esquema `geo:`.
-- [ ] `core/SharedLink.kt` (puro): reconoce `geo:`, URLs de Maps (`@lat,lng`, `!3d..!4d..`, `q=`,
+- [x] `core/SharedLink.kt` (puro): reconoce `geo:`, URLs de Maps (`@lat,lng`, `!3d..!4d..`, `q=`,
       `query=`, `destination=`), enlaces cortos y texto suelto. Valida rangos de lat/lng.
-- [ ] Enlaces cortos (`maps.app.goo.gl`): seguir redirecciones fuera del hilo principal, solo
+- [x] Enlaces cortos (`maps.app.goo.gl`): seguir redirecciones fuera del hilo principal, solo
       `https` y solo hosts de Google, con máximo de saltos.
-- [ ] Texto sin coordenadas: buscar con `PlacesSearch.predictions` y dejar elegir.
-- [ ] Ficheros: nombre con `OpenableColumns.DISPLAY_NAME`, tope de tamaño (p. ej. 5 MB), lectura
+- [x] Texto sin coordenadas: buscar con `PlacesSearch.predictions` y dejar elegir.
+- [x] Ficheros: nombre con `OpenableColumns.DISPLAY_NAME`, tope de tamaño (p. ej. 5 MB), lectura
       fuera del hilo principal. Nunca pasar una URL a `GpxKml.parse`.
-- [ ] Añadir soporte `rte/rtept` al parser. KMZ queda fuera.
-- [ ] No reimportar al recrear la actividad (rotación o proceso muerto).
-- [ ] Tests: `SharedLinkTest` con URLs reales de ejemplo y ficheros inválidos.
+- [x] Añadir soporte `rte/rtept` al parser. KMZ queda fuera.
+- [x] No reimportar al recrear la actividad (rotación o proceso muerto).
+- [x] Tests: `SharedLinkTest` con URLs reales de ejemplo y ficheros inválidos.
 
 **Aceptación:** compartir un sitio desde Maps lo añade a la ruta; abrir un GPX permite sustituirla.
 **[campo]** Probar desde WhatsApp, Drive y Maps.
+
+Hecho (código): actividad `ShareImportActivity` (exportada, vertical, fuera de recientes) con las
+puertas **Añadir / Sustituir / Cancelar**: `Añadir` pasa por `RouteOps.appendStops`, `Sustituir`
+por `RouteOps.replaceRoute` y ambas abren `MainActivity`; nada se escribe sin pulsación, así que
+una rotación o un proceso muerto nunca importan dos veces (la confirmación vuelve a salir). La
+regla de lo que resuelve un enlace es **pura** (`core/SharedLink.kt`, 10 pruebas con URLs reales);
+los ficheros se leen fuera del hilo principal con tope de 5 MB y `DISPLAY_NAME`, los enlaces
+cortos siguen redirecciones solo `https` y solo hosts de Google (5 saltos como máximo) y el texto
+sin coordenadas busca con Places y deja elegir. El parser acepta `rtept` (además de `wpt`/`trkpt`)
+y un fichero inválido se pinta como «no se pudo abrir» sin lanzar. Los controles no registran
+clave de anilla (norma dura 2: menú de teléfono, el panel no lo pinta). Falta el [campo]: probar
+desde WhatsApp, Drive y Maps.
 
 ### T1.2 Biblioteca de rutas y favoritos
 **Objetivo:** guardar varias rutas con nombre y destinos favoritos. Hoy `RouteStore` guarda una sola.

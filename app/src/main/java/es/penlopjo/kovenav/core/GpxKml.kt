@@ -62,7 +62,7 @@ object GpxKml {
                 val t = parser.name
                 when (parser.eventType) {
                     XmlPullParser.START_TAG -> when (t) {
-                        "wpt", "trkpt", "waypoint", "Placemark" -> {
+                        "wpt", "trkpt", "rtept", "waypoint", "Placemark" -> {
                             depthTrack += 1
                             name = ""
                             val lat = parser.getAttributeValue(null, "lat")?.toDoubleOrNull()
@@ -83,7 +83,7 @@ object GpxKml {
                             }
                         }
                     }
-                    XmlPullParser.END_TAG -> if (t == "wpt" || t == "trkpt" || t == "Placemark") {
+                    XmlPullParser.END_TAG -> if (t == "wpt" || t == "trkpt" || t == "rtept" || t == "Placemark") {
                         depthTrack = maxOf(0, depthTrack - 1)
                         // GPX `wpt` carries the lat/lon as attributes; the name tag is
                         // inside, so the last seen name is attached to the last point.
@@ -95,7 +95,7 @@ object GpxKml {
                 tag = parser.next()
             }
             if (points.isEmpty()) {
-                KoveLog.add("route", "$fileName no tenía puntos (wpt/trkpt/coordinates)")
+                KoveLog.add("route", "$fileName no tenía puntos (wpt/trkpt/rtept/coordinates)")
             }
             points
         } catch (e: Exception) {
@@ -249,17 +249,29 @@ object GpxKml {
             null
         }
 
-    /** Reads a picked content uri into route waypoints, with coordinates registered. */
-    fun importToRoute(context: Context, uri: Uri, current: List<Prediction>): List<Prediction> {
+    /** Reads a picked content uri into route stops, with coordinates registered. **It does not
+     *  write the card** (Todo T1.1): the caller picks the door — `RouteOps.appendStops` to add
+     *  them to the card, `RouteOps.replaceRoute` to replace it (hard rule 6). Empty when the
+     *  file had no points (the log says why). */
+    fun importStops(context: Context, uri: Uri): List<Prediction> {
         val name = uri.lastPathSegment ?: "ruta"
         val text = try {
             context.contentResolver.openInputStream(uri)?.use { it.readToString() }
         } catch (e: Exception) {
             KoveLog.add("route", "abrir $name falló: ${e.message}")
             null
-        } ?: return current
+        } ?: return emptyList()
+        return stopsOfText(text, name)
+    }
+
+    /** The stops of file text already read (Todo T1.1): parse, simplify, register the `coord:`
+     *  coordinates, publish the envelope and log — **without writing the card**, so the share
+     *  flow and the picker walk one pipeline and the write goes through `RouteOps`. The envelope
+     *  keeps **all** the simplified points, including the closing one a closed track drops from
+     *  the stops: the road is drawn whole, the stops are the key. */
+    fun stopsOfText(text: String, name: String): List<Prediction> {
         val pts = simplify(parse(text, name))
-        if (pts.isEmpty()) return current
+        if (pts.isEmpty()) return emptyList()
         val stops = routeOf(name, pts)
         stops.forEach { p ->
             // The file already has the coordinates: no Places call needed.
@@ -267,12 +279,10 @@ object GpxKml {
         }
         // The imported line is the road, so it is published as the envelope: the phone overlay,
         // the TFT paint and the framing (`MapCentre.frameOf`, 5 % margin) read the same points.
-        // The envelope keeps **all** the simplified points, including the closing one a closed
-        // track drops from the stops: the road is drawn whole, the stops are the key.
         OsmRoute.publish(pts.map { LatLng(it.lat, it.lon) }, "ruta importada de $name")
-        KoveLog.add("route", "$name importada: ${stops.size} waypoint(s)")
+        KoveLog.add("route", "$name: ${stops.size} parada(s) leídas del fichero")
         manyStopsLine(stops.size)?.let { KoveLog.add("route", it) }
-        return current + stops
+        return stops
     }
 
     private fun java.io.InputStream.readToString(): String =

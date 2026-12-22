@@ -17,14 +17,16 @@ Package: `es.penlopjo.kovenav`
   `PhoneMapRail` (left line), `PhoneMapPanelSlot` (layers), `PhoneMapBottomCards` (route card + telemetry),
   `PhoneMapTiles` (right column), `PhoneMapBands` (measured bands). `MapPreviewActivity` hosts the
   Navigation SDK `NavigationView` under it
-- Activities: `MapPreviewActivity` (phone map = NavView). There is **no `TftActivity`** in the
+- Activities: `MapPreviewActivity` (phone map = NavView), `ShareImportActivity` (exported share/open
+  door: GPX/KML/GeoJSON files, Maps links, `geo:` and plain text; confirms Añadir/Sustituir/Cancelar,
+  writes only through `RouteOps`, no ring keys). There is **no `TftActivity`** in the
   manifest: the Kove screen is painted by `MirrorService` (`espejo` awake, `pintado` asleep), and the
   bench that drives the paint path without the bike is `tools/tft-bank.ps1`.
 
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root, cmd/PowerShell).
-- Full check: `.\gradlew.bat test` (92 classes, 611 tests, 2026-12-22). The report lands in
+- Full check: `.\gradlew.bat test` (93 classes, 622 tests, 2026-12-22). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes;
   `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.

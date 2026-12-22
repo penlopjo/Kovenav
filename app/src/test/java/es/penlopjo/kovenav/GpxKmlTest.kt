@@ -75,6 +75,15 @@ class GpxKmlTest {
         assertTrue(GpxKml.parseKoveNavGpx(text, "vacio.gpx").isEmpty())
     }
 
+    /** Todo T1.1: la puerta de compartido (`ShareImportActivity`) pinta «no se pudo abrir»
+     *  cuando el fichero no tiene puntos; el parser lo responde vacío y logueado, nunca
+     *  lanza: XML roto, texto que no es fichero alguno y fichero vacío. */
+    @Test fun invalid_file_content_reads_empty_instead_of_throwing() {
+        assertTrue(GpxKml.parse("<gpx><wpt lat='41", "roto.gpx").isEmpty())
+        assertTrue(GpxKml.parse("hola que tal, esto no es un fichero", "basura.gpx").isEmpty())
+        assertTrue(GpxKml.parse("   ", "vacio.gpx").isEmpty())
+    }
+
     @Test fun a_closed_track_imports_its_stops_without_dropping_any() {
         // inicio = fin (una vuelta al pueblo): el lector no compara coordenadas, así que
         // las dos paradas gemelas entran las dos (las claves duplicadas las evita T0.2).

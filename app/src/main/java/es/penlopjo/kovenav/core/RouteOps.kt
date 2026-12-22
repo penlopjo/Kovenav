@@ -247,6 +247,35 @@ object RouteOps {
         return true
     }
 
+    /** Todo T1.1: la puerta de **añadir paradas a partes** (un GPX compartido, una ruta
+     *  guardada): añade las paradas que aún no están en la carta (deduplicadas por place id,
+     *  la misma regla de [appendWp], a partes), registra las coordenadas `coord:` y avisa al SDK
+     *  de que sus variantes ya no valen. **Con guía en marcha no añade**: devuelve `false` y lo
+     *  dice en el log — un fichero no reescribe un viaje que el rider está haciendo. El `tag`
+     *  nombra la superficie en la línea del log (hard rule 6: toda escritura de ruta pasa por
+     *  `RouteOps`, y el log dice quién la escribió). */
+    fun appendStops(ctx: Context, stops: List<Prediction>, tag: String): Boolean {
+        if (KoveState.navRunning.value) {
+            KoveLog.add("ruta", "$tag: hay una guía en marcha: la carta no se añade, para la guía primero")
+            return false
+        }
+        val current = KoveRuntime.route.value
+        val fresh = stops.filterNot { s -> current.any { it.placeId == s.placeId } }
+        if (fresh.isEmpty()) {
+            KoveLog.add("ruta", "$tag: las ${stops.size} parada(s) ya están en la carta: no se añaden")
+            return false
+        }
+        fresh.forEach { p ->
+            OsmRecalc.manualCoord(p.placeId)?.let { RouteStore.rememberCoord(p.placeId, it.first, it.second) }
+        }
+        val next = current + fresh
+        KoveRuntime.route.value = next
+        RouteStore.save(ctx, next)
+        KoveRuntime.nav?.invalidateVariants()
+        KoveLog.add("ruta", "$tag: ${fresh.size} parada(s) añadidas a la carta")
+        return true
+    }
+
     /**
      * `●` on a **search result row** (the phone row and the painted Kove row, the same door): the stop
      * goes **into** the route at the km it projects on the corridor. The door answers **with an empty

@@ -21,9 +21,17 @@ Tres puertas que viven juntas: la **fila de puntos** que entra en el pintor actu
 - **GeoJSON es `[lon, lat]`** (el estándar), y GPX/KML son atributos `lat`/`lon`: cada formato lee su
   orden con su decodificador, y la altitud se ignora (`[lon,lat,alt]` es legal). `points(pts)` da
   `lat to lng`, el tipo que consumen `MapCentre.frameOf` y `MapRouteOverlay`.
-- **`GpxKml.importToRoute` manda el texto no-XML a `OsmRoute`**, así que *Importar ruta* acepta
-  `.geojson` / `.polyline` / `.txt` junto a `.gpx` / `.kml`, y las carreteras importadas siguen viviendo
-  en `RouteStore` (`rememberCoord`) y bajo *Limpiar rutas*.
+- **El fichero se lee y la carta se escribe por puertas separadas** (Todo T1.1): `GpxKml.importStops`
+  lee el fichero (nombre con `OpenableColumns.DISPLAY_NAME`, tope 5 MB, fuera del hilo principal) y
+  `GpxKml.stopsOfText` parsea, simplifica, registra las `coord:` y publica la envelope **sin escribir
+  la carta**; la escritura pasa por `RouteOps.appendStops` (añadir) o `RouteOps.replaceRoute`
+  (sustituir), así que el log nombra quién escribió. Dos puertas la usan: el selector de la app y la
+  actividad exportada `ShareImportActivity` (compartir desde WhatsApp/Drive/Maps y abrir un GPX:
+  confirma **Añadir / Sustituir / Cancelar** antes de tocar la carta, y una rotación no reimporta).
+  El texto no-XML se manda a `OsmRoute`, así que la importación acepta `.geojson` / `.polyline` /
+  `.txt` junto a `.gpx` / `.kml` (el parser también lee `rtept`, no sólo `wpt`/`trkpt`), y las
+  carreteras importadas siguen viviendo en `RouteStore` (`rememberCoord`) y bajo *Limpiar rutas*.
+  Un fichero inválido se pinta como «no se pudo abrir» sin lanzar (`GpxKmlTest`).
 - **La ida y vuelta del GPX es código puro** (Todo T0.1, `GpxKmlTest`): `RouteStore.exportGpx` escribe
   con `GpxKml.buildGpx` (`creator="KoveNav"`, los puntos como `wpt` **y** como `trkpt`, porque hay apps
   que sólo leen tracks), y reimportar ese export pasa por `parseKoveNavGpx`, que lee **sólo los `wpt`**:

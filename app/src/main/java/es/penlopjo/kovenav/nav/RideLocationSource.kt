@@ -106,17 +106,27 @@ object RideLocationSource {
             setInterval(1000L)
             setFastestInterval(500L)
         }
-        runCatching {
-            c.requestLocationUpdates(req, cb, Looper.getMainLooper())
-            client = c
-            callback = cb
-            KoveLog.add("loc", "posición: alta de $owner, se pide GPS")
-        }.onFailure { e ->
-            KoveLog.add(
-                "loc",
-                "posición: no se pudo pedir GPS en segundo plano: ${e.javaClass.simpleName}: ${e.message} " +
-                    "(revisa el permiso de ubicación con la app en segundo plano)",
-            )
+        // El permiso se comprueba **antes** de pedir GPS (lint MissingPermission, y la puerta
+        // del rider se oye en campo: sin permiso la línea dice por qué no hay posición).
+        val granted = ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            runCatching {
+                c.requestLocationUpdates(req, cb, Looper.getMainLooper())
+                client = c
+                callback = cb
+                KoveLog.add("loc", "posición: alta de $owner, se pide GPS")
+            }.onFailure { e ->
+                KoveLog.add(
+                    "loc",
+                    "posición: no se pudo pedir GPS en segundo plano: ${e.javaClass.simpleName}: ${e.message} " +
+                        "(revisa el permiso de ubicación con la app en segundo plano)",
+                )
+            }
+        } else {
+            KoveLog.add("loc", "posición: sin permiso de ubicación, KoveNav no puede pedir GPS (revísalo en los ajustes de la app)")
         }
     }
 
