@@ -18,10 +18,11 @@ import android.os.BatteryManager
  * línea no se comprueba en campo). Un temblor de 1 % repinta la fila `Bat`, y `PanelLayers` paga solo la
  * sección `telemetría`.
  *
- * **La autonomía y los litros de la moto no tienen fuente** (medido en el código el 2026-11-27): `BleClient`
- * solo trae las teclas del manillar, y el puerto `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y
- * HUD. Las dos filas se pintan `sin dato` hasta que **A35** cace la telemetría de la cabecera
- * (`docs/tft-feed.md` § *telemetría*).
+ * **La autonomía, los litros y el odómetro de la moto llegan de la cabecera** (Todo T2.4): `BleClient`
+ * parsea el `msg_id` 10 (`parseTelemetry`) y lo publica en `KoveState.bike`. Medido en campo (412 muestras):
+ * `tire_pressure` y `remaining_oil` llegan a 0, así que `Comb` pinta lo que llega y la fila de presión solo
+ * existe si llega > 0 (`Telemetry.tireLine`); el odómetro pinta la fila `Odo` (apagada por defecto) con la
+ * puerta de unidad de T0.6. Detalle: `docs/tft-feed.md` § *telemetría*.
  */
 object BatteryReader {
 

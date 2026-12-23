@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **102 clases y 698 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **102 clases y 701 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -381,6 +381,13 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   decimales, forecast horaria de 2 días), `parseHourly`/`parseBlock` sobre un JSON de Open-Meteo
   (temperatura/rachas con `d()`, probabilidad/código con `i()`), y un fallo de red es `null` **sin
   bucle de reintentos**. La petición real (`HttpURLConnection`) necesita Android y se ve en campo.
+- `TelemetryTest` (10) — la mesa de la carta de telemetría: las filas en el orden del rider, la fila sin
+  dato con la unidad (`Bat - %`), las lecturas indexadas por la palabra del rider (el crash del 2026-11-27),
+  la lectura de la cabecera (`Aut`/`Comb`/`Odo`) con el centinela -1 como `-`, las puertas de log
+  (`stateLine`/`paintLine`), **la unidad del odómetro en una sola puerta** (Todo T0.6: `bikeKm`/`odoLabel`,
+  factor 0,1 inferido de los logs de `tmp/`), los parciales A/B apagados por defecto (Todo T2.1), **la fila
+  `Odo` apagada por defecto con su lectura de cabecera** y **la fila de presión solo si la cabecera reporta
+  > 0** (Todo T2.4: medido en campo, `tire_pressure` llega a 0; sin unidad y sin alertas hasta conocerla).
 - `TripMeterTest` (8) — los parciales A/B **puros** (Todo T2.1): la fuente `bike.trip` manda y el GPS
   es respaldo; **nunca se mezclan fuentes**; se ignoran `-1`/`0` y los saltos hacia atrás; `resetA`/
   `resetB`/`resetAll` y `restore` descartan la base. Las filas de la carta y el reinicio desde Ajustes
@@ -410,7 +417,7 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (17) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (18) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol
@@ -424,8 +431,10 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   la etiqueta pintada (`partialA`/`partialB`, vacía si la fila está apagada), de modo que acumulan y
   repintan sólo la carta y el latido de la GPS no los toca; **el rumbo a la siguiente parada paga su
   propia sección** (`rumbo`, Todo T2.1) con la firma del texto de `WaypointBearing.label` (vacía si no hay
-  parada), de modo que un rumbo que llega, se apaga o cambia sus km repinta sólo `rumbo`. La tanda que lo
-  mide en el teléfono es **C5**.
+  parada), de modo que un rumbo que llega, se apaga o cambia sus km repinta sólo `rumbo`; **el odómetro y la
+  presión pagan la carta de telemetría** (Todo T2.4) con las firmas `odo`/`tire` (vacías si no se pintan: fila
+  apagada, o presión que la cabecera no reporta), de modo que una lectura nueva repinta sólo la carta y un
+  dato que no se pinta no ensucia nada. La tanda que lo mide en el teléfono es **C5**.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura

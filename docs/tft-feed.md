@@ -795,7 +795,7 @@ línea `Sigues fuera de CQKY_…` es la que se lee, y la puerta que queda es Aju
 ## La carta de telemetría pintada, y la caza de los datos de la moto (A35)
 
 La carta nueva del rider (2026-11-27) se pinta **compacta y pegada al borde de abajo a la derecha** de la Kove
-(ancho ajustado al texto, letra `skin.sp(KoveSp.META)`, **sin rótulo**, `Gravity.BOTTOM | Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb`, sin glifos. La regla de las filas vive en
+(ancho ajustado al texto, letra `skin.sp(KoveSp.META)`, **sin rótulo**, `Gravity.BOTTOM | Gravity.END`), y la carta de ruta cuelga abajo a la izquierda: `Bat`, `Aut`, `Comb` y las filas que el rider enciende en Ajustes (`Parcial A/B`, Todo T2.1, y `Odo`, Todo T2.4), más la fila de presión cuando la cabecera reporta > 0, sin glifos. La regla de las filas vive en
 `core/Telemetry.kt` (norma dura 3: la pintan el teléfono y la panel con los mismos Flows), y el pintado es la
 sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida de la carta es la banda de abajo).
 
@@ -806,8 +806,9 @@ sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida d
 - `TftPanelRender.renderTelemetry` reconstruye las filas de la sección, `ring.beginSection(TELEMETRY)` limpia
   su viewport, y **no registra ninguna clave**: superficie de solo lectura (norma dura 2, el precedente es la
   **línea de progreso**). La línea audible es `pintado: telemetría · N fila(s) · banda de abajo Xpx`.
-- `PanelLayersTest` (12) fija que una lectura nueva de batería, una bandera de Ajustes, o una fila que pasa a
-  `-` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`.
+- `PanelLayersTest` (18) fija que una lectura nueva de batería, una bandera de Ajustes, o una fila que pasa a
+  `-` **solo** ensucian `telemetría`, y que la sección paga `measure` + `layout`; desde Todo T2.4, también
+  que el odómetro y la presión pagan su propia lectura (`odo`/`tire` en la firma).
 - **La telemetría de la moto está en el BLE, y la app ya la pide** (el hallazgo del rider del 2026-11-27,
   verificado contra `nakturk/kovemirror` y su `Protocol.md`): el handshake de BLE (`BleClient`) manda
   `{"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}`, y la cabecera responde
@@ -819,13 +820,15 @@ sección `PanelLayers.TELEMETRY`, en `ORDER` y en `GEOMETRY` (la altura medida d
   `KoveState.bikeFuelL`, dos Flows que **nadie escribía**, mientras el parser escribía `KoveState.bike`. Los dos
   Flows fuera, y la carta lee la mesa (norma dura 3). La puerta audible es
   `telemetría: cabecera: Aut 142 km · Comb 6,0 l · presión 0`, en `BleClient.parseTelemetry`.
-- **La caza (A35, `[hardware]`)**: el log de las sesiones del 2026-11-27 **no tiene ninguna línea `BLE <-`**, así
-  que el teléfono no estaba conectado al BLE de la moto (la moto apagada, en el garage). Con la moto encendida y
-  el BLE emparejado, la carta se llena sola: no hay que tocar nada más. El sondeo es
-  `tools/tft-telemetry-probe.ps1 -Ip <IP del hotspot> -Seconds 20`, que abre el puerto de control `17818`,
-  escribe los paquetes del handshake (`HEARTBEAT_PACKET`, `pingPacket`) y vuelca la respuesta en hex a
-  `tmp/device/<fecha>-telemetry/probe.log`. Si sale una trama `EE FD` + JSON con autonomía/litros, el parser
-  entra en `core/KoveProtocol.kt`, y la fila deja de pintarse con `-`. Si no sale nada, `Aut` y `Comb` siguen con `-`, y la carta se queda con la fila pintada.
+- **La caza se hizo, y esto es lo que llegó (Todo T2.4)**: en **412 muestras** de cabecera,
+  `tire_pressure` y `remaining_oil` llegan **a 0** — la moto no reporta presión real ni litros hoy —, mientras
+  el odómetro (`total`) sí avanza (medido en T0.6: 4300 → 4310; la unidad son décimas de km). Consecuencias en
+  la carta: `Comb` pinta lo que llega, la fila **`Odo`** pinta el odómetro con la puerta de unidad de T0.6
+  (`odoLabel`: `457,0 km`, **apagada por defecto**), y la fila de **presión solo existe si llega > 0**
+  (`Telemetry.tireLine`): como hoy llega 0, la carta no se ensucia con `-` ni con un valor inventado, y **sin
+  alertas** hasta conocer la unidad (psi, bar o décimas de bar). El sondeo que cazó los datos sigue siendo
+  `tools/tft-telemetry-probe.ps1 -Ip <IP del hotspot> -Seconds 20` (puerto de control `17818`, volcado hex a
+  `tmp/device/<fecha>-telemetry/probe.log`).
 - **La batería salía `- %` siempre** (medido por el rider el 2026-11-27): `registerReceiver` devuelve la última
   entrega *sticky* de `ACTION_BATTERY_CHANGED`, y publicar solo en el `onReceive` dejaba `KoveState.batteryPct`
   en `null` hasta el primer cambio de batería. `core/BatteryReader.kt` publica la entrega del registro.

@@ -197,7 +197,7 @@ internal fun Modifier.bottomBandSlot(slot: String): Modifier {
 internal fun TelemetryCard(
     rows: List<String>,
     values: Map<String, String>,
-    tire: String? = null,
+    tire: String?,
     modifier: Modifier = Modifier,
 ) {
     val pal = kovePalNow()

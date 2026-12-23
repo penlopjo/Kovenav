@@ -342,11 +342,16 @@ decirlo en la pantalla de ajustes.
 **Depende de:** T0.6.
 **Dato de campo:** en 412 muestras, `tire_pressure` y `remaining_oil` llegan **a 0**.
 La presión no es viable hoy.
-- [ ] Fila `Odo` en la carta de telemetría, apagada por defecto.
-- [ ] Fila de presión solo si alguna vez llega un valor > 0. Sin alertas hasta conocer la unidad.
-- [ ] Repintado (receta C, punto 4).
-- [ ] Corregir `docs/tft-feed.md` (§ telemetría) y el comentario de `core/BatteryReader.kt`, que
+- [x] Fila `Odo` en la carta de telemetría, apagada por defecto.
+- [x] Fila de presión solo si alguna vez llega un valor > 0. Sin alertas hasta conocer la unidad.
+- [x] Repintado (receta C, punto 4).
+- [x] Corregir `docs/tft-feed.md` (§ telemetría) y el comentario de `core/BatteryReader.kt`, que
       dicen que la telemetría no llega.
+
+**Pendiente de campo:** comprobar la fila `Odo` con la moto en marcha (la unidad del odómetro la confirma
+T0.6); la fila de presión **no se puede comprobar hoy** (`tire_pressure` llega a 0 en las 412 muestras) y,
+cuando llegue un valor > 0, conocer la unidad antes de pintar cualquier alerta. La TFT requiere prueba en la
+moto (norma del proyecto).
 
 ### T2.5 Remitente de mensajes en la TFT
 `kove/KoveNotificationListener.kt` hoy solo reenvía llamadas (y solo con espejo activo).
@@ -506,7 +511,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T1.5 Noche automática | [ ] | sí |
 | T2.1 Parciales y CAP | [x] | sí |
 | T2.2 Caída y SOS | [x] | sí |
-| T2.4 Odómetro y presión | [ ] | sí |
+| T2.4 Odómetro y presión | [x] | sí |
 | T2.5 Mensajes | [ ] | sí |
 | T2.6 Velocidad y curvas | [ ] | sí |
 | T2.7 Mantenimiento | [ ] | |
