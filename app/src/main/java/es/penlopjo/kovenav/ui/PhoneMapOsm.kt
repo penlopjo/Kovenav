@@ -13,10 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OfflineMapsStore
+import es.penlopjo.kovenav.ui.theme.KoveSp
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.view.MapView
 import org.mapsforge.map.layer.cache.InMemoryTileCache
@@ -59,26 +61,38 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     }
     val position by KoveState.position.collectAsState()
     var mapView by remember { mutableStateOf<MapView?>(null) }
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { ctx ->
-            AndroidGraphicFactory.createInstance(ctx.applicationContext)
-            val store = OfflineMapsStore.mapFile(ctx, zone)
-            MapView(ctx).apply {
-                val layer = TileRendererLayer(
-                    InMemoryTileCache(TILE_CACHE_TILES),
-                    MapFile(store),
-                    model.mapViewPosition,
-                    AndroidGraphicFactory.INSTANCE,
-                )
-                layer.setXmlRenderTheme(MapsforgeThemes.OSMARENDER)
-                addLayer(layer)
-                model.mapViewPosition.setZoomLevel(ZOOM)
-                mapView = this
-            }
-        },
-        onRelease = { it.destroy() },
-    )
+    Box(modifier = modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                AndroidGraphicFactory.createInstance(ctx.applicationContext)
+                val store = OfflineMapsStore.mapFile(ctx, zone)
+                MapView(ctx).apply {
+                    val layer = TileRendererLayer(
+                        InMemoryTileCache(TILE_CACHE_TILES),
+                        MapFile(store),
+                        model.mapViewPosition,
+                        AndroidGraphicFactory.INSTANCE,
+                    )
+                    layer.setXmlRenderTheme(MapsforgeThemes.OSMARENDER)
+                    addLayer(layer)
+                    model.mapViewPosition.setZoomLevel(ZOOM)
+                    mapView = this
+                }
+            },
+            onRelease = { it.destroy() },
+        )
+        // La atribución ODbL (P6) cuelga de la carta que la lleva: la misma palabra que «Atribuciones»
+        // en Ajustes, en la fuente meta y la tinta suave de la tabla (norma dura 1, sin literales).
+        Text(
+            "© OpenStreetMap contributors · BBBike · mapsforge",
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .background(kovePalNow().fill),
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+    }
     // El seguimiento: cada punto pegado a la carretera manda el centro; el `LayerManager` del
     // `MapView` repinta solo al cambiar la posición (no hace falta un repaint manual).
     LaunchedEffect(position, zone) {

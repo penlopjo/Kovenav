@@ -488,5 +488,13 @@ internal fun PhoneUiSettingsTail(
                 "sale del proyecto open source KoveMirror (github.com/nakturk/kovemirror).",
             fontSize = KoveSp.META.sp,
         )
+        // La cadena ODbL (P6): la carta descargada es de los colaboradores de OpenStreetMap, los
+        // extractos son de BBBike y el pintado es de mapsforge. La misma palabra cuelga de la
+        // carta del móvil cuando el conmutador dice OSM (ui/PhoneMapOsm.kt).
+        Text(
+            "La cartografía OSM es © OpenStreetMap contributors (licencia ODbL); los extractos por " +
+                "comunidad autónoma los genera BBBike (data.bbbike.org) y se pintan con mapsforge.",
+            fontSize = KoveSp.META.sp,
+        )
     }
 }
