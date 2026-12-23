@@ -3,6 +3,8 @@ package es.penlopjo.kovenav.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import com.google.android.gms.maps.GoogleMap
@@ -302,6 +304,7 @@ class TftDebugReceiver : BroadcastReceiver() {
             }
             ACTION_BURST -> burstBench(context)
             ACTION_RING -> ringBench(context)
+            ACTION_RINGKEY -> ringKeyBench(intent)
             ACTION_REMOTE -> {
                 // El banco del enrutado de teclas con la pantalla apagada (campo 2026-12-08):
                 // dos interruptores independientes, `--es switch silentAudio|reclaimOnScreenOff`
@@ -509,6 +512,64 @@ class TftDebugReceiver : BroadcastReceiver() {
      * the same words `paintRing` reads, so the answer is `ringLive`, the focused key, the panel keys the
      * ring map has, and the yellow pixels `tools/png-probe.py` counts in the frame.
      */
+    /**
+     * Banco del anillo sin manillar: la ventana del PC (o un `am broadcast`) inyecta la tecla
+     * por la **misma puerta** que el mando (`RemoteControlManager.onKey`), así el modo y la
+     * propiedad de la cámara mandan igual: con la cámara de la TFT, ▲▼● zoom y recentran el
+     * panel; con la del móvil, el móvil. Códigos DPAD a propósito: los VOLUME el sistema se los
+     * lleva (volumePassesToSystem) y la tecla del banco no llegaría al mando.
+     */
+    private fun ringKeyBench(intent: Intent) {
+        val word = intent.getStringExtra("key") ?: ""
+        val code = when (word) {
+            "up" -> KeyEvent.KEYCODE_DPAD_UP
+            "down" -> KeyEvent.KEYCODE_DPAD_DOWN
+            "left" -> KeyEvent.KEYCODE_DPAD_LEFT
+            "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+            "center" -> KeyEvent.KEYCODE_DPAD_CENTER
+            else -> {
+                KoveLog.add("banco", "banco: tecla del anillo desconocida: \"$word\" (up|down|left|right|center)")
+                return
+            }
+        }
+        // El foco lo fija el banco con `--es focus tft|map`: los modos de mapa sólo viven donde
+        // hay mapa en frente (RemoteControlManager.mapScreenInFront); con el menú del móvil en
+        // frente el anillo camina el menú y la tecla del banco movería el foco, no la cámara.
+        val focusWord = intent.getStringExtra("focus") ?: ""
+        if (focusWord.isNotEmpty()) {
+            val owner = when (focusWord) {
+                "tft" -> RemoteUiFocus.OWNER_TFT
+                "map" -> "map"
+                else -> {
+                    KoveLog.add("banco", "banco: foco del anillo desconocido: \"$focusWord\" (tft|map)")
+                    return
+                }
+            }
+            RemoteUiFocus.activeOwner.value = owner
+            KoveLog.add("banco", "banco: foco del anillo fijado a $focusWord")
+        }
+        // El modo lo fija el banco con `--es mode map-zoom|map-pan|ui`: con el menú del móvil
+        // en frente el modo queda en UI y ▲▼ mueven el foco, no la cámara (campo 2026-12-23).
+        val modeWord = intent.getStringExtra("mode") ?: ""
+        if (modeWord.isNotEmpty()) {
+            val m = when (modeWord) {
+                "map-zoom" -> RemoteControlManager.Mode.MAP_ZOOM
+                "map-pan" -> RemoteControlManager.Mode.MAP_PAN
+                "ui" -> RemoteControlManager.Mode.UI
+                else -> {
+                    KoveLog.add("banco", "banco: modo desconocido: \"$modeWord\" (map-zoom|map-pan|ui)")
+                    return
+                }
+            }
+            RemoteControlManager.mode.value = m
+            KoveLog.add("banco", "banco: modo del mando fijado a $modeWord")
+        }
+        val t = SystemClock.uptimeMillis()
+        RemoteControlManager.onKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, 0))
+        RemoteControlManager.onKey(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, 0))
+        KoveLog.add("banco", "banco: tecla del anillo inyectada: $word (la puerta del mando manda)")
+    }
+
     private fun ringBench(context: Context) {
         val w = 600
         val h = 1024
@@ -584,6 +645,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_DUMPNAV = "es.penlopjo.kovenav.DEBUG_TFT_DUMPNAV"
         const val ACTION_BURST = "es.penlopjo.kovenav.DEBUG_TFT_BURST"
         const val ACTION_RING = "es.penlopjo.kovenav.DEBUG_TFT_RING"
+        const val ACTION_RINGKEY = "es.penlopjo.kovenav.DEBUG_TFT_RINGKEY"
         const val ACTION_TOUCH = "es.penlopjo.kovenav.DEBUG_TFT_TOUCH"
         const val ACTION_KEY = "es.penlopjo.kovenav.DEBUG_TFT_KEY"
         const val ACTION_MIRROR_DOOR = "es.penlopjo.kovenav.DEBUG_TFT_MIRROR"
