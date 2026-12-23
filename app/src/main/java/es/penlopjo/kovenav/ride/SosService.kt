@@ -254,12 +254,18 @@ class SosService : Service() {
         KoveLog.add("sos", "cuenta atrás cancelada por el rider: falsa alarma")
     }
 
-    /** La cuenta atrás llegó a cero: engancha el envío del SOS (el SMS concreto es
-     *  el paso 2c; aquí sólo se registra para que el aviso se pueda probar en campo). */
+    /** La cuenta atrás llegó a cero: envía el SMS de SOS a los contactos guardados
+     *  ([SosSender]). Sin fix de GPS se registra y **no** se envía: un SOS sin
+     *  ubicación es casi inútil, y como llegamos aquí por SUSPECT había velocidad,
+     *  así que hubo fix. */
     private fun triggerSos() {
         dismissAlert()
-        KoveLog.add("sos", "cuenta atrás terminada: SOS disparado (el envío del SMS es el paso 2c)")
-        // TODO T2.2 paso 2c: enviar aquí el SMS a los contactos (con hora y enlace de Maps).
+        val fix = rideFix.value
+        if (fix == null) {
+            KoveLog.add("sos", "cuenta atrás terminada: SOS sin ubicación (no hay fix GPS)")
+            return
+        }
+        SosSender.sendSms(this, fix.lat, fix.lng, test = false)
     }
 
     private fun dismissAlert() {
