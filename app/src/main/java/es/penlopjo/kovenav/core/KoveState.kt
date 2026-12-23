@@ -341,6 +341,10 @@ object KoveState {
      *  follows the sun. Persisted (`MainActivity.KEY_NIGHT_MODE`); [nightMode] stays the effective
      *  value the two surfaces paint (norma dura 3: one table, two surfaces). */
     val nightPreference = MutableStateFlow(NightPreference.DIA)
+    /** La caída y el SOS (Todo T2.2): **apagado por defecto**; el interruptor de Ajustes lo
+     *  escribe y lo persiste (`MainActivity.KEY_SOS_ENABLED`). No es el estado del detector (ese
+     *  es `SosService.sosState`: IDLE/SUSPECT/ALARM), sino si la vigilancia está encendida o no. */
+    val sosEnabled = MutableStateFlow(false)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the

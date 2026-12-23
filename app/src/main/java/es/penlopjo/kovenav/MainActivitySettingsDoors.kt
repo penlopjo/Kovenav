@@ -13,6 +13,7 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.nextNightPreference
+import es.penlopjo.kovenav.ride.SosService
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.isAutoMirror
@@ -54,6 +55,21 @@ internal fun MainActivity.showAltDoor(on: Boolean) {
 internal fun MainActivity.legalPathsDoor(on: Boolean) {
     KoveState.setLegalPathsOnly(on, "Ajustes")
     prefs.edit { putBoolean(MainActivity.KEY_LEGAL_PATHS, on) }
+}
+
+// El interruptor **Caída y SOS** (Todo T2.2): escribe el único Flow (`KoveState.sosEnabled`),
+// lo persiste y arranca o para la vigilancia. Una línea de log por cambio, en las palabras que
+// el rider lee. Sólo móvil (sin clave de anillo): es un control crítico de seguridad y no debe
+// pulsarse desde el manillar.
+internal fun MainActivity.toggleSosDoor() {
+    val on = !KoveState.sosEnabled.value
+    KoveState.sosEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_SOS_ENABLED, on) }
+    if (on) SosService.start(this) else SosService.stop(this)
+    KoveLog.add(
+        "sos",
+        if (on) "vigilancia de caída encendida (SOS tras 30 s de cuenta atrás)" else "vigilancia de caída apagada",
+    )
 }
 
 // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las

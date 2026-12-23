@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
@@ -346,6 +347,24 @@ class SosService : Service() {
 
         /** El dueño del GPS de la vigilancia (un consumidor más de [RideLocationSource]). */
         const val OWNER = "sos"
+
+        /** Arranca la vigilancia de caída (servicio en primer plano `location`). Lo llaman el
+         *  interruptor de Ajustes y el arranque automático al iniciar; llamarlo dos veces es
+         *  seguro (el servicio evita el doble arranque con `sensing`). */
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, SosService::class.java).apply { action = ACTION_START },
+            )
+        }
+
+        /** Para la vigilancia y quita la notificación. Lo llaman el botón «Apagar vigilancia»
+         *  y el interruptor de Ajustes (ACTION_STOP → `stopSelf`). */
+        fun stop(context: Context) {
+            context.startService(
+                Intent(context, SosService::class.java).apply { action = ACTION_STOP },
+            )
+        }
 
         internal const val CHANNEL_ID = "kovenav_sos"
         internal const val NOTIFICATION_ID = 1002

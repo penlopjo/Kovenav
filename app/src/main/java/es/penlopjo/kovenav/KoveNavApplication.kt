@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.RouteLibraryStore
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.ride.SosService
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.nav.OsmNav
 import es.penlopjo.kovenav.nav.OsmRouter
@@ -150,5 +151,20 @@ class KoveNavApplication : Application() {
         val autoConnectOn = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, BleAutoConnect.DEFAULT_ENABLED)
         KoveState.autoConnect.value = autoConnectOn
         if (autoConnectOn) BleAutoConnect.startBackgroundScan(this)
+        // La caída y el SOS (Todo T2.2): **apagado por defecto**; si el rider lo tenía
+        // encendido (persistido), se reanuda aquí la vigilancia. Si Android se niega a
+        // levantar un servicio en primer plano desde segundo plano (proceso arrancado sin
+        // la app en primer plano), se registra y el interruptor de Ajustes puede reintentar
+        // en primer plano.
+        val sosOn = prefs.getBoolean(MainActivity.KEY_SOS_ENABLED, false)
+        KoveState.sosEnabled.value = sosOn
+        if (sosOn) {
+            val started = runCatching { SosService.start(this) }
+            KoveLog.add(
+                "sos",
+                if (started.isSuccess) "vigilancia de caída reanudada al arrancar"
+                else "caída: no se pudo reanudar la vigilancia al arrancar: ${started.exceptionOrNull()?.javaClass?.simpleName}",
+            )
+        }
     }
 }
