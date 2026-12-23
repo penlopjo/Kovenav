@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +62,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import es.penlopjo.kovenav.kove.KoveProtocol
 import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.GuidanceArrow
+import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.searchTakesPanelSlot
@@ -103,7 +109,10 @@ import es.penlopjo.kovenav.core.WaypointBearing
  * de guiado (`TftGuidance`), que no depende de este stack. Lo único que queda aquí es la carta de radar
  * y, desde Todo T1.3, el **banner del aviso de autonomía** (receta C: solo lectura, sin clave de
  * anillo): cuelga de la misma ranura medida `guidance`, debajo de la sala de la carta del SDK, y va
- * **el primero** — un aviso de repostaje es lo que el rider tiene que ver. Desde Todo T2.1 cuelga
+ * **el primero** — un aviso de repostaje es lo que el rider tiene que ver. Desde 2026-12-23,
+con la carta OSM, la **carta de giro** ([TurnCard]) va antes que todo: el `NavigationView` del SDK
+no está en la composición y su carta de giros no existe (queja del rider: «no se muestran los
+paneles de guiado»). Desde Todo T2.1 cuelga
  * también el **lectura del rumbo a la siguiente parada** (`WaypointReadout`), la misma receta C.
  */
 @Composable
@@ -126,7 +135,25 @@ val ahead = radarAhead
 val showRadar = radarWatch && ahead != null
 val showRange = rangeStatus.state == RangeWarning.State.WARN
 val showWaypoint = waypoint != null
-if (showRadar || showRange || showWaypoint) {
+// Con la carta OSM el `NavigationView` del SDK no entra en la composición, así que su carta
+// de giros no existe y el panel de guía del móvil es el de aquí (queja del rider 2026-12-23:
+// «no se muestran los paneles de guiado»). Con Google la carta del SDK manda y esta no sale:
+// una sola puerta, sin duplicar (regla del rider).
+val mapSource by MapSourceStore.source.collectAsState()
+val tbt by KoveState.tbt.collectAsState()
+val osmGuidance by KoveState.osmGuidance.collectAsState()
+val osmRiding by KoveState.osmRiding.collectAsState()
+val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || osmGuidance != null
+val showTurn = mapSource == MapSource.Osm && hasStep
+val turnIcon =
+    if (osmRiding) osmGuidance?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
+    else KoveProtocol.koveIcon(tbt.maneuver)
+var turnSeen by remember { mutableStateOf(false) }
+LaunchedEffect(showTurn) {
+    if (turnSeen) KoveLog.add("guía", "la carta de giro del móvil ${if (showTurn) "se ve" else "se cierra"}")
+    turnSeen = true
+}
+if (showRadar || showRange || showWaypoint || showTurn) {
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -139,7 +166,9 @@ if (showRadar || showRange || showWaypoint) {
             .topBandSlot(MapTopBand.SLOT_GUIDANCE),
         verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
     ) {
-        // El aviso de autonomía primero (Todo T1.3): la carta de radar, después.
+        // El giro primero: es lo que el rider lee en cada paso; el aviso de autonomía
+        // (Todo T1.3) y la carta de radar cuelgan debajo, como en la cabecera de la TFT.
+        if (showTurn) TurnCard(tbt, turnIcon)
         if (showRange) RangeBanner(rangeStatus)
         if (showRadar && ahead != null) RadarCard(ahead, night, navRunning)
         // El rumbo a la siguiente parada al final (Todo T2.1): los avisos (autonomía, radar) mandan.

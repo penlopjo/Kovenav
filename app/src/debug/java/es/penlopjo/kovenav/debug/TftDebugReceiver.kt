@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.mirror.AutoPreviewTap
@@ -360,6 +361,24 @@ class TftDebugReceiver : BroadcastReceiver() {
                     "fix de banco: %.4f, %.4f a %.0f m/s y rumbo %.0f grados".format(lat, lng, speed, bearing),
                 )
             }
+            ACTION_TBT -> {
+                // Tbt de banco: con la carta OSM el SDK no manda tbt (el NavView ni entra en
+                // la composición), así que la carta de giro del móvil y la cabecera de la TFT
+                // se ven aquí con un tbt sintético. Solo debug: en release esta puerta no existe.
+                val instr = intent.getStringExtra("instr") ?: "Gire a la derecha por C. del Pez"
+                val dist = intent.getIntExtra("dist", 250)
+                val rem = intent.getIntExtra("rem", 5200)
+                KoveState.tbt.value = TbtInfo(
+                    maneuver = 2,
+                    road = "C. del Pez",
+                    distanceToStepMeters = dist,
+                    remainingMeters = rem,
+                    remainingSeconds = (rem * 60) / 1000,
+                    totalMeters = rem + dist,
+                    guidanceText = instr,
+                )
+                KoveLog.add("banco", "tbt de banco: «$instr», a $dist m, quedan $rem m")
+            }
         }
     }
 
@@ -677,6 +696,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_SWIPE = "es.penlopjo.kovenav.DEBUG_TFT_SWIPE"
         const val ACTION_REMOTE = "es.penlopjo.kovenav.DEBUG_REMOTE"
         const val ACTION_STREAM = "es.penlopjo.kovenav.DEBUG_TFT_STREAM"
+        const val ACTION_TBT = "es.penlopjo.kovenav.DEBUG_TFT_TBT"
         const val ACTION_STREAM_STOP = "es.penlopjo.kovenav.DEBUG_TFT_STREAM_STOP"
         const val ACTION_FIX = "es.penlopjo.kovenav.DEBUG_TFT_FIX"
 

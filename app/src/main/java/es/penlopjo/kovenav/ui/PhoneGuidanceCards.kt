@@ -14,7 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.RadarAhead
+import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -80,6 +83,42 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
                 style = KoveType.caption,
                 color = pal.warn,
             )
+        }
+    }
+}
+
+/**
+ * La carta de giro del móvil: las **mismas palabras** que la cabecera de la TFT
+ * ([es.penlopjo.kovenav.mirror.TftGuidance]), porque con la carta OSM el `NavigationView`
+ * del SDK no entra en la composición y su carta de giros no existe: el panel de guía del
+ * móvil es esta (queja del rider 2026-12-23: «no se muestran los paneles de guiado»). El
+ * icono y las distancias salen de los mismos ayudantes puros que la TFT
+ * ([GuidanceArrow], [RoadPois.distLabel]), así las dos superficies no derivan.
+ */
+@Composable
+internal fun TurnCard(tbt: TbtInfo, icon: Int) {
+    val pal = kovePalNow()
+    val distance = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
+    val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
+    val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
+    Row(
+        modifier = Modifier
+            .width(230.dp)
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+    ) {
+        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+            Text(GuidanceArrow.glyphOf(icon), style = KoveType.cardTitle, color = pal.ink)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(instruction, style = KoveType.cardTitle, maxLines = 2)
+            Text("$distance · quedan $remaining", style = KoveType.meta, color = pal.soft)
         }
     }
 }
