@@ -156,9 +156,21 @@ El rider pide un sistema para **localizar zonas y descargarlas al móvil** (prov
 **Valladolid**). Diseño:
 
 **Localizar la zona** (el usuario elige cómo — no poner límites):
-- **Por provincia/región**: lista de áreas de Geofabrik (Valladolid es una). Lo más simple.
+- **Por provincia**: la app conoce los límites de cada provincia (Valladolid es una) y los
+  convierte en una caja. Nota: esa lista **no** es de Geofabrik — ya se midió que Geofabrik no
+  tiene extracto provincial.
 - **Por caja en el mapa**: el usuario mueve/acercia y confirma un rectángulo («localizar» literal).
 - **Alrededor de la ruta**: un toque descarga el área de la ruta planificada/actual.
+
+**Zoom de la descarga (rider, 2026-12-23): lo escoge el usuario, y la app dice el tamaño antes de
+descargar**:
+- **El selector de zoom vive en la descarga raster** (teselas discretas z3, z4, …): presets o rango
+  (p. ej. básico z3–z10 / normal z3–z12 / completo z3–z14 / máximo z3–z16). Antes de descargar, la
+  app **estima el tamaño** del tramo elegido (nº de teselas × bytes/tesela medidos), para que el
+  rider decida sabiendo cuántos GB será.
+- **El `.map` de Mapsforge no tiene zoom**: es una base de datos compilada de la zona; el zoom es
+  cosa del renderizador. Su perilla es un **filtro de dato** al generar (caminos menores, etc.), no
+  un rango de zoom. Mapsforge queda como opción vectorial «todo o nada».
 
 **Descargar al móvil — la bifurcación honesta**:
 - **Fuente de datos (medido 2026-12-23)**: Geofabrik da **España entera** (`spain-latest.osm.pbf`,
