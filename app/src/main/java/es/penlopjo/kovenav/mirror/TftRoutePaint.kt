@@ -32,6 +32,7 @@ import es.penlopjo.kovenav.ui.theme.CartDarkGray
 import es.penlopjo.kovenav.ui.theme.PinShadow
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
+import es.penlopjo.kovenav.ui.theme.RiderHalo
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 
 /**
@@ -237,7 +238,7 @@ object TftRoutePaint {
                 val dotR = KoveSize.TILE * dpPx * 0.32f
                 // The accuracy halo the live map draws, so the dot does not read as a pin.
                 fill.style = Paint.Style.FILL
-                fill.color = Color.argb(38, 66, 133, 244)
+                fill.color = RiderHalo.toArgb()
                 canvas.drawCircle(p[0], p[1], dotR * 2.4f, fill)
                 fill.color = GoogleBlue.toArgb()
                 canvas.drawCircle(p[0], p[1], dotR, whiteRing(dpPx))

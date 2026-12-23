@@ -159,3 +159,8 @@ val PoiBlue = Color(0xFF5BB8FF)
  *  screen). CartoDroid has no blue token (its action is cyan), so this is the app's one blue, one value
  *  in both modes. */
 val GoogleBlue = Color(0xFF4285F4)
+
+/** El halo de precisión del punto del rider: el mismo `GoogleBlue` con el alpha del halo que pinta
+ *  `TftRoutePaint` (38/255), una sola vez en la tabla (norma dura 1): la TFT y la carta OSM del
+ *  móvil pintan al rider con los mismos colores, así que el halo nace aquí y no en cada capa. */
+val RiderHalo = Color(0x264285F4)

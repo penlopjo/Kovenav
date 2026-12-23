@@ -74,6 +74,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
+    var riderLayer by remember { mutableStateOf<PhoneOsmRiderLayer?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -94,6 +95,10 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                     val rl = PhoneOsmRouteLayer(AndroidGraphicFactory.INSTANCE)
                     addLayer(rl)
                     routeLayer = rl
+                    // El icono del rider (la misma palabra que la TFT: punto azul, anillo y halo).
+                    val rider = PhoneOsmRiderLayer(AndroidGraphicFactory.INSTANCE)
+                    addLayer(rider)
+                    riderLayer = rider
                     model.mapViewPosition.setZoomLevel(ZOOM)
                     mapView = this
                 }
@@ -146,6 +151,14 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         val lat = envelope.sumOf { it.latitude } / envelope.size
         val lng = envelope.sumOf { it.longitude } / envelope.size
         mapView?.model?.mapViewPosition?.setCenter(LatLong(lat, lng))
+    }
+    // El icono del rider: la misma palabra que la TFT (punto azul con anillo blanco y halo de
+    // precisión), proyectado a la carta; un repintado pedido para que aparezca con el primer fix.
+    LaunchedEffect(position, riderLayer) {
+        val rl = riderLayer ?: return@LaunchedEffect
+        rl.dpPx = density.density
+        rl.pos = position
+        rl.requestRedraw()
     }
     // El raíl del móvil (norte, centrar, zoom) llega a esta carta por una sola mano: mientras la
     // carta OSM esté en pantalla, las puertas protegidas de la activity pagan por aquí en vez de
