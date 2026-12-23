@@ -14,6 +14,7 @@ import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.NightWatcher
 import es.penlopjo.kovenav.core.TripWatcher
+import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLibraryStore
@@ -120,6 +121,10 @@ class KoveNavApplication : Application() {
         // y se alimentan de la cabecera (`bike.trip`); las puertas de reinicio viven en Ajustes.
         TripWatcher.load(this)
         TripWatcher.start()
+        // El rumbo a la siguiente parada (Todo T2.1): pide el GPS (de ahí sale el bearing) y
+        // recalcula la próxima parada no superada en cada fix; la carta y la TFT pintan ese dato
+        // de solo lectura. Sin ruta o sin rumbo válido no publica nada.
+        WaypointWatcher.start(this)
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
