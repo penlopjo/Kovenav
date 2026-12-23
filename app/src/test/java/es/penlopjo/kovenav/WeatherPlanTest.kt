@@ -50,6 +50,21 @@ class WeatherPlanTest {
         assertEquals(listOf(0.0), WeatherPlan.sampleKms(-5.0))
     }
 
+    @Test fun sampling_ahead_starts_at_the_rider_and_ends_at_the_destination() {
+        // El rider va en el km 10 de una ruta de 100: se muestrea 10..100 (lo pasado no).
+        val ahead = WeatherPlan.sampleRangeKms(10.0, 100.0)
+        assertEquals(10.0, ahead.first(), 1e-9)
+        assertEquals(100.0, ahead.last(), 1e-9)
+        assertTrue(ahead.none { it < 10.0 })
+        // Desde el km 0 coincide con el muestreo de la ruta entera.
+        assertEquals(WeatherPlan.sampleKms(100.0), WeatherPlan.sampleRangeKms(0.0, 100.0))
+        // Destino al alcance (no queda ruta): nada por delante.
+        assertTrue(WeatherPlan.sampleRangeKms(50.0, 50.0).isEmpty())
+        assertTrue(WeatherPlan.sampleRangeKms(60.0, 50.0).isEmpty())
+        // Máximo 10 puntos también por delante.
+        assertEquals(10, WeatherPlan.sampleRangeKms(0.0, 400.0).size)
+    }
+
     @Test fun pass_time_advances_with_distance_and_speed() {
         val start = 1_000_000L
         // 60 km a 60 km/h = 1 h = 3 600 000 ms.

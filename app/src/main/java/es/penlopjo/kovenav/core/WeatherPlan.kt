@@ -76,6 +76,21 @@ object WeatherPlan {
     }
 
     /**
+     * Como [sampleKms] pero sobre **lo que queda por delante**: desde el km en el que está el rider
+     * ([fromKm]) hasta el destino ([toKm]), cada ~[SAMPLE_KM], máximo [MAX_POINTS] puntos, con los
+     * dos extremos. Lo que el rider ya pasó no se muestrea (su tiempo ya pasó). Si no queda ruta
+     * ([toKm] <= [fromKm], el destino al alcance), lista vacía: nada por delante que avisar.
+     */
+    fun sampleRangeKms(fromKm: Double, toKm: Double): List<Double> {
+        if (toKm <= fromKm) return emptyList()
+        val spanKm = toKm - fromKm
+        val maxSeg = MAX_POINTS - 1
+        val seg = Math.ceil(spanKm / SAMPLE_KM).toInt().coerceIn(1, maxSeg)
+        val step = spanKm / seg
+        return List(seg) { i -> fromKm + i * step } + toKm
+    }
+
+    /**
      * Hora de paso (epoch ms) en el km [km] de la ruta, saliendo a las [startMs] con velocidad media
      * [avgSpeedKmh]. **Sin velocidad no se puede estimar** (`avgSpeedKmh <= 0`): devuelve [startMs] y
      * la superficie pinta la hora como desconocida, no una hora inventada.
