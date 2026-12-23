@@ -265,9 +265,18 @@ petición del rider, no abusar del servidor.
 
 ### Pendiente
 
-- **Pintado (paso 4)** — **el único que queda**: probar el `.map` de Mapsforge a Canvas en el banco
-  TFT (`tools/tft-bank.ps1`) y en un `MapView` del móvil. Necesita dispositivo; no se mide aquí.
+- ~~**Pintado (paso 4)**~~ **validado en las dos superficies (2026-12-23)**: el `.map` de Mapsforge
+  (Castilla y León, OSMARENDER) se pintó en el `MapView` del móvil (screenshot 1,2 MB, confirmado por
+  el rider) y en un **lienzo software 600×1024** que simula la TFT (`SpikeTftCanvasActivity`: PNG de
+  708 KB, media RGB (210,215,204), 1–4 % de píxeles negros): calles, zonas verdes, agua y **etiquetas
+  legibles**, sin problema de densidad aun a 450 dpi del móvil. El riesgo técnico del pintado a Canvas
+  (`AndroidGraphicFactory.createGraphicContext`) está resuelto. **El spike desechable se borró**
+  (`SpikeMapViewActivity`, `SpikeTftCanvasActivity` + sus bloques del manifest); el cableado (MapFile +
+  TileRendererLayer + InMemoryTileCache + OSMARENDER) se reimplementa en la feature.
 - ~~Términos de uso de BBBike~~ **confirmado (2026-12-23)**: los pre-generados son ficheros
   estáticos descargables (README: solo atribución; la regla de «no automatizar» es del servicio
   interactivo, no de estos). El app descarga con atribución y siendo justo (BBBike vive de donaciones).
+- **La feature (T4.1 en sí)**: descarga directa de `data.bbbike.org/osm/mapsforge/region/…` por
+  comunidad, estado de zona descargada en `core/`, selector Google/OSM (Mapsforge) en las dos
+  superficies, atribución ODbL/OSM + BBBike + mapsforge, y aviso de espacio libre (~109 MB por zona).
 - Provincia a medida: **aplazada** (el rider eligió comunidad autónoma).

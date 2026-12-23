@@ -565,12 +565,15 @@ OSM y Geofabrik quedan descartados (sin provincia / límites); el servicio inter
 tiene API (email). **El diseño se refina**: el eje pasa al **vector Mapsforge** (todo-zoom, encaja en
 las dos superficies a Canvas); el **raster queda sin fuente gratis**; la conversión in-app deja de
 hacer falta. **Granularidad gratis+in-app = comunidad autónoma** (Valladolid vía Castilla y León);
-provincia/caja a medida = BBBike web (manual) o Extract Pro (pago). **Pendiente**: pintado a Canvas
-(banco TFT + móvil, necesita dispositivo) y confirmar los términos de BBBike para descarga
-automatizada. **Decisión del rider (2026-12-23): opción (A)** — zona = comunidad autónoma, descarga
-in-app gratis (Mapsforge `.map`, ~109 MB); la provincia a medida queda para más adelante.
-**Siguiente paso: validar el pintado a Canvas** (banco TFT + `MapView` móvil, necesita dispositivo)
-antes de programar la feature completa.
+provincia/caja a medida = BBBike web (manual) o Extract Pro (pago). **Decisión del rider (2026-12-23): opción (A)** — zona = comunidad autónoma, descarga in-app
+gratis (Mapsforge `.map`, ~109 MB); la provincia a medida queda para más adelante. Términos de
+BBBike confirmados (los pre-generados son ficheros estáticos; solo atribución). **Spike de pintado
+validado (2026-12-23, las dos superficies)**: el `.map` (Castilla y León, OSMARENDER) pinta en el
+`MapView` del móvil (confirmado por el rider) y en un **lienzo software 600×1024** que simula la TFT
+(PNG 708 KB, etiquetas legibles, sin problema de densidad a 450 dpi); el spike desechable se borró.
+**Siguiente paso: programar la feature** (descarga por comunidad de `data.bbbike.org`, estado de
+zona en `core/`, selector Google/OSM en las dos superficies, atribución ODbL/OSM + BBBike +
+mapsforge, aviso de espacio ~109 MB).
 
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.

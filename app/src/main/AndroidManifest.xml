@@ -184,26 +184,6 @@
             android:exported="false"
             android:theme="@style/Theme.KoveNav" />
 
-        <!-- T4.1 SPIKE (desechable): pinta un `.map` de Mapsforge en el móvil para validar el
-             render vectorial antes de programar la feature de mapas offline. exported=true para
-             poder lanzarla por adb (`am start -n es.penlopjo.kovenav/.SpikeMapViewActivity`);
-             quita este bloque cuando el pintado esté validado. -->
-        <activity
-            android:name=".SpikeMapViewActivity"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.KoveNav" />
-
-        <!-- T4.1 SPIKE (desechable): pinta un `.map` de Mapsforge en un lienzo 600x1024 (la TFT)
-             para validar el render vectorial al tamaño de la TFT antes de programar la feature.
-             exported=true para lanzarla por adb (`am start -n es.penlopjo.kovenav/.SpikeTftCanvasActivity`);
-             quita este bloque cuando el pintado esté validado. -->
-        <activity
-            android:name=".SpikeTftCanvasActivity"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.KoveNav" />
-
         <!-- Orchestrates BLE + TCP servers + the mirror/paint encoder -->
         <service
             android:name=".mirror.MirrorService"
