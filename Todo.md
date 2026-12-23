@@ -371,14 +371,30 @@ por BLE a la cabecera: requiere prueba en la moto (norma del proyecto).
 
 ### T2.6 Aviso de velocidad y curva peligrosa
 **Depende de:** T0.4, T0.5. Ambos apagados por defecto.
-- [ ] Velocidad: `setSpeedingListener` del Navigation SDK (comprobar API en 8.1.0). Solo con guía
+- [x] Velocidad: `setSpeedingListener` del Navigation SDK (comprobar API en 8.1.0). Solo con guía
       del SDK. Hoy se llama `setSpeedAlertOptions(null)` en `NavCoordinator.kt` (~l.312).
       No existe en la guía por caminos legales: decirlo en el ajuste.
-- [ ] Curvas: `core/CurveAhead.kt` sobre `RouteRoad.of(...)`, remuestreado a ~20 m; antelación según
+- [x] Curvas: `core/CurveAhead.kt` sobre `RouteRoad.of(...)`, remuestreado a ~20 m; antelación según
       velocidad (mínimo 150 m); un aviso por curva; nunca con geometría de líneas rectas.
-- [ ] No tocar los avisos de radar existentes. Tests con curvas, rectas y cruces.
+- [x] No tocar los avisos de radar existentes. Tests con curvas, rectas y cruces.
 
-**[campo]** Ajustar umbrales.
+**Hecho (código):** la API del aviso de velocidad **existe** en 8.1.0 (comprobado en el javadoc del
+SDK, que está en la caché de Gradle): `SpeedingListener.onSpeedingUpdated(percentageAboveLimit,
+severity)` — el float es el **porcentaje por encima del límite** (-1 = límite o velocidad
+desconocidos), y la severidad NONE/MINOR/MAJOR según los umbrales de `SpeedAlertOptions`. Regla pura
+en `core/SpeedAlert.kt` (MINOR 15 %, MAJOR 30 %, escala a MAJOR tras 20 s de exceso continuado;
+sólo avisa en escalada y `NONE` reinicia) + cable en `NavCoordinator` (el interruptor pone o quita
+los umbrales; el oyente avisa con voz y buecer por `RideAlerter`, episodio `velocidad:<severidad>`).
+Curvas: `core/CurveAhead.kt` (remuestreo a ~20 m, curva = cambio de rumbo ≥ 30°, los puntos
+consecutivos son una sola curva, antelación ~3 m por km/h con suelo de 150 m) +
+`core/CurveWatcher.kt` (carretera de `RouteRoad.of` cacheada por firma, km del rider por
+`RouteLine.progress`, episodio `curva:<índice>` = un aviso por curva). Tests: `CurveAheadTest` (7)
+y `SpeedAlertTest` (3). Interruptores nuevos en Ajustes («Avisos en ruta», apagados por defecto,
+sólo móvil): curvas y velocidad. El aviso de velocidad no existe con la guía por caminos legales:
+el ajuste lo dice. Los avisos de radar no se tocan.
+
+**[campo]** Ajustar umbrales (15 %/30 %/20 s y el suelo de antelación de 150 m); probar la voz y el
+buecer en la moto.
 
 ### T2.7 Mantenimiento
 **Depende de:** T0.6, T0.4.
@@ -517,7 +533,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.2 Caída y SOS | [x] | sí |
 | T2.4 Odómetro y presión | [x] | sí |
 | T2.5 Mensajes | [x] | sí |
-| T2.6 Velocidad y curvas | [ ] | sí |
+| T2.6 Velocidad y curvas | [x] | sí |
 | T2.7 Mantenimiento | [ ] | |
 | T3.1 Altitud | [ ] | |
 | T3.2 Rutas circulares | [ ] | sí |
