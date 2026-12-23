@@ -15,6 +15,7 @@ import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.RoutingOptions
 import com.google.android.libraries.navigation.RoadSnappedLocationProvider
+import com.google.android.libraries.navigation.SpeedAlertSeverity
 import com.google.android.libraries.navigation.SimulationOptions
 import com.google.android.libraries.navigation.Waypoint
 import es.penlopjo.kovenav.BuildConfig
@@ -23,11 +24,13 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarWatch
+import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteRecalcUi
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
+import es.penlopjo.kovenav.core.SpeedAlert
 import es.penlopjo.kovenav.core.TbtInfo
 import es.penlopjo.kovenav.kove.HandlebarKey
 import es.penlopjo.kovenav.kove.HandlebarKeyManager
@@ -36,7 +39,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * One destination of a route: a Places API (New) place id (address) or raw
@@ -65,6 +73,14 @@ class NavCoordinator(private val app: Application) {
     }
 
     @Volatile internal var navigator: Navigator? = null
+
+    /** El aviso de velocidad (Todo T2.6): el scope que mantiene vivo el interruptor (un colector
+     *  por navegador), el job cancelable al reconfigurar, y la última severidad avisada — un
+     *  aviso por escalada; `NONE` reinicia ([SpeedAlert.shouldWarn]). */
+    private val speedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var speedJob: Job? = null
+
+    @Volatile private var lastSpeedSeverity = SpeedAlertSeverity.NONE
 
     /**
      * The road-snapped location source: once the SDK has a route, the position it
@@ -309,7 +325,16 @@ class NavCoordinator(private val app: Application) {
             )
         }
         nav.setTaskRemovedBehavior(Navigator.TaskRemovedBehavior.QUIT_SERVICE)
-        nav.setSpeedAlertOptions(null)
+        // El aviso de velocidad (Todo T2.6): el interruptor manda sobre los umbrales (`null`
+        // apaga los avisos del SDK); el listener sólo avisa en escalada (la regla vive en
+        // `SpeedAlert`). Sólo con guía del SDK; con caminos legales el ajuste lo dice.
+        nav.setSpeedingListener { percentage, severity -> onSpeedingUpdate(percentage, severity) }
+        speedJob?.cancel()
+        speedJob = speedScope.launch {
+            KoveState.speedAlertEnabled.collect { on ->
+                nav.setSpeedAlertOptions(if (on) SpeedAlert.options() else null)
+            }
+        }
         applyAudioSettings(nav)
         try {
             val registered = nav.registerServiceForNavUpdates(
@@ -325,6 +350,25 @@ class NavCoordinator(private val app: Application) {
             KoveLog.add("steps", if (registered) "servicio de maniobras registrado" else "el SDK no registró el servicio de maniobras")
         } catch (e: SecurityException) {
             KoveLog.add("steps", "registro del servicio de maniobras rechazado: ${e.message}")
+        }
+    }
+
+    /** El callback de velocidad (Todo T2.6): interruptor apagado → nada; `NONE` → reinicia (el
+     *  exceso terminó o el límite es desconocido); escalada → voz + buecer + una línea de log
+     *  (norma dura 5). El porcentaje que manda el SDK es el de **por encima del límite** (-1 =
+     *  límite o velocidad desconocidos, sin número en el log). */
+    private fun onSpeedingUpdate(percentage: Float, severity: SpeedAlertSeverity) {
+        if (!KoveState.speedAlertEnabled.value) return
+        if (severity == SpeedAlertSeverity.NONE) {
+            lastSpeedSeverity = SpeedAlertSeverity.NONE
+            return
+        }
+        if (!SpeedAlert.shouldWarn(severity, lastSpeedSeverity)) return
+        lastSpeedSeverity = severity
+        val pct = if (percentage >= 0f) " al ${percentage.toInt()}% por encima del límite" else ""
+        if (RideAlerter.speak(SpeedAlert.voice(severity), "velocidad:${severity.name}")) {
+            RideAlerter.buzz()
+            KoveLog.add("velocidad", "exceso de velocidad ${SpeedAlert.word(severity)}$pct")
         }
     }
 

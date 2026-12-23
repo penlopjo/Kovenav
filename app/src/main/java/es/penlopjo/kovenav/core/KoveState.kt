@@ -355,6 +355,12 @@ object KoveState {
      *  encendido, avisa de las curvas cerradas de la carretera con voz y buecer (`RideAlerter`).
      *  La regla pura vive en `CurveAhead`; los umbrales se ajustan en campo ([campo]). */
     val curveAlertEnabled = MutableStateFlow(false)
+    /** El aviso de velocidad (Todo T2.6): **apagado por defecto**; el interruptor de Ajustes lo
+     *  escribe y lo persiste (`MainActivity.KEY_SPEED_ALERT`). Lo lee `NavCoordinator`: encendido
+     *  pone los umbrales del SDK (`SpeedAlert.options`) y su `SpeedingListener` avisa en
+     *  escalada (voz + buecer por `RideAlerter`). Sólo con guía del SDK: con caminos legales el
+     *  ajuste lo dice. Los umbrales se ajustan en campo ([campo]). */
+    val speedAlertEnabled = MutableStateFlow(false)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the
