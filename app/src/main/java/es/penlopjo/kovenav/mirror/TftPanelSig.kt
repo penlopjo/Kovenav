@@ -13,6 +13,7 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
+import es.penlopjo.kovenav.core.TripWatcher
 
 /**
  * **La firma de la panel pintada, sección por sección.** Sale de `TftPanelOverlay.kt` por la regla dura 9
@@ -69,6 +70,13 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         battery = Telemetry.pctLabel(KoveState.batteryPct.value),
         range = Telemetry.rangeLabel(Telemetry.rangeOf(KoveState.bike.value)),
         fuel = Telemetry.fuelLabel(Telemetry.fuelOf(KoveState.bike.value)),
+        // **La firma de los parciales** (Todo T2.1): la etiqueta que la carta pinta, sólo si su fila
+        // está encendida (apagada, vacía — una carta sin parciales no repinta aunque el medidor
+        // acumule). La misma mesa que lee la carta del teléfono (norma dura 3).
+        partialA = if (Telemetry.PARTIAL_A in KoveState.telemetryFlags.value)
+            Telemetry.partialLabel(TripWatcher.kmA.value) else "",
+        partialB = if (Telemetry.PARTIAL_B in KoveState.telemetryFlags.value)
+            Telemetry.partialLabel(TripWatcher.kmB.value) else "",
         // **La firma del banner de autonomía** (Todo T1.3): el texto que la carta pinta (vacío si no hay
         // aviso). La firma es la lectura pintada: un aviso que se enciende, se apaga o cambia sus km
         // repinta sólo el banner (`PanelLayers.RANGE`), y el latido de la GPS no lo toca.

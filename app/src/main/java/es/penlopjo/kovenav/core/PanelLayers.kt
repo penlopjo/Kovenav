@@ -116,6 +116,11 @@ object PanelLayers {
          *  para la carta y la TFT, vacío si no hay amenaza. La firma es la lectura pintada, no el estado
          *  crudo: un aviso que se enciende, se apaga o cambia sus km repinta sólo la sección `tiempo`. */
         val weatherWarning: String = "",
+        /** **Parciales A/B** (Todo T2.1): las etiquetas que la carta pinta (`12,3 km`), vacías si su
+         *  fila está apagada (así una carta sin parciales no repinta cuando el medidor acumula). La
+         *  firma es la lectura pintada, igual que `battery`/`range`/`fuel`. */
+        val partialA: String = "",
+        val partialB: String = "",
         val lineData: Int = 0,
     )
 
@@ -171,7 +176,9 @@ object PanelLayers {
         if (prev.telemetryFlags != now.telemetryFlags ||
             prev.battery != now.battery ||
             prev.range != now.range ||
-            prev.fuel != now.fuel
+            prev.fuel != now.fuel ||
+            prev.partialA != now.partialA ||
+            prev.partialB != now.partialB
         ) {
             d += TELEMETRY
         }

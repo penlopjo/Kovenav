@@ -30,6 +30,7 @@ import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
+import es.penlopjo.kovenav.core.TripWatcher
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -250,7 +251,14 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las tres filas son la carta, y
         // la carta entera es la sección pagada, así que las filas se reconstruyen todas.
         while (telemetryCard.isNotEmpty()) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
-        val values = Telemetry.valuesOf(KoveState.batteryPct.value, KoveState.bike.value)
+        // Parciales A/B (Todo T2.1): la misma mesa que lee la carta del teléfono (norma dura 3).
+        // Sólo se pintan si su fila está encendida; el colector de `TripWatcher` repinta la sección.
+        val values = Telemetry.valuesOf(
+            KoveState.batteryPct.value,
+            KoveState.bike.value,
+            partialA = TripWatcher.kmA.value,
+            partialB = TripWatcher.kmB.value,
+        )
         rows.forEach { label ->
             val lp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             if (telemetryCard.isNotEmpty()) lp.topMargin = skin.dp(KoveSpace.XS.toInt())

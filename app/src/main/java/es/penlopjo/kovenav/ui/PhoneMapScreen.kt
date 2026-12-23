@@ -94,6 +94,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
@@ -470,6 +471,10 @@ fun PhoneMapScreen(
         val telemetryValues = Telemetry.valuesOf(
             KoveState.batteryPct.collectAsState().value,
             KoveState.bike.collectAsState().value,
+            // Parciales A/B (Todo T2.1): los mismos Flows que pinta la TFT (una mesa, norma dura 3).
+            // Se recolectan aquí para que la carta se recueste cuando el medidor acumula.
+            partialA = TripWatcher.kmA.collectAsState().value,
+            partialB = TripWatcher.kmB.collectAsState().value,
         )
 
         // ------------------------------------------------ the route line (the left rail)
