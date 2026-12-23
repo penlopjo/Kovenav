@@ -306,9 +306,3 @@ internal fun WeatherRouteSection() {
         )
     }
 }
-
-/** epoch ms → `HH:mm` local: la hora de paso se pinta con el reloj del rider. */
-private fun hhmm(ms: Long): String =
-    java.time.Instant.ofEpochMilli(ms)
-        .atZone(java.time.ZoneId.systemDefault())
-        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))

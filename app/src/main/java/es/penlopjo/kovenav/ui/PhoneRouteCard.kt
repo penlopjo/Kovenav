@@ -64,6 +64,8 @@ import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.WeatherWatcher
+import es.penlopjo.kovenav.core.weatherThreatLabel
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -127,6 +129,12 @@ internal fun RouteCard(
     onPickRow: (Int) -> Unit,
 ) {
     val pal = kovePalNow(night)
+    // Todo T1.4 (receta D): línea de aviso del **tiempo en ruta**, de solo lectura (sin clave,
+    // norma dura 2). Pinta la amenaza más próxima cuando el tiempo está cargado; la pide la
+    // sección de gestión de tracks (receta D.a: a demanda), así que sin abrirla la línea no se pinta.
+    val weatherStatus by WeatherWatcher.status.collectAsState()
+    val weatherPoints by WeatherWatcher.weather.collectAsState()
+    val nextThreat = weatherPoints.firstOrNull { it.threats.isNotEmpty() }
     // **La carta se pinta con 0 paradas.** `RouteCardRules.visible` es la puerta del rider, no el
     // recuento de stops: la carta vacía es la superficie que dice por qué `Calcular` no responde
     // (2026-11-21, `carta-no-abre`: `🛣` abría el bloque, el log lo contaba, y la pantalla no pintaba
@@ -165,6 +173,18 @@ internal fun RouteCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
+            // La línea de aviso del tiempo en ruta (T1.4): solo con amenaza cargada, en warn.
+            if (weatherStatus == WeatherWatcher.LoadState.OK && nextThreat != null) {
+                val threats = nextThreat.threats.joinToString(", ") { weatherThreatLabel(it) }
+                Text(
+                    "⚠ $threats en km ${nextThreat.km.toInt()} · ${hhmm(nextThreat.passTimeMs)}",
+                    fontSize = KoveSp.BODY.sp,
+                    color = pal.warn,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
                 verticalAlignment = Alignment.CenterVertically,
