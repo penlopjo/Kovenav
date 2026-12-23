@@ -85,6 +85,10 @@ class KoveNavApplication : Application() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         es.penlopjo.kovenav.core.TftInsetsStore.load(this)
         es.penlopjo.kovenav.core.TftSdkScaleStore.load(this)
+        // La biblioteca offline se lee del disco ANTES que el conmutador de cartografía: su Flow es
+        // el que dice si hay zona descargada (P4b avisa, P5b pinta). Sin esta línea la biblioteca
+        // arranca vacía en cada reinicio y las zonas descargadas se olvidan.
+        es.penlopjo.kovenav.core.OfflineMapsStore.init(this)
         es.penlopjo.kovenav.core.MapSourceStore.load(this)
         KoveState.mirrorMargins.value = MirrorFrame.Margins(
             prefs.getInt(MainActivity.KEY_MIRROR_TOP, MirrorFrame.TOP_RESERVED),
