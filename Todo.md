@@ -503,12 +503,12 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T0.3 replaceRoute | [x] | |
 | T0.4 RideFix | [x] | |
 | T0.5 RideAlerter | [x] | |
-| T0.6 Unidades odómetro | [ ] | sí |
-| T1.1 Abrir y compartir | [ ] | sí |
-| T1.2 Biblioteca y favoritos | [ ] | |
-| T1.3 Autonomía | [ ] | sí |
+| T0.6 Unidades odómetro | [x] | sí |
+| T1.1 Abrir y compartir | [x] | sí |
+| T1.2 Biblioteca y favoritos | [x] | sí |
+| T1.3 Autonomía | [x] | sí |
 | T1.4 Tiempo | [x] | sí |
-| T1.5 Noche automática | [ ] | sí |
+| T1.5 Noche automática | [x] | sí |
 | T2.1 Parciales y CAP | [x] | sí |
 | T2.2 Caída y SOS | [x] | sí |
 | T2.4 Odómetro y presión | [x] | sí |
