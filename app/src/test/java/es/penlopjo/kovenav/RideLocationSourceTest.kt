@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.carriedBearing
 import es.penlopjo.kovenav.core.fallbackBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
+import es.penlopjo.kovenav.core.routeCourseBearing
 import es.penlopjo.kovenav.nav.RideUsers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,8 +77,10 @@ class RideLocationSourceTest {
         assertEquals(0f, mapHeadingBearing(false, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 90f), 0f)
         // Parado con guía: conserva el último rumbo válido (la regla de la flecha).
         assertEquals(235f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f), 0f)
-        // Sin fix aún: norte arriba, no −1.
-        assertEquals(0f, mapHeadingBearing(true, null, 235f), 0f)
+        // Sin fix: conserva el último rumbo válido que lleva el estado (norte si aún no ha
+        // girado), nunca −1: perder el GPS no volta la carta de golpe.
+        assertEquals(235f, mapHeadingBearing(true, null, 235f), 0f)
+        assertEquals(0f, mapHeadingBearing(true, null, 0f), 0f)
     }
 
     @Test fun a_moving_fix_without_bearing_keeps_the_last_one() {
@@ -107,5 +110,26 @@ class RideLocationSourceTest {
         assertEquals(0f, fallbackBearing(41.0 to -4.0, 41.0009 to -4.0), 1f)
         // Unos 76 m al este: rumbo 90.
         assertEquals(90f, fallbackBearing(41.0 to -4.0, 41.0 to -3.9991), 1f)
+    }
+
+    @Test fun the_route_course_turns_the_card_when_the_gps_has_no_bearing() {
+        // Medido 2026-12-23 en el banco: escritorio con GPS parado (0,1 m/s, rumbo −1) y la
+        // carta al norte siempre; con el rumbo de la ruta la carta gira sin fix de GPS.
+        val route = listOf(41.0 to -4.0, 41.0 to -3.9, 41.1 to -3.9)
+        // Sin punto ni con una sola punto no hay rumbo de ruta.
+        assertEquals(null, routeCourseBearing(route, null))
+        assertEquals(null, routeCourseBearing(listOf(41.0 to -4.0), 41.0 to -4.0))
+        // Sobre el primer tramo (al este): 90.
+        assertEquals(90f, routeCourseBearing(route, 41.0 to -3.95)!!, 1f)
+        // Sobre el segundo tramo (al norte): 0.
+        assertEquals(0f, routeCourseBearing(route, 41.05 to -3.9)!!, 1f)
+        // El GPS manda cuando trae rumbo válido: 200 aunque la ruta mire a 90.
+        assertEquals(200f, mapHeadingBearing(true, RideFix(41.0, -4.0, 10f, 200f, 3f, 1L), 0f, 90f), 0f)
+        // Parado sin rumbo de GPS: gira la ruta (90).
+        assertEquals(90f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 0f, 90f), 0f)
+        // Sin ruta y sin rumbo: norte arriba, no −1.
+        assertEquals(0f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 0f, null), 0f)
+        // Fuera de guía: norte arriba aunque haya rumbo de ruta.
+        assertEquals(0f, mapHeadingBearing(false, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f, 90f), 0f)
     }
 }

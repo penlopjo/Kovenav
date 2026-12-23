@@ -50,13 +50,20 @@ fun carriedBearing(fixSpeed: Float, fixBearing: Float, lastValidBearing: Float):
  */
 const val WALKING_MPS = 0.5f
 
-fun mapHeadingBearing(guiding: Boolean, fix: RideFix?, lastValidBearing: Float): Float {
-    if (!guiding || fix == null) return 0f
+fun mapHeadingBearing(
+    guiding: Boolean,
+    fix: RideFix?,
+    lastValidBearing: Float,
+    routeBearing: Float? = null,
+): Float {
+    if (!guiding) return 0f
     // Un rumbo válido a paso de andar ya gira la carta: medido 2026-12-23, fix a 1,1 m/s con
     // rumbo crudo 90 que MOVING_MPS (1,5) descartaba y la carta se quedaba al norte con el
-    // seguimiento hecho. Parado, conserva el último rumbo válido como siempre.
-    val b = if (fix.speedMps > WALKING_MPS && fix.bearingDeg >= 0f) fix.bearingDeg
-    else carriedBearing(fix.speedMps, fix.bearingDeg, lastValidBearing)
+    // seguimiento hecho. En la moto manda el GPS; parado, o con un proveedor que no manda rumbo
+    // (medido el mismo día: escritorio con 0,1 m/s y rumbo crudo −1), gira el rumbo de la ruta
+    // ([routeCourseBearing]) y, sin él, se conserva el último rumbo válido.
+    if (fix != null && fix.speedMps > WALKING_MPS && fix.bearingDeg >= 0f) return fix.bearingDeg
+    val b = routeBearing ?: carriedBearing(fix?.speedMps ?: 0f, fix?.bearingDeg ?: -1f, lastValidBearing)
     return if (b < 0f) 0f else b
 }
 

@@ -23,6 +23,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.core.rideFix
+import es.penlopjo.kovenav.core.routeCourseBearing
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import org.mapsforge.core.model.LatLong
@@ -162,10 +163,16 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     // con el rumbo del GPS crudo (`rideFix`, la misma regla que la flecha y el follow del panel);
     // fuera de guía vuelve a norte arriba (decisión 5a). El giro es alrededor del centro de la
     // ventana; el botón norte del raíl la deja a 0 hasta el siguiente fix, igual que en la TFT.
-    LaunchedEffect(navRunning, fix) {
+    LaunchedEffect(navRunning, fix, envelope, position) {
         val view = mapView ?: return@LaunchedEffect
         if (view.width <= 0 || view.height <= 0) return@LaunchedEffect
-        val b = mapHeadingBearing(navRunning, fix, heading)
+        // El rumbo de la ruta en el punto proyectado: manda cuando el GPS no trae rumbo válido
+        // (banco parado medido 2026-12-23); en la moto el rumbo del GPS ya ganó antes.
+        val course = routeCourseBearing(
+            envelope.map { it.latitude to it.longitude },
+            position?.let { it.latitude to it.longitude },
+        )
+        val b = mapHeadingBearing(navRunning, fix, heading, course)
         heading = b
         view.model.mapViewPosition.setRotation(Rotation(b, view.width / 2f, view.height / 2f))
     }
