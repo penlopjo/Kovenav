@@ -125,6 +125,9 @@ class TftPaintPanel(base: Context, scope: CoroutineScope) : CameraMirror.PanelMi
     override fun applyMirror(s: CamSnap) {
         stopMotion()
         cam = s
+        // La copia del móvil a la TFT es una puerta del rider (norma dura 5): sin esta línea el
+        // campo no puede distinguir «la TFT copió y mandó mal» de «la copia nunca llegó».
+        KoveLog.add("espejo", "la TFT copia la cámara del móvil (zoom ${"%.1f".format(s.zoom)})")
         CameraMirror.publishPanel(s, false)
     }
 
