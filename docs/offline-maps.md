@@ -7,6 +7,47 @@ pintado** (la TFT), con tamaño, atribución y actualización; la guía sin red 
 opciones gratuitas. Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
 Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se marca como estimación.
 
+> **Actualización 2026-12-23 (decisión del rider)**: el alcance cambia. No son «mapas offline»
+> para el panel pintado sino **cartografía de apoyo que el usuario elige**, en **las dos**
+> superficies. La evaluación Mapsforge/MapLibre de abajo queda como referencia de formatos;
+> el diseño vigente es el de la sección siguiente.
+
+## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
+
+El motor **no cambia** (Google `DRIVING`/ONROAD + Valhalla/OSM OFFROAD, y el camino pintado se
+sigue dibujando encima). Lo que cambia es la **cartografía de fondo**, y la regla es del rider:
+**no poner límites, sino dar opciones** — el usuario decide qué cartografía usar.
+
+**Las opciones que el usuario elige** (selector en Ajustes y/o conmutador rápido en el mapa):
+
+1. **Google** (online) — el defecto actual: Nav SDK en el móvil, teselas Google en la TFT.
+   Requiere cobertura (Google no ofrece offline para el SDK y sus teselas no se descargan en
+   bloque). Es la opción «siempre hay red y quiero el aspecto de siempre».
+2. **OSM raster** — teselas pre-descargadas de un extracto Geofabrik (España z3–z14 ≈ **1 GB**,
+   orden de magnitud; se mide en el spike). Funciona **sin cobertura**. En la TFT **reutiliza el
+   mosaico existente** (`TftMapSource`), sin vía de pintado nueva.
+3. **OSM vectorial** (Mapsforge `.map`) — más pequeño (cientos de MB) y permite **zoom fino**
+   (z15–16+) sin la explosión de tamaño del raster. Funciona **sin cobertura**. En el móvil se
+   incrusta un `MapView` ya hecho (`AndroidView`); en la TFT es una vía de pintado a Canvas nueva.
+
+**Las dos superficies** (móvil y TFT) ofrecen las opciones OSM. En el móvil Google sigue siendo el
+mapa del Nav SDK (a él no se le puede inyectar OSM), así que OSM en el móvil es una superficie/modo
+alternativo al que el usuario cambia.
+
+**Manual + aviso contextual**: el conmutador es **manual**; además, cuando la ruta entra en una zona
+donde OSM es la mejor cartografía (tramos de tierra/senderos, o ruta OFFROAD de Valhalla), la app
+**informa y pregunta** («Esta ruta va por caminos OSM, ¿activo la cartografía OSM?»). **Nunca
+cambia sola**: la decisión última es del rider.
+
+**Los datos**: los artefactos raster y vectorial se generan del **mismo** extracto Geofabrik de la
+zona (en un PC; generarlos en el dispositivo es demasiado pesado) y se transfieren (puerta
+«descarga la zona antes de salir»: gestionar qué zonas están descargadas, actualizar, borrar).
+**Nada de scraping en runtime** (no se descarga en bloque de Google ni del servidor público de OSM).
+**Atribución ODbL**: «© OpenStreetMap contributors» (esquina del panel o Ajustes).
+
+**Sin cálculo offline** (queda fuera, igual que antes): la última ruta calculada sigue pintada;
+sin red no se recalcula.
+
 ## Situación actual (código y docs)
 
 - El panel pintado compone teselas **raster** `z/x/y` de `mt1.google.com` (`mirror/TftMapSource.kt`,
@@ -74,7 +115,7 @@ todas exigen plan **de pago o ToS restringidos**, y T4.1 pide **solo opciones gr
 servidor estándar de teselas de OSM prohíbe la descarga en bloque para apps. **Descartada**: no hay
 proveedor gratuito que permita cache offline en bloque.
 
-## Comparación y recomendación
+## Comparación de formatos (referencia)
 
 | | Mapsforge (A) | MapLibre (B) |
 | --- | --- | --- |
@@ -85,20 +126,31 @@ proveedor gratuito que permita cache offline en bloque.
 | Riesgo de integración | medio (vía nueva + tema) | **alto** (spike GL→Surface) |
 | Actualización | manual, mensual | manual, mensual |
 
-**Recomendación: Mapsforge (A)** — encaja con el modelo de pintado existente (Canvas, sin mosaico de
-teselas), pesa menos y la librería es madura en Android (OsmAnd usa el formato `.map`). MapLibre solo
-gana si en el futuro se quisiera la misma vía de teselas vectoriales en otra superficie (p. ej. un
-mapa web en el móvil), y eso exigiría spike previo.
+La tabla de arriba queda como **referencia de coste** de cada formato. La decisión del rider **no es
+«Mapsforge vs MapLibre»**: MapLibre queda fuera (spike GL→Surface, sin ventaja para este uso), y
+Mapsforge es **una de las opciones** (la vectorial), no la vía única. El usuario elige la fuente.
 
-**Puntos de decisión del rider** (sin ellos no se programa):
+## Diseño (decidido por el rider, 2026-12-23): selector de cartografía
 
-1. ¿Acepta perder el **aspecto de Google** offline (tema estilo OSM en la TFT)?
-2. ¿Acepta **actualización manual mensual** (re-descargar y transferir los mapas)?
-3. ¿Acepta que **no haya cálculo offline** (la última ruta sigue pintada; sin red no se recalcula)?
-4. ¿Rango de zoom a generar? Recomendado **z3–z16** (z17+ multiplica el tamaño 3–5x con poca mejora
-   visible en un TFT 600x1024).
+**No se impone un reparto por superficie; el usuario elige.** La app ofrece las tres fuentes
+(Google online, OSM raster, OSM vectorial) y el rider escoge cuál se pinta, en el móvil y en la TFT.
 
-**Si se aprueba (siguiente paso, no empezado)**: spike de generación de `.map` para una zona pequeña
-(una provincia) + prueba de pintado en el banco TFT (`tools/tft-bank.ps1`, sin moto); medir el tamaño
-real; después puerta en Ajustes («mapas offline»: el app lee un directorio de `.map` transferido
-desde el PC) + conmutador offline en `TftMapSource` que pinta desde el `.map` en vez de pedir teselas.
+**Qué construir** (tras aprobación):
+
+1. **Selector de cartografía**: puerta en Ajustes («Mapa: Google / OSM raster / OSM vectorial») +
+   conmutador rápido en el mapa. El estado vive en `core/` (una mesa, las dos superficies leen el
+   mismo Flow — norma dura 3), y la puerta del rider escribe una línea de log (norma dura 5).
+2. **Fallback OSM raster**: `TftMapSource` sirve teselas `z/x/y` locales cuando la fuente elegida es
+   OSM raster (o cuando no hay cobertura y el usuario tiene el fallback). Reutiliza el mosaico.
+3. **OSM vectorial (Mapsforge)**: superficie del móvil con `MapView`; en la TFT, vía de pintado a
+   Canvas (ruta nueva, se mide en el spike).
+4. **Puerta de zonas**: qué zonas OSM están descargadas (raster + vectorial), actualizar, borrar.
+   Los ficheros se generan en un PC desde Geofabrik y se transfieren.
+5. **Aviso contextual**: si la ruta es OFFROAD / caminos OSM, preguntar «¿activo la cartografía
+   OSM?» (confirmación manual, nunca cambio automático).
+6. **Atribución ODbL** en el panel y en Ajustes.
+
+**Spike (siguiente paso, no empezado)**: generar para **una provincia** el raster z3–z14 **y** el
+`.map` de Mapsforge, medir el **tamaño real** de los dos artefactos, y probar los dos pintados — el
+mosaico raster en el banco TFT (`tools/tft-bank.ps1`, sin moto) y el `MapView` vectorial en el
+móvil. El spike calibra tamaños y confirma las dos vías OSM antes de comprometer la app.

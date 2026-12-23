@@ -157,7 +157,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/route-line.md` | left progress line, rail marks, SDK road, internal recalc, rail height, SDK walls |
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |
 | `docs/tft-tiles.md` | tile cache, the two engines, the `A` parallel gate, the prefetch ring, tile licensing |
-| `docs/offline-maps.md` | the T4.1 offline-maps report (Mapsforge vs MapLibre, licences, sizes, rider decision points); not started, do not program without approval |
+| `docs/offline-maps.md` | the T4.1 support-map report (the user chooses the cartography: Google / OSM raster / OSM vector, both surfaces; licences, sizes, the spike plan); not started, do not program without approval |
 | `docs/osm-routes.md` | GPX/GeoJSON/polyline decoder, `Rutas solo por caminos legales` (ONROAD/OFFROAD), Valhalla, router guide + recalc |
 | `docs/android-auto.md` | the Android Auto path (Rabidash): head-unit server on 5277, decode, paint to the TFT, sound to headset; not a head-unit, not a media mirror |
 | `TODO-mando-ui.md` | the task list, the `[hardware]` rule, product and licence decisions |
