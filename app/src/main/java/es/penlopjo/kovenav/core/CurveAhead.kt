@@ -95,8 +95,10 @@ object CurveAhead {
         return out
     }
 
-    /** Cambio de rumbo (grados, -180..180) en la muestra [b] entre los tramos a→b y b→c. */
-    private fun headingDelta(a: Sample, b: Sample, c: Sample): Double {
+    /** Cambio de rumbo (grados, -180..180) en la muestra [b] entre los tramos a→b y b→c.
+     *  `internal` para que [Curviness] use **la misma** regla de rumbo (una sola geometría
+     *  para la app, Todo T3.3). */
+    internal fun headingDelta(a: Sample, b: Sample, c: Sample): Double {
         val din = RoadPois.bearing(a.lat to a.lng, b.lat to b.lng)
         val dout = RoadPois.bearing(b.lat to b.lng, c.lat to c.lng)
         var delta = dout - din
