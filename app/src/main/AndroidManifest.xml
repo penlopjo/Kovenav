@@ -219,11 +219,13 @@
         </service>
 
         <!-- Incoming call popup: the caller number is only readable from the dialer's
-             ringing notification, so the app reads notifications (rider enables once) -->
+             ringing notification, so the app reads notifications (rider enables once).
+             With the Ajustes switch (Todo T2.5) it also shows message senders on the TFT:
+             sender only, never the message text. -->
         <service
             android:name=".kove.KoveNotificationListener"
             android:exported="false"
-            android:label="KoveNav · llamadas en la TFT"
+            android:label="KoveNav · llamadas y mensajes en la TFT"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
