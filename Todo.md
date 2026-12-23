@@ -130,7 +130,7 @@ posición) + `carriedBearing` (pura) en `core/RideFix.kt`; `RideUsers` (contador
 `RideLocationSource` (FusedLocation 1 Hz, log `posición: alta/baja de …`, permiso denegado →
 `false` sin contar) en `nav/RideLocationSource.kt`. No pisa `KoveState.position` (ése es el punto
 pegado a la carretera de cámara/radar, que durante la guía manda el SDK). `RideLocationSourceTest`
-(6). Sin usuarios nuevos todavía: los adquieren T1.5, T2.1, T2.2, T2.3, T2.6 y T2.7.
+(6). Sin usuarios nuevos todavía: los adquieren T1.5, T2.1, T2.2, T2.6 y T2.7.
 
 ### T0.5 Avisador común de voz y vibración
 `core/RadarWatch.kt` tiene `speak` y `buzz` privados.
@@ -338,17 +338,6 @@ decirlo en la pantalla de ajustes.
 
 **[campo]** Probar falsos positivos en una salida real sin envío activado.
 
-### T2.3 Compartir ubicación y "Dónde he aparcado"
-**Depende de:** T0.4.
-- [ ] "Compartir ubicación": `Intent.ACTION_SEND` (modelo en `core/KoveLog.kt`) con enlace de Maps y
-      hora estimada. Es una foto del momento, no seguimiento en vivo (eso exige servidor).
-- [ ] `core/ParkingRule.kt`: guardar última posición y hora al perder el BLE **solo** si antes hubo
-      conexión, velocidad < 3 km/h y no reconecta en 60 s. Hay caídas BLE en marcha (status 8 y 147).
-- [ ] Gancho mínimo en `BleClient.markDisconnected` (545 líneas: la lógica va fuera).
-- [ ] Puerta en el menú: abre el mapa del teléfono en ese punto. Documentar que si Android mata el
-      proceso no se guarda.
-- [ ] Tests de la regla.
-
 ### T2.4 Odómetro y presión en el mapa y la TFT
 **Depende de:** T0.6.
 **Dato de campo:** en 412 muestras, `tire_pressure` y `remaining_oil` llegan **a 0**.
@@ -454,7 +443,9 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 - Idiomas, reglas de backup (descartados).
 - Dashcam, radar trasero, OBD u otro hardware.
 - Contestar o hacer llamadas desde la app.
-- Grupo en vivo (descartado por el rider el 2026-12-22). Para eso basta T2.3.
+- Grupo en vivo (descartado por el rider el 2026-12-22).
+- Ubicación y «dónde he aparcado», la T2.3 (descartado por el rider el 2026-12-23: no tiene sentido
+  hacerla).
 
 ## 6. Decisiones del rider (2026-12-22)
 
@@ -515,7 +506,6 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T1.5 Noche automática | [ ] | sí |
 | T2.1 Parciales y CAP | [x] | sí |
 | T2.2 Caída y SOS | [x] | sí |
-| T2.3 Ubicación y aparcado | [ ] | sí |
 | T2.4 Odómetro y presión | [ ] | sí |
 | T2.5 Mensajes | [ ] | sí |
 | T2.6 Velocidad y curvas | [ ] | sí |

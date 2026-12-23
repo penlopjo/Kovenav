@@ -24,7 +24,7 @@ data class RideFix(
  * La fuente de posición de la app: un fix por callback de GPS, `null` hasta el primero.
  * No pisa a [KoveState.position] (ése es el punto pegado a la carretera que usan la
  * cámara y el radar, y durante la guía lo manda el SDK): [rideFix] es el GPS crudo con
- * velocidad y rumbo, la fuente de T1.5, T2.1, T2.2, T2.3, T2.6 y T2.7.
+ * velocidad y rumbo, la fuente de T1.5, T2.1, T2.2, T2.6 y T2.7.
  */
 val rideFix = MutableStateFlow<RideFix?>(null)
 
