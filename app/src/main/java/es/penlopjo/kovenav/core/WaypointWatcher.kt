@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.core
 
+import android.annotation.SuppressLint
 import android.content.Context
 import es.penlopjo.kovenav.nav.RideLocationSource
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,11 @@ import kotlinx.coroutines.launch
  * sin ruta, publica `null` (la carta y la TFT no dibujan nada). Es de **solo lectura**: no
  * registra clave de anillo (norma dura 2), y sus líneas de log son las de alta/baja de GPS.
  */
+// Singleton de toda la vida de la app (lo arranca `KoveNavApplication` y no se para): el campo `app`
+// guarda el *application context*, que vive tanto como el proceso — no es una fuga (el mismo patrón
+// que `TripWatcher`/`BleAutoConnect`). El lint lo marca por ser un campo estático con `Context`; se
+// suprime aquí, donde nace, en vez de esconderlo en la baseline.
+@SuppressLint("StaticFieldLeak")
 object WaypointWatcher {
 
     /** Usuario de GPS de este watcher (sale en las líneas de alta/baja de `RideLocationSource`). */
