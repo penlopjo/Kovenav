@@ -19,14 +19,18 @@ import androidx.core.content.ContextCompat
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.FallDetector
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.nav.RideLocationSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.math.acos
 import kotlin.math.sqrt
 
@@ -40,10 +44,13 @@ import kotlin.math.sqrt
  * Este paso 2a es el **esqueleto de detección**: registra el acelerómetro
  * (por debajo de 200 Hz —`SENSOR_DELAY_GAME`, ~50 Hz— para vigilar la batería),
  * lee la velocidad del GPS crudo ([rideFix], la fuente prevista para T2.2),
- * alimenta la máquina [FallDetector] y publica su estado en [sosState]. La
- * cuenta atrás con sonido/vibración y la notificación a pantalla completa (paso
- * 2b) y el envío del SMS (paso 2c) se añaden encima; aquí sólo se **detecta**,
- * se registra en el log y se publica el estado.
+ * alimenta la máquina [FallDetector] y publica su estado en [sosState].
+ *
+ * Sobre ese esqueleto (paso 2b) vive la **cuenta atrás de 30 s**: al confirmar
+ * la caída suena y vibra un aviso de alta prioridad con un botón **Cancelar**, y
+ * si llega a cero engancha el envío del SOS ([triggerSos]; el SMS concreto llega
+ * en el paso 2c). La notificación a pantalla completa y el selector de contactos
+ * quedan para los pasos siguientes.
  *
  * **Apagado por defecto** (Todo T2.2): nada de esto arranca solo; lo enciende el
  * rider desde Ajustes (paso 2d). **No es un dispositivo certificado**: la
@@ -79,6 +86,12 @@ class SosService : Service() {
      *  la baseline ni re-registra el sensor). */
     private var sensing = false
 
+    /** La coroutine de la cuenta atrás de 30 s (`null` = sin cuenta atrás viva). */
+    private var countdownJob: Job? = null
+
+    /** Segundos que quedan de cuenta atrás; lo pinta el aviso de alerta. */
+    private var countdownRemaining = COUNTDOWN_SECONDS
+
     override fun onCreate() {
         super.onCreate()
         createChannel()
@@ -91,6 +104,11 @@ class SosService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_CANCEL -> {
+                // El rider canceló el SOS (falsa alarma): para la cuenta atrás pero
+                // sigue vigilando (aún va en la bici).
+                cancelCountdown()
             }
             // Sin acción (arranque pegajoso tras un kill) o acción de arranque: vigilar.
             else -> startSensing()
@@ -140,6 +158,9 @@ class SosService : Service() {
     private fun stopSensing() {
         if (!sensing) return
         sensing = false
+        countdownJob?.cancel()
+        countdownJob = null
+        dismissAlert()
         sensorManager?.unregisterListener(sensorListener)
         accelerometer = null
         baselineGravity = null
@@ -186,12 +207,84 @@ class SosService : Service() {
                 when (newState) {
                     FallDetector.State.SUSPECT ->
                         KoveLog.add("sos", "impacto con la bici parada: 30 s para cancelar")
-                    FallDetector.State.ALARM ->
+                    FallDetector.State.ALARM -> {
                         KoveLog.add("sos", "caída confirmada: cuenta atrás de 30 s")
+                        startCountdown()
+                    }
                     FallDetector.State.IDLE -> Unit // el cancelo por movimiento no se registra
                 }
             }
         }
+    }
+
+    // ---------------- La cuenta atrás de 30 s ----------------
+
+    /**
+     * Arranca la cuenta atrás de 30 s: un aviso de alerta con **Cancelar**, anuncio
+     * por voz y vibración. Si llega a cero engancha [triggerSos]; si el rider pulsa
+     * **Cancelar**, [cancelCountdown] la para y la vigilancia continúa.
+     */
+    private fun startCountdown() {
+        if (countdownJob?.isActive == true) return // ya hay una cuenta atrás corriendo
+        countdownRemaining = COUNTDOWN_SECONDS
+        updateAlertNotification(countdownRemaining)
+        RideAlerter.speak(
+            "Posible caída. Cuenta atrás de 30 segundos para enviar un SOS",
+            "sos:countdown:${SystemClock.elapsedRealtime()}",
+        )
+        countdownJob = scope.launch {
+            for (s in COUNTDOWN_SECONDS downTo 1) {
+                countdownRemaining = s
+                updateAlertNotification(s)
+                RideAlerter.buzz()
+                delay(1000)
+            }
+            triggerSos()
+        }
+    }
+
+    /** Para la cuenta atrás (el rider canceló): quita el aviso, devuelve la máquina
+     *  a IDLE y la vigilancia continúa. */
+    private fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+        dismissAlert()
+        detector.cancel()
+        _sosState.value = FallDetector.State.IDLE
+        KoveLog.add("sos", "cuenta atrás cancelada por el rider: falsa alarma")
+    }
+
+    /** La cuenta atrás llegó a cero: engancha el envío del SOS (el SMS concreto es
+     *  el paso 2c; aquí sólo se registra para que el aviso se pueda probar en campo). */
+    private fun triggerSos() {
+        dismissAlert()
+        KoveLog.add("sos", "cuenta atrás terminada: SOS disparado (el envío del SMS es el paso 2c)")
+        // TODO T2.2 paso 2c: enviar aquí el SMS a los contactos (con hora y enlace de Maps).
+    }
+
+    private fun dismissAlert() {
+        getSystemService(NotificationManager::class.java).cancel(ALERT_NOTIFICATION_ID)
+    }
+
+    private fun updateAlertNotification(seconds: Int) {
+        getSystemService(NotificationManager::class.java)
+            .notify(ALERT_NOTIFICATION_ID, buildAlertNotification(seconds))
+    }
+
+    private fun buildAlertNotification(seconds: Int): Notification {
+        val cancel = PendingIntent.getService(
+            this, 2, Intent(this, SosService::class.java).apply { action = ACTION_CANCEL },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_SOS_ALERT)
+            .setContentTitle("⚠ Posible caída")
+            .setContentText("SOS en $seconds s · pulsa para cancelar")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentIntent(cancel)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancelar", cancel)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setOngoing(true)
+            .build()
     }
 
     // ---------------- Notificación del primer plano ----------------
@@ -206,6 +299,19 @@ class SosService : Service() {
             setShowBadge(false)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+
+        // La alerta de caída: prioridad alta (heads-up + sonido) y vibración. Es un
+        // canal aparte porque el de primer plano es LOW (sólo se ve en la cortina).
+        val alertChannel = NotificationChannel(
+            CHANNEL_SOS_ALERT,
+            "KoveNav · alerta de caída",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Cuenta atrás de SOS tras una posible caída"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 600, 400)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(alertChannel)
     }
 
     private fun buildNotification(): Notification {
@@ -230,12 +336,20 @@ class SosService : Service() {
     companion object {
         const val ACTION_START = "es.penlopjo.kovenav.action.START_SOS"
         const val ACTION_STOP = "es.penlopjo.kovenav.action.STOP_SOS"
+        const val ACTION_CANCEL = "es.penlopjo.kovenav.action.CANCEL_SOS"
 
         /** El dueño del GPS de la vigilancia (un consumidor más de [RideLocationSource]). */
         const val OWNER = "sos"
 
         internal const val CHANNEL_ID = "kovenav_sos"
         internal const val NOTIFICATION_ID = 1002
+
+        /** El canal de la alerta de caída (prioridad alta) y su notificación. */
+        internal const val CHANNEL_SOS_ALERT = "kovenav_sos_alert"
+        internal const val ALERT_NOTIFICATION_ID = 1003
+
+        /** Duración de la cuenta atrás del SOS, en segundos. */
+        internal const val COUNTDOWN_SECONDS = 30
 
         /** Gravedad estándar en m/s², para pasar el acelerómetro a *g*. */
         private const val GRAVITY_MS2 = 9.80665
