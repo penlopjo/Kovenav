@@ -23,7 +23,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.core.rideFix
-import es.penlopjo.kovenav.core.routeCourseBearing
+import es.penlopjo.kovenav.core.onRouteCourse
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import org.mapsforge.core.model.LatLong
@@ -168,13 +168,17 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         if (view.width <= 0 || view.height <= 0) return@LaunchedEffect
         // El rumbo de la ruta en el punto proyectado: manda cuando el GPS no trae rumbo válido
         // (banco parado medido 2026-12-23); en la moto el rumbo del GPS ya ganó antes.
-        val course = routeCourseBearing(
+        val course = onRouteCourse(
             envelope.map { it.latitude to it.longitude },
             position?.let { it.latitude to it.longitude },
         )
         val b = mapHeadingBearing(navRunning, fix, heading, course)
         heading = b
-        view.model.mapViewPosition.setRotation(Rotation(b, view.width / 2f, view.height / 2f))
+        // El signo lo manda Mapsforge: el LayerManager gira el lienzo con `rotation.degrees`
+        // (Android: positivo = horario), así que para que el rumbo quede **arriba** la vista gira
+        // a −rumbo. Medido 2026-12-23: con +rumbo la carta giraba pero el rumbo quedaba a doble
+        // ángulo («se gira pero no se orienta en vertical»). La TFT aplica −bearing igual.
+        view.model.mapViewPosition.setRotation(Rotation(-b, view.width / 2f, view.height / 2f))
     }
     // El icono del rider: la misma palabra que la TFT (punto azul con anillo blanco y halo de
     // precisión), proyectado a la carta; un repintado pedido para que aparezca con el primer fix.
@@ -252,9 +256,12 @@ private class OsmPhoneMirror(private val view: MapView) : CameraMirror.PhoneMirr
     override fun snap(): CamSnap? {
         val pos = view.model.mapViewPosition
         val c = pos.center ?: return null
-        // El bearing de la carta es su rotación viva: con guía es el heading-up (la TFT copia el
-        // giro por el espejo); fuera de guía la carta está a 0 (norte arriba, decisión 5a).
-        return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), pos.rotation.degrees, 0f, 0)
+        // El espejo lleva el **rumbo** (la dirección que va arriba), no la rotación de la vista:
+        // la carta gira a −rumbo (signo de Mapsforge) y la TFT vuelve a girar a −rumbo igual,
+        // así las dos superficies pintan el mismo mundo. Fuera de guía el rumbo es 0 (norte
+        // arriba, decisión 5a).
+        val course = ((-pos.rotation.degrees) % 360f + 360f) % 360f
+        return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), course, 0f, 0)
     }
 
     override fun move(s: CamSnap) {

@@ -5,7 +5,7 @@ import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.carriedBearing
 import es.penlopjo.kovenav.core.fallbackBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
-import es.penlopjo.kovenav.core.routeCourseBearing
+import es.penlopjo.kovenav.core.onRouteCourse
 import es.penlopjo.kovenav.nav.RideUsers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,12 +117,15 @@ class RideLocationSourceTest {
         // carta al norte siempre; con el rumbo de la ruta la carta gira sin fix de GPS.
         val route = listOf(41.0 to -4.0, 41.0 to -3.9, 41.1 to -3.9)
         // Sin punto ni con una sola punto no hay rumbo de ruta.
-        assertEquals(null, routeCourseBearing(route, null))
-        assertEquals(null, routeCourseBearing(listOf(41.0 to -4.0), 41.0 to -4.0))
+        assertEquals(null, onRouteCourse(route, null))
+        assertEquals(null, onRouteCourse(listOf(41.0 to -4.0), 41.0 to -4.0))
         // Sobre el primer tramo (al este): 90.
-        assertEquals(90f, routeCourseBearing(route, 41.0 to -3.95)!!, 1f)
+        assertEquals(90f, onRouteCourse(route, 41.0 to -3.95)!!, 1f)
         // Sobre el segundo tramo (al norte): 0.
-        assertEquals(0f, routeCourseBearing(route, 41.05 to -3.9)!!, 1f)
+        assertEquals(0f, onRouteCourse(route, 41.05 to -3.9)!!, 1f)
+        // Lejos de la ruta (banco: ruta de Madrid, punto de Valladolid): null, la proyección
+        // clavada en un extremo no es el rumbo de la carretera del rider.
+        assertEquals(null, onRouteCourse(route, 42.0 to -4.0))
         // El GPS manda cuando trae rumbo válido: 200 aunque la ruta mire a 90.
         assertEquals(200f, mapHeadingBearing(true, RideFix(41.0, -4.0, 10f, 200f, 3f, 1L), 0f, 90f), 0f)
         // Parado sin rumbo de GPS: gira la ruta (90).
