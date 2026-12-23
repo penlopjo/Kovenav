@@ -26,6 +26,12 @@ object Telemetry {
     const val BATTERY = "battery"
     const val RANGE = "range"
     const val FUEL = "fuel"
+    /** **Parciales A/B** (Todo T2.1): kilómetros recorridos desde el último reinicio de cada parcial,
+     *  como los cuentakilómetros de viaje de la moto. **Apagadas por defecto** (no están en las
+     *  banderas por defecto de `KoveState.telemetryFlags`): el rider las enciende en Ajustes si las
+     *  quiere. Sus valores salen de `TripMeter` (core). */
+    const val PARTIAL_A = "partialA"
+    const val PARTIAL_B = "partialB"
 
     /** **El orden que el rider pidió** (2026-11-27): `Bat`, `Aut`, `Comb`, **sin glifos**. La palabra que lee
      *  la carta es la del rider, no el nombre interno de la fila. */
@@ -33,6 +39,10 @@ object Telemetry {
         BATTERY to "Bat",
         RANGE to "Aut",
         FUEL to "Comb",
+        // Parciales A/B (Todo T2.1): apagadas por defecto (no están en las banderas por defecto),
+        // pero conmutables desde Ajustes.
+        PARTIAL_A to "Parcial A",
+        PARTIAL_B to "Parcial B",
     )
 
     /** Las filas que se pintan, en el orden de [ROWS], según los interruptores de Ajustes. */
@@ -78,12 +88,23 @@ object Telemetry {
      *  mapa indexado por `battery`, y `getValue` de Kotlin reventó con `NoSuchElementException` (la letra es de
      *  la carta, la bandera es de Ajustes: **una mesa, y la mesa es la del rider**). La mesa vive en `core`
      *  (norma dura 3), y las dos superficies la leen. */
-    fun valuesOf(battery: Int?, bike: BikeInfo): Map<String, String> =
+    fun valuesOf(
+        battery: Int?,
+        bike: BikeInfo,
+        partialA: Double? = null,
+        partialB: Double? = null,
+    ): Map<String, String> =
         ROWS.associate { (flag, label) ->
             label to when (flag) {
                 BATTERY -> pctLabel(battery)
                 RANGE -> rangeLabel(rangeOf(bike))
-                else -> fuelLabel(fuelOf(bike))
+                FUEL -> fuelLabel(fuelOf(bike))
+                // **Ramas explícitas** (Todo T2.1): los parciales NO caen en el `else` (que es
+                // combustible). Sin lectura, `- km` (la regla de NO_DATA). Los valores salen de
+                // `TripMeter`, que la superficie pasa aquí (una mesa, dos superficies: norma dura 3).
+                PARTIAL_A -> partialLabel(partialA)
+                PARTIAL_B -> partialLabel(partialB)
+                else -> fuelLabel(fuelOf(bike)) // defensivo: toda bandera conocida tiene rama
             }
         }
 
@@ -97,6 +118,10 @@ object Telemetry {
 
     /** Los litros: 1 decimal (`2,3 l`); sin lectura `- l` (la fuente es A35). */
     fun fuelLabel(litres: Double?): String = if (litres == null) "$NO_DATA l" else "${"%.1f".format(litres)} l"
+
+    /** Los parciales A/B (Todo T2.1): km con 1 decimal (`12,3 km`); sin lectura `- km` (la regla de
+     *  [rangeLabel]). Arrancan en `0,0 km` y la puerta de Ajustes los reinicia (`TripMeter.resetAll`). */
+    fun partialLabel(km: Double?): String = if (km == null) "$NO_DATA km" else "${"%.1f".format(km)} km"
 
     /** La línea de Ajustes, en las palabras que el rider lee (norma dura 5: una puerta sin línea no se puede
      *  comprobar en campo). */

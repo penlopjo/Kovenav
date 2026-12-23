@@ -46,10 +46,15 @@ class TelemetryTest {
     @Test
     fun `the values are keyed by the word the rider reads`() {
         val values = Telemetry.valuesOf(87, BikeInfo(remainingOil = 2, endurance = 142))
-        assertEquals(setOf("Bat", "Aut", "Comb"), values.keys)
+        // La mesa es **todas** las filas (Todo T2.1: también los parciales, que la carta pinta sólo
+        // si su bandera está encendida); quien filtra es `rows(flags)`.
+        assertEquals(setOf("Bat", "Aut", "Comb", "Parcial A", "Parcial B"), values.keys)
         assertEquals("87 %", values["Bat"])
         assertEquals("142 km", values["Aut"])
         assertEquals("2,0 l", values["Comb"])
+        // Sin lectura de parcial, `- km` (la regla de NO_DATA).
+        assertEquals("- km", values["Parcial A"])
+        assertEquals("- km", values["Parcial B"])
         // Cada fila que la carta pinta tiene su valor, y la fila entera sale sin pedir la bandera interna.
         Telemetry.rows(setOf("battery", "range", "fuel")).forEach {
             assertEquals(it + " " + values.getValue(it), Telemetry.rowLine(it, values.getValue(it)))
@@ -78,12 +83,13 @@ class TelemetryTest {
 
     @Test
     fun `the doors print the words the rider reads`() {
+        // stateLine pinta **todas** las filas (Todo T2.1: los parciales también, apagados por defecto).
         assertEquals(
-            "telemetría · Bat ON, Aut ON, Comb ON",
+            "telemetría · Bat ON, Aut ON, Comb ON, Parcial A OFF, Parcial B OFF",
             Telemetry.stateLine(setOf("battery", "range", "fuel")),
         )
         assertEquals(
-            "telemetría · Bat ON, Aut OFF, Comb ON",
+            "telemetría · Bat ON, Aut OFF, Comb ON, Parcial A OFF, Parcial B OFF",
             Telemetry.stateLine(setOf("battery", "fuel")),
         )
         assertEquals("pintado: telemetría · 3 fila(s)", Telemetry.paintLine(setOf("battery", "range", "fuel")))
@@ -107,5 +113,27 @@ class TelemetryTest {
         assertEquals("457,0 km", Telemetry.odoLabel(4570))
         assertEquals("439,5 km", Telemetry.odoLabel(4395))
         assertEquals("-", Telemetry.odoLabel(-1))
+    }
+
+    /** **Los parciales A/B** (Todo T2.1): filas de la carta **apagadas por defecto** (no están en las
+     *  banderas por defecto), con lectura en km y la regla de NO_DATA. Quien las enciende es Ajustes. */
+    @Test
+    fun `the partial rows are off by default and print km`() {
+        // Apagadas por defecto: las banderas por defecto no las incluye, así que no se pintan.
+        val defaultFlags = setOf("battery", "range", "fuel")
+        assertEquals(listOf("Bat", "Aut", "Comb"), Telemetry.rows(defaultFlags))
+        // Con la bandera encendida, la fila sale (y su valor, de TripMeter, se lo pasa la superficie).
+        assertEquals(listOf("Parcial A"), Telemetry.rows(setOf("partialA")))
+        assertEquals(listOf("Parcial A", "Parcial B"), Telemetry.rows(setOf("partialA", "partialB")))
+        // La lectura: km con 1 decimal (locale español: coma) y `- km` sin dato.
+        assertEquals("12,3 km", Telemetry.partialLabel(12.3))
+        assertEquals("0,0 km", Telemetry.partialLabel(0.0))
+        assertEquals("- km", Telemetry.partialLabel(null))
+        // valuesOf con lectura de parcial: la fila tiene su valor (la mesa es de todas las filas).
+        val values = Telemetry.valuesOf(87, BikeInfo(endurance = 142), partialA = 12.3, partialB = 0.0)
+        assertEquals("12,3 km", values["Parcial A"])
+        assertEquals("0,0 km", values["Parcial B"])
+        // Y la fila entera, sin pedir la bandera interna.
+        assertEquals("Parcial A 12,3 km", Telemetry.rowLine("Parcial A", values.getValue("Parcial A")))
     }
 }
