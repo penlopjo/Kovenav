@@ -127,6 +127,17 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         rl.coords = RouteStore.pointsOf(route).map { LatLong(it.first, it.second) }
         rl.requestRedraw()
     }
+    // Encuadre de apertura: sin punto pegado a la carretera (el planificado no lo tiene) la
+    // carta abre sobre la ruta del rider, no sobre (0,0). Cuando el punto llega, el efecto de
+    // seguimiento manda y esta deja de mover la cámara.
+    LaunchedEffect(route, routeCoords, zone) {
+        if (KoveState.position.value != null) return@LaunchedEffect
+        val pts = RouteStore.pointsOf(route)
+        if (pts.isEmpty()) return@LaunchedEffect
+        val lat = pts.sumOf { it.first } / pts.size
+        val lng = pts.sumOf { it.second } / pts.size
+        mapView?.model?.mapViewPosition?.setCenter(LatLong(lat, lng))
+    }
     // El raíl del móvil (norte, centrar, zoom) llega a esta carta por una sola mano: mientras la
     // carta OSM esté en pantalla, las puertas protegidas de la activity pagan por aquí en vez de
     // por la `GoogleMap` (decisión 3a del rider, 2026-12-23). Al salir de la composición, la
