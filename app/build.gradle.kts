@@ -108,6 +108,9 @@ configurations.all {
 dependencies {
     implementation(libs.google.navigation.sdk)
     implementation(libs.google.places.sdk)
+    // Offline vector maps (T4.1): Mapsforge paints a .map to a Canvas, on the phone and on the TFT.
+    implementation(libs.mapsforge.map.android)
+    implementation(libs.mapsforge.themes)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
