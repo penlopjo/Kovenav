@@ -382,9 +382,12 @@ internal fun VariantsSection(
         ) {
             itemsIndexed(rows) { i, r ->
                 val altId = RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, r.index)
+                // Todo T3.3: la puntuación de curvidad viaja con los números de la fila (la misma
+                // palabra que pinta la carta de la Kove, `RouteFamily.curvinessSuffix`).
+                val score = RouteFamily.curvinessSuffix(r.curviness)
                 Row(
                     modifier = Modifier
-                        .remoteUiTarget(altId, "${r.km} km · ${r.min} min · ${r.label}", { onPick(i) })
+                        .remoteUiTarget(altId, "${r.km} km · ${r.min} min$score · ${r.label}", { onPick(i) })
                         .fillMaxWidth()
                         .remoteUiRing(altId, KoveShape.ACTION.dp)
                         .clickable { onPick(i) },
@@ -393,8 +396,9 @@ internal fun VariantsSection(
                     Column(modifier = Modifier.weight(1f)) {
                         // The two numbers the engine reports for this route, in one line: the road
                         // is read on the map, so the row is the name of the route, not a paragraph.
+                        // Con la puntuación de curvidad (Todo T3.3) detrás, cuando es medible.
                         Text(
-                            "${r.km} km · ${r.min} min",
+                            "${r.km} km · ${r.min} min$score",
                             style = KoveType.bodyBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

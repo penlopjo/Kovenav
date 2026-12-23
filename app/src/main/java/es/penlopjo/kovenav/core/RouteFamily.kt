@@ -112,6 +112,14 @@ object RouteFamily {
         val curviness: Double? = null,
     )
 
+    /** La puntuación como la fila la añade a sus números (Todo T3.3): " · 320°/km", o nada
+     *  cuando la geometría no fue medible — la fila pinta la puntuación o ninguna, nunca una
+     *  inventada. El teléfono y la carta pintada leen esta misma palabra. */
+    fun curvinessSuffix(c: Double?): String {
+        val label = c?.let { "${it.toInt()}°/km" } ?: return ""
+        return " · $label"
+    }
+
     /**
      * The rows the card paints, in one function the two surfaces read.
      *

@@ -174,16 +174,19 @@ import kotlin.math.min
                 val row = skin.addRow(varBox)
                 // The row is the press: `●` escoge la fila, la misma puerta del teléfono
                 // (`RouteOps.pickRow`). La fila **nunca** arranca la guía: `Seguir` es la puerta.
+                // Todo T3.3: la puntuación de curvidad viaja con los números de la fila (la misma
+                // palabra que pinta la carta del teléfono, `RouteFamily.curvinessSuffix`).
+                val score = RouteFamily.curvinessSuffix(r.curviness)
                 ring.ringSpec(
                     RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, r.index),
-                    "${r.km} km · ${r.min} min · ${r.label}",
+                    "${r.km} km · ${r.min} min$score · ${r.label}",
                     row,
                     { ops.pickRow(r.index) },
                 )
                 row.addView(
                     // The two numbers the engine reports, in one line: a route the router refused is
                     // not painted as a row, so `0 km` never appears on the bike screen.
-                    skin.tv("${r.km} km · ${r.min} min", KoveSp.BODY, p.ink, bold = true),
+                    skin.tv("${r.km} km · ${r.min} min$score", KoveSp.BODY, p.ink, bold = true),
                     skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 row.addView(
