@@ -30,6 +30,8 @@ import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
+import es.penlopjo.kovenav.core.WaypointBearing
+import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.TripWatcher
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -136,6 +138,29 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         weatherText.setTextColor(p.ink)
     }
 
+    // --------------------------------------- el rumbo a la siguiente parada (Todo T2.1)
+    /**
+     * **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta la flecha relativa (glifo de
+     *  ocho direcciones) y el texto que [WaypointBearing] escribe en `core` — la misma mesa que lee el
+     *  lectura del teléfono (norma dura 3). Cuelga del `radarStack` (top-left), junto al banner de
+     *  autonomía y al aviso del tiempo.
+     *
+     * **Superficie de solo lectura**: `beginSection` limpia su viewport y la carta no registra ninguna
+     *  clave (norma dura 2). El borde es el acento informativo (`p.accent`): es un dato de navegación,
+     *  no un aviso. Sin parada objetivo, la carta queda `GONE` (no se pinta).
+     */
+    internal fun TftPanelOverlay.renderWaypoint(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.WAYPOINT)
+        val next = WaypointWatcher.next.value
+        waypointCard.visibility = if (uiMirrored && next != null) View.VISIBLE else View.GONE
+        if (next == null) return
+        waypointCard.paint(p, p.accent)
+        waypointArrow.text = WaypointBearing.arrowGlyph(next.arrowDeg)
+        waypointArrow.setTextColor(p.accent)
+        waypointText.text = WaypointBearing.label(next)
+        waypointText.setTextColor(p.ink)
+    }
+
     // ------------------------------------------------------- the progress strip
     /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
      *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
@@ -178,7 +203,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // el stack del top-left: la carta de radar, el banner de autonomía (Todo T1.3) y la línea de la
         // ruta; la barra horizontal pintada ya no existe, así que la línea es la única carta de progreso
         // del panel. El banner cuenta: si sólo él está visible, el stack sigue abierto.
-        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible || weatherCard.isVisible)) View.VISIBLE else View.GONE
+        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible || weatherCard.isVisible || waypointCard.isVisible)) View.VISIBLE else View.GONE
         if (lineCard.visibility != View.VISIBLE) {
             // la **razón de la carta cerrada** se escribe una vez (norma dura 5): sin `UI en TFT`, sin carretera
             // medida o sin filas, la carta no se pinta, y medido en el banco del 2026-11-28 la sesión entera no

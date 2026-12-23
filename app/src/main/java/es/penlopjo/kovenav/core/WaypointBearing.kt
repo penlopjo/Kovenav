@@ -59,6 +59,24 @@ object WaypointBearing {
     fun label(next: Next): String =
         "CAP ${next.bearingDeg.toInt()}° · ${"%.1f".format(next.distanceKm)} km"
 
+    /** La flecha relativa como **glifo de ocho direcciones** (para la TFT, que no gira glifos): en el
+     *  teléfono la flecha gira (más suave), aquí ocho direcciones bastan. `arrowDeg` es la flecha
+     *  relativa con signo en `[-180, 180)`; 0 = en frente, 90 = a la derecha, 180 = detrás. */
+    fun arrowGlyph(arrowDeg: Double): String {
+        val a = ((arrowDeg % 360.0) + 360.0) % 360.0 // [0, 360), en sentido del reloj desde arriba
+        return when {
+            a < 22.5 || a >= 337.5 -> "↑" // en frente
+            a < 67.5 -> "↗"
+            a < 112.5 -> "→"
+            a < 157.5 -> "↘"
+            a < 202.5 -> "↓" // detrás
+            a < 247.5 -> "↙"
+            a < 292.5 -> "←"
+            a < 337.5 -> "↖"
+            else -> "↑"
+        }
+    }
+
     /** Normaliza un ángulo a `[-180, 180)`: la flecha relativa con signo (el pliegue 0/360 sin
      *  costuras). */
     private fun signed(deg: Double): Double {

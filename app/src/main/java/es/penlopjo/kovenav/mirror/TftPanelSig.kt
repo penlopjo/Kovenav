@@ -14,6 +14,8 @@ import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.TripWatcher
+import es.penlopjo.kovenav.core.WaypointBearing
+import es.penlopjo.kovenav.core.WaypointWatcher
 
 /**
  * **La firma de la panel pintada, sección por sección.** Sale de `TftPanelOverlay.kt` por la regla dura 9
@@ -85,6 +87,11 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         // escribe en `core` (vacío si no hay amenaza), la misma mesa que pinta la carta del teléfono.
         // Un aviso que se enciende o cambia repinta sólo la sección `tiempo` (`PanelLayers.WEATHER`).
         weatherWarning = WeatherPlan.threatLine(WeatherWatcher.weather.value).orEmpty(),
+        // **La firma del rumbo a la siguiente parada** (Todo T2.1): el texto que [WaypointBearing.label]
+        // escribe en `core` (vacío si no hay parada), la misma mesa que pinta el lectura del teléfono.
+        // Un rumbo que cambia repinta sólo la sección `rumbo` (`PanelLayers.WAYPOINT`), el latido de la
+        // GPS (`kmNow`) no lo toca.
+        waypoint = WaypointWatcher.next.value?.let { WaypointBearing.label(it) }.orEmpty(),
         lineData = listOf(
             KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,
             KoveRuntime.roadPois.value, KoveRuntime.roadPoiCats.value, KoveRuntime.radars.value,

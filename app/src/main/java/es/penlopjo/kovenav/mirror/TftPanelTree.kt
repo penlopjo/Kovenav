@@ -69,6 +69,17 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
     weatherCard.addView(weatherText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     radarStack.addView(weatherCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+    // El rumbo a la siguiente parada (Todo T2.1, receta C): la carta horizontal (flecha + texto), junto
+    // a los avisos (arriba del todo), y es solo lectura (no registra clave, norma dura 2).
+    val waypointArrowLp =
+        skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = skin.dp(KoveSpace.XS.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+        }
+    waypointCard.addView(waypointArrow, waypointArrowLp)
+    waypointCard.addView(waypointText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    radarStack.addView(waypointCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
     radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
     // y las letras a la derecha, colgadas a la y del `lay` de la TFT.

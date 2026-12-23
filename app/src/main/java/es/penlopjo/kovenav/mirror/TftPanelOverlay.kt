@@ -353,6 +353,15 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal val weatherCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
     internal val weatherText = skin.tv("", KoveSp.META, 0, lines = 3)
 
+    /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
+     *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
+     *  Cuelga del `radarStack` (top-left), junto al banner de autonomía y al aviso del tiempo, y es
+     *  **superficie de solo lectura**: no registra clave de anillo (norma dura 2). La flecha es un
+     *  glifo de ocho direcciones (`WaypointBearing.arrowGlyph`): la TFT no gira glifos, y ocho basta. */
+    internal val waypointCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10, horizontal = true)
+    internal val waypointArrow = skin.tv("↑", KoveSp.META, 0, bold = true)
+    internal val waypointText = skin.tv("", KoveSp.META, 0, lines = 1)
+
     /** La **línea de la izquierda** de la TFT: la misma carta, la misma [RouteLine] y las mismas claves
      *  de color que `ui/PhoneRouteLine.kt` (ver [renderLine]). Cuelga del `radarStack` (top-left), debajo
      *  de la carta de radar, y es **read-only**: no registra clave, la puerta del
@@ -502,6 +511,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         if (PanelLayers.RADAR in changed) renderRadar(p, uiMirrored)
         if (PanelLayers.RANGE in changed) renderRange(p, uiMirrored)
         if (PanelLayers.WEATHER in changed) renderWeather(p, uiMirrored)
+        if (PanelLayers.WAYPOINT in changed) renderWaypoint(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)
         if (PanelLayers.BAR in changed) renderLine(p, uiMirrored)
@@ -509,11 +519,11 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         // The stack of the top-left is shared by the radar card, the range banner, the weather warning
         // and the line card: the stack is the gate, so it is recomputed when **any** of them was painted.
         if (PanelLayers.RADAR in changed || PanelLayers.BAR in changed || PanelLayers.RANGE in changed ||
-            PanelLayers.WEATHER in changed
+            PanelLayers.WEATHER in changed || PanelLayers.WAYPOINT in changed
         ) {
             radarStack.visibility =
                 if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible ||
-                            weatherCard.isVisible)
+                            weatherCard.isVisible || waypointCard.isVisible)
                 )
                     VISIBLE
                 else GONE

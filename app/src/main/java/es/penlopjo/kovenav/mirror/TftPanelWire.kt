@@ -7,6 +7,7 @@ import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.TripWatcher
+import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
 import android.widget.FrameLayout
@@ -41,6 +42,9 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         // repintan sólo la sección `telemetría` (norma dura 3).
         scope.launch { TripWatcher.kmA.collect { renderAll() } }
         scope.launch { TripWatcher.kmB.collect { renderAll() } }
+        // El rumbo a la siguiente parada (Todo T2.1, receta C): lo publica `WaypointWatcher`; la firma
+        // del panel es el texto pintado (`WaypointBearing.label`), así que sólo repinta `rumbo`.
+        scope.launch { WaypointWatcher.next.collect { renderAll() } }
         scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }
