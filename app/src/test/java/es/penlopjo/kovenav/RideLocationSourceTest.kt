@@ -88,6 +88,16 @@ class RideLocationSourceTest {
         assertEquals(-1f, carriedBearing(10f, -1f, -1f), 0f)
     }
 
+    @Test fun a_walking_fix_with_bearing_turns_the_card() {
+        // Medido 2026-12-23 en el banco: fix a 1,1 m/s con rumbo crudo 90 que MOVING_MPS (1,5)
+        // descartaba; el heading-up con guía ya gira a paso de andar.
+        assertEquals(90f, mapHeadingBearing(true, RideFix(41.0, -4.0, 1.1f, 90f, 3f, 1L), -1f), 0f)
+        // Parado (no pasa de WALKING_MPS): no gira, conserva el último rumbo válido.
+        assertEquals(235f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0.5f, 90f, 3f, 1L), 235f), 0f)
+        // Sin rumbo crudo y parado: conserva el último.
+        assertEquals(235f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0.0f, -1f, 3f, 1L), 235f), 0f)
+    }
+
     @Test fun the_bearing_falls_back_to_the_segment_when_the_fix_has_none() {
         // Sin fix anterior no hay segmento que medir: -1 y manda la regla del proveedor.
         assertEquals(-1f, fallbackBearing(null, 41.0 to -4.0), 0f)

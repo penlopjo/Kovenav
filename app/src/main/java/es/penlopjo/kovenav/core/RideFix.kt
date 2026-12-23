@@ -48,9 +48,15 @@ fun carriedBearing(fixSpeed: Float, fixBearing: Float, lastValidBearing: Float):
  * queda 0, no −1: una cámara con rumbo −1 giraría a los cuarenta grados al primer fotograma.
  * Pura, para que la prueba JVM la camine.
  */
+const val WALKING_MPS = 0.5f
+
 fun mapHeadingBearing(guiding: Boolean, fix: RideFix?, lastValidBearing: Float): Float {
     if (!guiding || fix == null) return 0f
-    val b = carriedBearing(fix.speedMps, fix.bearingDeg, lastValidBearing)
+    // Un rumbo válido a paso de andar ya gira la carta: medido 2026-12-23, fix a 1,1 m/s con
+    // rumbo crudo 90 que MOVING_MPS (1,5) descartaba y la carta se quedaba al norte con el
+    // seguimiento hecho. Parado, conserva el último rumbo válido como siempre.
+    val b = if (fix.speedMps > WALKING_MPS && fix.bearingDeg >= 0f) fix.bearingDeg
+    else carriedBearing(fix.speedMps, fix.bearingDeg, lastValidBearing)
     return if (b < 0f) 0f else b
 }
 
