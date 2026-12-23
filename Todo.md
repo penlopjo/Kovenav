@@ -590,7 +590,8 @@ la decisión del rider deja abierta. Decisiones del rider de 2026-12-23 sobre lo
 primera zona descargada se pinta, sin selector), **2a** (la lavada nocturna sobre tema de día se
 queda, mapsforge 0.25 no trae tema nocturno), **3a** (el raíl del móvil ligado a la carta OSM por
 `PhoneOsmControls`), **4b** (la ruta planificada se pinta sobre la carta OSM del móvil,
-P5c, `ui/PhoneOsmRouteLayer.kt`), **5a** (norte arriba en el móvil; el heading-up vive en la TFT)
+P5c, `ui/PhoneOsmRouteLayer.kt`), **5a** (norte arriba en el móvil fuera de guía; el rider cambió
+el 2026-12-23: con guía, heading-up también en la carta del móvil, `mapHeadingBearing`)
 y **6ok** (atribución en Ajustes y en la carta del móvil, no en la TFT). Queda el **`[hardware]` de
 P5** (la TFT física con el rider).
 

@@ -134,8 +134,9 @@ la `NavigationView` del SDK mientras diga Google, y la carta descargada cuando d
 vive en los stores (`MapSourceStore.source` + `OfflineMapsStore.library`), no en el layout: el
 `AndroidView`/`PhoneOsmMap` sólo lee los Flows (norma dura 3). Con OSM, `ui/PhoneMapOsm.kt` aloja un
 `MapView` de Mapsforge con el mismo `.map` y el mismo tema (OSMARENDER) que la TFT, siguiendo
-`KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — en norte arriba
-y z15 fijo. Sin zona descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
+`KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — a z15: norte
+arriba fuera de guía y **heading-up mientras hay guía** (decisión del rider 2026-12-23). Sin zona
+descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
 porque el aviso contextual ya lo dio Ajustes al conmutar.
 
 Lo que **sí** cambia con la decisión del rider de 2026-12-23 (3a y 4b): el raíl
@@ -143,16 +144,25 @@ Lo que **sí** cambia con la decisión del rider de 2026-12-23 (3a y 4b): el ra�
 pantalla — norte, centrar y zoom ± sobre el `MapView`, con su línea de log («carta OSM») — y la
 ruta planificada se pinta sobre la carta con `ui/PhoneOsmRouteLayer.kt`, la misma amarilla de
 CartoDroid sobre caja negra y los anchos de `KoveStroke` que `MapRouteOverlay` lleva sobre la
-`GoogleMap`; las coordenadas llegan por la misma puerta que la TFT (`KoveRuntime.route` +
-`RouteStore.pointsOf`).
+`GoogleMap`. Las coordenadas llegan por la **misma puerta que la TFT**: `KoveState.routeEnvelope`,
+la carretera que escriben `NavCoordinator` y `OsmRoute` y que pinta `TftRoutePaint` en la TFT —
+`RouteStore.pointsOf` sólo tiene coords si el FetchPlace de Places las llenó, y una ruta
+restaurada o sembrada sin ese fetch dejaba la carta del móvil sin línea mientras la TFT sí la
+tenía (la queja del campo, 2026-12-23). El icono del rider es `ui/PhoneOsmRiderLayer.kt`: el punto
+azul con anillo blanco y halo de precisión (`RiderHalo`, la tabla) que `TftRoutePaint` pinta en la
+TFT al planificar.
 
 Sin punto pegado a la carretera (el planificado no lo tiene) la carta abre encuadrada sobre los
 waypoints de la ruta: el `MapView` de Mapsforge no sabe dónde está el rider y sin encuadre abriría
 sobre (0,0). Cuando el punto llega, el seguimiento manda.
 
 Lo que **no** cambia: la guía, la carta de giros, los POIs y el radar los siguen mandando el SDK y
-sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing sigue siendo norte
-arriba en esta carta (decisión 5a): el heading-up vive en la TFT.
+sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing: norte arriba fuera de
+guía (decisión 5a de la carta de planificación); **mientras hay guía la carta gira con el rumbo**
+(decisión del rider 2026-12-23, `core/RideFix.kt: mapHeadingBearing`, la misma regla de la flecha
+y del follow del panel), y el bearing que esta carta publica al espejo es su rotación viva, así la
+TFT copia el giro por la puerta de siempre. El botón norte del raíl la deja a 0 hasta el siguiente
+fix, igual que en la TFT.
 
 ## Comprobaciones
 
