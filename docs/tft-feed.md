@@ -856,3 +856,40 @@ El bombeo del códec también escribe su muerte: `Mirror: el bombeo del códec m
 IllegalStateException: Pending dequeue output buffer request cancelled` (el `stop()` de la reconfiguración
 cancela el `dequeueOutputBuffer` pendiente). Medido: la línea sale, el codificador se reconfigura con
 `2 bits/píxel y clave cada 5 s`, y el pintado sigue pintando.
+
+## La carta OSM se pinta headless en el cuadro de la TFT (P5b, 2026-12-23, la mesa)
+
+Cuando el rider escoge «OSM (Mapsforge)» en Ajustes, `TftFrameSource.compose()` pinta el `.map`
+descargado en lugar de las teselas de Google: `mirror/TftOsmMap.kt` es un `TileRendererLayer`
+**headless** — sin `MapView`, sin `LayerManager` y sin ventana: el servicio no tiene ventana y el
+latido manda. La capa se arranca y se para por cuadro con `kick()`/`stop()` (`onAdd`/`onRemove` son
+protected y `Layers` es package-private, así que la subclase `KickLayer` es la única puerta).
+
+**El contrato del pintado, medido en las fuentes 0.25.0.** El `TileLayer.draw` de Mapsforge pinta
+cada tesela en `píxel-de-mundo − topLeftPoint` sobre un lienzo que **no** se lleva al espacio de
+mundo. Por eso el lienzo sólo gira alrededor del pivote visible (`rotate(-bearing, cx, cy)`, el
+mismo giro visual que `MapProject.tilesTransform`) y `topLeftPoint` es el píxel de mundo de la
+cámara menos el pivote. El primer intento transformó el lienzo al espacio de mundo y pasó
+`topLeft = (0,0)`: las teselas cayeron en píxeles de mundo de millones, fuera del lienzo, y el
+cuadro sólo mostró el fondo del tema.
+
+La rejilla es de 512 px (`DisplayModel.setFixedTileSize(MapProject.TILE_PX)`) para que la ruta
+caiga sobre la carretera sin tocar `TftRoutePaint`; la dirección de los datos no depende del
+tamaño de tesela, así que un `.map` generado con 256 sirve igual. El repaint se gobierna como el
+camino de Google: `TftOsmMap` es `Observer` del cache (`arrivals()`) y `TftFrameSource` compara con
+`lastOsmArrivals`, igual que `countCached`/`lastDrawn`. **El mapa sigue siendo teselas en memoria**:
+P5 no reintroduce el fallo de campo del 2026-12-10 (una imagen por cámara). Un `.map` que no carga
+no se reintenta cada latido: una sola línea de log (`osmFailedZone`) y la carta sigue con Google
+hasta el reinicio u otra zona.
+
+**El cuadro plano del primer banco no era el camino headless.** El latido pinta con la cámara del
+GPS del teléfono (Valladolid) y el `.map` instalado era Madrid: la caja de las teselas caía fuera
+del bbox del archivo y el worker rellenaba teselas en blanco (`#ffdedfde` en centro y cuarto,
+medido con una sonda temporal que ya no está). Con `castilla-y-leon.map` y el z15 del rider: red de
+carreteras, manzanas y topónimos rotando heading-up bajo el panel
+(`tmp/device/2026-12-23-p5b-osm/osm_cyl_z15.png`, 214.712 B). Los `.map` miden zoom 0..21 (jshell
+sobre los jars de Gradle), así que el zoom del rider se respeta sin recortes.
+
+La lavada nocturna (`night_mode`) también cae encima de la carta OSM (tema de día): legible pero
+pesada; afinarla es decisión abierta, no bloquea P5b. Queda `[hardware]`: la TFT física con el
+rider; el cliente PC es el sustituto temporal.

@@ -22,8 +22,10 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > zonas medidas, **sin Canarias**), biblioteca pura `OfflineMapLibrary`, store `OfflineMapsStore`
 > (el disco manda), descargador `OfflineMapDownloader` + FGS `dataSync`, sección «Mapas offline»
 > en Ajustes (descargar/borrar por zona) y conmutador Google/OSM (`MapSource` + `MapSourceStore`,
-> con aviso si OSM no tiene zona descargada). **Los mapas ya descargados aún no se pintan**: eso
-> es P5, y requiere `[hardware]` (el cliente PC de la TFT sustituye a la pantalla para verlo).
+> con aviso si OSM no tiene zona descargada). **P5b pintado en la TFT (2026-12-23)**: `mirror/
+> TftOsmMap.kt` pinta el `.map` headless en el cuadro del pintado, verificado en el banco a z15 del
+> rider (`docs/tft-feed.md`, `tmp/device/2026-12-23-p5b-osm/`); queda `[hardware]` (la pantalla
+> física) y **P5a** (la carta del móvil, aún sin pintar).
 
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 
