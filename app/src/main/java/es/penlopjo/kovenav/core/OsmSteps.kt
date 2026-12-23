@@ -58,6 +58,28 @@ data class OsmPlan(
      *  path sweep can be measured against (`tmp/probes/2026-11-21-osm-offroad`: Potes→Espama
      *  bicycle 14.4 km of rough of 23.5 total, pedestrian 27.8 of 29.7, auto 12.9 of 85.8). */
     val roughKm: Float = 0f,
+    /** Puntuación de curvidad de [pts] (Todo T3.3, [Curviness], grados/km): la fila de la carta
+     *  la lee. Se calcula al decodificar (un solo cálculo, estable de por vida del plan). */
+    val curviness: Double? = null,
+    /** Los alternativos que el router contestó (Todo T3.3): puntuados y listos para un servidor
+     *  que conteste más de uno. El público **no** contesta ninguno (medido 2026-12-23), así que
+     *  la carta pinta una fila; la guía cabalga el camino principal. */
+    val alternates: List<OsmAlternateRoute> = emptyList(),
+)
+
+/** Un camino alternativo que contestó el router (Todo T3.3): totales, carretera y puntuación de
+ *  curvidad. El servidor público contesta **ninguno** (medido 2026-12-23 en
+ *  `tmp/probes/2026-12-23-valhalla-alternates`: `max_alternates` y `alternates` contestan una
+ *  ruta), así que este es el modelo listo para un servidor que conteste más de uno; la guía
+ *  cabalga el camino principal, así que los alternativos se puntúan, no se cabalga. */
+data class OsmAlternateRoute(
+    val meters: Int,
+    val seconds: Int,
+    /** La carretera del alternativo: las formas de sus piernas pegadas extremos a extremos,
+     *  `(lat, lng)`. */
+    val pts: List<Pair<Double, Double>>,
+    /** Puntuación de curvidad (Todo T3.3, [Curviness], grados/km), o `null` si no es medible. */
+    val curviness: Double?,
 )
 
 /**

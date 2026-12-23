@@ -160,7 +160,57 @@ object OsmValhalla {
             totalSeconds = if (totalSeconds > 0) totalSeconds else steps.sumOf { it.seconds },
             cum = RoadPois.cumulative(full),
             roughKm = roughKm,
+            // Todo T3.3: la puntuación de curvidad del camino principal y los alternativos que
+            // el servidor conteste (el público ninguno, medido; el decodificador está listo).
+            curviness = Curviness.scoreOf(full),
+            alternates = decodeAlternates(root),
         )
+    }
+
+    /** Los alternativos de la respuesta (Todo T3.3): cada uno es un `TripPath` con la forma de
+     *  `trip` (piernas con `shape`, `summary` arriba). El servidor público contesta **ninguno**
+     *  (medido 2026-12-23 en `tmp/probes/2026-12-23-valhalla-alternates`: `max_alternates: 3` y
+     *  `alternates: 3` contestan una sola ruta), así que se decodifica a la defensiva: los que no
+     *  traen carretera se saltan, y si nada decodifica la lista queda vacía. La guía cabalga el
+     *  camino principal, así que los alternativos se puntúan ([Curviness]), no se cabalga. */
+    fun decodeAlternates(root: Json.Obj): List<OsmAlternateRoute> {
+        val alts = root.a("alternates").mapNotNull { altJ ->
+            val alt = altJ as? Json.Obj ?: return@mapNotNull null
+            val road = roadOfLegs(alt.a("legs"))
+            if (road.size < 2) return@mapNotNull null
+            val sum = alt.o("summary") as? Json.Obj
+            OsmAlternateRoute(
+                meters = ((sum?.d("length") ?: 0.0) * 1000).toInt(),
+                seconds = (sum?.d("time") ?: 0.0).toInt(),
+                pts = road,
+                curviness = Curviness.scoreOf(road),
+            )
+        }
+        if (alts.isNotEmpty()) {
+            KoveLog.add(
+                "router",
+                "el router ha dado ${alts.size} alternativo(s): se puntúan, la guía cabalga el camino principal",
+            )
+        }
+        return alts
+    }
+
+    /** La carretera de un `TripPath`: las formas de sus piernas pegadas extremos a extremos,
+     *  quitando el punto repetido de la costura (la misma regla que [decode], pero sin pasos —
+     *  los alternativos no se cabalga, solo se miden y se puntúan). */
+    private fun roadOfLegs(legs: List<Json>): List<Pair<Double, Double>> {
+        val full = ArrayList<Pair<Double, Double>>()
+        for (legJ in legs) {
+            val leg = legJ as? Json.Obj ?: continue
+            val shapeStr = leg.s("shape")
+            if (shapeStr.isEmpty()) continue
+            val all = OsmRoute.polyline(shapeStr, 6)
+            if (all.isEmpty()) continue
+            val dropFirst = full.isNotEmpty() &&
+                all.first().latitude == full.last().first && all.first().longitude == full.last().second
+            full.addAll(all.drop(if (dropFirst) 1 else 0).map { it.latitude to it.longitude })
+        }
+        return full
     }
 
     /** Valhalla answers `street_names` as an **array** of names (the road has two names on the

@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.OsmSteps
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.OsmValhalla
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,8 +33,11 @@ class OsmValhallaTest {
     private val pts = listOf(40.0 to -3.0, 40.009 to -3.0, 40.009 to -2.995, 40.012 to -2.995)
     private val shape = OsmRoute.encode(pts, 6)
 
-    private fun reply(status: Int = 0, rough: Boolean = true): String {
+    private fun reply(status: Int = 0, rough: Boolean = true, alternates: String? = null): String {
         val msg = if (status == 0) "Found route" else "No route from 40.0000 -3.0000 to 40.0120 -2.9950"
+        // Todo T3.3: el bloque `alternates` va tras el `trip` (la forma de la respuesta de
+        // Valhalla); el servidor público no lo contesta (medido), pero el decodificador se prueba.
+        val altBlock = alternates?.let { ",\"alternates\":$it" } ?: ""
         return """
             {"trip":{"status":$status,"status_message":"$msg","units":"km","language":"es",
              "summary":{"length":2.0,"time":360},
@@ -44,8 +48,52 @@ class OsmValhallaTest {
                 {"type":10,"begin_shape_index":1,"end_shape_index":3,"length":1.0,"time":300,
                  "street_names":["Calle de X"],"instruction":"Gira a la derecha en Calle de X",
                  "travel_type":"drive","exit_number":0${if (rough) ",\"rough\":true" else ""}
-                }]}]}}
+                }]}]}$altBlock}
         """.trimIndent()
+    }
+
+    /** Un alternativo con la forma de `trip` (TripPath): pierna con `shape` y `summary` arriba. */
+    private fun alternate(lengthKm: Double, timeS: Int, shapeStr: String): String =
+        """{"status":0,"summary":{"length":$lengthKm,"time":$timeS},
+             "legs":[{"shape":"$shapeStr","summary":{"length":$lengthKm,"time":$timeS},"maneuvers":[]}]}"""
+
+    /** Todo T3.3: la respuesta contesta `alternates` (TripPath con la forma de `trip`): cada uno
+     *  decodifica sus totales, su carretera y su curvidad. El público no contesta ninguno
+     *  (medido), pero el decodificador está listo y se prueba con la forma de la API. */
+    @Test
+    fun `the alternates decode their totals road and curviness`() {
+        val altShape = OsmRoute.encode(listOf(40.0 to -3.0, 40.009 to -3.0, 40.009 to -2.995), 6)
+        val plan = OsmValhalla.decode(reply(alternates = "[${alternate(1.5, 200, altShape)}]"))
+        assertNotNull(plan)
+        assertEquals(1, plan!!.alternates.size)
+        assertEquals(1500, plan.alternates[0].meters)
+        assertEquals(200, plan.alternates[0].seconds)
+        assertEquals(3, plan.alternates[0].pts.size)
+        assertNotNull(plan.alternates[0].curviness)
+        assertTrue(plan.alternates[0].curviness!! >= 0.0)
+    }
+
+    /** Sin `alternates` (la respuesta medida del público) la lista queda vacía, y el plan lleva
+     *  su propia puntuación de curvidad (la fila de la carta OFFROAD la lee). */
+    @Test
+    fun `a reply without alternates has none and the plan carries its curviness`() {
+        val plan = OsmValhalla.decode(reply())
+        assertNotNull(plan)
+        assertEquals(0, plan!!.alternates.size)
+        assertNotNull(plan.curviness)
+        assertTrue(plan.curviness!! >= 0.0)
+    }
+
+    /** Un alternativo malformado (sin carretera) se salta, no se adivina: la carta pinta lo que
+     *  el router contestó de verdad. */
+    @Test
+    fun `a malformed alternate is skipped not guessed`() {
+        val bad = """{"status":0,"summary":{"length":1.0,"time":100},"legs":[]}"""
+        val goodShape = OsmRoute.encode(listOf(40.0 to -3.0, 40.009 to -3.0), 6)
+        val plan = OsmValhalla.decode(reply(alternates = "[$bad,${alternate(0.8, 90, goodShape)}]"))
+        assertNotNull(plan)
+        assertEquals(1, plan!!.alternates.size)
+        assertEquals(800, plan.alternates[0].meters)
     }
 
     @Test
