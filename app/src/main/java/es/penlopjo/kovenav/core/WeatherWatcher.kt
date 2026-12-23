@@ -39,12 +39,21 @@ object WeatherWatcher {
     /** Los puntos con su hora de paso y sus amenazas: los pintan la sección y la carta (norma dura 3). */
     val weather: StateFlow<List<RouteWeather>> = _weather
 
+    /** Momento de la última carga buena: dentro del TTL de la caché no se vuelve a pedir. */
+    private var loadedAtMs = 0L
+
     /**
-     * Carga el tiempo de lo que queda por delante de la ruta. La llama la sección al abrirse (a
-     * demanda). Sin ruta, sin carretera o sin fuente de velocidad, publica el estado que le corresponde
-     * y la sección lo pinta («sin dato»), nunca un crash.
+     * Carga el tiempo de lo que queda por delante de la ruta. La llaman la sección y la carta al
+     * mostrarse (a demanda): si ya hay una carga en curso, o los datos tienen menos del TTL de la
+     * caché, no hace nada (sin carrera, sin parpadeo y sin gastar petición). Sin ruta, sin carretera
+     * o sin fuente de velocidad, publica el estado que le corresponde y la sección lo pinta
+     * («sin dato»), nunca un crash.
      */
     fun load() {
+        if (_status.value == LoadState.LOADING) return
+        if (_status.value == LoadState.OK &&
+            System.currentTimeMillis() - loadedAtMs < WeatherClient.CACHE_TTL_MS
+        ) return
         scope.launch {
             _status.value = LoadState.LOADING
             val route = KoveRuntime.route.value
@@ -90,6 +99,7 @@ object WeatherWatcher {
             }
             _weather.value = points
             _status.value = LoadState.OK
+            loadedAtMs = System.currentTimeMillis()
             KoveLog.add("tiempo", "tiempo en ruta: ${points.size} puntos")
         }
     }

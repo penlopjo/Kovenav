@@ -1,4 +1,6 @@
 package es.penlopjo.kovenav.ui
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -21,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.WeatherWatcher
+import es.penlopjo.kovenav.core.weatherThreatLabel
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -250,4 +254,61 @@ internal fun PhoneUiTracksScreen(
             Text("Claves del SDK: ${stepsKeys.joinToString()}", fontSize = KoveSp.META.sp)
         }
     }
+
+    WeatherRouteSection()
 }
+
+/**
+ * Todo T1.4 (receta D, ver D8 en `Todo.md`): la seccion **Tiempo en ruta** de la gestion de tracks.
+ *
+ * A demanda: el [LaunchedEffect] pide el tiempo al abrir la pantalla (no se dispara solo al iniciar
+ * ruta); la caché de 30 min de `WeatherClient` evita gastar peticiones al reabrir dentro del TTL.
+ * Pinta el **mismo** Flow que la línea de aviso de la carta (`WeatherWatcher.weather`, norma dura 3):
+ * cada punto con su km, su hora de paso local y sus amenazas (lluvia/viento/frío/tormenta), o «sin
+ * avisos». Sin ruta, sin velocidad o sin red dice «sin dato», no inventa. El pie de atribución
+ * (Open-Meteo, receta D.d) va **siempre** visible, no solo en el error.
+ *
+ * Es solo móvil (el menú no lo pinta la TFT), así que **no registra clave de anillo** (norma dura 2:
+ * una superficie de solo lectura no produce clave, y el panel nunca pinta el menú).
+ */
+@Composable
+internal fun WeatherRouteSection() {
+    val status by WeatherWatcher.status.collectAsState()
+    val points by WeatherWatcher.weather.collectAsState()
+    LaunchedEffect(Unit) { WeatherWatcher.load() }
+    Section("Tiempo en ruta") {
+        when (status) {
+            WeatherWatcher.LoadState.IDLE, WeatherWatcher.LoadState.LOADING ->
+                Text("Pidiendo el tiempo…", fontSize = KoveSp.BODY.sp)
+            WeatherWatcher.LoadState.NO_ROUTE ->
+                Text("Sin ruta: no hay tiempo que pedir.", fontSize = KoveSp.BODY.sp)
+            WeatherWatcher.LoadState.NO_DATA ->
+                Text("Sin dato del tiempo.", fontSize = KoveSp.BODY.sp)
+            WeatherWatcher.LoadState.OK -> {
+                if (points.isEmpty()) {
+                    Text("Sin avisos por delante.", fontSize = KoveSp.BODY.sp)
+                } else {
+                    points.forEach { w ->
+                        val threats = w.threats.joinToString(", ") { weatherThreatLabel(it) }
+                        Text(
+                            "km ${w.km.toInt()} · ${hhmm(w.passTimeMs)} · " +
+                                (if (threats.isEmpty()) "sin avisos" else threats),
+                            fontSize = KoveSp.BODY.sp,
+                        )
+                    }
+                }
+            }
+        }
+        // Atribución (receta D.d): siempre visible, no solo cuando hay datos.
+        Text(
+            "Tiempo por Open-Meteo · open-meteo.com · CC-BY 4.0",
+            fontSize = KoveSp.META.sp,
+        )
+    }
+}
+
+/** epoch ms → `HH:mm` local: la hora de paso se pinta con el reloj del rider. */
+private fun hhmm(ms: Long): String =
+    java.time.Instant.ofEpochMilli(ms)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
