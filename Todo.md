@@ -356,14 +356,18 @@ moto (norma del proyecto).
 ### T2.5 Remitente de mensajes en la TFT
 `kove/KoveNotificationListener.kt` hoy solo reenvía llamadas (y solo con espejo activo).
 El protocolo (`kove/KoveProtocol.kt`) no tiene tipo de mensaje. Solo **WhatsApp, Telegram y SMS**.
-- [ ] `core/MessageRule.kt`: solo `CATEGORY_MESSAGE`, sin resúmenes de grupo ni persistentes, lista
+- [x] `core/MessageRule.kt`: solo `CATEGORY_MESSAGE`, sin resúmenes de grupo ni persistentes, lista
       de apps permitidas (WhatsApp, Telegram y la app de SMS por defecto,
       `Telephony.Sms.getDefaultSmsPackage`), sin repetir el mismo remitente en 60 s.
-- [ ] Interruptor en Ajustes, apagado por defecto. **Nunca** enviar ni registrar el texto del mensaje.
-- [ ] Primera vía: `callJson(remitente, "Mensaje")`. **[campo]** Ver si la TFT lo muestra como
+- [x] Interruptor en Ajustes, apagado por defecto. **Nunca** enviar ni registrar el texto del mensaje.
+- [x] Primera vía: `callJson(remitente, "Mensaje")`. **[campo]** Ver si la TFT lo muestra como
       llamada y molesta; si es así, banner propio en el panel pintado.
-- [ ] Actualizar la etiqueta del servicio en el manifest ("llamadas en la TFT").
-- [ ] Tests de la regla.
+- [x] Actualizar la etiqueta del servicio en el manifest ("llamadas en la TFT").
+- [x] Tests de la regla.
+
+**Pendiente de campo:** ver si la TFT muestra el popup como llamada y molesta (si es así, banner propio
+en el panel pintado, receta C); probar con WhatsApp, Telegram y la app de SMS por defecto. El popup viaja
+por BLE a la cabecera: requiere prueba en la moto (norma del proyecto).
 
 ### T2.6 Aviso de velocidad y curva peligrosa
 **Depende de:** T0.4, T0.5. Ambos apagados por defecto.
@@ -512,7 +516,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.1 Parciales y CAP | [x] | sí |
 | T2.2 Caída y SOS | [x] | sí |
 | T2.4 Odómetro y presión | [x] | sí |
-| T2.5 Mensajes | [ ] | sí |
+| T2.5 Mensajes | [x] | sí |
 | T2.6 Velocidad y curvas | [ ] | sí |
 | T2.7 Mantenimiento | [ ] | |
 | T3.1 Altitud | [ ] | |

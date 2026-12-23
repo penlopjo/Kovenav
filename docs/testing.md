@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **102 clases y 701 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **103 clases y 707 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 102 clases
+powershell -File tools/test-jvm.ps1                                    # las 103 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -408,6 +408,12 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   lleva la hora en la zona horaria del teléfono; el modo prueba se marca «PRUEBA · »; y `maskPhone`
   tapa todo salvo los 3 últimos dígitos (un número de ≤ 3 dígitos queda entero tapado). El envío real
   (`SosSender.sendSms`) necesita Android y se ve en campo.
+- `MessageRuleTest` (6) — el remitente de mensajes en la TFT (Todo T2.5) en código **puro**: sólo categoría
+  mensaje, sin resúmenes de grupo ni permanentes, sólo las apps permitidas (WhatsApp y Telegram; la app de
+  SMS por defecto la suma el listener), y el mismo remitente como máximo una vez por ventana de 60 s (el
+  borde exacto pasa; un reloj hacia atrás no bloquea para siempre). `Candidate` no tiene campo para el
+  texto del mensaje: la regla no puede filtrar lo que no recibe. El cableado
+  (`KoveNotificationListener`, la app de SMS por defecto, el `sendJson`) se ve en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
