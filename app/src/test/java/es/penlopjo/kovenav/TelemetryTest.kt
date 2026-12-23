@@ -48,13 +48,15 @@ class TelemetryTest {
         val values = Telemetry.valuesOf(87, BikeInfo(remainingOil = 2, endurance = 142))
         // La mesa es **todas** las filas (Todo T2.1: también los parciales, que la carta pinta sólo
         // si su bandera está encendida); quien filtra es `rows(flags)`.
-        assertEquals(setOf("Bat", "Aut", "Comb", "Parcial A", "Parcial B"), values.keys)
+        assertEquals(setOf("Bat", "Aut", "Comb", "Parcial A", "Parcial B", "Odo"), values.keys)
         assertEquals("87 %", values["Bat"])
         assertEquals("142 km", values["Aut"])
         assertEquals("2,0 l", values["Comb"])
         // Sin lectura de parcial, `- km` (la regla de NO_DATA).
         assertEquals("- km", values["Parcial A"])
         assertEquals("- km", values["Parcial B"])
+        // Sin lectura de odómetro, el centinela -1 pinta `-` (la regla de odoLabel, Todo T2.4).
+        assertEquals("-", values["Odo"])
         // Cada fila que la carta pinta tiene su valor, y la fila entera sale sin pedir la bandera interna.
         Telemetry.rows(setOf("battery", "range", "fuel")).forEach {
             assertEquals(it + " " + values.getValue(it), Telemetry.rowLine(it, values.getValue(it)))
@@ -85,16 +87,21 @@ class TelemetryTest {
     fun `the doors print the words the rider reads`() {
         // stateLine pinta **todas** las filas (Todo T2.1: los parciales también, apagados por defecto).
         assertEquals(
-            "telemetría · Bat ON, Aut ON, Comb ON, Parcial A OFF, Parcial B OFF",
+            "telemetría · Bat ON, Aut ON, Comb ON, Parcial A OFF, Parcial B OFF, Odo OFF",
             Telemetry.stateLine(setOf("battery", "range", "fuel")),
         )
         assertEquals(
-            "telemetría · Bat ON, Aut OFF, Comb ON, Parcial A OFF, Parcial B OFF",
+            "telemetría · Bat ON, Aut OFF, Comb ON, Parcial A OFF, Parcial B OFF, Odo OFF",
             Telemetry.stateLine(setOf("battery", "fuel")),
         )
         assertEquals("pintado: telemetría · 3 fila(s)", Telemetry.paintLine(setOf("battery", "range", "fuel")))
         assertEquals("pintado: telemetría · 1 fila(s)", Telemetry.paintLine(setOf("battery")))
         assertTrue(Telemetry.paintLine(emptySet()).contains("0 fila(s)"))
+        // La fila de presión paga una fila más cuando pinta (Todo T2.4).
+        assertEquals(
+            "pintado: telemetría · 4 fila(s)",
+            Telemetry.paintLine(setOf("battery", "range", "fuel"), extra = 1),
+        )
     }
 
     /** Todo T0.6: la unidad del odómetro y del viaje vive en **una sola función**
@@ -135,5 +142,41 @@ class TelemetryTest {
         assertEquals("0,0 km", values["Parcial B"])
         // Y la fila entera, sin pedir la bandera interna.
         assertEquals("Parcial A 12,3 km", Telemetry.rowLine("Parcial A", values.getValue("Parcial A")))
+    }
+
+    /** **El odómetro** (Todo T2.4): fila `Odo` **apagada por defecto** (no está en las banderas por
+     *  defecto de `KoveState.telemetryFlags`), conmutable desde Ajustes como los parciales. La
+     *  lectura es la misma puerta de unidad que T0.6 fijó ([Telemetry.odoLabel]): el crudo `total`
+     *  de la cabecera en la palabra que el rider lee. */
+    @Test
+    fun `the odometer row is off by default and prints the bike reading`() {
+        // Apagada por defecto: las banderas por defecto no la incluyen.
+        assertEquals(listOf("Bat", "Aut", "Comb"), Telemetry.rows(setOf("battery", "range", "fuel")))
+        // Con la bandera encendida, la fila sale detrás de los parciales (el orden de ROWS).
+        assertEquals(listOf("Odo"), Telemetry.rows(setOf("odo")))
+        assertEquals(
+            listOf("Bat", "Aut", "Comb", "Parcial A", "Parcial B", "Odo"),
+            Telemetry.rows(setOf("battery", "range", "fuel", "partialA", "partialB", "odo")),
+        )
+        // La lectura: crudo 4570 -> `457,0 km` (la misma puerta que fijó T0.6).
+        val values = Telemetry.valuesOf(87, BikeInfo(odometer = 4570))
+        assertEquals("457,0 km", values["Odo"])
+        assertEquals("Odo 457,0 km", Telemetry.rowLine("Odo", values.getValue("Odo")))
+        // Sin lectura de odómetro, el centinela -1 pinta `-` (regla de odoLabel).
+        assertEquals("-", Telemetry.valuesOf(null, BikeInfo()).getValue("Odo"))
+    }
+
+    /** **La presión de neumático** (Todo T2.4): la fila **solo existe si la cabecera reporta
+     *  `> 0`**. Medido en campo (412 muestras): `tire_pressure` llega a 0, así que la carta no se
+     *  ensucia con un `-` ni con un valor inventado. Sin unidad y sin alertas hasta conocerla. */
+    @Test
+    fun `the tire row only exists when the header reports pressure above zero`() {
+        // El centinela -1 (la cabecera no ha mandado el campo) y el 0 medido en campo: sin fila.
+        assertEquals(null, Telemetry.tireLine(BikeInfo()))
+        assertEquals(null, Telemetry.tireLine(BikeInfo(tirePressure = 0)))
+        // Cuando la cabecera reporte presión real, la fila sale con el número crudo.
+        assertEquals("Presión 33", Telemetry.tireLine(BikeInfo(tirePressure = 33)))
+        // No es una fila de banderas: no conmuta en Ajustes, la condiciona el dato.
+        assertTrue(Telemetry.ROWS.none { it.first == "tire" })
     }
 }

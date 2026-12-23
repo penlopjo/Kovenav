@@ -2,9 +2,10 @@ package es.penlopjo.kovenav.core
 
 /**
  * **Telemetría** (la petición del rider del 2026-11-27): una carta nueva **pegada al borde de abajo a la
- * izquierda**, en el mapa del teléfono y en la **panel pintado** de la Kove, con tres filas parametrizables
+ * izquierda**, en el mapa del teléfono y en la **panel pintado** de la Kove, con filas parametrizables
  * desde un grupo nuevo de Ajustes (**Telemetría**): `Bat` (batería del teléfono), `Aut` (autonomía de la moto),
- * `Comb` (litros de combustible). El panel es **superficie de solo lectura**: no registra clave de anillo
+ * `Comb` (litros de combustible), `Parcial A`/`Parcial B` (Todo T2.1) y `Odo` (Todo T2.4). El panel es
+ * **superficie de solo lectura**: no registra clave de anillo
  * (norma dura 2: una superficie, una puerta, una llave; una superficie de lectura no produce llave, como la
  * **línea de progreso**), y la **banda de abajo** lo mide (`MapBottomBand.SLOT_TELEMETRY`), porque la carta
  * cuelga del borde de abajo y la carta de ruta queda **apilada encima**.
@@ -16,10 +17,11 @@ package es.penlopjo.kovenav.core
  * **Fuentes de los datos** (medido en el código el 2026-11-27):
  * - `Bat`: Android la da sin permiso (`BatteryManager` + `ACTION_BATTERY_CHANGED`, sticky). `BatteryReader`
  *   la lee y la publica en `KoveState.batteryPct`.
- * - `Aut` y `Comb`: **la app no recibe nada de la moto hoy** (`BleClient` solo trae las teclas del manillar, y
- *   el puerto de control `KoveProtocol.PORT_CONTROL = 17818` solo se usa para espejo y HUD). La fila se pinta
- *   con `sin dato`, y la caza de la telemetría de la cabecera es **A35** (`docs/tft-feed.md` § *telemetría*).
- *   Mientras no haya dato, la fila **se pinta vacía**, no pintada con un número presupuestado.
+ * - `Aut`, `Comb` y `Odo`: **la cabecera de la moto**, parseada por `BleClient.parseTelemetry`
+ *   (`msg_id` 10: `item` 3 trae `endurance` y `remaining_oil`, `item` 2 trae `total` y `subtotal`).
+ *   **Medido en campo** (412 muestras, `docs/tft-feed.md` § *telemetría*): `remaining_oil` llega a 0,
+ *   así que `Comb` pinta lo que llega. Mientras la cabecera no mande un campo, la fila se pinta
+ *   con `sin dato` (el centinela -1 de `BikeInfo`), no con un número presupuestado.
  */
 object Telemetry {
 
@@ -32,6 +34,11 @@ object Telemetry {
      *  quiere. Sus valores salen de `TripMeter` (core). */
     const val PARTIAL_A = "partialA"
     const val PARTIAL_B = "partialB"
+    /** **Odómetro** (Todo T2.4): el crudo `total` de la cabecera (`msg_id` 10, `item` 2) en la
+     *  palabra que el rider lee — la puerta de unidad es [odoLabel] (Todo T0.6). **Apagada por
+     *  defecto** (no está en las banderas por defecto de `KoveState.telemetryFlags`): el rider la
+     *  enciende en Ajustes si la quiere, igual que los parciales. */
+    const val ODO = "odo"
 
     /** **El orden que el rider pidió** (2026-11-27): `Bat`, `Aut`, `Comb`, **sin glifos**. La palabra que lee
      *  la carta es la del rider, no el nombre interno de la fila. */
@@ -43,6 +50,8 @@ object Telemetry {
         // pero conmutables desde Ajustes.
         PARTIAL_A to "Parcial A",
         PARTIAL_B to "Parcial B",
+        // Odómetro (Todo T2.4): apagada por defecto, conmutable desde Ajustes.
+        ODO to "Odo",
     )
 
     /** Las filas que se pintan, en el orden de [ROWS], según los interruptores de Ajustes. */
@@ -104,6 +113,9 @@ object Telemetry {
                 // `TripMeter`, que la superficie pasa aquí (una mesa, dos superficies: norma dura 3).
                 PARTIAL_A -> partialLabel(partialA)
                 PARTIAL_B -> partialLabel(partialB)
+                // Odómetro (Todo T2.4): el crudo `total` de la cabecera en km ([odoLabel], Todo
+                // T0.6). Sin lectura, el centinela -1 pinta `-`.
+                ODO -> odoLabel(bike.odometer)
                 else -> fuelLabel(fuelOf(bike)) // defensivo: toda bandera conocida tiene rama
             }
         }
@@ -123,6 +135,18 @@ object Telemetry {
      *  [rangeLabel]). Arrancan en `0,0 km` y la puerta de Ajustes los reinicia (`TripMeter.resetAll`). */
     fun partialLabel(km: Double?): String = if (km == null) "$NO_DATA km" else "${"%.1f".format(km)} km"
 
+    /** **La presión de neumático** (Todo T2.4): la fila **solo existe si la cabecera reporta
+     *  `> 0`**. Medido en campo (412 muestras, `docs/tft-feed.md` § *telemetría*): `tire_pressure`
+     *  llega a 0 — la moto no reporta presión real hoy — así que la fila no ensucia la carta con un
+     *  `-` ni con un valor inventado. **Sin unidad y sin alertas**: hasta saber qué significa el
+     *  número (psi, bar o décimas de bar), pintar un aviso sería mentir. No es una fila de
+     *  banderas: no se conmuta en Ajustes, la condiciona el dato. */
+    const val TIRE_LABEL = "Presión"
+
+    /** La fila de presión pintada (`Presión 33`), o `null` si la cabecera no reporta presión. */
+    fun tireLine(bike: BikeInfo): String? =
+        if (bike.tirePressure > 0) "$TIRE_LABEL ${bike.tirePressure}" else null
+
     /** La línea de Ajustes, en las palabras que el rider lee (norma dura 5: una puerta sin línea no se puede
      *  comprobar en campo). */
     fun stateLine(flags: Set<String>): String =
@@ -130,7 +154,8 @@ object Telemetry {
             "${it.second} ${if (flags.contains(it.first)) "ON" else "OFF"}"
         }
 
-    /** La línea del pintado: cuántas filas paga la panel en este frame. */
-    fun paintLine(flags: Set<String>): String =
-        "pintado: telemetría · ${rows(flags).size} fila(s)"
+    /** La línea del pintado: cuántas filas paga la panel en este frame. `extra` es la fila de
+     *  presión (Todo T2.4): no es una fila de banderas, pero cuando pinta paga una fila más. */
+    fun paintLine(flags: Set<String>, extra: Int = 0): String =
+        "pintado: telemetría · ${rows(flags).size + extra} fila(s)"
 }
