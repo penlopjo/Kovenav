@@ -557,9 +557,18 @@ tiene extracto provincial** (`valladolid-latest.osm.pbf` = 404; solo España ent
 la zona exige un **extracto por caja (bbox)** — API OSM o BBBike, libre pero con límite de peticiones
 — o recortar el España de Geofabrik.
 
-**Siguiente paso: spike sobre Valladolid**: (1) fuente fiable de la caja, (2) tamaño real raster +
-`.map`, (3) conversión in-app del `.pbf` a `.map` en el teléfono, (4) pintado (banco TFT + móvil).
-No programar sin aprobación.
+**Spike ejecutado (2026-12-23, pasos 1–3 medidos; ver `docs/offline-maps.md` «Resultados del
+spike»)**: la fuente gratis+in-app son los **pre-generados de BBBike** (`data.bbbike.org/osm/region/`:
+España + 17 comunidades, Mapsforge/MBTiles/PMTiles/PBF, descarga directa, ficheros estáticos).
+Medido: **Mapsforge `.map` de Castilla y León = 109 MB** (PBF 188, PMTiles 161, MBTiles 162). La API
+OSM y Geofabrik quedan descartados (sin provincia / límites); el servicio interactivo de BBBike no
+tiene API (email). **El diseño se refina**: el eje pasa al **vector Mapsforge** (todo-zoom, encaja en
+las dos superficies a Canvas); el **raster queda sin fuente gratis**; la conversión in-app deja de
+hacer falta. **Granularidad gratis+in-app = comunidad autónoma** (Valladolid vía Castilla y León);
+provincia/caja a medida = BBBike web (manual) o Extract Pro (pago). **Pendiente**: pintado a Canvas
+(banco TFT + móvil, necesita dispositivo) y confirmar los términos de BBBike para descarga
+automatizada. **Decisión del rider**: (A) comunidad autónoma in-app, o (B) provincia a medida
+manual/Pro. No programar sin aprobación.
 
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.

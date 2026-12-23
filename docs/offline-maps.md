@@ -12,6 +12,11 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > superficies. La evaluación Mapsforge/MapLibre de abajo queda como referencia de formatos;
 > el diseño vigente es el de la sección siguiente.
 
+> **Actualización 2026-12-23 (spike Valladolid, medido)**: se midieron las fuentes y los tamaños
+> reales. **El diseño se refina**: el vector **pre-generado** de BBBike (descarga directa, Mapsforge
+> ~109 MB por comunidad) pasa al centro; el **raster queda sin fuente gratis**; la «conversión
+> in-app» deja de hacer falta. Ver «Resultados del spike» al final.
+
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 
 El motor **no cambia** (Google `DRIVING`/ONROAD + Valhalla/OSM OFFROAD, y el camino pintado se
@@ -203,3 +208,59 @@ descarga un `.map` pre-generado alojado por el rider, o el usuario transfiere).
    `MapView` vectorial en el móvil.
 
 El spike calibra tamaños, confirma la fuente y las dos vías OSM antes de comprometer la app.
+
+## Resultados del spike (medido 2026-12-23, Valladolid)
+
+El spike (pasos 1–3) midió las fuentes reales y los tamaños. **Lo medido manda sobre lo planeado**:
+el diseño se refina así.
+
+### Fuentes de datos OSM para una zona (medido)
+
+| Fuente | ¿Sirve? | Medición |
+| --- | --- | --- |
+| API OSM `map?bbox=` | **no** | bbox máx 0.25 + 50.000 nodos; la provincia da 400 y una caja 0.1°x0.1° ya pasa de nodos |
+| Geofabrik | parcial | sin extracto provincial (404); solo España 1,51 GB |
+| BBBike Extract (gratis) | no in-app | cualquier área + Mapsforge/MBTiles/PMTiles/PBF, pero **sin API** («do not script/automate»), entrega por **email** |
+| BBBike Extract Pro | de pago | API + automatización; fuera (solo gratuitas) |
+| **BBBike pre-generados** | **sí, descarga directa** | `data.bbbike.org/osm/region/`: España + **17 comunidades**; Mapsforge/MBTiles/PMTiles/PBF/GeoPackage/Garmin; **ficheros estáticos** (no son el servicio interactivo) |
+
+### Tamaños reales (comunidad de Castilla y León, ~94.000 km², incluye Valladolid)
+
+Mapsforge `.map` **109 MB** · PBF 188 MB · PMTiles 161 MB · MBTiles 162 MB. (HEAD medido.)
+URL de descarga directa: `https://data.bbbike.org/osm/mapsforge/region/europe/spain/castilla-y-leon/castilla-y-leon.osm.mapsforge-osm.zip`.
+
+### Lo que esto cambia (lo medido manda)
+
+1. **No hay que renderizar en el teléfono**: BBBike **pre-genera** el `.map`. La «conversión in-app»
+   (paso 3) queda obsoleta para regiones predefinidas — el app solo **descarga**.
+2. **El eje pasa al vector Mapsforge, no al raster**: BBBike da **vector**, **no raster**. La opción
+   «OSM raster z3–z14 con zoom a elección» **no tiene fuente pre-generada gratis** (el raster exigía
+   tilemaker/mapnik en PC). El raster queda fuera, o como generación manual en PC.
+3. **El `.map` es todo-zoom a tamaño fijo** (por área, no por teselas): **no hace falta** el selector
+   de zoom — tienes todos los zooms por 109 MB. El selector de zoom era un ahorro del raster; con
+   vector no aplica. La perilla del `.map` es un filtro de dato al generarse, no un rango de zoom.
+4. **Mapsforge encaja en las dos superficies** pinta a Canvas (móvil: `MapView`/`AndroidView`; TFT:
+   el `MirrorService` ya pinta a Canvas). 109 MB por comunidad es asumible.
+5. **Granularidad de zona gratis+in-app = comunidad autónoma** (17 + España). **No hay nivel
+   provincia** pre-generado: Valladolid viene cubierta por **Castilla y León** (109 MB). Provincia
+   suelta o caja a medida: gratis = BBBike interactivo (email + transferencia manual), o Pro (pago).
+
+### Diseño revisado (propuesta tras el spike, pendiente del rider)
+
+- **Formato offline: Mapsforge `.map` (vector)**, descarga directa de los pre-generados de BBBike
+  (España + comunidades), render a Canvas en las dos superficies.
+- **Zonas**: el usuario elige una **comunidad autónoma** (lista de 17 + España) y el app la descarga
+  (tamaño estimado ~109 MB, atribución ODbL). Valladolid → Castilla y León.
+- **Google** sigue siendo el mapa online por defecto; el selector elige Google / OSM (Mapsforge).
+- **Provincia/caja a medida**: o el rider usa la web de BBBike (gratis, email) y transfiere el
+  fichero, o se contrata Extract Pro (API). **Decisión del rider.**
+- **Raster**: fuera (sin fuente gratis), o generación manual en PC si el rider lo insiste.
+
+### Pendiente (necesita dispositivo/banco, no medible aquí)
+
+- **Pintado (paso 4)**: probar el `.map` de Mapsforge a Canvas en el banco TFT (`tools/tft-bank.ps1`)
+  y en un `MapView` del móvil.
+- **Términos de uso de BBBike** para que una app descargue sus pre-generados de forma automatizada
+  (son ficheros estáticos públicos, como Geofabrik, pero conviene confirmarlo).
+- Si se opta por provincia a medida (vía BBBike interactivo), medir el `.map` de una provincia para
+  comparar con los 109 MB de la comunidad.
