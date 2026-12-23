@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -86,6 +87,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.RangeWarning
+import es.penlopjo.kovenav.core.WaypointBearing
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveStroke
@@ -240,5 +242,48 @@ internal fun RangeBanner(status: RangeWarning.Status, modifier: Modifier = Modif
     ) {
         Text("⛽", style = KoveType.cardTitle, color = pal.warn)
         Text(text, style = KoveType.meta, color = pal.ink, maxLines = 3)
+    }
+}
+
+/**
+ * **El lectura del rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km`
+ * con la flecha relativa girada según [WaypointBearing.Next.arrowDeg] (rumbo a la parada − rumbo
+ * actual: 0° en frente, positiva a la derecha, negativa a la izquierda). El dato lo publica
+ * [es.penlopjo.kovenav.core.WaypointWatcher] desde la misma mesa que lee la TFT (norma dura 3).
+ *
+ * **Superficie de solo lectura**: no registra clave de anillo (norma dura 2), igual que [RangeBanner]
+ * y la carta de telemetría, y `tools/ring-keys.ps1` no ve clave nueva. El rumbo absoluto ("CAP"), la
+ * distancia y la flecha los escribe [WaypointBearing] en `core`; aquí sólo se pintan.
+ */
+@Composable
+internal fun WaypointReadout(next: WaypointBearing.Next, modifier: Modifier = Modifier) {
+    val pal = kovePalNow()
+    Row(
+        modifier = modifier
+            .width(260.dp)
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                stroke = KoveStroke.ACCENT,
+                accent = pal.accent,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+    ) {
+        // La flecha es una `↑` girada por la flecha relativa: no hay activo que rotar, el glifo basta.
+        Text(
+            "↑",
+            style = KoveType.cardTitle,
+            color = pal.accent,
+            modifier = Modifier.rotate(next.arrowDeg.toFloat()),
+        )
+        Text(
+            "CAP ${next.bearingDeg.toInt()}° · ${"%.1f".format(next.distanceKm)} km",
+            style = KoveType.meta,
+            color = pal.ink,
+            maxLines = 1,
+        )
     }
 }

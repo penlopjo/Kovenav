@@ -94,6 +94,7 @@ import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.kovePalNow
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RangeWarning
+import es.penlopjo.kovenav.core.WaypointBearing
 
 /**
  * **El stack de guía de arriba a la izquierda, solo.** Sale de `PhoneMapScreen.kt` por la regla dura 9 de
@@ -102,7 +103,8 @@ import es.penlopjo.kovenav.core.RangeWarning
  * de guiado (`TftGuidance`), que no depende de este stack. Lo único que queda aquí es la carta de radar
  * y, desde Todo T1.3, el **banner del aviso de autonomía** (receta C: solo lectura, sin clave de
  * anillo): cuelga de la misma ranura medida `guidance`, debajo de la sala de la carta del SDK, y va
- * **el primero** — un aviso de repostaje es lo que el rider tiene que ver.
+ * **el primero** — un aviso de repostaje es lo que el rider tiene que ver. Desde Todo T2.1 cuelga
+ * también el **lectura del rumbo a la siguiente parada** (`WaypointReadout`), la misma receta C.
  */
 @Composable
 internal fun GuidanceStack(
@@ -110,6 +112,7 @@ internal fun GuidanceStack(
     radarWatch: Boolean,
     radarAhead: RadarAhead?,
     rangeStatus: RangeWarning.Status,
+    waypoint: WaypointBearing.Next?,
     night: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -122,7 +125,8 @@ internal fun GuidanceStack(
 val ahead = radarAhead
 val showRadar = radarWatch && ahead != null
 val showRange = rangeStatus.state == RangeWarning.State.WARN
-if (showRadar || showRange) {
+val showWaypoint = waypoint != null
+if (showRadar || showRange || showWaypoint) {
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -138,6 +142,8 @@ if (showRadar || showRange) {
         // El aviso de autonomía primero (Todo T1.3): la carta de radar, después.
         if (showRange) RangeBanner(rangeStatus)
         if (showRadar && ahead != null) RadarCard(ahead, night, navRunning)
+        // El rumbo a la siguiente parada al final (Todo T2.1): los avisos (autonomía, radar) mandan.
+        if (showWaypoint && waypoint != null) WaypointReadout(waypoint)
     }
 }
 }

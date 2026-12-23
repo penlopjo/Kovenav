@@ -95,6 +95,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.TripWatcher
+import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.ui.kovePalNow
 
 /**
@@ -242,6 +243,9 @@ fun PhoneMapScreen(
     // El aviso de autonomía y repostaje (Todo T1.3, receta C): el estado lo publica
     // `RangeWatcher` (core) y lo pintan el stack de guía y la TFT desde la misma mesa.
     val rangeStatus by RangeWatcher.status.collectAsState()
+    // El rumbo a la siguiente parada (Todo T2.1, receta C): lo publica `WaypointWatcher` (core) y lo
+    // pintan el stack de guía y la TFT desde la misma mesa.
+    val waypoint by WaypointWatcher.next.collectAsState()
     // The bar needs the two things the radar watch already uses: the road-snapped position
     // (`KoveState.position`, written once by the SDK's road-snapped listener) and the
     // waypoint coordinates Places resolved ([RouteStore.coords]).
@@ -457,6 +461,7 @@ fun PhoneMapScreen(
             radarWatch = radarWatch,
             radarAhead = radarAhead,
             rangeStatus = rangeStatus,
+            waypoint = waypoint,
             night = night,
             modifier = Modifier.align(Alignment.TopStart),
         )
