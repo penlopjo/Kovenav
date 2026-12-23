@@ -326,6 +326,31 @@ object RemoteUiKeys {
     fun libRenSave(id: String) = "lib/ren-save::$id"
     fun libRenCancel(id: String) = "lib/ren-cancel::$id"
 
+    // -------------------------------------------------- mantenimiento (Todo T2.7)
+    /** La pantalla de **mantenimiento** (`PhoneUiMaintenance.kt`): elementos con intervalo
+     *  editable, «Hecho hoy» y alta de elementos propios. El menú **nunca se espeja**, así que
+     *  son claves sólo de teléfono, como las de `lib/…`; la TFT no las pinta y
+     *  `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`. */
+
+    /** `Hecho hoy` de un elemento: pasa a-hecho con el odómetro de ahora y el día de hoy (la
+     *  regla y el log viven en [Maintenance.markDone] / [MaintenanceStore.markDone]). */
+    fun maintDone(name: String) = "maint-done::$name"
+
+    /** `Intervalo` de un elemento: abre el campo en línea para poner los km reales del
+     *  fabricante (no se inventan; [Maintenance.DEFAULTS] nace con intervalo 0). */
+    fun maintKm(name: String) = "maint-km::$name"
+
+    /** El campo del intervalo (clave propia: la fila normal y la fila que se edita pueden estar
+     *  pintadas a la vez), `Guardar` y `Cancelar` cierran el campo. */
+    fun maintKmField(name: String) = "maint-km-field::$name"
+    fun maintKmSave(name: String) = "maint-km-save::$name"
+    fun maintKmCancel(name: String) = "maint-km-cancel::$name"
+
+    /** El campo del elemento nuevo (puerta de teclado, la misma que [LIB_NAME]) y su `Añadir`.
+     *  Un nombre vacío o repetido no cambia nada (lo dice [MaintenanceStore.addItem]). */
+    const val MAINT_NEW_FIELD = "maint-new-field"
+    const val MAINT_NEW_ADD = "maint-new-add"
+
     /** La fila de un favorito: el nombre (pulsar = añadirlo a la carta, la misma puerta que el
      *  `Añadir` de un resultado) y su `✕` (quitarlo). */
     fun favRow(name: String) = "fav::$name"
