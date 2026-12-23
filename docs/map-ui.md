@@ -144,6 +144,12 @@ sin ruta se conserva el último rumbo válido y fuera de guía vuelve norte arri
 descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
 porque el aviso contextual ya lo dio Ajustes al conmutar.
 
+El botón «norte» del raíl es un **bloqueo** (`KoveState.northLock`, 2026-12-23): mientras está
+activo la carta se queda con el norte arriba aunque el GPS siga mandando rumbo —medido antes:
+el efecto del rumbo pisaba el norte en el siguiente fix y el botón «no se quedaba»—. El botón
+de centrar (◎) suelta el bloqueo y devuelve la carta al rumbo del GPS. Las dos puertas escriben
+su línea de log (`mapa:`) y el bloqueo vive en `KoveState`, no en el layout (norma dura 3).
+
 Lo que **sí** cambia con la decisión del rider de 2026-12-23 (3a y 4b): el raíl
 (`onNorth`, `onCenter`, `onZoomIn/Out`) paga por `PhoneOsmControls` mientras la carta OSM está en
 pantalla — norte, centrar y zoom ± sobre el `MapView`, con su línea de log («carta OSM») — y la
