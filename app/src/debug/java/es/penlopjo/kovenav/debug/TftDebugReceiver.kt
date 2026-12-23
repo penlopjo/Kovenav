@@ -320,6 +320,16 @@ class TftDebugReceiver : BroadcastReceiver() {
                     else -> KoveLog.add("debug", "banco: switch desconocido \"$sw\" (silentAudio | reclaimOnScreenOff)")
                 }
             }
+            ACTION_STREAM -> {
+                // Ver el frame de la TFT en el PC sin la pantalla de la moto: el stream pinza el
+                // cuadro compuesto y lo manda en PNG por TCP (adb forward tcp:PUERTO tcp:PUERTO).
+                // El puerto viene por `--ei port 9010`.
+                val port = intent.getIntExtra("port", 9010)
+                TftFrameStream.start(context, port)
+            }
+            ACTION_STREAM_STOP -> {
+                TftFrameStream.stop()
+            }
         }
     }
 
@@ -577,5 +587,7 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_A11Y = "es.penlopjo.kovenav.DEBUG_TFT_A11Y"
         const val ACTION_SWIPE = "es.penlopjo.kovenav.DEBUG_TFT_SWIPE"
         const val ACTION_REMOTE = "es.penlopjo.kovenav.DEBUG_REMOTE"
+        const val ACTION_STREAM = "es.penlopjo.kovenav.DEBUG_TFT_STREAM"
+        const val ACTION_STREAM_STOP = "es.penlopjo.kovenav.DEBUG_TFT_STREAM_STOP"
     }
 }

@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+KoveNav · cliente en vivo del frame de la TFT (herramienta de banco).
+
+Recibe por TCP los frames PNG que la build de debug manda (`TftFrameStream`, arrancada con
+`DEBUG_TFT_STREAM`) y los pinta en una ventana, para ver la imagen que llevaría la TFT **sin la
+pantalla de la moto**.
+
+Uso (por USB):
+  1. En el PC:    adb forward tcp:9010 tcp:9010
+  2. En el móvil: adb shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT_STREAM --ei port 9010
+  3. En el PC:    python tools/tft-stream-client.py [puerto]
+
+Protocolo de cable: por frame, una longitud entera de 4 bytes (big-endian) seguida de los bytes del
+PNG. Sin dependencias externas: tkinter (Tk 8.6) decodifica PNG de forma nativa.
+"""
+import queue
+import socket
+import struct
+import sys
+import threading
+import time
+import tkinter as tk
+
+HOST = "127.0.0.1"
+DEFAULT_PORT = 9010
+
+
+def main():
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
+    q = queue.Queue(maxsize=2)
+    # El hilo de trabajo sólo muta este diccionario; tkinter (no thread-safe) lo dueño sólo del
+    # hilo principal, que lee `status` y lo pinta.
+    state = {"status": "conectando…", "sock": None}
+    closing = {"v": False}
+    perf = {"last": time.time(), "win": [], "frames": 0}
+
+    def put(data):
+        """Deja siempre el frame más reciente: si la cola va llena, descarta el viejo."""
+        try:
+            q.put_nowait(data)
+        except queue.Full:
+            try:
+                q.get_nowait()
+                q.put_nowait(data)
+            except queue.Empty:
+                pass
+
+    def worker():
+        """Conecta, recibe frames y reintenta. Nunca toca tkinter."""
+        while not closing["v"]:
+            sock = None
+            try:
+                sock = socket.create_connection((HOST, port), timeout=8)
+                state["sock"] = sock
+                state["status"] = "conectado · %s:%d" % (HOST, port)
+                f = sock.makefile("rb")
+                while not closing["v"]:
+                    head = f.read(4)
+                    if len(head) < 4:
+                        break
+                    (ln,) = struct.unpack(">I", head)
+                    data = f.read(ln)
+                    if len(data) < ln:
+                        break
+                    put(data)
+            except OSError:
+                pass
+            finally:
+                try:
+                    if sock is not None:
+                        sock.close()
+                except OSError:
+                    pass
+                state["sock"] = None
+            if closing["v"]:
+                break
+            state["status"] = "sin stream en %s:%d · reintentando en 2 s…" % (HOST, port)
+            for _ in range(20):  # sleeps en trozos para notar el cierre pronto
+                if closing["v"]:
+                    break
+                time.sleep(0.1)
+
+    root = tk.Tk()
+    root.title("KoveNav · frame TFT")
+    status_var = tk.StringVar(value=state["status"])
+    tk.Label(root, textvariable=status_var, anchor="w", padx=6, pady=2).pack(fill="x")
+    label = tk.Label(root, bg="#101418")
+    label.pack()
+
+    def update():
+        status_var.set(state["status"])
+        try:
+            data = q.get_nowait()
+        except queue.Empty:
+            data = None
+        if data is not None:
+            try:
+                photo = tk.PhotoImage(data=data)
+            except tk.TclError:
+                photo = None
+            if photo is not None:
+                label.configure(image=photo)
+                label.image = photo  # sin la referencia, tkinter lo recoge y aparece en negro
+                now = time.time()
+                dt = now - perf["last"]
+                perf["last"] = now
+                if dt > 0:
+                    perf["win"].append(1.0 / dt)
+                    if len(perf["win"]) > 30:
+                        perf["win"].pop(0)
+                perf["frames"] += 1
+                avg = sum(perf["win"]) / len(perf["win"]) if perf["win"] else 0.0
+                root.title("KoveNav · frame TFT · %dx%d · %.1f fps · %d frames"
+                           % (photo.width(), photo.height(), avg, perf["frames"]))
+        root.after(15, update)
+
+    def on_close():
+        closing["v"] = True
+        try:
+            if state["sock"] is not None:
+                state["sock"].close()
+        except OSError:
+            pass
+        root.destroy()
+
+    threading.Thread(target=worker, daemon=True).start()
+    root.protocol("WM_DELETE_WINDOW", on_close)
+    root.after(15, update)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
