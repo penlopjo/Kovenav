@@ -2,7 +2,8 @@
 <!-- The bench door of the debug build only: `adb shell am broadcast -a es.penlopjo.kovenav.DEBUG_TFT`
      starts the mirror service, so the virtual TFT display and the panel window can be created and
      captured on the desk, with the bike off. A release build never contains this receiver. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
@@ -16,6 +17,14 @@
         <activity
             android:name=".debug.AutoPreviewActivity"
             android:exported="true" />
+        <!-- Banco de la carta del móvil (P5a): `adb shell am start -n
+             es.penlopjo.kovenav/.MapPreviewActivity`. La puerta del rider vive en el menú y la
+             build de release no la exporta; el banco la lanza desde el shell, así que sólo la
+             build de debug la exporta (mismo precedente que AutoPreviewActivity). -->
+        <activity
+            android:name=".MapPreviewActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
         <service
             android:name=".debug.MapTilesProbeService"
             android:exported="false"

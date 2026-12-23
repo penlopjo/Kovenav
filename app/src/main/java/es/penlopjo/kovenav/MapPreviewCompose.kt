@@ -3,6 +3,8 @@ package es.penlopjo.kovenav
 import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
@@ -10,8 +12,12 @@ import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.PhoneMapScreen
+import es.penlopjo.kovenav.ui.PhoneOsmMap
 import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 
@@ -24,6 +30,11 @@ import es.penlopjo.kovenav.ui.theme.KoveNavTheme
  */
 internal fun MapPreviewActivity.setMapContent() {
     setContent {
+        // El conmutador de cartografía (P4b) y la biblioteca (P3a) mandan el hueco `map`: Google
+        // mientras el rider no escoja OSM, la carta descargada cuando lo escoja (norma dura 3:
+        // las dos superficies leen los mismos Flows, y el móvil lee los suyos aquí).
+        val source by MapSourceStore.source.collectAsState()
+        val zones by OfflineMapsStore.library.collectAsState()
         KoveNavTheme {
             // The screen that owns the controls of this composition: the ring can only
             // walk what the rider is looking at (see [RemoteUiFocus] and
@@ -31,10 +42,17 @@ internal fun MapPreviewActivity.setMapContent() {
             RemoteUiScreen("map") {
             PhoneMapScreen(
                 map = {
-                    AndroidView(
-                        factory = { navView as View },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    if (source == MapSource.Osm) {
+                        PhoneOsmMap(
+                            modifier = Modifier.fillMaxSize(),
+                            zone = zones.zones.firstOrNull()?.slug,
+                        )
+                    } else {
+                        AndroidView(
+                            factory = { navView as View },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 },
                 onSearch = { text, establishments, cb ->
                     // The client is created in KoveNavApplication. If it is null the
