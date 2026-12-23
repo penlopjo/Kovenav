@@ -245,15 +245,15 @@ URL de descarga directa: `https://data.bbbike.org/osm/mapsforge/region/europe/sp
    provincia** pre-generado: Valladolid viene cubierta por **Castilla y León** (109 MB). Provincia
    suelta o caja a medida: gratis = BBBike interactivo (email + transferencia manual), o Pro (pago).
 
-### Diseño revisado (propuesta tras el spike, pendiente del rider)
+### Diseño revisado (DECIDIDO por el rider, 2026-12-23: opción A — comunidad autónoma in-app)
 
 - **Formato offline: Mapsforge `.map` (vector)**, descarga directa de los pre-generados de BBBike
   (España + comunidades), render a Canvas en las dos superficies.
 - **Zonas**: el usuario elige una **comunidad autónoma** (lista de 17 + España) y el app la descarga
   (tamaño estimado ~109 MB, atribución ODbL). Valladolid → Castilla y León.
 - **Google** sigue siendo el mapa online por defecto; el selector elige Google / OSM (Mapsforge).
-- **Provincia/caja a medida**: o el rider usa la web de BBBike (gratis, email) y transfiere el
-  fichero, o se contrata Extract Pro (API). **Decisión del rider.**
+- **Provincia/caja a medida**: el rider eligió **(A) comunidad autónoma in-app**; la provincia a
+  medida queda para más adelante (BBBike web manual, o Extract Pro de pago).
 - **Raster**: fuera (sin fuente gratis), o generación manual en PC si el rider lo insiste.
 
 ### Pendiente (necesita dispositivo/banco, no medible aquí)

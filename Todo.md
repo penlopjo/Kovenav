@@ -567,8 +567,10 @@ las dos superficies a Canvas); el **raster queda sin fuente gratis**; la convers
 hacer falta. **Granularidad gratis+in-app = comunidad autónoma** (Valladolid vía Castilla y León);
 provincia/caja a medida = BBBike web (manual) o Extract Pro (pago). **Pendiente**: pintado a Canvas
 (banco TFT + móvil, necesita dispositivo) y confirmar los términos de BBBike para descarga
-automatizada. **Decisión del rider**: (A) comunidad autónoma in-app, o (B) provincia a medida
-manual/Pro. No programar sin aprobación.
+automatizada. **Decisión del rider (2026-12-23): opción (A)** — zona = comunidad autónoma, descarga
+in-app gratis (Mapsforge `.map`, ~109 MB); la provincia a medida queda para más adelante.
+**Siguiente paso: validar el pintado a Canvas** (banco TFT + `MapView` móvil, necesita dispositivo)
+antes de programar la feature completa.
 
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
