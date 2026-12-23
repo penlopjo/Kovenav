@@ -31,8 +31,10 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > carta del móvil cuando el conmutador dice OSM; sigue `KoveState.position` (el punto pegado a la
 > carretera) en norte arriba y z15, y sin zona descargada muestra la palabra suave y loga una línea
 > (`docs/map-ui.md`). La línea de puerta se verificó en el banco (`mapa: carta OSM del móvil:
-> castilla-y-leon`); la confirmación visual queda para el rider porque el keyguard del teléfono no
-> se levanta desde el banco. **Decisiones del mismo día (3a, 4b)**: el raíl del móvil paga por
+> castilla-y-leon`); la confirmación visual no se pudo hacer en el teléfono MIUI (el keyguard no
+> se levanta desde el banco) y llegó por el **emulador** (`Medium_Phone_API_36.0`, 2026-12-23):
+> carta OSM con tema OSMARENDER, línea de ruta P5c, raíl por `PhoneOsmControls` y atribución al pie
+> (`tmp/device/2026-12-23-emulator/notes.txt`). **Decisiones del mismo día (3a, 4b)**: el raíl del móvil paga por
 > `PhoneOsmControls` mientras la carta OSM está en pantalla, y la ruta planificada se pinta sobre la
 > carta con `ui/PhoneOsmRouteLayer.kt` (P5c), los mismos colores y anchos que `MapRouteOverlay`
 > lleva sobre la `GoogleMap`. Queda `[hardware]` (la pantalla física de la TFT).

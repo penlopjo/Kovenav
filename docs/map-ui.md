@@ -146,6 +146,10 @@ CartoDroid sobre caja negra y los anchos de `KoveStroke` que `MapRouteOverlay` l
 `GoogleMap`; las coordenadas llegan por la misma puerta que la TFT (`KoveRuntime.route` +
 `RouteStore.pointsOf`).
 
+Sin punto pegado a la carretera (el planificado no lo tiene) la carta abre encuadrada sobre los
+waypoints de la ruta: el `MapView` de Mapsforge no sabe dónde está el rider y sin encuadre abriría
+sobre (0,0). Cuando el punto llega, el seguimiento manda.
+
 Lo que **no** cambia: la guía, la carta de giros, los POIs y el radar los siguen mandando el SDK y
 sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing sigue siendo norte
 arriba en esta carta (decisión 5a): el heading-up vive en la TFT.
