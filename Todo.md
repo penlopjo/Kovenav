@@ -491,14 +491,39 @@ la vista previa y en una línea de log al usarla — no se reescribe el recálcu
 anuncian los puntos del círculo en la guía del bucle.
 
 ### T3.3 Puntuar curvas en las alternativas
-- [ ] `core/Curviness.kt`: grados de cambio de rumbo por km, sin contar giros de cruce.
-- [ ] Obtener geometría de cada alternativa: en `nav/NavRouting.kt` (`sweepStep`) capturar
+- [x] `core/Curviness.kt`: grados de cambio de rumbo por km, sin contar giros de cruce.
+- [x] Obtener geometría de cada alternativa: en `nav/NavRouting.kt` (`sweepStep`) capturar
       `routeEnvelopeOf` en cada sondeo; en Valhalla, decodificar `alternates` (hoy solo `trip`;
       el servidor público puede devolver una sola).
-- [ ] Mostrar la puntuación en las filas de alternativas (`ui/PhoneRouteCard.kt`,
+- [x] Mostrar la puntuación en las filas de alternativas (`ui/PhoneRouteCard.kt`,
       `mirror/TftPanelRenderRouteCard.kt`), mismas claves. Ver `docs/route-card.md`.
-- [ ] No existe una opción "ruta con curvas" en el SDK: solo se puntúa y se elige.
-- [ ] Tests.
+- [x] No existe una opción "ruta con curvas" en el SDK: solo se puntúa y se elige.
+- [x] Tests.
+
+**Hecho (código)** (2026-12-23, `bca1ca7` → `222a74a` + docs): `core/Curviness.kt` — la puntuación
+es grados de cambio de rumbo por km sobre la rejilla de ~20 m de `CurveAhead.resample` (la misma
+regla de rumbo que `CurveAhead`, `headingDelta` compartida); los **giros de cruce** (rachas de ≤2
+muestras que suman ≥ `CROSS_DEG = 60°` con recta —`STRAIGHT_DEG = 15°`— antes y después) no
+cuentan; una geometría no medible devuelve `null` y la fila se pinta sin puntuación, nunca con una
+inventada. La puntuación se calcula **una sola vez**, al capturar la geometría:
+- **SDK**: `routeProbe` captura la geometría de cada sonda (`routeEnvelopeOf` cuando el SDK
+  contesta OK) y puntúa → `RouteVariant.curviness` → fila ONROAD de `RouteFamily.rowsOf`.
+- **Valhalla**: `OsmValhalla.decode` puntúa `pts` → `OsmPlan.curviness` → fila OFFROAD; `alternates`
+  se decodifican (`OsmAlternateRoute`: totales, carretera, curvidad) **a la defensiva** — medido
+  2026-12-23 (`tmp/probes/2026-12-23-valhalla-alternates`): el servidor público contesta **cero**
+  alternativos (`max_alternates: 3` y `alternates: 3` dan la misma ruta), así que la carta pinta
+  una fila OFFROAD hoy; el modelo y las claves ya estaban listos para un servidor que conteste más.
+- Las dos superficies pintan la **misma palabra** (`RouteFamily.curvinessSuffix`: " · N°/km") en la
+  fila y en la etiqueta del anillo (`card/alt::<n>`, norma dura 2); la guía cabalga el camino
+  principal, los alternativos se puntúan, no se cabalga.
+- No hay opción "ruta con curvas" en el SDK: solo se puntúa y se elige (la fila se pinta con la
+  puntuación; el `●` y `RouteOps.pickRow` siguen siendo la puerta).
+
+Tests: `CurvinessTest` (9) + 3 en `OsmValhallaTest` (alternativos, curvidad del plan, alternativo
+malformado se salta). `[campo]` comprobar con la moto/móvil: que los umbrales de `Curviness`
+(`ACTIVE_DEG = 25`, `CROSS_DEG = 60`, `STRAIGHT_DEG = 15`) se lean bien en rutas reales — son
+estimaciones que se ajustan en campo— y que la puntuación de una fila OFFROAD (hoy un solo
+camino) se entienda como Comparativa cuando el servidor conteste más de uno.
 
 ---
 
@@ -599,6 +624,6 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.7 Mantenimiento | [x] | sí |
 | T3.1 Altitud | [x] | sí |
 | T3.2 Rutas circulares | [x] | sí |
-| T3.3 Curvas | [ ] | |
+| T3.3 Curvas | [x] | |
 | T4.1 Offline | [ ] | |
 | T4.2 Roadbook | [ ] | sí |

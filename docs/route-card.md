@@ -61,6 +61,17 @@ cambia el comportamiento de la carta.
   minutos, `✓`) se pintan según contestan: `🛣` es la puerta de visibilidad que **cierra** el
   bloque, no la tanda, y la tanda nunca cierra lo que ha abierto. La apertura del bloque conserva la
   exclusividad de `🛣` (`🗺` y la UI de paradas entera ceden el hueco).
+- **La fila lleva su puntuación de curvas** (Todo T3.3): detrás de los números, ` · N°/km`
+  (`RouteFamily.curvinessSuffix`, grados de cambio de rumbo por km, `core/Curviness.kt`; los giros
+  de cruce no cuentan). La puntuación se calcula **una sola vez** al capturar la geometría — la
+  sonda del SDK (`routeProbe` → `RouteVariant.curviness`) o el decodificador de Valhalla
+  (`OsmPlan.curviness`)—, y las **dos superficies pintan la misma palabra** en la fila y en la
+  etiqueta del anillo (`card/alt::<n>`, sin claves nuevas). Una geometría no medible deja la fila
+  sin puntuación: nunca un número inventado. No hay opción «ruta con curvas» en el SDK: sólo se
+  puntúa y se elige. El servidor público de Valhalla contesta **un solo camino** (medido
+  2026-12-23, `tmp/probes/2026-12-23-valhalla-alternates`), así que la fila OFFROAD de hoy no
+  compara con nada; los `alternates` ya se decodifican y puntúan (`OsmAlternateRoute`) para una
+  instancia que conteste más de uno.
 - `Seguir` (la etiqueta corta, no `Seguir ruta`) arranca la guía desde la carta, y **cierra** la
   carta: `RouteOps.guide(..., closeCard = true)` pone `KoveState.routeCardOpen` y `routesOpen` a
   false. La parada que `●` escribe en una fila de resultados (`RouteOps.insertStopInRoute`, la puerta con la

@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **108 clases y 750 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **109 clases y 762 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 108 clases
+powershell -File tools/test-jvm.ps1                                    # las 109 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -447,6 +447,16 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   (`MAX_TRIES = 4`, sin abusar del servidor público), y las paradas de la vuelta
   («Salida → Punto → Punto → Salida») cierran sobre la misma clave `coord:`. El factor 1,3 se
   ajusta en campo.
+- `CurvinessTest` (9) — la puntuación de curvas de las alternativas (Todo T3.3) en código **puro**:
+  la recta puntúa ~0, la escuina de un cruce **no cuenta** (giro de 90° partido por la rejilla =
+  dos deltas, y la racha con recta antes y después es un cruce), dos quincones en la misma recta
+  tampoco, una flexión real de 90°/km sí puntúa, el mismo giro al doble de camino vale la mitad,
+  la horquilla con radio >1000 m no acumula espurio, `scoreOf` devuelve `null` sin geometría y la
+  puntuación no depende de la densidad de la poligonal (la rejilla de ~20 m de `CurveAhead` la
+  fija). Los umbrales (`ACTIVE_DEG = 25`, `CROSS_DEG = 60`, `STRAIGHT_DEG = 15`) se ajustan en
+campo. (3 tests más en `OsmValhallaTest`: los `alternates` decodifican totales/carretera/
+  curvidad, la respuesta sin alternativos lleva la curvidad del plan, un alternativo malformado
+  se salta.)
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
