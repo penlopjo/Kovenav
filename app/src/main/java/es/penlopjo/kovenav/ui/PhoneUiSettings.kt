@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav.ui
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
 
@@ -10,9 +12,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,6 +189,36 @@ internal fun PhoneUiSettingsScreen(
                 "· ${c.name.ifBlank { "sin nombre" }} · ${SosMessage.maskPhone(c.phone)}",
                 fontSize = KoveSp.META.sp,
                 fontFamily = FontFamily.Monospace,
+            )
+        }
+        // «Probar» (Todo T2.2): con confirmación, porque el SMS se manda de verdad
+        // (con la marca «PRUEBA»). Nunca es una simulación silenciosa.
+        var showTestConfirm by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showTestConfirm = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Probar SMS de SOS", maxLines = 1)
+        }
+        if (showTestConfirm) {
+            AlertDialog(
+                onDismissRequest = { showTestConfirm = false },
+                title = { Text("¿Enviar un SMS de prueba?") },
+                text = {
+                    Text(
+                        "Se envía de verdad, con la marca «PRUEBA» y tu ubicación, a los " +
+                            "${sosContacts.size} contactos guardados. No es una caída real.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showTestConfirm = false
+                        act.onTestSos()
+                    }) { Text("Enviar prueba") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTestConfirm = false }) { Text("Cancelar") }
+                },
             )
         }
         Text(

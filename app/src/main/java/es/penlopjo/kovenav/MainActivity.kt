@@ -352,6 +352,7 @@ class MainActivity : ComponentActivity() {
                 onToggleAutoConnect = { toggleAutoConnect() },
                 onToggleSos = { toggleSosDoor() },
                 onPickSosContact = { pickSosContactDoor() },
+                onTestSos = { testSosDoor() },
                 onVoiceSearch = { voiceSearchDoor() },
                 onPerms = { perms -> grantMissing(perms) },
                 onRequestBattery = { requestBatteryUnrestricted() }, onOpenAppSettings = { openAppSettings() },

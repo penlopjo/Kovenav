@@ -17,6 +17,8 @@ import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.nextNightPreference
+import es.penlopjo.kovenav.core.rideFix
+import es.penlopjo.kovenav.ride.SosSender
 import es.penlopjo.kovenav.ride.SosService
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
@@ -101,6 +103,19 @@ internal fun MainActivity.pickSosContactDoor() {
     runCatching { sosContactLauncher.launch(intent) }.onFailure {
         KoveLog.add("sos", "no hay selector de contactos en el teléfono")
     }
+}
+
+// El botón «Probar» (Todo T2.2): manda un SMS de verdad, con la marca «PRUEBA», a
+// los contactos guardados. Una prueba que no manda nada no es una prueba. Necesita
+// fix de GPS (el mensaje lleva ubicación); sin él, registra y no manda nada. El envío
+// y su log los hace `SosSender.sendSms` (teléfonos enmascarados).
+internal fun MainActivity.testSosDoor() {
+    val fix = rideFix.value
+    if (fix == null) {
+        KoveLog.add("sos", "prueba sin enviar: no hay fix GPS ahora mismo")
+        return
+    }
+    SosSender.sendSms(this, fix.lat, fix.lng, test = true)
 }
 
 // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las
