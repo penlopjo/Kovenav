@@ -28,10 +28,12 @@ class SpikeMapViewActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Mapsforge exige la GraphicFactory antes de cualquier MapView; una sola vez por proceso.
-        if (AndroidGraphicFactory.INSTANCE == null) {
-            AndroidGraphicFactory.createInstance(this)
-        }
+        // Mapsforge exige la GraphicFactory antes de cualquier MapView. OJO: INSTANCE nace con
+        // context nulo (`new AndroidGraphicFactory(null)`), así que comprobar `== null` no basta:
+        // hay que crearla SIEMPRE con un context real (si no, el renderizador revienta en
+        // getCacheDir()). applicationContext tiene cacheDir/assets/resources y, al ser estática la
+        // fábrica, no fuga la Activity.
+        AndroidGraphicFactory.createInstance(applicationContext)
         // El MapView rellena la pantalla (envuelto para fijar MATCH_PARENT sin depender del tema).
         val container = FrameLayout(this)
         val mv = MapView(this)
