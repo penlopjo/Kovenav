@@ -398,12 +398,32 @@ buecer en la moto.
 
 ### T2.7 Mantenimiento
 **Depende de:** T0.6, T0.4.
-- [ ] `core/Maintenance.kt`: elementos `{name, intervalKm, lastDoneKm}` (cadena, aceite,
+- [x] `core/Maintenance.kt`: elementos `{name, intervalKm, lastDoneKm}` (cadena, aceite,
       neumáticos...). Intervalos editables; no inventar los del fabricante.
-- [ ] Guardar el último odómetro (`BikeInfo` se pierde al morir el proceso). Sin BLE, sumar km GPS y
+- [x] Guardar el último odómetro (`BikeInfo` se pierde al morir el proceso). Sin BLE, sumar km GPS y
       reconciliar al volver, sin contar doble.
-- [ ] Pantalla propia (receta B) con "Hecho hoy". Aviso al conectar la moto.
-- [ ] Tests.
+- [x] Pantalla propia (receta B) con "Hecho hoy". Aviso al conectar la moto.
+- [x] Tests.
+
+**Hecho (código):** regla pura en `core/Maintenance.kt` (elementos `Item{name, intervalKm,
+lastDoneKm, lastDoneDay}`; los defectos nacen **sin intervalos inventados** — intervalo 0 = «sin
+ajustar», el rider pone los km reales del fabricante; «pronto» al 80 % del intervalo; `markDone`,
+`setInterval` y `addItem` con clamp; **reconciliación sin contar doble**: `reconcile` pone la base
+al odómetro de la moto y el acumulador GPS a 0, y `odoKm` manda la lectura en vivo con BLE y base +
+GPS sin él; `gpsStepKm` filtra saltos >500 m, velocidades espurias >55 m/s y precisión mala >50 m;
+`encode`/`decode` por org.json con fallback a los defectos). Persistencia en
+`core/MaintenanceStore.kt` (un fichero `kovenav-maintenance.json` con elementos y contadores,
+escritura acotada 60 s para los contadores y al instante para las acciones del rider, una línea de
+log cada una). Pegamento en `core/MaintenanceWatcher.kt` (rebaje con cada lectura vigente del BLE,
+pm GPS de `rideFix` sin BLE, y aviso al conectar la moto: log si hay debidos o próximos, voz por
+`RideAlerter` episodio `mantenimiento:<nombre>` para los debidos; silencio si nada). Pantalla propia
+`ui/PhoneUiMaintenance.kt` (receta B: filas con estado «sin ajustar»/«al día»/«pronto»/«¡toca!»,
+«Hecho hoy», intervalo editable en línea, alta de elementos y sección «Odómetro»); tile propio en la
+raíz del menú y claves `maint/…` sólo de teléfono. Tests: `MaintenanceTest` (12).
+
+**[campo]** Ajustar los intervalos reales del fabricante en la pantalla; comprobar el aviso al
+conectar la moto y la reconciliación del odómetro con la moto conectada/desconectada; los umbrales
+(80 % de «pronto», filtros del paso GPS) son estimación.
 
 ---
 
@@ -534,7 +554,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.4 Odómetro y presión | [x] | sí |
 | T2.5 Mensajes | [x] | sí |
 | T2.6 Velocidad y curvas | [x] | sí |
-| T2.7 Mantenimiento | [ ] | |
+| T2.7 Mantenimiento | [x] | sí |
 | T3.1 Altitud | [ ] | |
 | T3.2 Rutas circulares | [ ] | sí |
 | T3.3 Curvas | [ ] | |

@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **105 clases y 717 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **106 clases y 729 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 105 clases
+powershell -File tools/test-jvm.ps1                                    # las 106 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -422,6 +422,15 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
 - `SpeedAlertTest` (3) — el aviso de velocidad (Todo T2.6) en código **puro**: `NONE` nunca avisa,
   sólo se avisa en escalada (la misma severidad no se repite, sin vuelta atrás) y las palabras del
   log y la voz son las del rider. Los umbrales del SDK (15 %/30 %/20 s) se ven en campo.
+- `MaintenanceTest` (12) — el mantenimiento (Todo T2.7) en código **puro**: los elementos por
+  defecto nacen **sin intervalos inventados** (intervalo 0 = «sin ajustar», el progreso es `null`),
+  el progreso y el estado siguen al odómetro (el borde exacto del 80 % ya es «pronto»),
+  «hecho hoy» registra km y día, `setInterval` no admite negativos, `addItem` ignora duplicados, la
+  reconciliación del BLE **no cuenta doble** los km del hueco GPS, el odómetro efectivo manda la
+  lectura en vivo con BLE y base + GPS sin él, el paso GPS descarta saltos (>500 m), velocidades
+  espurias (>55 m/s) y precisión mala (>50 m), y el JSON hace ida y vuelta con fallback a los
+  defectos si el fichero falta o está corrupto. Los umbrales (80 %, filtros del paso GPS) se
+  ajustan en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
