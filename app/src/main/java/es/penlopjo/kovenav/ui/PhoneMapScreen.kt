@@ -473,14 +473,19 @@ fun PhoneMapScreen(
         val telemetryRows = Telemetry.rows(telemetryFlags)
         // **Las lecturas indexadas por la palabra que el rider lee** (`valuesOf`, `core`): la mesa es la misma
         // que lee la **panel pintado**, y la carta no pide nunca una bandera interna (el crash del 2026-11-27).
+        val bike = KoveState.bike.collectAsState().value
         val telemetryValues = Telemetry.valuesOf(
             KoveState.batteryPct.collectAsState().value,
-            KoveState.bike.collectAsState().value,
+            bike,
             // Parciales A/B (Todo T2.1): los mismos Flows que pinta la TFT (una mesa, norma dura 3).
             // Se recolectan aquí para que la carta se recueste cuando el medidor acumula.
             partialA = TripWatcher.kmA.collectAsState().value,
             partialB = TripWatcher.kmB.collectAsState().value,
         )
+        // **La fila de presión** (Todo T2.4): sólo existe si la cabecera reporta > 0 — la misma
+        // mesa que pinta la TFT (`Telemetry.tireLine`, norma dura 3). Se recolecta con `bike`:
+        // la carta se recuesta cuando la cabecera manda presión.
+        val telemetryTire = Telemetry.tireLine(bike)
 
         // ------------------------------------------------ the route line (the left rail)
         MapRail(
@@ -554,6 +559,7 @@ fun PhoneMapScreen(
                 selectedRow = selectedRow,
                 telemetryRows = telemetryRows,
                 telemetryValues = telemetryValues,
+                telemetryTire = telemetryTire,
                 cardH = cardH,
                 onStartNav = onStartNav,
                 onClearRoute = onClearRoute,

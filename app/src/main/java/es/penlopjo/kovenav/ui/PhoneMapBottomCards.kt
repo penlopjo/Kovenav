@@ -122,6 +122,7 @@ internal fun BottomCards(
     selectedRow: Int,
     telemetryRows: List<String>,
     telemetryValues: Map<String, String>,
+    telemetryTire: String?,
     cardH: Dp,
     onStartNav: () -> Unit,
     onClearRoute: () -> Unit,
@@ -169,7 +170,10 @@ internal fun BottomCards(
 //
 // Drawn **before** the right button column, so `N ◎ + − 🗺 🛣 ■` paint over it, as the
 // panel does, and the card never hides a tile.
-if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRows.isNotEmpty()) {
+if (
+    RouteCardRules.visible(route.size, routeCardOpen, routesOpen) ||
+    telemetryRows.isNotEmpty() || telemetryTire != null
+) {
     // **La carta de telemetría cuelga del borde de abajo a la derecha** (A35, y la corrección del
     // rider del 2026-11-27: **más pequeña** y **a la derecha**), y la **carta de ruta** sigue abajo a
     // la izquierda. Cada carta publica **su** top medido en `MapBottomBand`, y la banda es el **min**
@@ -202,7 +206,7 @@ if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRo
             )
         }
     }
-    if (telemetryRows.isNotEmpty()) {
+    if (telemetryRows.isNotEmpty() || telemetryTire != null) {
         Box(
             modifier = modifierTele
                 .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -210,7 +214,7 @@ if (RouteCardRules.visible(route.size, routeCardOpen, routesOpen) || telemetryRo
                 .onGloballyPositioned { teleWpx = it.size.width }
                 .bottomBandSlot(MapBottomBand.SLOT_TELEMETRY),
         ) {
-            TelemetryCard(telemetryRows, telemetryValues)
+            TelemetryCard(telemetryRows, telemetryValues, tire = telemetryTire)
         }
     }
 }

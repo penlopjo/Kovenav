@@ -190,10 +190,16 @@ internal fun Modifier.bottomBandSlot(slot: String): Modifier {
  * Las filas vienen de `Telemetry.rows` (`core`), y la letra es la del escalón `META` de la tabla
  * (`KoveSp.META`), la misma que lee la **panel pintado** (`skin.sp(KoveSp.META)`). La fila sin dato pinta la
  * unidad con `-` (`Bat - %`), y la carta no se oculta: el rider ve que el interruptor está ON y que la cabecera
- * no manda el dato.
+ * no manda el dato. La fila de presión (`tire`, Todo T2.4) se añade al final cuando la cabecera reporta
+ * > 0: no es una fila de interruptores, la condiciona el dato (la misma mesa que pinta la TFT).
  */
 @Composable
-internal fun TelemetryCard(rows: List<String>, values: Map<String, String>, modifier: Modifier = Modifier) {
+internal fun TelemetryCard(
+    rows: List<String>,
+    values: Map<String, String>,
+    tire: String? = null,
+    modifier: Modifier = Modifier,
+) {
     val pal = kovePalNow()
     Column(
         modifier = modifier.koveCard().padding(KoveSpace.XS.dp),
@@ -202,6 +208,18 @@ internal fun TelemetryCard(rows: List<String>, values: Map<String, String>, modi
         rows.forEach { label ->
             Text(
                 Telemetry.rowLine(label, values.getValue(label)),
+                style = KoveType.meta,
+                fontFamily = FontFamily.Monospace,
+                color = pal.ink,
+                maxLines = 1,
+            )
+        }
+        // La fila de presión al final (Todo T2.4): sólo existe si la cabecera reporta > 0 — la
+        // misma mesa que pinta la TFT (`Telemetry.tireLine`, norma dura 3). No conmuta: la
+        // condiciona el dato, no un interruptor de Ajustes.
+        tire?.let {
+            Text(
+                it,
                 style = KoveType.meta,
                 fontFamily = FontFamily.Monospace,
                 color = pal.ink,
