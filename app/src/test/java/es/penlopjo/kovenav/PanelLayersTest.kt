@@ -212,6 +212,26 @@ class PanelLayersTest {
         assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
     }
 
+    /** **El rumbo a la siguiente parada paga su propia sección** (Todo T2.1): la firma es el texto que
+     *  pintan la carta y la TFT (`waypoint`, vacío si no hay parada), así que un rumbo que llega, se
+     *  apaga o cambia sus km repinta sólo `rumbo`; el latido de la GPS no lo toca. */
+    @Test
+    fun `the waypoint readout pays its own section`() {
+        val wp = base.copy(waypoint = "CAP 235° · 4,2 km")
+        assertEquals(setOf(PanelLayers.WAYPOINT), PanelLayers.dirtySections(base, wp))
+        // El rumbo se apaga (llega la parada): el texto vacío también es un cambio pintado.
+        assertEquals(setOf(PanelLayers.WAYPOINT), PanelLayers.dirtySections(wp, base))
+        // Un rumbo que cambia sus km (otro texto) repinta `rumbo`.
+        assertEquals(
+            setOf(PanelLayers.WAYPOINT),
+            PanelLayers.dirtySections(wp, base.copy(waypoint = "CAP 240° · 3,8 km")),
+        )
+        // El rumbo es geometría: su altura medida cambia el stack de arriba a la izquierda.
+        assertTrue(PanelLayers.WAYPOINT in PanelLayers.GEOMETRY)
+        // Un latido de GPS no toca el rumbo (secciones distintas).
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
+    }
+
     /** **Los parciales A/B pagan la carta de telemetría** (Todo T2.1): la firma es la etiqueta que la
      *  carta pinta (`partialA`/`partialB`, vacía si su fila está apagada), así que acumulan y repintan
      *  sólo la carta; el latido de la GPS no los toca. */

@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **99 clases y 676 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **100 clases y 682 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 99 clases
+powershell -File tools/test-jvm.ps1                                    # las 100 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -385,6 +385,11 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   es respaldo; **nunca se mezclan fuentes**; se ignoran `-1`/`0` y los saltos hacia atrás; `resetA`/
   `resetB`/`resetAll` y `restore` descartan la base. Las filas de la carta y el reinicio desde Ajustes
   necesitan Android y se ven en campo.
+- `WaypointBearingTest` (5) — el rumbo a la siguiente parada **puro** (Todo T2.1): el objetivo es la
+  primera parada **en orden de ruta** que queda por delante (semiplano delantero `|flecha| <= 90°`) y aún
+  no alcanzada (`<= 30 m`), no la más cercana; la flecha relativa se pliega sin costuras en 0/360; sin
+  parada objetivo devuelve `null` antes que mentir. El pegamento Android (`WaypointWatcher`) y el pintado
+  (carta del móvil y TFT) se ven en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,
@@ -394,7 +399,7 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (16) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (17) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol
@@ -406,7 +411,10 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   del tiempo en ruta paga su propia sección** (`tiempo`, Todo T1.4) con la firma del texto de
   `WeatherPlan.threatLine`, y **los parciales A/B pagan la carta de telemetría** (Todo T2.1) con la firma de
   la etiqueta pintada (`partialA`/`partialB`, vacía si la fila está apagada), de modo que acumulan y
-  repintan sólo la carta y el latido de la GPS no los toca. La tanda que lo mide en el teléfono es **C5**.
+  repintan sólo la carta y el latido de la GPS no los toca; **el rumbo a la siguiente parada paga su
+  propia sección** (`rumbo`, Todo T2.1) con la firma del texto de `WaypointBearing.label` (vacía si no hay
+  parada), de modo que un rumbo que llega, se apaga o cambia sus km repinta sólo `rumbo`. La tanda que lo
+  mide en el teléfono es **C5**.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura

@@ -311,15 +311,16 @@ al pulsar. El SDK sigue forzado (`FORCE_DAY`/`FORCE_NIGHT` sobre `nightMode`). T
 
 ### T2.1 Parciales A/B y rumbo al siguiente waypoint
 **Depende de:** T0.4, T0.6.
-- [ ] `core/TripMeter.kt`: parciales persistidos. Fuente: `bike.trip`; si no hay, GPS filtrado por
+- [x] `core/TripMeter.kt`: parciales persistidos. Fuente: `bike.trip`; si no hay, GPS filtrado por
       precisión. No mezclar fuentes en un mismo tramo. Ignorar -1, 0 y saltos hacia atrás.
-- [ ] Filas `Parcial A/B` en la carta de telemetría (`core/Telemetry.kt`), apagadas por defecto.
+- [x] Filas `Parcial A/B` en la carta de telemetría (`core/Telemetry.kt`), apagadas por defecto.
       Ojo: la rama `else` de `valuesOf` significa combustible; añade ramas explícitas.
-- [ ] Reiniciar desde Ajustes (solo móvil). Log por reinicio.
-- [ ] `core/WaypointBearing.kt`: siguiente parada no superada (proyección en km), rumbo y distancia.
-      Flecha relativa = rumbo a la parada − rumbo actual.
-- [ ] Dato de solo lectura en móvil y TFT: `CAP 235° · 4,2 km` con flecha (receta C).
-- [ ] Tests de parciales, cambio de parada y ángulos en 0/360.
+- [x] Reiniciar desde Ajustes (solo móvil). Log por reinicio.
+- [x] `core/WaypointBearing.kt`: siguiente parada no superada, rumbo y distancia. La distancia es **a
+      línea recta** (`RoadPois.km`, «a pájaro») —basta para el «cuánto falta»; la proyección por carretera
+      puede llegar después sin cambiar la regla. Flecha relativa = rumbo a la parada − rumbo actual.
+- [x] Dato de solo lectura en móvil y TFT: `CAP 235° · 4,2 km` con flecha (receta C).
+- [x] Tests de parciales, cambio de parada y ángulos en 0/360.
 
 ### T2.2 Detección de caída y SOS
 **Depende de:** T0.4, T0.5. **Apagado por defecto.** No es un dispositivo certificado:
@@ -512,7 +513,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T1.3 Autonomía | [ ] | sí |
 | T1.4 Tiempo | [x] | sí |
 | T1.5 Noche automática | [ ] | sí |
-| T2.1 Parciales y CAP | [ ] | sí |
+| T2.1 Parciales y CAP | [x] | sí |
 | T2.2 Caída y SOS | [ ] | sí |
 | T2.3 Ubicación y aparcado | [ ] | sí |
 | T2.4 Odómetro y presión | [ ] | sí |
