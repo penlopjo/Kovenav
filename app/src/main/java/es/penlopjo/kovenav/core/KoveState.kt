@@ -504,6 +504,13 @@ object KoveRuntime {
     val elevationProfile = MutableStateFlow<ElevationProfile.Profile?>(null)
     val elevationBusy = MutableStateFlow(false)
 
+    /** La vista previa de la ruta circular (Todo T3.2): la calcula [RoundTripPlanner] desde la
+     *  posición del rider (paradas `coord:` + vuelta al origen, km y tiempo **medidos** por el
+     *  router). `null` mientras no hay nada o mientras se mide; `busy` avisa a la pantalla.
+     *  «Usar» la pone en la carta por [RouteOps.replaceRoute]; nada se escribe hasta entonces. */
+    val roundTrip = MutableStateFlow<RoundTrip.Preview?>(null)
+    val roundTripBusy = MutableStateFlow(false)
+
     /** The autocomplete answers, shared by the phone pill and the TFT mirror. */
     val searchResults = MutableStateFlow<List<Prediction>>(emptyList())
 
