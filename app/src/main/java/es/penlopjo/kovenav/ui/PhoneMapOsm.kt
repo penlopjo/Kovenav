@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,12 +14,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OfflineMapsStore
+import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.theme.KoveSp
+import org.mapsforge.core.model.LatLong
+import org.mapsforge.core.model.Rotation
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.view.MapView
 import org.mapsforge.map.layer.cache.InMemoryTileCache
@@ -60,7 +66,11 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         return
     }
     val position by KoveState.position.collectAsState()
+    val route by KoveRuntime.route.collectAsState()
+    val routeCoords by RouteStore.coords.collectAsState()
+    val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -76,6 +86,11 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                     )
                     layer.setXmlRenderTheme(MapsforgeThemes.OSMARENDER)
                     addLayer(layer)
+                    // La ruta planificada (P5c): en OSM el SDK no pinta línea, así que la capa la
+                    // paga con los mismos anchos y colores que MapRouteOverlay sobre la GoogleMap.
+                    val rl = PhoneOsmRouteLayer(AndroidGraphicFactory.INSTANCE)
+                    addLayer(rl)
+                    routeLayer = rl
                     model.mapViewPosition.setZoomLevel(ZOOM)
                     mapView = this
                 }
@@ -97,12 +112,75 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     // `MapView` repinta solo al cambiar la posición (no hace falta un repaint manual).
     LaunchedEffect(position, zone) {
         val p = position ?: return@LaunchedEffect
-        mapView?.model?.mapViewPosition?.setCenter(org.mapsforge.core.model.LatLong(p.latitude, p.longitude))
+        mapView?.model?.mapViewPosition?.setCenter(LatLong(p.latitude, p.longitude))
     }
     // La puerta del rider, en sus palabras: qué zona pinta esta carta. Dentro del cuerpo del
     // efecto, nunca envolviéndolo (la lección del guard de la norma dura 5).
     LaunchedEffect(zone) {
         KoveLog.add("mapa", "carta OSM del móvil: $zone (norte arriba, z$ZOOM)")
+    }
+    // La ruta de la carta: la misma puerta que la TFT (`KoveRuntime.route` + `pointsOf`), y un
+    // repintado pedido para que la línea aparezca sin esperar a que el rider mueva el mapa.
+    LaunchedEffect(route, routeCoords, routeLayer) {
+        val rl = routeLayer ?: return@LaunchedEffect
+        rl.dpPx = density.density
+        rl.coords = RouteStore.pointsOf(route).map { LatLong(it.first, it.second) }
+        rl.requestRedraw()
+    }
+    // El raíl del móvil (norte, centrar, zoom) llega a esta carta por una sola mano: mientras la
+    // carta OSM esté en pantalla, las puertas protegidas de la activity pagan por aquí en vez de
+    // por la `GoogleMap` (decisión 3a del rider, 2026-12-23). Al salir de la composición, la
+    // mano desaparece y las puertas vuelven a la `GoogleMap`.
+    DisposableEffect(mapView) {
+        val view = mapView
+        if (view != null) {
+            PhoneOsmControls.publish(
+                object : PhoneOsmControls.Handle {
+                    override fun northUp() {
+                        view.model.mapViewPosition.setRotation(Rotation(0f, 0f, 0f))
+                    }
+
+                    override fun recenter() {
+                        val p = KoveState.position.value ?: return
+                        view.model.mapViewPosition.setCenter(LatLong(p.latitude, p.longitude))
+                    }
+
+                    override fun zoomIn() {
+                        val pos = view.model.mapViewPosition
+                        val z = (pos.zoomLevel + 1).coerceIn(MIN_ZOOM.toInt(), MAX_ZOOM.toInt())
+                        pos.setZoomLevel(z.toByte())
+                    }
+
+                    override fun zoomOut() {
+                        val pos = view.model.mapViewPosition
+                        val z = (pos.zoomLevel - 1).coerceIn(MIN_ZOOM.toInt(), MAX_ZOOM.toInt())
+                        pos.setZoomLevel(z.toByte())
+                    }
+                },
+            )
+        }
+        onDispose { PhoneOsmControls.publish(null) }
+    }
+}
+
+/**
+ * La mano por la que pagan las puertas del raíl del móvil (norte, centrar, zoom) cuando la carta
+ * del hueco `map` es OSM. Es pegamento de vista, no estado: no hay regla que aquí viva, las
+ * cuatro puertas son llamadas protegidas de la activity que ya existían para la `GoogleMap`.
+ */
+internal object PhoneOsmControls {
+    interface Handle {
+        fun northUp()
+        fun recenter()
+        fun zoomIn()
+        fun zoomOut()
+    }
+
+    var handle: Handle? = null
+        private set
+
+    fun publish(h: Handle?) {
+        handle = h
     }
 }
 
@@ -111,3 +189,7 @@ private const val TILE_CACHE_TILES = 200
 
 /** Zoom de partida: ciudad y alrededores, el mismo que usa el banco de la TFT. */
 private const val ZOOM: Byte = 15
+
+/** Los pasos del raíl respetan los extremos que el propio `MapViewPosition` reconoce. */
+private const val MIN_ZOOM: Byte = 3
+private const val MAX_ZOOM: Byte = 21

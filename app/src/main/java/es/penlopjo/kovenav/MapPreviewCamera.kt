@@ -52,6 +52,7 @@ import es.penlopjo.kovenav.mirror.MapRouteOverlay
 import es.penlopjo.kovenav.nav.NavDestination
 import es.penlopjo.kovenav.core.OsmGuidance
 import es.penlopjo.kovenav.ui.PhoneMapScreen
+import es.penlopjo.kovenav.ui.PhoneOsmControls
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.coordPin
@@ -107,6 +108,14 @@ internal var sdkProbeLogged = false
     /** Google Maps' compass button: the camera goes back to north-up and flat, keeping
      *  the centre it is on (the SDK's recenter button does the same with the bearing). */
     internal fun MapPreviewActivity.northUp() {
+        // Con la carta OSM en el hueco (decisión 3a del rider) el raíl paga por PhoneOsmControls:
+        // aquí no hay GoogleMap que mover, y la línea de campo dice cuál de las dos cartas mandó.
+        val osm = PhoneOsmControls.handle
+        if (osm != null) {
+            osm.northUp()
+            KoveLog.add("map", "la cámara vuelve al norte (carta OSM)")
+            return
+        }
         val m = mapRef ?: return
         runCatching {
             val cp = m.cameraPosition
@@ -142,6 +151,19 @@ internal var sdkProbeLogged = false
      * line now says which of the two it used.
      */
     internal fun MapPreviewActivity.recenter() {
+        // La misma mano del raíl que northUp: centrar en la carta OSM es centrar en el punto
+        // pegado a la carretera, y el log nombra la carta para no dejar la presión muda.
+        val osm = PhoneOsmControls.handle
+        if (osm != null) {
+            val pos = KoveState.position.value ?: lastLoc
+            if (pos == null) {
+                KoveLog.add("map", "centrar sin posición: el GPS aún no ha llegado")
+            } else {
+                osm.recenter()
+                KoveLog.add("map", "centrado en el rider (carta OSM)")
+            }
+            return
+        }
         val snapped = KoveState.position.value
         val pos = snapped ?: lastLoc?.also { KoveState.position.value = it }
         val m = mapRef ?: return
@@ -168,6 +190,13 @@ internal var sdkProbeLogged = false
 
     /** Google Maps' `+` and `−`: one zoom step, animated, guarded at the map limits. */
     internal fun MapPreviewActivity.zoom(zoomIn: Boolean) {
+        // El paso de zoom de la carta OSM lo paga el MapView; la línea de campo dice la carta.
+        val osm = PhoneOsmControls.handle
+        if (osm != null) {
+            if (zoomIn) osm.zoomIn() else osm.zoomOut()
+            KoveLog.add("map", "zoom ${if (zoomIn) "más" else "menos"} (carta OSM)")
+            return
+        }
         val m = mapRef ?: return
         val update = if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut()
         runCatching {
