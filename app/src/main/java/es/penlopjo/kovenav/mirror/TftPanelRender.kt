@@ -28,6 +28,8 @@ import es.penlopjo.kovenav.core.RangeWarning
 import es.penlopjo.kovenav.core.nightPreferenceLabel
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.WeatherPlan
+import es.penlopjo.kovenav.core.WeatherWatcher
 import kotlin.math.min
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -109,6 +111,27 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         rangeText.setTextColor(p.ink)
     }
 
+    // ------------------------------------------------- el aviso del tiempo en ruta (Todo T1.4)
+    /**
+     * **El aviso del tiempo en ruta** (Todo T1.4, receta C): pinta el texto que [WeatherPlan.threatLine]
+     * escribe en `core` — la misma mesa que lee la línea de aviso de la carta del teléfono (norma dura 3).
+     * Cuelga del `radarStack` (top-left), junto al banner de autonomía, y sale por [WeatherWatcher] (la
+     * carga vive en `core`, a demanda al abrir la sección).
+     *
+     * **Superficie de solo lectura**: `beginSection` limpia su viewport y la carta no registra ninguna
+     * clave (norma dura 2). El borde es el acento de aviso (`p.warn`): un aviso que no destaca no es un
+     * aviso. Sin amenaza cargada, la carta queda `GONE` (no se pinta).
+     */
+    internal fun TftPanelOverlay.renderWeather(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.WEATHER)
+        val text = WeatherPlan.threatLine(WeatherWatcher.weather.value)
+        weatherCard.visibility = if (uiMirrored && text != null) View.VISIBLE else View.GONE
+        if (text == null) return
+        weatherCard.paint(p, p.warn)
+        weatherText.text = "⚠ $text"
+        weatherText.setTextColor(p.ink)
+    }
+
     // ------------------------------------------------------- the progress strip
     /** The progress strip, in the same stack as the radar card. [uiMirrored] is `UI en TFT`: with
      *  the mirror off the stack is closed, so the strip is not drawn and not in the ring. */
@@ -151,7 +174,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // el stack del top-left: la carta de radar, el banner de autonomía (Todo T1.3) y la línea de la
         // ruta; la barra horizontal pintada ya no existe, así que la línea es la única carta de progreso
         // del panel. El banner cuenta: si sólo él está visible, el stack sigue abierto.
-        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible)) View.VISIBLE else View.GONE
+        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible || weatherCard.isVisible)) View.VISIBLE else View.GONE
         if (lineCard.visibility != View.VISIBLE) {
             // la **razón de la carta cerrada** se escribe una vez (norma dura 5): sin `UI en TFT`, sin carretera
             // medida o sin filas, la carta no se pinta, y medido en el banco del 2026-11-28 la sesión entera no

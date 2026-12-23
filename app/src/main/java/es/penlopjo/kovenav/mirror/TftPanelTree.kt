@@ -64,6 +64,11 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
     rangeCard.addView(rangeText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     radarStack.addView(rangeCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+    // el aviso del tiempo en ruta (Todo T1.4, receta C): junto al banner de autonomía (arriba del todo,
+    // que es lo que el rider tiene que ver), y es solo lectura (no registra clave, norma dura 2).
+    weatherCard.addView(weatherText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    radarStack.addView(weatherCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
     radarStack.addView(radarCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     // la línea: la carta vertical, con el rail (la columna estrecha que pinta [TftPanelSkin.LineView])
     // y las letras a la derecha, colgadas a la y del `lay` de la TFT.

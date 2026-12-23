@@ -5,6 +5,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWatcher
+import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteStore
 import android.widget.FrameLayout
@@ -30,6 +31,10 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         // (core) y la firma lo firma como texto pintado (`rangeBanner`), así que un evento del Flow
         // repinta sólo la sección `autonomía` si el texto cambió (norma dura 3: una mesa, dos superficies).
         scope.launch { RangeWatcher.status.collect { renderAll() } }
+        // El aviso del tiempo en ruta (Todo T1.4, receta C): los puntos los publica `WeatherWatcher`
+        // (core, a demanda al abrir la sección) y la firma los firma como texto pintado (`weatherWarning`),
+        // así que un evento del Flow repinta sólo la sección `tiempo` si el texto cambió (norma dura 3).
+        scope.launch { WeatherWatcher.weather.collect { renderAll() } }
         scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }

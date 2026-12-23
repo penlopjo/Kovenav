@@ -11,6 +11,8 @@ import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.WeatherPlan
+import es.penlopjo.kovenav.core.WeatherWatcher
 
 /**
  * **La firma de la panel pintada, sección por sección.** Sale de `TftPanelOverlay.kt` por la regla dura 9
@@ -71,6 +73,10 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         // aviso). La firma es la lectura pintada: un aviso que se enciende, se apaga o cambia sus km
         // repinta sólo el banner (`PanelLayers.RANGE`), y el latido de la GPS no lo toca.
         rangeBanner = RangeWarning.bannerText(RangeWatcher.status.value).orEmpty(),
+        // **La firma del aviso del tiempo en ruta** (Todo T1.4): el texto que [WeatherPlan.threatLine]
+        // escribe en `core` (vacío si no hay amenaza), la misma mesa que pinta la carta del teléfono.
+        // Un aviso que se enciende o cambia repinta sólo la sección `tiempo` (`PanelLayers.WEATHER`).
+        weatherWarning = WeatherPlan.threatLine(WeatherWatcher.weather.value).orEmpty(),
         lineData = listOf(
             KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,
             KoveRuntime.roadPois.value, KoveRuntime.roadPoiCats.value, KoveRuntime.radars.value,

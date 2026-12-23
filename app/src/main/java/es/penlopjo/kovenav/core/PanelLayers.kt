@@ -45,14 +45,19 @@ object PanelLayers {
      *  Superficie de **solo lectura**: no registra clave de anillo (norma dura 2; el precedente es la
      *  línea de progreso y la carta de telemetría), y cuelga del stack de arriba a la izquierda. */
     const val RANGE = "autonomía"
+    /** **El aviso del tiempo en ruta** (Todo T1.4, receta C): pinta el texto que [WeatherPlan.threatLine]
+     *  escribe en `core` — la misma mesa que lee la línea de aviso de la carta del teléfono. Superficie de
+     *  **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack de arriba a la
+     *  izquierda, junto al banner de autonomía. */
+    const val WEATHER = "tiempo"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, LAYERS, TILES, BAR, TELEMETRY)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, LAYERS, TILES, BAR, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -107,6 +112,10 @@ object PanelLayers {
          *  de autonomía que no cambia el texto no repinta el banner, y un texto nuevo (otro estado, otros
          *  km) sí. */
         val rangeBanner: String,
+        /** **El aviso del tiempo en ruta** (Todo T1.4): el texto que [WeatherPlan.threatLine] escribe
+         *  para la carta y la TFT, vacío si no hay amenaza. La firma es la lectura pintada, no el estado
+         *  crudo: un aviso que se enciende, se apaga o cambia sus km repinta sólo la sección `tiempo`. */
+        val weatherWarning: String = "",
         val lineData: Int = 0,
     )
 
@@ -170,6 +179,10 @@ object PanelLayers {
         // pinta (`rangeBanner`), así que un aviso que se enciende, se apaga o cambia sus km repinta sólo
         // el banner, y el latido de la GPS (que cambia `kmNow`) no lo toca.
         if (prev.rangeBanner != now.rangeBanner) d += RANGE
+        // **El aviso del tiempo en ruta paga su propia sección** (Todo T1.4): la firma es el texto que
+        // pintan la carta y la TFT (`weatherWarning`), así que un aviso que se enciende o cambia repinta
+        // sólo `tiempo`, y el latido de la GPS (que cambia `kmNow`) no lo toca.
+        if (prev.weatherWarning != now.weatherWarning) d += WEATHER
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
         if (prev.pages != now.pages) d += ORDER

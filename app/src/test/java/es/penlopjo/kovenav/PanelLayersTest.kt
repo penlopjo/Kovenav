@@ -145,7 +145,7 @@ class PanelLayersTest {
     /** A section the panel does not know is not a section: the order is the whole set. */
     @Test
     fun `the order is the whole set of sections`() {
-        assertEquals(10, PanelLayers.ORDER.size)
+        assertEquals(11, PanelLayers.ORDER.size)
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
     }
@@ -190,6 +190,26 @@ class PanelLayersTest {
             setOf(PanelLayers.TELEMETRY),
             PanelLayers.dirtySections(base, base.copy(range = "142 km")),
         )
+    }
+
+    /** **El aviso del tiempo en ruta paga su propia sección** (Todo T1.4): la firma es el texto que
+     *  pintan la carta y la TFT (`weatherWarning`), así que un aviso que se enciende, se apaga o cambia
+     *  sus km repinta sólo `tiempo`; el latido de la GPS no lo toca. */
+    @Test
+    fun `the weather warning pays its own section`() {
+        val warn = base.copy(weatherWarning = "lluvia en km 40 · 14:30")
+        assertEquals(setOf(PanelLayers.WEATHER), PanelLayers.dirtySections(base, warn))
+        // El aviso se apaga: el texto vacío también es un cambio pintado.
+        assertEquals(setOf(PanelLayers.WEATHER), PanelLayers.dirtySections(warn, base))
+        // Un aviso que cambia sus km (otro texto) repinta `tiempo`.
+        assertEquals(
+            setOf(PanelLayers.WEATHER),
+            PanelLayers.dirtySections(warn, base.copy(weatherWarning = "viento en km 70 · 16:10")),
+        )
+        // El aviso es geometría: su altura medida cambia el stack de arriba a la izquierda.
+        assertTrue(PanelLayers.WEATHER in PanelLayers.GEOMETRY)
+        // Un latido de GPS no toca el aviso del tiempo (secciones distintas).
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
     }
 
     /** **La segunda mitad del coste** (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de
