@@ -20,10 +20,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
-import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OfflineMapsStore
-import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
@@ -72,8 +70,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         return
     }
     val position by KoveState.position.collectAsState()
-    val route by KoveRuntime.route.collectAsState()
-    val routeCoords by RouteStore.coords.collectAsState()
+    val envelope by KoveState.routeEnvelope.collectAsState()
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
@@ -125,23 +122,29 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     LaunchedEffect(zone) {
         KoveLog.add("mapa", "carta OSM del móvil: $zone (norte arriba, z$ZOOM)")
     }
-    // La ruta de la carta: la misma puerta que la TFT (`KoveRuntime.route` + `pointsOf`), y un
-    // repintado pedido para que la línea aparezca sin esperar a que el rider mueva el mapa.
-    LaunchedEffect(route, routeCoords, routeLayer) {
+    // La ruta de la carta: la **misma puerta que la TFT**, `KoveState.routeEnvelope` (la carretera
+    // que escriben `NavCoordinator` y `OsmRoute`). No `RouteStore.pointsOf`: las coords de los
+    // waypoints solo las llena el FetchPlace de Places, y una ruta restaurada o sembrada sin ese
+    // fetch dejaba la carta del móvil sin línea mientras la TFT (que pinta el sobre) sí la tenía —
+    // la queja del campo, 2026-12-23. Un repintado pedido para que la línea aparezca sin esperar
+    // a que el rider mueva el mapa.
+    LaunchedEffect(envelope, routeLayer) {
         val rl = routeLayer ?: return@LaunchedEffect
         rl.dpPx = density.density
-        rl.coords = RouteStore.pointsOf(route).map { LatLong(it.first, it.second) }
+        rl.coords = envelope.map { LatLong(it.latitude, it.longitude) }
         rl.requestRedraw()
+        if (rl.coords.size >= 2) {
+            KoveLog.add("mapa", "carta OSM del móvil: la ruta pinta sobre la carta (${rl.coords.size} pts)")
+        }
     }
     // Encuadre de apertura: sin punto pegado a la carretera (el planificado no lo tiene) la
     // carta abre sobre la ruta del rider, no sobre (0,0). Cuando el punto llega, el efecto de
     // seguimiento manda y esta deja de mover la cámara.
-    LaunchedEffect(route, routeCoords, zone) {
+    LaunchedEffect(envelope, zone) {
         if (KoveState.position.value != null) return@LaunchedEffect
-        val pts = RouteStore.pointsOf(route)
-        if (pts.isEmpty()) return@LaunchedEffect
-        val lat = pts.sumOf { it.first } / pts.size
-        val lng = pts.sumOf { it.second } / pts.size
+        if (envelope.isEmpty()) return@LaunchedEffect
+        val lat = envelope.sumOf { it.latitude } / envelope.size
+        val lng = envelope.sumOf { it.longitude } / envelope.size
         mapView?.model?.mapViewPosition?.setCenter(LatLong(lat, lng))
     }
     // El raíl del móvil (norte, centrar, zoom) llega a esta carta por una sola mano: mientras la
