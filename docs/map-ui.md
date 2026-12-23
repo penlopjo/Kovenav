@@ -127,6 +127,22 @@ radar** de `PhoneGuidanceCards.RadarCard`:
 - `startGuidance()` pone `KoveState.navRunning` en true **de inmediato**, así que la columna
   derecha pinta `■` (`TILE_STOP`, la puerta compartida) desde el primer segundo.
 
+## El hueco `map`: Google o la carta OSM (P4b + P5a)
+
+El conmutador de Ajustes (`MapSource`, P4b) decide qué pinta el hueco `map` de la carta del móvil:
+la `NavigationView` del SDK mientras diga Google, y la carta descargada cuando diga OSM. La regla
+vive en los stores (`MapSourceStore.source` + `OfflineMapsStore.library`), no en el layout: el
+`AndroidView`/`PhoneOsmMap` sólo lee los Flows (norma dura 3). Con OSM, `ui/PhoneMapOsm.kt` aloja un
+`MapView` de Mapsforge con el mismo `.map` y el mismo tema (OSMARENDER) que la TFT, siguiendo
+`KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — en norte arriba
+y z15 fijo. Sin zona descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
+porque el aviso contextual ya lo dio Ajustes al conmutar.
+
+Lo que **no** cambia: el raíl (`onNorth`, `onCenter`, `onZoomIn/Out`) sigue siendo las puertas
+protegidas de la `GoogleMap`, así que en modo OSM no hacen efecto visual; llevarlas a esta carta es
+un paso aparte. La guía, la carta de ruta, los POIs y el radar tampoco: el motor no cambia, cambia
+la cartografía de fondo (decisión del rider).
+
 ## Comprobaciones
 
 Tras tocar teja, bloque o filas: `powershell -File tools/ring-keys.ps1` (la carta registra

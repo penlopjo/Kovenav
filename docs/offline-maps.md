@@ -4,7 +4,8 @@
 informe de decisión (Mapsforge vs MapLibre, solo para el panel pintado, solo opciones gratuitas);
 el rider cambió el alcance (ver los bloques «Actualización» de abajo). Ya programado: P1 catálogo, P2
 biblioteca pura, P3a store, P3b descargador, P4a sección «Mapas offline» y P4b conmutador
-Google/OSM con aviso contextual. Quedan **P5** (pintado Mapsforge en las dos superficies) y **P6**
+Google/OSM con aviso contextual. **P5** se pintó en las dos superficies el 2026-12-23 (la TFT
+headless y la carta del móvil); quedan el `[hardware]` de P5 (la pantalla física) y **P6**
 (atribución). Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
 Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se marca como estimación.
 
@@ -24,8 +25,13 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > en Ajustes (descargar/borrar por zona) y conmutador Google/OSM (`MapSource` + `MapSourceStore`,
 > con aviso si OSM no tiene zona descargada). **P5b pintado en la TFT (2026-12-23)**: `mirror/
 > TftOsmMap.kt` pinta el `.map` headless en el cuadro del pintado, verificado en el banco a z15 del
-> rider (`docs/tft-feed.md`, `tmp/device/2026-12-23-p5b-osm/`); queda `[hardware]` (la pantalla
-> física) y **P5a** (la carta del móvil, aún sin pintar).
+> rider (`docs/tft-feed.md`, `tmp/device/2026-12-23-p5b-osm/`). **P5a pintado en el móvil
+> (2026-12-23)**: `ui/PhoneMapOsm.kt` aloja el `MapView` de Mapsforge en el hueco `map` de la
+> carta del móvil cuando el conmutador dice OSM; sigue `KoveState.position` (el punto pegado a la
+> carretera) en norte arriba y z15, y sin zona descargada muestra la palabra suave y loga una línea
+> (`docs/map-ui.md`). La línea de puerta se verificó en el banco (`mapa: carta OSM del móvil:
+> castilla-y-leon`); la confirmación visual queda para el rider porque el keyguard del teléfono no
+> se levanta desde el banco. Queda `[hardware]` (la pantalla física de la TFT).
 
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 
