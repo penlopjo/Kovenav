@@ -35,6 +35,11 @@ internal var lastMirrorAvail = -1
 internal var lastMirrorBeats = 0
 private val dumpPending = AtomicBoolean(false)
 
+// Pinza de banco (solo debug): el cliente PC (`src/debug/TftFrameStream`) se registra aquí para recibir
+// el cuadro exacto que entra al encoder, en vez de montar una réplica. En release queda a `null`: cero
+// llamadas, cero coste. El callback se invoca en el hilo del pintado, así que quien lo retenga lo copia.
+@Volatile internal var debugFrameTap: ((Bitmap) -> Unit)? = null
+
 internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     val enc = encoder
     val src = frameSource
@@ -119,6 +124,9 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
                 androidAutoDisplayed = false
                 KoveLog.add("android-auto", "el mapa vuelve a la TFT")
             }
+            // La pinza de banco ve el cuadro que de verdad entró al encoder (lo que se manda a la moto),
+            // no una réplica. Solo debug: en release `debugFrameTap` queda a null y no se paga nada.
+            if (BuildConfig.DEBUG && painted) debugFrameTap?.invoke(bmp)
             // El preview del teléfono: con la preview cerrada el bolsillo no paga copia, y con la
             // preview abierta la copia es a media resolución y cada 10 frames (`TftPreview.publish`
             // es la regla, y la regla es el coste). Se publica **después** de pintar.

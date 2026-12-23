@@ -321,9 +321,12 @@ class TftDebugReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_STREAM -> {
-                // Ver el frame de la TFT en el PC sin la pantalla de la moto: el stream pinza el
-                // cuadro compuesto y lo manda en PNG por TCP (adb forward tcp:PUERTO tcp:PUERTO).
-                // El puerto viene por `--ei port 9010`.
+                // Ver en el PC el cuadro que de verdad se manda a la TFT: esta puerta arranca el banco del
+                // espejo (camino pintado, sin hotspot de la moto) y el stream pinza el cuadro que entra al
+                // encoder (`debugFrameTap`) y lo manda en PNG por TCP (adb forward tcp:PUERTO tcp:PUERTO).
+                // El puerto viene por `--ei port 9010`. La app tiene que estar en primer plano (Android 14
+                // no deja arrancar el servicio en primer plano desde atrás), como en la puerta DEBUG_TFT.
+                KoveRuntime.startMirror(context.applicationContext, "", "", benchPaint = true)
                 val port = intent.getIntExtra("port", 9010)
                 TftFrameStream.start(context, port)
             }

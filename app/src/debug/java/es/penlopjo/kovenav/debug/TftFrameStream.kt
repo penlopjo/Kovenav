@@ -2,46 +2,53 @@ package es.penlopjo.kovenav.debug
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.SystemClock
-import es.penlopjo.kovenav.core.CameraMirror
-import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
-import es.penlopjo.kovenav.core.KoveState
-import es.penlopjo.kovenav.mirror.TftFrameSource
-import es.penlopjo.kovenav.mirror.TftMapSource
-import es.penlopjo.kovenav.mirror.TftPanelOverlay
-import es.penlopjo.kovenav.mirror.stopFetching
+import es.penlopjo.kovenav.mirror.debugFrameTap
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * Puerta de banco para **ver el frame de la TFT en el PC sin la pantalla de la moto**: compone el
- * cuadro (el mismo `TftFrameSource.compose()` que alimenta al encoder) y lo manda por TCP en PNG,
- * para que `tools/tft-stream-client.py` lo pinte en vivo tras un `adb forward tcp:PUERTO tcp:PUERTO`.
+ * Puerta de banco para **ver en el PC el cuadro que de verdad se manda a la TFT**. En vez de montar una
+ * réplica (que divergía: cámara del banco en Madrid, teselas frías), se pinza el frame que el latido del
+ * espejo mete en el encoder — la pinza [`debugFrameTap`][es.penlopjo.kovenav.mirror.debugFrameTap] de
+ * `MirrorPaintLoop` — y se reenvía por TCP en PNG, para que `tools/tft-stream-client.py` lo pinte en vivo
+ * tras un `adb forward tcp:PUERTO tcp:PUERTO`.
+ *
+ * Así el PC es **fiel**: muestra exactamente lo que recibe la moto (el camino `pintado`, la panel Kove que
+ * compone la app), con la cadencia real de sus cambios — un cuadro nuevo sólo cuando algo cambió, que es
+ * justo lo que sube al encoder. Requiere el banco del espejo arrancado: la puerta `DEBUG_TFT_STREAM` lo
+ * arranca con `benchPaint`; sin cuadros del latido no hay nada que reenviar y el cliente se queda con el
+ * último que recibió.
  *
  * Solo de debug (la clase vive en `src/debug`, no se compila en release) y apagada por defecto: el
- * broadcast `DEBUG_TFT_STREAM` la arranca y `DEBUG_TFT_STREAM_STOP` la para. El stream **no toca el
- * encoder ni el servicio**: monta su propia panel + mapa + fuente de cuadro (como el banco `paintBench`)
- * y lee los mismos globales (`KoveState`, `CameraMirror`), así que la imagen refleja el estado
- * actual y los cambios de pintado de P5 sin necesidad de la moto.
+ * broadcast `DEBUG_TFT_STREAM` la arranca y `DEBUG_TFT_STREAM_STOP` la para. Se liga a **127.0.0.1**, así
+ * que sólo es alcanzable por `adb forward` (USB) y no queda expuesta en el WiFi del teléfono.
  *
- * Formato del cable: por frame, una longitud entera de 4 bytes (big-endian) seguida de los bytes del
- * PNG. Se liga a **127.0.0.1**, así que sólo es alcanzable por `adb forward` (USB) y no queda expuesta
- * en el WiFi del teléfono.
+ * Formato del cable: por frame, una longitud entera de 4 bytes (big-endian) seguida de los bytes del PNG.
  */
 object TftFrameStream {
     private const val TAG = "banco"
-    private const val W = 600
-    private const val H = 1024
 
-    /** Techo de cadencia (~10 fps); en la práctica manda compose+PNG, que son los caros. */
-    private const val FRAME_BUDGET_MS = 100L
+    /** La sonda de desconexión pauta el bucle de envío: `read()` espera esto y, si el cliente sigue
+     *  vivo, da timeout; si se fue, devuelve -1 o lanza. Acota cuánto espera un cuadro para salir y
+     *  lo rápido que se nota un cliente que se cayó sin cerrar en limpio. */
+    private const val PROBE_MS = 100
 
     @Volatile private var running = false
     private var server: ServerSocket? = null
     private var thread: Thread? = null
+
+    /** El cuadro más reciente que el latido del espejo mandó al encoder. Lo escribe la pinza (hilo del
+     *  pintado) como **copia** — el cuadro del latido es un campo compartido que el siguiente tick
+     *  reutiliza, así que nunca se retiene la referencia viva. Lo lee el bucle de envío. */
+    @Volatile private var latestFrame: Bitmap? = null
+
+    /** Sube con cada cuadro nuevo; el bucle de envío sólo manda cuando cambia (framing fiel, sin reenviar
+     *  el mismo cuadro una y otra vez). */
+    @Volatile private var frameVersion = 0L
 
     /** Arranca el stream en un hilo propio (el receiver corre en el hilo principal). */
     fun start(context: Context, port: Int) {
@@ -50,18 +57,24 @@ object TftFrameStream {
             return
         }
         running = true
-        val app = context.applicationContext
-        thread = Thread({ streamLoop(app, port) }, "tft-stream").also { it.start() }
-        KoveLog.add(TAG, "stream del frame de la TFT arrancado en el puerto $port · adb forward tcp:$port tcp:$port")
+        // La pinza: el latido la invoca con el cuadro que entra al encoder. La copia es sincrónica (en el
+        // hilo del pintado, antes de que el siguiente tick reuse el campo); en release esto no existe.
+        debugFrameTap = { bmp ->
+            latestFrame = bmp.copy(Bitmap.Config.ARGB_8888, false)
+            frameVersion++
+        }
+        thread = Thread({ streamLoop(port) }, "tft-stream").also { it.start() }
+        KoveLog.add(TAG, "stream del cuadro real arrancado en el puerto $port · adb forward tcp:$port tcp:$port")
     }
 
-    /** Para el stream: cierra el servidor, despierta el hilo y limpia. */
+    /** Para el stream: suelta la pinza, cierra el servidor, despierta el hilo y limpia. */
     fun stop() {
         if (!running) {
             KoveLog.add(TAG, "no hay ningún stream del frame de la TFT que parar")
             return
         }
         running = false
+        debugFrameTap = null
         runCatching { server?.close() }
         server = null
         thread?.interrupt()
@@ -69,69 +82,51 @@ object TftFrameStream {
         KoveLog.add(TAG, "stream del frame de la TFT parado")
     }
 
-    private fun streamLoop(app: Context, port: Int) {
+    private fun streamLoop(port: Int) {
         var socket: Socket? = null
-        var ms: TftMapSource? = null
         try {
-            // La panel del banco con la densidad de la TFT (320 dpi), como `paintBench`: teselas y
-            // letras se miden en la densidad del panel, no en la del teléfono.
-            val ctx = app.createConfigurationContext(
-                android.content.res.Configuration().apply { densityDpi = 320 },
-            )
-            val panel = TftPanelOverlay(ctx)
-            val map = TftMapSource(app, W, H)
-            ms = map
-            val src = TftFrameSource(panel, map, W, H)
-            // La cámara ya publicada (posición real) si la hay; si no, la del banco (Madrid), para
-            // que siempre haya imagen que pintor.
-            if (CameraMirror.panelCam.value == null) {
-                CameraMirror.publishPanel(
-                    CamSnap(40.4164, -3.7028, 15.0f, 0f, 0f, CameraMirror.FROM_PANEL), true,
-                )
-            }
-            val layer = KoveState.mapType.value
-            val cam = CameraMirror.panelCam.value
-            // Calentar las teselas una vez (el primer cuadro saldría en gris): compone y espera a que
-            // la caché conteste, como `paintBench`, con techo de 12 s.
-            if (cam != null) {
-                val cells = map.boxCells(cam.lat, cam.lng, cam.zoom.toDouble(), layer, cam.bearing)
-                val t0 = SystemClock.elapsedRealtime()
-                var cached = map.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), layer, cam.bearing)
-                while (cached < cells && SystemClock.elapsedRealtime() - t0 < 12_000 && running) {
-                    Thread.sleep(300)
-                    cached = map.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), layer, cam.bearing)
-                }
-                KoveLog.add(TAG, "stream calentado: $cached de $cells teselas · capa $layer")
-            }
             // El servidor se liga al loopback: sólo se le llega por `adb forward` (USB).
-            val srv = ServerSocket(port, 1, java.net.InetAddress.getByName("127.0.0.1"))
+            val srv = ServerSocket(port, 1, InetAddress.getByName("127.0.0.1"))
             server = srv
             KoveLog.add(TAG, "el stream espera cliente en 127.0.0.1:$port")
             val baos = ByteArrayOutputStream()
-            // Acepta clientes en bucle: cerrar y reabrir la ventana del cliente (o que se caa la
-            // conexión) no exige re-mandar el broadcast, porque el banco se usa iterando. `accept`
-            // bloquea; un `stop()` cierra el server y despierta esta llamada con excepción.
+            // Acepta clientes en bucle: cerrar y reabrir la ventana del cliente no exige re-mandar el
+            // broadcast. `accept` bloquea; un `stop()` cierra el server y despierta esta llamada.
             while (running) {
                 val s = srv.accept()
                 socket = s
                 var sent = 0L
-                KoveLog.add(TAG, "cliente del PC conectado: mandando frames")
+                KoveLog.add(TAG, "cliente del PC conectado: mandando el cuadro real del encoder")
                 try {
                     val out = DataOutputStream(s.getOutputStream())
-                    while (running && !s.isClosed) {
-                        val t0 = SystemClock.elapsedRealtime()
-                        // El bitmap es el campo compartido de la fuente: **no se recicla** (se reutiliza
-                        // en el siguiente compose). El bucle es secuencial, así que no hay carrera.
-                        val bmp: Bitmap = src.compose()
-                        baos.reset()
-                        bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                        val bytes = baos.toByteArray()
-                        out.writeInt(bytes.size)
-                        out.write(bytes)
-                        out.flush()
-                        sent++
-                        val rest = FRAME_BUDGET_MS - (SystemClock.elapsedRealtime() - t0)
-                        if (rest > 0) Thread.sleep(rest)
+                    val input = s.getInputStream()
+                    // El cliente sólo recibe, así que `read()` o espera (timeout = vivo) o devuelve -1 /
+                    // lanza (el remote se fue). Sin esta sonda, un cliente que se cayó sin cerrar en limpio
+                    // nos deja girando en bucle por él para siempre y el siguiente espera en el backlog.
+                    s.soTimeout = PROBE_MS
+                    var sentVersion = -1L
+                    while (running) {
+                        try {
+                            if (input.read() == -1) break
+                        } catch (e: java.net.SocketException) {
+                            break // el remote cortó (RST)
+                        } catch (e: java.net.SocketTimeoutException) {
+                            // sigue vivo: se sigue mirando si hay cuadro nuevo
+                        }
+                        val v = frameVersion
+                        if (v != sentVersion) {
+                            val bmp = latestFrame
+                            if (bmp != null && !bmp.isRecycled) {
+                                baos.reset()
+                                bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                                val bytes = baos.toByteArray()
+                                out.writeInt(bytes.size)
+                                out.write(bytes)
+                                out.flush()
+                                sent++
+                                sentVersion = v
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     // El cliente se fue (cerró la ventana o se cayó el cable): normal en el banco, se
@@ -144,15 +139,15 @@ object TftFrameStream {
             }
             KoveLog.add(TAG, "stream terminado")
         } catch (e: Exception) {
-            // Si `running` sigue en true, el corte es del lado del cliente (desconectó) o un fallo;
-            // si está en false, es un `stop()` normal y ya se registró.
+            // Si `running` sigue en true, el corte es del lado del cliente o un fallo; si está en false,
+            // es un `stop()` normal y ya se registró.
             if (running) {
                 KoveLog.add(TAG, "stream del frame de la TFT cortado: ${e.javaClass.simpleName}: ${e.message}")
             }
         } finally {
+            debugFrameTap = null
             runCatching { socket?.close() }
             runCatching { server?.close() }
-            runCatching { ms?.stopFetching() }
             server = null
             running = false
         }
