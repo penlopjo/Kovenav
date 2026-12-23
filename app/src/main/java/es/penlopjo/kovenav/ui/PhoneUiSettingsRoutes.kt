@@ -32,6 +32,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
@@ -237,6 +238,28 @@ internal fun PhoneUiSettingsRoutesScreen(
                 )
                 Text(if (on) "✓" else "", fontSize = KoveSp.BODY.sp)
             }
+        }
+        // **Reiniciar los parciales** (Todo T2.1): una puerta, sólo teléfono (esta forma no se
+        // espeja). `TripWatcher.resetAll()` escribe la línea de log (norma dura 5); los valores son
+        // los mismos Flows que pintan la carta y la TFT (norma dura 3).
+        val kmA = TripWatcher.kmA.collectAsState().value
+        val kmB = TripWatcher.kmB.collectAsState().value
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { TripWatcher.resetAll() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Reiniciar parciales A/B",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "${Telemetry.partialLabel(kmA)} · ${Telemetry.partialLabel(kmB)}",
+                fontSize = KoveSp.META.sp,
+                fontFamily = FontFamily.Monospace,
+            )
         }
         Text(
             Telemetry.stateLine(flags),
