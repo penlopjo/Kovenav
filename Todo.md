@@ -581,11 +581,12 @@ P3b descargador + FGS `dataSync` (`4c35ded`, `f0d7f46`), P4a sección «Mapas of
 P4b conmutador Google/OSM con aviso contextual (`7f9abee`; regla pura en `MapSource`, con su test
 JVM), **P5b carta OSM headless en la TFT (`28bd4d9`, `542bcc6`, `b9dfa90`; la biblioteca se carga
 al arrancar, `7e17013`; verificado en el banco a z15 del rider,
-`tmp/device/2026-12-23-p5b-osm/`), **P5a carta OSM en el móvil (`ui/PhoneMapOsm.kt` + hueco `map`
+`tmp/device/2026-12-23-p5b-osm/`)**, **P5a carta OSM en el móvil (`ui/PhoneMapOsm.kt` + hueco `map`
 de `MapPreviewCompose`; línea de puerta verificada en el banco, la visual queda para el rider
 porque el keyguard no se levanta desde el shell)**.
-Quedan el **`[hardware]` de P5** (la TFT física con el rider) y **P6** (atribución ODbL/OSM +
-BBBike + mapsforge).
+**P6 hecho**: la atribución ODbL cuelga de «Atribuciones» en Ajustes y abajo de la carta OSM del
+mismo (© OpenStreetMap contributors · BBBike · mapsforge); la TFT no pinta atribución, opción que
+la decisión del rider deja abierta. Queda el **`[hardware]` de P5** (la TFT física con el rider).
 
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.

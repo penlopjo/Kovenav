@@ -5,8 +5,9 @@ informe de decisión (Mapsforge vs MapLibre, solo para el panel pintado, solo op
 el rider cambió el alcance (ver los bloques «Actualización» de abajo). Ya programado: P1 catálogo, P2
 biblioteca pura, P3a store, P3b descargador, P4a sección «Mapas offline» y P4b conmutador
 Google/OSM con aviso contextual. **P5** se pintó en las dos superficies el 2026-12-23 (la TFT
-headless y la carta del móvil); quedan el `[hardware]` de P5 (la pantalla física) y **P6**
-(atribución). Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
+headless y la carta del móvil) y **P6** (atribución ODbL en «Atribuciones» de Ajustes y abajo de
+la carta OSM del móvil; la TFT no pinta atribución, opción que la decisión del rider deja
+abierta). Queda el `[hardware]` de P5 (la pantalla física). Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
 Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se marca como estimación.
 
 > **Actualización 2026-12-23 (decisión del rider)**: el alcance cambia. No son «mapas offline»
