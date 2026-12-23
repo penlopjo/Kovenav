@@ -150,6 +150,15 @@ el efecto del rumbo pisaba el norte en el siguiente fix y el botón «no se qued
 de centrar (◎) suelta el bloqueo y devuelve la carta al rumbo del GPS. Las dos puertas escriben
 su línea de log (`mapa:`) y el bloqueo vive en `KoveState`, no en el layout (norma dura 3).
 
+Con la carta OSM el `NavigationView` del SDK no entra en la composición, así que su carta de
+giros no existe: el **panel de guía del móvil es la `TurnCard`** de `ui/PhoneGuidanceCards.kt`,
+colgada del stack de guía **antes** que el aviso de autonomía y la carta de radar (queja del
+rider 2026-12-23: «no se muestran los paneles de guiado»). Mismas palabras que la cabecera de
+la TFT (`TftGuidance`): `GuidanceArrow.glyphOf` y `RoadPois.distLabel`, y el icono por la misma
+mano (`osmRiding` → icono de `osmGuidance`, si no `KoveProtocol.koveIcon`). Con Google la carta
+del SDK manda y la `TurnCard` no sale: una sola puerta, sin duplicar. La puerta abre y cierra
+con su línea de log (`guía:`). El banco inyecta el tbt con `DEBUG_TFT_TBT` (solo debug).
+
 Lo que **sí** cambia con la decisión del rider de 2026-12-23 (3a y 4b): el raíl
 (`onNorth`, `onCenter`, `onZoomIn/Out`) paga por `PhoneOsmControls` mientras la carta OSM está en
 pantalla — norte, centrar y zoom ± sobre el `MapView`, con su línea de log («carta OSM») — y la
