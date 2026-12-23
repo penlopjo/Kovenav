@@ -461,14 +461,34 @@ contrastados con lo que el rider sabe de esa ruta.
 
 ### T3.2 Rutas circulares
 **Depende de:** T0.3.
-- [ ] `core/RoundTrip.kt`: con origen, km y dirección, generar 3 puntos sobre un círculo de
+- [x] `core/RoundTrip.kt`: con origen, km y dirección, generar 3 puntos sobre un círculo de
       circunferencia `km / 1,3` que pasa por el origen.
-- [ ] Extraer de `nav/OsmRouter.kt` una petición **sin efectos** (`request` escribe `osmPlan` y la guía).
-- [ ] Ajustar el radio hasta quedar en ±15 % (máximo 4 intentos, sin abusar del servidor público).
-- [ ] Vista previa con km y tiempo; "Usar" llama a `replaceRoute` con pins `coord:` y vuelta al origen.
-- [ ] Revisar `core/OsmRecalc.kt` y `OsmNav.stopsOf`: proyectan paradas por km y pueden fallar en
+- [x] Extraer de `nav/OsmRouter.kt` una petición **sin efectos** (`request` escribe `osmPlan` y la guía).
+- [x] Ajustar el radio hasta quedar en ±15 % (máximo 4 intentos, sin abusar del servidor público).
+- [x] Vista previa con km y tiempo; "Usar" llama a `replaceRoute` con pins `coord:` y vuelta al origen.
+- [x] Revisar `core/OsmRecalc.kt` y `OsmNav.stopsOf`: proyectan paradas por km y pueden fallar en
       bucles. El SDK puede trazar otro camino entre puntos y anunciarlos como paradas: avisar.
-- [ ] Tests de geometría.
+- [x] Tests de geometría.
+
+**Hecho (código)** (2026-12-23, `bae5fdc` → `e9ccc25` + docs): `core/RoundTrip.kt` (geometría
+pura): círculo que **pasa por el origen** con circunferencia `km / 1,3` (`ROAD_FACTOR`) y 3
+puntos 120° apartados — el origen mismo y dos que con él forman un triángulo equilátero de lado
+`R·√3`; `pointAt` invierte la regla de medida de la app (`RoadPois.km`/`bearing`, misma
+aproximación equirectangular); `fit` acepta dentro del ±15 %, reescala el radio fuera de él y se
+rende al superar `MAX_TRIES = 4` medidas. `nav/OsmRouter.kt`: `requestPlan` — fetch + decode
+**sin efectos** (`request` queda palabra por palabra igual: sus líneas de log son la ventana del
+rider). `core/RoundTripPlanner.kt`: el bucle de radio mide candidatos con `requestPlan` (los
+puntos + el origen al final) hasta ±15 % o rendirse, publica en `KoveRuntime.roundTrip` y deja su
+línea de log en cada puerta; nada se escribe hasta «Usar». `ui/PhoneUiRoundTrip.kt` (receta B):
+secciones «La vuelta» (km, «Calcular», sentido) y «Vista previa» (km/minutos/intentos medidos,
+aviso del bucle, «Usar» → `RouteOps.replaceRoute` con la etiqueta «la circular» → menú); claves
+`rt/…` sólo de teléfono; botones siempre habilitados (sin posición, la puerta lo dice en el
+log). **Revisión del bucle** (checklist): `OsmNav.stopsOf` proyecta cada parada por km sobre el
+polyline (`RoadPois.project`) y en una vuelta puede caer en el paso equivocado; el aviso viaja en
+la vista previa y en una línea de log al usarla — no se reescribe el recálculo (fuera de alcance).
+[campo] comprobar con la moto/móvil: que la vuelta medida cuadre con los km pedidos (el factor
+1,3 es estimación; el ajuste de radio se corrige en campo), el sentido elegido, y cómo se
+anuncian los puntos del círculo en la guía del bucle.
 
 ### T3.3 Puntuar curvas en las alternativas
 - [ ] `core/Curviness.kt`: grados de cambio de rumbo por km, sin contar giros de cruce.
@@ -578,7 +598,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.6 Velocidad y curvas | [x] | sí |
 | T2.7 Mantenimiento | [x] | sí |
 | T3.1 Altitud | [x] | sí |
-| T3.2 Rutas circulares | [ ] | sí |
+| T3.2 Rutas circulares | [x] | sí |
 | T3.3 Curvas | [ ] | |
 | T4.1 Offline | [ ] | |
 | T4.2 Roadbook | [ ] | sí |
