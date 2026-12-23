@@ -64,8 +64,8 @@ import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
-import es.penlopjo.kovenav.core.weatherThreatLabel
 import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -134,7 +134,9 @@ internal fun RouteCard(
     // sección de gestión de tracks (receta D.a: a demanda), así que sin abrirla la línea no se pinta.
     val weatherStatus by WeatherWatcher.status.collectAsState()
     val weatherPoints by WeatherWatcher.weather.collectAsState()
-    val nextThreat = weatherPoints.firstOrNull { it.threats.isNotEmpty() }
+    // El texto de la amenaza más próxima lo calcula `WeatherPlan.threatLine` (core): la misma mesa
+    // que pinta la TFT (norma dura 3, receta C). `null` si no hay amenaza → la línea no se pinta.
+    val threatLine = WeatherPlan.threatLine(weatherPoints)
     // **La carta se pinta con 0 paradas.** `RouteCardRules.visible` es la puerta del rider, no el
     // recuento de stops: la carta vacía es la superficie que dice por qué `Calcular` no responde
     // (2026-11-21, `carta-no-abre`: `🛣` abría el bloque, el log lo contaba, y la pantalla no pintaba
@@ -173,11 +175,11 @@ internal fun RouteCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
-            // La línea de aviso del tiempo en ruta (T1.4): solo con amenaza cargada, en warn.
-            if (weatherStatus == WeatherWatcher.LoadState.OK && nextThreat != null) {
-                val threats = nextThreat.threats.joinToString(", ") { weatherThreatLabel(it) }
+            // La línea de aviso del tiempo en ruta (T1.4): solo con amenaza cargada, en warn. El texto
+            // lo escribe `WeatherPlan.threatLine` (core), la misma mesa que pinta la TFT.
+            if (weatherStatus == WeatherWatcher.LoadState.OK && threatLine != null) {
                 Text(
-                    "⚠ $threats en km ${nextThreat.km.toInt()} · ${hhmm(nextThreat.passTimeMs)}",
+                    "⚠ $threatLine",
                     fontSize = KoveSp.BODY.sp,
                     color = pal.warn,
                     maxLines = 1,

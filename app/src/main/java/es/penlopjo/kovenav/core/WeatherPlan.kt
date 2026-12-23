@@ -175,4 +175,25 @@ object WeatherPlan {
             weatherCode = h?.weatherCode,
         )
     }
+
+    /** epoch ms → `HH:mm` local: la hora de paso se pinta con el reloj del rider. Lo comparte la
+     *  sección de gestión de tracks y la línea de aviso (carta y TFT): una sola mesa (norma dura 3). */
+    fun hhmm(ms: Long): String =
+        java.time.Instant.ofEpochMilli(ms)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+    /**
+     * La línea de aviso de las superficies de solo lectura (la carta del móvil y la TFT pintada): el
+     * texto de la amenaza **más próxima**, en la forma `lluvia en km 40 · 14:30`, o `null` si no hay
+     * ninguna. Una sola mesa para las dos superficies (norma dura 3): la carta del móvil y la Kove
+     * pintada leen el mismo texto, calculado aquí (receta C: la regla y el texto viven en `core/`).
+     * La lista viene en km creciente (muestreada de lo que queda por delante), así que el primer
+     * punto con amenaza es el más próximo al rider.
+     */
+    fun threatLine(weather: List<RouteWeather>): String? {
+        val t = weather.firstOrNull { it.threats.isNotEmpty() } ?: return null
+        val threats = t.threats.joinToString(", ") { weatherThreatLabel(it) }
+        return "$threats en km ${t.km.toInt()} · ${hhmm(t.passTimeMs)}"
+    }
 }

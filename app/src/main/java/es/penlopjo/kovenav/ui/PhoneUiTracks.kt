@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.weatherThreatLabel
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -291,7 +292,7 @@ internal fun WeatherRouteSection() {
                     points.forEach { w ->
                         val threats = w.threats.joinToString(", ") { weatherThreatLabel(it) }
                         Text(
-                            "km ${w.km.toInt()} · ${hhmm(w.passTimeMs)} · " +
+                            "km ${w.km.toInt()} · ${WeatherPlan.hhmm(w.passTimeMs)} · " +
                                 (if (threats.isEmpty()) "sin avisos" else threats),
                             fontSize = KoveSp.BODY.sp,
                         )

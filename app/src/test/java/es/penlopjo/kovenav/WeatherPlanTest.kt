@@ -175,4 +175,21 @@ class WeatherPlanTest {
         assertNull(noData.rainProb)
         assertTrue(noData.threats.isEmpty())
     }
+
+    @Test fun threat_line_is_the_nearest_threat_or_null() {
+        // Sin puntos, o sin amenaza: no hay línea que avisar (la carta y la TFT no la pintan).
+        assertNull(WeatherPlan.threatLine(emptyList()))
+        val calm = RouteWeather(km = 0.0, passTimeMs = 0L, rainProb = 10, gustsKmh = 5.0, tempC = 20.0, weatherCode = 1)
+        assertNull(WeatherPlan.threatLine(listOf(calm)))
+        // El primer punto con amenaza es el más próximo (la lista viene en km creciente): lluvia en
+        // el km 30, no la tormenta del km 60. La hora va después de la medio (el huso no se asserta).
+        val rain = RouteWeather(km = 30.0, passTimeMs = 0L, rainProb = 70, gustsKmh = 5.0, tempC = 20.0, weatherCode = 1)
+        val storm = RouteWeather(km = 60.0, passTimeMs = 0L, rainProb = 10, gustsKmh = 5.0, tempC = 20.0, weatherCode = 96)
+        val line = WeatherPlan.threatLine(listOf(calm, rain, storm))
+        assertTrue(line!!.startsWith("lluvia en km 30"))
+        assertTrue(line.contains("·"))
+        // Varias amenazas en el mismo punto, en el orden determinista de la mesa.
+        val multi = RouteWeather(km = 10.0, passTimeMs = 0L, rainProb = 70, gustsKmh = 60.0, tempC = -1.0, weatherCode = 1)
+        assertTrue(WeatherPlan.threatLine(listOf(multi))!!.startsWith("lluvia, viento, frío en km 10"))
+    }
 }

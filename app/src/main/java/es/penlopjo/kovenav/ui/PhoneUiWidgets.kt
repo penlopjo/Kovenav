@@ -267,10 +267,3 @@ internal fun tbtLine(distanceToStepMeters: Int, road: String, remainingMeters: I
     } else {
         "Esperando datos de pasos del SDK…"
     }
-
-/** epoch ms → `HH:mm` local: la hora de paso del tiempo en ruta (T1.4) se pinta con el reloj
- *  del rider. Lo comparten la sección de gestión de tracks y la línea de aviso de la carta. */
-internal fun hhmm(ms: Long): String =
-    java.time.Instant.ofEpochMilli(ms)
-        .atZone(java.time.ZoneId.systemDefault())
-        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
