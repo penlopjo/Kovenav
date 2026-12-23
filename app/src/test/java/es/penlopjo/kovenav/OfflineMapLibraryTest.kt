@@ -69,6 +69,13 @@ class OfflineMapLibraryTest {
     }
 
     @Test
+    fun `reconcile drops the zones whose map is gone`() {
+        // El disco manda: sólo sobrevive la zona cuyo `.map` sigue existiendo.
+        val kept = OfflineMapLibrary.reconcile(OfflineLibrary(listOf(cyL, gal))) { it == "galicia" }
+        assertEquals(listOf(gal), kept.zones)
+    }
+
+    @Test
     fun `a zone without slug is dropped and the rest is kept`() {
         val text = """{"zones":[{"bytes":5,"downloadedAt":1},{"slug":"galicia","bytes":58,"downloadedAt":2}]}"""
         val lib = OfflineMapLibrary.decode(text)

@@ -42,6 +42,12 @@ object OfflineMapLibrary {
     fun remove(lib: OfflineLibrary, slug: String): OfflineLibrary =
         OfflineLibrary(lib.zones.filterNot { it.slug == slug })
 
+    /** **El disco manda**: una zona cuyo `.map` ya no existe deja de estar descargada (el rider
+     *  la borró, o la descarga no terminó). Pura —`hasMap` se inyecta— para que la regla sea
+     *  testeable en JVM; el store le pasa `{ mapFile(it).exists() }` al arrancar. */
+    fun reconcile(lib: OfflineLibrary, hasMap: (String) -> Boolean): OfflineLibrary =
+        OfflineLibrary(lib.zones.filter { hasMap(it.slug) })
+
     fun encode(lib: OfflineLibrary): String {
         val arr = JSONArray()
         lib.zones.forEach { z ->
