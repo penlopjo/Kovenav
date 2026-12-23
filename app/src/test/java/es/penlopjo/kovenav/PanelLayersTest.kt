@@ -255,6 +255,31 @@ class PanelLayersTest {
         assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
     }
 
+    /** **El odómetro y la presión pagan la carta de telemetría** (Todo T2.4): la firma del odómetro
+     *  es la etiqueta que la carta pinta (vacía si su fila está apagada) y la de la presión es la
+     *  fila entera (`Presión 33`, vacía si la cabecera no reporta > 0); así que una lectura nueva
+     *  repinta sólo la carta, y un dato que la carta no pinta no ensucia nada. */
+    @Test
+    fun `the odometer and tire rows pay the telemetry card`() {
+        val odoUp = base.copy(odo = "457,0 km")
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(base, odoUp))
+        // El odómetro avanza (otra lectura pintada) repinta la carta.
+        assertEquals(
+            setOf(PanelLayers.TELEMETRY),
+            PanelLayers.dirtySections(odoUp, base.copy(odo = "458,0 km")),
+        )
+        // Fila apagada: la firma es vacía, así que una lectura cruda que no se pinta no ensucia nada.
+        assertEquals(emptySet<String>(), PanelLayers.dirtySections(base, base.copy(odo = "")))
+        // La presión: la fila sólo existe con valor > 0 (medido en campo: `tire_pressure` llega a
+        // 0). Cuando llega repinta la carta, y cuando se apaga (vuelve a 0) también: el texto
+        // vacío es un cambio pintado, igual que `rangeBanner`/`waypoint`.
+        val tireUp = base.copy(tire = "Presión 33")
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(base, tireUp))
+        assertEquals(setOf(PanelLayers.TELEMETRY), PanelLayers.dirtySections(tireUp, base))
+        // Un latido de GPS no toca la carta de telemetría (secciones distintas).
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
+    }
+
     /** **La segunda mitad del coste** (`tmp/bench/2026-11-27-bank6/`: `panel 17 ms ninguna`): la pasada de
      *  secciones no tenía nada que reconstruir y la capa se repintaba entera porque una vista se
      *  invalidó a sí misma (la barra, el ripple del anillo, el foco de un chip). La unión de los rects

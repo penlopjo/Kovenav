@@ -79,6 +79,13 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
             Telemetry.partialLabel(TripWatcher.kmA.value) else "",
         partialB = if (Telemetry.PARTIAL_B in KoveState.telemetryFlags.value)
             Telemetry.partialLabel(TripWatcher.kmB.value) else "",
+        // **La firma del odómetro y la presión** (Todo T2.4): la etiqueta del odómetro (`457,0 km`)
+        // sólo si su fila está encendida, y la fila de presión (`Presión 33`) sólo si la cabecera
+        // reporta > 0 (medido en campo: `tire_pressure` llega a 0). Vacías si no se pintan: un dato
+        // que la carta no pinta no repinta la sección.
+        odo = if (Telemetry.ODO in KoveState.telemetryFlags.value)
+            Telemetry.odoLabel(KoveState.bike.value.odometer) else "",
+        tire = Telemetry.tireLine(KoveState.bike.value).orEmpty(),
         // **La firma del banner de autonomía** (Todo T1.3): el texto que la carta pinta (vacío si no hay
         // aviso). La firma es la lectura pintada: un aviso que se enciende, se apaga o cambia sus km
         // repinta sólo el banner (`PanelLayers.RANGE`), y el latido de la GPS no lo toca.

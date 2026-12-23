@@ -36,9 +36,10 @@ object PanelLayers {
     const val LAYERS = "capas"
     const val TILES = "tejas"
     const val BAR = "barra"
-    /** **La carta de telemetría** (A35, la petición del rider del 2026-11-27): `Bat`, `Aut`, `Comb`. Es
-     *  superficie de **solo lectura**, así que no registra clave de anillo (norma dura 2), y su altura medida
-     *  es la banda de abajo de la Kove. */
+    /** **La carta de telemetría** (A35, la petición del rider del 2026-11-27): las filas que Ajustes
+     *  conmuta (`Bat`, `Aut`, `Comb`, `Parcial A/B`, `Odo`) más la fila de presión cuando la cabecera
+     *  reporta > 0 (Todo T2.4). Es superficie de **solo lectura**, así que no registra clave de anillo
+     *  (norma dura 2), y su altura medida es la banda de abajo de la Kove. */
     const val TELEMETRY = "telemetría"
     /** **El banner del aviso de autonomía y repostaje** (Todo T1.3, receta C): pinta el texto que
      *  [RangeWarning.bannerText] escribe en `core` — la misma mesa que lee el banner del teléfono.
@@ -130,6 +131,12 @@ object PanelLayers {
          *  firma es la lectura pintada, igual que `battery`/`range`/`fuel`. */
         val partialA: String = "",
         val partialB: String = "",
+        /** **Odómetro y presión** (Todo T2.4): la etiqueta que la carta pinta (`457,0 km`) sólo si su
+         *  fila está encendida, y la fila de presión (`Presión 33`) sólo si la cabecera reporta > 0;
+         *  vacías si no se pintan, así que un dato que la carta no pinta no repinta nada. La firma es
+         *  la lectura pintada, igual que `partialA`/`partialB`. */
+        val odo: String = "",
+        val tire: String = "",
         val lineData: Int = 0,
     )
 
@@ -187,7 +194,9 @@ object PanelLayers {
             prev.range != now.range ||
             prev.fuel != now.fuel ||
             prev.partialA != now.partialA ||
-            prev.partialB != now.partialB
+            prev.partialB != now.partialB ||
+            prev.odo != now.odo ||
+            prev.tire != now.tire
         ) {
             d += TELEMETRY
         }

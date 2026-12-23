@@ -272,8 +272,11 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         ring.beginSection(PanelLayers.TELEMETRY)
         val flags = KoveState.telemetryFlags.value
         val rows = Telemetry.rows(flags)
+        // **La fila de presión** (Todo T2.4): sólo existe si la cabecera reporta > 0 (medido en
+        // campo: `tire_pressure` llega a 0), y la condiciona el dato, no un interruptor de Ajustes.
+        val tire = Telemetry.tireLine(KoveState.bike.value)
         telemetryCard.paint(p)
-        // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las tres filas son la carta, y
+        // **La carta se pinta sin rótulo** (la regla del rider del 2026-11-27): las filas son la carta, y
         // la carta entera es la sección pagada, así que las filas se reconstruyen todas.
         while (telemetryCard.isNotEmpty()) telemetryCard.removeViewAt(telemetryCard.childCount - 1)
         // Parciales A/B (Todo T2.1): la misma mesa que lee la carta del teléfono (norma dura 3).
@@ -294,11 +297,26 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 lp,
             )
         }
-        telemetryCard.visibility = if (uiMirrored && rows.isNotEmpty()) View.VISIBLE else View.GONE
+        // La fila de presión al final de la carta (Todo T2.4): misma letra y tinta que las filas.
+        if (tire != null) {
+            val lp = skin.lin(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (telemetryCard.isNotEmpty()) lp.topMargin = skin.dp(KoveSpace.XS.toInt())
+            telemetryCard.addView(
+                skin.tv(tire, KoveSp.META, p.ink).apply { typeface = Typeface.MONOSPACE },
+                lp,
+            )
+        }
+        telemetryCard.visibility =
+            if (uiMirrored && (rows.isNotEmpty() || tire != null)) View.VISIBLE else View.GONE
         // la puerta es audible, y dice la altura que la banda paga (norma dura 5)
-        if (lastTelemetryRows != rows.size) {
-            lastTelemetryRows = rows.size
-            KoveLog.add("pintado", "${Telemetry.paintLine(flags)} · banda de abajo ${bottomBandPx()}px")
+        val painted = rows.size + if (tire != null) 1 else 0
+        if (lastTelemetryRows != painted) {
+            lastTelemetryRows = painted
+            KoveLog.add(
+                "pintado",
+                "${Telemetry.paintLine(flags, if (tire != null) 1 else 0)} · banda de abajo " +
+                    "${bottomBandPx()}px",
+            )
         }
     }
 

@@ -42,6 +42,12 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         // repintan sólo la sección `telemetría` (norma dura 3).
         scope.launch { TripWatcher.kmA.collect { renderAll() } }
         scope.launch { TripWatcher.kmB.collect { renderAll() } }
+        // La cabecera de la moto y las filas de la carta (Todo T2.4, receta C punto 4): `bike`
+        // publica odómetro, presión, autonomía y litros, y `telemetryFlags` conmuta las filas en
+        // Ajustes; sin colector, la carta sólo se refresca con el latido de la GPS. La firma
+        // (`odo`/`tire`/`telemetryFlags`) decide si el repintado paga la sección `telemetría`.
+        scope.launch { KoveState.bike.collect { renderAll() } }
+        scope.launch { KoveState.telemetryFlags.collect { renderAll() } }
         // El rumbo a la siguiente parada (Todo T2.1, receta C): lo publica `WaypointWatcher`; la firma
         // del panel es el texto pintado (`WaypointBearing.label`), así que sólo repinta `rumbo`.
         scope.launch { WaypointWatcher.next.collect { renderAll() } }
