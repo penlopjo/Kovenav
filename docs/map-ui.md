@@ -138,10 +138,17 @@ vive en los stores (`MapSourceStore.source` + `OfflineMapsStore.library`), no en
 y z15 fijo. Sin zona descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
 porque el aviso contextual ya lo dio Ajustes al conmutar.
 
-Lo que **no** cambia: el raíl (`onNorth`, `onCenter`, `onZoomIn/Out`) sigue siendo las puertas
-protegidas de la `GoogleMap`, así que en modo OSM no hacen efecto visual; llevarlas a esta carta es
-un paso aparte. La guía, la carta de ruta, los POIs y el radar tampoco: el motor no cambia, cambia
-la cartografía de fondo (decisión del rider).
+Lo que **sí** cambia con la decisión del rider de 2026-12-23 (3a y 4b): el raíl
+(`onNorth`, `onCenter`, `onZoomIn/Out`) paga por `PhoneOsmControls` mientras la carta OSM está en
+pantalla — norte, centrar y zoom ± sobre el `MapView`, con su línea de log («carta OSM») — y la
+ruta planificada se pinta sobre la carta con `ui/PhoneOsmRouteLayer.kt`, la misma amarilla de
+CartoDroid sobre caja negra y los anchos de `KoveStroke` que `MapRouteOverlay` lleva sobre la
+`GoogleMap`; las coordenadas llegan por la misma puerta que la TFT (`KoveRuntime.route` +
+`RouteStore.pointsOf`).
+
+Lo que **no** cambia: la guía, la carta de giros, los POIs y el radar los siguen mandando el SDK y
+sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing sigue siendo norte
+arriba en esta carta (decisión 5a): el heading-up vive en la TFT.
 
 ## Comprobaciones
 

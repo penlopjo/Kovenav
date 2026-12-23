@@ -586,7 +586,13 @@ de `MapPreviewCompose`; línea de puerta verificada en el banco, la visual queda
 porque el keyguard no se levanta desde el shell)**.
 **P6 hecho**: la atribución ODbL cuelga de «Atribuciones» en Ajustes y abajo de la carta OSM del
 mismo (© OpenStreetMap contributors · BBBike · mapsforge); la TFT no pinta atribución, opción que
-la decisión del rider deja abierta. Queda el **`[hardware]` de P5** (la TFT física con el rider).
+la decisión del rider deja abierta. Decisiones del rider de 2026-12-23 sobre lo abierto: **1a** (la
+primera zona descargada se pinta, sin selector), **2a** (la lavada nocturna sobre tema de día se
+queda, mapsforge 0.25 no trae tema nocturno), **3a** (el raíl del móvil ligado a la carta OSM por
+`PhoneOsmControls`), **4b** (la ruta planificada se pinta sobre la carta OSM del móvil,
+P5c, `ui/PhoneOsmRouteLayer.kt`), **5a** (norte arriba en el móvil; el heading-up vive en la TFT)
+y **6ok** (atribución en Ajustes y en la carta del móvil, no en la TFT). Queda el **`[hardware]` de
+P5** (la TFT física con el rider).
 
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.

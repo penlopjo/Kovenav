@@ -32,7 +32,10 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > carretera) en norte arriba y z15, y sin zona descargada muestra la palabra suave y loga una línea
 > (`docs/map-ui.md`). La línea de puerta se verificó en el banco (`mapa: carta OSM del móvil:
 > castilla-y-leon`); la confirmación visual queda para el rider porque el keyguard del teléfono no
-> se levanta desde el banco. Queda `[hardware]` (la pantalla física de la TFT).
+> se levanta desde el banco. **Decisiones del mismo día (3a, 4b)**: el raíl del móvil paga por
+> `PhoneOsmControls` mientras la carta OSM está en pantalla, y la ruta planificada se pinta sobre la
+> carta con `ui/PhoneOsmRouteLayer.kt` (P5c), los mismos colores y anchos que `MapRouteOverlay`
+> lleva sobre la `GoogleMap`. Queda `[hardware]` (la pantalla física de la TFT).
 
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 
