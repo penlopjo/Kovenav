@@ -540,6 +540,14 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 - [ ] Informe: evaluar Mapsforge o MapLibre con extractos de datos OSM descargables, **solo** para
       el panel pintado (tamaño, atribución, actualización). La guía sin red queda fuera.
 
+**Informe entregado (2026-12-23, `docs/offline-maps.md`)**: Mapsforge **recomendado** — licencia
+LGPL-3.0 (medida, sin copyleft de app), pinta a Canvas (encaja con `MirrorService`, sin mosaico de
+teselas), estimación cientos de MB para España z3–z16; MapLibre Native (BSD-2, medido) exige un
+spike GL→Surface y pesa 1–4 GB (z0–14, estimación); cache de proveedor licenciado descartada (no
+hay opción gratuita). Geofabrik España medido: 1,51 GB de PBF. **Pendiente de decisión del
+rider** (4 puntos del informe: aspecto OSM en vez de Google, actualización manual mensual, sin
+cálculo offline, rango de zoom). No programar sin aprobación.
+
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
 - [ ] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
