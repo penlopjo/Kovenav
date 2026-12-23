@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
+import es.penlopjo.kovenav.core.CurveWatcher
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -127,6 +128,10 @@ class KoveNavApplication : Application() {
         // recalcula la próxima parada no superada en cada fix; la carta y la TFT pintan ese dato
         // de solo lectura. Sin ruta o sin rumbo válido no publica nada.
         WaypointWatcher.start(this)
+        // Las curvas peligrosas (Todo T2.6): muestrean la posición (con velocidad, T0.4) y la
+        // carta, y avisan de las curvas cerradas con voz y buecer (`RideAlerter`); quedan
+        // dormidas hasta que su interruptor de Ajustes enciende `curveAlertEnabled`.
+        CurveWatcher.start(this)
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)

@@ -350,6 +350,11 @@ object KoveState {
      *  notificaciones lo lee: encendido, los mensajes de las apps permitidas muestran el remitente
      *  en la TFT (sólo el remitente, nunca el texto del mensaje — decisión del rider D4). */
     val messageSenderEnabled = MutableStateFlow(false)
+    /** El aviso de curvas peligrosas (Todo T2.6): **apagado por defecto**; el interruptor de
+     *  Ajustes lo escribe y lo persiste (`MainActivity.KEY_CURVE_ALERT`). Lo lee `CurveWatcher`:
+     *  encendido, avisa de las curvas cerradas de la carretera con voz y buecer (`RideAlerter`).
+     *  La regla pura vive en `CurveAhead`; los umbrales se ajustan en campo ([campo]). */
+    val curveAlertEnabled = MutableStateFlow(false)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the
