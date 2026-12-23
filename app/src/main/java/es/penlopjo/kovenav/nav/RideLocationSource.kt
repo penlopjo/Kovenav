@@ -15,6 +15,7 @@ import com.google.android.gms.location.Priority
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.carriedBearing
+import es.penlopjo.kovenav.core.fallbackBearing
 import es.penlopjo.kovenav.core.rideFix
 
 /**
@@ -137,12 +138,31 @@ object RideLocationSource {
         KoveLog.add("loc", "posición: baja de $owner, se deja de pedir GPS")
     }
 
+    /** Una línea por proceso con la primera fix que llega al flujo crudo: sin ella, «el mapa no gira»
+     *  no se distingue en el log de campo entre «el GPS no llega» y «llega sin rumbo» (queja del rider
+     *  2026-12-23: seguimiento sí, giro no). */
+    private var firstFixLogged = false
+
     /** El fix con el rumbo que vale: el del fix cuando se mueve, el último cuando está parado. */
+    private var lastPoint: Pair<Double, Double>? = null
+
     private fun onResult(result: LocationResult) {
         var bearing = lastBearing
         result.locations.forEach { loc: Location ->
             val speed = if (loc.hasSpeed()) loc.speed else -1f
-            val fixBearing = if (loc.hasBearing()) loc.bearing else -1f
+            // El proveedor puede mandar fix sin rumbo (medido 2026-12-23: crudo −1 con el
+            // seguimiento hecho); entonces manda el rumbo del segmento, sólo con desplazamiento.
+            val cur = loc.latitude to loc.longitude
+            val fixBearing = if (loc.hasBearing()) loc.bearing else fallbackBearing(lastPoint, cur)
+            lastPoint = cur
+            if (!firstFixLogged) {
+                firstFixLogged = true
+                KoveLog.add(
+                    "loc",
+                    "primera fix del GPS crudo: ${"%.4f".format(loc.latitude)}, ${"%.4f".format(loc.longitude)} " +
+                        "a ${"%.1f".format(speed)} m/s, rumbo crudo ${"%.0f".format(fixBearing)}, llevado ${"%.0f".format(bearing)}",
+                )
+            }
             bearing = carriedBearing(speed, fixBearing, bearing)
             rideFix.value = RideFix(
                 lat = loc.latitude,

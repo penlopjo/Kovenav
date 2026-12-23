@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.core.MOVING_MPS
 import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.carriedBearing
+import es.penlopjo.kovenav.core.fallbackBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.nav.RideUsers
 import org.junit.Assert.assertEquals
@@ -85,5 +86,16 @@ class RideLocationSourceTest {
         // Y sin último rumbo válido, queda -1 (aún no hay rumbo que conservar).
         assertEquals(-1f, carriedBearing(0f, -1f, -1f), 0f)
         assertEquals(-1f, carriedBearing(10f, -1f, -1f), 0f)
+    }
+
+    @Test fun the_bearing_falls_back_to_the_segment_when_the_fix_has_none() {
+        // Sin fix anterior no hay segmento que medir: -1 y manda la regla del proveedor.
+        assertEquals(-1f, fallbackBearing(null, 41.0 to -4.0), 0f)
+        // Parado con ruido del GPS (menos de 3 m): -1, para que el ruido no gire la carta.
+        assertEquals(-1f, fallbackBearing(41.0 to -4.0, 41.00001 to -4.0), 0f)
+        // Unos 100 m al norte: rumbo 0.
+        assertEquals(0f, fallbackBearing(41.0 to -4.0, 41.0009 to -4.0), 1f)
+        // Unos 76 m al este: rumbo 90.
+        assertEquals(90f, fallbackBearing(41.0 to -4.0, 41.0 to -3.9991), 1f)
     }
 }

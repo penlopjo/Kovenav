@@ -53,3 +53,17 @@ fun mapHeadingBearing(guiding: Boolean, fix: RideFix?, lastValidBearing: Float):
     val b = carriedBearing(fix.speedMps, fix.bearingDeg, lastValidBearing)
     return if (b < 0f) 0f else b
 }
+
+/**
+ * El rumbo de un fix cuando el proveedor no lo manda: el rumbo del segmento entre este fix y el
+ * anterior, sólo si el punto se movió lo suficiente para fiarse del bearing calculado (un fix
+ * parado con ruido del GPS giraría la carta a cualquier lado). Medido 2026-12-23 en el campo:
+ * el FusedLocation del teléfono mandaba fix con rumbo crudo −1 mientras se hacia el seguimiento,
+ * y sin rumbo el heading-up nunca despegaba («seguimiento sí, giro no»). Pura, para que la
+ * prueba JVM la camine.
+ */
+fun fallbackBearing(prev: Pair<Double, Double>?, cur: Pair<Double, Double>, minKm: Double = 0.003): Float {
+    val p = prev ?: return -1f
+    if (RoadPois.km(p, cur) < minKm) return -1f
+    return RoadPois.bearing(p, cur).toFloat()
+}
