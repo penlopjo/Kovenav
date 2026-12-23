@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -29,8 +31,12 @@ import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.view.MapView
 import org.mapsforge.map.layer.cache.InMemoryTileCache
 import org.mapsforge.map.layer.renderer.TileRendererLayer
+import com.google.android.gms.maps.model.LatLng
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * La carta del móvil con la cartografía descargada (P5a): el mismo `.map` que pinta la TFT, en la
@@ -172,6 +178,69 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         }
         onDispose { PhoneOsmControls.publish(null) }
     }
+    // El espejo de cámara: la carta OSM se une al mirror y publica su cámara a 10 Hz sólo cuando
+    // ha cambiado, así los botones del raíl, los dedos y el seguimiento llegan a la TFT por la
+    // misma puerta que la carta Google (los listeners de Mapsforge avisan al **principio** del
+    // gesto y no garantizan fin: el sondeo es la única puerta que cubre los tres). La regla
+    // (owner, eco, publish) vive en CameraMirror; aquí sólo hay vista.
+    LaunchedEffect(mapView, zone) {
+        val view = mapView ?: return@LaunchedEffect
+        val mirror = OsmPhoneMirror(view)
+        CameraMirror.attachPhone(mirror)
+        var last: CamSnap? = null
+        try {
+            while (currentCoroutineContext().isActive) {
+                val s = mirror.snap()
+                if (s != null && !CameraMirror.agrees(last, s)) {
+                    last = s
+                    CameraMirror.publishPhone(s, false)
+                }
+                delay(100)
+            }
+        } finally {
+            CameraMirror.detachPhone()
+        }
+    }
+}
+
+/**
+ * La carta OSM paga por el espejo con su `MapViewPosition` (norte arriba: bearing y tilt a 0):
+ * el mismo contrato que [CameraMirror.PhoneMirror] paga la carta Google en `MapPreviewCamera`.
+ * Pegamento de vista, no estado: la regla del owner y del eco vive en `CameraMirror`.
+ */
+private class OsmPhoneMirror(private val view: MapView) : CameraMirror.PhoneMirror {
+    override fun snap(): CamSnap? {
+        val pos = view.model.mapViewPosition
+        val c = pos.center ?: return null
+        return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), 0f, 0f, 0)
+    }
+
+    override fun move(s: CamSnap) {
+        val pos = view.model.mapViewPosition
+        pos.setCenter(LatLong(s.lat, s.lng))
+        pos.setZoomLevel(s.zoom.coerceIn(MIN_ZOOM.toFloat(), MAX_ZOOM.toFloat()).toInt().toByte())
+    }
+
+    override fun zoom(inZoom: Boolean) {
+        val pos = view.model.mapViewPosition
+        val z = (pos.zoomLevel.toInt() + if (inZoom) 1 else -1)
+            .coerceIn(MIN_ZOOM.toInt(), MAX_ZOOM.toInt()).toByte()
+        pos.setZoomLevel(z)
+    }
+
+    override fun recenter(pos: LatLng) {
+        view.model.mapViewPosition.setCenter(LatLong(pos.latitude, pos.longitude))
+        KoveLog.add("map", "ENTER centra la carta OSM en el rider")
+    }
+
+    override fun adoptFraming(s: CamSnap, usable: Boolean, target: LatLng, zoom: Float) {
+        if (usable) move(s) else move(
+            s.copy(lat = target.latitude, lng = target.longitude, zoom = zoom),
+        )
+    }
+
+    /** No hay seguidor de la SDK en esta carta: el seguimiento lo pinta el efecto de posición. */
+    override fun armFollow(zoom: Float) = Unit
 }
 
 /**
