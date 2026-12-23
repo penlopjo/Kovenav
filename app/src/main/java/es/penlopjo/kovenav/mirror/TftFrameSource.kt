@@ -13,7 +13,10 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.ModeBurstRules
+import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.kove.RemoteControlManager
@@ -89,6 +92,25 @@ class TftFrameSource(
     private var lastRouteKey = ""
     private var lastDrawn = -1
 
+    /** La carta OSM (Mapsforge) de este frame source: `null` hasta que el rider escoge OSM y una
+     *  zona carga. Vive aquí porque [compose] decide por frame qué carta pinta (Google o Mapsforge).
+     *  Ver [TftOsmMap] para la rejilla de 512 px y el giro clonado de [MapProject.tilesTransform]. */
+    private var osmMap: TftOsmMap? = null
+
+    /** Llegadas del cache OSM en el último cuadro pintado: la puerta de repaint del camino OSM,
+     *  igual que `lastDrawn` en el de Google. */
+    @Volatile private var lastOsmArrivals = 0
+
+    /** Si el último cuadro pintó la carta OSM: lo leen la lavada nocturna y [statusLine]. */
+    @Volatile private var osmPainting = false
+
+    /** Zona cuyo `.map` no cargó: no se reintenta cada latido (una línea, y la carta sigue con
+     *  Google hasta reinicio o hasta que el rider escoja otra zona). */
+    private var osmFailedZone: String? = null
+
+    /** Si la línea «escogiste OSM y no hay .map» ya se escribió (norma dura 5: una por cambio). */
+    private var osmNoZoneLogged = false
+
     /** The measured stages, printed in [costLine] so the field reads the frame cost, not a guess. */
     @Volatile private var panelMs = 0L
     @Volatile private var tilesMs = 0L
@@ -121,13 +143,23 @@ class TftFrameSource(
         val cam = CameraMirror.panelCam.value
         val key = keyOf(cam)
         val rk = routeKeyOf()
-        val cached = if (cam != null)
-            mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing,
-                lastCentre[0].toFloat(), lastCentre[1].toFloat())
-        else 0
+        val osm = osmMap
+        val osmZone = osmZoneToOpen()
+        val tileSignal = when {
+            // La carta OSM abierta y al día: la puerta de repaint es la llegada de teselas a su cache
+            // (Mapsforge no expone tamaño de cache; las llegadas sí, ver TftOsmMap.onChange).
+            osm != null && osm.slug == osmZone -> osm.arrivals() != lastOsmArrivals
+            // Se quiere OSM y la carta aún no está abierta (o la zona cambió): hay una puerta que
+            // abrir; pinta un cuadro.
+            osmZone != null -> true
+            // Google: teselas que han llegado a su cache.
+            cam != null -> mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing,
+                lastCentre[0].toFloat(), lastCentre[1].toFloat()) > lastDrawn
+            else -> false
+        }
         // The flag is peeked here and taken in [compose]: a tick that skips the frame must leave the
         // panel repaint for the next tick.
-        return key != lastCamKey || rk != lastRouteKey || panel.peekPanelDirty() || cached > lastDrawn
+        return key != lastCamKey || rk != lastRouteKey || panel.peekPanelDirty() || tileSignal
     }
 
     /** The painted frame. The GL writer receives it, and the bench dumps it as PNG. */
@@ -193,15 +225,52 @@ class TftFrameSource(
         val centre = panel.visibleCentre()
         lastCentre = centre
         if (cam != null) {
-            tftTrace("KoveNav TFT tile request") {
-                mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            // La carta que el rider escogió: Mapsforge (`.map` descargado) o teselas de Google. La
+            // decisión es la misma que lee [needsPaint] ([osmZoneToOpen]), para que las dos puertas
+            // no se contradigan.
+            val osmZone = osmZoneToOpen()
+            val osm: TftOsmMap? = if (osmZone != null) {
+                val m = osmMap ?: TftOsmMap(panel.context, width, height).also { osmMap = it }
+                if (m.open(osmZone)) {
+                    osmFailedZone = null
+                    osmNoZoneLogged = false
+                    m
+                } else {
+                    // open() ya escribió su línea; hasta que el `.map` exista pinta Google.
+                    osmFailedZone = osmZone
+                    null
+                }
+            } else {
+                osmMap?.close()
+                osmMap = null
+                if (MapSourceStore.source.value != MapSource.Osm) osmNoZoneLogged = false
+                else if (OfflineMapsStore.library.value.zones.isEmpty() && !osmNoZoneLogged) {
+                    osmNoZoneLogged = true
+                    KoveLog.add("mapa", "escogiste OSM y no has descargado ninguna zona: la carta sigue con Google")
+                }
+                null
             }
-            // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
-            // fill as the fetcher thread answers. A missing tile is the base background, never a black
-            // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
-            // and the route line is drawn with the same projection, inside the same transform.
-            drawn = tftTrace("KoveNav TFT tile draw") {
-                mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+            osmPainting = osm != null
+            if (osm != null) {
+                // Misma rejilla y mismo giro que la ruta ([MapProject.tilesTransform], 512 px):
+                // la ruta cae sobre la carretera sin tocar TftRoutePaint.
+                drawn = tftTrace("KoveNav TFT osm draw") {
+                    osm.draw(canvas, cam.lat, cam.lng, cam.zoom.toInt().coerceIn(3, 21), cam.bearing,
+                        centre[0].toFloat(), centre[1].toFloat())
+                    1
+                }
+                lastOsmArrivals = osm.arrivals()
+            } else {
+                tftTrace("KoveNav TFT tile request") {
+                    mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+                }
+                // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
+                // fill as the fetcher thread answers. A missing tile is the base background, never a black
+                // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
+                // and the route line is drawn with the same projection, inside the same transform.
+                drawn = tftTrace("KoveNav TFT tile draw") {
+                    mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+                }
             }
         }
         tilesMs = SystemClock.elapsedRealtime() - t2
@@ -214,7 +283,13 @@ class TftFrameSource(
         // only the fallback for the mt1 path (roads, prototype off) and for satellite/hybrid/terrain,
         // where no night variant exists.
         val roads = KoveState.mapType.value == com.google.android.gms.maps.GoogleMap.MAP_TYPE_NORMAL
-        if (KoveState.nightMode.value && !(roads && Tft2DTiles.enabled) && !MapLayers.isSatellite(KoveState.mapType.value) && KoveState.mapType.value != com.google.android.gms.maps.GoogleMap.MAP_TYPE_TERRAIN) {
+        // La carta OSM siempre es tema de día (OSMARENDER): de noche se lava con el mismo navy que
+        // el Google asleep. La regla de Google queda como estaba (no reescribir lo vivo).
+        val osmWash = osmPainting && KoveState.nightMode.value
+        val googleWash = KoveState.nightMode.value && !(roads && Tft2DTiles.enabled) &&
+            !MapLayers.isSatellite(KoveState.mapType.value) &&
+            KoveState.mapType.value != com.google.android.gms.maps.GoogleMap.MAP_TYPE_TERRAIN
+        if (osmWash || googleWash) {
             canvas.drawColor(Color.argb(170, 0x40, 0x4B, 0x65))
         }
         val tR = SystemClock.elapsedRealtime()
@@ -239,8 +314,22 @@ class TftFrameSource(
         return bitmap
     }
 
+    /** La fuente de cartografía viaja en la clave: conmutar Google↔OSM es un cambio que fuerza un
+     *  cuadro (el que abre o cierra [TftOsmMap]), igual que un paneo. */
+    /**
+     * La zona que este cuadro debe abrir con Mapsforge, o `null` si pinta Google: el rider no ha
+     * escogido OSM, no hay zona descargada, o el `.map` de la zona ya falló ([osmFailedZone], que no
+     * se reintenta cada latido). Pura: sin log ni efectos, para que [needsPaint] y [compose] decidan
+     * lo mismo sin doble escritura.
+     */
+    private fun osmZoneToOpen(): String? {
+        if (MapSourceStore.source.value != MapSource.Osm) return null
+        val zone = OfflineMapsStore.library.value.zones.firstOrNull()?.slug ?: return null
+        return if (zone == osmFailedZone) null else zone
+    }
+
     private fun keyOf(cam: CamSnap?): String =
-        cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}" } ?: "null"
+        cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}-${MapSourceStore.source.value.key}" } ?: "null"
 
     /** The route data the frame draws: the road the SDK published, the trail driven, the stops whose
      *  coordinates have arrived, and the palette the line colors come from. A point that arrives is a
@@ -250,8 +339,17 @@ class TftFrameSource(
             "${RouteStore.coords.value.size}-${KoveState.nightMode.value}-${KoveState.navRunning.value}"
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
-    fun statusLine(): String =
-        "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()} · frame TILE_PX ${TftFrameScale.TILE_PX} x ELEMENT_SCALE ${TftFrameScale.ELEMENT_SCALE}"
+    fun statusLine(): String {
+        val osmTag = if (osmPainting) " · OSM ${osmMap?.slug ?: "?"} · llegadas ${osmMap?.arrivals() ?: 0}" else ""
+        return "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()} · frame TILE_PX ${TftFrameScale.TILE_PX} x ELEMENT_SCALE ${TftFrameScale.ELEMENT_SCALE}$osmTag"
+    }
+
+    /** Cierre explícito de la carta OSM: [MirrorService] la llama al morir para soltar el `.map` y
+     *  el cache de teselas (48 teselas de 512 px no deben vivir más que el servicio). */
+    fun disposeOsm() {
+        osmMap?.close()
+        osmMap = null
+    }
 
     /** The frame cost, measured in the phone: the panel layer, the tile blits, the layer blit, and the
      *  whole compose. The GL upload is measured by [GlFrameWriter] in its own line. */

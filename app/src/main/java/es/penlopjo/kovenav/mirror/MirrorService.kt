@@ -540,6 +540,7 @@ class MirrorService : Service() {
         unregisterPlaybackMonitor()
         stopGpsFeed()
         handler.removeCallbacks(paintLoop)
+        frameSource?.disposeOsm()
         frameSource = null
         paintPanel = null
         paintScope?.cancel()
