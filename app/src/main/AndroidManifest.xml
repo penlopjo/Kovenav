@@ -50,6 +50,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Todo T4.1: la descarga de mapas offline es un FGS `dataSync` (Android 14+ exige el
+         permiso por tipo); el zip puede llegar a 149 MB y no puede morir con la app en el
+         bolsillo del rider. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Todo T2.2: envío del SMS de SOS. Permiso en tiempo de ejecución (lo pide la
@@ -197,6 +201,13 @@
             android:name=".ride.SosService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Todo T4.1: descarga del mapa offline de una zona. FGS `dataSync` propio: parar el
+             mirroring o el SOS no debe cortar una descarga, y viceversa. -->
+        <service
+            android:name=".core.OfflineMapDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Receives the Navigation SDK turn-by-turn step data -->
         <service
