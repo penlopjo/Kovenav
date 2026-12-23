@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **106 clases y 729 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **107 clases y 742 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 106 clases
+powershell -File tools/test-jvm.ps1                                    # las 107 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -310,13 +310,15 @@ Qué cubre cada clase (la lista corta, para elegir el filtro):
   bandas de voz 400/120/150 con memoria por paso, la URL `lon,lat`, la línea polyline/GeoJSON/GPX, y el
   **recálculo fuera de la ruta** (`OsmRecalcTest`: 8 s sostenidos, no repite en 120 s, el rider entra
   primero, las paradas de detrás caen, el destino se mantiene, la firma del plan abre memoria nueva).
-- `GpxKmlTest` (7) — la ida y vuelta del GPX en código puro: `buildGpx` escribe (`wpt` + `trkpt`),
+- `GpxKmlTest` (9) — la ida y vuelta del GPX en código puro: `buildGpx` escribe (`wpt` + `trkpt`),
   `parseKoveNavGpx` lee **sólo los `wpt`** (reimportar un export no duplica paradas), el reconocimiento
   por `creator="KoveNav"`, los nombres con `& < > "` sobreviven al escape, el orden de los atributos no
   importa, un fichero sin `wpt` lee vacío, una vuelta cerrada (inicio = fin) entra con sus dos
   paradas gemelas, y **un fichero inválido lee vacío sin lanzar** (Todo T1.1: XML roto, texto que no
   es fichero alguno y fichero vacío — la puerta de compartido los pinta como «no se pudo abrir»):
-  el parser acepta también `rtept` (además de `wpt`/`trkpt`).
+  el parser acepta también `rtept` (además de `wpt`/`trkpt`), y **el `<ele>` sobrevive la ida y la
+  vuelta** (Todo T3.1: entera sin decimales espurios, decimal con punto y `Locale.US`; un punto sin
+  altitud vuelve con `null`).
 - `RouteImportTest` (7) — las paradas de un fichero importado llegan al SDK como **coordenadas**
   (Todo T0.2): `routeOf` da a cada punto la clave `coord:lat,lng` con el nombre en `primary` (los
   ids `import:fichero:i` viejos los rechaza el backend del routing y la guía perdía las paradas);
@@ -431,6 +433,12 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   espurias (>55 m/s) y precisión mala (>50 m), y el JSON hace ida y vuelta con fallback a los
   defectos si el fichero falta o está corrupto. Los umbrales (80 %, filtros del paso GPS) se
   ajustan en campo.
+- `ElevationProfileTest` (8) — el perfil de altitud (Todo T3.1) en código **puro**: los km acumulados
+  son la geometría de la app (`RoadPois.km`), la gráfica se reduce a ≤200 puntos **conservando
+  siempre el primero y el último**, las series cortas se dejan solas, el desnivel cuenta cambios de
+  10 m o más y la ondulación de ±5 m no acumula desnivel espurio (método del ancla), `of` no
+  inventa datos (menos de dos puntos, sin alturas o cuentas que no casan → `null`) y en una
+  escalera larga el umbral de 10 m cuenta 490 de 500 m. El umbral (10 m) se ajusta en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

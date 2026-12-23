@@ -430,12 +430,34 @@ conectar la moto y la reconciliación del odómetro con la moto conectada/descon
 ## Fase 3: planificación de rutas
 
 ### T3.1 Perfil de altitud
-- [ ] Conservar `<ele>` del GPX en el parser.
-- [ ] Sin `<ele>`: Valhalla `/height` (`{"shape":[...],"range":true}`). **Verificar** que el servidor
+- [x] Conservar `<ele>` del GPX en el parser.
+- [x] Sin `<ele>`: Valhalla `/height` (`{"shape":[...],"range":true}`). **Verificar** que el servidor
       público de `KoveState.osmRouterHost` lo ofrece.
-- [ ] `core/ElevationProfile.kt`: máximo 200 puntos, desnivel con umbral de ruido de 10 m.
-- [ ] Gráfica y desnivel en `Gestión de tracks`. En la TFT, solo si el rider lo pide.
-- [ ] Invalidar al cambiar la ruta. Tests.
+- [x] `core/ElevationProfile.kt`: máximo 200 puntos, desnivel con umbral de ruido de 10 m.
+- [x] Gráfica y desnivel en `Gestión de tracks`. En la TFT, solo si el rider lo pide.
+- [x] Invalidar al cambiar la ruta. Tests.
+
+**Hecho (código)** (2026-12-23, `c040327` → `74d9c0d` + docs): el `<ele>` viaja con el punto
+(`GpxKml.Point.ele`: lector XML, regex de los GPX KoveNav y `buildGpx` lo escribe de vuelta con
+`Locale.US`) y llega a la carta (`Prediction.ele`). **Valhalla `/height` verificado en vivo**
+(2026-12-23, curl contra `valhalla1.openstreetmap.de`): existe; la forma **plana** (sin `range`)
+contesta el array `height` limpio (una altitud por punto) y con `range: true` contesta
+`range_height` con pares. El roadmap citaba `range: true`, pero **manda lo medido**: la app usa
+la forma plana y acumula los km con su propia geometría (`ElevationProfile.cumulativeKms`) — una
+sola geometría, no dos (`OsmValhalla.heightBodyOf`/`decodeHeights` + `OsmRouter.fetchHeight`, UA
+que se nombra, 8 s/20 s, `null` con log en el error). `core/ElevationProfile.kt`: ≤200 puntos
+conservando siempre el primero y el último; desnivel con umbral de ruido de **10 m** (método del
+ancla, sobre la serie completa). `core/ElevationWatcher.kt`: invalida al cambiar la ruta por
+firma (paradas + coords + `<ele>`); serie del GPX si todas las paradas traen `<ele>`, si no
+Valhalla con la forma entera (`Dispatchers.IO`, descarta el resultado si la ruta cambió mientras
+se preguntaba). Superficie de solo lectura: **sin clave de anillo**. `ui/PhoneUiTracks.kt`: la
+sección «Perfil de altitud» entre waypoints y acciones — gráfica `Canvas` (cian `accent`/`accentSoft`
+de la paleta, norma dura 1) + «Sube X m · baja Y m · máximo Z m»; sin perfil, palabras («El perfil
+se calcula al añadir paradas…» / «Calculando el perfil…»), nunca una gráfica inventada. La TFT lo
+pedirá el rider más adelante (fuera de alcance por ahora).
+[campo] comprobar con la moto/móvil: la gráfica en una ruta GPX con `<ele>` y en una sin él (se
+pregunta al servidor); el umbral de ruido de 10 m es estimación; los números de subida/bajada
+contrastados con lo que el rider sabe de esa ruta.
 
 ### T3.2 Rutas circulares
 **Depende de:** T0.3.
@@ -555,7 +577,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.5 Mensajes | [x] | sí |
 | T2.6 Velocidad y curvas | [x] | sí |
 | T2.7 Mantenimiento | [x] | sí |
-| T3.1 Altitud | [ ] | |
+| T3.1 Altitud | [x] | sí |
 | T3.2 Rutas circulares | [ ] | sí |
 | T3.3 Curvas | [ ] | |
 | T4.1 Offline | [ ] | |
