@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **95 clases y 637 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **96 clases y 645 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 95 clases
+powershell -File tools/test-jvm.ps1                                    # las 96 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -363,6 +363,13 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   son `NO_DATA` y caen el aviso encendido; la reserva es ajustable; y el banner y la frase de voz sólo
   se pintan/dicen con aviso. El muestreo (`RangeWatcher`: posición, ruta, voz, líneas de log) necesita
   Android y se ve en campo por su línea de log (`autonomía:`).
+- `SunTimesTest` (8) — el cálculo solar **puro** del modo noche (Todo T1.5): al mediodía del ecuador
+  es de día y a medianoche de noche; el sol de medianoche (verano norte) y la noche polar (invierno)
+  salen solos, **ningún caso polares lanza** y la elevación se queda en [-90, 90]; `effectiveNight`
+  fija la paleta en `DÍA`/`NOCHE` y `AUTO` sigue al sol; el `🌙` cicla `Día → Noche → Auto` y vuelve;
+  y la etiqueta del modo (`nightPreferenceLabel`) es la palabra de las dos superficies. El watcher
+  (`NightWatcher`: posición, latido de 60 s, líneas de log) necesita Android y se ve en campo por su
+  línea (`noche:`).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

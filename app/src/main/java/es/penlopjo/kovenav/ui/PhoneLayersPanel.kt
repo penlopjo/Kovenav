@@ -57,6 +57,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.NightPreference
+import es.penlopjo.kovenav.core.nightPreferenceLabel
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -108,6 +110,7 @@ import es.penlopjo.kovenav.ui.kovePalNow
 @Composable
 internal fun LayersPanel(
     night: Boolean,
+    mode: NightPreference,
     mapType: Int,
     traffic: Boolean,
     voiceGuidance: Boolean,
@@ -210,7 +213,9 @@ internal fun LayersPanel(
                 // The Google Maps voice guidance switch: voice + alerts + vibration, to
                 // the Bluetooth the rider listens to. Off = silent cards + Kove HUD.
                 item { MapBtn(RemoteUiKeys.LAYERS_VOICE, night, voiceGuidance, { onVoiceGuidance(!voiceGuidance) }, desc = "Voz") }
-                item { MapBtn(RemoteUiKeys.LAYERS_NIGHT, night, night, { onNight(!night) }, desc = "Noche") }
+                // El `🌙` cicla el modo (Todo T1.5): `Día → Noche → Auto`, misma clave. La
+                // etiqueta dice el modo; el relleno (`selected = night`) es el valor efectivo.
+                item { MapBtn(RemoteUiKeys.LAYERS_NIGHT, night, night, { onNight(!night) }, desc = nightPreferenceLabel(mode)) }
                 // The radar watch: the 1 Hz loop alerts 1000/500/200 m before each radar
                 // of the corridor. Off = no radar card, no voice, no buzz.
                 // `📷` is the camera glyph the progress bar and the radar pins of the overlay

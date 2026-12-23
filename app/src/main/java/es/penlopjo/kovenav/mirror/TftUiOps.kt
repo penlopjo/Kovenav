@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.content.Context
 import androidx.core.content.edit
 import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.cycleNightMode
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -166,9 +167,10 @@ class TftUiOps(private val ctx: Context) {
     }
 
     fun night(on: Boolean) {
-        KoveState.nightMode.value = on
-        prefs().edit { putBoolean(MainActivity.KEY_NIGHT, on) }
-        KoveLog.add("map", "paleta ${if (on) "noche" else "día"} (desde la TFT)")
+        // **La puerta única** del modo noche (Todo T1.5): la misma que el teléfono y Ajustes.
+        // Cicla Día → Noche → Auto y lo persiste; el valor efectivo lo deriva `NightWatcher`.
+        // El parámetro `on` ya no se usa (el control cicla, no conmuta), pero la firma queda.
+        cycleNightMode(ctx)
     }
 
     fun radarWatch(on: Boolean) {

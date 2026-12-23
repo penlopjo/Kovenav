@@ -25,6 +25,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RangeWarning
+import es.penlopjo.kovenav.core.nightPreferenceLabel
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.Telemetry
 import kotlin.math.min
@@ -265,7 +266,9 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") }),
                 chip("Tráfico", KoveState.trafficEnabled.value, p, key = RemoteUiKeys.LAYERS_TRAFFIC, action = { ops.traffic(!KoveState.trafficEnabled.value) }),
                 chip("Voz", KoveState.voiceGuidance.value, p, key = RemoteUiKeys.LAYERS_VOICE, action = { ops.voice(!KoveState.voiceGuidance.value) }),
-                chip("Noche", night, p, key = RemoteUiKeys.LAYERS_NIGHT, action = { ops.night(!night) }),
+                // El `🌙` cicla el modo (Todo T1.5): la etiqueta dice el modo (Día/Noche/Auto),
+                // el relleno es el valor efectivo; la puerta es la única (`cycleNightMode`).
+                chip(nightPreferenceLabel(KoveState.nightPreference.value), night, p, key = RemoteUiKeys.LAYERS_NIGHT, action = { ops.night(!night) }),
                 chip("Radares avisos", KoveState.radarWatchOn.value, p, key = RemoteUiKeys.LAYERS_RADAR_WATCH, action = { ops.radarWatch(!KoveState.radarWatchOn.value) }),
                 chip(RemoteUiKeys.CHIP_MIRROR, KoveState.mirrorOn.value, p, action = { ops.mirrorCam(!KoveState.mirrorOn.value) }),
                 chip(RemoteUiKeys.CHIP_UI_IN_TFT, KoveState.tftUiMirror.value, p, action = { ops.tftUi(!KoveState.tftUiMirror.value) }),

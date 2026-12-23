@@ -208,6 +208,9 @@ fun PhoneMapScreen(
     val traffic by KoveState.trafficEnabled.collectAsState()
     val voiceGuidance by KoveState.voiceGuidance.collectAsState()
     val night by KoveState.nightMode.collectAsState()
+    // El modo de paleta (Todo T1.5): `night` es el valor efectivo (lo pinta la paleta), `mode` es
+    // el que eligió el rider (Día/Noche/Auto) y lo que muestra la etiqueta del `🌙`.
+    val mode by KoveState.nightPreference.collectAsState()
     // The routes the SDK computed for the same destination and the state of the probe sweep. The
     // `✓` of the list is the route type the Ajustes block is on, so the key is the key of that
     // type (see [RouteType]): the routing knobs are no longer chips, so the key is not built from
@@ -506,6 +509,7 @@ fun PhoneMapScreen(
             TopPanelSlot(
                 layersOpen = layersOpen,
                 night = night,
+                mode = mode,
                 mapType = mapType,
                 traffic = traffic,
                 voiceGuidance = voiceGuidance,

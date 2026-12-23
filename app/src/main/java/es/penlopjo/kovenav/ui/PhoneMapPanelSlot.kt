@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.searchTakesPanelSlot
 import es.penlopjo.kovenav.core.toggleLayers
@@ -108,6 +109,7 @@ import es.penlopjo.kovenav.ui.kovePalNow
 internal fun TopPanelSlot(
     layersOpen: Boolean,
     night: Boolean,
+    mode: NightPreference,
     mapType: Int,
     traffic: Boolean,
     voiceGuidance: Boolean,
@@ -185,6 +187,7 @@ if (layersOpen) {
         // no longer shared by a routes panel (see the card below).
         LayersPanel(
             night,
+            mode,
             mapType,
             traffic,
             voiceGuidance,

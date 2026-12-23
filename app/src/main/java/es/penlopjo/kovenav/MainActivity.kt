@@ -24,6 +24,7 @@ import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.BatteryReader
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
@@ -144,7 +145,15 @@ class MainActivity : ComponentActivity() {
                 RouteStore.save(this, KoveRuntime.route.value)
             }
         }
-        KoveState.nightMode.value = prefs.getBoolean(KEY_NIGHT, false)
+        // El modo de paleta (Todo T1.5): `KEY_NIGHT_MODE` si existe; si no, las instalaciones
+        // viejas solo tienen el boleano `KEY_NIGHT` y se migra conservando su elección manual
+        // (true = Noche, false = Día). El valor efectivo lo deriva `NightWatcher` del modo.
+        val nightModeOrdinal = if (prefs.contains(KEY_NIGHT_MODE)) {
+            prefs.getInt(KEY_NIGHT_MODE, NightPreference.DIA.ordinal)
+        } else {
+            if (prefs.getBoolean(KEY_NIGHT, false)) NightPreference.NOCHE.ordinal else NightPreference.DIA.ordinal
+        }
+        KoveState.nightPreference.value = NightPreference.entries.getOrElse(nightModeOrdinal) { NightPreference.DIA }
         KoveState.mapType.value = prefs.getInt(KEY_MAP_TYPE, GoogleMap.MAP_TYPE_NORMAL)
         // The traffic layer and the voice guidance survive a process kill: a ride is
         // planned before the rider gets on the bike, and the app is often killed.
@@ -361,6 +370,10 @@ class MainActivity : ComponentActivity() {
         const val KEY_MAC = "ble_mac"
         const val KEY_SSID = "hotspot_ssid"
         const val KEY_NIGHT = "night_style"
+        /** El modo de paleta (Todo T1.5): `0` = Día, `1` = Noche, `2` = Auto (ordinales de
+         *  `NightPreference`). Sustituye al boleano `KEY_NIGHT`; las instalaciones viejas se
+         *  migran leyéndolo como respaldo (quien ya tenía elección manual, la conserva). */
+        const val KEY_NIGHT_MODE = "night_mode"
         const val KEY_AUTO = "auto_mirror"
         const val KEY_MAP_TYPE = "map_type"
         const val KEY_TRAFFIC = "traffic_layer"

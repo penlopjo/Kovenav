@@ -270,15 +270,31 @@ Proveedor: **Open-Meteo** (sin clave, uso personal no comercial; cumplir sus con
 
 ### T1.5 Modo noche automático
 **Objetivo:** cambiar día/noche con el amanecer y anochecer. **Depende de:** T0.4 (última posición).
-- [ ] `core/SunTimes.kt` (cálculo solar puro; casos polares sin error).
-- [ ] Modo `auto/día/noche` persistido; `KoveState.nightMode` sigue siendo el valor efectivo.
+- [x] `core/SunTimes.kt` (cálculo solar puro; casos polares sin error).
+- [x] Modo `auto/día/noche` persistido; `KoveState.nightMode` sigue siendo el valor efectivo.
       Quien ya tenga la app conserva su elección manual.
-- [ ] Una sola puerta para las tres que escriben hoy: `toggleNightDoor`
+- [x] Una sola puerta para las tres que escriben hoy: `toggleNightDoor`
       (`MainActivitySettingsDoors.kt`), `MapPreviewCompose.kt` (~l.108) y `mirror/TftUiOps.kt` (~l.169).
-- [ ] Mismo control y misma clave: cicla `Día → Noche → Auto`.
-- [ ] Revisar cada 60 s; sin posición, no cambiar. El SDK sigue forzado
+- [x] Mismo control y misma clave: cicla `Día → Noche → Auto`.
+- [x] Revisar cada 60 s; sin posición, no cambiar. El SDK sigue forzado
       (`FORCE_DAY/FORCE_NIGHT`, ver `docs/nav-sdk.md`).
-- [ ] Tests con fechas y coordenadas conocidas.
+- [x] Tests con fechas y coordenadas conocidas.
+
+**Hecho (código):** `core/SunTimes.kt` (puro) calcula la elevación solar (fórmula NOAA: días desde
+J2000, declinación, ecuación del tiempo, ángulo horario) y `isDay` la compara con el horizonte
+(-0,833°); ningún caso lanza (la fórmula acota la elevación a [-90, 90]), así que los círculos
+polares y el sol de medianoche salen solos. `NightPreference` (`DÍA`/`NOCHE`/`AUTO`) +
+`effectiveNight` + `nextNightPreference` (el ciclo del `🌙`) + `nightPreferenceLabel` (la palabra
+que pintan las dos superficies). `KoveState.nightPreference` es el modo elegido (persistido en
+`MainActivity.KEY_NIGHT_MODE`, con migración del boleano viejo `KEY_NIGHT`); `KoveState.nightMode`
+sigue siendo el valor efectivo. `core/NightWatcher.kt` (arrancado en `KoveNavApplication`) es el
+**único escritor** de `nightMode`: deriva el modo y, en `AUTO`, revisa cada 60 s y **sin posición no
+cambia**; sólo loga (`noche:`) cuando el valor efectivo cambia. **Una sola puerta**
+`cycleNightMode(ctx)` (`MainActivitySettingsDoors.kt`) cicla el modo, lo persiste y loga; las tres
+puertas (`toggleNightDoor`, `MapPreviewCompose`, `TftUiOps.night`) entran por ahí. El `🌙` (misma
+clave `LAYERS_NIGHT`, móvil y TFT) ahora muestra la etiqueta del modo (`Día`/`Noche`/`Auto`) y cicla
+al pulsar. El SDK sigue forzado (`FORCE_DAY`/`FORCE_NIGHT` sobre `nightMode`). Tests: `SunTimesTest`
+(8). Pendiente de campo: ver el cambio solo al amanecer/anochecer con la moto parada.
 
 ---
 

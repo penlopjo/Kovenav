@@ -12,6 +12,7 @@ import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RangeWatcher
+import es.penlopjo.kovenav.core.NightWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLibraryStore
@@ -111,6 +112,9 @@ class KoveNavApplication : Application() {
         // El aviso de autonomía y repostaje (Todo T1.3): muestrea la cabecera y la ruta y publica
         // su estado; la voz sale por el avisador, así que va después de su init.
         RangeWatcher.start()
+        // El valor efectivo del modo noche (Todo T1.5): deriva `nightPreference` (Día/Noche/Auto)
+        // en `nightMode` con el sol; en Auto revisa cada 60 s y sin posición no cambia.
+        NightWatcher.start()
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)

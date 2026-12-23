@@ -332,8 +332,15 @@ object KoveState {
     val tftVisibleInsets = MutableStateFlow(TftVisibleArea.Insets())
     val tftSdkReduction = MutableStateFlow(MirrorFrame.TFT_SDK_REDUCTION_DEFAULT)
     /** Night map style on the TFT panel: the Kove screen faces the sun, so the rider
-     *  picks it, not the app. */
+     *  picks it, not the app. This is the **effective** value the map and the painted panel read;
+     *  the only writer is [NightWatcher] (Todo T1.5), which derives it from [nightPreference] and
+     *  the sun. `DÍA`/`NOCHE` fix it; `AUTO` follows [SunTimes.isDay] (and without position it
+     *  does not change). */
     val nightMode = MutableStateFlow(false)
+    /** The palette **mode** the rider chose (Todo T1.5): `DÍA`/`NOCHE` fix the palette, `AUTO`
+     *  follows the sun. Persisted (`MainActivity.KEY_NIGHT_MODE`); [nightMode] stays the effective
+     *  value the two surfaces paint (norma dura 3: one table, two surfaces). */
+    val nightPreference = MutableStateFlow(NightPreference.DIA)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the

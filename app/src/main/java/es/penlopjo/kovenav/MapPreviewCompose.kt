@@ -104,11 +104,11 @@ internal fun MapPreviewActivity.setMapContent() {
                 // bloque de una sola opción de la forma Ajustes (ver [RouteType]), y el
                 // interruptor `Alternativas` vive en ese bloque. Esta Activity sólo recompute la
                 // ruta guiada cuando el Flow cambia (collector abajo).
-                onNight = { on ->
-                    KoveState.nightMode.value = on
-                    prefs().edit { putBoolean(MainActivity.KEY_NIGHT, on) }
-                    KoveLog.add("map", "paleta ${if (on) "noche" else "día"}")
-                },
+                // El `🌙` de la carta de capas: **la puerta única** del modo noche (Todo T1.5),
+                // la misma que Ajustes y la TFT. Cicla Día → Noche → Auto; el valor efectivo lo
+                // deriva `NightWatcher`. El parámetro `on` ya no se usa (el control cicla, no
+                // conmuta), pero la firma queda porque la pintan las dos superficies.
+                onNight = { cycleNightMode(this) },
                 // The camera mirror switch: the phone map and the TFT panel share one
                 // camera (see [CameraMirror]). Off = two independent maps, the old
                 // behaviour, which is the escape hatch when the mirror misbehaves.

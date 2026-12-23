@@ -1,14 +1,18 @@
 package es.penlopjo.kovenav
 
+import android.content.Context
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLine
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.core.TftPreview
+import es.penlopjo.kovenav.core.nextNightPreference
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.isAutoMirror
@@ -111,11 +115,29 @@ internal fun MainActivity.panelAlphaDoor(t: Int) {
     prefs.edit { putInt(MainActivity.KEY_PANEL_ALPHA, v) }
 }
 
+/**
+ * **La puerta única del modo noche** (Todo T1.5): cicla el modo `Día → Noche → Auto`, lo persiste
+ * y lo loga. Las tres puertas que escribían `nightMode` directamente (`toggleNightDoor`,
+ * `MapPreviewCompose` y `TftUiOps.night`) entran aquí. El valor **efectivo** (`nightMode`) no se
+ * escribe aquí: lo deriva [es.penlopjo.kovenav.core.NightWatcher] del modo (norma dura 3: las
+ * puertas escriben el modo, el watcher escribe el valor; una mesa, dos superficies).
+ */
+internal fun cycleNightMode(ctx: Context) {
+    val next = nextNightPreference(KoveState.nightPreference.value)
+    KoveState.nightPreference.value = next
+    RouteOps.prefs(ctx).edit { putInt(MainActivity.KEY_NIGHT_MODE, next.ordinal) }
+    KoveLog.add(
+        "noche",
+        "estilo de mapa: ${when (next) {
+            NightPreference.DIA -> "diurno"
+            NightPreference.NOCHE -> "nocturno"
+            NightPreference.AUTO -> "automático (sigue al sol)"
+        }}",
+    )
+}
+
 internal fun MainActivity.toggleNightDoor() {
-    val on = !KoveState.nightMode.value
-    KoveState.nightMode.value = on
-    prefs.edit { putBoolean(MainActivity.KEY_NIGHT, on) }
-    KoveLog.add("TFT", "estilo de mapa ${if (on) "nocturno" else "diurno"}")
+    cycleNightMode(this)
 }
 
 internal fun MainActivity.toggleAutoDoor() {
