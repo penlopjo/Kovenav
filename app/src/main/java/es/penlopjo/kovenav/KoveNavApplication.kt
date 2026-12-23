@@ -169,5 +169,10 @@ class KoveNavApplication : Application() {
                 else "caída: no se pudo reanudar la vigilancia al arrancar: ${started.exceptionOrNull()?.javaClass?.simpleName}",
             )
         }
+        // El remitente de mensajes en la TFT (Todo T2.5): apagado por defecto; si el rider lo
+        // tenía encendido, se queda encendido — el listener de notificaciones lee el Flow, aquí
+        // no hay nada que arrancar.
+        KoveState.messageSenderEnabled.value =
+            prefs.getBoolean(MainActivity.KEY_MESSAGE_SENDER, false)
     }
 }

@@ -84,6 +84,20 @@ internal fun MainActivity.toggleSosDoor() {
     )
 }
 
+// El interruptor **Mensajes en la TFT** (Todo T2.5): escribe el único Flow
+// (`KoveState.messageSenderEnabled`) y lo persiste. Una línea de log por cambio, en las
+// palabras que el rider lee. Sólo móvil (sin clave de anillo): el panel nunca pinta Ajustes.
+// El texto del mensaje nunca pasa por aquí: sólo se enciende o apaga el remitente.
+internal fun MainActivity.toggleMessageSenderDoor() {
+    val on = !KoveState.messageSenderEnabled.value
+    KoveState.messageSenderEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_MESSAGE_SENDER, on) }
+    KoveLog.add(
+        "mensaje",
+        if (on) "remitente en TFT encendido (WhatsApp, Telegram y SMS; sólo el remitente)" else "remitente en TFT apagado",
+    )
+}
+
 /** Pide los dos permisos en tiempo de ejecución que el SOS necesita: `SEND_SMS`
  *  (enviar el mensaje) y `READ_CONTACTS` (leer el número del contacto elegido con
  *  el selector del sistema). Sólo pregunta los que no están concedidos; el resultado

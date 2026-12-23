@@ -229,6 +229,32 @@ internal fun PhoneUiSettingsScreen(
             color = kovePalNow().soft,
         )
     }
+    // **Remitente de mensajes en la TFT** (Todo T2.5): apagado por defecto. El estado lo
+    // escribe `toggleMessageSenderDoor` (una mesa, la lectura de aquí). Sólo móvil, sin clave
+    // de anillo: el panel nunca pinta Ajustes. En la TFT se pinta quién escribe, nunca el
+    // texto del mensaje (decisión del rider D4).
+    val messageSenderEnabled by KoveState.messageSenderEnabled.collectAsState()
+    Section("Mensajes en la TFT") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleMessageSender() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Remitente en la TFT",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("Mensajes", messageSenderEnabled)
+        }
+        Text(
+            "Muestra quién escribe (WhatsApp, Telegram y SMS) en la TFT de la moto. " +
+                "Sólo el remitente: el texto del mensaje nunca sale del teléfono.",
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+    }
     Section("Permisos") {
         // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el
         // texto cambia con el estado (`✓ …` / `… — falta`), y el anillo tiene que

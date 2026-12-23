@@ -175,6 +175,7 @@ fun PhoneUi(
     onRequestBattery: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onToggleSos: () -> Unit,
+    onToggleMessageSender: () -> Unit,
     onPickSosContact: () -> Unit,
     onTestSos: () -> Unit,
     /** The arrow atrás at the root of the menu, after the ladder has closed every level: the menu
@@ -214,6 +215,7 @@ fun PhoneUi(
         onToggleAuto = onToggleAuto,
         onToggleAutoConnect = onToggleAutoConnect,
         onToggleSos = onToggleSos,
+        onToggleMessageSender = onToggleMessageSender,
         onPickSosContact = onPickSosContact,
         onTestSos = onTestSos,
         onExportGpx = onExportGpx,

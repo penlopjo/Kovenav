@@ -351,6 +351,7 @@ class MainActivity : ComponentActivity() {
                 onToggleAuto = { toggleAutoDoor() },
                 onToggleAutoConnect = { toggleAutoConnect() },
                 onToggleSos = { toggleSosDoor() },
+                onToggleMessageSender = { toggleMessageSenderDoor() },
                 onPickSosContact = { pickSosContactDoor() },
                 onTestSos = { testSosDoor() },
                 onVoiceSearch = { voiceSearchDoor() },
@@ -433,6 +434,9 @@ class MainActivity : ComponentActivity() {
         const val KEY_RADAR_WATCH = "radar_watch"
         /** La caída y el SOS (Todo T2.2): apagado por defecto; el interruptor de Ajustes lo persiste. */
         const val KEY_SOS_ENABLED = "sos_enabled"
+        /** El remitente de mensajes en la TFT (Todo T2.5): apagado por defecto; el interruptor de
+         *  Ajustes lo persiste. */
+        const val KEY_MESSAGE_SENDER = "message_sender_enabled"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
         /** El modo de encajar el teléfono en la TFT ([MirrorFrame.FIT] / [MirrorFrame.STRETCH]). */
