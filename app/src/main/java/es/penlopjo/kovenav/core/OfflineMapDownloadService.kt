@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -52,6 +53,7 @@ class OfflineMapDownloadService : Service() {
 
     override fun onDestroy() {
         job?.cancel()
+        activeSlug.value = null
         scope.cancel()
         super.onDestroy()
     }
@@ -74,11 +76,13 @@ class OfflineMapDownloadService : Service() {
             stopSelf()
             return
         }
+        activeSlug.value = slug
         job = scope.launch {
             OfflineMapDownloader.download(this@OfflineMapDownloadService, slug) { done, total ->
                 notifyProgress(name, done, total)
             }
             // El resultado ya dijo su línea (el descargador y el store); aquí sólo se retira.
+            activeSlug.value = null
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -130,6 +134,10 @@ class OfflineMapDownloadService : Service() {
 
         /** El slug de la zona a descargar (lo pone [start]). */
         const val EXTRA_SLUG = "slug"
+
+        /** La zona que se está descargando ahora (null = ninguna). La lee la sección «Mapas
+         *  offline» para pintar «descargando…» y no dejar pulsar dos veces la misma zona. */
+        val activeSlug = MutableStateFlow<String?>(null)
 
         /** Arranca la descarga de [slug] (FGS `dataSync`). Lo llama la puerta de P4; llamarlo
          *  otra vez con una descarga en marcha se ignora (el servicio lo dice en el log). */

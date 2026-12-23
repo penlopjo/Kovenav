@@ -257,6 +257,28 @@ object RemoteUiKeys {
     const val SETTINGS_MIRROR_TOP = "ajustes/mirror-top"
     const val SETTINGS_MIRROR_BOTTOM = "ajustes/mirror-bottom"
 
+    /** Todo T4.1 (P4): la sección «Mapas offline». La lista de zonas es una `RemoteUiLazyColumn`
+     *  (18 filas, más que una pantalla): cada fila pinta **un** botón — `Descargar` si la zona no
+     *  está bajada, `Borrar` si lo está —, así que [rowsOfOfflineZones] sólo conoce la fila dibujada
+     *  y el anillo no miente (hard rule 2). Claves de teléfono: Ajustes no se espeja y
+     *  `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`. */
+    const val SECTION_OFFLINE_MAPS = "offline-maps"
+
+    /** `Descargar` de una zona: arranca el FGS `dataSync`. La clave es el slug, no el label (el
+     *  label es la frase que el rider lee, y cambia con el estado). */
+    fun offlineDownload(slug: String) = "ajustes/offline-download::$slug"
+
+    /** `Borrar` de una zona: quita el `.map` y olvida el registro (`OfflineMapsStore.remove` lo
+     *  registra; si el fichero no se puede borrar, la zona sigue «descargada» y no hay fantasmas). */
+    fun offlineRemove(slug: String) = "ajustes/offline-remove::$slug"
+
+    /** Las filas de la lista «Mapas offline»: cada zona pinta un botón según esté descargada
+     *  (`Borrar`) o no (`Descargar`), así la puerta de scroll conoce exactamente la fila dibujada. */
+    fun rowsOfOfflineZones(zones: List<es.penlopjo.kovenav.core.OfflineZones.Zone>, downloaded: Set<String>) =
+        zones.map { z ->
+            if (z.slug in downloaded) listOf(offlineRemove(z.slug)) else listOf(offlineDownload(z.slug))
+        }
+
     /** Sliders de encaje de la carta Android Auto (su pantalla, no se espeja). Claves de
      *  teléfono, igual que las de Ajustes. */
     const val ANDROID_AUTO_MARGIN_TOP = "aa/margin-top"
