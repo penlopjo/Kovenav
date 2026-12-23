@@ -9,6 +9,8 @@ import es.penlopjo.kovenav.core.CurveWatcher
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MaintenanceStore
+import es.penlopjo.kovenav.core.MaintenanceWatcher
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarWatch
@@ -132,6 +134,11 @@ class KoveNavApplication : Application() {
         // carta, y avisan de las curvas cerradas con voz y buecer (`RideAlerter`); quedan
         // dormidas hasta que su interruptor de Ajustes enciende `curveAlertEnabled`.
         CurveWatcher.start(this)
+        // El mantenimiento (Todo T2.7): el fichero se carga al arrancar (elementos y contadores
+        // del odómetro) y el watcher los mantiene vivos (rebaje con BLE, km GPS sin él) y avisa
+        // al conectar la moto si hay algo debido o pronto.
+        MaintenanceStore.init(this)
+        MaintenanceWatcher.start(this)
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
