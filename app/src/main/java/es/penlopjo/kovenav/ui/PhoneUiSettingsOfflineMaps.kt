@@ -79,6 +79,11 @@ internal fun PhoneUiSettingsOfflineMapsSection() {
             "cartografía de fondo",
             sourceState,
             rowsOf = { RemoteUiKeys.rowsOfMapSources() },
+            // La cota de altura no es opcional: la carta cuelga de la forma de Ajustes, que vive
+            // dentro de un `Column(verticalScroll)` (RemoteUiScrollColumn), y una LazyColumn sin
+            // cota dentro de un scroll vertical revienta en el primer medido (crash 22:39 del
+            // teléfono, 2026-12-23). La misma cota que la carta de zonas de abajo.
+            modifier = Modifier.heightIn(max = KoveScroll.WAYPOINTS.dp),
             verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
         ) {
             items(MapSource.entries) { source ->
