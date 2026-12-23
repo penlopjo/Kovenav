@@ -64,6 +64,12 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Todo T2.2: el SMS de SOS necesita telefonía, pero KoveNav no es un teléfono:
+         la app funciona igual en una tablet o sin SIM (la vigilancia simplemente no
+         podría mandar SMS). required="false" para no filtrar dispositivos sin
+         telefonía (lint: PermissionImpliesUnsupportedChromeOsHardware). -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <application
         android:name=".KoveNavApplication"
         android:allowBackup="true"

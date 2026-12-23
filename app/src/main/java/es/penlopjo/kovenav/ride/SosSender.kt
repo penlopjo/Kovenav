@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.SosMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,7 +75,7 @@ object SosSender {
             if (c.name.isBlank()) c.phone else "${c.phone}\t${c.name}"
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CONTACTS, raw).apply()
+            .edit { putString(KEY_CONTACTS, raw) }
         _contacts.value = trimmed
     }
 
