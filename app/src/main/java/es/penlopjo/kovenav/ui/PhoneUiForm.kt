@@ -10,7 +10,7 @@ import es.penlopjo.kovenav.core.RouteType
  * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Maintenance, Connection, AndroidAuto, Settings }
+internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Maintenance, RoundTrip, Connection, AndroidAuto, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
@@ -29,6 +29,10 @@ internal class PhoneUiForm(savedMac: String, savedSsid: String) {
     val simulate = mutableStateOf(false)
     val speed = mutableStateOf(60f)
     val showAll = mutableStateOf(false)
+    /** Los km y el sentido de la ruta circular (Todo T3.2): el formulario sobrevive al cambio de
+     *  pantalla, así que el número del rider no se pierde al ir a mirar el mapa. */
+    val roundTripKm = mutableStateOf("50")
+    val roundTripClockwise = mutableStateOf(true)
 }
 
 /**

@@ -351,6 +351,23 @@ object RemoteUiKeys {
     const val MAINT_NEW_FIELD = "maint-new-field"
     const val MAINT_NEW_ADD = "maint-new-add"
 
+    // -------------------------------------------------- ruta circular (Todo T3.2)
+    /** La pantalla de **ruta circular** (`PhoneUiRoundTrip.kt`): km, sentido, «Calcular» y
+     *  «Usar». El menú **nunca se espeja**, así que son claves sólo de teléfono, como las de
+     *  `maint/…`; la TFT no las pinta. */
+
+    /** El campo de km (puerta de teclado, la misma que [LIB_NAME] / [MAINT_NEW_FIELD]). */
+    const val RT_KM_FIELD = "rt/km-field"
+
+    /** El sentido: pulsar conmuta horario ↔ antihorario. */
+    const val RT_DIRECTION = "rt/direction"
+
+    /** «Calcular»: mide la vuelta desde la posición del rider ([RoundTripPlanner.run]). */
+    const val RT_CALC = "rt/calc"
+
+    /** «Usar": la vuelta medida pasa a la carta ([RouteOps.replaceRoute]) y se vuelve al menú. */
+    const val RT_USE = "rt/use"
+
     /** La fila de un favorito: el nombre (pulsar = añadirlo a la carta, la misma puerta que el
      *  `Añadir` de un resultado) y su `✕` (quitarlo). */
     fun favRow(name: String) = "fav::$name"
