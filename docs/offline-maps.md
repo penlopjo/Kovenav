@@ -1,10 +1,11 @@
 # Mapas sin cobertura para el panel pintado — informe de decisión (Todo T4.1)
 
-**Estado**: informe para decisión del rider (2026-12-23). **No hay código escrito**: T4.1 está
-bloqueada por proceso («primero informe, luego código», fase 4 de `Todo.md`). Alcance literal del
-checklist: evaluar **Mapsforge o MapLibre** con extractos OSM descargables, **solo para el panel
-pintado** (la TFT), con tamaño, atribución y actualización; la guía sin red queda fuera; solo
-opciones gratuitas. Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
+**Estado**: **feature en implementación** (actualizado 2026-12-23). El checklist original era un
+informe de decisión (Mapsforge vs MapLibre, solo para el panel pintado, solo opciones gratuitas);
+el rider cambió el alcance (ver los bloques «Actualización» de abajo). Ya programado: P1 catálogo, P2
+biblioteca pura, P3a store, P3b descargador, P4a sección «Mapas offline» y P4b conmutador
+Google/OSM con aviso contextual. Quedan **P5** (pintado Mapsforge en las dos superficies) y **P6**
+(atribución). Las mediciones de este informe se hicieron el 2026-12-23 (GitHub API, Maven
 Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se marca como estimación.
 
 > **Actualización 2026-12-23 (decisión del rider)**: el alcance cambia. No son «mapas offline»
@@ -16,6 +17,13 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > reales. **El diseño se refina**: el vector **pre-generado** de BBBike (descarga directa, Mapsforge
 > ~109 MB por comunidad) pasa al centro; el **raster queda sin fuente gratis**; la «conversión
 > in-app» deja de hacer falta. Ver «Resultados del spike» al final.
+
+> **Actualización 2026-12-23 (implementación, P1–P4b)**: catálogo en `core/OfflineZones.kt` (18
+> zonas medidas, **sin Canarias**), biblioteca pura `OfflineMapLibrary`, store `OfflineMapsStore`
+> (el disco manda), descargador `OfflineMapDownloader` + FGS `dataSync`, sección «Mapas offline»
+> en Ajustes (descargar/borrar por zona) y conmutador Google/OSM (`MapSource` + `MapSourceStore`,
+> con aviso si OSM no tiene zona descargada). **Los mapas ya descargados aún no se pintan**: eso
+> es P5, y requiere `[hardware]` (el cliente PC de la TFT sustituye a la pantalla para verlo).
 
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 

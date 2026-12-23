@@ -575,6 +575,14 @@ validado (2026-12-23, las dos superficies)**: el `.map` (Castilla y León, OSMAR
 zona en `core/`, selector Google/OSM en las dos superficies, atribución ODbL/OSM + BBBike +
 mapsforge, aviso de espacio ~109 MB).
 
+**Feature en curso (2026-12-23, plan P1–P6)**: P1 catálogo (`OfflineZones`, 18 zonas medidas,
+sin Canarias — `b8d6d10`), P2 biblioteca pura (`be2d8b2`), P3a store «el disco manda» (`2ffcb3e`),
+P3b descargador + FGS `dataSync` (`4c35ded`, `f0d7f46`), P4a sección «Mapas offline» (`5f1ef68`),
+P4b conmutador Google/OSM con aviso contextual (`7f9abee`; regla pura en `MapSource`, con su test
+JVM).
+Quedan **P5** (pintado Mapsforge en las dos superficies, requiere `[hardware]`) y **P6**
+(atribución ODbL/OSM + BBBike + mapsforge). **Los mapas ya descargados aún no se pintan.**
+
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
 - [ ] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
