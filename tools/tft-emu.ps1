@@ -76,14 +76,32 @@ Write-Host '== instalo =='
 & $adb -s $serial install -r $apk | Select-String -Pattern 'Success|Failure' | ForEach-Object { $_.Line }
 if ($LASTEXITCODE -ne 0) { Write-Host 'la instalacion fallo'; exit 1 }
 
-# 3. Puerto y banco: el forward primero (el stream se liga al 127.0.0.1 del telefono),
-#    un stream previo parado para no pelear por el puerto, y el espejo arrancado.
+# 3. Puerto y banco. El telefono despierto y con stayon antes que nada: MIUI cae el USB
+#    con la pantalla (el `adb: device offline` de docs/testing.md), el forward muere y el
+#    cliente se queda en "sin stream … reintentando". stayon sujeta la bateria y el cable.
+& $adb -s $serial shell input keyevent 224 | Out-Null
+& $adb -s $serial shell svc power stayon true | Out-Null
+# La app viva ANTES de los broadcasts: MIUI no despierta un proceso muerto con un broadcast
+# en segundo plano (auto-start), y ahi el receiver ni corre: result=0 y ni una linea de log.
+& $adb -s $serial shell am start -W -n "$pkg/.MainActivity" | Out-Null
+Start-Sleep -Seconds 5
 & $adb -s $serial forward tcp:9010 tcp:9010 | Out-Null
+$fw = & $adb -s $serial forward --list | Select-String '9010'
+if (-not $fw) { Write-Host 'el forward tcp:9010 no quedo puesto: revisa el USB'; exit 1 }
 & $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT_STREAM_STOP" 2>$null | Out-Null
 Write-Host '== arranco el banco del espejo =='
 & $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT" | Select-String -Pattern 'Broadcasting' | ForEach-Object { $_.Line }
 Start-Sleep -Seconds 3
-& $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT_STREAM" --ei port 9010 | Select-String -Pattern 'Broadcasting' | ForEach-Object { $_.Line }
+# El stream se confirma por el socket: /proc/net/tcp con :2332 (9010 en hex) a la escucha.
+# Si el receiver no corrio (proceso muerto, MIUI), se reintenta hasta tres veces.
+$listening = $false
+for ($try = 1; $try -le 3 -and -not $listening; $try++) {
+    & $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT_STREAM" --ei port 9010 | Out-Null
+    Start-Sleep -Seconds 2
+    $listening = [bool](& $adb -s $serial shell "cat /proc/net/tcp | grep -c ':2332'" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1 | ForEach-Object { [int]$_ -gt 0 })
+}
+if (-not $listening) { Write-Host 'el stream no quedo a la escucha en el 9010 del telefono'; exit 1 }
+Write-Host '== stream a la escucha en 127.0.0.1:9010 =='
 if ($Nav) {
     Start-Sleep -Seconds 2
     & $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT_NAV" | Out-Null
@@ -98,4 +116,5 @@ Start-Sleep -Seconds 8
 Write-Host '== log de campo (ultimas 8) =='
 & $adb -s $serial shell "tail -8 /sdcard/Android/data/$pkg/files/logs/kovenav.log"
 Write-Host '== listo: la ventana del cliente es el emulador de la TFT =='
+Write-Host 'nota: el telefono queda con stayon true mientras haya cable; para devolverlo: svc power stayon false'
 exit 0
