@@ -497,6 +497,13 @@ object KoveRuntime {
     /** Destinations picked from the autocomplete, in order (last = final). */
     val route = MutableStateFlow<List<Prediction>>(emptyList())
 
+    /** El perfil de altitud de la ruta de la carta (Todo T3.1): lo calcula [ElevationWatcher]
+     *  cuando la ruta cambia, desde el `<ele>` del GPX o, si falta, de Valhalla `/height`.
+     *  `null` mientras no hay nada o mientras el servidor calcula; `busy` avisa a la pantalla de
+     *  que hay un cálculo en marcha. Superficie de solo lectura: sin clave de anillo. */
+    val elevationProfile = MutableStateFlow<ElevationProfile.Profile?>(null)
+    val elevationBusy = MutableStateFlow(false)
+
     /** The autocomplete answers, shared by the phone pill and the TFT mirror. */
     val searchResults = MutableStateFlow<List<Prediction>>(emptyList())
 

@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
 import es.penlopjo.kovenav.core.CurveWatcher
+import es.penlopjo.kovenav.core.ElevationWatcher
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -139,6 +140,9 @@ class KoveNavApplication : Application() {
         // al conectar la moto si hay algo debido o pronto.
         MaintenanceStore.init(this)
         MaintenanceWatcher.start(this)
+        // El perfil de altitud (Todo T3.1): recalcula la gráfica y el desnivel cuando cambia la
+        // ruta de la carta (desde el `<ele>` del GPX o de Valhalla `/height` si falta).
+        ElevationWatcher.start()
         RadarStore.refreshDaily(this)
         KoveState.radarWatchOn.value = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(MainActivity.KEY_RADAR_WATCH, true)
