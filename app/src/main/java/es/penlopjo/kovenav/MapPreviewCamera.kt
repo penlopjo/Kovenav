@@ -32,6 +32,7 @@ import com.google.android.libraries.navigation.RoadSnappedLocationProvider
 import com.google.android.libraries.navigation.R as NavR
 import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -218,11 +219,62 @@ internal var sdkProbeLogged = false
      * the phone after every gesture).
      */
     internal fun MapPreviewActivity.wireCameraMirror(map: GoogleMap) {
-        CameraMirror.attachPhone(map)
+        CameraMirror.attachPhone(GooglePhoneMirror(map))
         runCatching {
             map.setOnCameraMoveListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), false) }
             map.setOnCameraIdleListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), true) }
         }.onFailure { e -> KoveLog.add("espejo", "listeners de cámara del móvil rechazados: ${e.message}") }
+    }
+
+    /** La carta Google paga por el espejo con su cámara y su seguidor de la SDK (la carta OSM
+     *  paga con su propia vista en `ui/PhoneMapOsm.kt`): la regla (owner, eco, publish) vive en
+     *  [CameraMirror], aquí sólo hay pegamento de vista. */
+    private class GooglePhoneMirror(private val map: GoogleMap) : CameraMirror.PhoneMirror {
+        override fun snap(): CamSnap? = CameraMirror.snapOf(map)
+
+        override fun move(s: CamSnap) {
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraMirror.cameraOf(s)))
+        }
+
+        override fun zoom(inZoom: Boolean) {
+            runCatching {
+                map.animateCamera(
+                    if (inZoom) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut(),
+                )
+            }.onFailure { e -> KoveLog.add("espejo", "zoom del móvil rechazado: ${e.message}") }
+        }
+
+        override fun recenter(pos: LatLng) {
+            runCatching {
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CameraMirror.CENTER_ZOOM))
+                // The SDK follow is **re-armed** here, as `◎` does in [MapPreviewCamera.recenter]:
+                // with the SDK recenter button off, this is the only door that can resume the
+                // follower after a manual pan (modo paneo), and a centring that left the follow paused
+                // would park the map on the point the rider panned to and never follow again.
+                map.followMyLocation(
+                    GoogleMap.CameraPerspective.TILTED,
+                    FollowMyLocationOptions(CameraMirror.CENTER_ZOOM),
+                )
+            }.onSuccess {
+                KoveLog.add("map", "ENTER centra el móvil y rearma el seguidor (zoom ${CameraMirror.CENTER_ZOOM})")
+            }.onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
+        }
+
+        override fun adoptFraming(s: CamSnap, usable: Boolean, target: LatLng, zoom: Float) {
+            if (usable) move(s) else map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, zoom))
+        }
+
+        override fun armFollow(zoom: Float) {
+            runCatching {
+                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))
+            }.onFailure { e ->
+                KoveLog.add(
+                    "espejo",
+                    "el seguidor de la SDK no se pudo armar al despertar (el navigator aún no está " +
+                        "initialized, vuelve con la actividad): ${e.message}",
+                )
+            }
+        }
     }
 
     /** UI settings + layers + camera follow, all guarded (the SDK throws on some calls). */

@@ -109,23 +109,37 @@ object CameraMirror {
         fun followTo(loc: Location)
     }
 
-    private var phoneMapRef: GoogleMap? = null
+    /** What the phone map owes the mirror, whichever card it paints: the snapshot of its camera,
+     *  applying a mirrored camera, the two ring moves and the waking framing. The Google map and the
+     *  OSM card answer with their own view; the rule (owner, echo, publish) lives here, never in the
+     *  view (hard rule 3). Without this door the OSM card never joined the mirror and its buttons
+     *  moved the phone alone while the TFT kept its own camera (field 2026-12-23). */
+    interface PhoneMirror {
+        fun snap(): CamSnap?
+        fun move(s: CamSnap)
+        fun zoom(inZoom: Boolean)
+        fun recenter(pos: LatLng)
+        fun adoptFraming(s: CamSnap, usable: Boolean, target: LatLng, zoom: Float)
+        fun armFollow(zoom: Float)
+    }
+
+    private var phoneRef: PhoneMirror? = null
     private var panelRef: PanelMirror? = null
     private var followPanel = false
     private var lastPhone = 0L
     private var lastPanel = 0L
 
     /** The phone map joins the mirror (called when the map is ready). */
-    fun attachPhone(map: GoogleMap) {
-        phoneMapRef = map
+    fun attachPhone(m: PhoneMirror) {
+        phoneRef = m
         // A phone the rider can see owns the camera.
         owner.value = OWNER_PHONE
-        phoneCam.value = snapOf(map)
+        phoneCam.value = m.snap()
         KoveLog.add("espejo", "el móvil manda la cámara (mapa unido al espejo)")
     }
 
     fun detachPhone() {
-        phoneMapRef = null
+        phoneRef = null
         owner.value = OWNER_PANEL
     }
 
@@ -133,7 +147,7 @@ object CameraMirror {
     fun attachPanel(p: PanelMirror) {
         panelRef = p
         panelLocationSource = ""
-        if (phoneMapRef == null) owner.value = OWNER_PANEL
+        if (phoneRef == null) owner.value = OWNER_PANEL
         followPanel = owner.value == OWNER_PANEL
         KoveLog.add(
             "espejo",
@@ -145,7 +159,7 @@ object CameraMirror {
         if (panelRef === p) panelRef = null
     }
 
-    fun phoneOwns(): Boolean = owner.value == OWNER_PHONE && phoneMapRef != null
+    fun phoneOwns(): Boolean = owner.value == OWNER_PHONE && phoneRef != null
 
     fun snapOf(map: GoogleMap): CamSnap? {
         val cp = runCatching { map.cameraPosition }.getOrNull() ?: return null
@@ -219,11 +233,11 @@ object CameraMirror {
         mirrorOn && owner == OWNER_PANEL
 
     fun applyToPhone(s: CamSnap) {
-        val map = phoneMapRef ?: return
+        val m = phoneRef ?: return
         // The echo rule: the phone never applies its own snapshot.
         if (s.from == FROM_PHONE) return
-        if (agrees(snapOf(map), s)) return
-        runCatching { map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s))) }
+        if (agrees(m.snap(), s)) return
+        runCatching { m.move(s) }
             .onFailure { e -> KoveLog.add("espejo", "el móvil no copió la cámara de la TFT: ${e.message}") }
             .onSuccess { lastPublishAt = SystemClock.elapsedRealtime() }
             .onSuccess { phoneCam.value = s.copy(from = FROM_PHONE) }
@@ -245,7 +259,7 @@ object CameraMirror {
         KoveState.phoneAwake.value = true
         owner.value = OWNER_PHONE
         followPanel = false
-        val map = phoneMapRef ?: return
+        val m = phoneRef ?: return
         val s = panelCam.value ?: return
         val pos = KoveState.position.value
         val near = pos == null ||
@@ -260,8 +274,7 @@ object CameraMirror {
         val target = if (usable) LatLng(s.lat, s.lng)
         else pos?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(s.lat, s.lng)
         runCatching {
-            if (usable) map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(s)))
-            else map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, zoom))
+            m.adoptFraming(s, usable, target, zoom)
         }.onFailure { e ->
             KoveLog.add("espejo", "el encuadre al despertar no se pudo poner: ${e.message}")
         }.onSuccess {
@@ -276,15 +289,7 @@ object CameraMirror {
         // navigator is not initialized, and `followMyLocation` answers `Navigator must be initialized`;
         // that is the SDK's beat (the navigator comes back with the activity), not a failed wake, so the
         // line names the follower. The framing the rider needs is the one put above.
-        runCatching {
-            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))
-        }.onFailure { e ->
-            KoveLog.add(
-                "espejo",
-                "el seguidor de la SDK no se pudo armar al despertar (el navigator aún no está " +
-                    "initialized, vuelve con la actividad): ${e.message}",
-            )
-        }
+        m.armFollow(zoom)
     }
 
     /** The phone sleeps (screen off, another app in front): the panel drives. */
@@ -335,15 +340,11 @@ object CameraMirror {
 
     /** Handlebar keys on the phone map, the owner: one zoom step. */
     fun phoneZoom(zoomIn: Boolean) {
-        val map = phoneMapRef ?: return
-        runCatching {
-            map.animateCamera(if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut())
-        }.onFailure { e -> KoveLog.add("espejo", "zoom del móvil rechazado: ${e.message}") }
+        phoneRef?.zoom(zoomIn)
     }
 
     /** Handlebar ENTER on the phone map: re-centre on the shared position. */
     fun phoneCenter() {
-        val map = phoneMapRef ?: return
         // The position is published from the raw GPS fix while planning (see
         // [MapPreviewCamera.enableMyLocation]) and from the road-snapped feed while guiding, so
         // ENTER has a point to go to in both modes. The press used to leave no trace: the log
@@ -352,16 +353,9 @@ object CameraMirror {
             KoveLog.add("map", "ENTER sin posición: el GPS aún no ha llegado")
             return
         }
-        runCatching {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, CENTER_ZOOM))
-            // The SDK follow is **re-armed** here, as `◎` does in [MapPreviewCamera.recenter]:
-            // with the SDK recenter button off, this is the only door that can resume the
-            // follower after a manual pan (modo paneo), and a centring that left the follow paused
-            // would park the map on the point the rider panned to and never follow again.
-            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))
-        }
-            .onSuccess { KoveLog.add("map", "ENTER centra el móvil y rearma el seguidor (zoom $CENTER_ZOOM)") }
-            .onFailure { e -> KoveLog.add("espejo", "centrar el móvil rechazado: ${e.message}") }
+        // The word of the door lives in each card: the Google map re-arms the SDK follower with
+        // the centring, the OSM card has no follower to re-arm and says its own line.
+        phoneRef?.recenter(pos)
     }
 
     /**
@@ -374,22 +368,16 @@ object CameraMirror {
      * framing as it copies a zoom.
      */
     fun phonePanBy(dRow: Int, dCol: Int) {
-        val map = phoneMapRef ?: run {
+        val m = phoneRef ?: run {
             KoveLog.add("espejo", "paneo del móvil sin mapa: la ref no está installed")
             return
         }
-        val cp = runCatching { map.cameraPosition }.getOrNull() ?: return
-        val target = MapCentre.panTarget(cp.target.latitude, cp.target.longitude, cp.zoom, dRow, dCol)
+        // The live camera as the phone card publishes it: the step keeps its zoom, bearing and
+        // tilt, and the move goes through the card's own door, so the panel copies the framing.
+        val cp = m.snap() ?: return
+        val target = MapCentre.panTarget(cp.lat, cp.lng, cp.zoom, dRow, dCol)
         runCatching {
-            map.animateCamera(
-                CameraPosition.Builder()
-                    .target(target)
-                    .zoom(cp.zoom)
-                    .bearing(cp.bearing)
-                    .tilt(cp.tilt)
-                    .build()
-                    .let { CameraUpdateFactory.newCameraPosition(it) },
-            )
+            m.move(cp.copy(lat = target.latitude, lng = target.longitude))
         }.onFailure { e -> KoveLog.add("espejo", "paneo del móvil rejected: ${e.message}") }
             .onSuccess {
                 KoveLog.add(
