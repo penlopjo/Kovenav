@@ -34,6 +34,7 @@ class GpxKmlTest {
             assertTrue("punto $i lat: ${g.lat} != ${w.lat}", nearly(g.lat, w.lat))
             assertTrue("punto $i lon: ${g.lon} != ${w.lon}", nearly(g.lon, w.lon))
             assertEquals("punto $i nombre", w.name, g.name)
+            assertEquals("punto $i altitud", w.ele, g.ele)
         }
     }
 
@@ -82,6 +83,29 @@ class GpxKmlTest {
         assertTrue(GpxKml.parse("<gpx><wpt lat='41", "roto.gpx").isEmpty())
         assertTrue(GpxKml.parse("hola que tal, esto no es un fichero", "basura.gpx").isEmpty())
         assertTrue(GpxKml.parse("   ", "vacio.gpx").isEmpty())
+    }
+
+    /** Todo T3.1: el `<ele>` del GPX se conserva en la ida y la vuelta (el perfil de altitud lo
+     *  lee de la carta sin llamar a Valhalla `/height`); un punto sin altitud vuelve con `null`. */
+    @Test fun elevation_survives_the_round_trip() {
+        val pts = listOf(
+            GpxKml.Point(41.0, -5.0, "Potes", 920.0),
+            GpxKml.Point(42.0, -3.0, "Puerto", 1432.5),
+            GpxKml.Point(43.0, -2.0, "Sin altitud"),
+        )
+        val text = GpxKml.buildGpx(pts, date)
+        // Entera sin decimales espurios y decimal con punto (Locale.US, no coma).
+        assertTrue(text.contains("<ele>920</ele>"))
+        assertTrue(text.contains("<ele>1432.5</ele>"))
+        assertSameStops(pts, GpxKml.parseKoveNavGpx(text, "altitud.gpx"))
+    }
+
+    @Test fun a_gpx_without_ele_reads_null_elevation() {
+        val text =
+            """<gpx version="1.1" creator="KoveNav"><wpt lat="41.0" lon="-5.0"><name>A</name></wpt></gpx>"""
+        val pts = GpxKml.parseKoveNavGpx(text, "sin-ele.gpx")
+        assertEquals(1, pts.size)
+        assertEquals(null, pts[0].ele)
     }
 
     @Test fun a_closed_track_imports_its_stops_without_dropping_any() {

@@ -36,6 +36,10 @@ data class Prediction(
     val secondary: String,
     val distanceMeters: Int = -1,
     val types: List<String> = emptyList(),
+    /** Altitud en metros que traía el GPX importado (`<ele>`, Todo T3.1); `null` si no la traía
+     *  (el perfil de altitud llamará entonces a Valhalla `/height`). Los resultados de Places no
+     *  la traen. */
+    val ele: Double? = null,
 )
 
 /** Google Maps shows the category of every result: map the Places types to a label. */

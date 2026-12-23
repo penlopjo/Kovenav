@@ -29,8 +29,10 @@ import java.util.Locale
  */
 object GpxKml {
 
-    /** One imported point, in the order it appears in the file. */
-    data class Point(val lat: Double, val lon: Double, val name: String)
+    /** One imported point, in the order it appears in the file. `ele` es la altitud en metros
+     *  que el GPX traía (`<ele>`, Todo T3.1): el perfil de altitud la lee para no llamar a
+     *  Valhalla `/height`; `null` si el fichero no la traía. */
+    data class Point(val lat: Double, val lon: Double, val name: String, val ele: Double? = null)
 
     /** Parses the file text. The format is picked by the tag that shows up first.
      *
@@ -70,6 +72,14 @@ object GpxKml {
                             if (lat != null && lon != null) points.add(Point(lat, lon, name))
                         }
                         "name", "title" -> name = parser.nextText().trim()
+                        "ele" -> {
+                            // La altitud del GPX (Todo T3.1): vive dentro de wpt/trkpt/rtept;
+                            // si aún no hay punto, no hay cola a la que engancharla y se ignora.
+                            if (depthTrack > 0 && points.isNotEmpty()) {
+                                val e = parser.nextText().trim().toDoubleOrNull()
+                                if (e != null) points[points.lastIndex] = points.last().copy(ele = e)
+                            }
+                        }
                         "coordinates" -> {
                             // KML: "lon,lat,alt lon,lat,alt …" (one string, space separated)
                             val raw = parser.nextText().trim().split(Regex("\\s+"))
@@ -78,7 +88,10 @@ object GpxKml {
                                 if (parts.size >= 2) {
                                     val lon = parts[0].toDoubleOrNull()
                                     val lat = parts[1].toDoubleOrNull()
-                                    if (lon != null && lat != null) points.add(Point(lat, lon, name))
+                                    // El KML también trae la altitud en la cadena de coordenadas
+                                    // ("lon,lat,alt", Todo T3.1).
+                                    val ele = if (parts.size >= 3) parts[2].toDoubleOrNull() else null
+                                    if (lon != null && lat != null) points.add(Point(lat, lon, name, ele))
                                 }
                             }
                         }
@@ -114,15 +127,17 @@ object GpxKml {
             SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).format(date)
         }</time></metadata>""")
         points.forEach { p ->
+            val eleTag = p.ele?.let { "<ele>${eleText(it)}</ele>" }.orEmpty()
             appendLine(
                 """<wpt lat="${p.lat}" lon="${p.lon}"><name>${
                     p.name.escapeXml()
-                }</name></wpt>""",
+                }</name>$eleTag</wpt>""",
             )
         }
         appendLine("""<trk><name>KoveNav</name><trkseg>""")
         points.forEach { p ->
-            appendLine("""<trkpt lat="${p.lat}" lon="${p.lon}"><name>${p.name.escapeXml()}</name></trkpt>""")
+            val eleTag = p.ele?.let { "<ele>${eleText(it)}</ele>" }.orEmpty()
+            appendLine("""<trkpt lat="${p.lat}" lon="${p.lon}"><name>${p.name.escapeXml()}</name>$eleTag</trkpt>""")
         }
         appendLine("""</trkseg></trk>""")
         appendLine("""</gpx>""")
@@ -141,7 +156,8 @@ object GpxKml {
             val lat = ATTR_LAT_RE.find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
             val lon = ATTR_LON_RE.find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: return@mapNotNull null
             val name = NAME_RE.find(m.groupValues[2])?.groupValues?.get(1)?.unescapeXml().orEmpty()
-            Point(lat, lon, name)
+            val ele = ELE_RE.find(m.groupValues[2])?.groupValues?.get(1)?.toDoubleOrNull()
+            Point(lat, lon, name, ele)
         }.toList()
         if (points.isEmpty()) {
             KoveLog.add("route", "$fileName no tenía puntos (wpt de un GPX KoveNav)")
@@ -155,6 +171,12 @@ object GpxKml {
     private val ATTR_LAT_RE = Regex("""\blat\s*=\s*"([^"]+)"""")
     private val ATTR_LON_RE = Regex("""\blon\s*=\s*"([^"]+)"""")
     private val NAME_RE = Regex("""<name>(.*?)</name>""", setOf(RegexOption.DOT_MATCHES_ALL))
+    private val ELE_RE = Regex("""<ele>\s*([^<]+?)\s*</ele>""")
+
+    /** La altitud como el GPX la escribe: entera si es entera, si no un decimal, **con punto**
+     *  (`Locale.US`): un separador decimal con coma rompería el fichero para otros lectores. */
+    private fun eleText(v: Double): String =
+        if (v % 1.0 == 0.0) String.format(Locale.US, "%.0f", v) else String.format(Locale.US, "%.1f", v)
 
     private fun String.escapeXml(): String =
         replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
@@ -230,6 +252,9 @@ object GpxKml {
                 placeId = coordId(p.lat, p.lon),
                 primary = p.name.ifEmpty { "$name · ${i + 1}" },
                 secondary = "%.5f, %.5f".format(p.lat, p.lon),
+                // La altitud del fichero viaja con la parada (Todo T3.1): el perfil de altitud
+                // la lee de la carta sin llamar a Valhalla `/height`.
+                ele = p.ele,
             )
         }
     }
