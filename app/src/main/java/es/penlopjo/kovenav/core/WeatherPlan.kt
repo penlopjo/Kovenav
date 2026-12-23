@@ -1,0 +1,102 @@
+package es.penlopjo.kovenav.core
+
+/**
+ * Todo T1.4: **Tiempo en ruta** — el plan **puro**. Muestrea la ruta cada ~30 km (máximo 10 puntos),
+ * calcula la hora de paso en cada punto y clasifica el tiempo (lluvia, viento, frío, tormenta).
+ *
+ * El dato meteorológico llega **ya parseado** desde `WeatherClient` (Open-Meteo, receta D: ver D8 en
+ * `Todo.md`); este fichero **no** pide nada a la red: es aritmética de muestreo, hora y clasificación.
+ * Puro y testeable; las superficies (móvil y TFT) leen lo que produzca el cliente.
+ *
+ * **Clasificación** (umbrales de la spec):
+ * - **Lluvia**: probabilidad de precipitación ≥ 50 %.
+ * - **Viento**: rachas ≥ 50 km/h.
+ * - **Frío**: temperatura ≤ 3 °C.
+ * - **Tormenta**: código WMO ≥ 95.
+ *
+ * Un `null` en una variable significa **«sin dato»** (la cabecera no lo mandó o no hay cobertura):
+ * **no amenaza** — no es lo mismo «no llueve» que «no se sabe».
+ */
+
+/** Las amenazas que el rider debe conocer en un punto de la ruta. */
+enum class WeatherThreat { RAIN, WIND, COLD, STORM }
+
+/** La palabra de cada amenaza, en las palabras que lee el rider (norma dura 3: una mesa, dos superficies). */
+fun weatherThreatLabel(t: WeatherThreat): String = when (t) {
+    WeatherThreat.RAIN -> "lluvia"
+    WeatherThreat.WIND -> "viento"
+    WeatherThreat.COLD -> "frío"
+    WeatherThreat.STORM -> "tormenta"
+}
+
+/**
+ * El tiempo en un punto de la ruta: el km, la hora de paso estimada y las variables **ya parseadas**
+ * (las trae `WeatherClient`). [threats] deriva la clasificación con [WeatherPlan.classify].
+ */
+data class RouteWeather(
+    val km: Double,
+    val passTimeMs: Long,
+    val rainProb: Int?,
+    val gustsKmh: Double?,
+    val tempC: Double?,
+    val weatherCode: Int?,
+) {
+    /** Las amenazas de este punto (vacío = sin aviso en este punto). */
+    val threats: Set<WeatherThreat> by lazy {
+        WeatherPlan.classify(rainProb, gustsKmh, tempC, weatherCode)
+    }
+}
+
+object WeatherPlan {
+
+    /** Separación objetivo entre muestras (km). */
+    const val SAMPLE_KM = 30.0
+
+    /** Máximo de puntos muestreados (siempre incluye el inicio y el final). */
+    const val MAX_POINTS = 10
+
+    // Umbrales de clasificación (spec T1.4).
+    const val RAIN_PCT = 50      // probabilidad de precipitación ≥ 50 %
+    const val GUSTS_KMH = 50.0   // rachas ≥ 50 km/h
+    const val COLD_C = 3.0       // temperatura ≤ 3 °C
+    const val STORM_CODE = 95    // código WMO de tormenta ≥ 95
+
+    /**
+     * Muestrea la ruta en km: cada ~[SAMPLE_KM], máximo [MAX_POINTS] puntos, **incluyendo siempre el
+     * inicio (0) y el final ([totalKm])**. Si la separación fija pasara del máximo, la ensancha
+     * (reparte parejo). Sin ruta (`totalKm <= 0`), sólo el inicio.
+     */
+    fun sampleKms(totalKm: Double): List<Double> {
+        if (totalKm <= 0.0) return listOf(0.0)
+        val maxSeg = MAX_POINTS - 1
+        val seg = Math.ceil(totalKm / SAMPLE_KM).toInt().coerceIn(1, maxSeg)
+        val step = totalKm / seg
+        // 0, step, 2*step, …, (seg-1)*step y el final: seg+1 puntos, repartidos parejos.
+        return List(seg) { i -> i * step } + totalKm
+    }
+
+    /**
+     * Hora de paso (epoch ms) en el km [km] de la ruta, saliendo a las [startMs] con velocidad media
+     * [avgSpeedKmh]. **Sin velocidad no se puede estimar** (`avgSpeedKmh <= 0`): devuelve [startMs] y
+     * la superficie pinta la hora como desconocida, no una hora inventada.
+     */
+    fun passTimeMs(startMs: Long, avgSpeedKmh: Double, km: Double): Long {
+        if (avgSpeedKmh <= 0.0) return startMs
+        val hours = km / avgSpeedKmh
+        return startMs + (hours * 3_600_000.0).toLong()
+    }
+
+    /**
+     * Clasifica el tiempo de un punto: el conjunto de amenazas que trae. Un `null` (sin dato) **no
+     * amenaza**. El conjunto conserva el orden de las amenazas (lluvia, viento, frío, tormenta) para
+     * que la línea de aviso sea determinista.
+     */
+    fun classify(rainProb: Int?, gustsKmh: Double?, tempC: Double?, weatherCode: Int?): Set<WeatherThreat> {
+        val threats = linkedSetOf<WeatherThreat>()
+        if (rainProb != null && rainProb >= RAIN_PCT) threats.add(WeatherThreat.RAIN)
+        if (gustsKmh != null && gustsKmh >= GUSTS_KMH) threats.add(WeatherThreat.WIND)
+        if (tempC != null && tempC <= COLD_C) threats.add(WeatherThreat.COLD)
+        if (weatherCode != null && weatherCode >= STORM_CODE) threats.add(WeatherThreat.STORM)
+        return threats
+    }
+}

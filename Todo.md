@@ -257,7 +257,8 @@ perpendicular 1 km, inserción por `RouteOps.insertStopInRoute` con `rememberCoo
 `docs/range-warning.md` cuenta la regla, el watcher y la puerta.
 
 ### T1.4 Tiempo en la ruta
-**Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D.
+**Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D
+(**definida**, ver D8).
 Proveedor: **Open-Meteo** (sin clave, uso personal no comercial; cumplir sus condiciones y atribución).
 - [ ] `core/WeatherPlan.kt` (puro): muestrear la ruta cada ~30 km (máx. 10 puntos), calcular la hora
       de paso y clasificar (lluvia ≥ 50 %, rachas ≥ 50 km/h, ≤ 3 °C, códigos de tormenta ≥ 95).
@@ -458,6 +459,35 @@ No programar sin aprobación del rider. Entregar un informe corto con opciones y
 | D5 | Mapas sin cobertura | Solo opciones gratuitas | T4.1 |
 | D6 | Grupo en vivo | No se quiere | descartado |
 | D7 | Roadbook | Interesa; no tiene ficheros de ejemplo | T4.2 |
+| D8 | Receta D (datos de red) | Validada 2026-12-23: ver el detalle debajo | T1.4 |
+
+### Receta D — datos de red (validada 2026-12-23)
+
+El patrón para la primera tarea que pide red (T1.4, Open-Meteo) y futuras. Codifica el patrón que ya
+tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4 no fijaba:
+
+1. **HTTP**: `HttpURLConnection`, sin dependencias nuevas. Timeouts 8 s / 20 s. `User-Agent:
+   "KoveNav/1.0 (rider app; contact: penlopjo.es)"` (los servidores públicos dan 403 al UA de Java).
+2. **Hilos**: la petición en `Dispatchers.IO`; el resultado se publica por `StateFlow` (como
+   `RadarStore`/`RangeWatcher`). Nunca en el hilo principal.
+3. **Coordenadas**: redondeo a **2 decimales** (≈1,1 km) → aciertos de caché y privacidad (el
+   proveedor no recibe la posición exacta).
+4. **Errores/sin red**: `runCatching` → null. La superficie muestra **«sin dato»** (como la
+   telemetría), una línea de log (`tiempo:`), **nunca** un crash. Sin bucle de reintentos: un intento;
+   el rider reintenta al reabrir.
+5. **JSON**: `core/JsonSmall.kt` con `d()` para temperatura y rachas (decimales), `i()` para
+   probabilidad y código.
+6. **(a) Cuándo se pide**: **al abrir** la sección «Tiempo en ruta» (a demanda), no automático al
+   iniciar ruta → ahorra datos/batería y respeta el free tier de Open-Meteo.
+7. **(b) Caché**: **solo en memoria, 30 min** (la previsión envejece rápido; al reabrir la app se
+   vuelve a pedir). Sin disco a propósito.
+8. **(c) Ventana horaria**: las horas de **paso a lo largo de la ruta** (hasta el final + 2 h), tope
+   **48 h** hacia delante.
+9. **(d) Atribución**: pie de la sección **«Tiempo por Open-Meteo · open-meteo.com · CC-BY 4.0»**,
+   visible (la spec lo pide; Open-Meteo es CC-BY 4.0 para uso no comercial).
+10. **Datos pedidos**: API *forecast* horaria de Open-Meteo: `precipitation_probability`,
+    `wind_gusts_10m`, `temperature_2m`, `weather_code` (tormenta ≥ 95). Sin clave, uso personal no
+    comercial.
 
 ## 7. Estado
 
