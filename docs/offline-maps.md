@@ -256,12 +256,44 @@ petición del rider, no abusar del servidor.
 
 - **Formato offline: Mapsforge `.map` (vector)**, descarga directa de los pre-generados de BBBike
   (España + comunidades), render a Canvas en las dos superficies.
-- **Zonas**: el usuario elige una **comunidad autónoma** (lista de 17 + España) y el app la descarga
-  (tamaño estimado ~109 MB, atribución ODbL). Valladolid → Castilla y León.
+- **Zonas**: el usuario elige una **comunidad autónoma** y el app la descarga (atribución ODbL).
+  Valladolid → Castilla y León. **Medido 2026-12-23**: las zonas pre-generadas son **18**
+  (16 comunidades + Ceuta + Melilla), **sin Canarias** (BBBike no la pre-genera); el tamaño va de
+  ~0 MB (Ceuta/Melilla) a 149 MB (Cataluña), y cada zip trae su `.md5`.
 - **Google** sigue siendo el mapa online por defecto; el selector elige Google / OSM (Mapsforge).
 - **Provincia/caja a medida**: el rider eligió **(A) comunidad autónoma in-app**; la provincia a
   medida queda para más adelante (BBBike web manual, o Extract Pro de pago).
 - **Raster**: fuera (sin fuente gratis), o generación manual en PC si el rider lo insiste.
+
+### Catálogo de zonas (medido 2026-12-23, `core/OfflineZones.kt`)
+
+El catálogo puro guarda **slug + nombre** de cada zona; los tamaños **no** van en el código
+(caducan con la regeneración semanal de BBBike): al descargar se piden con HEAD (`Content-Length`)
+para el aviso de espacio y se verifica la integridad con el `.md5` que acompaña a cada zip.
+
+| slug | zona | zip (referencia 2026-12-23) |
+| --- | --- | --- |
+| andalucia | Andalucía | 119 MB |
+| aragon | Aragón | 63 MB |
+| asturias | Asturias | 19 MB |
+| cantabria | Cantabria | 18 MB |
+| castilla-la-mancha | Castilla-La Mancha | 65 MB |
+| castilla-y-leon | Castilla y León | 109 MB |
+| cataluna | Cataluña | 149 MB |
+| ceuta | Ceuta | ~0 MB |
+| extremadura | Extremadura | 24 MB |
+| galicia | Galicia | 58 MB |
+| islas-baleares | Illes Balears | 26 MB |
+| la-rioja | La Rioja | 9 MB |
+| madrid | Comunidad de Madrid | 44 MB |
+| melilla | Melilla | ~0 MB |
+| murcia | Región de Murcia | 21 MB |
+| navarra | Navarra | 22 MB |
+| pais-vasco | País Vasco | 39 MB |
+| valencia | Comunidad Valenciana | 78 MB |
+
+**Canarias no está** (0 coincidencias en el índice de España): BBBike no la pre-genera, así que el
+catálogo no la incluye y no se le inventa un slug. Las 18 URLs `.zip` devuelven HTTP 200.
 
 ### Pendiente
 
