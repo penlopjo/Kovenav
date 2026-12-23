@@ -1,9 +1,11 @@
 package es.penlopjo.kovenav.ui
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 
 import android.Manifest
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -147,6 +150,33 @@ internal fun PhoneUiSettingsScreen(
         ) { Text("Actualizar censo", maxLines = 1) }
     }
 
+    // La caída y el SOS (Todo T2.2): el interruptor de la vigilancia y el aviso de que
+    // **no es un dispositivo certificado**. Sólo móvil, **sin clave de anillo**: es un
+    // control crítico de seguridad y no debe pulsarse desde el manillar. Apagado por
+    // defecto; el estado lo escribe `toggleSosDoor` (una mesa, la lectura de aquí).
+    val sosEnabled by KoveState.sosEnabled.collectAsState()
+    Section("Caída y SOS") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleSos() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Vigilancia de caída",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("SOS", sosEnabled)
+        }
+        Text(
+            "Si la bici cae y no se mueve 30 s, la app avisa y, si no se cancela, envía un SMS " +
+                "con la ubicación a tus contactos. No es un dispositivo certificado: confía en el " +
+                "acelerómetro y el GPS del teléfono.",
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+    }
     Section("Permisos") {
         // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el
         // texto cambia con el estado (`✓ …` / `… — falta`), y el anillo tiene que

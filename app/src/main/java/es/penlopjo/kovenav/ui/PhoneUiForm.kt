@@ -70,6 +70,7 @@ internal data class PhoneUiActions(
     val onToggleNight: () -> Unit,
     val onToggleAuto: () -> Unit,
     val onToggleAutoConnect: () -> Unit,
+    val onToggleSos: () -> Unit,
     val onExportGpx: () -> Unit,
     val onImportRoute: () -> Unit,
     /** **Añadir gasolinera en ruta** (Todo T1.3): busca con `PlacesSearch.nearby` alrededor del km

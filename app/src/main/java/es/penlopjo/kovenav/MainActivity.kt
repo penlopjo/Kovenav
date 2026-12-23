@@ -304,6 +304,7 @@ class MainActivity : ComponentActivity() {
                 onToggleNight = { toggleNightDoor() },
                 onToggleAuto = { toggleAutoDoor() },
                 onToggleAutoConnect = { toggleAutoConnect() },
+                onToggleSos = { toggleSosDoor() },
                 onVoiceSearch = { voiceSearchDoor() },
                 onPerms = { perms -> grantMissing(perms) },
                 onRequestBattery = { requestBatteryUnrestricted() }, onOpenAppSettings = { openAppSettings() },
