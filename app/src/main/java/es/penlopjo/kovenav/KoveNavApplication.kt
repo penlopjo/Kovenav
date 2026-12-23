@@ -179,5 +179,12 @@ class KoveNavApplication : Application() {
         // no hay nada que arrancar.
         KoveState.messageSenderEnabled.value =
             prefs.getBoolean(MainActivity.KEY_MESSAGE_SENDER, false)
+        // Los avisos de ruta (Todo T2.6): apagados por defecto; si el rider los tenía encendidos,
+        // se quedan encendidos — el watcher de curvas y el NavCoordinator leen los Flows, aquí no
+        // hay nada que arrancar.
+        KoveState.curveAlertEnabled.value =
+            prefs.getBoolean(MainActivity.KEY_CURVE_ALERT, false)
+        KoveState.speedAlertEnabled.value =
+            prefs.getBoolean(MainActivity.KEY_SPEED_ALERT, false)
     }
 }

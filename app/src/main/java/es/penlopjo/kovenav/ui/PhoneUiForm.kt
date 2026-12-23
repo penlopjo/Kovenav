@@ -72,6 +72,8 @@ internal data class PhoneUiActions(
     val onToggleAutoConnect: () -> Unit,
     val onToggleSos: () -> Unit,
     val onToggleMessageSender: () -> Unit,
+    val onToggleCurveAlert: () -> Unit,
+    val onToggleSpeedAlert: () -> Unit,
     val onPickSosContact: () -> Unit,
     val onTestSos: () -> Unit,
     val onExportGpx: () -> Unit,

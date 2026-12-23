@@ -98,6 +98,34 @@ internal fun MainActivity.toggleMessageSenderDoor() {
     )
 }
 
+// El interruptor **Curvas peligrosas** (Todo T2.6): escribe el único Flow
+// (`KoveState.curveAlertEnabled`) y lo persiste; `CurveWatcher` lee el Flow (no hay servicio que
+// arrancar). Una línea de log por cambio, en las palabras que el rider lee. Sólo móvil (sin
+// clave de anillo): el panel nunca pinta Ajustes.
+internal fun MainActivity.toggleCurveAlertDoor() {
+    val on = !KoveState.curveAlertEnabled.value
+    KoveState.curveAlertEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_CURVE_ALERT, on) }
+    KoveLog.add(
+        "curva",
+        if (on) "aviso de curvas encendido (voz y buecer en curvas cerradas de la ruta)" else "aviso de curvas apagado",
+    )
+}
+
+// El interruptor **Aviso de velocidad** (Todo T2.6): escribe el único Flow
+// (`KoveState.speedAlertEnabled`) y lo persiste; `NavCoordinator` lo lee y pone o quita los
+// umbrales del SDK. Una línea de log por cambio, en las palabras que el rider lee. Sólo móvil
+// (sin clave de anillo). Sólo con guía del SDK: con caminos legales el ajuste lo dice.
+internal fun MainActivity.toggleSpeedAlertDoor() {
+    val on = !KoveState.speedAlertEnabled.value
+    KoveState.speedAlertEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_SPEED_ALERT, on) }
+    KoveLog.add(
+        "velocidad",
+        if (on) "aviso de velocidad encendido (exceso leve 15%, grave 30% por encima del límite)" else "aviso de velocidad apagado",
+    )
+}
+
 /** Pide los dos permisos en tiempo de ejecución que el SOS necesita: `SEND_SMS`
  *  (enviar el mensaje) y `READ_CONTACTS` (leer el número del contacto elegido con
  *  el selector del sistema). Sólo pregunta los que no están concedidos; el resultado

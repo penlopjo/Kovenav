@@ -255,6 +255,58 @@ internal fun PhoneUiSettingsScreen(
             color = kovePalNow().soft,
         )
     }
+    // Los avisos de ruta (Todo T2.6): curvas peligrosas y exceso de velocidad. Cada interruptor
+    // escribe su puerta (`toggleCurveAlertDoor` / `toggleSpeedAlertDoor`, una mesa, la lectura de
+    // aquí). Sólo móvil, sin clave de anillo: el panel nunca pinta Ajustes. El aviso de velocidad
+    // sólo existe con la guía del SDK: con caminos legales el texto lo dice.
+    val curveAlertEnabled by KoveState.curveAlertEnabled.collectAsState()
+    val speedAlertEnabled by KoveState.speedAlertEnabled.collectAsState()
+    val legalPaths by KoveState.legalPathsOnly.collectAsState()
+    Section("Avisos en ruta") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleCurveAlert() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Curvas peligrosas",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("Curvas", curveAlertEnabled)
+        }
+        Text(
+            "Avisa con voz y buecer de las curvas cerradas de la ruta, con la antelación según " +
+                "la velocidad (mínimo 150 m). Un aviso por curva.",
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleSpeedAlert() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Aviso de velocidad",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("Velocidad", speedAlertEnabled)
+        }
+        Text(
+            if (legalPaths) {
+                "Exceso de velocidad (leve a 15%, grave a 30% por encima del límite). " +
+                    "No existe con la guía por caminos legales: la ruta legal no lo da."
+            } else {
+                "Exceso de velocidad (leve a 15%, grave a 30% por encima del límite), " +
+                    "con la guía del SDK. Un aviso por escalada."
+            },
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+    }
     Section("Permisos") {
         // La clave de cada fila es el id corto (`loc`, `ble`…), no el texto: el
         // texto cambia con el estado (`✓ …` / `… — falta`), y el anillo tiene que
