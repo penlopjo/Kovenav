@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.OfflineMapDownloadService
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.core.OfflineZones
@@ -41,6 +44,11 @@ import es.penlopjo.kovenav.ui.theme.KoveType
  *
  * La lista es una `RemoteUiLazyColumn`: 18 filas no caben en una pantalla y un `Column` con
  * `verticalScroll` registraría claves de filas no dibujadas (el anillo mentiría, hard rule 2).
+ *
+ * Y el conmutador de cartografía (P4b): Google (en línea, el defecto) u OSM (Mapsforge), con su
+ * aviso contextual cuando OSM no tiene ninguna zona descargada. La elección vive en
+ * [MapSourceStore.source] y la escribe [MapSourceStore.set] (norma dura 3 y 5); la regla pura del
+ * aviso es [MapSource.warnsNoZone].
  */
 @Composable
 internal fun PhoneUiSettingsOfflineMapsSection() {
@@ -58,6 +66,40 @@ internal fun PhoneUiSettingsOfflineMapsSection() {
                 "teléfono y se puede borrar cuando quieras.",
             style = KoveType.meta,
         )
+        // P4b: el conmutador de cartografía — Google (en línea, el defecto) u OSM descargado con
+        // Mapsforge. El motor de ruteo no cambia, sólo el mapa de detrás, y las dos superficies
+        // leen el mismo Flow (norma dura 3); la puerta escribe su línea por MapSourceStore.set
+        // (norma dura 5). Mismo patrón que el bloque de tipo de ruta: selección de una sola
+        // opción con su RemoteUiLazyColumn, la puerta sólo conoce la fila dibujada (hard rule 2).
+        val mapSource by MapSourceStore.source.collectAsState()
+        val sourceState = rememberLazyListState()
+        Text("Cartografía de fondo", style = KoveType.cardTitle)
+        RemoteUiLazyColumn(
+            RemoteUiKeys.SECTION_MAP_SOURCE,
+            "cartografía de fondo",
+            sourceState,
+            rowsOf = { RemoteUiKeys.rowsOfMapSources() },
+            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
+        ) {
+            items(MapSource.entries) { source ->
+                MapSourceRow(
+                    source = source,
+                    selected = source == mapSource,
+                    onPick = { MapSourceStore.set(context, source) },
+                )
+            }
+        }
+        // Aviso contextual (P4b): OSM elegido sin zona descargada pintaría un mapa vacío. Es un
+        // aviso, no una esclusa: la elección se respeta y la app nunca cambia sola (la decisión
+        // última es del rider).
+        if (MapSource.warnsNoZone(mapSource, downloaded.size)) {
+            Text(
+                "Has elegido OSM y no tienes ninguna zona descargada: el mapa saldría vacío. " +
+                    "Descarga una abajo para verlo sin cobertura.",
+                style = KoveType.meta,
+                color = kovePalNow().warn,
+            )
+        }
         val listState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_OFFLINE_MAPS,
@@ -130,5 +172,32 @@ private fun ZoneRow(
                     .remoteUiRing(key, KoveShape.ACTION.dp),
             ) { Text(if (isDownloading) "…" else "Descargar") }
         }
+    }
+}
+
+/** Una fila del conmutador de cartografía: el label en negrita cuando es la puesta y el `✓` al
+ *  lado. La exclusión vive en el Flow ([MapSourceStore.source]), no en la fila: tocar la otra la
+ *  mueve, y el teléfono y el panel pintado de la TFT pintan la misma elección. */
+@Composable
+private fun MapSourceRow(
+    source: MapSource,
+    selected: Boolean,
+    onPick: () -> Unit,
+) {
+    val key = RemoteUiKeys.mapSource(source)
+    Row(
+        modifier = Modifier
+            .remoteUiTarget(key, source.label, onPick)
+            .fillMaxWidth()
+            .remoteUiRing(key, KoveShape.ACTION.dp)
+            .clickable(onClick = onPick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            source.label,
+            style = if (selected) KoveType.bodyBold else KoveType.body,
+            modifier = Modifier.weight(1f),
+        )
+        Text(if (selected) "✓" else "", style = KoveType.body)
     }
 }
