@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **100 clases y 682 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **102 clases y 698 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 100 clases
+powershell -File tools/test-jvm.ps1                                    # las 102 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -390,6 +390,17 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   no alcanzada (`<= 30 m`), no la más cercana; la flecha relativa se pliega sin costuras en 0/360; sin
   parada objetivo devuelve `null` antes que mentir. El pegamento Android (`WaypointWatcher`) y el pintado
   (carta del móvil y TFT) se ven en campo.
+- `FallDetectorTest` (11) — la máquina de estados **pura** de la caída (Todo T2.2): un bache en
+  marcha no dispara (la bici rueda), una frenada sin impacto fuerte tampoco, y el móvil caído del
+  soporte sólo dispara si la bici se para, no se mueve 30 s y la orientación queda encerrada (≥ 45°);
+  el movimiento en `SUSPECT` cancela; la sensibilidad divide el umbral de impacto (más sensibilidad,
+  umbral más bajo). El servicio (`SosService`: acelerómetro, cuenta atrás, notificación) y el envío
+  (`SosSender`: SMS, contactos) necesitan Android y se ven en campo por su línea de log (`sos:`).
+- `SosMessageTest` (5) — el mensaje **puro** del SOS (Todo T2.2): el enlace de Maps lleva punto
+  decimal (`Locale.US`: una URL con coma la rompe Google Maps) y seis decimales (~0,1 m); el texto
+  lleva la hora en la zona horaria del teléfono; el modo prueba se marca «PRUEBA · »; y `maskPhone`
+  tapa todo salvo los 3 últimos dígitos (un número de ≤ 3 dígitos queda entero tapado). El envío real
+  (`SosSender.sendSms`) necesita Android y se ve en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

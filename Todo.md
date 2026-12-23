@@ -325,15 +325,15 @@ al pulsar. El SDK sigue forzado (`FORCE_DAY`/`FORCE_NIGHT` sobre `nightMode`). T
 ### T2.2 Detección de caída y SOS
 **Depende de:** T0.4, T0.5. **Apagado por defecto.** No es un dispositivo certificado:
 decirlo en la pantalla de ajustes.
-- [ ] `core/FallDetector.kt` (puro): impacto fuerte → velocidad < 5 km/h y sin movimiento durante
+- [x] `core/FallDetector.kt` (puro): impacto fuerte → velocidad < 5 km/h y sin movimiento durante
       30 s, con cambio de orientación → alarma. Sensibilidad ajustable.
-- [ ] `ride/SosService.kt`: servicio en primer plano `location` propio (parar el espejo no debe
+- [x] `ride/SosService.kt`: servicio en primer plano `location` propio (parar el espejo no debe
       apagar el SOS). Acelerómetro por debajo de 200 Hz. Vigilar el consumo de batería.
-- [ ] Cuenta atrás de 30 s con sonido, vibración y notificación a pantalla completa con **Cancelar**.
-- [ ] SMS a un máximo de 3 contactos con hora y `https://maps.google.com/?q=lat,lng`.
+- [x] Cuenta atrás de 30 s con sonido, vibración y notificación a pantalla completa con **Cancelar**.
+- [x] SMS a un máximo de 3 contactos con hora y `https://maps.google.com/?q=lat,lng`.
       Permiso `SEND_SMS` en ejecución; elegir contacto con el selector del sistema.
-- [ ] Botón "Probar" (con confirmación y texto "PRUEBA"). Nunca enviar en modo simulación.
-- [ ] En el log, teléfonos enmascarados. Tests de la máquina de estados (baches, frenada, móvil
+- [x] Botón "Probar" (con confirmación y texto "PRUEBA"). Nunca enviar en modo simulación.
+- [x] En el log, teléfonos enmascarados. Tests de la máquina de estados (baches, frenada, móvil
       caído del soporte, cancelación).
 
 **[campo]** Probar falsos positivos en una salida real sin envío activado.
@@ -514,7 +514,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T1.4 Tiempo | [x] | sí |
 | T1.5 Noche automática | [ ] | sí |
 | T2.1 Parciales y CAP | [x] | sí |
-| T2.2 Caída y SOS | [ ] | sí |
+| T2.2 Caída y SOS | [x] | sí |
 | T2.3 Ubicación y aparcado | [ ] | sí |
 | T2.4 Odómetro y presión | [ ] | sí |
 | T2.5 Mensajes | [ ] | sí |
