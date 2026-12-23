@@ -107,28 +107,42 @@ object TftFrameStream {
             val srv = ServerSocket(port, 1, java.net.InetAddress.getByName("127.0.0.1"))
             server = srv
             KoveLog.add(TAG, "el stream espera cliente en 127.0.0.1:$port")
-            val s = srv.accept()
-            socket = s
-            KoveLog.add(TAG, "cliente del PC conectado: mandando frames")
-            val out = DataOutputStream(s.getOutputStream())
             val baos = ByteArrayOutputStream()
-            var sent = 0L
-            while (running && !s.isClosed) {
-                val t0 = SystemClock.elapsedRealtime()
-                // El bitmap es el campo compartido de la fuente: **no se recicla** (se reutiliza en el
-                // siguiente compose). El bucle es secuencial, así que no hay carrera al comprimirlo.
-                val bmp: Bitmap = src.compose()
-                baos.reset()
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                val bytes = baos.toByteArray()
-                out.writeInt(bytes.size)
-                out.write(bytes)
-                out.flush()
-                sent++
-                val rest = FRAME_BUDGET_MS - (SystemClock.elapsedRealtime() - t0)
-                if (rest > 0) Thread.sleep(rest)
+            // Acepta clientes en bucle: cerrar y reabrir la ventana del cliente (o que se caa la
+            // conexión) no exige re-mandar el broadcast, porque el banco se usa iterando. `accept`
+            // bloquea; un `stop()` cierra el server y despierta esta llamada con excepción.
+            while (running) {
+                val s = srv.accept()
+                socket = s
+                var sent = 0L
+                KoveLog.add(TAG, "cliente del PC conectado: mandando frames")
+                try {
+                    val out = DataOutputStream(s.getOutputStream())
+                    while (running && !s.isClosed) {
+                        val t0 = SystemClock.elapsedRealtime()
+                        // El bitmap es el campo compartido de la fuente: **no se recicla** (se reutiliza
+                        // en el siguiente compose). El bucle es secuencial, así que no hay carrera.
+                        val bmp: Bitmap = src.compose()
+                        baos.reset()
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                        val bytes = baos.toByteArray()
+                        out.writeInt(bytes.size)
+                        out.write(bytes)
+                        out.flush()
+                        sent++
+                        val rest = FRAME_BUDGET_MS - (SystemClock.elapsedRealtime() - t0)
+                        if (rest > 0) Thread.sleep(rest)
+                    }
+                } catch (e: Exception) {
+                    // El cliente se fue (cerró la ventana o se cayó el cable): normal en el banco, se
+                    // sigue esperando al siguiente.
+                } finally {
+                    runCatching { socket?.close() }
+                    socket = null
+                    KoveLog.add(TAG, "cliente del PC desconectado: $sent frames en esta sesión")
+                }
             }
-            KoveLog.add(TAG, "stream terminado: $sent frames mandados")
+            KoveLog.add(TAG, "stream terminado")
         } catch (e: Exception) {
             // Si `running` sigue en true, el corte es del lado del cliente (desconectó) o un fallo;
             // si está en false, es un `stop()` normal y ya se registró.
