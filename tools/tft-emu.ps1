@@ -78,7 +78,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'la instalacion fallo'; exit 1 }
 
 # 3. Puerto y banco. El telefono despierto y con stayon antes que nada: MIUI cae el USB
 #    con la pantalla (el `adb: device offline` de docs/testing.md), el forward muere y el
-#    cliente se queda en "sin stream … reintentando". stayon sujeta la bateria y el cable.
+#    cliente se queda en "sin stream ... reintentando". stayon sujeta la bateria y el cable.
 & $adb -s $serial shell input keyevent 224 | Out-Null
 & $adb -s $serial shell svc power stayon true | Out-Null
 # La app viva ANTES de los broadcasts: MIUI no despierta un proceso muerto con un broadcast
@@ -98,7 +98,19 @@ $listening = $false
 for ($try = 1; $try -le 3 -and -not $listening; $try++) {
     & $adb -s $serial shell am broadcast -n $recv -a "$pkg.DEBUG_TFT_STREAM" --ei port 9010 | Out-Null
     Start-Sleep -Seconds 2
-    $listening = [bool](& $adb -s $serial shell "cat /proc/net/tcp | grep -c ':2332'" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1 | ForEach-Object { [int]$_ -gt 0 })
+    # La linea del socket a la escucha: local :2332 (9010 en hex), remoto todo ceros y estado
+    # 0A (LISTEN). Se leen los DOS ficheros: el ServerSocket del stream se liga a 127.0.0.1
+    # pero Android lo publica como IPv6 mapeada (::ffff:127.0.0.1) en /proc/net/tcp6 (medido
+    # 2026-12-23: mirar solo /proc/net/tcp daba falso negativo con el socket vivo). El conteo
+    # se limpia aqui en el PC: la salida de adb shell llega con \r y un regex ancla estricto
+    # tambien daba falso negativo.
+    # El remoto se toma como cualquier campo sin espacios: en /proc/net/tcp son 8 ceros y
+    # estado 0A, en /proc/net/tcp6 (la IPv6 mapeada de 127.0.0.1) son 32 ceros y estado 0A;
+    # un patron con ceros contados solo casaba con una de las dos familias.
+    $raw = & $adb -s $serial shell "cat /proc/net/tcp /proc/net/tcp6 | grep -c -E ':2332 +[^ ]+ +0A'" 2>$null
+    $n = 0
+    [void][int]::TryParse((("$raw" -join '') -replace '\D', ''), [ref]$n)
+    $listening = $n -gt 0
 }
 if (-not $listening) { Write-Host 'el stream no quedo a la escucha en el 9010 del telefono'; exit 1 }
 Write-Host '== stream a la escucha en 127.0.0.1:9010 =='
