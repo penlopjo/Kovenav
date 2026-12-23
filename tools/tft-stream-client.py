@@ -14,10 +14,17 @@ Uso (por USB):
 
 Protocolo de cable: por frame, una longitud entera de 4 bytes (big-endian) seguida de los bytes del
 PNG. Sin dependencias externas: tkinter (Tk 8.6) decodifica PNG de forma nativa.
+
+La ventana también **manda**: la fila de botones (▲ ▼ ● ◀ ▶) inyecta la tecla del anillo por la
+puerta de banco `DEBUG_TFT_RINGKEY` (la misma puerta del mando, así el modo y la propiedad de la
+cámara mandan igual). Sin manillar en el banco es la única forma de pulsar el anillo de la TFT;
+para eso hace adb en el PC (`--adb <ruta>`, `--serial <serie>` si hay dos dispositivos).
 """
+import os
 import queue
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -25,10 +32,49 @@ import tkinter as tk
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 9010
+PKG = "es.penlopjo.kovenav"
+RECV = PKG + "/.debug.TftDebugReceiver"
+RING_ACTION = PKG + ".DEBUG_TFT_RINGKEY"
+
+
+def default_adb():
+    base = os.environ.get("LOCALAPPDATA", "")
+    return os.path.join(base, "Android", "Sdk", "platform-tools", "adb.exe")
+
+
+def default_serial(adb):
+    """El único dispositivo real: el emulador no pinta la TFT del banco."""
+    try:
+        out = subprocess.run([adb, "devices"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except OSError:
+        return ""
+    for line in out.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == "device" and not parts[0].startswith("emulator-"):
+            return parts[0]
+    return ""
 
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
+    port = DEFAULT_PORT
+    adb_path = default_adb()
+    serial = ""
+    i = 1
+    while i < len(sys.argv):
+        a = sys.argv[i]
+        if a == "--adb" and i + 1 < len(sys.argv):
+            adb_path = sys.argv[i + 1]
+            i += 2
+            continue
+        if a == "--serial" and i + 1 < len(sys.argv):
+            serial = sys.argv[i + 1]
+            i += 2
+            continue
+        port = int(a)
+        i += 1
+    if not serial:
+        serial = default_serial(adb_path)
     q = queue.Queue(maxsize=2)
     # El hilo de trabajo sólo muta este diccionario; tkinter (no thread-safe) lo dueño sólo del
     # hilo principal, que lee `status` y lo pinta.
@@ -86,6 +132,30 @@ def main():
     root.title("KoveNav · frame TFT")
     status_var = tk.StringVar(value=state["status"])
     tk.Label(root, textvariable=status_var, anchor="w", padx=6, pady=2).pack(fill="x")
+
+    def send(key):
+        """La tecla sale por la puerta del mando del banco: el modo y la propiedad mandan."""
+        if not serial:
+            status_var.set("sin serial: conecta el móvil o pasa --serial")
+            return
+        # La ventana es el monitor de la TFT: sus botones mandan con la tecla el foco `tft` y el
+        # modo mapa(zoom), porque con el menú del móvil en frente los modos de mapa no viven y
+        # ▲▼ moverían el foco del menú en vez de la cámara de la TFT.
+        cmd = [adb_path, "-s", serial, "shell", "am", "broadcast", "-n", RECV,
+               "-a", RING_ACTION, "--es", "key", key, "--es", "mode", "map-zoom",
+               "--es", "focus", "tft"]
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            status_var.set("tecla %s mandada al anillo (la puerta del mando manda)" % key)
+        except OSError as e:
+            status_var.set("no se pudo mandar la tecla: %s" % e)
+
+    row = tk.Frame(root)
+    row.pack(fill="x")
+    for word, text in (("up", "▲ zoom +"), ("down", "▼ zoom −"), ("center", "● centrar"),
+                       ("left", "◀"), ("right", "▶")):
+        tk.Button(row, text=text, command=lambda w=word: send(w)).pack(side="left", padx=2)
+
     label = tk.Label(root, bg="#101418")
     label.pack()
 
