@@ -21,6 +21,8 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.mapHeadingBearing
+import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import org.mapsforge.core.model.LatLong
@@ -45,9 +47,10 @@ import kotlinx.coroutines.isActive
  *
  * A diferencia de la TFT (`mirror/TftOsmMap.kt`) aquí **sí** hay ventana: el `MapView` de Mapsforge
  * se hospeda en un `AndroidView` y su `LayerManager` trabaja solo. El seguimiento es el mismo punto
- * que pegó a la carretera la guía (`KoveState.position`), en norte arriba y z15 fijo por ahora: los
- * botones del raíl (norte, centrar, zoom) siguen siendo las puertas de la `GoogleMap`, y llevarlos a
- * esta carta es un paso aparte, no este.
+ * que pegó a la carretera la guía (`KoveState.position`), z15 por ahora. Norte arriba fuera de
+ * guía (decisión 5a); **heading-up mientras hay guía** (decisión del rider 2026-12-23): la carta
+ * gira con el rumbo del GPS crudo, la misma regla que el follow del panel. Los botones del raíl
+ * (norte, centrar, zoom) pagan por [PhoneOsmControls] (decisión 3a).
  *
  * La lección del spike (`ffbfa55`) viaja aquí: la `GraphicFactory` se crea **siempre** con un context
  * real de la aplicación; comprobar `INSTANCE == null` no basta porque nace con context nulo y revienta
@@ -71,10 +74,13 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     }
     val position by KoveState.position.collectAsState()
     val envelope by KoveState.routeEnvelope.collectAsState()
+    val navRunning by KoveState.navRunning.collectAsState()
+    val fix by rideFix.collectAsState()
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
     var riderLayer by remember { mutableStateOf<PhoneOsmRiderLayer?>(null) }
+    var heading by remember { mutableStateOf(0f) }
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -152,6 +158,17 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         val lng = envelope.sumOf { it.longitude } / envelope.size
         mapView?.model?.mapViewPosition?.setCenter(LatLong(lat, lng))
     }
+    // El heading-up con guía (decisión del rider 2026-12-23): mientras la guía corre, la carta gira
+    // con el rumbo del GPS crudo (`rideFix`, la misma regla que la flecha y el follow del panel);
+    // fuera de guía vuelve a norte arriba (decisión 5a). El giro es alrededor del centro de la
+    // ventana; el botón norte del raíl la deja a 0 hasta el siguiente fix, igual que en la TFT.
+    LaunchedEffect(navRunning, fix) {
+        val view = mapView ?: return@LaunchedEffect
+        if (view.width <= 0 || view.height <= 0) return@LaunchedEffect
+        val b = mapHeadingBearing(navRunning, fix, heading)
+        heading = b
+        view.model.mapViewPosition.setRotation(Rotation(b, view.width / 2f, view.height / 2f))
+    }
     // El icono del rider: la misma palabra que la TFT (punto azul con anillo blanco y halo de
     // precisión), proyectado a la carta; un repintado pedido para que aparezca con el primer fix.
     LaunchedEffect(position, riderLayer) {
@@ -228,7 +245,9 @@ private class OsmPhoneMirror(private val view: MapView) : CameraMirror.PhoneMirr
     override fun snap(): CamSnap? {
         val pos = view.model.mapViewPosition
         val c = pos.center ?: return null
-        return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), 0f, 0f, 0)
+        // El bearing de la carta es su rotación viva: con guía es el heading-up (la TFT copia el
+        // giro por el espejo); fuera de guía la carta está a 0 (norte arriba, decisión 5a).
+        return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), pos.rotation.degrees, 0f, 0)
     }
 
     override fun move(s: CamSnap) {

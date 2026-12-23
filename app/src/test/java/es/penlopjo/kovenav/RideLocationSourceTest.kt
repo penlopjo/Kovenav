@@ -1,7 +1,9 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.MOVING_MPS
+import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.carriedBearing
+import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.nav.RideUsers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,6 +66,17 @@ class RideLocationSourceTest {
         assertEquals(235f, carriedBearing(MOVING_MPS, 12f, 235f), 0f)
         // Velocidad desconocida (-1): tampoco se fía del rumbo del fix.
         assertEquals(235f, carriedBearing(-1f, 12f, 235f), 0f)
+    }
+
+    @Test fun map_heading_is_heading_up_while_guiding_and_north_up_without_it() {
+        // Con guía (decisión del rider 2026-12-23): la cámara gira con el rumbo del fix.
+        assertEquals(90f, mapHeadingBearing(true, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 0f), 0f)
+        // Sin guía: norte arriba (decisión 5a de la carta de planificación).
+        assertEquals(0f, mapHeadingBearing(false, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 90f), 0f)
+        // Parado con guía: conserva el último rumbo válido (la regla de la flecha).
+        assertEquals(235f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f), 0f)
+        // Sin fix aún: norte arriba, no −1.
+        assertEquals(0f, mapHeadingBearing(true, null, 235f), 0f)
     }
 
     @Test fun a_moving_fix_without_bearing_keeps_the_last_one() {

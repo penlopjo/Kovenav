@@ -39,3 +39,17 @@ const val MOVING_MPS = 1.5f
  */
 fun carriedBearing(fixSpeed: Float, fixBearing: Float, lastValidBearing: Float): Float =
     if (fixSpeed > MOVING_MPS && fixBearing >= 0f) fixBearing else lastValidBearing
+
+/**
+ * El rumbo que lleva la cámara del mapa: **heading-up mientras hay guía** (decisión del rider
+ * 2026-12-23: «si hay un guiado, siempre se pone mirando al norte. No gira.» era la queja) y
+ * norte arriba fuera de guía (decisión 5a de la carta de planificación). El rumbo sale del GPS
+ * crudo con la misma regla de la flecha y del follow del panel ([carriedBearing]); sin fix válido
+ * queda 0, no −1: una cámara con rumbo −1 giraría a los cuarenta grados al primer fotograma.
+ * Pura, para que la prueba JVM la camine.
+ */
+fun mapHeadingBearing(guiding: Boolean, fix: RideFix?, lastValidBearing: Float): Float {
+    if (!guiding || fix == null) return 0f
+    val b = carriedBearing(fix.speedMps, fix.bearingDeg, lastValidBearing)
+    return if (b < 0f) 0f else b
+}
