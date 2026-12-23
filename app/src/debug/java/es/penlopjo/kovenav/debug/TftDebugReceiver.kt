@@ -19,7 +19,9 @@ import es.penlopjo.kovenav.kove.SilentAudioPrefs
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiFocus
+import es.penlopjo.kovenav.core.RideFix
 import es.penlopjo.kovenav.core.RouteOps
+import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.mirror.AutoPreviewTap
 import es.penlopjo.kovenav.core.MapLayers
@@ -335,6 +337,28 @@ class TftDebugReceiver : BroadcastReceiver() {
             }
             ACTION_STREAM_STOP -> {
                 TftFrameStream.stop()
+            }
+            ACTION_FIX -> {
+                // Fix de banco: el telefono del banco no se mueve y el GPS crudo no da rumbo, asi que
+                // el heading-up con guia no se puede ver aqui. Esta puerta inyecta un fix sintetico en el
+                // flujo crudo (`rideFix`) y en `position` (el icono y el seguimiento), y con la guia
+                // abierta la carta del movil y el panel pintado giran con el rumbo inyectado. Solo debug:
+                // en release esta puerta no existe. `--ez off true` limpia el fix y vuelve a rumbo 0.
+                if (intent.getBooleanExtra("off", false)) {
+                    rideFix.value = null
+                    KoveLog.add("banco", "fix de banco limpiado: sin fix crudo, la camara vuelve a rumbo 0")
+                    return
+                }
+                val lat = extraDouble(intent, "lat", 41.6539)
+                val lng = extraDouble(intent, "lng", -4.7245)
+                val speed = extraDouble(intent, "speed", 8.0)
+                val bearing = extraDouble(intent, "bearing", 0.0)
+                rideFix.value = RideFix(lat, lng, speed.toFloat(), bearing.toFloat(), 5f, System.currentTimeMillis())
+                KoveState.position.value = LatLng(lat, lng)
+                KoveLog.add(
+                    "banco",
+                    "fix de banco: %.4f, %.4f a %.0f m/s y rumbo %.0f grados".format(lat, lng, speed, bearing),
+                )
             }
         }
     }
@@ -654,5 +678,18 @@ class TftDebugReceiver : BroadcastReceiver() {
         const val ACTION_REMOTE = "es.penlopjo.kovenav.DEBUG_REMOTE"
         const val ACTION_STREAM = "es.penlopjo.kovenav.DEBUG_TFT_STREAM"
         const val ACTION_STREAM_STOP = "es.penlopjo.kovenav.DEBUG_TFT_STREAM_STOP"
+        const val ACTION_FIX = "es.penlopjo.kovenav.DEBUG_TFT_FIX"
+
+        /** El extra numerico como sea que llegue: el `am` del telefono del banco no manda los `--ef`
+         *  (medido 2026-12-23: `--ei` si, `--ef` no), asi que la puerta acepta Number o String y
+         *  deja el defecto si no llega ninguno. */
+        private fun extraDouble(intent: Intent, key: String, def: Double): Double {
+            val e = intent.extras?.get(key) ?: return def
+            return when (e) {
+                is Number -> e.toDouble()
+                is String -> e.toFloatOrNull()?.toDouble() ?: def
+                else -> def
+            }
+        }
     }
 }
