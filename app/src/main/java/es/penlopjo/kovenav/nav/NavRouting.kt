@@ -7,6 +7,7 @@ import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.RoutingOptions
 import com.google.android.libraries.navigation.SimulationOptions
 import com.google.android.libraries.navigation.Waypoint
+import es.penlopjo.kovenav.core.Curviness
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -180,7 +181,23 @@ internal fun NavCoordinator.routeProbe(
         // The road Google drew for this probe: the envelope the framing is built on, so the
         // route is framed by its real geometry, not by the rectangle of the stops.
         if (status == Navigator.RouteStatus.OK) publishEnvelope(nav, "sonda ${type.label}")
-        then(RouteVariant(type, t?.meters?.toInt() ?: 0, t?.seconds?.toInt() ?: 0, "$status"))
+        // Todo T3.3: la misma geometría de la sonda puntúa la fila — el SDK guarda la ruta de la
+        // sonda hasta la siguiente, así que leerla aquí lee la carretera de esta sonda. Una sonda
+        // que falló no tiene geometría y su puntuación queda `null` (la fila se pinta sin ella).
+        val road = if (status == Navigator.RouteStatus.OK) {
+            routeEnvelopeOf(nav).map { it.latitude to it.longitude }
+        } else {
+            emptyList()
+        }
+        then(
+            RouteVariant(
+                type,
+                t?.meters?.toInt() ?: 0,
+                t?.seconds?.toInt() ?: 0,
+                "$status",
+                curviness = Curviness.scoreOf(road),
+            )
+        )
     }
 }
 

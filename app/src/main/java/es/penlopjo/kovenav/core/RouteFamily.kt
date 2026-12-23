@@ -99,8 +99,18 @@ object RouteFamily {
         if (!legalPathsOnly) "ONROAD: Google, set de siempre (asfalto señalizado)"
         else "OFFROAD: OSM, set de siempre + caminos legales; los NO legales para moto no entran"
 
-    /** One route row of the card. `index` is the row number, the same number in the key. */
-    data class RouteRow(val index: Int, val km: Int, val min: Int, val label: String, val active: Boolean)
+    /** One route row of the card. `index` is the row number, the same number in the key.
+     *  [curviness] is the Todo T3.3 score of the row's road (degrees/km, [Curviness]), `null`
+     *  when the geometry was not measurable: the row paints the score or none, never an invented
+     *  one. */
+    data class RouteRow(
+        val index: Int,
+        val km: Int,
+        val min: Int,
+        val label: String,
+        val active: Boolean,
+        val curviness: Double? = null,
+    )
 
     /**
      * The rows the card paints, in one function the two surfaces read.
@@ -117,7 +127,7 @@ object RouteFamily {
     fun rowsOf(legalPathsOnly: Boolean, variants: List<RouteVariant>, plan: OsmPlan?, selectedRow: Int): List<RouteRow> =
         if (engineOf(legalPathsOnly) == Engine.SDK) {
             variants.mapIndexed { i, v ->
-                RouteRow(i, v.meters / 1000, v.seconds / 60, v.type.label, selectedRow == i)
+                RouteRow(i, v.meters / 1000, v.seconds / 60, v.type.label, selectedRow == i, v.curviness)
             }
         } else {
             if (plan == null) emptyList()
@@ -128,6 +138,7 @@ object RouteFamily {
                     min = plan.totalSeconds / 60,
                     label = "camino del router" + (if (plan.roughKm > 0f) " (${plan.roughKm} km de camino)" else ""),
                     active = selectedRow == 0,
+                    curviness = plan.curviness,
                 )
             )
         }

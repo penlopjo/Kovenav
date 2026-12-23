@@ -28,6 +28,10 @@ data class RouteVariant(
     val meters: Int,
     val seconds: Int,
     val status: String,
+    /** Puntuación de curvidad de la geometría de esta sonda (Todo T3.3, [Curviness], grados/km):
+     *  la captura `routeProbe` al responder la sonda. `null` si la sonda falló o la geometría no
+     *  es medible: la fila se pinta sin puntuación, nunca con una inventada. */
+    val curviness: Double? = null,
 ) {
     val ok: Boolean get() = status == "OK"
 
