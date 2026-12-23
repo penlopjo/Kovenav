@@ -126,4 +126,33 @@ class OsmValhallaTest {
         assertEquals(40.0, pts[0].latitude, 1e-6)
         assertEquals(-3.0, pts[0].longitude, 1e-6)
     }
+
+    /** Todo T3.1: la petición y la respuesta de `/height` **medidas** en el servidor público
+     *  (2026-12-23): la forma plana (sin `range`) contesta el array `height` con una altitud por
+     *  punto; un error contesta `error` y el decodificador responde `null` **con línea de log**
+     *  (el rider sabe por qué no hay perfil, no un silencio). */
+    @Test
+    fun `the height ask is the lat lon shape the server reads`() {
+        val body = OsmValhalla.heightBodyOf(listOf(40.0 to -1.0, 40.01 to -1.01))
+        assertEquals("""{"shape":[{"lat":40.0,"lon":-1.0},{"lat":40.01,"lon":-1.01}]}""", body)
+    }
+
+    @Test
+    fun `the measured height reply decodes one value per point`() {
+        // Respuesta medida en el servidor público (2026-12-23, tres puntos cerca de Soria).
+        val text =
+            """{"shape":[{"lat":40.0,"lon":-1.0},{"lat":40.005,"lon":-1.0},{"lat":40.01,"lon":-1.005}],"height":[1443,1261,1199]}"""
+        assertEquals(listOf(1443.0, 1261.0, 1199.0), OsmValhalla.decodeHeights(text))
+    }
+
+    @Test
+    fun `the height error answers null, not empty heights`() {
+        // El error medido del servidor público (400 «Failed to parse shape»).
+        val text =
+            """{"error_code":134,"error":"Failed to parse shape","status_code":400,"status":"Bad Request"}"""
+        assertNull(OsmValhalla.decodeHeights(text))
+        assertTrue(KoveLog.dump().contains("el servidor de altitud dijo: Failed to parse shape"))
+        assertNull(OsmValhalla.decodeHeights("no es JSON"))
+        assertNull(OsmValhalla.decodeHeights("""{"shape":[]}"""))
+    }
 }

@@ -173,4 +173,36 @@ object OsmValhalla {
     /** The instruction the rider hears: the Spanish the router wrote. Valhalla answers it in the
      *  `instruction` of each maneuver, so the app does not have to build it from the type. */
     fun instrOf(step: OsmStep): String = step.text.ifEmpty { OsmSteps.instr(step) }
+
+    /** El cuerpo de `/height` como lo lee Valhalla (Todo T3.1, **medido** 2026-12-23 en el
+     *  servidor público): `shape` es una lista de objetos `lat`/`lon` — la misma forma que las
+     *  locations de [bodyOf]. La petición **plana** (sin `range`) contesta el array `height`
+     *  limpio (una altitud por punto, en metros); con `range: true` contesta `range_height` con
+     *  pares `[distancia acumulada, altitud]`. La app usa la forma plana y acumula los km con su
+     *  propia geometría ([ElevationProfile.cumulativeKms]): una sola geometría, no dos. */
+    fun heightBodyOf(coords: List<Pair<Double, Double>>): String {
+        val pts = coords.joinToString(",") { """{"lat":${it.first},"lon":${it.second}}""" }
+        return """{"shape":[$pts]}"""
+    }
+
+    /** Decodifica la respuesta de `/height`: el array `height` (metros, una por punto de la
+     *  forma). `null` en un error, en un JSON que no lo es o en un array que no viene: el `error`
+     *  del servidor va al log, así el rider sabe por qué no hay perfil en vez de un silencio. */
+    fun decodeHeights(text: String): List<Double>? {
+        val root = JsonSmall.parse(text) as? Json.Obj ?: run {
+            KoveLog.add("router", "el servidor de altitud no ha contestado JSON")
+            return null
+        }
+        val error = root.s("error")
+        if (error.isNotEmpty()) {
+            KoveLog.add("router", "el servidor de altitud dijo: $error")
+            return null
+        }
+        val heights = root.a("height").mapNotNull { (it as? Json.Num)?.v }
+        if (heights.isEmpty()) {
+            KoveLog.add("router", "el servidor de altitud no ha dado alturas")
+            return null
+        }
+        return heights
+    }
 }

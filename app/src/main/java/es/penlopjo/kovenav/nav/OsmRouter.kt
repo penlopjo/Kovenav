@@ -136,4 +136,37 @@ object OsmRouter {
             null
         }
     }
+
+    /** Pedir las alturas de la forma (Todo T3.1): el perfil de la ruta cuando la carta no trae
+     *  el `<ele>` de un GPX. **Síncrono**: quien llama (el watcher del perfil) lo lanza en
+     *  `Dispatchers.IO`; esto no bloquea la UI. Las mismas reglas que [fetch]: UA que se nombra
+     *  (la instancia pública contesta 403 sin él), 8 s/20 s, y un `null` con línea de log si el
+     *  servidor no contesta o contesta un error. Menos de dos puntos: `null` sin llamar. */
+    fun fetchHeight(
+        coords: List<Pair<Double, Double>>,
+        host: String = KoveState.osmRouterHost.value,
+    ): List<Double>? {
+        if (coords.size < 2) return null
+        val url = "$host/height"
+        return try {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 20000
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("User-Agent", "KoveNav/1.0 (rider app; contact: penlopjo.es)")
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(OsmValhalla.heightBodyOf(coords).toByteArray()) }
+            val code = c.responseCode
+            if (code != 200) {
+                KoveLog.add("router", "el servidor de altitud respondió $code")
+                null
+            } else {
+                OsmValhalla.decodeHeights(c.inputStream.bufferedReader().readText())
+            }
+        } catch (e: Exception) {
+            KoveLog.add("router", "el servidor de altitud no respondió: ${e.message}")
+            null
+        }
+    }
 }
