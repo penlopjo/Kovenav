@@ -2,7 +2,9 @@ package es.penlopjo.kovenav
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -89,6 +91,16 @@ private fun MainActivity.requestSosPerms() {
     val needed = listOf(Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
         .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
     if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
+}
+
+// El selector del sistema de contactos del SOS (Todo T2.2): abre el selector de
+// números; el resultado lo trata `sosContactLauncher` (MainActivity). Sin selector
+// instalado se registra y no abre nada.
+internal fun MainActivity.pickSosContactDoor() {
+    val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+    runCatching { sosContactLauncher.launch(intent) }.onFailure {
+        KoveLog.add("sos", "no hay selector de contactos en el teléfono")
+    }
 }
 
 // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las

@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.KeyEvent
@@ -24,6 +25,7 @@ import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.BatteryReader
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.SosMessage
 import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
@@ -35,6 +37,7 @@ import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.ride.SosSender
 import es.penlopjo.kovenav.ui.PhoneUi
 import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.isManualPin
@@ -108,6 +111,49 @@ class MainActivity : ComponentActivity() {
                 "el móvil no aceptó capturar la pantalla: el mirroring pinta con teselas y la TFT no " +
                     "espeja el teléfono (Iniciar mirroring vuelve a preguntar)",
             )
+        }
+    }
+
+    /** El selector del sistema de contactos del SOS (Todo T2.2): el rider escoge un
+     *  contacto, se lee su número y nombre, y se guarda (como mucho [SosSender.MAX_CONTACTS],
+     *  sin duplicados). Sin `READ_CONTACTS` concedido no se puede leer el número y se registra. */
+    internal val sosContactLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val current = SosSender.loadContacts(this)
+        val uri = res.data?.data
+        val picked = if (res.resultCode == Activity.RESULT_OK && uri != null) {
+            runCatching {
+                contentResolver.query(
+                    uri,
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ),
+                    null, null, null,
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        SosSender.Contact(c.getString(0).orEmpty(), c.getString(1).orEmpty())
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+        when {
+            res.resultCode != Activity.RESULT_OK -> KoveLog.add("sos", "selector de contactos cancelado")
+            picked == null || picked.phone.isBlank() ->
+                KoveLog.add("sos", "no se pudo leer el número del contacto (¿READ_CONTACTS concedido?)")
+            current.any { it.phone == picked.phone } ->
+                KoveLog.add("sos", "ese contacto ya está en la lista")
+            else -> {
+                val updated = current.toMutableList()
+                updated.add(picked)
+                SosSender.saveContacts(this, updated)
+                KoveLog.add("sos", "contacto SOS añadido: ${SosMessage.maskPhone(picked.phone)}")
+            }
         }
     }
 
@@ -305,6 +351,7 @@ class MainActivity : ComponentActivity() {
                 onToggleAuto = { toggleAutoDoor() },
                 onToggleAutoConnect = { toggleAutoConnect() },
                 onToggleSos = { toggleSosDoor() },
+                onPickSosContact = { pickSosContactDoor() },
                 onVoiceSearch = { voiceSearchDoor() },
                 onPerms = { perms -> grantMissing(perms) },
                 onRequestBattery = { requestBatteryUnrestricted() }, onOpenAppSettings = { openAppSettings() },

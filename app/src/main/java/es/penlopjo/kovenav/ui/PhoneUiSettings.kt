@@ -21,8 +21,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.SosMessage
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.Telemetry
+import es.penlopjo.kovenav.ride.SosSender
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -155,6 +157,7 @@ internal fun PhoneUiSettingsScreen(
     // control crítico de seguridad y no debe pulsarse desde el manillar. Apagado por
     // defecto; el estado lo escribe `toggleSosDoor` (una mesa, la lectura de aquí).
     val sosEnabled by KoveState.sosEnabled.collectAsState()
+    val sosContacts by SosSender.contacts.collectAsState()
     Section("Caída y SOS") {
         Row(
             modifier = Modifier
@@ -168,6 +171,21 @@ internal fun PhoneUiSettingsScreen(
                 modifier = Modifier.weight(1f),
             )
             KoveStatusChip("SOS", sosEnabled)
+        }
+        // Contactos del SOS (como mucho 3): el selector del sistema los elige y el número
+        // se lee con READ_CONTACTS. Se lists con el teléfono enmascarado (Todo T2.2).
+        OutlinedButton(
+            onClick = { act.onPickSosContact() },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Contactos SOS (${sosContacts.size}/${SosSender.MAX_CONTACTS})", maxLines = 1)
+        }
+        sosContacts.forEach { c ->
+            Text(
+                "· ${c.name.ifBlank { "sin nombre" }} · ${SosMessage.maskPhone(c.phone)}",
+                fontSize = KoveSp.META.sp,
+                fontFamily = FontFamily.Monospace,
+            )
         }
         Text(
             "Si la bici cae y no se mueve 30 s, la app avisa y, si no se cancela, envía un SMS " +

@@ -175,6 +175,7 @@ fun PhoneUi(
     onRequestBattery: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onToggleSos: () -> Unit,
+    onPickSosContact: () -> Unit,
     /** The arrow atrás at the root of the menu, after the ladder has closed every level: the menu
      *  minimises to the launcher with the activity alive (see `MainActivity.onBack`), so the app is
      *  not turned off and the mirror keeps painting (see the escape door registered below). */
@@ -212,6 +213,7 @@ fun PhoneUi(
         onToggleAuto = onToggleAuto,
         onToggleAutoConnect = onToggleAutoConnect,
         onToggleSos = onToggleSos,
+        onPickSosContact = onPickSosContact,
         onExportGpx = onExportGpx,
         onImportRoute = onImportRoute,
         onAddFuelStop = onAddFuelStop,
