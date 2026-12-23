@@ -99,4 +99,65 @@ object WeatherPlan {
         if (weatherCode != null && weatherCode >= STORM_CODE) threats.add(WeatherThreat.STORM)
         return threats
     }
+
+    /**
+     * Velocidad media (km/h) de lo que queda de ruta, a partir de lo que el SDK dice que queda
+     * hasta el destino (`tbt.remainingMeters` / `tbt.remainingSeconds`). `null` si no hay dato o
+     * los valores no son positivos: **sin velocidad no se estima la hora de paso** (la superficie
+     * pinta la hora como desconocida, no una hora inventada).
+     */
+    fun avgSpeedKmh(remainingMeters: Int?, remainingSeconds: Int?): Double? {
+        if (remainingMeters == null || remainingSeconds == null) return null
+        if (remainingMeters <= 0 || remainingSeconds <= 0) return null
+        return (remainingMeters / 1000.0) / (remainingSeconds / 3600.0)
+    }
+
+    private val ISO_HOUR = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+
+    /**
+     * Epoch ms de una hora horaria de Open-Meteo («2026-12-23T01:00», local con `timezone=auto`)
+     * en el desplazamiento UTC del punto. `null` si la hora no se puede leer (no se inventa una).
+     */
+    fun hourlyEpochMs(timeIso: String, utcOffsetSeconds: Int): Long? = try {
+        java.time.LocalDateTime.parse(timeIso, ISO_HOUR)
+            .toEpochSecond(java.time.ZoneOffset.ofTotalSeconds(utcOffsetSeconds)) * 1000L
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Índice de la hora horaria más cercana a la hora de paso [passMs] (epoch ms), o `null` si la
+     * previsión no tiene horas legibles. La hora de paso va en UTC y las horas horarias son
+     * locales: se comparan todo en epoch ms con el [HourlyForecast.utcOffsetSeconds] del punto.
+     */
+    fun nearestHourIndex(fc: HourlyForecast, passMs: Long): Int? {
+        var best = -1
+        var bestDiff = Long.MAX_VALUE
+        fc.hours.forEachIndexed { i, h ->
+            val e = hourlyEpochMs(h.timeIso, fc.utcOffsetSeconds) ?: return@forEachIndexed
+            val diff = Math.abs(e - passMs)
+            if (diff < bestDiff) {
+                bestDiff = diff
+                best = i
+            }
+        }
+        return if (best >= 0) best else null
+    }
+
+    /**
+     * El tiempo de un punto muestreado: la hora horaria más cercana a su hora de paso. Sin
+     * previsión o sin horas legibles, las variables quedan `null` (sin dato: el punto no amenaza,
+     * pero la superficie lo pinta como desconocido).
+     */
+    fun routeWeatherAt(km: Double, passMs: Long, fc: HourlyForecast?): RouteWeather {
+        val h = if (fc == null) null else nearestHourIndex(fc, passMs)?.let { fc.hours.getOrNull(it) }
+        return RouteWeather(
+            km = km,
+            passTimeMs = passMs,
+            rainProb = h?.rainProb,
+            gustsKmh = h?.gustsKmh,
+            tempC = h?.tempC,
+            weatherCode = h?.weatherCode,
+        )
+    }
 }

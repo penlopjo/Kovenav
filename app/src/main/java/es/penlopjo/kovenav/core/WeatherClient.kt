@@ -28,8 +28,10 @@ data class HourlySlice(
     val weatherCode: Int?,
 )
 
-/** La previsión horaria de un punto de la ruta, en el orden en que se pidió. */
-data class HourlyForecast(val hours: List<HourlySlice>)
+/** La previsión horaria de un punto de la ruta, en el orden en que se pidió. [utcOffsetSeconds] es
+ *  el desplazamiento UTC del punto (lo trae Open-Meteo con `timezone=auto`): hace falta para casar la
+ *  **hora de paso** (epoch ms, UTC) con las horas horarias (locales, «2026-12-23T01:00»). */
+data class HourlyForecast(val hours: List<HourlySlice>, val utcOffsetSeconds: Int = 0)
 
 object WeatherClient {
 
@@ -76,10 +78,17 @@ object WeatherClient {
             else -> return null
         }
         if (blocks.isEmpty()) return null
-        return blocks.map { parseBlock(it) }
+        // El desplazamiento UTC: con una coordenada es un número; con varias, un array (uno por
+        // punto). Una ruta rara vez cruza husos, así que para el array tomamos el primero.
+        val offset = when (val o = root.o("utc_offset_seconds")) {
+            is Json.Num -> o.v.toInt()
+            is Json.Arr -> (o.v.firstOrNull() as? Json.Num)?.v?.toInt() ?: 0
+            else -> 0
+        }
+        return blocks.map { parseBlock(it, offset) }
     }
 
-    private fun parseBlock(h: Json.Obj): HourlyForecast {
+    private fun parseBlock(h: Json.Obj, utcOffsetSeconds: Int): HourlyForecast {
         val times = h.a("time").mapNotNull { (it as? Json.Str)?.v }
         val rain = h.a("precipitation_probability").map { (it as? Json.Num)?.v?.toInt() }
         val gusts = h.a("wind_gusts_10m").map { (it as? Json.Num)?.v }
@@ -94,7 +103,7 @@ object WeatherClient {
                 weatherCode = code.getOrNull(i),
             )
         }
-        return HourlyForecast(hours)
+        return HourlyForecast(hours, utcOffsetSeconds)
     }
 
     // ----------------------------------------------------------------- red (IO + caché)

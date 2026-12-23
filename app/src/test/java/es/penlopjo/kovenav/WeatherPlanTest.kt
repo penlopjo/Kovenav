@@ -1,11 +1,14 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.HourlyForecast
+import es.penlopjo.kovenav.core.HourlySlice
 import es.penlopjo.kovenav.core.RouteWeather
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherThreat
 import es.penlopjo.kovenav.core.weatherThreatLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,5 +100,64 @@ class WeatherPlanTest {
         val calm = RouteWeather(km = 0.0, passTimeMs = 0L, rainProb = 10, gustsKmh = 5.0, tempC = 20.0, weatherCode = 1)
         assertTrue(calm.threats.isEmpty())
         assertFalse(calm.threats.contains(WeatherThreat.RAIN))
+    }
+
+    @Test fun avg_speed_comes_from_what_the_sdk_says_remains() {
+        // 90 km en 3600 s (1 h) = 90 km/h; 45 km en 1800 s (0,5 h) = 90 km/h.
+        assertEquals(90.0, WeatherPlan.avgSpeedKmh(90_000, 3600)!!, 1e-9)
+        assertEquals(90.0, WeatherPlan.avgSpeedKmh(45_000, 1800)!!, 1e-9)
+        // Sin dato o valores no positivos: no se estima (la hora de paso queda desconocida).
+        assertNull(WeatherPlan.avgSpeedKmh(null, 3600))
+        assertNull(WeatherPlan.avgSpeedKmh(90_000, null))
+        assertNull(WeatherPlan.avgSpeedKmh(0, 3600))
+        assertNull(WeatherPlan.avgSpeedKmh(90_000, 0))
+        assertNull(WeatherPlan.avgSpeedKmh(-1, -1))
+    }
+
+    @Test fun hourly_epoch_uses_the_point_offset() {
+        // La misma hora local en dos husos: 01:00 en UTC+1 es una hora antes (en UTC) que 01:00 en UTC+0.
+        val utc0 = WeatherPlan.hourlyEpochMs("2026-12-23T01:00", 0)!!
+        val utc1 = WeatherPlan.hourlyEpochMs("2026-12-23T01:00", 3600)!!
+        assertEquals(utc0 - 3_600_000L, utc1)
+        // Una hora ilegible no se inventa.
+        assertNull(WeatherPlan.hourlyEpochMs("no-es-una-hora", 0))
+    }
+
+    @Test fun nearest_hour_picks_the_closest_pass_time() {
+        val fc = HourlyForecast(
+            hours = listOf(
+                HourlySlice("2026-12-23T00:00", 10, 5.0, 8.0, 1),
+                HourlySlice("2026-12-23T01:00", 60, 55.0, 2.0, 95),
+                HourlySlice("2026-12-23T02:00", 20, 10.0, 5.0, 2),
+            ),
+            utcOffsetSeconds = 0,
+        )
+        // 01:10 → la más cercana es 01:00 (índice 1); 02:50 → 02:00 (índice 2).
+        val pass = WeatherPlan.hourlyEpochMs("2026-12-23T01:10", 0)!!
+        assertEquals(1, WeatherPlan.nearestHourIndex(fc, pass))
+        val pass2 = WeatherPlan.hourlyEpochMs("2026-12-23T02:50", 0)!!
+        assertEquals(2, WeatherPlan.nearestHourIndex(fc, pass2))
+        // Sin horas legibles: null.
+        assertNull(WeatherPlan.nearestHourIndex(HourlyForecast(emptyList(), 0), pass))
+    }
+
+    @Test fun route_weather_takes_the_values_of_its_hour() {
+        val fc = HourlyForecast(
+            hours = listOf(HourlySlice("2026-12-23T01:00", 60, 55.0, 2.0, 95)),
+            utcOffsetSeconds = 0,
+        )
+        val pass = WeatherPlan.hourlyEpochMs("2026-12-23T01:05", 0)!!
+        val w = WeatherPlan.routeWeatherAt(km = 30.0, passMs = pass, fc = fc)
+        assertEquals(30.0, w.km, 1e-9)
+        assertEquals(60, w.rainProb)
+        assertEquals(55.0, w.gustsKmh!!, 1e-9)
+        assertEquals(2.0, w.tempC!!, 1e-9)
+        assertEquals(95, w.weatherCode)
+        // Trae las cuatro amenazas (lluvia, viento, frío y tormenta).
+        assertEquals(4, w.threats.size)
+        // Sin previsión: sin dato (null), no amenaza.
+        val noData = WeatherPlan.routeWeatherAt(km = 0.0, passMs = pass, fc = null)
+        assertNull(noData.rainProb)
+        assertTrue(noData.threats.isEmpty())
     }
 }
