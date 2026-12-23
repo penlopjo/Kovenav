@@ -29,7 +29,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root, cmd/PowerShell).
-- Full check: `.\gradlew.bat test` (96 classes, 645 tests, 2026-12-23). The report lands in
+- Full check: `.\gradlew.bat test` (99 classes, 674 tests, 2026-12-23). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes;
   `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.
@@ -152,6 +152,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/route-library.md` | route library (`RouteLibrary`/`RouteLibraryStore`), saved routes, favorites, `★`, `PhoneUiLibrary` |
 | `docs/range-warning.md` | range/fuel warning (`RangeWarning`/`RangeWatcher`), reserve, hysteresis, the phone + TFT banner, "add gas station on route" door |
 | `docs/night-mode.md` | night mode (`SunTimes`/`NightWatcher`), `Día`/`Noche`/`Auto` mode, the single `cycleNightMode` door, the cycling `🌙` control |
+| `docs/weather.md` | route weather (`WeatherPlan`/`WeatherClient`/`WeatherWatcher`), Open-Meteo, pass times, the phone section + the card/TFT warning line, attribution |
 | `docs/route-line.md` | left progress line, rail marks, SDK road, internal recalc, rail height, SDK walls |
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |
 | `docs/tft-tiles.md` | tile cache, the two engines, the `A` parallel gate, the prefetch ring, tile licensing |

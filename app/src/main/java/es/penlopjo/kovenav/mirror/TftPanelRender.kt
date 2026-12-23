@@ -128,7 +128,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         weatherCard.visibility = if (uiMirrored && text != null) View.VISIBLE else View.GONE
         if (text == null) return
         weatherCard.paint(p, p.warn)
-        weatherText.text = "⚠ $text"
+        // Sin icono ni interpolación (como el banner de autonomía): el aviso lo marca el **borde** `p.warn`
+        // y la tinta, no un prefijo en el texto — evita `SetTextI18n` y deja el texto de `core` igual
+        // que pinta la carta del móvil (norma dura 3).
+        weatherText.text = text
         weatherText.setTextColor(p.ink)
     }
 

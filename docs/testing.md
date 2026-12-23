@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **96 clases y 645 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **99 clases y 674 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -246,7 +246,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 96 clases
+powershell -File tools/test-jvm.ps1                                    # las 99 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -370,6 +370,21 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   y la etiqueta del modo (`nightPreferenceLabel`) es la palabra de las dos superficies. El watcher
   (`NightWatcher`: posición, latido de 60 s, líneas de log) necesita Android y se ve en campo por su
   línea (`noche:`).
+- `WeatherPlanTest` (14) — el muestreo, la hora de paso y la clasificación **puros** del tiempo en
+  ruta (Todo T1.4): muestrear cada ~30 km con tope de 10 puntos y **sólo lo que queda por delante**;
+  clasificar (lluvia ≥ 50 %, rachas ≥ 50 km/h, ≤ 3 °C, tormenta WMO ≥ 95) con **`null` = «sin dato»,
+  no amenaza**; la hora de paso (final + 2 h, tope 48 h) y **sin velocidad no se inventa**; la velocidad
+  media de `avgSpeedKmh`; y `threatLine` — la amenaza **más próxima** en forma `"lluvia en km 40 ·
+  14:30"` (o `null`), el texto que pintan la carta y la TFT. El cliente (`WeatherClient`) y el watcher
+  (`WeatherWatcher`) necesitan Android/red y se ven en campo por su línea de log (`tiempo:`).
+- `WeatherClientTest` (6) — la **red** del tiempo en ruta (Todo T1.4): `urlFor` (coordenadas a 2
+  decimales, forecast horaria de 2 días), `parseHourly`/`parseBlock` sobre un JSON de Open-Meteo
+  (temperatura/rachas con `d()`, probabilidad/código con `i()`), y un fallo de red es `null` **sin
+  bucle de reintentos**. La petición real (`HttpURLConnection`) necesita Android y se ve en campo.
+- `TripMeterTest` (8) — los parciales A/B **puros** (Todo T2.1): la fuente `bike.trip` manda y el GPS
+  es respaldo; **nunca se mezclan fuentes**; se ignoran `-1`/`0` y los saltos hacia atrás; `resetA`/
+  `resetB`/`resetAll` y `restore` descartan la base. Las filas de la carta y el reinicio desde Ajustes
+  necesitan Android y se ven en campo.
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

@@ -260,14 +260,22 @@ perpendicular 1 km, inserción por `RouteOps.insertStopInRoute` con `rememberCoo
 **Objetivo:** lluvia, viento, frío y tormenta según la hora de paso. **Depende de:** receta D
 (**definida**, ver D8).
 Proveedor: **Open-Meteo** (sin clave, uso personal no comercial; cumplir sus condiciones y atribución).
-- [ ] `core/WeatherPlan.kt` (puro): muestrear la ruta cada ~30 km (máx. 10 puntos), calcular la hora
+- [x] `core/WeatherPlan.kt` (puro): muestrear la ruta cada ~30 km (máx. 10 puntos), calcular la hora
       de paso y clasificar (lluvia ≥ 50 %, rachas ≥ 50 km/h, ≤ 3 °C, códigos de tormenta ≥ 95).
       Temperaturas y lluvia con `JsonSmall` `d()`, no `i()`.
-- [ ] `core/WeatherClient.kt`: petición, caché de 30 min. Redondear coordenadas a 2 decimales.
-- [ ] Duración: comprobar si `tbt.remainingSeconds` es hasta la **próxima parada** y no hasta el final;
-      sin guía, usar los datos de `routeVariants` o una velocidad media.
-- [ ] Sección "Tiempo en ruta" en `Gestión de tracks` y una línea de aviso de solo lectura en la carta.
-- [ ] Atribución del proveedor visible. Tests de muestreo y clasificación.
+- [x] `core/WeatherClient.kt`: petición, caché de 30 min. Redondear coordenadas a 2 decimales.
+- [x] Duración: comprobar si `tbt.remainingSeconds` es hasta la **próxima parada** y no hasta el final;
+      sin guía, usar los datos de `routeVariants` o una velocidad media. *(Medido: `remainingMeters` /
+      `remainingSeconds` son hasta el **destino** (`NavCoordinator`, listener de tiempo restante); la
+      próxima maniobra es `distanceToStepMeters`. Verificación final [campo]. Sin guía, la velocidad
+      sale de `routeVariants` — `RouteVariant` trae `meters`/`seconds`.)*
+- [x] Sección "Tiempo en ruta" en `Gestión de tracks` y una línea de aviso de solo lectura en la carta.
+      *(Y la misma línea en la TFT pintada, receta C — `PanelLayers.WEATHER`; **prueba en la moto**.)*
+- [x] Atribución del proveedor visible. Tests de muestreo y clasificación.
+
+**Hecho 2026-12-23** (pasos 1–4e): `WeatherPlan` (puro), `WeatherClient` (Open-Meteo, caché 30 min),
+`WeatherWatcher` (a demanda), sección móvil + línea de aviso en la carta y en la TFT. Suite 99 clases /
+674 tests. **La TFT requiere prueba en la moto** antes de dar el aviso por bueno.
 
 ### T1.5 Modo noche automático
 **Objetivo:** cambiar día/noche con el amanecer y anochecer. **Depende de:** T0.4 (última posición).
@@ -502,7 +510,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T1.1 Abrir y compartir | [ ] | sí |
 | T1.2 Biblioteca y favoritos | [ ] | |
 | T1.3 Autonomía | [ ] | sí |
-| T1.4 Tiempo | [ ] | sí |
+| T1.4 Tiempo | [x] | sí |
 | T1.5 Noche automática | [ ] | sí |
 | T2.1 Parciales y CAP | [ ] | sí |
 | T2.2 Caída y SOS | [ ] | sí |
