@@ -121,7 +121,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **99 clases y 674 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **99 clases y 676 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -394,7 +394,7 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (14) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (16) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol
@@ -402,8 +402,11 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   la línea del frame nombra las secciones en el orden fijo; el orden es el conjunto completo de
   secciones; y **el banner de autonomía paga su propia sección** (`autonomía`, Todo T1.3): la firma es el
   texto pintado (`rangeBanner`), así que un aviso que se enciende, se apaga o cambia sus km repinta sólo
-  el banner, y el latido de la GPS ni la lectura de autonomía de la carta de telemetría lo tocan. La tanda
-  que lo mide en el teléfono es **C5**.
+  el banner, y el latido de la GPS ni la lectura de autonomía de la carta de telemetría lo tocan; **el aviso
+  del tiempo en ruta paga su propia sección** (`tiempo`, Todo T1.4) con la firma del texto de
+  `WeatherPlan.threatLine`, y **los parciales A/B pagan la carta de telemetría** (Todo T2.1) con la firma de
+  la etiqueta pintada (`partialA`/`partialB`, vacía si la fila está apagada), de modo que acumulan y
+  repintan sólo la carta y el latido de la GPS no los toca. La tanda que lo mide en el teléfono es **C5**.
 - `PoiSamplingTest` — el muestreo de POIs del corredor, función pura de la polilínea: el rider es el
   primer círculo, los círculos caminan de 1,5 en 1,5 km, el radio de Search es 1,5 km, y el filtro de
   la carretera tira un POI a 2,0 km y deja uno a 0,8 km. La radio de re-busca sigue siendo la cobertura
