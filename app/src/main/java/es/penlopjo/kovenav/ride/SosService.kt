@@ -1,0 +1,258 @@
+package es.penlopjo.kovenav.ride
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import es.penlopjo.kovenav.MainActivity
+import es.penlopjo.kovenav.core.FallDetector
+import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.rideFix
+import es.penlopjo.kovenav.nav.RideLocationSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.acos
+import kotlin.math.sqrt
+
+/**
+ * Todo T2.2 · paso 2a: el **servicio en primer plano** de la detección de caída.
+ *
+ * Es un FGS `location` **propio**: parar el mirroring (`MirrorService`) no puede
+ * apagar el SOS, así que vive en un servicio aparte con su tipo de primer plano
+ * (`FOREGROUND_SERVICE_TYPE_LOCATION`) y su propio aviso en la cortina.
+ *
+ * Este paso 2a es el **esqueleto de detección**: registra el acelerómetro
+ * (por debajo de 200 Hz —`SENSOR_DELAY_GAME`, ~50 Hz— para vigilar la batería),
+ * lee la velocidad del GPS crudo ([rideFix], la fuente prevista para T2.2),
+ * alimenta la máquina [FallDetector] y publica su estado en [sosState]. La
+ * cuenta atrás con sonido/vibración y la notificación a pantalla completa (paso
+ * 2b) y el envío del SMS (paso 2c) se añaden encima; aquí sólo se **detecta**,
+ * se registra en el log y se publica el estado.
+ *
+ * **Apagado por defecto** (Todo T2.2): nada de esto arranca solo; lo enciende el
+ * rider desde Ajustes (paso 2d). **No es un dispositivo certificado**: la
+ * pantalla de ajustes tiene que decirlo.
+ *
+ * **Sin fix de velocidad no se abre la ventana**: sin velocidad no se puede
+ * confirmar que la bici está parada (< 5 km/h), así que [UNKNOWN_SPEED_KMH] hace
+ * que la máquina se quede en IDLE (conservador: preferido a una falsa alarma que
+ * envíe un SMS). El campo decidirá si la velocidad por BLE compensa la ausencia de GPS.
+ */
+class SosService : Service() {
+
+    /** La máquina de estados pura ([FallDetector]); una instancia por servicio. */
+    private val detector = FallDetector()
+
+    /** El estado de la vigilancia, para que la UI (paso 2d) lo observe. */
+    private val _sosState = MutableStateFlow(FallDetector.State.IDLE)
+    val sosState: StateFlow<FallDetector.State> = _sosState
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+
+    /** Vector de gravedad de referencia (la orientación del móvil al arrancar). El
+     *  cambio de orientación se mide como el ángulo entre este vector y el actual.
+     *  `null` = sin capturar (se captura en la primera muestra). Se reinicia al
+     *  arrancar la vigilancia y al cancelar. */
+    private var baselineGravity: FloatArray? = null
+
+    /** Evita un doble arranque (un `startForegroundService` repetido no reinicia
+     *  la baseline ni re-registra el sensor). */
+    private var sensing = false
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSensing()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            // Sin acción (arranque pegajoso tras un kill) o acción de arranque: vigilar.
+            else -> startSensing()
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        stopSensing()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    // ---------------- Ciclo de vida de la vigilancia ----------------
+
+    /** Entra en primer plano (tipo `location`), pide el GPS y registra el acelerómetro. */
+    private fun startSensing() {
+        if (sensing) return
+        sensing = true
+        val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        val started = runCatching { startForeground(NOTIFICATION_ID, buildNotification(), type) }
+        if (started.isFailure) {
+            val e = started.exceptionOrNull()
+            KoveLog.add(
+                "sos",
+                "el servicio no pudo entrar en primer plano: ${e?.javaClass?.simpleName} · ${e?.message}",
+            )
+            sensing = false
+            stopSelf()
+            return
+        }
+        // El GPS da la velocidad (el acelerómetro, el impacto y la orientación).
+        RideLocationSource.acquire(this, OWNER)
+        val sm = ContextCompat.getSystemService(this, SensorManager::class.java)
+        sensorManager = sm
+        accelerometer = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        baselineGravity = null // la orientación de referencia se captura en la primera muestra
+        accelerometer?.let {
+            sm?.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME)
+        }
+        KoveLog.add("sos", "vigilancia de caída encendida (acelerómetro ~50 Hz)")
+    }
+
+    /** Deja de registrar, suelta el GPS y cancela cualquier sospecha/alarma. */
+    private fun stopSensing() {
+        if (!sensing) return
+        sensing = false
+        sensorManager?.unregisterListener(sensorListener)
+        accelerometer = null
+        baselineGravity = null
+        RideLocationSource.release(this, OWNER)
+        detector.cancel()
+        _sosState.value = FallDetector.State.IDLE
+        KoveLog.add("sos", "vigilancia de caída apagada")
+    }
+
+    // ---------------- El oído de la caída ----------------
+
+    /**
+     * Una muestra del acelerómetro (~50 Hz): calcula la aceleración en *g*, el
+     * cambio de orientación respecto a la baseline y lee la velocidad del GPS, y
+     * alimenta [detector]. Sólo registra en el log los cambios que importan
+     * (entrada en sospecha y alarma); el cancelo por movimiento es un falso
+     * positivo rutinario y no ensucia el log de campo.
+     */
+    private val sensorListener = object : SensorEventListener {
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+            // La precisión del acelerómetro no importa para la detección.
+        }
+
+        override fun onSensorChanged(event: SensorEvent) {
+            if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+            val magG = sqrt((x * x + y * y + z * z).toDouble()) / GRAVITY_MS2
+            val raw = floatArrayOf(x, y, z)
+            val base = baselineGravity
+            val tiltDeg = if (base == null) {
+                baselineGravity = raw
+                0.0
+            } else {
+                angleBetween(base, raw)
+            }
+            val fix = rideFix.value
+            val speedKmh = if (fix != null && fix.speedMps >= 0f) fix.speedMps * 3.6 else UNKNOWN_SPEED_KMH
+            val sample = FallDetector.Sample(SystemClock.elapsedRealtime(), magG, speedKmh, tiltDeg)
+            val newState = detector.update(sample)
+            if (newState != _sosState.value) {
+                _sosState.value = newState
+                when (newState) {
+                    FallDetector.State.SUSPECT ->
+                        KoveLog.add("sos", "impacto con la bici parada: 30 s para cancelar")
+                    FallDetector.State.ALARM ->
+                        KoveLog.add("sos", "caída confirmada: cuenta atrás de 30 s")
+                    FallDetector.State.IDLE -> Unit // el cancelo por movimiento no se registra
+                }
+            }
+        }
+    }
+
+    // ---------------- Notificación del primer plano ----------------
+
+    private fun createChannel() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "KoveNav · vigilancia de caída",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Detección de caída y SOS (no es un dispositivo certificado)"
+            setShowBadge(false)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, SosService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("KoveNav")
+            .setContentText("Vigilancia de caída activa")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentIntent(open)
+            .addAction(android.R.drawable.ic_media_pause, "Apagar vigilancia", stop)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        const val ACTION_START = "es.penlopjo.kovenav.action.START_SOS"
+        const val ACTION_STOP = "es.penlopjo.kovenav.action.STOP_SOS"
+
+        /** El dueño del GPS de la vigilancia (un consumidor más de [RideLocationSource]). */
+        const val OWNER = "sos"
+
+        internal const val CHANNEL_ID = "kovenav_sos"
+        internal const val NOTIFICATION_ID = 1002
+
+        /** Gravedad estándar en m/s², para pasar el acelerómetro a *g*. */
+        private const val GRAVITY_MS2 = 9.80665
+
+        /** Velocidad de reserva cuando el GPS no tiene fix: por encima del umbral de
+         *  parada, así la máquina no abre la ventana sin poder confirmar que la bici
+         *  está parada (conservador: nada de falsas alarmas con SMS). */
+        private const val UNKNOWN_SPEED_KMH = 99.0
+    }
+}
+
+/** Ángulo (grados) entre dos vectores; 0 si alguno tiene módulo nulo. */
+private fun angleBetween(a: FloatArray, b: FloatArray): Double {
+    val dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    val na = sqrt((a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).toDouble())
+    val nb = sqrt((b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).toDouble())
+    if (na == 0.0 || nb == 0.0) return 0.0
+    val cos = (dot / (na * nb)).coerceIn(-1.0, 1.0)
+    return Math.toDegrees(acos(cos))
+}
