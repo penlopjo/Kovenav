@@ -229,6 +229,13 @@ el diseño se refina así.
 Mapsforge `.map` **109 MB** · PBF 188 MB · PMTiles 161 MB · MBTiles 162 MB. (HEAD medido.)
 URL de descarga directa: `https://data.bbbike.org/osm/mapsforge/region/europe/spain/castilla-y-leon/castilla-y-leon.osm.mapsforge-osm.zip`.
 
+**Artefacto validado (descargado 2026-12-23)**: el zip pesa 109 MB y trae `castilla-y-leon.map` de
+**139 MB** sin comprimir (+ checksum, README, logfile) → en el móvil ocupan ~**248 MB** (zip +
+extraído). Es un paquete Mapsforge **válido**, estilo **osm**, generado 2026-12-16. **Atribución
+obligada**: «© OpenStreetMap contributors» + crédito a BBBike y mapsforge. BBBike se sostiene por
+**donaciones** (pide 20 €/día para servidores) → el app debe ser justo: descargar una vez por
+petición del rider, no abusar del servidor.
+
 ### Lo que esto cambia (lo medido manda)
 
 1. **No hay que renderizar en el teléfono**: BBBike **pre-genera** el `.map`. La «conversión in-app»
@@ -256,11 +263,11 @@ URL de descarga directa: `https://data.bbbike.org/osm/mapsforge/region/europe/sp
   medida queda para más adelante (BBBike web manual, o Extract Pro de pago).
 - **Raster**: fuera (sin fuente gratis), o generación manual en PC si el rider lo insiste.
 
-### Pendiente (necesita dispositivo/banco, no medible aquí)
+### Pendiente
 
-- **Pintado (paso 4)**: probar el `.map` de Mapsforge a Canvas en el banco TFT (`tools/tft-bank.ps1`)
-  y en un `MapView` del móvil.
-- **Términos de uso de BBBike** para que una app descargue sus pre-generados de forma automatizada
-  (son ficheros estáticos públicos, como Geofabrik, pero conviene confirmarlo).
-- Si se opta por provincia a medida (vía BBBike interactivo), medir el `.map` de una provincia para
-  comparar con los 109 MB de la comunidad.
+- **Pintado (paso 4)** — **el único que queda**: probar el `.map` de Mapsforge a Canvas en el banco
+  TFT (`tools/tft-bank.ps1`) y en un `MapView` del móvil. Necesita dispositivo; no se mide aquí.
+- ~~Términos de uso de BBBike~~ **confirmado (2026-12-23)**: los pre-generados son ficheros
+  estáticos descargables (README: solo atribución; la regla de «no automatizar» es del servicio
+  interactivo, no de estos). El app descarga con atribución y siendo justo (BBBike vive de donaciones).
+- Provincia a medida: **aplazada** (el rider eligió comunidad autónoma).
