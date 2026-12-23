@@ -288,6 +288,11 @@ class SosService : Service() {
             .setContentText("SOS en $seconds s · pulsa para cancelar")
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentIntent(cancel)
+            // A pantalla completa (spec de Todo T2.2): al encender la pantalla, tocar la
+            // notificación cancela la cuenta atrás. En Android 14+ el sistema sólo concede
+            // USE_FULL_SCREEN_INTENT a apps de llamada/alarma; si no llega, la alerta queda
+            // como heads-up del canal IMPORTANCE_HIGH, que también interrumpe.
+            .setFullScreenIntent(cancel, true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancelar", cancel)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)

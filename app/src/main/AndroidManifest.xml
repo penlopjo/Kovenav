@@ -58,6 +58,10 @@
     <!-- Todo T2.2: el selector del sistema de contactos devuelve la URI del contacto;
          leer su número necesita READ_CONTACTS (se pide al encender la vigilancia). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Todo T2.2: la cuenta atrás del SOS se anuncia a pantalla completa. En Android
+         14+ el sistema sólo lo concede a apps de llamada/alarma; si no llega, la alerta
+         queda como heads-up del canal IMPORTANCE_HIGH (mismo interruptor, menos formato). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
