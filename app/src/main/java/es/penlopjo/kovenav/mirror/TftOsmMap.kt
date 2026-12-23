@@ -21,6 +21,7 @@ import org.mapsforge.map.model.common.Observer
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
 import org.mapsforge.map.util.MapPositionUtil
+import org.mapsforge.core.util.MercatorProjection
 
 /**
  * **La carta OSM (Mapsforge) de la TFT, pintada a mano y sin ventana.**
@@ -41,10 +42,15 @@ import org.mapsforge.map.util.MapPositionUtil
  * así que un `.map` generado con 256 sirve igual (la tesela (x,y,z) cubre la misma región del mundo).
  *
  * **El giro es el de las teselas de Google, clonado.** [MapProject.tilesTransform] es
- * `translate(cx,cy) → rotate(-bearing) → translate(-c)`: dentro de ese estado el lienzo vive en
- * píxeles de mundo y cada tesela se pinta en sus píxeles de mundo (`topLeft = (0,0)`). La caja
- * geográfica se la pide a Mapsforge ya expandida por el barrido rotado
- * ([MapPositionUtil.getBoundingBox] con la misma rotación), como hace su propio `LayerManager`.
+ * `translate(cx,cy) → rotate(-bearing) → translate(-c)`: el centro visible [cx], [cy] queda fijo y
+ * el resto gira. Aquí el lienzo **no** se lleva al espacio de mundo: el `draw` de Mapsforge pinta
+ * cada tesela en `píxel-de-mundo − topLeftPoint`, así que el lienzo sólo gira alrededor del pivote
+ * (`rotate(-bearing, cx, cy)`) y `topLeftPoint` es el píxel de mundo de la cámara menos el pivote.
+ * (El primer intento transformó el lienzo al espacio de mundo y pasó `topLeft = (0,0)`: las
+ * teselas cayeron en píxeles de mundo de millones, fuera del lienzo, y el cuadro sólo mostró el
+ * fondo — medido en el teléfono 2026-12-23, `tmp/device/2026-12-23-p5b-osm/`.) La caja geográfica
+ * se pide ya expandida por el barrido rotado ([MapPositionUtil.getBoundingBox] con la misma
+ * rotación), como hace el `LayerManager` de Mapsforge.
  *
  * **Llegadas, no recuentos.** El cache de Mapsforge no expone tamaño; lo que sí notifica es cada
  * `put` (observer). [TftOsmMap] cuenta llegadas y [TftFrameSource.needsPaint] compara con las del
@@ -71,6 +77,11 @@ internal class TftOsmMap(
     /** Teselas renderizadas desde que nació la capa. Crece; nunca se reinicia (el comparador vive
      *  en [TftFrameSource], como `lastDrawn` en el camino de Google). */
     @Volatile private var arrivals = 0
+
+    /** Si esta instancia está registrada como observer del cache. El `Observable` de Mapsforge
+     *  lanza en las dos direcciones si el estado no cuadra (y no hay `containsObserver`): el primer
+     *  `close()` de una capa que nunca abrió borraría un observer que nunca se registró. */
+    private var observing = false
 
     init {
         // La GraphicFactory se crea SIEMPRE con un context real (lección del spike 2026-12-23):
@@ -102,6 +113,7 @@ internal class TftOsmMap(
             newLayer.setDisplayModel(displayModel)
             newLayer.kick()
             tileCache.addObserver(this)
+            observing = true
             mapFile = store
             layer = newLayer
             slug = zone
@@ -124,9 +136,6 @@ internal class TftOsmMap(
         val l = layer ?: return
         position.setCenter(LatLong(lat, lng))
         position.setZoom(z.toDouble())
-        // El mismo estado que pintan las teselas de Google y la ruta: dentro, el lienzo vive en
-        // píxeles de mundo a 512 px/tesela, igual que MapProject.
-        MapProject.tilesTransform(canvas, lat, lng, z, width, height, bearing, MapProject.TILE_PX, cx, cy)
         val rotation = Rotation(-bearing, 0f, 0f)
         // La caja que barre la pantalla rotada, expandida como hace el LayerManager de Mapsforge.
         // El centro normalizado desplaza la caja al centro visible (la cámara no vive en w/2, h/2).
@@ -134,9 +143,17 @@ internal class TftOsmMap(
             position.mapPosition, rotation, MapProject.TILE_PX, Dimension(width, height),
             cx / width, cy / height,
         )
+        // El píxel de mundo que va al pivote: Mapsforge pinta cada tesela en `mundo − topLeft`,
+        // así que con el pivote en el centro visible la cámara queda donde el rider la espera.
+        val mapSize = MercatorProjection.getMapSize(z.toByte(), MapProject.TILE_PX)
+        val topLeft = Point(
+            MercatorProjection.longitudeToPixelX(lng, mapSize) - cx,
+            MercatorProjection.latitudeToPixelY(lat, mapSize) - cy,
+        )
+        canvas.save()
+        canvas.rotate(-bearing, cx, cy)
         val mfCanvas = AndroidGraphicFactory.createGraphicContext(canvas)
-        // topLeft (0,0): en el estado de mundo cada tesela se pinta en sus píxeles de mundo.
-        l.draw(bbox, z.toByte(), mfCanvas, Point(0.0, 0.0), rotation)
+        l.draw(bbox, z.toByte(), mfCanvas, topLeft, rotation)
         mfCanvas.destroy()
         canvas.restore()
     }
@@ -153,7 +170,10 @@ internal class TftOsmMap(
     fun close() {
         slug = null
         layer?.stop()
-        tileCache.removeObserver(this)
+        if (observing) {
+            tileCache.removeObserver(this)
+            observing = false
+        }
         tileCache.purge()
         mapFile?.close()
         mapFile = null
