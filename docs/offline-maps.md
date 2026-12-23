@@ -150,7 +150,44 @@ Mapsforge es **una de las opciones** (la vectorial), no la vía única. El usuar
    OSM?» (confirmación manual, nunca cambio automático).
 6. **Atribución ODbL** en el panel y en Ajustes.
 
-**Spike (siguiente paso, no empezado)**: generar para **una provincia** el raster z3–z14 **y** el
-`.map` de Mapsforge, medir el **tamaño real** de los dos artefactos, y probar los dos pintados — el
-mosaico raster en el banco TFT (`tools/tft-bank.ps1`, sin moto) y el `MapView` vectorial en el
-móvil. El spike calibra tamaños y confirma las dos vías OSM antes de comprometer la app.
+## La puerta de zonas: localizar y descargar al móvil (requisito del rider, 2026-12-23)
+
+El rider pide un sistema para **localizar zonas y descargarlas al móvil** (provincia de prueba:
+**Valladolid**). Diseño:
+
+**Localizar la zona** (el usuario elige cómo — no poner límites):
+- **Por provincia/región**: lista de áreas de Geofabrik (Valladolid es una). Lo más simple.
+- **Por caja en el mapa**: el usuario mueve/acercia y confirma un rectángulo («localizar» literal).
+- **Alrededor de la ruta**: un toque descarga el área de la ruta planificada/actual.
+
+**Descargar al móvil — la bifurcación honesta**:
+- **Fuente de datos (medido 2026-12-23)**: Geofabrik da **España entera** (`spain-latest.osm.pbf`,
+  1,51 GB) pero **no tiene extracto provincial** — no existe `valladolid-latest.osm.pbf` (404 medido;
+  solo hay país, instantáneas por fecha y shapefiles). Así que «la zona Valladolid» **no es un
+  fichero de Geofabrik**: hace falta un **extracto por caja (bbox)**, que sí es libre y legal (ODbL)
+  pero vive en otros servicios — la **API de OSM** (`api.openstreetmap.org/api/0.6/map?bbox=…`) o
+  **BBBike** custom—, con límite de peticiones y extractos grandes lentos o rechazados. **El spike
+  debe comprobar** que una caja del tamaño de Valladolid se descarga de fiable. Alternativa pesada
+  pero fiable: descargar el España de Geofabrik (1,51 GB) y recortarlo a Valladolid.
+- **El cuello es renderizar en el teléfono**:
+  - **Vectorial (Mapsforge)**: posible **in-app** si el teléfono convierte el `.pbf` de la
+    provincia a `.map` (memoria/tiempo). **El spike lo mide** — es la pregunta clave de
+    «descargar al móvil». Si cabe, la descarga de zona es 100 % in-app.
+  - **Raster**: no hay rasterizador en Android (tilemaker/mapnik son de escritorio) → el raster
+    necesita generación en PC (ficheros pre-generados que el app descarga, o que el usuario transfiere).
+
+**Consecuencia**: el spike de Valladolid responde si la vía vectorial es in-app. Si sí, el sistema de
+zonas es: elegir zona → el app descarga el extracto → convierte a `.map` en el teléfono → lista. Si
+no, la vectorial también pasa por PC, y el sistema de zonas sigue funcionando (elegir zona → el app
+descarga un `.map` pre-generado alojado por el rider, o el usuario transfiere).
+
+**Spike (siguiente paso, no empezado)**, sobre **Valladolid**:
+1. **Fuente**: comprobar que una caja del tamaño de Valladolid se descarga de fiable (API OSM o
+   BBBike); si no, el recorte del España de Geofabrik (1,51 GB).
+2. **Tamaño real**: generar el raster z3–z14 **y** el `.map` de Mapsforge y medir los dos artefactos.
+3. **In-app**: medir si el teléfono convierte el `.pbf` a `.map` (memoria/tiempo) — la pregunta clave
+   de «descargar al móvil».
+4. **Pintado**: probar el mosaico raster en el banco TFT (`tools/tft-bank.ps1`, sin moto) y el
+   `MapView` vectorial en el móvil.
+
+El spike calibra tamaños, confirma la fuente y las dos vías OSM antes de comprometer la app.
