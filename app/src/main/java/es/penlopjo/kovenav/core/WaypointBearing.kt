@@ -53,6 +53,12 @@ object WaypointBearing {
         return null
     }
 
+    /** El texto que pinta el lectura: `CAP 235° · 4,2 km`. **Una mesa, dos superficies**: la carta
+     *  del teléfono y la TFT pintan esta misma cadena (norma dura 3); la flecha relativa se pinta
+     *  aparte en cada superficie con [Next.arrowDeg] (girada en el móvil, glifo en la TFT). */
+    fun label(next: Next): String =
+        "CAP ${next.bearingDeg.toInt()}° · ${"%.1f".format(next.distanceKm)} km"
+
     /** Normaliza un ángulo a `[-180, 180)`: la flecha relativa con signo (el pliegue 0/360 sin
      *  costuras). */
     private fun signed(deg: Double): Double {

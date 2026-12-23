@@ -50,14 +50,19 @@ object PanelLayers {
      *  **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack de arriba a la
      *  izquierda, junto al banner de autonomía. */
     const val WEATHER = "tiempo"
+    /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
+     *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
+     *  Superficie de **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack
+     *  de arriba a la izquierda, junto al banner de autonomía y al aviso del tiempo. */
+    const val WAYPOINT = "rumbo"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, LAYERS, TILES, BAR, TELEMETRY)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, LAYERS, TILES, BAR, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -116,6 +121,10 @@ object PanelLayers {
          *  para la carta y la TFT, vacío si no hay amenaza. La firma es la lectura pintada, no el estado
          *  crudo: un aviso que se enciende, se apaga o cambia sus km repinta sólo la sección `tiempo`. */
         val weatherWarning: String = "",
+        /** **El rumbo a la siguiente parada** (Todo T2.1): el texto que pinta el lectura
+         *  (`WaypointBearing.label`), vacío si no hay parada. La firma es la lectura pintada, igual que
+         *  `rangeBanner`/`weatherWarning`: un rumbo que cambia de km o de parada repinta sólo `rumbo`. */
+        val waypoint: String = "",
         /** **Parciales A/B** (Todo T2.1): las etiquetas que la carta pinta (`12,3 km`), vacías si su
          *  fila está apagada (así una carta sin parciales no repinta cuando el medidor acumula). La
          *  firma es la lectura pintada, igual que `battery`/`range`/`fuel`. */
@@ -190,6 +199,10 @@ object PanelLayers {
         // pintan la carta y la TFT (`weatherWarning`), así que un aviso que se enciende o cambia repinta
         // sólo `tiempo`, y el latido de la GPS (que cambia `kmNow`) no lo toca.
         if (prev.weatherWarning != now.weatherWarning) d += WEATHER
+        // **El rumbo a la siguiente parada paga su propia sección** (Todo T2.1): la firma es el texto
+        // que pinta la carta y la TFT (`waypoint`), así que un rumbo que cambia repinta sólo `rumbo`, y
+        // el latido de la GPS (que cambia `kmNow`) no lo toca.
+        if (prev.waypoint != now.waypoint) d += WAYPOINT
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
         if (prev.pages != now.pages) d += ORDER

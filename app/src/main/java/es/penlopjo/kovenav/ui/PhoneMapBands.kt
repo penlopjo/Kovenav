@@ -280,7 +280,7 @@ internal fun WaypointReadout(next: WaypointBearing.Next, modifier: Modifier = Mo
             modifier = Modifier.rotate(next.arrowDeg.toFloat()),
         )
         Text(
-            "CAP ${next.bearingDeg.toInt()}° · ${"%.1f".format(next.distanceKm)} km",
+            WaypointBearing.label(next),
             style = KoveType.meta,
             color = pal.ink,
             maxLines = 1,
