@@ -96,6 +96,8 @@ object KoveState {
     // ─── Navegación del SDK ───────────────────────────────────────────────────────
 
     val navRunning = MutableStateFlow(false)
+    /** Bloqueo manual del norte del raíl (◎ lo suelta); detalle en docs/map-ui.md, norma dura 3. */
+    val northLock = MutableStateFlow(false)
     /** Navigation SDK route status messages surfaced to the UI. */
     val navStatus = MutableStateFlow("idle")
     val tbt = MutableStateFlow(TbtInfo())

@@ -77,6 +77,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     val envelope by KoveState.routeEnvelope.collectAsState()
     val navRunning by KoveState.navRunning.collectAsState()
     val fix by rideFix.collectAsState()
+    val northLock by KoveState.northLock.collectAsState()
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
@@ -163,16 +164,19 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     // con el rumbo del GPS crudo (`rideFix`, la misma regla que la flecha y el follow del panel);
     // fuera de guía vuelve a norte arriba (decisión 5a). El giro es alrededor del centro de la
     // ventana; el botón norte del raíl la deja a 0 hasta el siguiente fix, igual que en la TFT.
-    LaunchedEffect(navRunning, fix, envelope, position) {
+    LaunchedEffect(navRunning, fix, envelope, position, northLock) {
         val view = mapView ?: return@LaunchedEffect
         if (view.width <= 0 || view.height <= 0) return@LaunchedEffect
+        // El norte a mano (botón N del raíl) manda mientras esté bloqueado: sin este cerco el
+        // efecto del rumbo pisaba el norte en el siguiente fix y el botón «no se quedaba»
+        // (queja del rider 2026-12-23). ◎ lo suelta y vuelve el rumbo del GPS.
         // El rumbo de la ruta en el punto proyectado: manda cuando el GPS no trae rumbo válido
         // (banco parado medido 2026-12-23); en la moto el rumbo del GPS ya ganó antes.
         val course = onRouteCourse(
             envelope.map { it.latitude to it.longitude },
             position?.let { it.latitude to it.longitude },
         )
-        val b = mapHeadingBearing(navRunning, fix, heading, course)
+        val b = if (northLock) 0f else mapHeadingBearing(navRunning, fix, heading, course)
         heading = b
         // El signo lo manda Mapsforge: el LayerManager gira el lienzo con `rotation.degrees`
         // (Android: positivo = horario), así que para que el rumbo quede **arriba** la vista gira
@@ -199,11 +203,21 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                 object : PhoneOsmControls.Handle {
                     override fun northUp() {
                         view.model.mapViewPosition.setRotation(Rotation(0f, 0f, 0f))
+                        // Puerta del rider (norma dura 5): el bloqueo se ve en el log de campo,
+                        // una línea por cambio de estado, no por pulsación repetida.
+                        if (!KoveState.northLock.value) {
+                            KoveState.northLock.value = true
+                            KoveLog.add("mapa", "raíl: norte arriba a mano: la carta se queda al norte hasta que centres")
+                        }
                     }
 
                     override fun recenter() {
                         val p = KoveState.position.value ?: return
                         view.model.mapViewPosition.setCenter(LatLong(p.latitude, p.longitude))
+                        if (KoveState.northLock.value) {
+                            KoveState.northLock.value = false
+                            KoveLog.add("mapa", "raíl: el bloqueo de norte suelto: la carta vuelve al rumbo del GPS")
+                        }
                     }
 
                     override fun zoomIn() {
