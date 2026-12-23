@@ -304,6 +304,25 @@ selección automática del espejo y la ausencia de ventana no describen el compo
   el teléfono despierto, el latido tiene que escribir `pantalla N > 0`, `z 16`, `pintadas ≥ 6` y `bytes`
   subiendo; con el chip encendido, un paneo del teléfono mueve la TFT en <1 s.
 
+## La carta OSM del móvil también paga por el espejo (2026-12-23)
+
+- Antes de esta fecha el espejo sólo tenía puerta para la `GoogleMap` (`CameraMirror.attachPhone(map)`
+  desde `MapPreviewCamera`): con el conmutador en «OSM» la carta del teléfono nunca se unió al
+  mirror, el owner se quedaba en la TFT y **los botones del móvil (+/◎, los dedos, el seguimiento)
+  no llegaban a la pantalla de la moto** — la queja del rider, medida: el teléfono a z18 y la TFT
+  seguida a z15.
+- La puerta del móvil ahora es una interfaz, `CameraMirror.PhoneMirror` (`snap`, `move`, `zoom`,
+  `recenter`, `adoptFraming`, `armFollow`): la regla (owner, eco, publish, paneo) sigue viva en
+  `CameraMirror` y cada carta paga con su vista — `GooglePhoneMirror` en `MapPreviewCamera` y
+  `OsmPhoneMirror` en `ui/PhoneMapOsm.kt`.
+- El sondeo de la carta OSM publica a 10 Hz **sólo cuando la cámara ha cambiado**: los listeners de
+  Mapsforge (`InputListener`) avisan al *principio* del gesto y no garantizan fin, así que ningún
+  listener cubre los tres orígenes (dedos, raíl, seguimiento); el sondeo sí, y la puerta de
+  `publishPhone` ya throttlea y el eco se apaga con el sello `from`.
+- La copia deja línea de campo (norma dura 5): `espejo: la TFT copia la cámara del móvil (zoom X)`.
+  Verificado en el banco del 2026-12-23: tres toques en `+` del móvil → `zoom más (carta OSM)` ×3,
+  copias 16→18 y el cuadro volcado cambia de escala.
+
 ## El zoom variable de la cámara que posee la app (2026-11-29, la mesa)
 
 La cámara de la TFT es de la app cuando el teléfono duerme (o el espejo de cámara está apagado), y
