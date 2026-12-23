@@ -1,6 +1,8 @@
 package es.penlopjo.kovenav
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -18,6 +20,7 @@ import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.wifi.WifiProbe
 import es.penlopjo.kovenav.wifi.isAutoMirror
 import es.penlopjo.kovenav.wifi.setAutoMirror
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 
 /**
@@ -65,11 +68,27 @@ internal fun MainActivity.toggleSosDoor() {
     val on = !KoveState.sosEnabled.value
     KoveState.sosEnabled.value = on
     prefs.edit { putBoolean(MainActivity.KEY_SOS_ENABLED, on) }
-    if (on) SosService.start(this) else SosService.stop(this)
+    if (on) {
+        SosService.start(this)
+        requestSosPerms()
+    } else {
+        SosService.stop(this)
+    }
     KoveLog.add(
         "sos",
         if (on) "vigilancia de caída encendida (SOS tras 30 s de cuenta atrás)" else "vigilancia de caída apagada",
     )
+}
+
+/** Pide los dos permisos en tiempo de ejecución que el SOS necesita: `SEND_SMS`
+ *  (enviar el mensaje) y `READ_CONTACTS` (leer el número del contacto elegido con
+ *  el selector del sistema). Sólo pregunta los que no están concedidos; el resultado
+ *  lo registra `permissionLauncher`. Se llama al encender la vigilancia, para que el
+ *  SOS trovi listo cuando de verdad haga falta. */
+private fun MainActivity.requestSosPerms() {
+    val needed = listOf(Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
+        .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+    if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
 }
 
 // Las filas **POI en la línea de ruta** de Ajustes: el tick escribe el único Flow de las

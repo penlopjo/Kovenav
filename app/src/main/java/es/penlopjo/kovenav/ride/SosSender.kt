@@ -7,6 +7,9 @@ import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.SosMessage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Todo T2.2 · paso 2c-2: el **pegamento Android** del envío del SMS de SOS. La
@@ -37,6 +40,17 @@ object SosSender {
     /** Un contacto guardado: el teléfono y, opcional, el nombre para la UI. */
     data class Contact(val phone: String, val name: String = "")
 
+    private val _contacts = MutableStateFlow<List<Contact>>(emptyList())
+
+    /** Los contactos guardados, reactivos: la UI de Ajustes lee de aquí el recount y la
+     *  lista, así que añadir un contacto con el selector se refleja sin recargar la carta. */
+    val contacts: StateFlow<List<Contact>> = _contacts.asStateFlow()
+
+    /** Carga los contactos guardados en [contacts] al arrancar (lo llama `KoveNavApplication`). */
+    fun load(context: Context) {
+        _contacts.value = loadContacts(context)
+    }
+
     /** Lee los contactos guardados (como mucho [MAX_CONTACTS]). Línea vacía o de
      *  teléfono vacío se descartan; un prefs corrupto da lista vacía, no un crash. */
     fun loadContacts(context: Context): List<Contact> {
@@ -52,13 +66,16 @@ object SosSender {
         }.take(MAX_CONTACTS)
     }
 
-    /** Guarda como mucho [MAX_CONTACTS] contactos (el selector recorta el sobrante). */
+    /** Guarda como mucho [MAX_CONTACTS] contactos (el selector recorta el sobrante) y
+     *  refresca [contacts] para que la UI los vea al momento. */
     fun saveContacts(context: Context, contacts: List<Contact>) {
-        val raw = contacts.take(MAX_CONTACTS).joinToString("\n") { c ->
+        val trimmed = contacts.take(MAX_CONTACTS)
+        val raw = trimmed.joinToString("\n") { c ->
             if (c.name.isBlank()) c.phone else "${c.phone}\t${c.name}"
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_CONTACTS, raw).apply()
+        _contacts.value = trimmed
     }
 
     /**

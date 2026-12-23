@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.RouteLibraryStore
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.MirrorService
+import es.penlopjo.kovenav.ride.SosSender
 import es.penlopjo.kovenav.ride.SosService
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.nav.OsmNav
@@ -151,6 +152,8 @@ class KoveNavApplication : Application() {
         val autoConnectOn = prefs.getBoolean(BleAutoConnect.KEY_AUTO_CONNECT, BleAutoConnect.DEFAULT_ENABLED)
         KoveState.autoConnect.value = autoConnectOn
         if (autoConnectOn) BleAutoConnect.startBackgroundScan(this)
+        // Los contactos del SOS (Todo T2.2) se leen al arrancar, como la biblioteca de rutas.
+        SosSender.load(this)
         // La caída y el SOS (Todo T2.2): **apagado por defecto**; si el rider lo tenía
         // encendido (persistido), se reanuda aquí la vigilancia. Si Android se niega a
         // levantar un servicio en primer plano desde segundo plano (proceso arrancado sin

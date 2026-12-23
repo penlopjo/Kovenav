@@ -55,6 +55,9 @@
     <!-- Todo T2.2: envío del SMS de SOS. Permiso en tiempo de ejecución (lo pide la
          pantalla de ajustes, paso 2d); sin él, SosSender registra y no envía. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Todo T2.2: el selector del sistema de contactos devuelve la URI del contacto;
+         leer su número necesita READ_CONTACTS (se pide al encender la vigilancia). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
