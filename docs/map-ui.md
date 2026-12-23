@@ -135,7 +135,10 @@ vive en los stores (`MapSourceStore.source` + `OfflineMapsStore.library`), no en
 `AndroidView`/`PhoneOsmMap` sólo lee los Flows (norma dura 3). Con OSM, `ui/PhoneMapOsm.kt` aloja un
 `MapView` de Mapsforge con el mismo `.map` y el mismo tema (OSMARENDER) que la TFT, siguiendo
 `KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — a z15: norte
-arriba fuera de guía y **heading-up mientras hay guía** (decisión del rider 2026-12-23). Sin zona
+arriba fuera de guía y **heading-up mientras hay guía** (decisión del rider 2026-12-23): el
+rumbo manda el GPS cuando trae rumbo válido (a paso de andar o más); parado, o con un proveedor
+que no manda rumbo, gira el rumbo de la ruta sobre el punto proyectado (`routeCourseBearing`);
+sin ruta se conserva el último rumbo válido y fuera de guía vuelve norte arriba. Sin zona
 descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
 porque el aviso contextual ya lo dio Ajustes al conmutar.
 
