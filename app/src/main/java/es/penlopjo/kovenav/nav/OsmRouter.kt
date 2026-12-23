@@ -111,6 +111,19 @@ object OsmRouter {
     fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "motorcycle"): String =
         OsmValhalla.bodyOf(waypoints, costing)
 
+    /** Petición **sin efectos** (Todo T3.2): fetch + decode, devuelve el plan o `null` (los
+     *  fallos de red ya los registra [fetch]). [request] es la puerta que escribe el estado
+     *  (`osmPlan`, la guía, la carta); esta la usan quienes necesitan **medir** un camino sin
+     *  tocar nada — la ruta circular mide sus candidatos con ella. **Síncrona**: quien la llama
+     *  la lanza en su hilo (`RoundTripPlanner` lo hace en `Dispatchers.IO`). */
+    fun requestPlan(
+        waypoints: List<Pair<Double, Double>>,
+        host: String = KoveState.osmRouterHost.value,
+    ): OsmPlan? {
+        if (waypoints.size < 2) return null
+        return OsmValhalla.decode(fetch(waypoints, host) ?: return null)
+    }
+
     private fun fetch(waypoints: List<Pair<Double, Double>>, host: String): String? {
         val url = "$host/route"
         return try {
