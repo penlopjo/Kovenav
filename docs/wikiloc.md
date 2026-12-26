@@ -38,8 +38,12 @@ El rider quería buscar rutas de Wikiloc y bajar sus GPX desde la app. El spike
 - Cloudflare: la webview pasa; cualquier cliente HTTP nuevo dentro de la app no.
   No añadir peticiones programáticas a wikiloc.com.
 - Login: la cuenta del rider es «login con Google»; Google puede rechazar el
-  sign-in embebido en una webview. Pendiente de la primera sesión del rider; el
-  plan de repuesto son las rutas públicas o la puerta de compartir del navegador.
+  sign-in embebido en una webview. La sesión sí persiste: la webview tiene
+  cookies y localStorage activados (`databaseEnabled` + `setAcceptCookie`) y
+  viven en los datos de la app, así que un login hecho una vez sobrevive a los
+  reinicios. Si Google rechaza el embebido, el repuesto es poner contraseña en
+  la cuenta de Wikiloc y entrar por el formulario (la sesión se guarda igual),
+  o las rutas públicas / la puerta de compartir del navegador.
 - Emulador: el diálogo «Try out your stylus» secuestra el teclado y los taps
   inyectados no calan en el overlay de búsqueda; con el dedo real no ocurre.
 - Licencias: las rutas de Wikiloc son contenido de sus usuarios; uso personal y

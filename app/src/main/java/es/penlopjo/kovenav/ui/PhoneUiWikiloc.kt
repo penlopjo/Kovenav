@@ -50,6 +50,12 @@ internal fun PhoneUiWikilocScreen(form: PhoneUiForm) {
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                // La sesión de Wikiloc vive en estos dos almacenes (cookies + localStorage) y
+                // sobreviven a los reinicios de la app: el rider entra una vez y las siguientes
+                // veces ya está logueado. Ojo: si el sitio sólo ofrece «login con Google», Google
+                // puede rechazar el sign-in embebido en una webview no verificada (docs/wikiloc.md).
+                settings.databaseEnabled = true
+                CookieManager.getInstance().setAcceptCookie(true)
                 setDownloadListener { url: String, _: String?, _: String?, _: String?, _: Long ->
                     importGpx(ctx, url)
                 }
