@@ -608,6 +608,23 @@ P5** (la TFT física con el rider).
 - [ ] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
       y corrección manual en el móvil. Panel de solo lectura en la TFT.
 
+### T4.3 Rutas de Wikiloc (buscar + descargar GPX)
+**P0 hecho (2026-12-26, spike)** — evidencia en `tmp/wikiloc/2026-12-26-spike/notes.txt`:
+existe un endpoint JSON interno `es.wikiloc.com/wikiloc/find.do` (event=map, sw/ne, q, page →
+`spas[]`: name, prettyURL, distance, slope, author, near, trailrank), pero desde el PC del rider
+todos los clientes programáticos reciben el desafío de Cloudflare (403) y el navegador sí pasa;
+la API oficial (con clave) está detrás del mismo desafío y parte de los GPX exigen login.
+- [ ] Decisión (rider): A) pedir clave a la API oficial de Wikiloc; B) puente webview dentro de la
+      app (el navegador pasa el desafío y el GPX baja a la puerta de importación existente);
+      C) sin búsqueda en vivo: el rider descarga el GPX en el navegador y lo comparte a KoveNav
+      (la puerta `ShareImportActivity` ya existe).
+- [ ] P1 (si A o B): sección «Buscar en Wikiloc» en «Rutas y tracks»: búsqueda por nombre o zona →
+      resultados (nombre, km, desnivel, autor) → `Descargar` → el GPX pasa por la confirmación
+      Añadir/Sustituir, sólo vía `RouteOps`; claves `wik/…` sólo de teléfono y una línea de log por
+      puerta (normas duras 2 y 5). Una ruta que no se pueda descargar se dice con palabras.
+- [ ] P2: el GPX descargado a la biblioteca (nombre + favoritos), disponible sin cobertura (encaja
+      con T4.1). Atribución al autor en la fila del resultado.
+
 ---
 
 ## 5. Fuera de alcance
