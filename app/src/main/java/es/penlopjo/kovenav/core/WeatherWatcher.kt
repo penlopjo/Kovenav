@@ -55,9 +55,14 @@ object WeatherWatcher {
      * o sin fuente de velocidad, publica el estado que le corresponde y la sección lo pinta
      * («sin dato»), nunca un crash.
      */
-    fun load() {
+    /**
+     * @param force salta el guard de TTL pero no el de carrera: cuando la **carretera cambia**
+     *  (llega la tanda, o el rider toca otra fila de rutas), la previsión anterior describe otra
+     *  carretera y hay que pedirla aunque el caché siga caliente.
+     */
+    fun load(force: Boolean = false) {
         if (_status.value == LoadState.LOADING) return
-        if (_status.value == LoadState.OK &&
+        if (!force && _status.value == LoadState.OK &&
             System.currentTimeMillis() - loadedAtMs < WeatherClient.CACHE_TTL_MS
         ) return
         scope.launch {

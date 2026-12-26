@@ -74,6 +74,24 @@ class WeatherClientTest {
         assertEquals(96, fc[1].hours[0].weatherCode)
     }
 
+    @Test fun parse_reads_the_real_multi_point_reply() {
+        // La forma que Open-Meteo responde de verdad con varias coordenadas (campo 2026-12-26):
+        // un **array de raíz**, una previsión entera por punto, no `hourly` como array.
+        val json = """
+            [{"latitude":41.6,"longitude":-4.8,"utc_offset_seconds":3600,"timezone":"Europe/Madrid",
+              "hourly":{"time":["2026-12-26T01:00"],"precipitation_probability":[10],
+               "wind_gusts_10m":[5.0],"temperature_2m":[8.0],"weather_code":[1]}},
+             {"latitude":41.6,"longitude":-4.7,"utc_offset_seconds":3600,"timezone":"Europe/Madrid",
+              "hourly":{"time":["2026-12-26T01:00"],"precipitation_probability":[90],
+               "wind_gusts_10m":[60.0],"temperature_2m":[-1.0],"weather_code":[96]}}]
+        """.trimIndent()
+        val fc = WeatherClient.parseHourly(json)
+        assertEquals(2, fc?.size)
+        assertEquals(10, fc!![0].hours[0].rainProb)
+        assertEquals(90, fc[1].hours[0].rainProb)
+        assertEquals(3600, fc[0].utcOffsetSeconds)
+    }
+
     @Test fun missing_values_stay_null_not_zero() {
         // Open-Meteo responde `null` cuando no tiene dato: «sin dato» no es «cero».
         val json = """

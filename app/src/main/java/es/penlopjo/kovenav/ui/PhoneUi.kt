@@ -94,9 +94,11 @@ fun PhoneUi(
     onInvertRoute: () -> Unit,
     onStartNav: (Boolean, Float) -> Unit,
     /** El `Calcular ruta` del final de «La ruta»: la misma tanda de rutas que el `Calcular` de la
-     *  carta del mapa (`RouteOps.calcVariants`), y si hay destino el mapa se abre con las filas
-     *  que van llegando. */
+     *  carta del mapa (`RouteOps.calcVariants`). No abre el mapa: las filas llegan a «Rutas
+     *  calculadas» y se eligen ahí (`onPickRoute`). */
     onCalcRoute: () -> Unit,
+    /** Tocar una fila de «Rutas calculadas»: la misma puerta que la carta (`RouteOps.pickRow`). */
+    onPickRoute: (Int) -> Unit,
     onStopNav: () -> Unit,
     onAcceptTerms: () -> Unit,
     onStartMirror: (String, String) -> Unit,
@@ -207,6 +209,7 @@ fun PhoneUi(
         onInvertRoute = onInvertRoute,
         onStartNav = onStartNav,
         onCalcRoute = onCalcRoute,
+        onPickRoute = onPickRoute,
         onStopNav = onStopNav,
         onAcceptTerms = onAcceptTerms,
         onStartMirror = onStartMirror,

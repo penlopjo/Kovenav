@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,12 +32,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.ElevationProfile
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.weatherThreatLabel
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
+import es.penlopjo.kovenav.ui.theme.KoveType
+import androidx.compose.ui.text.style.TextOverflow
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.core.TbtInfo
@@ -198,6 +203,8 @@ internal fun PhoneUiRoutesScreen(
         }
     }
 
+    AltRoutesSection(act)
+
     ElevationSection()
 
     Section("Acciones del track") {
@@ -350,6 +357,57 @@ private fun noDataLine(why: String): String = when {
     else -> riderLine(why, "Sin dato del tiempo.")
 }
 
+/**
+ * Las alternativas que el motor ha contestado ([RouteFamily.rowsOf], la MISMA mesa que pinta la
+ * carta 🛣 y la TFT): fila = km · min · curvidad · tipo, `●` en la elegida. Pedida del rider el
+ * 2026-12-26: «Calcular» no se va al mapa; tocar una fila la elige aquí (la misma puerta y la
+ * misma clave que la carta, `card/alt::<n>`), y el tiempo y el perfil siguen esa carretera.
+ * Sin filas calculadas la sección no se pinta: sin calcular, nada que decir.
+ */
+@Composable
+internal fun AltRoutesSection(act: PhoneUiActions) {
+    val legal by KoveState.legalPathsOnly.collectAsState()
+    val variants by KoveState.routeVariants.collectAsState()
+    val plan by KoveState.osmPlan.collectAsState()
+    val selected by KoveState.selectedRow.collectAsState()
+    val rows = RouteFamily.rowsOf(legal, variants, plan, selected)
+    if (rows.isEmpty()) return
+    Section("Rutas calculadas") {
+        // Lazy por la regla de las listas dentro del `verticalScroll` de la pantalla.
+        val altState = rememberLazyListState()
+        RemoteUiLazyColumn(
+            RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
+            "filas de ruta",
+            altState,
+            rowsOf = { RemoteUiKeys.rowsOfAlts(RemoteUiKeys.PREFIX_CARD, rows) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = KoveScroll.PAGE.dp),
+        ) {
+            itemsIndexed(rows) { i, r ->
+                val altId = RemoteUiKeys.altRow(RemoteUiKeys.PREFIX_CARD, r.index)
+                val score = RouteFamily.curvinessSuffix(r.curviness)
+                val label = "${r.km} km · ${r.min} min$score · ${r.label}"
+                Row(
+                    modifier = Modifier
+                        .remoteUiTarget(altId, (if (r.active) "● " else "") + label, { act.onPickRoute(i) })
+                        .fillMaxWidth()
+                        .remoteUiRing(altId, KoveShape.ACTION.dp)
+                        .clickable { act.onPickRoute(i) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        (if (r.active) "● " else "") + label,
+                        style = KoveType.bodyBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun WeatherRouteSection() {
     val status by WeatherWatcher.status.collectAsState()
@@ -362,6 +420,13 @@ internal fun WeatherRouteSection() {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { WeatherWatcher.load() }
+    }
+    // La carretera cambió (la tanda llegó, o el rider tocó otra fila): la previsión anterior
+    // describe otra carretera, así que se pide de nuevo aunque el caché siga caliente.
+    val env by KoveState.routeEnvelope.collectAsState()
+    val picked by KoveState.selectedRow.collectAsState()
+    LaunchedEffect(env, picked) {
+        WeatherWatcher.load(force = true)
     }
     Section("Tiempo en ruta") {
         when (status) {

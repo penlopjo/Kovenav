@@ -339,12 +339,11 @@ class MainActivity : ComponentActivity() {
                     startActivity(Intent(this, MapPreviewActivity::class.java))
                 },
                 onCalcRoute = {
-                    // La tanda de rutas del `Calcular` de la carta; con destino, el mapa se abre
-                    // con las filas que van llegando. Con la carta vacía el log lo dice.
-                    if (RouteOps.calcVariants("Rutas y tracks")) {
-                        startActivity(Intent(this, MapPreviewActivity::class.java))
-                    }
+                    // Pedida del rider el 2026-12-26: calcular no se va al mapa; las filas llegan
+                    // a la sección «Rutas calculadas» de «Rutas y tracks» y se eligen ahí.
+                    RouteOps.calcVariants("Rutas y tracks")
                 },
+                onPickRoute = { n -> RouteOps.pickRow(n, "Rutas y tracks") },
                 onStopNav = { KoveRuntime.nav?.stopNavigation() },
                 onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
                 onStartMirror = { mac, ssid -> connectBike(mac, ssid) },

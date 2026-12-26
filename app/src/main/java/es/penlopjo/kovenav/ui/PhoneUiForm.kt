@@ -66,6 +66,8 @@ internal data class PhoneUiActions(
     val onStartNav: (Boolean, Float) -> Unit,
     /** El `Calcular ruta` del final de «La ruta»: la tanda de rutas de la carta del mapa. */
     val onCalcRoute: () -> Unit,
+    /** Tocar una fila de «Rutas calculadas»: la misma puerta que la carta (`RouteOps.pickRow`). */
+    val onPickRoute: (Int) -> Unit,
     val onStopNav: () -> Unit,
     val onAcceptTerms: () -> Unit,
     val onStartMirror: (String, String) -> Unit,

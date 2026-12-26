@@ -53,6 +53,12 @@ cambia el comportamiento de la carta.
 - `Calcular` es acción de cabecera de la carta: visible y activa con **una** parada, y la tanda abre
   el bloque de filas. `RouteCardRules` es la regla compartida: `visible`, `calcEnabled(route.size)`,
   `startEnabled(route.size)`, y `toggleRoutesOpen(routesOpen) = !routesOpen`.
+- **El móvil (pedida del rider 2026-12-26)**: el «Calcular ruta» del final de «Rutas y tracks»
+  (`RouteOps.calcVariants("Rutas y tracks")`) **no abre el mapa**: las filas llegan a la sección
+  «Rutas calculadas» de la misma pantalla y tocar una fila la elige con la misma puerta y la misma
+  clave que la carta (`card/alt::<n>`, `RouteOps.pickRow`). El tiempo en ruta se vuelve a pedir
+  cuando la carretera cambia (`WeatherWatcher.load(force = true)`), así que la previsión describe la
+  ruta elegida, no la anterior.
 - `RouteOps.calcVariants("la carta")` es la puerta del teléfono, y `TftUiOps.calcVariants("la TFT")`
   es la misma puerta en el anillo de la Kove. La carta se dibuja cuando `RouteCardRules.visible(...)`
   es true, así que `Calcular` sale en la cabecera sin `🛣` siempre que hay una parada; sólo `busy`

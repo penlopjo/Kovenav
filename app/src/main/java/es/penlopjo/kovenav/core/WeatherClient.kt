@@ -70,22 +70,40 @@ object WeatherClient {
      * queda `null` cuando Open-Meteo responde `null` (sin dato).
      */
     fun parseHourly(text: String): List<HourlyForecast>? {
-        val root = JsonSmall.parse(text) as? Json.Obj ?: return null
-        val hourly = root.o("hourly") ?: return null
-        val blocks: List<Json.Obj> = when (hourly) {
-            is Json.Arr -> hourly.v.mapNotNull { it as? Json.Obj }
-            is Json.Obj -> listOf(hourly)
+        val root = JsonSmall.parse(text)
+        val objRoot = root as? Json.Obj
+        // Con una coordenada la raíz es un objeto y `hourly` es su bloque; con varias, Open-Meteo
+        // responde un **array de raíz** (una previsión entera por punto, cada una con su `hourly`):
+        // la forma medida en campo el 2026-12-26, y la razón de que la sección se quedara sin datos
+        // en el móvil del rider (HTTP 200 + «respuesta no entendida»).
+        // Cada entrada es el bloque `hourly` con su objeto hermano (del que sale el offset UTC).
+        val entries: List<Pair<Json.Obj, Json.Obj>> = if (objRoot != null) {
+            when (val hourly = objRoot.o("hourly")) {
+                is Json.Arr -> hourly.v.mapNotNull { it as? Json.Obj }.map { objRoot to it }
+                is Json.Obj -> listOf(objRoot to hourly)
+                else -> return null
+            }
+        } else when (root) {
+            is Json.Arr -> root.v.mapNotNull { e ->
+                val pre = e as? Json.Obj ?: return@mapNotNull null
+                val hourly = pre.o("hourly") as? Json.Obj ?: return@mapNotNull null
+                pre to hourly
+            }
             else -> return null
         }
-        if (blocks.isEmpty()) return null
-        // El desplazamiento UTC: con una coordenada es un número; con varias, un array (uno por
-        // punto). Una ruta rara vez cruza husos, así que para el array tomamos el primero.
-        val offset = when (val o = root.o("utc_offset_seconds")) {
-            is Json.Num -> o.v.toInt()
-            is Json.Arr -> (o.v.firstOrNull() as? Json.Num)?.v?.toInt() ?: 0
-            else -> 0
+        if (entries.isEmpty()) return null
+        // El desplazamiento UTC: con una coordenada es un número en la raíz; con varias, cada
+        // previsión lleva el suyo. Una ruta rara vez cruza husos, así que tomamos el primero.
+        val offset = if (objRoot != null) {
+            when (val o = objRoot.o("utc_offset_seconds")) {
+                is Json.Num -> o.v.toInt()
+                is Json.Arr -> (o.v.firstOrNull() as? Json.Num)?.v?.toInt() ?: 0
+                else -> 0
+            }
+        } else {
+            (entries.first().first.o("utc_offset_seconds") as? Json.Num)?.v?.toInt() ?: 0
         }
-        return blocks.map { parseBlock(it, offset) }
+        return entries.map { parseBlock(it.second, offset) }
     }
 
     private fun parseBlock(h: Json.Obj, utcOffsetSeconds: Int): HourlyForecast {
