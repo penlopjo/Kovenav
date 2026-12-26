@@ -77,6 +77,10 @@ internal fun PhoneUiRoutesScreen(
     val onStopNav = act.onStopNav
     TopBar("Rutas y tracks", { screen = PhoneUiScreen.Main })
 
+    // El rider pidió la búsqueda primero: crear ruta es buscar y Añadir, así que esa puerta
+    // abre la pantalla y «La ruta» (la lista de paradas) queda justo debajo.
+    RoutesSearchSection(form, act, night)
+
     Section("La ruta") {
         if (route.isEmpty()) {
             Text("Track vacío: usa la búsqueda para añadir lugares.")
@@ -312,7 +316,6 @@ internal fun PhoneUiRoutesScreen(
 
     WeatherRouteSection()
 
-    RoutesSearchSection(form, act, night)
     RoutesLibrarySection(form, act, night, route)
 }
 
