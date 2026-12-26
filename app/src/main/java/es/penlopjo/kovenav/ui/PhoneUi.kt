@@ -478,12 +478,13 @@ fun PhoneUi(
                 form, act,
                 androidAutoStandalone = androidAutoStandalone,
             )
+            PhoneUiScreen.Log -> PhoneUiLogScreen(form, act, log = log)
             PhoneUiScreen.Settings -> {
                 // Las mitades de la forma, en el orden en que el rider la lee: el estado
                 // (enlace, moto, radares, permisos), las reglas (tipo de ruta, caminos legales,
                 // telemetría, POI de la línea, transparencia, encaje), los **mapas
                 // offline** (qué zona descargar para ver el mapa sin cobertura), y **el final**
-                // (registro y atribuciones), que se abre para diagnosticar, no para guiar.
+                // (atribuciones), que se abre para leer la licencia, no para guiar.
                 PhoneUiSettingsScreen(
                     form, act,
                     night = night,
@@ -498,7 +499,7 @@ fun PhoneUi(
                 )
                 PhoneUiSettingsRoutesScreen(form, act, night = night)
                 PhoneUiSettingsOfflineMapsSection()
-                PhoneUiSettingsTail(form, act, log = log)
+                PhoneUiSettingsTail(form, act)
             }
         }
     }

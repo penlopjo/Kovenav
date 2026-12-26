@@ -10,7 +10,7 @@ import es.penlopjo.kovenav.core.RouteType
  * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Maintenance, RoundTrip, Connection, AndroidAuto, Settings }
+internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Maintenance, RoundTrip, Connection, AndroidAuto, Log, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete

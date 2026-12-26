@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.SosMessage
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -44,9 +43,9 @@ import es.penlopjo.kovenav.core.BikeInfo
  * La forma tiene **tres bloques en el orden en que el rider la lee** (`PhoneUi` los pinta uno detrás
  * de otro): el estado (`PhoneUiSettingsScreen`: enlace, moto, radares, permisos), las reglas de ruta
  * y del espejo (`PhoneUiSettingsRoutesScreen`: tipo, caminos legales, telemetría de la carta, POI de
- * la línea, transparencia y encaje), y **el final** (`PhoneUiSettingsTail`: registro y
- * atribuciones). El final va al final a propósito: el log y la licencia se abren para diagnosticar,
- * no para guiar, y el `Ver todo` es un peldaño de la escalera de escapes.
+ * la línea, transparencia y encaje), y **el final** (`PhoneUiSettingsTail`: atribuciones). El final
+ * va al final a propósito: la licencia se abre para leerla, no para guiar; el log tiene su pantalla
+ * propia (`PhoneUiLogScreen`, puerta `Registro` del menú).
  *
  * Las cartas llevan **la letra del estado** (la línea que cambia cuando el estado cambia) y **ninguna
  * letra de resumen**: la explicación de la puerta está en el código y en `docs/`, no en la carta, que
@@ -412,76 +411,15 @@ internal fun PhoneUiSettingsScreen(
 }
 
 /**
- * **El final de Ajustes**: el registro y las atribuciones, después de las reglas. Son la última carta
- * de la forma porque se abren para diagnosticar la sesión, no para guiar la ruta: el rider guía con
- * las cartas de arriba y baja al log cuando algo no responde. `Ver todo` es el primer peldaño de la
- * escalera de escapes (`menuEscape` en `PhoneUi`), y la carta se queda en el mismo sitio de siempre
- * para que el anillo no se mueva al reordenar la forma.
- *
- * Las puertas `Compartir log` / `Ver todo` / `Vaciar pantalla` son de teléfono (la forma no se
- * espeja), y la letra de la carta es la del estado: el número de líneas y la ruta del fichero, no la
- * leyenda de la rotación.
+ * **El final de Ajustes**: las atribuciones, después de las reglas. El registro ya no vive aquí:
+ * tiene su pantalla propia (`PhoneUiLogScreen`, puerta `Registro` del menú) porque se abre para
+ * diagnosticar la sesión, no para leer la licencia.
  */
 @Composable
 internal fun PhoneUiSettingsTail(
     form: PhoneUiForm,
     act: PhoneUiActions,
-    log: List<String>,
 ) {
-    var showAll by form.showAll
-    val onClearLog = act.onClearLog
-    val onShareLog = act.onShareLog
-
-    Section("Registro") {
-        // Same overflow as the route card: `Compartir log` + `Ver todo` +
-        // `Vaciar pantalla` eat ≈350 dp of the ≈304 dp the card leaves, so the
-        // last button was measured with 0 px and wrapped one word per line
-        // (a tall vertical column). Two rows with `weight(1f)`: each button
-        // gets half the free width, so the words stay on one line.
-        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
-            Button(
-                onShareLog,
-                modifier = Modifier
-                    .weight(1f)
-                    .remoteUiTarget(RemoteUiKeys.MAIN_SHARE_LOG, "Compartir log", onShareLog)
-                    .remoteUiRing(RemoteUiKeys.MAIN_SHARE_LOG, KoveShape.FIELD.dp),
-            ) {
-                Text("Compartir log", maxLines = 1)
-            }
-            OutlinedButton(
-                onClick = { showAll = !showAll },
-                modifier = Modifier
-                    .weight(1f)
-                    .remoteUiTarget(
-                        RemoteUiKeys.MAIN_LOG_EXPAND,
-                        if (showAll) "Ver menos" else "Ver todo",
-                        { showAll = !showAll },
-                    )
-                    .remoteUiRing(RemoteUiKeys.MAIN_LOG_EXPAND, KoveShape.FIELD.dp),
-            ) {
-                Text(if (showAll) "Ver menos" else "Ver todo", maxLines = 1)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
-            OutlinedButton(
-                onClearLog,
-                modifier = Modifier
-                    .weight(1f)
-                    .remoteUiTarget(RemoteUiKeys.MAIN_LOG_CLEAR, "Vaciar pantalla", onClearLog)
-                    .remoteUiRing(RemoteUiKeys.MAIN_LOG_CLEAR, KoveShape.FIELD.dp),
-            ) {
-                Text("Vaciar pantalla", maxLines = 1)
-            }
-        }
-        val shown = (if (showAll) log.takeLast(200) else log.takeLast(24)).reversed()
-        Text(
-            "${log.size} líneas · ${shown.size} visibles · ${KoveLog.filePath()}",
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        shown.forEach { Text(it, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace) }
-    }
-
     Section("Atribuciones") {
         Text(
             "Navegación, Maps y Places bajo la licencia de Google. El protocolo de la pantalla Kove " +

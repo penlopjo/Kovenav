@@ -93,10 +93,10 @@ una vez**, y las dos superficies no pueden llevarse mal.
 - **Ajustes se lee en tres bloques, de arriba abajo** (`PhoneUi` los pinta en este orden): el
   **estado** (carta del enlace con la moto y la TFT, moto del BLE de control, radares, permisos), las
   **reglas** (tipo de ruta, caminos legales, telemetría de la carta, POI de la línea, transparencia,
-  encaje del espejo) y, **al final**, el registro y las atribuciones
-  (`PhoneUiSettingsTail`). El final va al final a propósito: el log y la licencia se abren para
-  diagnosticar la sesión, no para guiar la ruta, y `Ver todo` del registro es el primer peldaño de la
-  escalera de escapes (`menuEscape` en `PhoneUi`).
+  encaje del espejo) y, **al final**, las atribuciones (`PhoneUiSettingsTail`). El final va al final a
+  propósito: la licencia se abre para leerla, no para guiar. El registro ya no vive en la forma: tiene
+  pantalla propia (`PhoneUiLogScreen`, puerta `Registro` del menú), y `Ver todo` del log sigue siendo el
+  primer peldaño de la escalera de escapes (`menuEscape` en `PhoneUi`).
 - **Una carta lleva la letra del estado, nunca la letra del resumen**: la línea que cambia cuando el
   estado cambia (`census`, `RouteFamily.labelOf`, `Telemetry.stateLine`, `RouteLine.kindsLabel`,
   `MirrorPathGate.modeLine`, `Transparencia $alpha %`), y nada más. La explicación de la puerta vive en
