@@ -334,6 +334,12 @@ class MainActivity : ComponentActivity() {
                 onOpenNotificationAccess = { openNotificationAccessDoor() },
                 onShowMap = { startActivity(Intent(this, MapPreviewActivity::class.java)) },
                 onStartNav = { simulate, speed ->
+                    // Pedida del rider 2026-12-26: «Navegar» sigue la ruta seleccionada. Sin fila
+                    // tocada y con tanda contestada, sigue laMás rápida (la fila 0, la misma puerta
+                    // que tocar la fila), para no navegar otra ruta de la que el rider ve.
+                    if (KoveState.routeVariants.value.isNotEmpty() && KoveState.selectedRow.value < 0) {
+                        RouteOps.pickRow(0, "Rutas y tracks")
+                    }
                     startNavDoor(simulate, speed)
                     // `Navegar` se va al mapa: la guía arranca y el mapa es lo que el rider ve.
                     startActivity(Intent(this, MapPreviewActivity::class.java))

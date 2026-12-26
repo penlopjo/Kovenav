@@ -37,7 +37,6 @@ import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
-import es.penlopjo.kovenav.core.weatherThreatLabel
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveType
@@ -130,6 +129,9 @@ internal fun PhoneUiRoutesScreen(
             }
         }
         Text("El último es el destino final; ✕ quita la parada.", fontSize = KoveSp.META.sp)
+        // Pedida del rider 2026-12-26: las filas de la tanda viven dentro de «La ruta» (no en una
+        // sección propia) y «Navegar» sigue la fila elegida.
+        AltRoutesRows(act)
         val canInvert = route.size > 1
         OutlinedButton(
             onClick = onInvertRoute,
@@ -202,8 +204,6 @@ internal fun PhoneUiRoutesScreen(
             ) { Text("Vaciar") }
         }
     }
-
-    AltRoutesSection(act)
 
     ElevationSection()
 
@@ -358,24 +358,24 @@ private fun noDataLine(why: String): String = when {
 }
 
 /**
- * Las alternativas que el motor ha contestado ([RouteFamily.rowsOf], la MISMA mesa que pinta la
+ * Las filas de la tanda dentro de «La ruta» ([RouteFamily.rowsOf], la MISMA mesa que pinta la
  * carta 🛣 y la TFT): fila = km · min · curvidad · tipo, `●` en la elegida. Pedida del rider el
  * 2026-12-26: «Calcular» no se va al mapa; tocar una fila la elige aquí (la misma puerta y la
  * misma clave que la carta, `card/alt::<n>`), y el tiempo y el perfil siguen esa carretera.
- * Sin filas calculadas la sección no se pinta: sin calcular, nada que decir.
+ * Sin filas calculadas no se pinta nada: sin calcular, nada que decir.
  */
 @Composable
-internal fun AltRoutesSection(act: PhoneUiActions) {
+internal fun AltRoutesRows(act: PhoneUiActions) {
     val legal by KoveState.legalPathsOnly.collectAsState()
     val variants by KoveState.routeVariants.collectAsState()
     val plan by KoveState.osmPlan.collectAsState()
     val selected by KoveState.selectedRow.collectAsState()
     val rows = RouteFamily.rowsOf(legal, variants, plan, selected)
     if (rows.isEmpty()) return
-    Section("Rutas calculadas") {
-        // Lazy por la regla de las listas dentro del `verticalScroll` de la pantalla.
-        val altState = rememberLazyListState()
-        RemoteUiLazyColumn(
+    Text("Rutas calculadas", fontSize = KoveSp.META.sp)
+    // Lazy por la regla de las listas dentro del `verticalScroll` de la pantalla.
+    val altState = rememberLazyListState()
+    RemoteUiLazyColumn(
             RemoteUiKeys.sectionVariants(RemoteUiKeys.PREFIX_CARD),
             "filas de ruta",
             altState,
@@ -405,7 +405,6 @@ internal fun AltRoutesSection(act: PhoneUiActions) {
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -441,12 +440,9 @@ internal fun WeatherRouteSection() {
                     Text("Sin avisos por delante.", fontSize = KoveSp.BODY.sp)
                 } else {
                     points.forEach { w ->
-                        val threats = w.threats.joinToString(", ") { weatherThreatLabel(it) }
-                        Text(
-                            "km ${w.km.toInt()} · ${WeatherPlan.hhmm(w.passTimeMs)} · " +
-                                (if (threats.isEmpty()) "sin avisos" else threats),
-                            fontSize = KoveSp.BODY.sp,
-                        )
+                        // La línea la genera core (`WeatherPlan.routeLine`): km · hora · temperatura
+                        // · condición (niebla, lluvia…) y las amenazas que la condición no diga ya.
+                        Text(WeatherPlan.routeLine(w), fontSize = KoveSp.BODY.sp)
                     }
                 }
             }
@@ -475,7 +471,7 @@ private fun ElevationSection() {
                 text = if (busy) {
                     "Calculando el perfil…"
                 } else {
-                    "El perfil se calcula al añadir paradas a la ruta."
+                    "Sin ruta dibujada: pulsa «Calcular ruta» y el perfil sale de la ruta elegida."
                 },
                 color = kovePalNow().soft,
                 fontSize = KoveSp.BODY.sp,

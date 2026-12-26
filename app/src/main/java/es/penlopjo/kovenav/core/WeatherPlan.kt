@@ -127,6 +127,41 @@ object WeatherPlan {
         return (remainingMeters / 1000.0) / (remainingSeconds / 3600.0)
     }
 
+    /**
+     * La palabra de la condición del código WMO, en las palabras que lee el rider (pedida del
+     * rider 2026-12-26: «solo me muestra frío … no es significativo»: la línea tiene que decir si
+     * hay niebla, lluvia…).
+     */
+    fun conditionWord(code: Int?): String = when {
+        code == null -> "sin dato"
+        code == 0 -> "despejado"
+        code <= 2 -> "nubes"
+        code == 3 -> "nublado"
+        code in 45..48 -> "niebla"
+        code in 51..57 -> "llovizna"
+        code in 61..65 -> "lluvia"
+        code in 66..67 -> "lluvia helada"
+        code in 71..77 -> "nieve"
+        code in 80..82 -> "chubascos"
+        code in 85..86 -> "nieve"
+        code >= 95 -> "tormenta"
+        else -> "cambio de tiempo"
+    }
+
+    /**
+     * La línea de un punto de la ruta en las palabras que lee el rider (norma dura 3: el texto lo
+     * genera core): kilómetro · hora de paso · temperatura · condición, y detrás las amenazas que
+     * la condición no diga ya. Pedida del rider 2026-12-26: «el tiempo en ruta solo me muestra
+     * frío … no hay temperatura, si hay niebla, solo o lloviendo....»
+     */
+    fun routeLine(w: RouteWeather): String {
+        val temp = w.tempC?.let { "${Math.round(it)}°" } ?: "sin temperatura"
+        val cond = conditionWord(w.weatherCode)
+        val extra = w.threats.map { weatherThreatLabel(it) }.filter { !cond.contains(it) }
+        return "km ${w.km.toInt()} · ${hhmm(w.passTimeMs)} · $temp · $cond" +
+            (if (extra.isEmpty()) "" else " · " + extra.joinToString(", "))
+    }
+
     private val ISO_HOUR = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 
     /**

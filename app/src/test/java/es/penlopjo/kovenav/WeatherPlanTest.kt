@@ -192,4 +192,30 @@ class WeatherPlanTest {
         val multi = RouteWeather(km = 10.0, passTimeMs = 0L, rainProb = 70, gustsKmh = 60.0, tempC = -1.0, weatherCode = 1)
         assertTrue(WeatherPlan.threatLine(listOf(multi))!!.startsWith("lluvia, viento, frío en km 10"))
     }
+
+    @Test fun condition_words_say_fog_rain_or_storm() {
+        // Pedida del rider 2026-12-26: la línea del tiempo tiene que decir la condición (niebla,
+        // lluvia…), no sólo la amenaza.
+        assertEquals("despejado", WeatherPlan.conditionWord(0))
+        assertEquals("nubes", WeatherPlan.conditionWord(2))
+        assertEquals("niebla", WeatherPlan.conditionWord(45))
+        assertEquals("niebla", WeatherPlan.conditionWord(48))
+        assertEquals("lluvia", WeatherPlan.conditionWord(61))
+        assertEquals("nieve", WeatherPlan.conditionWord(71))
+        assertEquals("tormenta", WeatherPlan.conditionWord(96))
+        assertEquals("sin dato", WeatherPlan.conditionWord(null))
+    }
+
+    @Test fun route_line_says_temperature_and_condition_not_only_the_threat() {
+        val rain = RouteWeather(km = 17.4, passTimeMs = 0L, rainProb = 60, gustsKmh = 10.0, tempC = 6.2, weatherCode = 61)
+        val line = WeatherPlan.routeLine(rain)
+        assertTrue(line, line.contains("km 17"))
+        assertTrue(line, line.contains("6° · lluvia"))
+        // La amenaza que la condición ya dice no se repite; la que no dice, sí.
+        assertFalse(line, line.contains("lluvia, "))
+        val cold = RouteWeather(km = 30.0, passTimeMs = 0L, rainProb = 5, gustsKmh = 5.0, tempC = 1.0, weatherCode = 0)
+        assertTrue(WeatherPlan.routeLine(cold).contains("1° · despejado · frío"))
+        val noTemp = RouteWeather(km = 0.0, passTimeMs = 0L, rainProb = null, gustsKmh = null, tempC = null, weatherCode = null)
+        assertTrue(WeatherPlan.routeLine(noTemp).contains("sin temperatura · sin dato"))
+    }
 }

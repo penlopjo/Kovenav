@@ -66,6 +66,22 @@ object ElevationProfile {
         return out
     }
 
+    /** Muestrea la forma a como mucho [max] puntos conservando el primero y el último: el perfil
+     *  se pide al servidor sobre la forma de la **ruta** (el polyline del SDK), no parada por
+     *  parada (pedida del rider 2026-12-26: «el perfil debería hacerse con la ruta seleccionada…
+     *  un único elemento (son 200 km) y no me muestra el perfil»). */
+    fun sampleCoords(coords: List<Pair<Double, Double>>, max: Int): List<Pair<Double, Double>> {
+        if (coords.size <= max) return coords
+        val lastIndex = coords.lastIndex
+        val out = ArrayList<Pair<Double, Double>>(max)
+        for (k in 0 until max) {
+            val idx = if (k == max - 1) lastIndex
+            else (k.toLong() * lastIndex / (max - 1)).toInt()
+            out.add(coords[idx])
+        }
+        return out
+    }
+
     /** Remontante y descendente en metros con el umbral de ruido [NOISE_M]: el ancla sólo se
      *  mueve cuando la altitud se ha movido al menos [NOISE_M] respecto a él, así las ondulaciones
      *  pequeñas no acumulan desnivel espurio. Sin muestras, (0, 0). */

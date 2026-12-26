@@ -94,4 +94,17 @@ class ElevationProfileTest {
         assertEquals(490.0, p.ascentM, 1e-6)
         assertEquals(0.0, p.descentM, 1e-9)
     }
+
+    @Test fun sample_coords_keep_ends_and_bounded_size() {
+        // Pedida del rider 2026-12-26: el perfil se pide al servidor sobre la forma de la ruta,
+        // muestreada: extremos siempre, ni un punto repetido, tope duro.
+        val coords = (0 until 500).map { i -> (40.0 + i * 0.0001) to -1.0 }
+        val sampled = ElevationProfile.sampleCoords(coords, 120)
+        assertEquals(120, sampled.size)
+        assertEquals(coords.first(), sampled.first())
+        assertEquals(coords.last(), sampled.last())
+        assertEquals(120, sampled.distinct().size)
+        // Más corta que el tope: se devuelve tal cual (una parada sola no se inventa nada).
+        assertEquals(coords.take(5), ElevationProfile.sampleCoords(coords.take(5), 120))
+    }
 }
