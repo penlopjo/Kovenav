@@ -150,8 +150,8 @@ internal fun PhoneUiMainScreen(
     Tile("Ruta circular", "Vuelta al origen · km y sentido · vista previa y «Usar»", { screen = PhoneUiScreen.RoundTrip })
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
     Tile("Android Auto", "Sesión autónoma (5277) · segunda pantalla OHU (5000) · credencial", { screen = PhoneUiScreen.AndroidAuto })
-    Tile("Registro", "El log de la sesión · compartir y vaciar", { screen = PhoneUiScreen.Log })
     Tile("Ajustes", "Enlace, telemetría, permisos y acceso", { screen = PhoneUiScreen.Settings })
+    Tile("Registro", "El log de la sesión · compartir y vaciar", { screen = PhoneUiScreen.Log })
 
     // Next-turn strip: the rider glances at the phone, not the log.
     if (navRunning) {
