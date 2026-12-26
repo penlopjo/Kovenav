@@ -7,10 +7,11 @@ import es.penlopjo.kovenav.core.RouteType
 
 /**
  * The levels of the phone menu. Each level is **one file** (see AGENTS.md, hard rule 9): `PhoneUiMain`,
- * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
+ * `PhoneUiRoutes` (with `PhoneUiRoutesSearch` and `PhoneUiRoutesLibrary`), `PhoneUiWikiloc`,
+ * `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiLog`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Routes, Maintenance, Connection, AndroidAuto, Log, Settings }
+internal enum class PhoneUiScreen { Main, Routes, Wikiloc, Maintenance, Connection, AndroidAuto, Log, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
@@ -18,7 +19,8 @@ internal enum class PhoneUiScreen { Main, Routes, Maintenance, Connection, Andro
  * the level of the screen. They are `MutableState` (not `remember { mutableStateOf() }` in the
  * composable that reads them) so the form **survives a screen change**: leaving a screen and
  * coming back keeps the word typed and the results on screen, and `PhoneUi` owns the only copy, so
- * the two surfaces of the phone never keep two forms.
+ * no screen can drift into a state the ring does not know; the two surfaces of the phone never
+ * keep two forms.
  */
 internal class PhoneUiForm(savedMac: String, savedSsid: String) {
     val screen = mutableStateOf(PhoneUiScreen.Main)

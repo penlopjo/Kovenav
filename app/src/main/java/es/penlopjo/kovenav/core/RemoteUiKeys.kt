@@ -354,6 +354,11 @@ object RemoteUiKeys {
     fun libDelNo(id: String) = "lib/del-no::$id"
     fun libDelYes(id: String) = "lib/del-yes::$id"
 
+    /** «Buscar en Wikiloc» (T4.3): la puerta que abre la pantalla de Wikiloc (webview). Sólo de
+     *  teléfono — el menú no se espeja —; dentro de la webview el rider opera a mano (el sitio es
+     *  táctil), así que el anillo sólo tiene esta puerta. */
+    const val WIK_OPEN = "wik/open"
+
     /** El renombrar en línea: el campo (su clave propia, porque la fila guardada y la fila que
      *  se renombra pueden estar pintadas a la vez), `Guardar` y `Cancelar` cierran el campo. */
     fun libRenField(id: String) = "lib/ren-field::$id"

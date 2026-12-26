@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ficheros que FileProvider comparte: solo la carpeta de logs de la app. -->
+<!-- Ficheros que FileProvider comparte: los logs de la app y la cacheta de los GPX que la
+     webview de Wikiloc descarga (T4.3). -->
 <paths>
+    <cache-path
+        name="wikiloc"
+        path="wikiloc/" />
     <external-files-path
         name="kovenav_logs"
         path="logs/" />

@@ -458,6 +458,7 @@ fun PhoneUi(
                 route = route, navRunning = navRunning, navStatus = navStatus, tbt = tbt,
                 stepsKeys = stepsKeys, night = night,
             )
+            PhoneUiScreen.Wikiloc -> PhoneUiWikilocScreen(form)
             PhoneUiScreen.Maintenance -> PhoneUiMaintenanceScreen(form)
             PhoneUiScreen.Connection -> PhoneUiConnectionScreen(
                 form, act,

@@ -313,6 +313,21 @@ internal fun PhoneUiRoutesScreen(
     WeatherRouteSection()
 
     RoutesSearchSection(form, act, night)
+    Section("Buscar en Wikiloc") {
+        Text(
+            "Busca y descarga rutas de Wikiloc dentro de la app: la webview entra como un " +
+                "navegador (el sitio la deja pasar). El GPX que bajes llega aquí a la " +
+                "confirmación de añadir o sustituir.",
+            fontSize = KoveSp.META.sp,
+        )
+        val openWikiloc = { screen = PhoneUiScreen.Wikiloc }
+        OutlinedButton(
+            onClick = openWikiloc,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiKeys.WIK_OPEN, "Buscar en Wikiloc", openWikiloc)
+                .remoteUiRing(RemoteUiKeys.WIK_OPEN, KoveShape.FIELD.dp),
+        ) { Text("Abrir Wikiloc") }
+    }
     RoutesLibrarySection(form, act, night, route)
 }
 
