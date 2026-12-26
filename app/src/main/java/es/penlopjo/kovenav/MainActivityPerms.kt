@@ -36,7 +36,6 @@ import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.nav.OsmRouter
-import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.kove.BleBonds
 import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.kove.RemoteControlManager

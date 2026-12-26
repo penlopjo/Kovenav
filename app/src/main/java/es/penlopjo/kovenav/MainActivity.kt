@@ -218,10 +218,6 @@ class MainActivity : ComponentActivity() {
         // legales` (la familia OFFROAD) la vuelve a tener tras el arranque, y el servidor se lee de prefs,
         // así que un router propio es la misma puerta que el público.
         KoveState.legalPathsOnly.value = prefs.getBoolean(KEY_LEGAL_PATHS, false)
-        // El preview de la TFT en el teléfono es un ajuste de banco: el rider que lo abrió para ver el
-        // frame del pintado lo vuelve a tener tras el arranque, y la bandera manda la publicación en el
-        // latido de pintado (`TftPreview.publish`), así que cerrada el bolsillo no paga copia.
-        KoveState.tftPreviewOn.value = prefs.getBoolean(KEY_TFT_PREVIEW, false)
         KoveState.osmRouterHost.value =
             prefs.getString(KEY_OSM_HOST, OsmRouter.DEFAULT_HOST) ?: OsmRouter.DEFAULT_HOST
         // La transparencia de las cartas sobrevive al kill del proceso MIUI: el rider que puso el
@@ -297,7 +293,6 @@ class MainActivity : ComponentActivity() {
                 onLegalPaths = { on -> legalPathsDoor(on) },
                 onLinePoi = { key, on -> linePoiDoor(key, on) },
                 onTelemetry = { key, on -> telemetryDoor(key, on) },
-                onTftPreview = { on -> tftPreviewDoor(on) },
                 onPanelAlpha = { t -> panelAlphaDoor(t) },
                 onMirrorMode = { m -> mirrorModeDoor(m) },
                 onMirrorMargins = { margins -> mirrorMarginsDoor(margins) },
@@ -482,7 +477,6 @@ class MainActivity : ComponentActivity() {
         /** El interruptor **Rutas solo por caminos legales** de la forma Ajustes: la familia de rutas
          *  (`RouteFamily`), apagado por defecto = Google Maps (ONROAD). */
         const val KEY_LEGAL_PATHS = RouteFamily.KEY_LEGAL_PATHS
-        const val KEY_TFT_PREVIEW = "tft_preview"
         /** El servidor del router (Valhalla / OSRM). La default es la instancia pública de Valhalla. */
         const val KEY_OSM_HOST = "osm_host"
     }

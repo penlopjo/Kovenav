@@ -51,7 +51,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  *   radar census and its refresh, the dataset belonging to the menu and not to the layers panel of
  *   the map, whose switchboard is the map itself, and every permission with its grant button), then
  *   the **rules** (route type, legal paths, the telemetry card, the POI of the left line, panel
- *   transparency, the mirror fit, the TFT preview), and **at the end** the log tools and the
+ *   transparency and the mirror fit), and **at the end** the log tools and the
  *   attributions, which are read to diagnose a ride, not to guide it. Every card writes the line of
  *   its state and nothing else: the rider reads rows with gloves, so the explanations of a door live
  *   in the code and in `docs/`, not on the card.
@@ -152,7 +152,6 @@ fun PhoneUi(
     /** **El grupo Telemetría de Ajustes** (A35): una bandera por fila de la carta (`Bat`, `Aut`, `Comb`), y el
      *  único Flow `KoveState.telemetryFlags` que pintan las dos superficies. */
     onTelemetry: (String, Boolean) -> Unit,
-    onTftPreview: (Boolean) -> Unit,
     /** El slider **Transparencia de las cartas** de Ajustes: el alfa del panel que la mesa de
      *  diseño escribe en `KoveState.panelTransparency`, leído por el móvil (`kovePal`) y por la
      *  pantalla pintada de la moto (`kovePalInt`). */
@@ -243,7 +242,6 @@ fun PhoneUi(
         onLegalPaths = onLegalPaths,
         onLinePoi = onLinePoi,
         onTelemetry = onTelemetry,
-        onTftPreview = onTftPreview,
         onPanelAlpha = onPanelAlpha,
         onMirrorMode = onMirrorMode,
         onMirrorMargins = onMirrorMargins,
@@ -483,7 +481,7 @@ fun PhoneUi(
             PhoneUiScreen.Settings -> {
                 // Las mitades de la forma, en el orden en que el rider la lee: el estado
                 // (enlace, moto, radares, permisos), las reglas (tipo de ruta, caminos legales,
-                // telemetría, POI de la línea, transparencia, encaje, preview), los **mapas
+                // telemetría, POI de la línea, transparencia, encaje), los **mapas
                 // offline** (qué zona descargar para ver el mapa sin cobertura), y **el final**
                 // (registro y atribuciones), que se abre para diagnosticar, no para guiar.
                 PhoneUiSettingsScreen(

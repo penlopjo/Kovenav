@@ -15,7 +15,6 @@ import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.Telemetry
-import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.nextNightPreference
 import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.ride.SosSender
@@ -186,22 +185,6 @@ internal fun MainActivity.telemetryDoor(key: String, on: Boolean) {
     KoveState.telemetryFlags.value = next
     prefs.edit { putString(MainActivity.KEY_TELEMETRY, next.joinToString(" ")) }
     KoveLog.add("ajustes", Telemetry.stateLine(next))
-}
-
-// El preview de la TFT: la bandera manda la publicación del frame del pintado, y al cerrar
-// el preview el bitmap se borra (la caja no muestra un frame de una guía que ya no se está
-// mirando, y el bitmap de 300x512 no se queda vivo en el proceso).
-internal fun MainActivity.tftPreviewDoor(on: Boolean) {
-    KoveState.tftPreviewOn.value = on
-    prefs.edit { putBoolean(MainActivity.KEY_TFT_PREVIEW, on) }
-    if (!on) {
-        KoveState.tftPreview.value = null
-        KoveState.tftStatusLine.value = ""
-    }
-    KoveLog.add(
-        "tft-preview",
-        "preview del pintado ${if (on) "on (cada ${TftPreview.BEATS} frames, media resolución)" else "off"}",
-    )
 }
 
 // El slider **Transparencia de las cartas** de Ajustes: el alfa lo escribe la mesa de

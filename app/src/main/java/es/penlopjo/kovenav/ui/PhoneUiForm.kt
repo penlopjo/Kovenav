@@ -113,7 +113,6 @@ internal data class PhoneUiActions(
     val onLegalPaths: (Boolean) -> Unit,
     val onLinePoi: (String, Boolean) -> Unit,
     val onTelemetry: (String, Boolean) -> Unit,
-    val onTftPreview: (Boolean) -> Unit,
     val onPanelAlpha: (Int) -> Unit,
     /** **El encaje del espejo** (A36): el modo de meter la pantalla del teléfono en la TFT
      *  (`encaja` / `estira`, [MirrorFrame]). La mesa la consume el productor de textura del espejo.

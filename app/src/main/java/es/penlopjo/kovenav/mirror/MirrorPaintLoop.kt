@@ -8,7 +8,6 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
-import es.penlopjo.kovenav.core.TftPreview
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -86,9 +85,6 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
                             KoveLog.add("android-auto", "primer frame pintado: Android Auto sustituye al mapa")
                         }
                         androidAutoDisplayed = true
-                        if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
-                            runCatching { KoveState.tftPreview.value = TftPreview.copyForUi(scaled) }
-                        }
                         dumpAndroidAutoFrame(scaled)
                     }
                     scaled.recycle()
@@ -106,8 +102,8 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
             tftTrace("KoveNav TFT needs paint") { src.needsPaint() }, androidAutoDisplayed,
         )
     ) {
-        // **Una** composición por latido: la copia del preview es el frame que entra al encoder,
-        // no una segunda pintura. La preview nunca paga dos dibujados de panel y teselas.
+        // **Una** composición por latido: el frame que entra al encoder se compone una sola vez,
+        // nunca una segunda pintura de panel y teselas.
         val bmp = runCatching { tftTrace("KoveNav TFT compose") { src.compose() } }.onFailure { e ->
             KoveLog.add("TFT", "no se pudo componer el cuadro: ${e.javaClass.simpleName}: ${e.message}")
         }.getOrNull()
@@ -127,15 +123,6 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
             // La pinza de banco ve el cuadro que de verdad entró al encoder (lo que se manda a la moto),
             // no una réplica. Solo debug: en release `debugFrameTap` queda a null y no se paga nada.
             if (BuildConfig.DEBUG && painted) debugFrameTap?.invoke(bmp)
-            // El preview del teléfono: con la preview cerrada el bolsillo no paga copia, y con la
-            // preview abierta la copia es a media resolución y cada 10 frames (`TftPreview.publish`
-            // es la regla, y la regla es el coste). Se publica **después** de pintar.
-            if (TftPreview.publish(KoveState.tftPreviewOn.value, KoveState.frames.value)) {
-                runCatching {
-                    KoveState.tftPreview.value = tftTrace("KoveNav TFT preview copy") { TftPreview.copyForUi(bmp) }
-                    KoveState.tftStatusLine.value = src.statusLine()
-                }
-            }
         }
     }
     // **El congelador del espejo se escribe en el log** (norma dura 5): el productor vive, la pantalla cambia,

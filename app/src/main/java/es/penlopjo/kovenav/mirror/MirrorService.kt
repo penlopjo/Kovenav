@@ -33,7 +33,6 @@ import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.OtherPlaybackTracker
 import es.penlopjo.kovenav.core.TftBitFactor
-import es.penlopjo.kovenav.core.TftPreview
 import androidx.preference.PreferenceManager
 import es.penlopjo.kovenav.kove.AudioPlaybackMonitor
 import es.penlopjo.kovenav.kove.BleAutoConnect

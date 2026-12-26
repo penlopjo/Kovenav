@@ -3,13 +3,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
@@ -21,8 +17,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,7 +31,6 @@ import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.RemoteUiKeys
-import es.penlopjo.kovenav.core.TftPreview
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.ui.theme.KovePanelAlpha
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -49,13 +42,12 @@ import es.penlopjo.kovenav.ui.kovePalNow
 /**
  * **Ajustes**, la mitad de las reglas: `Tipo de ruta`, la familia **Rutas solo por caminos legales**,
  * la carta de telemetría (`Bat` `Aut` `Comb`), el tick de POI de la línea de la izquierda, la
- * transparencia de las cartas, el encaje del espejo y el preview del frame pintado. Sale de
- * `PhoneUi.kt` (regla dura 9).
+ * transparencia de las cartas y el encaje del espejo. Sale de `PhoneUi.kt` (regla dura 9).
  *
  * El orden de las cartas es el orden en que el rider guía: **primero lo que calcula la ruta** (tipo,
  * caminos), **después lo que se pinta en el mapa** (telemetría, POI de la línea, transparencia),
- * **después el espejo** (encaje), y **el preview al final** de la mitad, justo antes del registro y
- * las atribuciones (`PhoneUiSettingsTail`).
+ * **después el espejo** (encaje), y justo después el registro y las atribuciones
+ * (`PhoneUiSettingsTail`).
  *
  * Cada carta lleva **la línea del estado** (la que cambia cuando el estado cambia) y **ninguna letra
  * de resumen**: la explicación de la puerta está en el código y en `docs/`. La leyenda de la tabla de
@@ -82,7 +74,6 @@ internal fun PhoneUiSettingsRoutesScreen(
     val onRouteType = act.onRouteType
     val onShowAlt = act.onShowAlt
     val onTelemetry = act.onTelemetry
-    val onTftPreview = act.onTftPreview
     val onMirrorMode = act.onMirrorMode
     Section("Tipo de ruta") {
         // El bloque de una sola opción: las 4 rutas excluyentes del SDK (ver [RouteType]),
@@ -400,67 +391,5 @@ internal fun PhoneUiSettingsRoutesScreen(
         RemoteUiScrollHint(modeState, night, "modo de encajar")
         Text(MirrorPathGate.modeLine(mode), fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
         MirrorMarginControls(act.onMirrorMargins)
-    }
-    Section("Preview de la TFT") {
-        // El bolsillo no puede ver el frame que entra al encoder: con el móvil encendido la Kove
-        // espeja la pantalla del teléfono, así que la pantalla del teléfono **ya es** el preview
-        // de esa vía, y con el móvil apagado el pintado compone el frame en la sombra. El box
-        // pinta la **misma** fuente del encoder (el bitmap de `TftFrameSource.compose`), copiada
-        // a media resolución y cada 10 frames, nunca un segundo dibujado, y la línea de estado es
-        // la cadena que lee el log de campo, no un texto inventado. La fila es puerta sólo del
-        // móvil (el menú nunca se espeja), como la guía OSM.
-        //
-        // El preview es la **última carta** de la mitad de reglas: se abre para mirar el frame, no
-        // para guiar, y va justo antes del registro y las atribuciones (`PhoneUiSettingsTail`).
-        val previewOn by KoveState.tftPreviewOn.collectAsState()
-        val previewBmp by KoveState.tftPreview.collectAsState()
-        val statusLine by KoveState.tftStatusLine.collectAsState()
-        val previewKey = RemoteUiKeys.SETTINGS_TFT_PREVIEW
-        Row(
-            modifier = Modifier
-                .remoteUiTarget(previewKey, "Preview de la TFT", { onTftPreview(!previewOn) })
-                .fillMaxWidth()
-                .remoteUiRing(previewKey, KoveShape.ACTION.dp)
-                .clickable { onTftPreview(!previewOn) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Ver en el teléfono el frame del pintado",
-                fontSize = KoveSp.BODY.sp,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            Text(if (previewOn) "✓" else "", fontSize = KoveSp.BODY.sp)
-        }
-        Box(
-            Modifier
-                .fillMaxWidth(0.42f)
-                .aspectRatio(TftPreview.ASPECT)
-                .koveCard(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val bmp = previewBmp
-            if (bmp != null && !bmp.isRecycled) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "el frame que entra al encoder",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    "sin frame pintado",
-                    fontSize = KoveSp.META.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
-        }
-        Text(
-            if (statusLine.isEmpty())
-                "el pintado no corre" else
-                statusLine,
-            fontSize = KoveSp.META.sp,
-            fontFamily = FontFamily.Monospace,
-        )
     }
 }

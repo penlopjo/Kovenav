@@ -125,7 +125,7 @@ Las pruebas JVM de `MirrorPathGateTest` cubren la selección de camino, no la co
 `DEBUG_TFT` fuerza el pintado anterior para preservar las mediciones de `tools/tft-bank.ps1`; no valida
 la ventana virtual.
 
-`gradlew test` (desde Windows, `.\gradlew.bat test`) son **112 clases y 787 tests** (2026-12-23, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
+`gradlew test` (desde Windows, `.\gradlew.bat test`) son **111 clases y 783 tests** (2026-12-26, todos verdes). La fuente de verdad es el propio run (`tools/test-jvm.ps1` copia el XML a `tmp/jvm/`); los números de este doc se sincronizan con él. Dependencia de test nueva (Todo T0.3): `org.json:json` — el android.jar "mockable" deja los métodos de `org.json` sin mockear (`RouteStore.save` los usa), y el artefacto real los sombrea en el classpath de test. Referencia histórica (2026-11-28, 51 clases y 394 tests): con `QueueCapTest` (5),
 `TileLayerCacheTest` (3), las 3 pruebas nuevas de `RouteRecalcUiTest` (el estado literal en la línea), las 3
 nuevas de `RouteLineTest` (**las dos puntas del raíl**, **la salida como borde de abajo**, y **la barra del
 raíl entre los centros de la salida y la llegada**), las 2
@@ -250,7 +250,7 @@ o certificado incorrectos. Para producción se necesita una clave independiente,
 adecuadas y una comprobación negativa; las peticiones directas dejan un riesgo residual de abuso.
 
 ```
-powershell -File tools/test-jvm.ps1                                    # las 112 clases
+powershell -File tools/test-jvm.ps1                                    # las 111 clases
 powershell -File tools/test-jvm.ps1 -Slug route-frame -Filter es.penlopjo.kovenav.RouteFrameTest
 ```
 
@@ -571,9 +571,6 @@ campo. (3 tests más en `OsmValhallaTest`: los `alternates` decodifican totales/
   memVersion)`: la misma clave es un blit de la capa cacheada; un tile que aterriza sube `memVersion` y la
   capa se repinta; el pan, el zoom, la capa y el rumbo cambian la clave. Es el arreglo de `frame p90 16 ms`
   de `bank4c` (la cámara quieta entre pans repintaba las mismas teselas), y la tanda que lo mide es **C5**.
-- `TftPreviewTest` — la puerta de publicación del preview del pintado: con la preview cerrada el bolsillo
-  no paga copia, abierta paga 1 latido de cada 10 (30 fps → ~330 ms), el primer latido publica en el acto,
-  y la caja se dibuja con el ratio del lienzo de la Kove (600x1024, vertical).
 - `TftBitFactorTest` (7) — la mesa de bits/píxel **por camino**: el espejo paga fotografía fija (3) con cuadro
   clave cada 1, el pintado paga por capa (foto 3, carretera 2) con clave cada 5; la capa que paga lo mismo no
   reinicia, el bitrate de la foto es 1,5× el de la carretera, y la mesa de los caminos se lee con `ofPath` /
@@ -902,14 +899,6 @@ node tools/preview/analyze.mjs tmp/field/2026-11-17-phone-ui-dumps/screens/map_s
   se ve casi entera. La fila está en **Ajustes** (`ajustes/panel-alpha`), el mando llega con `●` (un paso
   de 10, y al techo vuelve a 0), y la carta pintada de la Kove repinta con el mismo valor (eso es
   [hardware]). La regla la fija `PanelAlphaTest` en la JVM, en bytes de alfa.
-- **El preview del pintado en el teléfono (comprobación sólo del móvil, con la Kove en marcha)**: Ajustes →
-  **Ver en el teléfono el frame del pintado**, `Iniciar mirroring`, y apagar la pantalla del móvil: la caja
-  tiene que pintar teselas y paneles, **no un cuadrado negro**, y la línea de abajo es la cadena del log
-  (`teselas N en memoria · conexiones 3 de 3 · cola N · pantalla N · z N · capa y · última red N ms`). La
-  caja pinta el bitmap que el encoder recibe, así que lo que se ve en el teléfono es lo que la Kove ve con
-  el móvil en el bolsillo. `capture.ps1 -Slug tft-preview -Screen` saca la captura, y `tools/png-probe.py`
-  mide las bandas de la imagen publicada (la TFT negra se responde con números). Con la preview cerrada, el
-  latido de pintado **no** compone copia: es la regla de `TftPreview.publish`, probada en `TftPreviewTest`.
 - **La carta de guiado y `■` están en la pantalla al arrancar la guía (comprobación sólo del móvil, sin bici)**:
   con una ruta en la carta, `Seguir` debe cerrar la carta, poner `navRunning` en true y pintar la columna
   de guiado arriba-izquierda: la **carta de radar** con los metros al radar, el límite pintado y la etiqueta.

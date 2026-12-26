@@ -63,8 +63,6 @@ internal fun MirrorService.startAppWindow() {
         mode = MirrorPathGate.VENTANA
         KoveState.tftPath.value = mode
         KoveRuntime.tftDisplay = vd.display
-        KoveState.tftPreview.value = null
-        KoveState.tftStatusLine.value = "Ventana propia: la preview del pintado no está activa"
         enc.requestSyncFrame()
         KoveLog.add("TFT", "ventana propia en display ${enc.displayId} · superficie directa al codificador")
     } catch (e: Exception) {

@@ -93,7 +93,7 @@ una vez**, y las dos superficies no pueden llevarse mal.
 - **Ajustes se lee en tres bloques, de arriba abajo** (`PhoneUi` los pinta en este orden): el
   **estado** (carta del enlace con la moto y la TFT, moto del BLE de control, radares, permisos), las
   **reglas** (tipo de ruta, caminos legales, telemetría de la carta, POI de la línea, transparencia,
-  encaje del espejo) y, **al final**, el preview de la TFT, el registro y las atribuciones
+  encaje del espejo) y, **al final**, el registro y las atribuciones
   (`PhoneUiSettingsTail`). El final va al final a propósito: el log y la licencia se abren para
   diagnosticar la sesión, no para guiar la ruta, y `Ver todo` del registro es el primer peldaño de la
   escalera de escapes (`menuEscape` en `PhoneUi`).

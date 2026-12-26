@@ -312,15 +312,6 @@ object KoveState {
      *  which virtual display exists, and whether the map window is on it. */
     val tftDisplayId = MutableStateFlow(-1)
     val tftWindow = MutableStateFlow("sin ventana")
-    /** Preview de la TFT en el teléfono (Ajustes). Con el móvil encendido la Kove espeja la pantalla del
-     *  teléfono, así que la pantalla del teléfono **ya es** el preview de esa vía; lo que el bolsillo no
-     *  puede ver es el **pintado**, el frame que entra al encoder con el móvil apagado. La bandera manda
-     *  la publicación: con la preview cerrada, la vía de pintado no paga una copia de frame en el bolsillo
-     *  (`TftPreview.publish` es la regla, y la regla es el coste). La línea de estado es la misma cadena
-     *  que lee el log de campo, no un segundo texto. */
-    val tftPreviewOn = MutableStateFlow(false)
-    val tftPreview = MutableStateFlow<Bitmap?>(null)
-    val tftStatusLine = MutableStateFlow("")
     /** **El camino de la TFT, lo que la Kove está recibiendo** (A36). Dos caminos, un solo códec:
      *  `pintado` = la app compone su propio cuadro Kove (teselas + cartas + anillo + ruta) y lo mete en la
      *  superficie del encoder, que **es** la TFT virtual; `espejo` = la pantalla del teléfono tal cual, con la

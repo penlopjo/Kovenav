@@ -15,8 +15,7 @@ los insets estimados de KoveNav. En **Ajustes → Franjas del mapa propio de la 
 reservas superior e inferior entre 0 y 250 px del lienzo; el cambio se aplica durante la sesión y se
 guarda. **Restablecer franjas** vuelve a 90 y 101 px. Las reservas afectan a las bandas del panel y
 al encuadre del mapa propio, tanto en ventana SDK como en pintado; no cambian el encaje del mirroring
-ni de Android Auto. La preview por bitmap solo muestra el modo pintado: en modo ventana el resultado
-se observa en la TFT. Los valores elegidos requieren contrastarse en la moto.
+ni de Android Auto. Los valores elegidos requieren contrastarse en la moto.
 
 La conexión normal usa el mapa propio de KoveNav. Con el móvil encendido, una display virtual
 `PRESENTATION | OWN_CONTENT_ONLY | PUBLIC` escribe directamente en la superficie H.264, como en
@@ -69,7 +68,7 @@ Para investigar pausas sin conectar la moto y el PC a la vez, la app incluye sec
 Trace con el prefijo `KoveNav TFT`: paso de movimiento, latido, comprobación y composición del
 cuadro, panel (render, layout y dibujo), petición y dibujo de teselas, ruta, copia de capa,
 entrega al codificador, subida y swap GL. También se marcan el reinicio del códec, las copias de
-diagnóstico y preview, y, en el hilo del códec, la espera de salida, la escritura de vídeo y la
+diagnóstico, y, en el hilo del códec, la espera de salida, la escritura de vídeo y la
 liberación del buffer. Dentro del dibujo de teselas, `mosaic rebuild` separa la reconstrucción
 del mosaico de `mosaic blit`, que lo gira y lo pinta. Son marcas de duración, no logs ni una
 medición de lo que recibe la TFT.
@@ -102,8 +101,7 @@ al iniciar y detener la guía. El banco del móvil lo comprobó con guía simula
 verificación en la TFT física.
 
 En **Conexión con la moto**, `Reflejar pantalla del móvil` es una opción independiente y pide el
-consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio. La preview por bitmap solo
-está disponible mientras corre el pintado, y se limpia al abrir la ventana.
+consentimiento de Android; `Usar mapa KoveNav` vuelve al panel propio.
 
 **Pendiente de prueba física:** comprobar ventana, mapa, guía, teclas y transiciones encendido/apagado
 en la TFT real. No se ha medido que la ventana virtual funcione en este dispositivo con esta versión.
@@ -381,20 +379,6 @@ más lejos rápido — ahora vive en `core/RideZoom.kt`, puro y con tests (`Ride
   `el códec se reconfigura con N bits/píxel y clave cada K s (capa s)`. 5 pruebas (`TftBitFactorTest`).
 - **Prueba física requerida**: `Foto` con el teléfono dormido, los `KB/s entregados` de
   `tools/fps.ps1` no tienen que caer, y el cambio tiene que escribir la línea de reinicio.
-
-## El teléfono puede enseñar el frame del pintado, y sólo el frame del pintado
-
-- `core/TftPreview.kt` publica el `Bitmap` compuesto del bucle de pintado en `KoveState.tftPreview`
-  (fila de Ajustes **Ver en el teléfono el frame del pintado**, `ajustes/tft-preview`, teléfono-único
-  por regla): **un** `compose()` por latido, publicado **después** de que el encoder lo tome, a media
-  resolución, cada `BEATS = 10` frames (~330 ms del bucle de 30 fps), y **sólo cuando el rider abrió
-  la preview** (cerrada, la vía del bolsillo no paga copia).
-- La caja se dibuja con el ratio del lienzo de la Kove (`TftPreview.ASPECT` 600/1024, vertical), y la
-  línea de abajo es la cadena `statusLine()` de las teselas que lee el log de campo, no un segundo
-  texto. 4 pruebas (`TftPreviewTest`).
-- **Prueba de teléfono requerida**: abrir la preview, `Iniciar mirroring`, apagar el teléfono: la caja
-  tiene que enseñar teselas y paneles, **no** un cuadrado negro (el bitmap del encoder es la picture
-  que la Kove recibe). La comprobación de mesa está en `docs/testing.md`.
 
 ## La carretera pintada entra como trazo, y su caja se mide (`TftRoutePaint`)
 

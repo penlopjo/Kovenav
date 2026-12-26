@@ -44,7 +44,7 @@ import es.penlopjo.kovenav.core.BikeInfo
  * La forma tiene **tres bloques en el orden en que el rider la lee** (`PhoneUi` los pinta uno detrás
  * de otro): el estado (`PhoneUiSettingsScreen`: enlace, moto, radares, permisos), las reglas de ruta
  * y del espejo (`PhoneUiSettingsRoutesScreen`: tipo, caminos legales, telemetría de la carta, POI de
- * la línea, transparencia, encaje, preview), y **el final** (`PhoneUiSettingsTail`: registro y
+ * la línea, transparencia y encaje), y **el final** (`PhoneUiSettingsTail`: registro y
  * atribuciones). El final va al final a propósito: el log y la licencia se abren para diagnosticar,
  * no para guiar, y el `Ver todo` es un peldaño de la escalera de escapes.
  *
