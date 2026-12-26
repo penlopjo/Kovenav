@@ -230,6 +230,9 @@ class NavCoordinator(private val app: Application) {
                     KoveLog.add("nav", "Navigator ready (SDK ${NavigationApi.getNavSDKVersion()})")
                     navigator = nav
                     KoveState.navStatus.value = "Navigator ready"
+                    //terms aceptados de sobra: el navigator no llega listo sin ellos (pedida del rider
+                    //2026-12-26: fuera el botón que ya no tiene objeto).
+                    KoveState.sdkReady.value = true
                     configure(nav)
                     val pending = synchronized(readyCallbacks) {
                         readyCallbacks.toList().also { readyCallbacks.clear() }

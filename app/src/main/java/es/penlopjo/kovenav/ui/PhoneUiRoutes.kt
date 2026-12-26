@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -77,10 +78,12 @@ internal fun PhoneUiRoutesScreen(
     val onImportRoute = act.onImportRoute
     val onAddFuelStop = act.onAddFuelStop
     val onRemoveFromRoute = act.onRemoveFromRoute
+    val onMoveWp = act.onMoveWp
     val onInvertRoute = act.onInvertRoute
     val onCalcRoute = act.onCalcRoute
     val onStartNav = act.onStartNav
     val onStopNav = act.onStopNav
+    val sdkReady by KoveState.sdkReady.collectAsState()
     TopBar("Rutas y tracks", { screen = PhoneUiScreen.Main })
 
     // El rider pidió la búsqueda primero: crear ruta es buscar y Añadir, así que esa puerta
@@ -93,16 +96,15 @@ internal fun PhoneUiRoutesScreen(
         }
         // La lista de paradas de la ruta, **lazy** por la misma regla que los resultados y los
         // favoritos: dentro del `verticalScroll` de la pantalla un `forEach` compone todas las
-        // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. La fila sólo
-        // trae `✕` (el rider pidió fuera las flechas aquí; la carta `🛣` y la TFT conservan
-        // `▲`/`▼`), así que las filas son `rowsOfWaypoints(route, withMove = false)`, escritas
-        // una vez en el orden en que se pintan. ✕ quita; el rumbo se invierte abajo.
+        // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. Pedida del rider
+        // 2026-12-26: las paradas **se pueden reordenar**, así que la fila recupera `▲`/`▼` con las
+        // mismas claves que la carta `🛣` y la TFT (`way-up::`/`way-down::`), y `✕` quita.
         val wayState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_WAYPOINTS,
             "paradas de la ruta",
             wayState,
-            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route, withMove = false) },
+            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = KoveScroll.PAGE.dp),
@@ -119,6 +121,32 @@ internal fun PhoneUiRoutesScreen(
                         modifier = Modifier.weight(1f),
                         fontSize = KoveSp.BODY.sp,
                     )
+                    // ▲/▼ intercambian con la vecina (la puerta es `RouteOps.moveWp`, con su línea
+                    // de log); la flecha que solo puede no hacer nada no se pinta.
+                    if (i > 0) {
+                        Text(
+                            "▲",
+                            fontSize = KoveSp.BODY.sp,
+                            color = kovePalNow().accent,
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.wayUp(p.placeId), "▲ ${p.primary}", { onMoveWp(p, -1) })
+                                .remoteUiRing(RemoteUiKeys.wayUp(p.placeId), KoveShape.FIELD.dp)
+                                .clickable { onMoveWp(p, -1) }
+                                .padding(horizontal = KoveSpace.SM.dp),
+                        )
+                    }
+                    if (i < route.lastIndex) {
+                        Text(
+                            "▼",
+                            fontSize = KoveSp.BODY.sp,
+                            color = kovePalNow().accent,
+                            modifier = Modifier
+                                .remoteUiTarget(RemoteUiKeys.wayDown(p.placeId), "▼ ${p.primary}", { onMoveWp(p, 1) })
+                                .remoteUiRing(RemoteUiKeys.wayDown(p.placeId), KoveShape.FIELD.dp)
+                                .clickable { onMoveWp(p, 1) }
+                                .padding(horizontal = KoveSpace.SM.dp),
+                        )
+                    }
                     OutlinedButton(
                         onClick = { onRemoveFromRoute(p) },
                         modifier = Modifier
@@ -128,7 +156,7 @@ internal fun PhoneUiRoutesScreen(
                 }
             }
         }
-        Text("El último es el destino final; ✕ quita la parada.", fontSize = KoveSp.META.sp)
+        Text("El último es el destino final; ▲▼ reordenan y ✕ quita la parada.", fontSize = KoveSp.META.sp)
         // Pedida del rider 2026-12-26: las filas de la tanda viven dentro de «La ruta» (no en una
         // sección propia) y «Navegar» sigue la fila elegida.
         AltRoutesRows(act)
@@ -310,12 +338,16 @@ internal fun PhoneUiRoutesScreen(
                 fontSize = KoveSp.BODY.sp,
             )
         }
-        OutlinedButton(
-            onClick = onAcceptTerms,
-            modifier = Modifier
-                .remoteUiTarget(RemoteUiKeys.MAIN_ACCEPT_TERMS, "Aceptar términos del SDK", onAcceptTerms)
-                .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, KoveShape.FIELD.dp),
-        ) { Text("Aceptar términos Navigation SDK") }
+        // Pedida del rider 2026-12-26: fuera el botón cuando el navigator ya llegó listo (los
+        // términos están dados); la puerta solo se pinta mientras tiene objeto.
+        if (!sdkReady) {
+            OutlinedButton(
+                onClick = onAcceptTerms,
+                modifier = Modifier
+                    .remoteUiTarget(RemoteUiKeys.MAIN_ACCEPT_TERMS, "Aceptar términos del SDK", onAcceptTerms)
+                    .remoteUiRing(RemoteUiKeys.MAIN_ACCEPT_TERMS, KoveShape.FIELD.dp),
+            ) { Text("Aceptar términos Navigation SDK") }
+        }
     }
 
     Section("Indicaciones") {
@@ -464,6 +496,13 @@ internal fun WeatherRouteSection() {
 private fun ElevationSection() {
     val profile by KoveRuntime.elevationProfile.collectAsState()
     val busy by KoveRuntime.elevationBusy.collectAsState()
+    // Pedida del rider 2026-12-26: el perfil dice de qué carretera sale, colgando de la fila
+    // elegida (el mismo estado que pinta las filas y pide el tiempo).
+    val legal by KoveState.legalPathsOnly.collectAsState()
+    val variants by KoveState.routeVariants.collectAsState()
+    val plan by KoveState.osmPlan.collectAsState()
+    val selected by KoveState.selectedRow.collectAsState()
+    val picked = RouteFamily.rowsOf(legal, variants, plan, selected).firstOrNull { it.index == selected }
     Section("Perfil de altitud") {
         val p = profile
         if (p == null) {
@@ -477,6 +516,15 @@ private fun ElevationSection() {
                 fontSize = KoveSp.BODY.sp,
             )
         } else {
+            Text(
+                text = if (picked != null) {
+                    "De la ruta elegida: ${picked.km} km · ${picked.label}"
+                } else {
+                    "Del trazado de la ruta"
+                },
+                color = kovePalNow().soft,
+                fontSize = KoveSp.META.sp,
+            )
             ElevationGraph(p, Modifier.fillMaxWidth().height(120.dp))
             val maxM = p.samples.maxOf { it.meters }
             Text(

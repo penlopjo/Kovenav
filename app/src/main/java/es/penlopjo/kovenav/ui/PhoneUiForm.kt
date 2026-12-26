@@ -61,6 +61,7 @@ internal data class PhoneUiActions(
     val onSearch: (String, (List<Prediction>) -> Unit) -> Unit,
     val onAddToRoute: (Prediction) -> Unit,
     val onRemoveFromRoute: (Prediction) -> Unit,
+    val onMoveWp: (Prediction, Int) -> Unit,
     val onClearRoute: () -> Unit,
     val onInvertRoute: () -> Unit,
     val onStartNav: (Boolean, Float) -> Unit,

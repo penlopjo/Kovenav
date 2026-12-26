@@ -100,6 +100,11 @@ object KoveState {
     val northLock = MutableStateFlow(false)
     /** Navigation SDK route status messages surfaced to the UI. */
     val navStatus = MutableStateFlow("idle")
+
+    /** El SDK ya pidió los términos alguna vez de esta sesión (el navigator solo llega listo con
+     *  los términos aceptados): la puerta «Aceptar términos» deja de pintarse (pedida del rider
+     *  2026-12-26). */
+    val sdkReady = MutableStateFlow(false)
     val tbt = MutableStateFlow(TbtInfo())
     /**
      * The position the Navigation SDK reports **on the road** (the blue dot), shared by
