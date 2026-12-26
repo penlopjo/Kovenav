@@ -53,7 +53,7 @@ las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`):
 
 ## El rider lo ve así
 
-- **Main → Rutas y tracks → biblioteca**: arriba «Guardar la carta actual» (nombre + `Guardar`); abajo las
+- **Main → Rutas y tracks → biblioteca**: arriba «Guardar la ruta actual» (nombre + `Guardar`); abajo las
   rutas guardadas con su fecha («guardada 22/12/2026 · 3 parada(s)») y sus botones `Cargar`,
   `Renombrar`, `GPX`, `✕`. El `✕` pregunta («¿Borrar «Casa»? No / Sí») — borrar una entrada
   guardada **no** borra la carta que el rider está mirando (para eso está `Vaciar`).

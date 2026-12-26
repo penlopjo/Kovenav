@@ -40,7 +40,7 @@ import es.penlopjo.kovenav.core.TbtInfo
 
 /**
  * **Rutas y tracks**: la pantalla única de todo lo que se hace con la ruta y sus tracks —
- * «La carta» (lista de paradas con ↑↓✕ e invertir), el perfil de altitud, las acciones (navegar,
+ * «La ruta» (lista de paradas con ↑↓✕ e invertir), el perfil de altitud, las acciones (navegar,
  * parar, vaciar, GPX, gasolinera, simulación, términos), las indicaciones, el tiempo en ruta, la
  * búsqueda ([RoutesSearchSection]) y la biblioteca ([RoutesLibrarySection]). Sale de `PhoneUi.kt`
  * (regla dura 9: un fichero por superficie; las secciones de búsqueda y biblioteca viven en sus
@@ -77,11 +77,11 @@ internal fun PhoneUiRoutesScreen(
     val onStopNav = act.onStopNav
     TopBar("Rutas y tracks", { screen = PhoneUiScreen.Main })
 
-    Section("La carta") {
+    Section("La ruta") {
         if (route.isEmpty()) {
             Text("Track vacío: usa la búsqueda para añadir lugares.")
         }
-        // La lista de paradas de la carta, **lazy** por la misma regla que los resultados y los
+        // La lista de paradas de la ruta, **lazy** por la misma regla que los resultados y los
         // favoritos: dentro del `verticalScroll` de la pantalla un `forEach` compone todas las
         // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. Las flechas se
         // registran **sólo cuando están habilitadas** (la primera fila no tiene `↑`, la última no
@@ -90,7 +90,7 @@ internal fun PhoneUiRoutesScreen(
         val wayState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_WAYPOINTS,
-            "paradas de la carta",
+            "paradas de la ruta",
             wayState,
             rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
             modifier = Modifier
@@ -365,7 +365,7 @@ internal fun WeatherRouteSection() {
     }
 }
 
-/** Todo T3.1: el perfil de altitud de la ruta de la carta — gráfica y desnivel. El dato llega
+/** Todo T3.1: el perfil de altitud de la ruta — gráfica y desnivel. El dato llega
  *  hecho de [KoveRuntime.elevationProfile] (lo calcula [es.penlopjo.kovenav.core.ElevationWatcher]
  *  cuando cambia la ruta: desde el `<ele>` del GPX o, si falta, de Valhalla `/height`).
  *  Superficie de solo lectura: no registra clave de anillo (norma dura 2). Mientras no hay nada
@@ -381,7 +381,7 @@ private fun ElevationSection() {
                 text = if (busy) {
                     "Calculando el perfil…"
                 } else {
-                    "El perfil se calcula al añadir paradas a la carta."
+                    "El perfil se calcula al añadir paradas a la ruta."
                 },
                 color = kovePalNow().soft,
                 fontSize = KoveSp.BODY.sp,

@@ -75,7 +75,7 @@ internal fun RoutesLibrarySection(
     var renameText by remember { mutableStateOf("") }
     var routeName by remember { mutableStateOf("") }
 
-    Section("Guardar la carta actual") {
+    Section("Guardar la ruta actual") {
         // El campo es una puerta de teclado (la misma regla que SEARCH_FIELD): ● lo enfoca y el
         // teclado del teléfono abre; la label es la palabra que el rider ve.
         val nameFocus = remember { FocusRequester() }
@@ -100,20 +100,20 @@ internal fun RoutesLibrarySection(
             Button(
                 onClick = saveAction,
                 modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.LIB_SAVE, "Guardar la carta actual", saveAction)
+                    .remoteUiTarget(RemoteUiKeys.LIB_SAVE, "Guardar la ruta actual", saveAction)
                     .remoteUiRing(RemoteUiKeys.LIB_SAVE, KoveShape.FIELD.dp),
             ) { Text("Guardar") }
         }
         Text(
-            if (route.isEmpty()) "La carta está vacía: añade paradas en «Buscar destino»."
-            else "La carta actual: ${route.size} parada(s). Al guardar con un nombre ya usado, sus paradas se sustituyen.",
+            if (route.isEmpty()) "La ruta está vacía: añade paradas en la búsqueda."
+            else "La ruta actual: ${route.size} parada(s). Al guardar con un nombre ya usado, sus paradas se sustituyen.",
             fontSize = KoveSp.META.sp,
         )
     }
 
     Section("Rutas guardadas") {
         if (library.entries.isEmpty()) {
-            Text("Aún no hay rutas guardadas: guarda la carta actual de arriba.", fontSize = KoveSp.BODY.sp)
+            Text("Aún no hay rutas guardadas: guarda la ruta actual de arriba.", fontSize = KoveSp.BODY.sp)
         }
         // La lista es **lazy** por la misma regla que los waypoints de Gestión de tracks: con un
         // `forEach` dentro del scroll de la pantalla, el anillo caminaría por filas bajo el pliegue

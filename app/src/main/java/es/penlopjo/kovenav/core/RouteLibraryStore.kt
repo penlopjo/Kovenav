@@ -67,7 +67,7 @@ object RouteLibraryStore {
             return false
         }
         if (route.isEmpty()) {
-            KoveLog.add("biblioteca", "guardar: la carta está vacía, no hay ruta que guardar")
+            KoveLog.add("biblioteca", "guardar: la ruta está vacía, no hay nada que guardar")
             return false
         }
         val coords = RouteStore.coords.value
@@ -132,7 +132,7 @@ object RouteLibraryStore {
         }
         val stops = entryPredictions(context, id) ?: return false
         val ok = RouteOps.replaceRoute(context, stops, "la biblioteca")
-        if (ok) KoveLog.add("biblioteca", "'${entry.name}' cargada en la carta (${stops.size} parada(s))")
+        if (ok) KoveLog.add("biblioteca", "'${entry.name}' cargada en la ruta (${stops.size} parada(s))")
         return ok
     }
 

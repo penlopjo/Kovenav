@@ -138,8 +138,8 @@ internal fun PhoneUiMainScreen(
     // sus reglas en RouteLibrary/RouteLibraryStore (core).
     Tile(
         "Rutas y tracks",
-        if (route.isEmpty()) "La carta · busca y guarda rutas"
-        else "${route.size} paradas · carta · guardar y cargar",
+        if (route.isEmpty()) "La ruta · busca y guarda rutas"
+        else "${route.size} paradas · ruta · guardar y cargar",
         { screen = PhoneUiScreen.Routes },
     )
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
