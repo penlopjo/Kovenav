@@ -151,7 +151,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/map-ui.md` | search pill/chips/results, the `🗺`/`📍` slot, right tile column, escape ladder, top band, radar card |
 | `docs/route-card.md` | route card, `🛣`, `Calcular`/`Seguir`/`Vaciar`, route type, framing, envelope, route rows |
 | `docs/route-library.md` | route library (`RouteLibrary`/`RouteLibraryStore`), saved routes, favorites, `★`, «Rutas y tracks» (`PhoneUiRoutes*`) |
-| `docs/wikiloc.md` | the Wikiloc bridge (T4.3): the webview and `wik/open`, the GPX to the import door via cache `wikiloc/`, Cloudflare and the Google-login limit, P2 pending |
+| `docs/wikiloc.md` | the Wikiloc door (T4.3): Chrome Custom Tab and `wik/open`, the webview verdict (Wikiloc does not support it), the manual GPX import, what must not be reintroduced |
 | `docs/range-warning.md` | range/fuel warning (`RangeWarning`/`RangeWatcher`), reserve, hysteresis, the phone + TFT banner, "add gas station on route" door |
 | `docs/night-mode.md` | night mode (`SunTimes`/`NightWatcher`), `Día`/`Noche`/`Auto` mode, the single `cycleNightMode` door, the cycling `🌙` control |
 | `docs/weather.md` | route weather (`WeatherPlan`/`WeatherClient`/`WeatherWatcher`), Open-Meteo, pass times, the phone section + the card/TFT warning line, attribution |

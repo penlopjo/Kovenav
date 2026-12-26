@@ -7,11 +7,11 @@ import es.penlopjo.kovenav.core.RouteType
 
 /**
  * The levels of the phone menu. Each level is **one file** (see AGENTS.md, hard rule 9): `PhoneUiMain`,
- * `PhoneUiRoutes` (with `PhoneUiRoutesSearch` and `PhoneUiRoutesLibrary`), `PhoneUiWikiloc`,
+ * `PhoneUiRoutes` (with `PhoneUiRoutesSearch` and `PhoneUiRoutesLibrary`),
  * `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiLog`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Routes, Wikiloc, Maintenance, Connection, AndroidAuto, Log, Settings }
+internal enum class PhoneUiScreen { Main, Routes, Maintenance, Connection, AndroidAuto, Log, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
