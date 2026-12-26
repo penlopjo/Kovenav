@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +62,7 @@ internal fun PhoneUiRoundTripScreen(
     // abierto antes de pulsar «Calcular» (medido en el emulador 2026-12-26).
     val position by KoveState.position.collectAsState()
     val ride by rideFix.collectAsState()
+    val log by KoveLog.lines.collectAsState()
     val preview by KoveRuntime.roundTrip.collectAsState()
     val busy by KoveRuntime.roundTripBusy.collectAsState()
     TopBar("Ruta circular", { screen = PhoneUiScreen.Main })
@@ -146,11 +149,19 @@ internal fun PhoneUiRoundTripScreen(
         val p = preview
         when {
             busy -> Text("Midiendo la vuelta…", fontSize = KoveSp.BODY.sp)
-            p == null -> Text(
-                "«Calcular» mide la vuelta con el router; si no queda en ±15 %, ajusta el radio " +
-                    "(hasta 4 intentos, sin abusar del servidor).",
-                fontSize = KoveSp.META.sp,
-            )
+            p == null -> Column(verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp)) {
+                Text(
+                    "«Calcular» mide la vuelta con el router; si no queda en ±15 %, ajusta el radio " +
+                        "(hasta 4 intentos, sin abusar del servidor).",
+                    fontSize = KoveSp.META.sp,
+                )
+                // La última línea «circular» del log: el porqué de la vuelta que no salió se ve
+                // aquí mismo, no solo en Registro (el rider pulsaba «Calcular» y no veía nada
+                // cambiar; medido en el emulador 2026-12-26).
+                log.lastOrNull { " circular: " in it }?.let {
+                    Text(it, fontSize = KoveSp.META.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
             else -> {
                 Text(
                     "%.1f km · %d min · %d intento(s)".format(p.km, p.seconds / 60, p.tries),
