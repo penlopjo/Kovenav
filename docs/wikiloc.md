@@ -9,6 +9,10 @@ la puerta sin un cambio de sitio**.
 Evidencia: `tmp/wikiloc/2026-12-26-spike/notes.txt`,
 `tmp/device/2026-12-24-emulador/wikiloc-*.png` y `wikiloc-chrome-*.png`.
 
+- **GitHub oficial** (`github.com/wikiloc`, chequeado 2026-12-26): 6 repos,
+  ninguno es API/SDK de datos — GitHub Actions de CI Android/emulador, el
+  SDK de GrowthBook (flags) y `twkb.js` (decodificador del formato TWKB que
+  usan por dentro). No hay puerta programática oficial.
 - **Endpoint JSON interno** (`es.wikiloc.com/wikiloc/find.do`) existe, pero
   Cloudflare desafía a todo cliente programático (403 con curl/python); el
   navegador pasa. No se puede integrar la búsqueda con OkHttp.
