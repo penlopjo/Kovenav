@@ -39,10 +39,10 @@ import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.core.TbtInfo
 
 /**
- * **Rutas y tracks**: la pantalla única de todo lo que se hace con la ruta y sus tracks —
- * «La ruta» (lista de paradas con ↑↓✕ e invertir), el perfil de altitud, las acciones (navegar,
- * parar, vaciar, GPX, gasolinera, simulación, términos), las indicaciones, el tiempo en ruta, la
- * búsqueda ([RoutesSearchSection]) y la biblioteca ([RoutesLibrarySection]). Sale de `PhoneUi.kt`
+ * **Rutas y tracks**: la pantalla única de todo lo que se hace con la ruta y sus tracks — abre la
+ * búsqueda ([RoutesSearchSection]), «La ruta» (lista de paradas con ✕ e invertir), el perfil de
+ * altitud, las acciones (navegar, parar, vaciar, GPX, gasolinera, simulación, términos), las
+ * indicaciones, el tiempo en ruta y la biblioteca ([RoutesLibrarySection]). Sale de `PhoneUi.kt`
  * (regla dura 9: un fichero por superficie; las secciones de búsqueda y biblioteca viven en sus
  * ficheros, como las mitades de Ajustes). Cada botón se registra **sólo cuando está habilitado**: un
  * anillo sobre un botón disabled es una pulsación que no responde, y el rider lee el anillo.
@@ -69,8 +69,6 @@ internal fun PhoneUiRoutesScreen(
     val onImportRoute = act.onImportRoute
     val onAddFuelStop = act.onAddFuelStop
     val onRemoveFromRoute = act.onRemoveFromRoute
-    val onMoveUp = act.onMoveUp
-    val onMoveDown = act.onMoveDown
     val onInvertRoute = act.onInvertRoute
     val onShowMap = act.onShowMap
     val onStartNav = act.onStartNav
@@ -87,24 +85,22 @@ internal fun PhoneUiRoutesScreen(
         }
         // La lista de paradas de la ruta, **lazy** por la misma regla que los resultados y los
         // favoritos: dentro del `verticalScroll` de la pantalla un `forEach` compone todas las
-        // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. Las flechas se
-        // registran **sólo cuando están habilitadas** (la primera fila no tiene `↑`, la última no
-        // `↓`): `rowsOfWaypoints` describe la fila como se pinta, y un anillo sobre una flecha
-        // disabled pisaría nada. ↑ ↓ ordenan, ✕ quita; el rumbo de la lista se invierte abajo.
+        // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. La fila sólo
+        // trae `✕` (el rider pidió fuera las flechas aquí; la carta `🛣` y la TFT conservan
+        // `▲`/`▼`), así que las filas son `rowsOfWaypoints(route, withMove = false)`, escritas
+        // una vez en el orden en que se pintan. ✕ quita; el rumbo se invierte abajo.
         val wayState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_WAYPOINTS,
             "paradas de la ruta",
             wayState,
-            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
+            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route, withMove = false) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = KoveScroll.PAGE.dp),
             verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
         ) {
             itemsIndexed(route) { i, p ->
-                val upKey = RemoteUiKeys.wayUp(p.placeId)
-                val downKey = RemoteUiKeys.wayDown(p.placeId)
                 val delKey = RemoteUiKeys.wayDel(p.placeId)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -116,24 +112,6 @@ internal fun PhoneUiRoutesScreen(
                         fontSize = KoveSp.BODY.sp,
                     )
                     OutlinedButton(
-                        onClick = { onMoveUp(p) },
-                        enabled = i > 0,
-                        modifier = if (i > 0) {
-                            Modifier
-                                .remoteUiTarget(upKey, "Subir ${p.primary}", { onMoveUp(p) })
-                                .remoteUiRing(upKey, KoveShape.FIELD.dp)
-                        } else Modifier,
-                    ) { Text("↑") }
-                    OutlinedButton(
-                        onClick = { onMoveDown(p) },
-                        enabled = i < route.lastIndex,
-                        modifier = if (i < route.lastIndex) {
-                            Modifier
-                                .remoteUiTarget(downKey, "Bajar ${p.primary}", { onMoveDown(p) })
-                                .remoteUiRing(downKey, KoveShape.FIELD.dp)
-                        } else Modifier,
-                    ) { Text("↓") }
-                    OutlinedButton(
                         onClick = { onRemoveFromRoute(p) },
                         modifier = Modifier
                             .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
@@ -143,7 +121,7 @@ internal fun PhoneUiRoutesScreen(
             }
         }
         RemoteUiScrollHint(wayState, night, "paradas")
-        Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = KoveSp.META.sp)
+        Text("El último es el destino final; ✕ quita la parada.", fontSize = KoveSp.META.sp)
         val canInvert = route.size > 1
         OutlinedButton(
             onClick = onInvertRoute,

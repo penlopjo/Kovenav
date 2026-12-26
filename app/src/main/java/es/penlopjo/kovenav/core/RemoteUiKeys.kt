@@ -485,14 +485,19 @@ object RemoteUiKeys {
             }
         }
 
-    /** A waypoint row: `▲` (not on the first), `▼` (not on the last), `✕`. */
-    fun rowsOfWaypoints(route: List<Prediction>) = route.mapIndexed { i, p ->
-        buildList {
-            if (i > 0) add(wayUp(p.placeId))
-            if (i < route.lastIndex) add(wayDown(p.placeId))
-            add(wayDel(p.placeId))
+    /** A waypoint row: `▲` (not on the first), `▼` (not on the last), `✕`. [withMove] = false is
+     *  the «Rutas y tracks» screen, whose row draws only the `✕` (the rider asked the arrows out
+     *  there); the route card `🛣` and the TFT keep `▲`/`▼` with the default. */
+    fun rowsOfWaypoints(route: List<Prediction>, withMove: Boolean = true) =
+        route.mapIndexed { i, p ->
+            buildList {
+                if (withMove) {
+                    if (i > 0) add(wayUp(p.placeId))
+                    if (i < route.lastIndex) add(wayDown(p.placeId))
+                }
+                add(wayDel(p.placeId))
+            }
         }
-    }
 
     /** Las filas de la biblioteca (Todo T1.2), escritas **una vez** en el orden en que la
      *  pantalla las dibuja: `Cargar`, `Renombrar`, `GPX`, `✕`. Mientras la confirmación del `✕`

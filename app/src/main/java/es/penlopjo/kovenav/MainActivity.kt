@@ -314,8 +314,6 @@ class MainActivity : ComponentActivity() {
                 onAddToRoute = { p -> addToRouteDoor(p) },
                 onRemoveFromRoute = { p -> RouteOps.removeWp(this, p) },
                 onClearRoute = { RouteOps.clearRoute(this, "Ajustes") },
-                onMoveUp = { p -> RouteOps.moveWp(this, p, -1) },
-                onMoveDown = { p -> RouteOps.moveWp(this, p, 1) },
                 onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
                 onExportGpx = { exportGpxDoor() },
                 onImportRoute = { importRouteDoor() },
