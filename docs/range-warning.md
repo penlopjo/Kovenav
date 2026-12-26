@@ -59,8 +59,8 @@ sigue y ningún episodio repetido se queda callado.
 
 ## Añadir gasolinera en ruta
 
-La puerta `addFuelStopDoor` (`MainActivityRouteDoors.kt`) y el botón de `Gestión de tracks`
-(`PhoneUiTracks`, clave `main-fuel-stop`, **sólo de teléfono** — el menú no se espeja):
+La puerta `addFuelStopDoor` (`MainActivityRouteDoors.kt`) y el botón de «Rutas y tracks»
+(`PhoneUiRoutes`, clave `main-fuel-stop`, **sólo de teléfono** — el menú no se espeja):
 
 - Busca con `PlacesSearch.nearby("gas_station", …)` alrededor del km
   **`actual + 0,6 × autonomía`** (el km donde hace falta repostar), pegado al track.

@@ -39,13 +39,16 @@ import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.core.TbtInfo
 
 /**
- * **Gestión de tracks**: los waypoints del track, `Navegar` / `Parar` / `Vaciar`, el GPX, la
- * simulación y la lectura de los pasos del SDK. Sale de `PhoneUi.kt` (regla dura 9). Cada botón se
- * registra **sólo cuando está habilitado**: un anillo sobre un botón disabled es una pulsación que
- * no responde, y el rider lee el anillo.
+ * **Rutas y tracks**: la pantalla única de todo lo que se hace con la ruta y sus tracks —
+ * «La carta» (lista de paradas con ↑↓✕ e invertir), el perfil de altitud, las acciones (navegar,
+ * parar, vaciar, GPX, gasolinera, simulación, términos), las indicaciones, el tiempo en ruta, la
+ * búsqueda ([RoutesSearchSection]) y la biblioteca ([RoutesLibrarySection]). Sale de `PhoneUi.kt`
+ * (regla dura 9: un fichero por superficie; las secciones de búsqueda y biblioteca viven en sus
+ * ficheros, como las mitades de Ajustes). Cada botón se registra **sólo cuando está habilitado**: un
+ * anillo sobre un botón disabled es una pulsación que no responde, y el rider lee el anillo.
  */
 @Composable
-internal fun PhoneUiTracksScreen(
+internal fun PhoneUiRoutesScreen(
     form: PhoneUiForm,
     act: PhoneUiActions,
     route: List<Prediction>,
@@ -66,48 +69,91 @@ internal fun PhoneUiTracksScreen(
     val onImportRoute = act.onImportRoute
     val onAddFuelStop = act.onAddFuelStop
     val onRemoveFromRoute = act.onRemoveFromRoute
+    val onMoveUp = act.onMoveUp
+    val onMoveDown = act.onMoveDown
+    val onInvertRoute = act.onInvertRoute
     val onShowMap = act.onShowMap
     val onStartNav = act.onStartNav
     val onStopNav = act.onStopNav
-    TopBar("Gestión de tracks", { screen = PhoneUiScreen.Main })
+    TopBar("Rutas y tracks", { screen = PhoneUiScreen.Main })
 
-    Section("Waypoints del track") {
+    Section("La carta") {
         if (route.isEmpty()) {
             Text("Track vacío: usa la búsqueda para añadir lugares.")
         }
-        // The same lazy rule as «Buscar destino»: inside the screen's
-        // `verticalScroll` a plain `forEach` composes **every** waypoint, so the ring
-        // walked rows below the fold the rider cannot see, and `●` quit a stop nobody
-        // was looking at. This screen draws only `Quitar` (the order of a saved track
-        // is edited in the search screen), so the door knows `rowsOfWayDel`.
+        // La lista de paradas de la carta, **lazy** por la misma regla que los resultados y los
+        // favoritos: dentro del `verticalScroll` de la pantalla un `forEach` compone todas las
+        // filas y el anillo caminaba por filas bajo el pliegue que el rider no ve. Las flechas se
+        // registran **sólo cuando están habilitadas** (la primera fila no tiene `↑`, la última no
+        // `↓`): `rowsOfWaypoints` describe la fila como se pinta, y un anillo sobre una flecha
+        // disabled pisaría nada. ↑ ↓ ordenan, ✕ quita; el rumbo de la lista se invierte abajo.
         val wayState = rememberLazyListState()
         RemoteUiLazyColumn(
             RemoteUiKeys.SECTION_WAYPOINTS,
-            "waypoints del track",
+            "paradas de la carta",
             wayState,
-            rowsOf = { RemoteUiKeys.rowsOfWayDel(route) },
+            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = KoveScroll.PAGE.dp),
             verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
         ) {
             itemsIndexed(route) { i, p ->
+                val upKey = RemoteUiKeys.wayUp(p.placeId)
+                val downKey = RemoteUiKeys.wayDown(p.placeId)
                 val delKey = RemoteUiKeys.wayDel(p.placeId)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}. ${p.primary}", modifier = Modifier.weight(1f))
+                    Text(
+                        "${i + 1}. ${p.primary}",
+                        modifier = Modifier.weight(1f),
+                        fontSize = KoveSp.BODY.sp,
+                    )
+                    OutlinedButton(
+                        onClick = { onMoveUp(p) },
+                        enabled = i > 0,
+                        modifier = if (i > 0) {
+                            Modifier
+                                .remoteUiTarget(upKey, "Subir ${p.primary}", { onMoveUp(p) })
+                                .remoteUiRing(upKey, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ) { Text("↑") }
+                    OutlinedButton(
+                        onClick = { onMoveDown(p) },
+                        enabled = i < route.lastIndex,
+                        modifier = if (i < route.lastIndex) {
+                            Modifier
+                                .remoteUiTarget(downKey, "Bajar ${p.primary}", { onMoveDown(p) })
+                                .remoteUiRing(downKey, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ) { Text("↓") }
                     OutlinedButton(
                         onClick = { onRemoveFromRoute(p) },
                         modifier = Modifier
                             .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
                             .remoteUiRing(delKey, KoveShape.FIELD.dp),
-                    ) { Text("Quitar") }
+                    ) { Text("✕") }
                 }
             }
         }
-        RemoteUiScrollHint(wayState, night, "waypoints")
+        RemoteUiScrollHint(wayState, night, "paradas")
+        Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = KoveSp.META.sp)
+        val canInvert = route.size > 1
+        OutlinedButton(
+            onClick = onInvertRoute,
+            enabled = canInvert,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (canInvert) {
+                        Modifier
+                            .remoteUiTarget(RemoteUiKeys.MAIN_INVERT, "Invertir orden", onInvertRoute)
+                            .remoteUiRing(RemoteUiKeys.MAIN_INVERT, KoveShape.FIELD.dp)
+                    } else Modifier,
+                ),
+        ) { Text("Invertir orden (invierte el rumbo de la lista)") }
     }
 
     ElevationSection()
@@ -265,6 +311,9 @@ internal fun PhoneUiTracksScreen(
     }
 
     WeatherRouteSection()
+
+    RoutesSearchSection(form, act, night)
+    RoutesLibrarySection(form, act, night, route)
 }
 
 /**

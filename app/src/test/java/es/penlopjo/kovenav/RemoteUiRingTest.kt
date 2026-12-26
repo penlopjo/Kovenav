@@ -988,12 +988,6 @@ class RemoteUiRingTest {
             RemoteUiKeys.rowsOfQuickChips(listOf("Gasolinera", "Taller")),
         )
         assertEquals(emptyList<List<String>>(), RemoteUiKeys.rowsOfQuickChips(emptyList()))
-        // The menu's «Gestión de tracks» draws only `Quitar` per row (the order is edited in
-        // the search screen), so its scroll door knows exactly the keys drawn.
-        assertEquals(
-            listOf(listOf("way-del::A"), listOf("way-del::B")),
-            RemoteUiKeys.rowsOfWayDel(w),
-        )
         // La lista WiFi dibuja un solo botón por fila (`Usar` si está conectada, `Unirse` si no),
         // y la lista Bluetooth el `Usar` de cada enlace: las puertas de scroll conocen la clave
         // exacta de cada fila, y el anillo sobrevive a la fila que llega.

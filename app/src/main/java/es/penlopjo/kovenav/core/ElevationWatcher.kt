@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  *   series. La llamada va en `Dispatchers.IO` y el resultado se publica solo si la firma sigue
  *   viva (la ruta cambió mientras se preguntaba → se descarta).
  * - **Superficie de solo lectura**: no registra clave de anillo (norma dura 2); el perfil se
- *   pinta en «Gestión de tracks» del móvil. La TFT lo pedirá el rider más adelante.
+ *   pinta en «Rutas y tracks» del móvil. La TFT lo pedirá el rider más adelante.
  */
 object ElevationWatcher {
 

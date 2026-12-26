@@ -37,12 +37,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSpace
  * The phone panel, organised as screens so the rider gets things done with the
  * bike gloves on:
  *
- * - **Main**: connect / disconnect the bike, then the six daily tiles in order —
- *   map, destination search, tracks, bike connection, settings. The next-turn
- *   strip stays here, where the rider glances at the phone.
- * - **Buscar destino**: text + voice search, add the predictions to the track.
- * - **Tracks**: the waypoint list, navigate / stop, simulate, GPX export/import,
- *   the phone map preview and the turn-by-turn readout.
+ * - **Main**: connect / disconnect the bike, then the daily tiles in order —
+ *   map, routes & tracks, bike connection, Android Auto, maintenance, settings.
+ *   The next-turn strip stays here, where the rider glances at the phone.
+ * - **Rutas y tracks**: la carta (lista de paradas, invertir, navegar / parar,
+ *   simular, GPX), altitud y tiempo en ruta, búsqueda con voz, rutas guardadas
+ *   y favoritos — una sola pantalla para todo lo de rutas y tracks.
  * - **Conexión con la moto**: WiFi hotspot, BLE bonding, MAC/SSID, mirroring
  *   start/stop, night/auto switches, bike telemetry.
  * - **Ajustes**: organised as the info panel, with the same card sections as every
@@ -106,7 +106,7 @@ fun PhoneUi(
     onToggleAutoConnect: () -> Unit,
     onExportGpx: () -> Unit,
     onImportRoute: () -> Unit,
-    /** **Añadir gasolinera en ruta** (Todo T1.3): la puerta de `Gestión de tracks`, divorciada de
+    /** **Añadir gasolinera en ruta** (Todo T1.3): la puerta de «Rutas y tracks», divorciada de
      *  `MainActivity` (norma dura 9): vive en `MainActivityRouteDoors.kt`. */
     onAddFuelStop: () -> Unit,
     // Puertas de la biblioteca de rutas y favoritos (Todo T1.2, su pantalla PhoneUiLibrary):
@@ -258,8 +258,8 @@ fun PhoneUi(
         onBack = onBack,
     )
     // The form is owned **here**, so the word typed, the predictions, the MAC/SSID written, the
-    // simulation and the expanded log survive a screen change: leaving `Buscar destino` to open
-    // `Gestión de tracks` and coming back keeps the form on screen.
+    // simulation and the expanded log survive a screen change: leaving any screen
+    // and coming back keeps the form on screen.
     val form = remember(savedMac, savedSsid) { PhoneUiForm(savedMac, savedSsid) }
     var screen by form.screen
     var mac by form.mac
@@ -406,7 +406,9 @@ fun PhoneUi(
         if (v != null) {
             query = v
             KoveState.voiceSearch.value = null
-            screen = PhoneUiScreen.Search
+            // La búsqueda es una sección de «Rutas y tracks» (decisión del rider
+            // 2026-12-26): la frase dictada aterriza en su campo y la pantalla salta ahí.
+            screen = PhoneUiScreen.Routes
         }
     }
 
@@ -451,19 +453,10 @@ fun PhoneUi(
                 connectMac = connectMac, connectSsid = connectSsid,
                 route = route, navRunning = navRunning, navStatus = navStatus, tbt = tbt,
             )
-            PhoneUiScreen.Search -> PhoneUiSearchScreen(
-                form, act,
-                night = night, route = route, navRunning = navRunning,
-                navStatus = navStatus, tbt = tbt,
-            )
-            PhoneUiScreen.Tracks -> PhoneUiTracksScreen(
+            PhoneUiScreen.Routes -> PhoneUiRoutesScreen(
                 form, act,
                 route = route, navRunning = navRunning, navStatus = navStatus, tbt = tbt,
                 stepsKeys = stepsKeys, night = night,
-            )
-            PhoneUiScreen.Library -> PhoneUiLibraryScreen(
-                form, act,
-                night = night, route = route,
             )
             PhoneUiScreen.Maintenance -> PhoneUiMaintenanceScreen(form)
             PhoneUiScreen.Connection -> PhoneUiConnectionScreen(

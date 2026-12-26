@@ -117,7 +117,8 @@ Package: `es.penlopjo.kovenav`
 9. **No file of the app passes 600 lines.** `powershell -File tools/size-check.ps1` is the check
    (exit 1 = a file over the limit; it runs in the closing chain next to `root-sweep.ps1`). A file that
    long is where a rule gets lost, so it is split **by surface, not by line count**: one phone screen =
-   one file (`ui/PhoneUiMain.kt`, `ui/PhoneUiSearch.kt`, …, one per `Screen`), one painted family = one
+   one file (`ui/PhoneUiMain.kt`, `ui/PhoneUiRoutes.kt`, …, one per `Screen`; a screen with sections
+   splits them by surface, as Ajustes does), one painted family = one
    file (`mirror/TftPanelCards.kt`, …), a service goes its lifecycle, its paint loop and its probes
    apart, and the shared widgets go to the file that owns the shape (`ui/KoveStyle.kt`). The rule
    comments travel **with** the code they describe: a rule comment left in the old file is a rule
@@ -149,7 +150,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/nav-sdk.md` | anything the Nav SDK paints (guidance card, footer, trip bar, theme colours, force night) |
 | `docs/map-ui.md` | search pill/chips/results, the `🗺`/`📍` slot, right tile column, escape ladder, top band, radar card |
 | `docs/route-card.md` | route card, `🛣`, `Calcular`/`Seguir`/`Vaciar`, route type, framing, envelope, route rows |
-| `docs/route-library.md` | route library (`RouteLibrary`/`RouteLibraryStore`), saved routes, favorites, `★`, `PhoneUiLibrary` |
+| `docs/route-library.md` | route library (`RouteLibrary`/`RouteLibraryStore`), saved routes, favorites, `★`, «Rutas y tracks» (`PhoneUiRoutes*`) |
 | `docs/range-warning.md` | range/fuel warning (`RangeWarning`/`RangeWatcher`), reserve, hysteresis, the phone + TFT banner, "add gas station on route" door |
 | `docs/night-mode.md` | night mode (`SunTimes`/`NightWatcher`), `Día`/`Noche`/`Auto` mode, the single `cycleNightMode` door, the cycling `🌙` control |
 | `docs/weather.md` | route weather (`WeatherPlan`/`WeatherClient`/`WeatherWatcher`), Open-Meteo, pass times, the phone section + the card/TFT warning line, attribution |

@@ -43,7 +43,7 @@ tarea que pide red, así que fija la **receta D** (validada, `Todo.md` D8) para 
 El tiempo es **solo lectura**: no es un control del rider, así que **no registra clave de anillo**
 (norma dura 2). Las dos superficies pintan el **mismo** `WeatherWatcher.weather`:
 
-- **Móvil, sección**: «Tiempo en ruta» en ***Gestión de tracks*** (`ui/PhoneUiTracks.kt`), tras
+- **Móvil, sección**: «Tiempo en ruta» en ***Rutas y tracks*** (`ui/PhoneUiRoutes.kt`), tras
   «Indicaciones». Pide la carga al abrirse (`LaunchedEffect { WeatherWatcher.load() }`) y pinta los
   puntos (`km · hora · amenazas`) o «Sin avisos por delante». **El pie de atribución se pinta siempre**
   (`Tiempo por Open-Meteo · open-meteo.com · CC-BY 4.0`).

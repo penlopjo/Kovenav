@@ -132,17 +132,16 @@ internal fun PhoneUiMainScreen(
     // does nothing is the `connectBike` log line, not a paragraph under the buttons.
 
     Tile("Mapa", "Tu posición y el track trazado, en la pantalla", onShowMap)
-    Tile("Buscar destino", "Escribe o dicta el lugar; se añade al track", { screen = PhoneUiScreen.Search })
+    // Una teja para todo lo de rutas y tracks (decisión del rider 2026-12-26): la carta, la
+    // búsqueda, la biblioteca y los favoritos viven en una sola pantalla «Rutas y tracks»
+    // (`PhoneUiRoutes.kt` + sus secciones). Sus puertas viven en MainActivityLibraryDoors.kt y
+    // sus reglas en RouteLibrary/RouteLibraryStore (core).
     Tile(
-        "Gestión de tracks",
-        if (route.isEmpty()) "Vacío: añade lugares en la búsqueda"
-        else "${route.size} waypoints · navegar · GPX",
-        { screen = PhoneUiScreen.Tracks },
+        "Rutas y tracks",
+        if (route.isEmpty()) "La carta · busca y guarda rutas"
+        else "${route.size} paradas · carta · guardar y cargar",
+        { screen = PhoneUiScreen.Routes },
     )
-    // La biblioteca de rutas y favoritos (Todo T1.2): varias rutas con nombre y lugares favoritos.
-    // Tile propio porque es una pantalla propia (regla dura 9); sus puertas viven en
-    // MainActivityLibraryDoors.kt y sus reglas en RouteLibrary/RouteLibraryStore (core).
-    Tile("Biblioteca de rutas", "Guardar y cargar rutas con nombre · favoritos", { screen = PhoneUiScreen.Library })
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
     Tile("Android Auto", "Sesión autónoma (5277) · segunda pantalla OHU (5000) · credencial", { screen = PhoneUiScreen.AndroidAuto })
     // El mantenimiento (Todo T2.7): tile propio porque es una pantalla propia (regla dura 9); sus

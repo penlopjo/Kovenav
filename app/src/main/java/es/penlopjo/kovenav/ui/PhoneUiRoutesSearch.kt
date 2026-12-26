@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -37,38 +35,27 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
-import es.penlopjo.kovenav.core.TbtInfo
 
 /**
- * **Buscar destino**: el campo, la voz, los chips de parada en bici y los resultados, con las paradas
- * añadidas y `Seguir`. Sale de `PhoneUi.kt` (regla dura 9). La lista de resultados y la de paradas
- * son **lazy** y registran `SECTION_RESULTS` / `SECTION_WAYPOINTS` con sus `rowsOf`: un
+ * **Buscar y añadir** (la sección de búsqueda de la pantalla «Rutas y tracks»): el campo, la voz,
+ * los chips de parada en bici, los favoritos con la query vacía y los resultados con su `Añadir` y
+ * su ★. Sale de `PhoneUi.kt` (regla dura 9). La lista de resultados y la de favoritos son
+ * **lazy** y registran `SECTION_RESULTS` / `SECTION_FAVORITES` con sus `rowsOf`: un
  * `verticalScroll` compone todas las filas, y el anillo andaba por filas bajo el pliegue que el
- * rider no veía (P2 de `TODO-mando-ui.md`).
+ * rider no veía (P2 de `TODO-mando-ui.md`). La lista de paradas de la carta se edita en
+ * `PhoneUiRoutes.kt` (sección «La carta»): aquí no se pinta dos veces.
  */
 @Composable
-internal fun PhoneUiSearchScreen(
+internal fun RoutesSearchSection(
     form: PhoneUiForm,
     act: PhoneUiActions,
     night: Boolean,
-    route: List<Prediction>,
-    navRunning: Boolean,
-    navStatus: String,
-    tbt: TbtInfo,
 ) {
-    var screen by form.screen
     var query by form.query
     var predictions by form.predictions
-    var speed by form.speed
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla
     // los escribió, así que el código de la pantalla es el de antes, palabra por palabra.
     val onAddToRoute = act.onAddToRoute
-    val onInvertRoute = act.onInvertRoute
-    val onMoveDown = act.onMoveDown
-    val onMoveUp = act.onMoveUp
-    val onRemoveFromRoute = act.onRemoveFromRoute
-    val onShowMap = act.onShowMap
-    val onStartNav = act.onStartNav
     val onVoiceSearch = act.onVoiceSearch
     val onToggleFavorite = act.onToggleFavorite
     val onUseFavorite = act.onUseFavorite
@@ -77,7 +64,6 @@ internal fun PhoneUiSearchScreen(
     // pintan el mismo Flow que la pantalla «Biblioteca de rutas», así que las dos superficies no
     // se pueden desdar (norma dura 3).
     val library by RouteLibraryStore.data.collectAsState()
-    TopBar("Buscar destino", { screen = PhoneUiScreen.Main })
 
     Section("Buscar lugar") {
         // The field is a **keyboard door**: `●` focuses it and the phone's keyboard
@@ -268,117 +254,6 @@ internal fun PhoneUiSearchScreen(
             if (predictions.isEmpty()) {
                 Text("Sin coincidencias…", fontSize = KoveSp.BODY.sp)
             }
-        }
-    }
-
-    Section("Waypoints añadidos") {
-        // Waypoints added from the predictions, in order (last = final
-        // destination): sortable with arrows, invertible, and one press
-        // away from following the route.
-        if (route.isEmpty()) {
-            Text("Ninguno todavía: pulsa «Añadir» en los resultados.", fontSize = KoveSp.BODY.sp)
-        }
-        // The list is **lazy** for the same reason as the results: with the plain
-        // `forEach` inside the screen's scroll, every waypoint was composed, so the
-        // ring walked rows below the fold. The arrows register **only when they are
-        // enabled** (the first row has no `↑`, the last no `↓`): `rowsOfWaypoints`
-        // describes the rows as they are drawn, and a ring on a disabled arrow
-        // would press nothing, so the rider reads a ring that answers nothing.
-        val wayState = rememberLazyListState()
-        RemoteUiLazyColumn(
-            RemoteUiKeys.SECTION_WAYPOINTS,
-            "paradas del menú",
-            wayState,
-            rowsOf = { RemoteUiKeys.rowsOfWaypoints(route) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = KoveScroll.PAGE.dp),
-            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-        ) {
-            itemsIndexed(route) { i, p ->
-                val upKey = RemoteUiKeys.wayUp(p.placeId)
-                val downKey = RemoteUiKeys.wayDown(p.placeId)
-                val delKey = RemoteUiKeys.wayDel(p.placeId)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${i + 1}. ${p.primary}",
-                        modifier = Modifier.weight(1f),
-                        fontSize = KoveSp.BODY.sp,
-                    )
-                    OutlinedButton(
-                        onClick = { onMoveUp(p) },
-                        enabled = i > 0,
-                        modifier = if (i > 0) {
-                            Modifier
-                                .remoteUiTarget(upKey, "Subir ${p.primary}", { onMoveUp(p) })
-                                .remoteUiRing(upKey, KoveShape.FIELD.dp)
-                        } else Modifier,
-                    ) { Text("↑") }
-                    OutlinedButton(
-                        onClick = { onMoveDown(p) },
-                        enabled = i < route.lastIndex,
-                        modifier = if (i < route.lastIndex) {
-                            Modifier
-                                .remoteUiTarget(downKey, "Bajar ${p.primary}", { onMoveDown(p) })
-                                .remoteUiRing(downKey, KoveShape.FIELD.dp)
-                        } else Modifier,
-                    ) { Text("↓") }
-                    OutlinedButton(
-                        onClick = { onRemoveFromRoute(p) },
-                        modifier = Modifier
-                            .remoteUiTarget(delKey, "Quitar ${p.primary}", { onRemoveFromRoute(p) })
-                            .remoteUiRing(delKey, KoveShape.FIELD.dp),
-                    ) { Text("✕") }
-                }
-            }
-        }
-        RemoteUiScrollHint(wayState, night, "paradas")
-        Text("El último es el destino final; ↑ ↓ ordenan, ✕ quita.", fontSize = KoveSp.META.sp)
-        // `Seguir` is the same control as the card's, so it is the same key
-        // (`card-start`): the ring the rider reads on the phone is the ring the
-        // panel paints, and the label is the word of this screen.
-        val canStart = route.isNotEmpty() && !navRunning
-        val startAction: () -> Unit = {
-            onStartNav(false, speed)
-            // `Seguir` es el final de la búsqueda: la ruta se pinta
-            // sobre las carreteras en el mapa del SDK, así que la pantalla
-            // entrega al rider al mapa (el mismo que abre el tile «Mapa»)
-            // en cuanto arranca la guía, no en esta lista de resultados.
-            onShowMap()
-        }
-        Button(
-            onClick = startAction,
-            enabled = canStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (canStart) {
-                        Modifier
-                            .remoteUiTarget(RemoteUiKeys.CARD_START, "Seguir", startAction)
-                            .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
-                    } else Modifier,
-                ),
-        ) { Text("Seguir") }
-        val canInvert = route.size > 1
-        OutlinedButton(
-            onClick = onInvertRoute,
-            enabled = canInvert,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (canInvert) {
-                        Modifier
-                            .remoteUiTarget(RemoteUiKeys.MAIN_INVERT, "Invertir orden", onInvertRoute)
-                            .remoteUiRing(RemoteUiKeys.MAIN_INVERT, KoveShape.FIELD.dp)
-                    } else Modifier,
-                ),
-        ) { Text("Invertir orden (invierte el rumbo de la lista)") }
-        if (navRunning) {
-            Text("Navegando · $navStatus", fontWeight = FontWeight.Bold, fontSize = KoveSp.BODY.sp)
-            Text(tbtLine(tbt.distanceToStepMeters, tbt.road, tbt.remainingMeters, tbt.remainingSeconds))
         }
     }
 }

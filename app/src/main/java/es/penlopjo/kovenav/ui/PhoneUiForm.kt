@@ -10,15 +10,15 @@ import es.penlopjo.kovenav.core.RouteType
  * `PhoneUiSearch`, `PhoneUiTracks`, `PhoneUiConnection`, `PhoneUiAndroidAuto`, `PhoneUiSettings`, and `PhoneUi`
  * only picks the file to draw, so a rider rule is readable in one file and greppable by its screen.
  */
-internal enum class PhoneUiScreen { Main, Search, Tracks, Library, Maintenance, Connection, AndroidAuto, Log, Settings }
+internal enum class PhoneUiScreen { Main, Routes, Maintenance, Connection, AndroidAuto, Log, Settings }
 
 /**
  * The local form of the menu: the text being typed, the predictions the debounced autocomplete
  * answered, the MAC/SSID the rider wrote, the simulate switch and its speed, the expanded log, and
  * the level of the screen. They are `MutableState` (not `remember { mutableStateOf() }` in the
- * composable that reads them) so the form **survives a screen change**: leaving `Buscar destino`
- * to open `Gestión de tracks` and coming back keeps the word typed and the results on screen, and
- * `PhoneUi` owns the only copy, so the two surfaces of the phone never keep two forms.
+ * composable that reads them) so the form **survives a screen change**: leaving a screen and
+ * coming back keeps the word typed and the results on screen, and `PhoneUi` owns the only copy, so
+ * the two surfaces of the phone never keep two forms.
  */
 internal class PhoneUiForm(savedMac: String, savedSsid: String) {
     val screen = mutableStateOf(PhoneUiScreen.Main)

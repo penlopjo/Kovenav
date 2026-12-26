@@ -36,7 +36,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * **Biblioteca de rutas** (Todo T1.2, receta B del rider: pantalla propia del menú): guardar la
+ * **Biblioteca** (la sección de la biblioteca de la pantalla «Rutas y tracks»; Todo T1.2): guardar la
  * carta actual con un nombre, cargar una entrada guardada (sustituye la carta por
  * `RouteOps.replaceRoute`), renombrar, borrar **con confirmación** y exportar su GPX. Sale de
  * `PhoneUi.kt` por la regla dura 9 (una pantalla del rider = un fichero).
@@ -53,13 +53,12 @@ import java.util.Locale
  * existe, y sin foco el campo no se puede corregir con el mando.
  */
 @Composable
-internal fun PhoneUiLibraryScreen(
+internal fun RoutesLibrarySection(
     form: PhoneUiForm,
     act: PhoneUiActions,
     night: Boolean,
     route: List<Prediction>,
 ) {
-    var screen by form.screen
     // Las puertas vienen en [PhoneUiActions]; los nombres se quedan como la pantalla los escribió.
     val onSaveRoute = act.onSaveRoute
     val onLoadRoute = act.onLoadRoute
@@ -75,7 +74,6 @@ internal fun PhoneUiLibraryScreen(
     var renaming by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
     var routeName by remember { mutableStateOf("") }
-    TopBar("Biblioteca de rutas", { screen = PhoneUiScreen.Main })
 
     Section("Guardar la carta actual") {
         // El campo es una puerta de teclado (la misma regla que SEARCH_FIELD): ● lo enfoca y el

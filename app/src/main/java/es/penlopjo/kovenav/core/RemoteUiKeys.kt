@@ -167,7 +167,7 @@ object RemoteUiKeys {
     /** `← Main`: la flecha atrás de las sub-pantallas del menú. Es el control que el rider
      *  ve; `● doble` es la puerta de escape, y las dos hacen el mismo nivel. */
     const val MAIN_BACK = "main-back"
-    /** El campo de «Buscar destino»: una **puerta de teclado**. `●` lo enfoca y el teclado
+    /** El campo de búsqueda («Rutas y tracks»): una **puerta de teclado**. `●` lo enfoca y el teclado
      *  del teléfono aparece, porque escribir con guantes no existe, y sin foco el campo no
      *  admite la corrección de la palabra que llegó del dictado. */
     const val SEARCH_FIELD = "search-field"
@@ -328,7 +328,7 @@ object RemoteUiKeys {
      *  `ajustes/…`; la TFT no las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`. */
     const val SECTION_LIBRARY = "library"
 
-    /** La lista de **favoritos** de «Buscar destino» (con el campo vacío): sus filas son
+    /** La lista de **favoritos** de la búsqueda («Rutas y tracks», con el campo vacío): sus filas son
      *  [favRow] + [favDel], y la puerta de scroll la conoce por [rowsOfFavorites]. */
     const val SECTION_FAVORITES = "favorites"
 
@@ -459,7 +459,7 @@ object RemoteUiKeys {
     /** The quick chips of the paradas row, with the `✕` that closes the POI UI at the end. */
     fun rowsOfChips(labels: List<String>) = labels.map { listOf(it) } + listOf(listOf(CHIPS_CLOSE))
 
-    /** Los chips rápidos de «Buscar destino» del menú: la misma lista compartida, y **sin**
+    /** Los chips rápidos de la búsqueda («Rutas y tracks»): la misma lista compartida, y **sin**
      *  el `✕` de cerrar, que el menú no dibuja (su puerta de cerrar es `← Main`). */
     fun rowsOfQuickChips(labels: List<String>) = labels.map { listOf(it) }
 
@@ -492,11 +492,6 @@ object RemoteUiKeys {
             add(wayDel(p.placeId))
         }
     }
-
-    /** Un row of the track list of the menu: **only** `Quitar`. The menu's «Gestión de
-     *  tracks» has no arrows (the order of a saved track is edited in the search screen), so
-     *  the rows the scroll door knows are exactly the rows drawn. */
-    fun rowsOfWayDel(route: List<Prediction>) = route.map { listOf(wayDel(it.placeId)) }
 
     /** Las filas de la biblioteca (Todo T1.2), escritas **una vez** en el orden en que la
      *  pantalla las dibuja: `Cargar`, `Renombrar`, `GPX`, `✕`. Mientras la confirmación del `✕`

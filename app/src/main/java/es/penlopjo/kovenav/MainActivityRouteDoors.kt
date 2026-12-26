@@ -94,7 +94,7 @@ private const val FUEL_RADIUS_KM = 10.0
 private const val FUEL_AHEAD_FRACTION = 0.6
 
 /**
- * **Añadir gasolinera en ruta** (Todo T1.3): la puerta del botón de `Gestión de tracks`. Busca
+ * **Añadir gasolinera en ruta** (Todo T1.3): la puerta del botón de «Rutas y tracks». Busca
  * con [PlacesSearch.nearby] alrededor del km `actual + 0,6 × autonomía`, filtra por distancia a
  * la ruta ([RoadPois.projectFull]) e inserta con [RouteOps.insertStopInRoute] (norma dura 6: toda
  * escritura de ruta pasa por `RouteOps`). Las llamadas se facturan: la cache por celda no las

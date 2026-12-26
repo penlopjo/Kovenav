@@ -1,8 +1,9 @@
 # Biblioteca de rutas y favoritos (Todo T1.2)
 
 Hoy `RouteStore` guarda **una** carta; la biblioteca guarda **varias rutas con nombre** y los
-**lugares favoritos**. Es una pantalla propia del menú (`ui/PhoneUiLibrary.kt`, tile del Main) más
-el `★` y la lista de favoritos de «Buscar destino» (`ui/PhoneUiSearch.kt`, con el campo vacío).
+**lugares favoritos**. Desde 2026-12-26 vive en la pantalla única «Rutas y tracks» del menú:
+la sección de la biblioteca (`ui/PhoneUiRoutesLibrary.kt`) y el `★` y la lista de favoritos de la
+sección de búsqueda (`ui/PhoneUiRoutesSearch.kt`, con el campo vacío).
 
 ## Dónde vive cada regla
 
@@ -52,11 +53,11 @@ las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`):
 
 ## El rider lo ve así
 
-- **Main → Biblioteca de rutas**: arriba «Guardar la carta actual» (nombre + `Guardar`); abajo las
+- **Main → Rutas y tracks → biblioteca**: arriba «Guardar la carta actual» (nombre + `Guardar`); abajo las
   rutas guardadas con su fecha («guardada 22/12/2026 · 3 parada(s)») y sus botones `Cargar`,
   `Renombrar`, `GPX`, `✕`. El `✕` pregunta («¿Borrar «Casa»? No / Sí») — borrar una entrada
   guardada **no** borra la carta que el rider está mirando (para eso está `Vaciar`).
-- **Buscar destino**: con el campo vacío, la lista de favoritos (pulsar = añadir al track, ✕ =
+- **Buscar y añadir**: con el campo vacío, la lista de favoritos (pulsar = añadir al track, ✕ =
   quitar); con el campo escrito, cada resultado lleva `★`/`☆` (guardar/quitar de favoritos) junto
   a `Añadir`.
 - **GPX**: el botón `GPX` de una entrada exporta su ruta y abre la hoja para compartirla (la misma
