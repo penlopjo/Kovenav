@@ -79,6 +79,13 @@ internal fun PhoneUiRoundTripScreen(
         }
     }
     val useAction: () -> Unit = {
+        // TEMPORAL (depuración 2026-12-26): la carta se escribía sola ~11 s después de la
+        // vista previa sin toque del rider; la pila dice quién llama a «Usar».
+        KoveLog.add(
+            "circular",
+            "DBG usar: " + Thread.currentThread().stackTrace.take(8)
+                .joinToString(" | ") { "${it.className}.${it.methodName}:${it.lineNumber}" },
+        )
         val p = preview
         if (p != null && RouteOps.replaceRoute(context, p.pins, "la circular")) {
             // El aviso del bucle (checklist de T3.2): revisado `OsmRecalc`/`OsmNav.stopsOf` —
