@@ -2,11 +2,12 @@
 
 Hoy `RouteStore` guarda **una** carta; la biblioteca guarda **varias rutas con nombre** y los
 **lugares favoritos**. Desde 2026-12-26 vive en la pantalla única «Rutas y tracks» del menú:
-la sección de la biblioteca (`ui/PhoneUiRoutesLibrary.kt`), que desde el 26-12 pinta también la
-lista de **favoritos**; la búsqueda (`ui/PhoneUiRoutesSearch.kt`) sólo trae el `★`/`☆` de cada
-resultado. Los favoritos se pidieron «guardarse en ningún sitio»: sí se guardan (en
-`filesDir/kovenav-library.json`), pero la lista sólo se veía con el campo vacío, así que la
-biblioteca —donde el rider busca lo guardado— es ahora su casa.
+la búsqueda (`ui/PhoneUiRoutesSearch.kt`) trae el `★`/`☆` de cada resultado y la teja
+**«Favoritos»** de su fila de chips (pedida del rider «al igual que gasolineras»), que abre la
+lista de lugares guardados. Los favoritos se pidieron «guardarse en ningún sitio»: sí se guardan
+(en `filesDir/kovenav-library.json`); la lista sólo se veía con el campo vacío, así que ahora la
+abre una teja a la vista. La biblioteca (`ui/PhoneUiRoutesLibrary.kt`) guarda las **rutas** con
+nombre; la lista de favoritos no se pinta dos veces.
 
 ## Dónde vive cada regla
 
@@ -60,9 +61,9 @@ las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`):
   rutas guardadas con su fecha («guardada 22/12/2026 · 3 parada(s)») y sus botones `Cargar`,
   `Renombrar`, `GPX`, `✕`. El `✕` pregunta («¿Borrar «Casa»? No / Sí») — borrar una entrada
   guardada **no** borra la carta que el rider está mirando (para eso está `Vaciar`).
-- **Biblioteca → Favoritos**: la lista vive aquí (pulsar el nombre = añadir al track, ✕ =
-  quitar). **Buscar y añadir**: cada resultado lleva `★`/`☆` (guardar/quitar de favoritos) junto
-  a `+`.
+- **Buscar lugar → teja «Favoritos»**: la lista vive aquí (pulsar el nombre = añadir al track,
+  ✕ = quitar; pulsar la teja otra vez, o escribir, o pulsar otra teja, la cierra). Cada resultado
+de la búsqueda lleva `★`/`☆` (guardar/quitar de favoritos) junto a `+`.
 - **GPX**: el botón `GPX` de una entrada exporta su ruta y abre la hoja para compartirla (la misma
   puerta que la exportación de la carta). Sólo entran las paradas con coordenadas guardadas; si no
   las hay, el log lo dice.

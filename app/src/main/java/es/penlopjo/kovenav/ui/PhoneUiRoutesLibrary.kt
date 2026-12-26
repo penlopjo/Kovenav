@@ -3,7 +3,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,9 +38,9 @@ import java.util.Locale
 /**
  * **Biblioteca** (la sección de la biblioteca de la pantalla «Rutas y tracks»; Todo T1.2): guardar la
  * carta actual con un nombre, cargar una entrada guardada (sustituye la carta por
- * `RouteOps.replaceRoute`), renombrar, borrar **con confirmación** y exportar su GPX. Aquí viven
- * también los **favoritos** (los lugares guardados con ★): la biblioteca es donde el rider busca
- * lo guardado, así que la lista de favoritos se pinta en esta sección y no en la búsqueda. Sale de
+ * `RouteOps.replaceRoute`), renombrar, borrar **con confirmación** y exportar su GPX. Los
+ * **favoritos** (los lugares guardados con ★) no se pintan aquí: los abre la teja «Favoritos» de
+ * «Buscar lugar» (`PhoneUiRoutesSearch.kt`), que es donde el rider los busca. Sale de
  * `PhoneUi.kt` por la regla dura 9 (una pantalla del rider = un fichero).
  *
  * Las reglas viven en core ([RouteLibrary] y [RouteLibraryStore]): aquí solo se pintan las filas
@@ -260,54 +259,6 @@ internal fun RoutesLibrarySection(
         }
     }
 
-    Section("Favoritos") {
-        // Los lugares guardados con ★ (Todo T1.2): pulsar el nombre los añade al track (la misma
-        // puerta que el `+` de un resultado, con sus coordenadas registradas), y su ✕ los quita.
-        // La lista es **lazy** y registra `SECTION_FAVORITES` con sus filas
-        // (`rowsOfFavorites`: nombre + ✕), la misma puerta de scroll que tenía en la búsqueda.
-        val onUseFavorite = act.onUseFavorite
-        val onRemoveFavorite = act.onRemoveFavorite
-        if (library.favorites.isEmpty()) {
-            Text("Sin favoritos todavía: pulsa ★ en un resultado para guardarlos.", fontSize = KoveSp.BODY.sp)
-        }
-        val favsState = rememberLazyListState()
-        RemoteUiLazyColumn(
-            RemoteUiKeys.SECTION_FAVORITES,
-            "favoritos",
-            favsState,
-            rowsOf = { RemoteUiKeys.rowsOfFavorites(library.favorites) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = KoveScroll.PAGE_WIDE.dp),
-            verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-        ) {
-            items(library.favorites) { f ->
-                val rowKey = RemoteUiKeys.favRow(f.name)
-                val delKey = RemoteUiKeys.favDel(f.name)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .remoteUiTarget(rowKey, f.name, { onUseFavorite(f.name) })
-                        .remoteUiRing(rowKey, KoveShape.CARD.dp)
-                        .clickable { onUseFavorite(f.name) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(f.name, fontWeight = FontWeight.Bold, fontSize = KoveSp.CARD.sp)
-                    }
-                    OutlinedButton(
-                        onClick = { onRemoveFavorite(f.name) },
-                        modifier = Modifier
-                            .remoteUiTarget(delKey, "Quitar ${f.name}", { onRemoveFavorite(f.name) })
-                            .remoteUiRing(delKey, KoveShape.FIELD.dp),
-                    ) { Text("✕") }
-                }
-            }
-        }
-        if (library.favorites.isNotEmpty()) {
-            Text("Pulsa un favorito para añadirlo al track; ✕ lo quita.", fontSize = KoveSp.META.sp)
-        }
-    }
 }
 
 /** La fecha de la fila en la forma que lee el rider: «22/12/2026». El año no se esconde: una

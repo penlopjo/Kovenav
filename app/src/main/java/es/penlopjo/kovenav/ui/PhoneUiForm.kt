@@ -27,6 +27,9 @@ internal class PhoneUiForm(savedMac: String, savedSsid: String) {
     val mac = mutableStateOf(savedMac)
     val ssid = mutableStateOf(savedSsid)
     val query = mutableStateOf("")
+    /** La teja «Favoritos» de la fila de chips abierta: la lista de lugares guardados se pinta
+     *  en la búsqueda (pedida del rider 2026-12-26, «al igual que gasolineras»). */
+    val favsOpen = mutableStateOf(false)
     val predictions = mutableStateOf<List<Prediction>>(emptyList())
     val simulate = mutableStateOf(false)
     val speed = mutableStateOf(60f)
