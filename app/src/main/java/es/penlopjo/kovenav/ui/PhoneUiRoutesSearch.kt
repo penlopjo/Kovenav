@@ -117,7 +117,9 @@ internal fun RoutesSearchSection(
             chipsState,
             rowsOf = {
                 RemoteUiKeys.rowsOfQuickChips(
-                    PlacesSearch.QUICK_CHIPS.map { it.first } + FAVORITES_CHIP,
+                    // «Favoritos» primero (pedida del rider 2026-12-26): lo guardado se ve sin
+                    // deslizar la fila.
+                    listOf(FAVORITES_CHIP) + PlacesSearch.QUICK_CHIPS.map { it.first },
                 )
             },
             modifier = Modifier
@@ -125,18 +127,10 @@ internal fun RoutesSearchSection(
                 .height(KoveSize.CHIP_ROW.dp),
             horizontalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
         ) {
-            items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
-                OutlinedButton(
-                    onClick = { query = label },
-                    shape = RoundedCornerShape(KoveShape.PILL.dp),
-                    modifier = Modifier
-                        .remoteUiTarget(label, label, { query = label })
-                        .remoteUiRing(label, KoveShape.PILL.dp),
-                ) { Text(label, fontSize = KoveSp.BODY.sp) }
-            }
-            // La teja «Favoritos» no busca en Places: abre la lista de lugares guardados
-            // (pedida del rider 2026-12-26, «al igual que gasolineras»); pulsarla otra vez la
-            // cierra, y escribir en el campo o pulsar otra teja la cierra también.
+            // La teja «Favoritos» va la primera de la fila y no busca en Places: abre la lista
+            // de lugares guardados (pedida del rider 2026-12-26, «al igual que gasolineras»);
+            // pulsarla otra vez la cierra, y escribir en el campo o pulsar otra teja la cierra
+            // también.
             items(1) {
                 OutlinedButton(
                     onClick = { query = ""; favsOpen = !favsOpen },
@@ -145,6 +139,15 @@ internal fun RoutesSearchSection(
                         .remoteUiTarget(FAVORITES_CHIP, FAVORITES_CHIP, { query = ""; favsOpen = !favsOpen })
                         .remoteUiRing(FAVORITES_CHIP, KoveShape.PILL.dp),
                 ) { Text(FAVORITES_CHIP, fontSize = KoveSp.BODY.sp) }
+            }
+            items(PlacesSearch.QUICK_CHIPS) { (label, _) ->
+                OutlinedButton(
+                    onClick = { query = label },
+                    shape = RoundedCornerShape(KoveShape.PILL.dp),
+                    modifier = Modifier
+                        .remoteUiTarget(label, label, { query = label })
+                        .remoteUiRing(label, KoveShape.PILL.dp),
+                ) { Text(label, fontSize = KoveSp.BODY.sp) }
             }
         }
 
