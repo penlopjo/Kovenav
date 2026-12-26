@@ -107,4 +107,29 @@ class ElevationProfileTest {
         // Más corta que el tope: se devuelve tal cual (una parada sola no se inventa nada).
         assertEquals(coords.take(5), ElevationProfile.sampleCoords(coords.take(5), 120))
     }
+
+    /** El contexto del rider (2026-12-26): la parada se proyecta sobre la carretera y su marca es
+     *  el km y la altitud interpolados de ese punto — «en qué altura está cada elemento». */
+    @Test
+    fun projectOntoFindsWhereAStopSitsOnTheRoad() {
+        val shape = listOf(0.0 to 0.0, 0.0 to 1.0, 0.0 to 2.0)
+        val samples = listOf(
+            ElevationProfile.Sample(0.0, 100.0),
+            ElevationProfile.Sample(111.32, 200.0),
+            ElevationProfile.Sample(222.64, 300.0),
+        )
+        val (km, m) = ElevationProfile.projectOnto(shape, samples, 0.0 to 1.5)!!
+        assertEquals(166.98, km, 1.0)
+        assertEquals(250.0, m, 1.0)
+        // Un punto fuera de la línea cae en el segmento más cercano, sin salirse de sus km.
+        val (km2, m2) = ElevationProfile.projectOnto(shape, samples, 1.0 to 1.5)!!
+        assertEquals(166.98, km2, 1.0)
+        assertEquals(250.0, m2, 1.0)
+    }
+
+    @Test
+    fun projectOntoNeverInventsOnMismatchedInputs() {
+        assertNull(ElevationProfile.projectOnto(listOf(0.0 to 0.0), emptyList(), 0.0 to 0.0))
+        assertNull(ElevationProfile.projectOnto(listOf(0.0 to 0.0, 0.0 to 1.0), emptyList(), 0.0 to 0.0))
+    }
 }

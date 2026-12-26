@@ -31,13 +31,57 @@ object ElevationProfile {
     /** Un punto de la gráfica: kilómetro acumulado a lo largo de la ruta y altitud en metros. */
     data class Sample(val km: Double, val meters: Double)
 
+    /** El contexto que el rider pidió el 2026-12-26: una parada del perfil con su nombre y la
+     *  altitud en la que cae sobre la carretera — «en qué altura está cada elemento». */
+    data class Mark(val label: String, val km: Double, val meters: Double)
+
     /** El perfil: los puntos de la gráfica (≤ [MAX_POINTS]) y el remontante/descendente en
-     *  metros, calculados sobre la serie completa con el umbral de ruido. */
+     *  metros, calculados sobre la serie completa con el umbral de ruido. [marks] lleva la altura
+     *  de cada parada proyectada sobre la forma del perfil (vacío hasta que el watcher los una). */
     data class Profile(
         val samples: List<Sample>,
         val ascentM: Double,
         val descentM: Double,
+        val marks: List<Mark> = emptyList(),
     )
+
+    /** Dónde cae un punto sobre la carretera del perfil: el km acumulado de su proyección y la
+     *  altitud interpolada entre las muestras vecinas (la parada no tiene altura propia: la tiene
+     *  la carretera por la que pasa). `null` si la forma o las muestras no cuadran. */
+    fun projectOnto(
+        shape: List<Pair<Double, Double>>,
+        samples: List<Sample>,
+        at: Pair<Double, Double>,
+    ): Pair<Double, Double>? {
+        if (shape.size < 2 || samples.size != shape.size) return null
+        val latK = 111.32
+        var bestD = Double.MAX_VALUE
+        var bestKm = 0.0
+        var bestM = 0.0
+        for (i in 1 until shape.size) {
+            val a = shape[i - 1]
+            val b = shape[i]
+            val cosM = Math.cos(Math.toRadians((a.first + b.first) / 2))
+            val dx = (b.first - a.first) * latK
+            val dy = (b.second - a.second) * latK * cosM
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 <= 1e-12) 0.0 else
+                (((at.first - a.first) * latK * dx + (at.second - a.second) * latK * cosM * dy) / len2)
+                .coerceIn(0.0, 1.0)
+            val qx = a.first + t * (b.first - a.first)
+            val qy = a.second + t * (b.second - a.second)
+            val d = Math.sqrt(
+                (at.first - qx) * (at.first - qx) * latK * latK +
+                    (at.second - qy) * (at.second - qy) * latK * latK * cosM * cosM,
+            )
+            if (d < bestD) {
+                bestD = d
+                bestKm = samples[i - 1].km + t * (samples[i].km - samples[i - 1].km)
+                bestM = samples[i - 1].meters + t * (samples[i].meters - samples[i - 1].meters)
+            }
+        }
+        return bestKm to bestM
+    }
 
     /** Kilómetros acumulados a lo largo de la forma: [RoadPois.km] entre puntos consecutivos, el
      *  primero a 0. La geometría es la de la app, no una inventada (norma del roadmap). */

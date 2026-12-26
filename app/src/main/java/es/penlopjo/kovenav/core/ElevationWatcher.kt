@@ -45,6 +45,22 @@ object ElevationWatcher {
     /** La firma del último perfil calculado: sin cambio, no se toca nada. */
     private var signature: String? = null
 
+    /** El contexto del rider (2026-12-26): la altura de cada parada sobre la carretera. La parada
+     *  no tiene altura propia — la tiene la carretera por la que pasa —, así que su marca es la
+     *  proyección de sus coordenadas sobre la forma con la que se calculó el perfil. */
+    private fun withMarks(
+        p: ElevationProfile.Profile,
+        s: Source,
+        shape: List<Pair<Double, Double>>,
+    ): ElevationProfile.Profile {
+        val marks = s.route.mapNotNull { stop ->
+            val c = s.coords[stop.placeId] ?: return@mapNotNull null
+            val pr = ElevationProfile.projectOnto(shape, p.samples, c) ?: return@mapNotNull null
+            ElevationProfile.Mark(stop.primary, pr.first, pr.second)
+        }
+        return p.copy(marks = marks)
+    }
+
     fun start() {
         scope.launch {
             combine(
@@ -87,7 +103,7 @@ object ElevationWatcher {
                     KoveRuntime.elevationProfile.value = null
                     return@launch // el fetch ya dejó su línea de log
                 }
-                val p = ElevationProfile.of(sampled, heights)
+                val p = ElevationProfile.of(sampled, heights)?.let { withMarks(it, s, sampled) }
                 KoveRuntime.elevationProfile.value = p
                 if (p != null) {
                     KoveLog.add("perfil", "perfil de altitud de la ruta elegida: desde el servidor (${sampled.size} puntos)")
@@ -104,7 +120,8 @@ object ElevationWatcher {
         val eles = s.route.map { it.ele }
         if (eles.all { it != null }) {
             // El GPX traía `<ele>` en todas las paradas: la serie es del fichero, sin red.
-            KoveRuntime.elevationProfile.value = ElevationProfile.of(pts, eles.map { it!! })
+            KoveRuntime.elevationProfile.value =
+                ElevationProfile.of(pts, eles.map { it!! })?.let { withMarks(it, s, pts) }
             KoveLog.add("perfil", "perfil de altitud del track: desde el GPX")
             return
         }
@@ -118,7 +135,7 @@ object ElevationWatcher {
                 KoveRuntime.elevationProfile.value = null
                 return@launch // el fetch ya dejó su línea de log
             }
-            val p = ElevationProfile.of(pts, heights)
+            val p = ElevationProfile.of(pts, heights)?.let { withMarks(it, s, pts) }
             KoveRuntime.elevationProfile.value = p
             if (p != null) KoveLog.add("perfil", "perfil de altitud del track: desde el servidor")
         }

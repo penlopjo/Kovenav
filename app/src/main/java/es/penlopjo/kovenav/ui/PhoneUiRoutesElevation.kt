@@ -8,7 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,5 +100,31 @@ private fun ElevationGraph(p: ElevationProfile.Profile, modifier: Modifier = Mod
         }
         drawPath(fill, pal.accentSoft)
         drawPath(line, pal.accent, style = Stroke(width = 2.dp.toPx()))
+        // El contexto que el rider pidió el 2026-12-26: en qué altura está cada parada — un punto
+        // sobre la línea y su nombre con los metros, para no adivinarlo leyendo la curva.
+        val paint = android.graphics.Paint().apply {
+            color = pal.ink.toArgb()
+            textSize = with(density) { 10.sp.toPx() }
+        }
+        val usedTy = mutableListOf<Float>()
+        for (m in p.marks) {
+            val mx = x(m.km)
+            val my = y(m.meters)
+            drawCircle(pal.accent, radius = 3.dp.toPx(), center = Offset(mx, my))
+            val label = "${m.label} · %.0f m".format(m.meters)
+            val tw = paint.measureText(label)
+            val tx = mx.coerceAtLeast(2f).coerceAtMost(size.width - tw - 2f)
+            // Dos paradas al mismo sitio (el inicio y la «vuelta al inicio») ponerían sus
+            // etiquetas encima: la siguiente se apila un renglón, hacia abajo si la marca cuelga
+            // arriba y hacia arriba si cuelga del suelo de la gráfica.
+            val above = my > size.height * 0.55f
+            var ty = if (above) my - 8.dp.toPx() else my - 6.dp.toPx()
+            while (usedTy.any { kotlin.math.abs(it - ty) < paint.textSize + 2f }) {
+                ty = if (above) ty - (paint.textSize + 4f) else ty + (paint.textSize + 4f)
+            }
+            ty = ty.coerceIn(paint.textSize, size.height - 2f)
+            usedTy.add(ty)
+            drawContext.canvas.nativeCanvas.drawText(label, tx, ty, paint)
+        }
     }
 }

@@ -205,7 +205,7 @@ internal fun PhoneUiRoutesScreen(
                             .remoteUiRing(RemoteUiKeys.MAIN_INVERT, KoveShape.FIELD.dp)
                     } else Modifier,
                 ),
-        ) { Text("Invertir orden (invierte el rumbo de la lista)") }
+        ) { Text("Invertir orden") }
 
         // El final de la ruta lleva sus tres puertas (petición del rider 2026-12-26): calcular la
         // tanda de rutas (las mismas opciones que el `Calcular` de la carta del mapa; el mapa se
