@@ -157,6 +157,25 @@ object RouteStore {
         _coords.value = _coords.value + (placeId to (lat to lng))
     }
 
+    /** Las coordenadas conocidas de una parada: la caché de `FetchPlace`, o el pin que lleva su
+     *  `coord:lat,lng` propio. `null` si ninguna (la puerta lo dice al log, no se inventa). */
+    fun coordOf(p: Prediction): Pair<Double, Double>? =
+        _coords.value[p.placeId] ?: OsmRecalc.manualCoord(p.placeId)
+
+    /** El radio dentro del cual la última parada «vuelve al inicio». */
+    const val CLOSE_LOOP_M = 50.0
+
+    /** La regla del «Cerrar ruta» (pedida del rider 2026-12-26): si la última parada es la primera
+     *  otra vez (mismo punto, ±[CLOSE_LOOP_M]), la ruta ya está cerrada y la puerta no escribe. */
+    fun loopClosed(route: List<Prediction>): Boolean {
+        if (route.size < 2) return false
+        val a = coordOf(route.first()) ?: return false
+        val b = coordOf(route.last()) ?: return false
+        val dLat = (a.first - b.first) * 111_320.0
+        val dLng = (a.second - b.second) * 111_320.0 * kotlin.math.cos(Math.toRadians(a.first))
+        return Math.sqrt(dLat * dLat + dLng * dLng) <= CLOSE_LOOP_M
+    }
+
     /**
      * Writes the route as a GPX track (waypoints + the segment names). Only the
      * waypoints whose coordinates are known are written: a route built from the

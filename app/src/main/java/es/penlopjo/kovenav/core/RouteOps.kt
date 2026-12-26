@@ -162,6 +162,47 @@ object RouteOps {
         return true
     }
 
+    /** «Mi posición» (pedida del rider 2026-12-26): la posición GPS actual entra en la ruta como
+     *  última parada. El pin es `coord:lat,lng` con sus coordenadas recordadas, así el perfil y el
+     *  corredor lo ven igual que un pin del mapa. */
+    fun addGpsStop(ctx: Context, lat: Double, lng: Double): Boolean {
+        val p = Prediction(
+            placeId = GpxKml.coordId(lat, lng),
+            primary = "Mi posición",
+            secondary = "",
+        )
+        RouteStore.rememberCoord(p.placeId, lat, lng)
+        return appendWp(ctx, p)
+    }
+
+    /** «Cerrar ruta» (pedida del rider 2026-12-26): el destino vuelve al inicio, así el punto
+     *  inicial y el final son el mismo y la ruta es un círculo. La parada de cierre es un pin
+     *  `coord:` con seis decimales: id único (el anillo y el ✕ no colisionan con la primera
+     *  parada) y mismo punto. Si la ruta ya está cerrada, la puerta lo dice y no escribe. */
+    fun closeLoop(ctx: Context, tag: String = "Rutas y tracks"): Boolean {
+        val route = KoveRuntime.route.value
+        if (route.isEmpty()) {
+            KoveLog.add("ruta", "$tag: la ruta está vacía: no hay inicio que cerrar")
+            return false
+        }
+        if (RouteStore.loopClosed(route)) {
+            KoveLog.add("ruta", "$tag: la ruta ya está cerrada: el destino ya vuelve al inicio")
+            return false
+        }
+        val c = RouteStore.coordOf(route.first())
+        if (c == null) {
+            KoveLog.add("ruta", "$tag: sin coordenadas en el inicio: no se puede cerrar la ruta")
+            return false
+        }
+        val p = Prediction(
+            placeId = String.format(java.util.Locale.US, "coord:%.6f,%.6f", c.first, c.second),
+            primary = "${route.first().primary} (vuelta al inicio)",
+            secondary = "",
+        )
+        RouteStore.rememberCoord(p.placeId, c.first, c.second)
+        return appendWp(ctx, p)
+    }
+
     /** `✕` on a waypoint row. */
     fun removeWp(ctx: Context, p: Prediction) {
         val next = KoveRuntime.route.value - p

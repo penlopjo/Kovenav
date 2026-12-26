@@ -173,6 +173,14 @@ object RemoteUiKeys {
     const val SEARCH_FIELD = "search-field"
     /** `Invertir orden` de la lista de paradas del menú. */
     const val MAIN_INVERT = "main-invert"
+
+    /** «Mi posición»: la posición GPS actual entra en la ruta como última parada (pedida del
+     *  rider 2026-12-26). */
+    const val MAIN_GPS_STOP = "main-gps-stop"
+
+    /** «Cerrar ruta»: el destino vuelve al inicio, punto inicial y final coinciden (pedida del
+     *  rider 2026-12-26). */
+    const val ROUTE_CLOSE_LOOP = "route-close-loop"
     /** `Exportar GPX` del track. */
     const val MAIN_EXPORT_GPX = "main-export-gpx"
     /** `Importar GPX/KML`: el track se reemplaza con el fichero elegido. */

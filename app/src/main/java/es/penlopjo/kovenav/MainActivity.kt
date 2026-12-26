@@ -314,6 +314,15 @@ class MainActivity : ComponentActivity() {
                 onAddToRoute = { p -> addToRouteDoor(p) },
                 onRemoveFromRoute = { p -> RouteOps.removeWp(this, p) },
                 onMoveWp = { p, d -> RouteOps.moveWp(this, p, d) },
+                onAddGpsStop = {
+                    val loc = lastLocation
+                    if (loc == null) {
+                        KoveLog.add("ruta", "sin posición: no hay fix GPS todavía (la puerta lo dice, no se inventa)")
+                    } else {
+                        RouteOps.addGpsStop(this, loc.latitude, loc.longitude)
+                    }
+                },
+                onCloseLoop = { RouteOps.closeLoop(this, "Rutas y tracks") },
                 onClearRoute = { RouteOps.clearRoute(this, "Ajustes") },
                 onInvertRoute = { RouteOps.invertWp(this, "Ajustes") },
                 onExportGpx = { exportGpxDoor() },

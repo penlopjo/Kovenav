@@ -245,7 +245,7 @@ ruta que invertir), fijada en `RouteOrderTest`.
   se escanea por la carta de radar, que no lleva teclas propias.
 - Pruebas JVM: `RouteCardRulesTest`, `CalcVariantsActiveTest`, `RouteVariantsTest`,
   `RouteDrawTest`, `RouteFrameTest`, `RouteOrderTest`, `PanelSlotTest`, `MapBottomBandTest`,
-  `RouteReplaceTest`. La
+  `RouteReplaceTest`, `RouteStoreLoopTest`. La
   lista de qué fija cada clase está en `docs/testing.md`.
 - **Prueba física requerida**: la carta cuelga abajo a la izquierda en la Kove (600x1024 a 320 dpi),
   sus filas se plegan dentro, y la línea amarilla no pasa por detrás. Las filas `card/alt::<n>` de la
