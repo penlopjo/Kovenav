@@ -143,7 +143,6 @@ internal fun PhoneUiMainScreen(
     // Tile propio porque es una pantalla propia (regla dura 9); sus puertas viven en
     // MainActivityLibraryDoors.kt y sus reglas en RouteLibrary/RouteLibraryStore (core).
     Tile("Biblioteca de rutas", "Guardar y cargar rutas con nombre · favoritos", { screen = PhoneUiScreen.Library })
-    Tile("Ruta circular", "Vuelta al origen · km y sentido · vista previa y «Usar»", { screen = PhoneUiScreen.RoundTrip })
     Tile("Conexión con la moto", "WiFi hotspot · BLE · mirroring · modo noche", { screen = PhoneUiScreen.Connection })
     Tile("Android Auto", "Sesión autónoma (5277) · segunda pantalla OHU (5000) · credencial", { screen = PhoneUiScreen.AndroidAuto })
     // El mantenimiento (Todo T2.7): tile propio porque es una pantalla propia (regla dura 9); sus

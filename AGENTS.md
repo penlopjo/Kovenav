@@ -29,7 +29,7 @@ Package: `es.penlopjo.kovenav`
 ## Build & run
 
 - Windows: `.\gradlew.bat assembleDebug` (from repo root, cmd/PowerShell).
-- Full check: `.\gradlew.bat test` (111 classes, 783 tests, 2026-12-26). The report lands in
+- Full check: `.\gradlew.bat test` (110 classes, 775 tests, 2026-12-26). The report lands in
   `app/build/reports/tests/testDebugUnitTest/index.html`, which the next `clean` wipes;
   `powershell -File tools/test-jvm.ps1` runs it and copies the XML and the HTML to
   `tmp/jvm/<date>-<slug>/`.

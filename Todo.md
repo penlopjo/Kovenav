@@ -460,6 +460,12 @@ pregunta al servidor); el umbral de ruido de 10 m es estimación; los números d
 contrastados con lo que el rider sabe de esa ruta.
 
 ### T3.2 Rutas circulares
+**Eliminada (2026-12-26, decisión del rider):** la vuelta siempre planteaba el mismo triángulo
+(120° fijos sobre el círculo que pasa por el origen) y la carta guardaba los puntos crudos del
+círculo — el mapa los unía con líneas rectas que no iban por carreteras ni caminos. Fuera la teja,
+la pantalla `ui/PhoneUiRoundTrip.kt`, las claves `rt/…`, `core/RoundTrip.kt`,
+`core/RoundTripPlanner.kt`, `OsmRouter.requestPlan` y `RoundTripTest`. El histórico de la
+implementación queda abajo.
 **Depende de:** T0.3.
 - [x] `core/RoundTrip.kt`: con origen, km y dirección, generar 3 puntos sobre un círculo de
       circunferencia `km / 1,3` que pasa por el origen.
@@ -678,7 +684,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T2.6 Velocidad y curvas | [x] | sí |
 | T2.7 Mantenimiento | [x] | sí |
 | T3.1 Altitud | [x] | sí |
-| T3.2 Rutas circulares | [x] | sí |
+| T3.2 Rutas circulares | eliminada 2026-12-26 | sí |
 | T3.3 Curvas | [x] | |
 | T4.1 Offline | [ ] | |
 | T4.2 Roadbook | [ ] | sí |

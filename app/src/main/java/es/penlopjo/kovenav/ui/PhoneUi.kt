@@ -466,7 +466,6 @@ fun PhoneUi(
                 night = night, route = route,
             )
             PhoneUiScreen.Maintenance -> PhoneUiMaintenanceScreen(form)
-            PhoneUiScreen.RoundTrip -> PhoneUiRoundTripScreen(form)
             PhoneUiScreen.Connection -> PhoneUiConnectionScreen(
                 form, act,
                 wifiNetworks = wifiNetworks, wifiStatus = wifiStatus, wifiScanning = wifiScanning,
