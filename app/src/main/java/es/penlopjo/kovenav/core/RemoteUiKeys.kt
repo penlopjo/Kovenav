@@ -354,11 +354,6 @@ object RemoteUiKeys {
     fun libDelNo(id: String) = "lib/del-no::$id"
     fun libDelYes(id: String) = "lib/del-yes::$id"
 
-    /** «Buscar en Wikiloc» (T4.3): la puerta que abre Wikiloc en un Chrome Custom Tab (el Chrome
-     *  de verdad, donde el login de Google funciona). Sólo de teléfono — el menú no se espeja y
-     *  la pestaña se opera a mano; la descarga del track no se puede automatizar desde ahí
-     *  (docs/wikiloc.md). */
-    const val WIK_OPEN = "wik/open"
 
     /** El renombrar en línea: el campo (su clave propia, porque la fila guardada y la fila que
      *  se renombra pueden estar pintadas a la vez), `Guardar` y `Cancelar` cierran el campo. */

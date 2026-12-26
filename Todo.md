@@ -617,15 +617,14 @@ la API oficial (con clave) está detrás del mismo desafío y parte de los GPX e
 - [x] Decisión (rider, 2026-12-26): **B**, la webview — **retirada el mismo día tras probarla en
       el móvil del rider**: Google bloquea el sign-in embebido, el overlay de búsqueda no acepta
       texto y la descarga se cede a la app de Wikiloc. La webview se eliminó.
-- [x] P1 (final, 2026-12-26): sección «Buscar en Wikiloc» en «Rutas y tracks» con una sola puerta
-      `wik/open` que abre un Chrome Custom Tab (el Chrome de verdad, donde el login del rider
-      funciona); el GPX entra por las puertas existentes («Importar GPX/KML» / compartir) vía
-      `RouteOps`; una línea de log por puerta (reglas duras 2 y 5). Veredicto y evidencia:
-      `docs/wikiloc.md`.
-- [ ] P2 (en pausa): la descarga automatizable desde un navegador embebido no existe sin
-      `MANAGE_EXTERNAL_STORAGE` (no se quiere); si algún día se quiere, puerta SAF explícita
-      («elegir la carpeta de descargas»), no un watcher. Atribución al autor en la fila del
-      resultado.
+- [x] P1 (hecha y **retirada** el mismo día, 2026-12-26): la sección «Buscar en Wikiloc» y la
+      puerta `wik/open` se probaron (webview y Chrome Custom Tab, logueado en el móvil del rider)
+      y se eliminaron por decisión del rider: Wikiloc no da descarga de GPX por navegador ni
+      logueado (el botón «Archivo → Descarga» es un no-op; evidencia `wikiloc-chrome-*.png`).
+      No hay puerta Wikiloc en la app; el GPX entra por «Importar GPX/KML» / compartir vía
+      `RouteOps`. Veredicto: `docs/wikiloc.md`.
+- [ ] P2 (cerrada, no reintroducir sin cambio de sitio): nada pendiente salvo una puerta SAF
+      explícita si el rider lo pide; atribución al autor en la fila del resultado.
 
 ---
 

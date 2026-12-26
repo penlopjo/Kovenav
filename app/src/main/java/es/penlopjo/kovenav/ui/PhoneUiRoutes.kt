@@ -20,17 +20,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.ElevationProfile
-import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.WeatherPlan
@@ -317,21 +313,6 @@ internal fun PhoneUiRoutesScreen(
     WeatherRouteSection()
 
     RoutesSearchSection(form, act, night)
-    Section("Buscar en Wikiloc") {
-        Text(
-            "Abre Wikiloc en Chrome, donde sí entra tu usuario. La descarga del track no se " +
-                "puede automatizar desde aquí: cuando tengas el GPX a mano, usa «Importar GPX/KML».",
-            fontSize = KoveSp.META.sp,
-        )
-        val context = LocalContext.current
-        val openWikiloc = { openWikilocInChrome(context) }
-        OutlinedButton(
-            onClick = openWikiloc,
-            modifier = Modifier
-                .remoteUiTarget(RemoteUiKeys.WIK_OPEN, "Buscar en Wikiloc", openWikiloc)
-                .remoteUiRing(RemoteUiKeys.WIK_OPEN, KoveShape.FIELD.dp),
-        ) { Text("Abrir Wikiloc") }
-    }
     RoutesLibrarySection(form, act, night, route)
 }
 
@@ -449,17 +430,3 @@ private fun ElevationGraph(p: ElevationProfile.Profile, modifier: Modifier = Mod
     }
 }
 
-/** La home de Wikiloc, que abre la puerta de la sección. */
-private const val WIKILO_HOME = "https://es.wikiloc.com/"
-
-/**
- * **Buscar en Wikiloc** (T4.3): la puerta abre Wikiloc en un Chrome Custom Tab — el Chrome de
- * verdad, donde el login de Google funciona y la sesión queda. La webview se probó el 2026-12-26
- * y Wikiloc no la soporta: Google bloquea el sign-in embebido, el overlay de búsqueda no acepta
- * texto y la descarga se cede a la app de Wikiloc; no existe descarga automatizable desde un
- * navegador embebido (docs/wikiloc.md). Una línea de log por puerta (regla dura 5).
- */
-internal fun openWikilocInChrome(context: android.content.Context) {
-    KoveLog.add("wikiloc", "se abre Wikiloc en Chrome")
-    CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(WIKILO_HOME))
-}

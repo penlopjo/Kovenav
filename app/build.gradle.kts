@@ -121,7 +121,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.preference.ktx)
     implementation(libs.androidx.media)
-    implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
     // org.json real en las pruebas JVM: el android.jar "mockable" deja sus métodos sin
