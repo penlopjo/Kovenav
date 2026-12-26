@@ -152,12 +152,14 @@ object WeatherPlan {
      * La línea de un punto de la ruta en las palabras que lee el rider (norma dura 3: el texto lo
      * genera core): kilómetro · hora de paso · temperatura · condición, y detrás las amenazas que
      * la condición no diga ya. Pedida del rider 2026-12-26: «el tiempo en ruta solo me muestra
-     * frío … no hay temperatura, si hay niebla, solo o lloviendo....»
+     * frío … no hay temperatura, si hay niebla, solo o lloviendo....» y, lo mismo el día, «frío es
+     * subjetivo, con la temperatura basta»: la amenaza COLD no se pinta, el resto sí.
      */
     fun routeLine(w: RouteWeather): String {
         val temp = w.tempC?.let { "${Math.round(it)}°" } ?: "sin temperatura"
         val cond = conditionWord(w.weatherCode)
-        val extra = w.threats.map { weatherThreatLabel(it) }.filter { !cond.contains(it) }
+        val extra = w.threats.filter { it != WeatherThreat.COLD }
+            .map { weatherThreatLabel(it) }.filter { !cond.contains(it) }
         return "km ${w.km.toInt()} · ${hhmm(w.passTimeMs)} · $temp · $cond" +
             (if (extra.isEmpty()) "" else " · " + extra.joinToString(", "))
     }

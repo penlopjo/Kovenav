@@ -49,8 +49,9 @@ El tiempo es **solo lectura**: no es un control del rider, así que **no registr
   así que la sección se quedaba con el estado viejo — bug de campo 2026-12-26), y se vuelve a pedir
   con `load(force = true)` cuando la carretera cambia (llega la tanda o el rider toca otra fila).
   Pinta cada punto con `WeatherPlan.routeLine` (`km · hora · temperatura · condición` — niebla,
-  lluvia… — y las amenazas que la condición no diga ya; pedida del rider 2026-12-26: «solo me
-  muestra frío … no es significativo») o «Sin avisos por delante». **El pie de atribución se pinta siempre**
+  lluvia… — y las amenazas que la condición no diga ya, sin «frío»: es subjetivo y la temperatura
+  ya lo dice; pedida del rider 2026-12-26: «solo me muestra frío … no es significativo») o
+  «Sin avisos por delante». **El pie de atribución se pinta siempre**
   (`Tiempo por Open-Meteo · open-meteo.com · CC-BY 4.0`).
 - **Móvil, carta**: línea de aviso de solo lectura en `ui/PhoneRouteCard.kt` (`WeatherPlan.threatLine`),
   en acento de aviso, sólo con amenaza más próxima.

@@ -214,7 +214,9 @@ class WeatherPlanTest {
         // La amenaza que la condición ya dice no se repite; la que no dice, sí.
         assertFalse(line, line.contains("lluvia, "))
         val cold = RouteWeather(km = 30.0, passTimeMs = 0L, rainProb = 5, gustsKmh = 5.0, tempC = 1.0, weatherCode = 0)
-        assertTrue(WeatherPlan.routeLine(cold).contains("1° · despejado · frío"))
+        // «frío» no se pinta (subjetivo, pedida del rider 2026-12-26): la temperatura ya lo dice.
+        assertTrue(WeatherPlan.routeLine(cold).contains("1° · despejado"))
+        assertFalse(WeatherPlan.routeLine(cold).contains("frío"))
         val noTemp = RouteWeather(km = 0.0, passTimeMs = 0L, rainProb = null, gustsKmh = null, tempC = null, weatherCode = null)
         assertTrue(WeatherPlan.routeLine(noTemp).contains("sin temperatura · sin dato"))
     }
