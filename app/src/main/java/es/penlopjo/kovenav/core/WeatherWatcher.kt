@@ -39,6 +39,12 @@ object WeatherWatcher {
     /** Los puntos con su hora de paso y sus amenazas: los pintan la sección y la carta (norma dura 3). */
     val weather: StateFlow<List<RouteWeather>> = _weather
 
+    private val _why = MutableStateFlow("")
+
+    /** La razón del último fallo, en las palabras del log: la sección la pinta para que el «sin
+     *  dato» no sea ciego (pedida del rider 2026-12-26). Se limpia en cada carga buena. */
+    val why: StateFlow<String> = _why
+
     /** Momento de la última carga buena: dentro del TTL de la caché no se vuelve a pedir. */
     private var loadedAtMs = 0L
 
@@ -99,6 +105,7 @@ object WeatherWatcher {
             }
             _weather.value = points
             _status.value = LoadState.OK
+            _why.value = ""
             loadedAtMs = System.currentTimeMillis()
             KoveLog.add("tiempo", "tiempo en ruta: ${points.size} puntos")
         }
@@ -115,6 +122,7 @@ object WeatherWatcher {
     private fun fail(state: LoadState, why: String) {
         _weather.value = emptyList()
         _status.value = state
+        _why.value = why
         KoveLog.add("tiempo", why)
     }
 }

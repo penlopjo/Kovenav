@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -334,19 +337,40 @@ internal fun PhoneUiRoutesScreen(
  * Es solo móvil (el menú no lo pinta la TFT), así que **no registra clave de anillo** (norma dura 2:
  * una superficie de solo lectura no produce clave, y el panel nunca pinta el menú).
  */
+/** La razón que dejó el watcher (core, las palabras del log) con la primera letra mayúscula; el
+ *  pie de la sección si no hubo razón. El rider lee el porqué, no un «sin dato» ciego. */
+private fun riderLine(why: String, fallback: String): String =
+    if (why.isBlank()) fallback else why.replaceFirstChar { it.uppercase() }
+
+/** El «sin dato» por falta de velocidad es la puerta de la carta: se dice con el botón que lo
+ *  arregla, para que el rider sepa qué pulsar (pedida del rider 2026-12-26). */
+private fun noDataLine(why: String): String = when {
+    why.startsWith("sin velocidad") ->
+        "Sin ruta calculada: pulsa «Calcular ruta» para estimar la hora de paso."
+    else -> riderLine(why, "Sin dato del tiempo.")
+}
+
 @Composable
 internal fun WeatherRouteSection() {
     val status by WeatherWatcher.status.collectAsState()
     val points by WeatherWatcher.weather.collectAsState()
-    LaunchedEffect(Unit) { WeatherWatcher.load() }
+    val why by WeatherWatcher.why.collectAsState()
+    // «Al mostrarse» de verdad (fix del rider 2026-12-26): al volver del mapa la composición se
+    // conserva y un LaunchedEffect(Unit) no se relanza, así que la sección se quedaba con el
+    // estado viejo («sin ruta») aunque la carta ya tuviera variantes. repeatOnLifecycle(RESUMED)
+    // relanza la carga en cada vuelta, que es cuando el rider ha calculado la ruta.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { WeatherWatcher.load() }
+    }
     Section("Tiempo en ruta") {
         when (status) {
             WeatherWatcher.LoadState.IDLE, WeatherWatcher.LoadState.LOADING ->
                 Text("Pidiendo el tiempo…", fontSize = KoveSp.BODY.sp)
             WeatherWatcher.LoadState.NO_ROUTE ->
-                Text("Sin ruta: no hay tiempo que pedir.", fontSize = KoveSp.BODY.sp)
+                Text(riderLine(why, "Sin ruta: no hay tiempo que pedir."), fontSize = KoveSp.BODY.sp)
             WeatherWatcher.LoadState.NO_DATA ->
-                Text("Sin dato del tiempo.", fontSize = KoveSp.BODY.sp)
+                Text(noDataLine(why), fontSize = KoveSp.BODY.sp)
             WeatherWatcher.LoadState.OK -> {
                 if (points.isEmpty()) {
                     Text("Sin avisos por delante.", fontSize = KoveSp.BODY.sp)

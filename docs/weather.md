@@ -44,7 +44,9 @@ El tiempo es **solo lectura**: no es un control del rider, así que **no registr
 (norma dura 2). Las dos superficies pintan el **mismo** `WeatherWatcher.weather`:
 
 - **Móvil, sección**: «Tiempo en ruta» en ***Rutas y tracks*** (`ui/PhoneUiRoutes.kt`), tras
-  «Indicaciones». Pide la carga al abrirse (`LaunchedEffect { WeatherWatcher.load() }`) y pinta los
+  «Indicaciones». Pide la carga al abrirse y en cada vuelta a la pantalla (`repeatOnLifecycle`
+  RESUMED: al volver del mapa la composición se conserva y un `LaunchedEffect(Unit)` no se relanza,
+  así que la sección se quedaba con el estado viejo — bug de campo 2026-12-26) y pinta los
   puntos (`km · hora · amenazas`) o «Sin avisos por delante». **El pie de atribución se pinta siempre**
   (`Tiempo por Open-Meteo · open-meteo.com · CC-BY 4.0`).
 - **Móvil, carta**: línea de aviso de solo lectura en `ui/PhoneRouteCard.kt` (`WeatherPlan.threatLine`),
