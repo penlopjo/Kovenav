@@ -173,8 +173,6 @@ object RemoteUiKeys {
     const val SEARCH_FIELD = "search-field"
     /** `Invertir orden` de la lista de paradas del menú. */
     const val MAIN_INVERT = "main-invert"
-    /** `Ver mapa en el teléfono`: la puerta de `MapPreviewActivity` desde el menú. */
-    const val MAIN_SHOW_MAP = "main-show-map"
     /** `Exportar GPX` del track. */
     const val MAIN_EXPORT_GPX = "main-export-gpx"
     /** `Importar GPX/KML`: el track se reemplaza con el fichero elegido. */

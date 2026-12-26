@@ -842,19 +842,19 @@ class RemoteUiRingTest {
         section("main", RemoteUiKeys.SECTION_MENU, "menú del móvil", 0f, 0f, 360f, 640f, pages = 3)
         chipIn("main", RemoteUiKeys.MAIN_CONNECT, 12f, 20f, 348f, 68f, window)
         // Media fila debajo del pliegue: se registra en la mitad que el rider ve.
-        chipIn("main", RemoteUiKeys.MAIN_SHOW_MAP, 12f, 600f, 348f, 648f, window)
+        chipIn("main", RemoteUiKeys.MAIN_EXPORT_GPX, 12f, 600f, 348f, 648f, window)
         // Entera debajo del pliegue: no entra.
         chipIn("main", RemoteUiKeys.MAIN_INVERT, 12f, 700f, 348f, 748f, window)
         assertEquals(RemoteUiKeys.MAIN_CONNECT, focused())
         RemoteUiFocus.moveDown()
-        assertEquals(RemoteUiKeys.MAIN_SHOW_MAP, focused())
+        assertEquals(RemoteUiKeys.MAIN_EXPORT_GPX, focused())
         RemoteUiFocus.moveDown()
         // No hay nada compuesto debajo: la raíz desplaza una fila de botones (el paso de 44 dp), y
         // el log dice que la puerta la hizo la sección, no un salto a un punto fuera de la pantalla.
         assertEquals(listOf("menu pág1"), scrolls)
         assertTrue(KoveLog.dump().contains("modo UI: menú del móvil se desplaza abajo (pág 2/3)"))
         RemoteUiFocus.activate()
-        assertEquals(listOf("main::main-show-map"), presses)
+        assertEquals(listOf("main::main-export-gpx"), presses)
     }
 
     @Test

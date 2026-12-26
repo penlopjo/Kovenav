@@ -40,8 +40,9 @@ import es.penlopjo.kovenav.core.TbtInfo
 
 /**
  * **Rutas y tracks**: la pantalla única de todo lo que se hace con la ruta y sus tracks — abre la
- * búsqueda ([RoutesSearchSection]), «La ruta» (lista de paradas con ✕ e invertir), el perfil de
- * altitud, las acciones (navegar, parar, vaciar, GPX, gasolinera, simulación, términos), las
+ * búsqueda ([RoutesSearchSection]), «La ruta» (lista de paradas con ✕ e invertir y, al final,
+ * sus tres puertas: calcular la tanda de rutas, navegar —que abre el mapa— y vaciar), el perfil de
+ * altitud, las acciones (parar, GPX, gasolinera, simulación, términos), las
  * indicaciones, el tiempo en ruta y la biblioteca ([RoutesLibrarySection]). Sale de `PhoneUi.kt`
  * (regla dura 9: un fichero por superficie; las secciones de búsqueda y biblioteca viven en sus
  * ficheros, como las mitades de Ajustes). Cada botón se registra **sólo cuando está habilitado**: un
@@ -70,7 +71,7 @@ internal fun PhoneUiRoutesScreen(
     val onAddFuelStop = act.onAddFuelStop
     val onRemoveFromRoute = act.onRemoveFromRoute
     val onInvertRoute = act.onInvertRoute
-    val onShowMap = act.onShowMap
+    val onCalcRoute = act.onCalcRoute
     val onStartNav = act.onStartNav
     val onStopNav = act.onStopNav
     TopBar("Rutas y tracks", { screen = PhoneUiScreen.Main })
@@ -135,6 +136,63 @@ internal fun PhoneUiRoutesScreen(
                     } else Modifier,
                 ),
         ) { Text("Invertir orden (invierte el rumbo de la lista)") }
+
+        // El final de la ruta lleva sus tres puertas (petición del rider 2026-12-26): calcular la
+        // tanda de rutas (las mismas opciones que el `Calcular` de la carta del mapa; el mapa se
+        // abre con las filas que van llegando), navegar (arranca la guía y abre el mapa) y vaciar.
+        // Cada una se registra **sólo cuando puede pulsarse**, la regla del anillo de esta carta.
+        // Dos líneas, no tres botones en una: «Calcular ruta» con las tres palabras enteras y
+        // «Navegar»/«Vaciar» debajo con su letra entera (la fila de tres los partía en «Calcut»
+        // y «Naveg ar», foto 2026-12-26).
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            OutlinedButton(
+                onClick = onCalcRoute,
+                enabled = route.isNotEmpty(),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (route.isNotEmpty()) {
+                            Modifier
+                                .remoteUiTarget(
+                                    RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), "Calcular rutas", onCalcRoute,
+                                )
+                                .remoteUiRing(RemoteUiKeys.calc(RemoteUiKeys.PREFIX_CARD), KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ),
+            ) { Text("Calcular ruta", maxLines = 1) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            Button(
+                onClick = { onStartNav(simulate, speed) },
+                enabled = route.isNotEmpty(),
+                // `Navegar` es el arranque de la guía y abre el mapa: la misma puerta que `Seguir
+                // ruta` en la carta, con su clave (`card-start`).
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (route.isNotEmpty()) {
+                            Modifier
+                                .remoteUiTarget(
+                                    RemoteUiKeys.CARD_START, "Navegar", { onStartNav(simulate, speed) },
+                                )
+                                .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ),
+            ) { Text("Navegar") }
+            OutlinedButton(
+                onClick = onClearRoute,
+                enabled = route.isNotEmpty(),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (route.isNotEmpty()) {
+                            Modifier
+                                .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar track", onClearRoute)
+                                .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.FIELD.dp)
+                        } else Modifier,
+                    ),
+            ) { Text("Vaciar") }
+        }
     }
 
     ElevationSection()
@@ -144,23 +202,7 @@ internal fun PhoneUiRoutesScreen(
         // disabled button is a press that answers nothing, and the rider reads the
         // ring, so the ring has to be on what can be pressed.
         val canNav = route.isNotEmpty()
-        val navAction: () -> Unit = { onStartNav(simulate, speed) }
         Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
-            Button(
-                onClick = navAction,
-                enabled = canNav,
-                // `Navegar` is the start of the guide, the same control as `Seguir
-                // ruta` in the card, so the same key (`card-start`).
-                modifier = Modifier.then(
-                    if (canNav) {
-                        Modifier
-                            .remoteUiTarget(RemoteUiKeys.CARD_START, "Navegar", navAction)
-                            .remoteUiRing(RemoteUiKeys.CARD_START, KoveShape.FIELD.dp)
-                    } else Modifier,
-                ),
-            ) {
-                Text("Navegar")
-            }
             OutlinedButton(
                 onClick = onStopNav,
                 enabled = navRunning,
@@ -173,23 +215,6 @@ internal fun PhoneUiRoutesScreen(
                     } else Modifier,
                 ),
             ) { Text("Parar") }
-            OutlinedButton(
-                onClick = onClearRoute,
-                modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.CARD_CLEAR, "Vaciar track", onClearRoute)
-                    .remoteUiRing(RemoteUiKeys.CARD_CLEAR, KoveShape.FIELD.dp),
-            ) { Text("Vaciar") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
-            OutlinedButton(
-                onClick = onShowMap,
-                modifier = Modifier
-                    .weight(1f)
-                    .remoteUiTarget(RemoteUiKeys.MAIN_SHOW_MAP, "Ver mapa en el teléfono", onShowMap)
-                    .remoteUiRing(RemoteUiKeys.MAIN_SHOW_MAP, KoveShape.FIELD.dp),
-            ) {
-                Text("Ver mapa en el teléfono", maxLines = 1)
-            }
         }
         // `Exportar GPX` + `Importar GPX/KML` eat ≈330 dp of the ≈304 dp the card
         // leaves: on one line the last button was measured with the little width

@@ -333,7 +333,18 @@ class MainActivity : ComponentActivity() {
                 onOpenAccessibility = { openAccessibilityDoor() },
                 onOpenNotificationAccess = { openNotificationAccessDoor() },
                 onShowMap = { startActivity(Intent(this, MapPreviewActivity::class.java)) },
-                onStartNav = { simulate, speed -> startNavDoor(simulate, speed) },
+                onStartNav = { simulate, speed ->
+                    startNavDoor(simulate, speed)
+                    // `Navegar` se va al mapa: la guía arranca y el mapa es lo que el rider ve.
+                    startActivity(Intent(this, MapPreviewActivity::class.java))
+                },
+                onCalcRoute = {
+                    // La tanda de rutas del `Calcular` de la carta; con destino, el mapa se abre
+                    // con las filas que van llegando. Con la carta vacía el log lo dice.
+                    if (RouteOps.calcVariants("Rutas y tracks")) {
+                        startActivity(Intent(this, MapPreviewActivity::class.java))
+                    }
+                },
                 onStopNav = { KoveRuntime.nav?.stopNavigation() },
                 onAcceptTerms = { KoveRuntime.nav?.ensureTerms(this) },
                 onStartMirror = { mac, ssid -> connectBike(mac, ssid) },

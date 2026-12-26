@@ -59,8 +59,6 @@ internal fun RoutesSearchSection(
     val onAddToRoute = act.onAddToRoute
     val onVoiceSearch = act.onVoiceSearch
     val onToggleFavorite = act.onToggleFavorite
-    val onUseFavorite = act.onUseFavorite
-    val onRemoveFavorite = act.onRemoveFavorite
     // La biblioteca se lee del store (hard rule 3): el ★ de cada fila y la lista de favoritos
     // pintan el mismo Flow que la pantalla «Biblioteca de rutas», así que las dos superficies no
     // se pueden desdar (norma dura 3).
@@ -128,52 +126,9 @@ internal fun RoutesSearchSection(
             }
         }
 
-        // Con el campo vacío, la lista de **favoritos** (Todo T1.2): los lugares que el rider
-        // guardó con ★. Pulsar el nombre los añade al track (la misma puerta que el `Añadir` de
-        // un resultado, con sus coordenadas registradas), y su ✕ los quita. La lista es **lazy**
-        // por la misma regla que los resultados, y su puerta de scroll conoce sus filas
-        // (`rowsOfFavorites`: nombre + ✕).
-        if (query.isBlank()) {
-            val favsState = rememberLazyListState()
-            RemoteUiLazyColumn(
-                RemoteUiKeys.SECTION_FAVORITES,
-                "favoritos",
-                favsState,
-                rowsOf = { RemoteUiKeys.rowsOfFavorites(library.favorites) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = KoveScroll.PAGE_WIDE.dp),
-                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
-            ) {
-                items(library.favorites) { f ->
-                    val rowKey = RemoteUiKeys.favRow(f.name)
-                    val delKey = RemoteUiKeys.favDel(f.name)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .remoteUiTarget(rowKey, f.name, { onUseFavorite(f.name) })
-                            .remoteUiRing(rowKey, KoveShape.CARD.dp)
-                            .clickable { onUseFavorite(f.name) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(f.name, fontWeight = FontWeight.Bold, fontSize = KoveSp.CARD.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { onRemoveFavorite(f.name) },
-                            modifier = Modifier
-                                .remoteUiTarget(delKey, "Quitar ${f.name}", { onRemoveFavorite(f.name) })
-                                .remoteUiRing(delKey, KoveShape.FIELD.dp),
-                        ) { Text("✕") }
-                    }
-                }
-            }
-            Text(
-                if (library.favorites.isEmpty()) "Sin favoritos todavía: pulsa ★ en un resultado para guardarlos."
-                else "Pulsa un favorito para añadirlo al track; ✕ lo quita.",
-                fontSize = KoveSp.META.sp,
-            )
-        } else {
+        // Los favoritos **no se pintan aquí**: viven en la biblioteca (la sección de lo guardado),
+        // que el rider encuentra sin tener que vaciar el campo. Aquí sólo quedan los resultados.
+        if (query.isNotBlank()) {
             // The results as a **lazy** list, not as the `forEach` this screen used:
             // inside the screen's `verticalScroll` every row is composed, so the ring
             // walked rows below the fold the rider cannot see, and `●` added a stop

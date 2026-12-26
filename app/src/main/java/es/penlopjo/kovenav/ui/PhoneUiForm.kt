@@ -61,6 +61,8 @@ internal data class PhoneUiActions(
     val onClearRoute: () -> Unit,
     val onInvertRoute: () -> Unit,
     val onStartNav: (Boolean, Float) -> Unit,
+    /** El `Calcular ruta` del final de «La ruta»: la tanda de rutas de la carta del mapa. */
+    val onCalcRoute: () -> Unit,
     val onStopNav: () -> Unit,
     val onAcceptTerms: () -> Unit,
     val onStartMirror: (String, String) -> Unit,

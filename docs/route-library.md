@@ -2,8 +2,11 @@
 
 Hoy `RouteStore` guarda **una** carta; la biblioteca guarda **varias rutas con nombre** y los
 **lugares favoritos**. Desde 2026-12-26 vive en la pantalla única «Rutas y tracks» del menú:
-la sección de la biblioteca (`ui/PhoneUiRoutesLibrary.kt`) y el `★` y la lista de favoritos de la
-sección de búsqueda (`ui/PhoneUiRoutesSearch.kt`, con el campo vacío).
+la sección de la biblioteca (`ui/PhoneUiRoutesLibrary.kt`), que desde el 26-12 pinta también la
+lista de **favoritos**; la búsqueda (`ui/PhoneUiRoutesSearch.kt`) sólo trae el `★`/`☆` de cada
+resultado. Los favoritos se pidieron «guardarse en ningún sitio»: sí se guardan (en
+`filesDir/kovenav-library.json`), pero la lista sólo se veía con el campo vacío, así que la
+biblioteca —donde el rider busca lo guardado— es ahora su casa.
 
 ## Dónde vive cada regla
 
@@ -57,9 +60,9 @@ las pinta y `tools/ring-keys.ps1` no escanea `ui/PhoneUi*.kt`):
   rutas guardadas con su fecha («guardada 22/12/2026 · 3 parada(s)») y sus botones `Cargar`,
   `Renombrar`, `GPX`, `✕`. El `✕` pregunta («¿Borrar «Casa»? No / Sí») — borrar una entrada
   guardada **no** borra la carta que el rider está mirando (para eso está `Vaciar`).
-- **Buscar y añadir**: con el campo vacío, la lista de favoritos (pulsar = añadir al track, ✕ =
-  quitar); con el campo escrito, cada resultado lleva `★`/`☆` (guardar/quitar de favoritos) junto
-  a `Añadir`.
+- **Biblioteca → Favoritos**: la lista vive aquí (pulsar el nombre = añadir al track, ✕ =
+  quitar). **Buscar y añadir**: cada resultado lleva `★`/`☆` (guardar/quitar de favoritos) junto
+  a `+`.
 - **GPX**: el botón `GPX` de una entrada exporta su ruta y abre la hoja para compartirla (la misma
   puerta que la exportación de la carta). Sólo entran las paradas con coordenadas guardadas; si no
   las hay, el log lo dice.
