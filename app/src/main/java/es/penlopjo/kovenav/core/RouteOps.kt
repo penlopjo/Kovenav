@@ -152,17 +152,23 @@ object RouteOps {
             KoveLog.add("ruta", "'${p.primary}' ya es el último stop: no se añade")
             return false
         }
+        commit(ctx, next, "stop añadido al final: ${p.primary}")
+        return true
+    }
+
+    /** Escribe la ruta y deja una línea al log en las palabras del rider (normas duras 5 y 6). */
+    private fun commit(ctx: Context, next: List<Prediction>, msg: String) {
         KoveRuntime.route.value = next
         RouteStore.save(ctx, next)
         KoveRuntime.nav?.invalidateVariants()
         // The card has stops: the search surface goes out of the screen (see [SearchRules], the
         // rider's rule), so no list of paradas stays painted with no door to close it.
         KoveState.closeSearchForRoute("stop añadido")
-        KoveLog.add("ruta", "stop añadido al final: ${p.primary}")
-        return true
+        KoveLog.add("ruta", msg)
     }
 
-    /** «Mi posición» (pedida del rider 2026-12-26): la posición GPS actual entra en la ruta como
+    /** «Mi posición» (pedida del rider 2026-12-26, corregida el mismo día): la posición GPS actual
+     *  entra **al inicio** — el rider está donde sale, así que su posición es el origen, no la
      *  última parada. El pin es `coord:lat,lng` con sus coordenadas recordadas, así el perfil y el
      *  corredor lo ven igual que un pin del mapa. */
     fun addGpsStop(ctx: Context, lat: Double, lng: Double): Boolean {
@@ -172,7 +178,13 @@ object RouteOps {
             secondary = "",
         )
         RouteStore.rememberCoord(p.placeId, lat, lng)
-        return appendWp(ctx, p)
+        val next = RouteStore.prependUnique(KoveRuntime.route.value, p)
+        if (next === KoveRuntime.route.value) {
+            KoveLog.add("ruta", "'${p.primary}' ya es el primer stop: no se añade")
+            return false
+        }
+        commit(ctx, next, "stop añadido al inicio: ${p.primary}")
+        return true
     }
 
     /** «Cerrar ruta» (pedida del rider 2026-12-26): el destino vuelve al inicio, así el punto

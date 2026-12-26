@@ -2,12 +2,25 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** La regla del «Cerrar ruta» (pedida del rider 2026-12-26): pura y en core (norma dura 3). */
+/** Las reglas de parada del rider 2026-12-26: puras y en core (norma dura 3). */
 class RouteStoreLoopTest {
+
+    @Test fun prepend_puts_the_rider_position_first() {
+        // El rider está en el punto de salida: su posición es el origen, no la última parada.
+        val a = Prediction("coord:41.65000,-4.78000", "Carretera de Valladolid", "")
+        val b = Prediction("coord:41.90000,-4.90000", "Valladolid", "")
+        val me = Prediction("coord:40.41678,-3.70379", "Mi posición", "")
+        val next = RouteStore.prependUnique(listOf(a, b), me)
+        assertEquals("coord:40.41678,-3.70379", next.first().placeId)
+        assertEquals(3, next.size)
+        // Duplicado: si ya es la primera parada, no se añade.
+        assertEquals(next, RouteStore.prependUnique(next, me))
+    }
 
     @Test fun loop_closed_when_last_stop_returns_to_first() {
         val a = Prediction("coord:41.65000,-4.78000", "Inicio", "")

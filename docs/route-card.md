@@ -237,6 +237,16 @@ superficie. `Vaciar` en carta vacía registra `la carta está vacía: no hay par
 hay ruta que invertir`. `RouteStore.invert` es la regla pura (la misma lista de vuelta cuando no hay
 ruta que invertir), fijada en `RouteOrderTest`.
 
+**Puertas del rider 2026-12-26** (en «Rutas y tracks», bajo las paradas): `Mi posición` añade la
+posición GPS actual **al inicio** de la ruta — el rider está donde sale, así que su posición es el
+origen (el rider lo corrigió el mismo día: «¡desde donde estás!») — el pin es `coord:lat,lng` con
+`Locale.US` (`GpxKml.coordId`) y `RouteOps.addGpsStop` recuerda sus coordenadas, así el perfil y el
+corredor lo ven igual que un pin del mapa; sin fix la puerta registra `sin posición` y no escribe.
+`Cerrar ruta` hace que el destino vuelva al inicio (punto inicial y final coinciden): la parada de
+cierre es un pin `coord:` con seis decimales (id único, mismo punto) y `RouteStore.loopClosed`
+(±50 m) deshabilita la puerta cuando la última parada ya volvió al inicio; fijada en
+`RouteStoreLoopTest` (`prependUnique` también).
+
 ## Claves, pruebas y prueba física
 
 - `tools/ring-keys.ps1` no escanea `ui/PhoneUi.kt` (el menú nunca se espeja), así que las claves

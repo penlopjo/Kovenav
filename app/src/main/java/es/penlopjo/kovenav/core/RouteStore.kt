@@ -53,6 +53,12 @@ object RouteStore {
     fun appendUnique(route: List<Prediction>, p: Prediction): List<Prediction> =
         if (route.isNotEmpty() && route.last().placeId == p.placeId) route else route + p
 
+    /** La regla del rider (2026-12-26): «Mi posición» entra **al inicio** — el rider está en el
+     *  punto de salida, así que su posición es el origen de la ruta, no la última parada. El
+     *  guard de duplicado lee la primera parada, espejo de [appendUnique]. */
+    fun prependUnique(route: List<Prediction>, p: Prediction): List<Prediction> =
+        if (route.isNotEmpty() && route.first().placeId == p.placeId) route else listOf(p) + route
+
     /**
      * Insert a corridor POI at [index], **refusing a duplicate of the waypoint right
      * above or below it**: `＋` on a POI that is already the neighbour of that spot in
