@@ -37,6 +37,25 @@ object Curviness {
      *  quincón de 90° en dos deltas (~36° + ~54°); una racha más larga es una curva. */
     const val MAX_RUN = 2
 
+    /**
+     * La longitud de la carretera en km, sumada sobre su geometría: los km que pinta la fila son
+     * los km de la carretera que el mapa dibuja, no lo que diga `getCurrentTimeAndDistance()`
+     * (parte del rider 2026-12-26: en una ida y vuelta el SDK leía 0 km sobre una carretera de
+     * ~300 km). Devuelve 0.0 con menos de dos puntos.
+     */
+    fun kmOf(road: List<Pair<Double, Double>>): Double {
+        if (road.size < 2) return 0.0
+        var km = 0.0
+        for (i in 1 until road.size) {
+            val (aLat, aLng) = road[i - 1]
+            val (bLat, bLng) = road[i]
+            val dLat = (bLat - aLat) * 111.32
+            val dLng = (bLng - aLng) * 111.32 * kotlin.math.cos(Math.toRadians((aLat + bLat) / 2))
+            km += Math.sqrt(dLat * dLat + dLng * dLng)
+        }
+        return km
+    }
+
     /** Puntuación de la carretera (grados/km), o `null` si no se puede medir (menos de 2
      *  puntos o ~0 km). */
     fun scoreOf(road: List<Pair<Double, Double>>): Double? {

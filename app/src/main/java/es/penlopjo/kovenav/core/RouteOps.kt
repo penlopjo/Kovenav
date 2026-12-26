@@ -117,17 +117,21 @@ object RouteOps {
             KoveState.osmPlan.value,
             KoveState.selectedRow.value,
         )
-        if (n < 0 || n >= rows.size) {
-            KoveLog.add("ruta", "$tag toca la fila $n y la carta tiene ${rows.size} fila(s): no hay nada que elegir")
+        // `n` es el IDENTIFICADOR de la fila (`r.index`, la misma clave que lleva el anillo), no
+        // su posición: con sondas sin carretera fuera (`RouteFamily.rowsOf`), posición e
+        // identidad se separan y la fila que se pinta no es la que se elige.
+        val row = rows.firstOrNull { it.index == n }
+        if (row == null) {
+            KoveLog.add("ruta", "$tag toca la fila $n y la carta no la tiene (${rows.size} fila(s)): no hay nada que elegir")
             return false
         }
-        KoveState.setSelectedRow(n, tag)
+        KoveState.setSelectedRow(row.index, tag)
         if (engine == RouteFamily.Engine.SDK) {
-            val v = KoveState.routeVariants.value.getOrNull(n) ?: return false
+            val v = KoveState.routeVariants.value.getOrNull(row.index) ?: return false
             KoveRuntime.nav?.previewVariant(v)
-            KoveLog.add("ruta", "$tag pone la ruta $n (${v.type.label}) desde la carta")
+            KoveLog.add("ruta", "$tag pone la ruta ${row.index} (${v.type.label}) desde la carta")
         } else {
-            KoveLog.add("ruta", "$tag marca el camino del router (fila $n): Seguir es la puerta que arranca")
+            KoveLog.add("ruta", "$tag marca el camino del router (fila ${row.index}): Seguir es la puerta que arranca")
         }
         return true
     }

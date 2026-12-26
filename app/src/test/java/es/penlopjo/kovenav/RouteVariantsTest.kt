@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteType
 import es.penlopjo.kovenav.core.RouteVariant
 import es.penlopjo.kovenav.core.RouteVariants
@@ -82,6 +83,21 @@ class RouteVariantsTest {
         assertEquals("1 min", RouteVariants.minOf(50))
         assertEquals("—", RouteVariants.kmOf(0))
         assertEquals("—", RouteVariants.minOf(0))
+    }
+
+    /** Una sonda que no dio carretera no es una fila: la fila pintaba «0 km» y el rider lo leía
+     *  como medida (parte del rider 2026-12-26: «en algunos casos pone 0 km»). El hueco conserva la
+     *  identidad de la sonda, así que las claves del anillo y las cartas conservan su número. */
+    @Test
+    fun rowsOfSkipsProbesWithoutRoadAndKeepsIdentity() {
+        val variants = listOf(
+            RouteVariant(RouteType.Fastest, 0, 0, "NO_ROUTE_FOUND"),
+            RouteVariant(RouteType.NoTollMotorways, 34200, 2460, "OK"),
+            RouteVariant(RouteType.SecondaryRoads, 41200, 3100, "OK"),
+        )
+        val rows = RouteFamily.rowsOf(false, variants, null, -1)
+        assertEquals(listOf(1, 2), rows.map { it.index })
+        assertEquals(34, rows[0].km)
     }
 
     @Test

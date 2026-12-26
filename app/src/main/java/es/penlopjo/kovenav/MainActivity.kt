@@ -348,7 +348,15 @@ class MainActivity : ComponentActivity() {
                     // tocada y con tanda contestada, sigue laMás rápida (la fila 0, la misma puerta
                     // que tocar la fila), para no navegar otra ruta de la que el rider ve.
                     if (KoveState.routeVariants.value.isNotEmpty() && KoveState.selectedRow.value < 0) {
-                        RouteOps.pickRow(0, "Rutas y tracks")
+                        // La PRIMERA fila que se pinta: con sondas sin carretera fuera, la fila 0
+                        // de la tanda puede no estar en la carta.
+                        val first = RouteFamily.rowsOf(
+                            KoveState.legalPathsOnly.value,
+                            KoveState.routeVariants.value,
+                            KoveState.osmPlan.value,
+                            KoveState.selectedRow.value,
+                        ).firstOrNull()
+                        if (first != null) RouteOps.pickRow(first.index, "Rutas y tracks")
                     }
                     startNavDoor(simulate, speed)
                     // `Navegar` se va al mapa: la guía arranca y el mapa es lo que el rider ve.

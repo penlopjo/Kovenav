@@ -128,11 +128,13 @@ cambia el comportamiento de la carta.
   `settingsRouteType(t)`, `SETTINGS_ALT_ROUTES`), persistido como `MainActivity.KEY_ROUTE_TYPE` (la
   clave del tipo, no dos booleanos). `Alternativas` (las líneas grises `SHOW_ALL` del SDK) sigue
   siendo un interruptor en el mismo bloque, no un tipo de ruta.
-- El teléfono **y** la moto pulsan las filas de rutas **por posición** (`card/alt::<n>`, construida
-  por `RemoteUiKeys.altRow`, pintada por `RemoteUiKeys.rowsOfAlts`): en la pantalla de la moto la
-  fila **es** el control de ruta (el panel de la moto no pinta forma de Ajustes), y no hay anillo de
-  moto para las tejas retiradas (`TftUiOps` no tiene `moto`/`noHighways`/`noTolls`/`showAlt`, y el
-  `chipFlow` de la cabecera de la carta se ha ido).
+- El teléfono **y** la moto pulsan las filas de rutas **por identidad** (`card/alt::<n>`, con `n` el
+  `index` de la fila — la sonda que la contestó —, construida por `RemoteUiKeys.altRow`, pintada por
+  `RemoteUiKeys.rowsOfAlts`): en la pantalla de la moto la fila **es** el control de ruta (el panel de
+  la moto no pinta forma de Ajustes), y no hay anillo de moto para las tejas retiradas (`TftUiOps` no
+  tiene `moto`/`noHighways`/`noTolls`/`showAlt`, y el `chipFlow` de la cabecera de la carta se ha
+  ido). `RouteOps.pickRow(n)` recibe esa identidad, no la posición pintada: con sondas sin carretera
+  fuera de la carta, posición e identidad se separan.
 - `MapPreviewActivity` escucha `KoveState.routeType` y `KoveState.showAltRoutes` y recalcula la ruta
   guiada **sólo guiando**, así que una elección tomada en Ajustes se aplica al paseo en el primer
   segundo, y una elección tomada planeando se queda como preview en el mapa.
@@ -147,6 +149,15 @@ cambia el comportamiento de la carta.
   es la **única** puerta que arranca la guía, y corre la ruta seleccionada. El collector de
   `KoveState.routeType` en `MapPreviewActivity` es el cambio a mitad de ruta, así que un pulse de
   fila guiando cobra **una** recalculación, no dos.
+- **Los km de la fila son los km de la carretera que el mapa dibuja**, no los de
+  `getCurrentTimeAndDistance()`: parte del rider 2026-12-26, una ida y vuelta Valladolid→La Robla
+  (~330 km) leía «0 km · 2 min» (y antes, filas de 160 km que eran la ida). `routeProbe` suma la
+  geometría de la sonda (`Curviness.kmOf`) y usa las estadísticas del SDK sólo cuando cuadran con
+  ella (±30 %); si no, los minutos se estiman a 80 km/h (`PROBE_AVG_KMH`, la media que el propio SDK
+  da en autovía). Una sonda que no dio carretera **no es una fila** (`RouteFamily.rowsOf` esconde
+  `meters <= 0`); si la tanda entera no da fila, la carta dice «El servidor no dio ruta con estas
+  paradas…» en vez de pintarse en blanco. Medido en el Redmi el 2026-12-26: la vuelta entera lee
+  335/334/326/326 km.
 
 ## La ruta se ve entera, dentro de la parte visible del mapa
 

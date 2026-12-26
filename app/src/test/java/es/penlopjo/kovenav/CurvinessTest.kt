@@ -112,6 +112,16 @@ class CurvinessTest {
         assertTrue("densa $a, rala $b", a != null && b != null && kotlin.math.abs(a - b) < 10.0)
     }
 
+    /** Los km de la fila son los km de la carretera: un segmento de 1° de latitud mide ~111 km,
+     *  y con menos de dos puntos es 0 — la fila nunca pinta un km que la geometría no tiene
+     *  (parte del rider 2026-12-26: el SDK leía 0 km sobre una ida y vuelta de ~300 km). */
+    @Test
+    fun kmOfMeasuresTheRoadAndNeverInvents() {
+        assertEquals(0.0, Curviness.kmOf(emptyList()), 1e-9)
+        assertEquals(0.0, Curviness.kmOf(listOf(40.0 to -4.0)), 1e-9)
+        assertEquals(111.32, Curviness.kmOf(listOf(40.0 to -4.0, 41.0 to -4.0)), 0.5)
+    }
+
     /** Sanity del helper: el arco de 90° mide ~1 km (radio 636.62 m). */
     @Test
     fun theArcHelperMeasuresWhatItClaims() {

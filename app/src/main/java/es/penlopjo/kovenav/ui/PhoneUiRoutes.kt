@@ -435,7 +435,18 @@ internal fun AltRoutesRows(act: PhoneUiActions) {
     val plan by KoveState.osmPlan.collectAsState()
     val selected by KoveState.selectedRow.collectAsState()
     val rows = RouteFamily.rowsOf(legal, variants, plan, selected)
-    if (rows.isEmpty()) return
+    if (rows.isEmpty()) {
+        // Una tanda pedida que no dio ninguna carretera no es un hueco en blanco: el rider tiene
+        // que saber que el servidor no dio ruta con estas paradas (parte del rider 2026-12-26).
+        if (variants.isNotEmpty()) {
+            Text(
+                "El servidor no dio ruta con estas paradas: prueba a quitar paradas o a calcular sin «Cerrar ruta».",
+                style = KoveType.body,
+                color = kovePalNow().warn,
+            )
+        }
+        return
+    }
     Text("Rutas calculadas", fontSize = KoveSp.META.sp)
     // Lazy por la regla de las listas dentro del `verticalScroll` de la pantalla.
     val altState = rememberLazyListState()
@@ -454,10 +465,10 @@ internal fun AltRoutesRows(act: PhoneUiActions) {
                 val label = "${r.km} km · ${r.min} min$score · ${r.label}"
                 Row(
                     modifier = Modifier
-                        .remoteUiTarget(altId, (if (r.active) "● " else "") + label, { act.onPickRoute(i) })
+                        .remoteUiTarget(altId, (if (r.active) "● " else "") + label, { act.onPickRoute(r.index) })
                         .fillMaxWidth()
                         .remoteUiRing(altId, KoveShape.ACTION.dp)
-                        .clickable { act.onPickRoute(i) },
+                        .clickable { act.onPickRoute(r.index) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

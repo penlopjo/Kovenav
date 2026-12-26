@@ -134,8 +134,13 @@ object RouteFamily {
      */
     fun rowsOf(legalPathsOnly: Boolean, variants: List<RouteVariant>, plan: OsmPlan?, selectedRow: Int): List<RouteRow> =
         if (engineOf(legalPathsOnly) == Engine.SDK) {
-            variants.mapIndexed { i, v ->
-                RouteRow(i, v.meters / 1000, v.seconds / 60, v.type.label, selectedRow == i, v.curviness)
+            // Una sonda que no dio carretera no es una fila: la fila pintaba «0 km» y el rider lo
+            // leía como medida (parte del rider 2026-12-26: «en algunos casos pone 0 km»). `index`
+            // sigue siendo el identificador de la sonda, así que `pickRow` y las cartas conservan
+            // su clave aunque queden huecos.
+            variants.mapIndexedNotNull { i, v ->
+                if (v.meters <= 0) null
+                else RouteRow(i, v.meters / 1000, v.seconds / 60, v.type.label, selectedRow == i, v.curviness)
             }
         } else {
             if (plan == null) emptyList()

@@ -160,6 +160,13 @@ internal fun NavCoordinator.sweepStep(
  * asks for it, so `Calcular` is the door that paints the routes; the guided route asks the
  * `Alternativas` switch of the Ajustes block (see [computeRoute]).
  */
+/**
+ * Velocidad media con la que se estiman los minutos de una fila cuando las estadísticas del SDK
+ * no cuadran con la geometría que pintó (parte del rider 2026-12-26: una ida y vuelta de ~300 km
+ * leía «0 km · 2 min»). 80 km/h es la media que el propio SDK da en autovía (168 km · 119 min).
+ */
+private const val PROBE_AVG_KMH = 80.0
+
 internal fun NavCoordinator.routeProbe(
     nav: Navigator,
     wps: List<Waypoint>,
@@ -189,11 +196,24 @@ internal fun NavCoordinator.routeProbe(
         } else {
             emptyList()
         }
+        // Los km de la fila son los km de la carretera que el mapa dibuja, no los de
+        // `getCurrentTimeAndDistance()` (en una ida y vuelta el SDK leía 0 km sobre una
+        // carretera de ~300 km, parte del rider 2026-12-26). Las estadísticas del SDK se usan
+        // cuando cuadran con la geometría (±30%); si no, los minutos se estiman a [PROBE_AVG_KMH].
+        val geoKm = Curviness.kmOf(road)
+        val meters = if (geoKm > 0.0) (geoKm * 1000).toInt() else (t?.meters?.toInt() ?: 0)
+        val agrees = t != null && geoKm > 0.0 &&
+            kotlin.math.abs(t.meters - geoKm * 1000) <= 0.3 * geoKm * 1000
+        val seconds = when {
+            agrees -> t!!.seconds.toInt()
+            geoKm > 0.0 -> (geoKm / PROBE_AVG_KMH * 3600).toInt()
+            else -> t?.seconds?.toInt() ?: 0
+        }
         then(
             RouteVariant(
                 type,
-                t?.meters?.toInt() ?: 0,
-                t?.seconds?.toInt() ?: 0,
+                meters,
+                seconds,
                 "$status",
                 curviness = Curviness.scoreOf(road),
             )

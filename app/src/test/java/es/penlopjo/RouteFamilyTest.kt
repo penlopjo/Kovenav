@@ -146,7 +146,7 @@ class RouteFamilyTest {
         assertFalse(RouteOps.pickRow(0, "la carta"))
         assertEquals(5, KoveState.selectedRow.value)
         assertTrue("una fila que no existe se dice, no se calla",
-            KoveLog.dump().contains("la carta toca la fila 0 y la carta tiene 0 fila(s): no hay nada que elegir"))
+            KoveLog.dump().contains("la carta toca la fila 0 y la carta no la tiene (0 fila(s)): no hay nada que elegir"))
     }
 
     @Test
