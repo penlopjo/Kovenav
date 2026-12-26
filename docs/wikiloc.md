@@ -14,11 +14,13 @@ Evidencia en `tmp/wikiloc/2026-12-26-spike/notes.txt` y capturas en
   inyectado), y la descarga se cede fuera («Continúa desde la app /
   Continúa con Chrome»). La webview se **eliminó** (2026-12-26): una
   superficie muerta que confunde.
-- **Chrome Custom Tab**: el login de Google funciona y la sesión queda en
-  Chrome. Es la única superficie útil. La descarga del track **no llega a
-  KoveNav**: en el móvil no quedó fichero en Descargas y el sitio cede la
-  descarga a su app; Android no deja automatizar eso desde un navegador
-  embebido sin `MANAGE_EXTERNAL_STORAGE` (no se quiere).
+- **Chrome de verdad** (probado 2026-12-26 en el móvil del rider, logado):
+  el login funciona y la sesión queda. La página de descarga tiene
+  «Archivo → GPX → Descarga», pero el botón **no hace nada**: ni descarga,
+  ni fichero en Descargas, ni nada en logcat (capturas
+  `tmp/device/2026-12-24-emulador/wikiloc-chrome-*.png` y `notes.txt`).
+  Wikiloc solo entrega el GPX por su propia app (la hoja «Continúa desde la
+  app») o por fichero; el navegador no es una vía viva.
 
 ## Lo que hay hoy
 
