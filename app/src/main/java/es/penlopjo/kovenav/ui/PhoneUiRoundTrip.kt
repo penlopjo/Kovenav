@@ -24,8 +24,10 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RemoteUiKeys
+import com.google.android.gms.maps.model.LatLng
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RoundTripPlanner
+import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSp
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -52,8 +54,12 @@ internal fun PhoneUiRoundTripScreen(
 ) {
     var screen by form.screen
     val context = LocalContext.current
-    // La posición, la vista previa y el busy se leen del estado compartido (norma dura 3).
+    // La posición, la vista previa y el busy se leen del estado compartido (norma dura 3). La
+    // puerta lee el punto pegado a la carretera y, si la carta nunca se abrió, el GPS crudo
+    // (`rideFix`, la fuente de posición de la app): sin esto la circular exigía tener el mapa
+    // abierto antes de pulsar «Calcular» (medido en el emulador 2026-12-26).
     val position by KoveState.position.collectAsState()
+    val ride by rideFix.collectAsState()
     val preview by KoveRuntime.roundTrip.collectAsState()
     val busy by KoveRuntime.roundTripBusy.collectAsState()
     TopBar("Ruta circular", { screen = PhoneUiScreen.Main })
@@ -61,7 +67,7 @@ internal fun PhoneUiRoundTripScreen(
     // La puerta «Calcular»: sin posición lo dice en el log (el botón sigue habilitado); los km
     // inválidos los registra [RoundTripPlanner.run].
     val calcAction: () -> Unit = {
-        val pos = position
+        val pos = position ?: ride?.let { LatLng(it.lat, it.lng) }
         if (pos == null) {
             KoveLog.add("circular", "aún no hay posición: la ruta circular necesita tu posición")
         } else {
