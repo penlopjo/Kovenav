@@ -255,7 +255,6 @@ internal fun RoutesLibrarySection(
                 }
             }
         }
-        RemoteUiScrollHint(libState, night, "rutas guardadas")
     }
 }
 

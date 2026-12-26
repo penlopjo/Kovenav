@@ -120,7 +120,6 @@ internal fun PhoneUiRoutesScreen(
                 }
             }
         }
-        RemoteUiScrollHint(wayState, night, "paradas")
         Text("El último es el destino final; ✕ quita la parada.", fontSize = KoveSp.META.sp)
         val canInvert = route.size > 1
         OutlinedButton(

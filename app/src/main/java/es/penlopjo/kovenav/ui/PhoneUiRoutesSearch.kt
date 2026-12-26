@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,7 +127,6 @@ internal fun RoutesSearchSection(
                 ) { Text(label, fontSize = KoveSp.BODY.sp) }
             }
         }
-        RemoteUiScrollHint(chipsState, night, "chips")
 
         // Con el campo vacío, la lista de **favoritos** (Todo T1.2): los lugares que el rider
         // guardó con ★. Pulsar el nombre los añade al track (la misma puerta que el `Añadir` de
@@ -168,7 +168,6 @@ internal fun RoutesSearchSection(
                     }
                 }
             }
-            RemoteUiScrollHint(favsState, night, "favoritos")
             Text(
                 if (library.favorites.isEmpty()) "Sin favoritos todavía: pulsa ★ en un resultado para guardarlos."
                 else "Pulsa un favorito para añadirlo al track; ✕ lo quita.",
@@ -245,12 +244,21 @@ internal fun RoutesSearchSection(
                                     "Quitar ${p.primary} de favoritos" else "Guardar ${p.primary} en favoritos",
                                     { onToggleFavorite(p) })
                                 .remoteUiRing(favKey, KoveShape.FIELD.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = KoveSpace.SM.dp, vertical = 0.dp,
+                            ),
                         ) { Text(if (RouteLibrary.isFavorite(library, p.placeId)) "★" else "☆") }
-                        OutlinedButton(onClick = { onAddToRoute(p) }) { Text("Añadir") }
+                        // El rider pidió los botones de la fila compactos (2026-12-26): «+» en vez
+                        // de «Añadir» y el mismo respiro pequeño que el ★.
+                        OutlinedButton(
+                            onClick = { onAddToRoute(p) },
+                            contentPadding = PaddingValues(
+                                horizontal = KoveSpace.SM.dp, vertical = 0.dp,
+                            ),
+                        ) { Text("+") }
                     }
                 }
             }
-            RemoteUiScrollHint(resultsState, night, "resultados")
             if (predictions.isEmpty()) {
                 Text("Sin coincidencias…", fontSize = KoveSp.BODY.sp)
             }
