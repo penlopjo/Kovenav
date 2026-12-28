@@ -87,6 +87,34 @@ sección = su fichero):
   teléfono; la TFT pinta las tracks (capa de mapa) pero no las gestiona.
 - **No tiene preview de la track antes de importar**: la confirmación es la carta (igual que D4).
 
+## El encuadre de la track (campo 2026-12-28, build 17)
+
+Importar una track pide encuadrarla: `MapTrackStore` levanta
+`KoveState.requestRoutesFrame("track <nombre>")` y el contador de `routesFrame` **viaja con su
+razón** (`0 to ""`), porque la puerta caía al encuadre de la ruta y no había nada que encuadrar.
+La cadena completa, verificada en el móvil con el track de banco:
+
+- **El pedido sobrevive al mapa cerrado.** `MapPreviewActivity.applyFrame` sólo consume el
+  contador cuando hay overlay (`appliedFrame`); si la track se importó desde «Rutas y tracks» con
+  el mapa cerrado, el pedido queda pendiente y se aplica al nacer el overlay (`configureMap`).
+- **Prioridad de cámara.** `MapCentre.holdsTrackFrame` (pura, `MapCentreTest`): mientras la última
+  petición fue una track y la carta la lleva visible sin envolvente de carretera, las puertas
+  automáticas **ceden**: el dibujo de paradas (`MapRouteOverlay.draw` ya no encuadra solo), las
+  bandas medidas (`overviewAuto`), el seguidor de la SDK y el primer fix. La puerta explícita
+  («Ver ruta») y el rider que esconde la track o calcula ruta no pasan por ahí.
+- **El aparcado silencioso.** El `NavigationView` de la SDK centrea al rider en su «ready» sin
+  línea de log y ganaba la carrera al encuadre (campo: la track encuadrada desaparecía bajo el
+  primer plano del rider). El reposo de la cámara **no sirve de oído**: el NavigationView pisa
+  `setOnCameraIdleListener` al nacer y ni un reposo llegó, ni del encuadre propio. El repostado es
+  un buzón de seis segundos (`reassertTracksFrame`, Handler 500 ms × 12) que reencuadra una vez
+  con línea de log cuando `MapCentre.cameraParkedOnRider` (pura) ve el zoom de aparcado sobre la
+  envolvente; el reencuadre propio baja del zoom de aparcado y no hay bucle.
+- Las líneas que el rider lee: `route: encuadre de track: envolvente …`,
+  `route: la cámara encuadra 2 punto(s) con margen 8%`,
+  `route: la carta lleva la track y la última petición fue encuadrarla: la puerta automática no
+  roba la cámara` / `… el seguidor no roba la cámara` / `… el primer fix no roba la cámara` y
+  `route: algo volvió a centrar el rider sobre la carta: se reencuadra la track`.
+
 ## Tests
 
 - `MapTracksTest` (13): defectos por defecto, visibilidad, inversión, los tres ciclos, nombre

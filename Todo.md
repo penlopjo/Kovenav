@@ -772,7 +772,15 @@ mismo Flow (norma dura 3) y la misma mesa `TrackStyles`. Verificado en el móvil
 línea amarilla de la mesa cruza la carta sobre Valladolid. El primer intento cruzaba lat/lng en
 la proyección y la track caía fuera del cuadro en silencio (lección en `docs/map-tracks.md`).
 Sigue faltando el track original del rider (1,05 MB, con `trkpt`) para la prueba con datos suyos.
-Docs: `docs/map-tracks.md`.
+**Puerta de encuadre de la track cerrada (build 17):** importar pedía encuadrar y el pedido caía
+al encuadre de la ruta; el contador de `routesFrame` ahora viaja con su razón, sobrevive al mapa
+cerrado (pedido pendiente hasta que nace el overlay) y las puertas automáticas (dibujo de paradas,
+bandas, seguidor SDK, primer fix) ceden a la track mientras la carta la lleve visible sin
+envolvente (`MapCentre.holdsTrackFrame`, pura). El `NavigationView` de la SDK centrea al rider en
+su «ready» sin log y ganaba la carrera: un buzón de seis segundos reencuadra una vez con línea
+(`MapCentre.cameraParkedOnRider`, pura); el reposo de la cámara no sirve de oído porque el
+NavigationView pisa el listener al nacer. Verificado en el móvil (`pantalla-62.png`: el corredor
+queda encuadrado tras el aparcado). Docs: `docs/map-tracks.md`.
 
 **Ya cubierto, no hace tarea:** curvas en track plano (`CurveWatcher` funciona sin guía),
 radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando

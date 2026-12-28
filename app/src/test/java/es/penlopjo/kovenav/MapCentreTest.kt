@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapTracks
 import es.penlopjo.kovenav.core.MapProject
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RoadPois
@@ -9,6 +10,7 @@ import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.ui.Prediction
 import es.penlopjo.kovenav.ui.isManualPin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -266,5 +268,41 @@ class MapCentreTest {
         val zero = MapCentre.osmCentreShiftDeg(0, 0, 0, 1080, 2400, 12, 41.6)
         assertEquals(0.0, zero.first, 1e-9)
         assertEquals(0.0, zero.second, 1e-9)
+    }
+
+    @Test
+    fun `a track request holds the camera while the track is on the map without road`() {
+        // Field 2026-12-28: importing a track asked to frame it; the automatic doors (bands,
+        // route-change on map open) re-framed the stops on top of it and won the last call.
+        assertTrue(
+            MapCentre.holdsTrackFrame("track track-banco-d5", tracksVisible = true, roadEmpty = true),
+        )
+        // With the road computed, the automatic doors frame the route again.
+        assertFalse(
+            MapCentre.holdsTrackFrame("track track-banco-d5", tracksVisible = true, roadEmpty = false),
+        )
+        // No visible track: nothing to hold.
+        assertFalse(
+            MapCentre.holdsTrackFrame("track track-banco-d5", tracksVisible = false, roadEmpty = true),
+        )
+        // Any other request reason: the automatic doors behave as always.
+        assertFalse(
+            MapCentre.holdsTrackFrame("route offroad", tracksVisible = true, roadEmpty = true),
+        )
+    }
+
+    @Test
+    fun `the parked-on-rider predicate spots the SDK centre without a log line`() {
+        // Field 2026-12-28: the SDK NavigationView centres the rider on its ready, silently, and
+        // won the race against the track frame. Zoom above the park zoom outside the envelope.
+        val b = MapTracks.Bounds(41.60, -4.77, 41.75, -4.57)
+        // The rider close-up: zoom above the park zoom, target inside the envelope (the rider
+        // starts **on** his own track, so the envelope cannot tell; the zoom can).
+        assertTrue(MapCentre.cameraParkedOnRider(17.0, b))
+        assertTrue(MapCentre.cameraParkedOnRider(16.0, b))
+        // The framed corridor of 16 km: zoom below the park zoom.
+        assertFalse(MapCentre.cameraParkedOnRider(11.5, b))
+        // No envelope, nothing to compare against.
+        assertFalse(MapCentre.cameraParkedOnRider(17.0, null))
     }
 }

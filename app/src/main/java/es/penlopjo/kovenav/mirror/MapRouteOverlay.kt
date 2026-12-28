@@ -90,8 +90,23 @@ class MapRouteOverlay(private val map: GoogleMap) {
             addPolyline(pts, CASING_WIDTH, casingColor(), CASING_Z, JointType.ROUND, RoundCap(), RoundCap())
             line = addPolyline(pts, ROUTE_WIDTH, routeColor(), ROUTE_Z, JointType.ROUND, RoundCap(), SquareCap())
         }
-        frame(pts)
+        // El encuadre automático del dibujo cede a la petición de track del rider
+        // (campo 2026-12-28): pintar las paradas no debe robarle la cámara a la track
+        // que pidió encuadrar mientras la carta la lleve visible sin carretera calculada.
+        if (!trackFrameHolds()) frame(pts)
     }
+
+    /**
+     * La última petición de encuadre del rider fue una track y la carta la lleva visible sin
+     * carretera calculada: las puertas automáticas (dibujo de paradas, bandas, cambios de ruta)
+     * **ceden** la cámara a esa petición ([MapCentre.holdsTrackFrame], campo 2026-12-28). La
+     * puerta explícita («Ver ruta») y el rider que esconde la track o calcula ruta no pasan por aquí.
+     */
+    fun trackFrameHolds(): Boolean = MapCentre.holdsTrackFrame(
+        KoveState.routesFrame.value.second,
+        MapTrackStore.tracks.value.any { it.visible && it.points.size > 1 },
+        KoveState.routeEnvelope.value.isEmpty(),
+    )
 
     /**
      * The radars of the corridor as pins: a yellow circle (the attention colour of the
@@ -314,7 +329,13 @@ class MapRouteOverlay(private val map: GoogleMap) {
      *  la track importada y la puerta caía al encuadre de la ruta (vacía o ajena): ahora la
      *  razón `track …` de [KoveState.lastFrameReason] manda aquí. */
     fun frameTracks() {
-        val b = MapTracks.bounds(MapTrackStore.tracks.value) ?: return
+        val all = MapTrackStore.tracks.value
+        val b = MapTracks.bounds(all)
+        if (b == null) {
+            KoveLog.add("route", "encuadre de track rechazado: sin track visible con puntos (${all.size} en el store)")
+            return
+        }
+        KoveLog.add("route", "encuadre de track: envolvente ${b.minLat},${b.minLng} → ${b.maxLat},${b.maxLng}")
         frame(
             listOf(
                 LatLng(b.minLat, b.minLng),
@@ -322,6 +343,48 @@ class MapRouteOverlay(private val map: GoogleMap) {
             ),
             marginFraction = 0.08f,
             minDeg = 0.004,
+        )
+        reassertTracksFrame()
+    }
+
+    /**
+     * Durante seis segundos después del encuadre de la track, si algo **aparcó la cámara en el
+     * rider** (el `NavigationView` de la SDK centrea al rider en su «ready» sin línea de log, campo
+     * 2026-12-28: la track encuadrada fue reemplazada por el primer plano del rider en una
+     * carrera de milisegundos) se reencuadra la track con su línea y el repostado termina.
+     *
+     * Es un buzón, no el reposo de la cámara: el NavigationView pisa `setOnCameraIdleListener`
+     * al nacer y ni un reposo llegó después del encuadre (campo 2026-12-28). El predicado es puro
+     * ([MapCentre.cameraParkedOnRider]): el reencuadre propio baja del zoom de aparcado y el
+     * repostado siguiente no vuelve a llamar; si la track deja de sostener la cámara, el buzón
+     * se calla solo.
+     */
+    private fun reassertTracksFrame() {
+        var ticks = 0
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        handler.post(
+            object : Runnable {
+                override fun run() {
+                    ticks++
+                    if (trackFrameHolds()) {
+                        val cp = runCatching { map.cameraPosition }.getOrNull()
+                        val b = MapTracks.bounds(MapTrackStore.tracks.value)
+                        if (cp != null && b != null && MapCentre.cameraParkedOnRider(cp.zoom.toDouble(), b)) {
+                            KoveLog.add("route", "algo volvió a centrar el rider sobre la carta: se reencuadra la track")
+                            frame(
+                                listOf(
+                                    LatLng(b.minLat, b.minLng),
+                                    LatLng(b.maxLat, b.maxLng),
+                                ),
+                                marginFraction = 0.08f,
+                                minDeg = 0.004,
+                            )
+                            return
+                        }
+                    }
+                    if (ticks < 12) handler.postDelayed(this, 500)
+                }
+            },
         )
     }
 

@@ -278,6 +278,35 @@ object MapCentre {
      *  [edgeTopPx] and the cards cover [edgeBottomPx], so the visible centre sits
      *  `(edgeLeftPx/2, (edgeTopPx - edgeBottomPx)/2)` pixels away from the pixel centre. Pixels
      *  become degrees at the zoom the frame just chose, the same conversion the pan uses. */
+    /**
+     * La última petición de encuadre del rider fue una **track** y la carta todavía la lleva
+     * visible sin carretera calculada: las puertas automáticas de encuadre (bandas medidas, cambios
+     * de ruta al abrir el mapa) **ceden** la cámara a esa petición en vez de robarla con el
+     * encuadre de las paradas. Campo 2026-12-28: importar una track pidió encuadrarla y la puerta
+     * «mapa listo» reencuadraba las paradas encima, ganando la última llamada.
+     *
+     * Regla pura: razón de la última petición + tracks visibles + envolvente de carretera vacío.
+     * En cuanto la ruta tiene carretera calculada (o el rider esconde la track), las puertas
+     * automáticas vuelven a mandar como siempre.
+     */
+    fun holdsTrackFrame(lastRequest: String, tracksVisible: Boolean, roadEmpty: Boolean): Boolean =
+        lastRequest.startsWith("track ") && tracksVisible && roadEmpty
+
+    /**
+     * La cámara quedó **aparcada en el rider** después de un encuadre de track: zoom por encima
+     * del zoom de aparcado. El `NavigationView` de la SDK centrea al rider en su «ready» sin línea
+     * de log (campo 2026-12-28: la track encuadrada fue reemplazada por el primer plano del rider
+     * en una carrera de milisegundos), así que la capa de tracks reencuadra una vez si encuentra
+     * esto. El zoom manda porque el rider **está dentro** de la envolvente de su propia track:
+     * el encuadre de un corredor de 16 km baja del zoom de aparcado y el primer plano del rider
+     * no. Sin envolvente no hay nada que comparar y no se reencuadra.
+     */
+    fun cameraParkedOnRider(
+        zoom: Double,
+        bounds: MapTracks.Bounds?,
+        parkZoom: Double = 14.0,
+    ): Boolean = bounds != null && zoom > parkZoom
+
     fun osmCentreShiftDeg(
         edgeLeftPx: Int,
         edgeTopPx: Int,

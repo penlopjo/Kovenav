@@ -223,6 +223,9 @@ internal var sdkProbeLogged = false
         CameraMirror.attachPhone(GooglePhoneMirror(map))
         runCatching {
             map.setOnCameraMoveListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), false) }
+            // El reposo **no** puede llevar el reencuadre de la track: el NavigationView de la
+            // SDK pisa este oído al nacer (campo 2026-12-28: ni un solo reposo después del
+            // encuadre, ni del propio encuadre). El repostado vive en el buzón de la capa.
             map.setOnCameraIdleListener { CameraMirror.publishPhone(CameraMirror.snapOf(map), true) }
         }.onFailure { e -> KoveLog.add("espejo", "listeners de cámara del móvil rechazados: ${e.message}") }
     }
@@ -319,6 +322,13 @@ internal var sdkProbeLogged = false
         // Las capas GPX del rider (Todo Fase D, D5) se pintan ya: el store emitió al arrancar,
         // antes de que hubiera mapa sobre el que pintarlas (el colector las redibuja después).
         overlay?.drawTracks(MapTrackStore.tracks.value)
+        // El encuadre pendiente (campo 2026-12-28): una track importada con el mapa cerrado
+        // pidió encuadrar y el pedido se quedó sin mapa donde aplicarse; al nacer el overlay
+        // se aplica el pedido pendiente que aún no se haya consumido.
+        val pending = KoveState.routesFrame.value
+        if (pending.first > appliedFrame && applyFrame(pending.second)) {
+            appliedFrame = pending.first
+        }
         wireLongPress(map)
         drawRoute()
         wireCameraMirror(map)
@@ -389,7 +399,7 @@ internal var sdkProbeLogged = false
                     return@collect
                 }
                 KoveLog.add("map", "el hueco de arriba mide ${band}px: la ruta se encuadra en la parte baja")
-                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overviewAuto()
             }
         }
         // The bottom band: the planning route card hangs at the bottom of the map column, on the
@@ -407,7 +417,7 @@ internal var sdkProbeLogged = false
                 }
                 val room = MapBottomBand.roomPx(top, resources.displayMetrics.heightPixels)
                 KoveLog.add("map", "la carta de ruta ocupa ${room}px de abajo: la ruta se encuadra fuera de la carta")
-                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overviewAuto()
             }
         }
         // The **left** band: the route line ([RouteLine], `ui/PhoneRouteLine.kt`) hangs on the left of the
@@ -424,7 +434,7 @@ internal var sdkProbeLogged = false
                     return@collect
                 }
                 KoveLog.add("map", "la línea de ruta ocupa ${edge}px de la izquierda: la ruta se encuadra a su derecha")
-                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overview()
+                if (!KoveState.navRunning.value && KoveRuntime.route.value.isNotEmpty()) overviewAuto()
             }
         }
         lifecycleScope.launch {

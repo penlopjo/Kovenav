@@ -189,6 +189,19 @@ import kotlinx.coroutines.launch
         }
     }
 
+    /** El encuadre **automático** (bandas medidas, cambios de ruta al abrir el mapa): cede la
+     *  cámara a la petición de track del rider mientras la carta la lleve visible sin carretera
+     *  calculada ([MapCentre.holdsTrackFrame]); la puerta explícita («Ver ruta») no pasa por aquí. */
+    internal fun MapPreviewActivity.overviewAuto() {
+        // La regla vive en la capa ([MapRouteOverlay.trackFrameHolds] → [MapCentre.holdsTrackFrame]):
+        // el dibujo de paradas y las bandas preguntan a la misma fuente y no derivan.
+        if (overlay?.trackFrameHolds() == true) {
+            KoveLog.add("route", "la carta lleva la track y la última petición fue encuadrarla: la puerta automática no roba la cámara")
+            return
+        }
+        overview()
+    }
+
     /** A place picked from the results / the map goes into the route (last = destination).
      *  Two identical stops **next to each other** are refused: pressing the same result
      *  twice with gloves adds one stop, not a duplicate that doubles the route and sends

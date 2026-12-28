@@ -126,10 +126,17 @@ import kotlinx.coroutines.launch
                     if (KoveState.position.value == null) KoveState.position.value = ll
                     if (!centered) {
                         centered = true
-                        runCatching {
-                            map.animateCamera(
-                                CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f),
-                            )
+                        // El primer fix cede igual que el seguidor mientras la track del
+                        // rider sostiene la cámara (campo 2026-12-28): el fix puede llegar
+                        // **después** del encuadre de la track y re-centraba el rider encima.
+                        if (overlay?.trackFrameHolds() == true) {
+                            KoveLog.add("map", "la carta lleva la track y la última petición fue encuadrarla: el primer fix no roba la cámara")
+                        } else {
+                            runCatching {
+                                map.animateCamera(
+                                    CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16f),
+                                )
+                            }
                         }
                     }
                 }
@@ -138,6 +145,13 @@ import kotlinx.coroutines.launch
         // The follow camera needs the Navigator (the SDK throws otherwise), so it
         // goes through the same ready callback the TFT panel uses.
         KoveRuntime.nav?.onNavigatorReady {
+            // El seguidor cede mientras la track del rider sostiene la cámara (campo
+            // 2026-12-28): el navegador listo llega **después** del encuadre de la track y
+            // `followMyLocation` re-centraba el rider encima, ganando la última llamada.
+            if (overlay?.trackFrameHolds() == true) {
+                KoveLog.add("map", "la carta lleva la track y la última petición fue encuadrarla: el seguidor no roba la cámara")
+                return@onNavigatorReady
+            }
             runCatching {
                 map.followMyLocation(
                     GoogleMap.CameraPerspective.TILTED,

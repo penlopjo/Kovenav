@@ -89,6 +89,29 @@ class MapPreviewActivity : ComponentActivity() {
     internal var navView: NavigationView? = null
     internal var mapRef: GoogleMap? = null
     internal var overlay: MapRouteOverlay? = null
+
+    /** El último pedido de encuadre **aplicado** (el contador de `routesFrame`): un pedido se
+     *  consume sólo cuando tiene mapa donde aplicarse; si la track se importó con el mapa cerrado
+     *  (campo 2026-12-28), el pedido queda pendiente hasta que la actividad tenga overlay. */
+    internal var appliedFrame = 0
+
+    /** Aplica un pedido de encuadre; devuelve **false** si todavía no hay mapa donde aplicarlo
+     *  (así el pedido no se consume y se reintenta cuando el overlay nazca). */
+    internal fun applyFrame(reason: String): Boolean {
+        // Línea de diagnóstico de campo: quién pidió el encuadre y con qué había cuando llegó.
+        KoveLog.add(
+            "map",
+            "encuadre: «$reason» (nav=${KoveState.navRunning.value}, overlay=${overlay != null})",
+        )
+        if (KoveState.navRunning.value) {
+            overview()
+            return true
+        }
+        val ov = overlay ?: return false
+        // La razón manda: una track importada encuadra sus tracks, el resto encuadra la ruta.
+        if (reason.startsWith("track ")) ov.frameTracks() else ov.frameNow()
+        return true
+    }
     internal var lastLoc: LatLng? = null
     internal var centered = false
     internal var snappedLogged = false
@@ -263,13 +286,12 @@ class MapPreviewActivity : ComponentActivity() {
         // the visible area: the pill, the tile column and the cards stay outside it. The first
         // value (0) is not a request: framing at app start would move the camera off the rider.
         lifecycleScope.launch {
-            KoveState.routesFrame.collect { (n, reason) ->
-                if (n > 0) {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                KoveState.routesFrame.collect { (n, reason) ->
                     // La razón manda: una track importada encuadra sus tracks (`frameTracks`),
-                    // el resto encuadra la ruta. El campo 2026-12-28 pidió encuadrar la track y
-                    // la puerta caía al encuadre de la ruta, que no tenía nada que ver.
-                    if (reason.startsWith("track ")) overlay?.frameTracks()
-                    else overview()
+                    // el resto encuadra la ruta. El pedido sólo se consume si `applyFrame` tuvo
+                    // mapa donde aplicarlo (el mapa cerrado deja el pedido pendiente).
+                    if (n > appliedFrame && applyFrame(reason)) appliedFrame = n
                 }
             }
         }
