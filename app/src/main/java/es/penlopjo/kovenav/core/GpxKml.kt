@@ -289,14 +289,24 @@ object GpxKml {
         return stopsOfText(text, name)
     }
 
-    /** The stops of file text already read (Todo T1.1): parse, simplify, register the `coord:`
-     *  coordinates, publish the envelope and log — **without writing the card**, so the share
-     *  flow and the picker walk one pipeline and the write goes through `RouteOps`. The envelope
-     *  keeps **all** the simplified points, including the closing one a closed track drops from
-     *  the stops: the road is drawn whole, the stops are the key. */
+    /** The stops of file text already read (Todo T1.1): parse, repair the broken lines (Todo
+     *  Fase D, D4, `RouteRepair`), simplify, register the `coord:` coordinates, publish the
+     *  envelope and log — **without writing the card**, so the share flow and the picker walk one
+     *  pipeline and the write goes through `RouteOps`. The envelope keeps **all** the simplified
+     *  points, including the closing one a closed track drops from the stops: the road is drawn
+     *  whole, the stops are the key. */
     fun stopsOfText(text: String, name: String): List<Prediction> {
-        val pts = simplify(parse(text, name))
+        val raw = parse(text, name)
+        // Todo Fase D, D4 — Route Repair: los ficheros de editores de GPX mezclan `<rte>` con
+        // `<trk>` o varios tracks, y `parse` los aplana todos en una lista; la carta dibujaba el
+        // salto y las paradas salían basura. Si la lista tiene roturas **estructurales** (más de
+        // un segmento o un zigzag enderezable), `RouteRepair` corta y se queda con la línea de
+        // verdad; una importación sana (`structural == false`) no se toca. Cada reparación deja
+        // su línea en el log (norma dura 5, área `route`).
+        val repaired = RouteRepair.repair(raw)
+        val pts = simplify(if (repaired.structural) repaired.points else raw)
         if (pts.isEmpty()) return emptyList()
+        if (repaired.structural) KoveLog.add("route", "$name: ${repaired.line()}")
         val stops = routeOf(name, pts)
         stops.forEach { p ->
             // The file already has the coordinates: no Places call needed.

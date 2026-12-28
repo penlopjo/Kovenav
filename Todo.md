@@ -690,9 +690,18 @@ Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Compl
   (norma dura 6); tajada aparte, sin programar sin aprobación.
 - [ ] Caminar la lista offline con el anillo (`▲▼`): trabajo futuro.
 
-### D4 [ ] Route Repair
+### D4 [x] Route Repair
 Reconstruir puntos de ruta GPX rotos desde la geometría del track (asistente de DMD2): snapping
-y reordenación, regla pura en `core/`.
+y reordenación, regla pura en `core/`. **Hecho** (`4433194` paso 1 + cableado): `core/RouteRepair`
+corta la lista aplanada de `GpxKml.parse` en segmentos donde el hueco supera 2 km, se queda con el
+de camino más largo, tira duplicados a <5 m y endereza el zigzag (camino >3x la recta) con cadena
+codiciosa por el vecino más cercano; sólo actúa si la rotura es **estructural** (una importación
+sana no se toca) y cada reparación deja su línea en el log (área `route`, norma dura 5). Cableado
+en `GpxKml.stopsOfText`, la única puerta de importación (`ShareImportActivity`). `RouteRepairTest`
+(11). Detalle y pendientes `[campo]` en `docs/route-repair.md`: importar un GPX de editor con
+rte+trk y ver la carta sin zigzag; preview de la reconstrucción es tajada aparte (sin aprobación).
+`core/Geo.kt` nace de aquí: la mesa única de distancias (km/m) que antes duplicaban `PanelLayers`
+y `PoiSearch`.
 
 ### D5 [ ] Gestor GPX multi-fichero
 Mostrar/ocultar/invertir varias tracks y estilo por fichero (color/ancho/transparencia). UI más

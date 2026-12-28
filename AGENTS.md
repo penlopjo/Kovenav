@@ -163,6 +163,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/offline-maps.md` | the T4.1 support-map report (the user chooses the cartography: Google / OSM raster / OSM vector, both surfaces; licences, sizes, the spike plan); not started, do not program without approval |
 | `docs/poi-offline.md` | offline POI search (Todo Fase D, D3): the OSM chips search the downloaded `.map` (Mapsforge), `OfflinePoiList` in the results slot, one door = the pill + the chips row, read-only rows |
 | `docs/osm-routes.md` | GPX/GeoJSON/polyline decoder, `Rutas solo por caminos legales` (ONROAD/OFFROAD), Valhalla, router guide + recalc |
+| `docs/route-repair.md` | route repair (Todo Fase D, D4): `RouteRepair` cuts the flattened GPX list at >2 km gaps, keeps the longest path, drops <5 m duplicates and straightens zigzags; wired in `GpxKml.stopsOfText`, the only import door |
 | `docs/android-auto.md` | the Android Auto path (Rabidash): head-unit server on 5277, decode, paint to the TFT, sound to headset; not a head-unit, not a media mirror |
 | `TODO-mando-ui.md` | the task list, the `[hardware]` rule, product and licence decisions |
 | `Todo.md` | new features roadmap with implementation steps, order, dependencies and open decisions |

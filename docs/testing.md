@@ -448,6 +448,10 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   categorías desde las etiquetas OSM (`amenity=fuel`, restaurantes/cafés, alojamientos), el radio
   de 5 km con dedupe y orden por distancia, el mapa deslizante con tope de tejas y la línea del
   rider (`lineFor`) con la distancia de `RoadPois.distLabel`.
+- `RouteRepairTest` (11) — la reparación de rutas GPX (Todo Fase D, D4) en código **puro**: los
+  segmentos por hueco >2 km, el segmento de camino más largo, los duplicados <5 m, el zigzag
+  enderezado por la cadena codiciosa, el bucle cerrado que no es zigzag, el tope de reordenación
+  y la línea del log. Los puntos se construyen sobre un meridiano con el radio de `Geo`.
 - `AemetAlertClientTest` (2) — el descubrimiento del `.tar.gz` (D2): el href real del 2026-12-28
   y la ausencia de enlace. El resto (descarga, descompresión, parseo) es cableado de red y se ve
   en campo por sus líneas de log `avisos:`.
