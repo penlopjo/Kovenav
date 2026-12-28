@@ -41,6 +41,7 @@ import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RadarOnRoute
@@ -315,6 +316,9 @@ internal var sdkProbeLogged = false
 
         wireSnapped()
         overlay = MapRouteOverlay(map)
+        // Las capas GPX del rider (Todo Fase D, D5) se pintan ya: el store emitió al arrancar,
+        // antes de que hubiera mapa sobre el que pintarlas (el colector las redibuja después).
+        overlay?.drawTracks(MapTrackStore.tracks.value)
         wireLongPress(map)
         drawRoute()
         wireCameraMirror(map)
@@ -357,6 +361,12 @@ internal var sdkProbeLogged = false
         // The gray trail the rider has driven, from the 1 Hz feed.
         lifecycleScope.launch {
             KoveState.traveledRoute.collectLatest { pts -> overlay?.paintTraveled(pts) }
+        }
+        // Las capas GPX del rider (Todo Fase D, D5): el mismo Flow que lee la TFT (norma dura 3);
+        // las tracks se pintan debajo de la carretera activa y se redibujan solas cuando el
+        // store cambia (importar, esconder, invertir, estilo).
+        lifecycleScope.launch {
+            MapTrackStore.tracks.collectLatest { list -> overlay?.drawTracks(list) }
         }
         // The radars of the corridor as pins: the census is searched on the route polyline,
         // and the pins are painted in planning (the SDK owns the map while guiding, and the

@@ -20,7 +20,10 @@ import androidx.core.graphics.createBitmap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
+import es.penlopjo.kovenav.core.MapTrack
+import es.penlopjo.kovenav.core.MapTracks
 import es.penlopjo.kovenav.core.RadarOnRoute
+import es.penlopjo.kovenav.ui.TrackStyles
 import es.penlopjo.kovenav.ui.theme.KoveStroke
 import es.penlopjo.kovenav.ui.theme.RouteYellow
 import es.penlopjo.kovenav.ui.theme.RouteCasing
@@ -58,6 +61,7 @@ class MapRouteOverlay(private val map: GoogleMap) {
     private var line: Polyline? = null
     private var casing: Polyline? = null
     private var traveled: Polyline? = null
+    private val trackLines = mutableListOf<Polyline>()
     private val markers = mutableListOf<Marker>()
     private val radarMarkers = mutableListOf<Marker>()
 
@@ -225,6 +229,29 @@ class MapRouteOverlay(private val map: GoogleMap) {
         traveled = addPolyline(pts, TRAVELED_WIDTH, gray, TRAVELED_Z, JointType.ROUND, RoundCap(), RoundCap())
     }
 
+    /**
+     * Las capas GPX del rider (Todo Fase D, D5): una polilínea por track **visible**, debajo de la
+     * carretera activa (el z-index queda entre la estela y el casing, para que la ruta por la que
+     * el rider es guiado mande sobre las tracks de comparación). El estilo sale de [TrackStyles],
+     * la mesa que lee también la TFT (norma dura 3: las dos superficies pintan lo mismo).
+     *
+     * `clear()` **no** toca las tracks: la ruta se redibuja sin borrar las capas del rider, y las
+     * tracks se redibujan sola cuando [MapTrackStore.tracks] cambia (el colector de
+     * `MapPreviewActivity`).
+     */
+    fun drawTracks(tracks: List<MapTrack>) {
+        trackLines.forEach { it.remove() }
+        trackLines.clear()
+        tracks.filter { it.visible && it.points.size >= 2 }.forEach { t ->
+            val pts = MapTracks.drawnPoints(t).map { LatLng(it.first, it.second) }
+            val line = addPolyline(
+                pts, TrackStyles.widthDp(t.style.width), TrackStyles.argb(t.style),
+                TRACK_Z, JointType.ROUND, RoundCap(), RoundCap(),
+            )
+            line?.let { trackLines.add(it) }
+        }
+    }
+
     /** The casing is CartoDroid's black road casing (`NAVIGATIONLINE_STROKE_COLOR_BOTTOM`),
      *  in both modes: the pair does not change with the map style. */
     private fun casingColor(): Int = RouteCasing.toArgb()
@@ -313,6 +340,9 @@ class MapRouteOverlay(private val map: GoogleMap) {
         const val CASING_Z = 1f
         /** The gray trail sits under the route line. */
         const val TRAVELED_Z = 0f
+        /** Las capas GPX (D5) van debajo del casing de la carretera activa y encima de la estela:
+         *  la ruta por la que el rider es guiado manda sobre las tracks de comparación. */
+        const val TRACK_Z = 0.5f
         val TRAVELED_WIDTH = KoveStroke.TRAIL
         val ROUTE_COLOR = RouteYellow.toArgb()
         /** The start pin is CartoDroid's accent cyan, the destination its dark brown. */
