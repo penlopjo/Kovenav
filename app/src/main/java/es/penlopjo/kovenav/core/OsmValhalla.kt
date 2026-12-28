@@ -78,6 +78,30 @@ object OsmValhalla {
         return """{"locations":[$locs],"costing":"$costing","language":"es","units":"km","max_alternates":3}"""
     }
 
+    /** The public Valhalla instance rejects more locations than this (field 2026-12-28: `Calcular`
+     *  with a 97-stop card answered `400 Exceeded max locations: 10`). The cap is a rule, so it is
+     *  pure and asserted in JVM: first and last stop always travel, the middle ones travel evenly
+     *  spread along the card. The router sees a corridor, not the census; the card keeps all its
+     *  stops and the rider's log says how many the router was asked for. */
+    const val MAX_LOCATIONS = 10
+
+    fun capLocations(
+        waypoints: List<Pair<Double, Double>>,
+        max: Int = MAX_LOCATIONS,
+    ): List<Pair<Double, Double>> {
+        if (waypoints.size <= max) return waypoints
+        if (max <= 2) return listOf(waypoints.first(), waypoints.last())
+        val span = waypoints.size - 1.0
+        val out = ArrayList<Pair<Double, Double>>(max)
+        out += waypoints.first()
+        for (i in 1 until max - 1) {
+            val idx = Math.round(span * i / (max - 1)).toInt()
+            out += waypoints[idx.coerceIn(1, waypoints.size - 2)]
+        }
+        out += waypoints.last()
+        return out
+    }
+
     /** Decode the reply: the steps in order, the road as points, the totals, the km of `rough`.
      *  Null on a non-route answer, with the reason in the log (the server's own `status_message`). */
     fun decode(text: String): OsmPlan? {

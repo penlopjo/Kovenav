@@ -70,9 +70,19 @@ object OsmRouter {
             return
         }
         KoveState.variantsBusy.value = true
-        KoveLog.add("router", "camino pedido al router con ${waypoints.size} paradas")
+        // El router público pide 10 locations como mucho (campo 2026-12-28: 400 con 97 paradas):
+        // la carta conserva todas, el router ve un corredor. La línea al log dice cuántas.
+        val capped = OsmValhalla.capLocations(waypoints)
+        if (capped.size != waypoints.size) {
+            KoveLog.add(
+                "router",
+                "la carta tiene ${waypoints.size} paradas: el router público pide " +
+                    "${OsmValhalla.MAX_LOCATIONS} como mucho; se piden las ${capped.size} repartidas (primera, última e intermedias)",
+            )
+        }
+        KoveLog.add("router", "camino pedido al router con ${capped.size} paradas")
         executor.execute {
-            val text = fetch(waypoints, host)
+            val text = fetch(capped, host)
             KoveState.variantsBusy.value = false
             if (text == null) return@execute
             val plan = OsmValhalla.decode(text)

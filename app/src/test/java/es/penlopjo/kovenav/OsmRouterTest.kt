@@ -46,4 +46,34 @@ class OsmRouterTest {
         val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995))
         assertTrue("3 asked: ${'$'}{body}", body.contains("\"max_alternates\":3"))
     }
+
+    @Test
+    fun `a card under the cap travels whole`() {
+        val pts = (1..10).map { 40.0 + it / 100.0 to -3.0 }
+        assertEquals(pts, OsmValhalla.capLocations(pts))
+    }
+
+    @Test
+    fun `a dense card keeps first, last and evenly spread middles`() {
+        // Field 2026-12-28: 97 stops answered `400 Exceeded max locations: 10` on the public
+        // instance. The cap keeps the corridor (first + last) and spreads the middle stops.
+        val pts = (0 until 97).map { 41.0 + it / 1000.0 to -4.0 - it / 1000.0 }
+        val capped = OsmValhalla.capLocations(pts)
+        assertEquals(OsmValhalla.MAX_LOCATIONS, capped.size)
+        assertEquals(pts.first(), capped.first())
+        assertEquals(pts.last(), capped.last())
+        assertEquals(capped.size, capped.distinct().size)
+        val idx = capped.map { p -> pts.indexOf(p) }
+        assertEquals(0, idx.first())
+        assertEquals(96, idx.last())
+        assertTrue("ordered: $idx", idx.zipWithNext().all { (a, b) -> a < b })
+        val gaps = idx.zipWithNext { a, b -> b - a }
+        assertTrue("spread: $gaps", gaps.all { it >= 5 && it <= 20 })
+    }
+
+    @Test
+    fun `the cap with room for two keeps the ends`() {
+        val pts = (0 until 9).map { 40.0 + it / 100.0 to -3.0 }
+        assertEquals(listOf(pts.first(), pts.last()), OsmValhalla.capLocations(pts, max = 2))
+    }
 }
