@@ -129,4 +129,44 @@ class FallDetectorTest {
         val sensitive = FallDetector(FallDetector.Config(sensitivity = 2.0))
         assertEquals(FallDetector.State.SUSPECT, sensitive.update(sample(0, accelG = 1.5, speedKmh = 2.0)))
     }
+
+    /** El campo 2026-12-28: manipular el teléfono con la bici parada no puede subir la alarma.
+     *  Sacudir cada 5 s reinicia la ventana de quietud y nunca llega a cumplirse. */
+    @Test
+    fun `handling the phone keeps the still window from finishing`() {
+        val d = FallDetector()
+        d.update(sample(0, accelG = 3.0, speedKmh = 0.0, tiltDeg = 60.0)) // SUSPECT
+        var t = 5_000L
+        while (t <= 60_000L) {
+            assertEquals(
+                FallDetector.State.SUSPECT,
+                d.update(sample(t, accelG = 2.2, speedKmh = 0.0, tiltDeg = 60.0)),
+            )
+            t += 5_000L
+        }
+    }
+
+    /** Una sacudida reinicia la ventana, pero una caída que vuelve a quietud sube la alarma
+     *  30 s después de la última sacudida (el móvil se acomodó tras caer). */
+    @Test
+    fun `the quiet window restarts after a shake and still alarms`() {
+        val d = FallDetector()
+        d.update(sample(0, accelG = 3.0, speedKmh = 0.0, tiltDeg = 60.0)) // SUSPECT
+        d.update(sample(20_000, speedKmh = 0.0, tiltDeg = 60.0)) // quieto
+        d.update(sample(25_000, accelG = 2.2, speedKmh = 0.0, tiltDeg = 60.0)) // sacudida: reinicia
+        assertEquals(FallDetector.State.SUSPECT, d.update(sample(50_000, speedKmh = 0.0, tiltDeg = 60.0)))
+        assertEquals(FallDetector.State.ALARM, d.update(sample(55_000, speedKmh = 0.0, tiltDeg = 60.0)))
+    }
+
+    /** La vibración dentro de la banda de quietud (0,2 g alrededor de 1 g) no reinicia la
+     *  ventana: el móvil caído sobre la bici vibrando sigue siendo una caída. */
+    @Test
+    fun `vibration inside the quiet band does not restart the window`() {
+        val d = FallDetector()
+        d.update(sample(0, accelG = 3.0, speedKmh = 0.0, tiltDeg = 60.0)) // SUSPECT
+        assertEquals(
+            FallDetector.State.ALARM,
+            d.update(sample(30_000, accelG = 1.2, speedKmh = 0.0, tiltDeg = 60.0)),
+        )
+    }
 }

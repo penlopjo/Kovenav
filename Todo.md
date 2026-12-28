@@ -341,6 +341,12 @@ decirlo en la pantalla de ajustes.
 parada» → «caída confirmada» → SMS a ******098: falso positivo al manipular el teléfono (la
 cuenta atrás de 30 s dio tiempo a cancelar pero nadie tocó). Anclado en
 `tmp/field/2026-12-28-pruebas-movil/notes.txt` para la revisión de umbrales.
+**Regla nueva (2026-12-28, build 15):** la ventana de 30 s se reinicia con cada
+muestra fuera de la banda de quietud (|acel − 1 g| > 0,25 g): manipular el
+teléfono sacude y ya no deja que la ventana avance; una caída quieta sube la
+alarma igual. Tests `FallDetectorTest` 12. Las líneas `sos` de sospecha y alarma
+ahora traen los valores de la muestra (acel, km/h, inclinación) para leer el
+próximo evento de campo. **[campo]** sigue pendiente: salida real sin envío.
 
 ### T2.4 Odómetro y presión en el mapa y la TFT
 **Depende de:** T0.6.

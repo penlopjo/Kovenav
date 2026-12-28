@@ -23,12 +23,21 @@ Estados `IDLE → SUSPECT → ALARM`. La alarma exige **las cuatro condiciones**
 1. **Impacto fuerte**: pico de aceleración ≥ 2,5 G (dividido por la
    sensibilidad: más sensibilidad ⇒ umbral más bajo).
 2. **Bici parada**: velocidad < 5 km/h en la ventana del impacto.
-3. **30 s sin movimiento** desde el impacto.
+3. **30 s sin movimiento ni sacudidas** desde el impacto: la ventana **se
+   reinicia** con cada muestra fuera de la banda de quietud (|acel − 1 g| > 0,25 g,
+   `Config.quietBandG`). Una caída deja el móvil quieto en el suelo; manipularlo
+   en la mano lo sacude sin parar. Dato de campo 2026-12-28: con la bici parada y
+   el teléfono en la mano la máquina subió la alarma porque la regla sólo miraba
+   la velocidad GPS (parada es 0 también en la mano); la banda de quietud cierra
+   ese falso positivo sin tocar los demás umbrales.
 4. **Cambio de orientación** ≥ 45° (el móvil quedó torcido: caído del soporte).
    Se **encierra** (*latch*): una vez visto, basta con que pasen los 30 s.
 
 En `SUSPECT`, cualquier movimiento ≥ 5 km/h **cancela** (la bici sigue). El
 tiempo llega medido (`Sample.tMs`) para que la máquina sea determinista en test.
+Las transiciones `SUSPECT` y `ALARM` registran en el log los valores de la muestra
+que las dispararon (acel, velocidad, inclinación): el próximo falso positivo de
+campo se lee sin sensors logcat.
 
 Casos que **no** disparan (cubiertos por tests): bache en marcha, frenada sin
 impacto fuerte, móvil caído del soporte mientras la bici sigue, cancelación por

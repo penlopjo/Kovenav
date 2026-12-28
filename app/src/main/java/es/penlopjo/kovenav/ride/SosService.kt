@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import java.util.Locale
 import androidx.core.content.ContextCompat
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.core.FallDetector
@@ -180,6 +181,11 @@ class SosService : Service() {
      * (entrada en sospecha y alarma); el cancelo por movimiento es un falso
      * positivo rutinario y no ensucia el log de campo.
      */
+    /** Número para las líneas de log, con el locale del dispositivo (la coma del log en
+     *  español no es un punto; el lint pide el locale explícito). */
+    private fun num(value: Double, decimals: Int): String =
+        String.format(Locale.getDefault(), "%.$decimals" + "f", value)
+
     private val sensorListener = object : SensorEventListener {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
             // La precisión del acelerómetro no importa para la detección.
@@ -207,9 +213,21 @@ class SosService : Service() {
                 _sosState.value = newState
                 when (newState) {
                     FallDetector.State.SUSPECT ->
-                        KoveLog.add("sos", "impacto con la bici parada: 30 s para cancelar")
+                        KoveLog.add(
+                            "sos",
+                            "impacto con la bici parada: 30 s para cancelar " +
+                                "(acel ${num(sample.accelG, 1)} g, " +
+                                "${num(sample.speedKmh, 0)} km/h, " +
+                                "inclinado ${num(sample.tiltDeg, 0)}°)",
+                        )
                     FallDetector.State.ALARM -> {
-                        KoveLog.add("sos", "caída confirmada: cuenta atrás de 30 s")
+                        KoveLog.add(
+                            "sos",
+                            "caída confirmada: cuenta atrás de 30 s " +
+                                "(acel ${num(sample.accelG, 1)} g, " +
+                                "${num(sample.speedKmh, 0)} km/h, " +
+                                "inclinado ${num(sample.tiltDeg, 0)}°)",
+                        )
                         startCountdown()
                     }
                     FallDetector.State.IDLE -> Unit // el cancelo por movimiento no se registra
