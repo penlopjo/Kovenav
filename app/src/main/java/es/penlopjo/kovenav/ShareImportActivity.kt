@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -318,6 +321,9 @@ class ShareImportActivity : ComponentActivity() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(pal.screen)
+                // La carta nace en el área segura: el notch y las barras del teléfono no se comen
+                // el título ni los botones (el fallo del campo 2026-12-28: «No se pudo abrir» bajo el recorte).
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(KoveSpace.PAD.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
