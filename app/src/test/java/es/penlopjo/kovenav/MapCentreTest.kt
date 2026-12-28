@@ -254,4 +254,17 @@ class MapCentreTest {
         // A world-wide span asks for a zoom below the map floor: the clamp answers 3.
         assertEquals(3, MapCentre.osmFitZoom(180.0, 170.0, 41.6, 1080, 3, 21))
     }
+
+    @Test
+    fun `the OSM centre shift moves the frame off the measured bands`() {
+        // Field 2026-12-28: the framed route centred under the left rail. The visible centre sits
+        // half the left edge east and half the (top - bottom) band below the pixel centre, so the
+        // camera centre goes the other way: west and (bottom - top) above.
+        val (dLat, dLng) = MapCentre.osmCentreShiftDeg(250, 290, 900, 1080, 2400, 12, 41.6)
+        assertTrue("left rail pushes the centre west: $dLng", dLng < 0)
+        assertTrue("bottom card above the top band puts the centre north: $dLat", dLat < 0)
+        val zero = MapCentre.osmCentreShiftDeg(0, 0, 0, 1080, 2400, 12, 41.6)
+        assertEquals(0.0, zero.first, 1e-9)
+        assertEquals(0.0, zero.second, 1e-9)
+    }
 }

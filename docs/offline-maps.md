@@ -36,8 +36,15 @@ Central, Geofabrik) y van marcadas como «medido»; lo que no se pudo medir se m
 > carta OSM con tema OSMARENDER, línea de ruta P5c, raíl por `PhoneOsmControls` y atribución al pie
 > (`tmp/device/2026-12-23-emulator/notes.txt`). **Decisiones del mismo día (3a, 4b)**: el raíl del móvil paga por
 > `PhoneOsmControls` mientras la carta OSM está en pantalla, y la ruta planificada se pinta sobre la
-> carta con `ui/PhoneOsmRouteLayer.kt` (P5c), los mismos colores y anchos que `MapRouteOverlay`
-> lleva sobre la `GoogleMap`. Queda `[hardware]` (la pantalla física de la TFT).
+> carta con `ui/PhoneOsmRouteLayer.kt` (P5c) — **decisión del rider 2026-12-28**: la línea del móvil
+> sigue a la de Google, un solo trazo continuo de `GoogleBlue` sin caja negra y con **capas redondas**
+> en cada segmento para que las juntas no muestren cortes (el `drawPath` de una sola pasada no vale:
+> `AndroidPath` es package-private); la TFT mantiene su amarillo sobre caja negra, otra superficie y
+> otro contrato de legibilidad. Ese mismo día la carta encuadra la ruta fuera de guía
+> (`MapCentre.osmFitZoom`, desde los píxeles medidos con `onGloballyPositioned`) y la centra en el
+> centro del área **visible** (`MapCentre.osmCentreShiftDeg` con las tres bandas medidas: campo
+> 2026-12-28, la ruta encuadrada quedaba centrada bajo el raíl de la izquierda). Queda `[hardware]`
+> (la pantalla física de la TFT).
 
 ## Planteamiento del rider (2026-12-23): la cartografía se elige, no se impone
 

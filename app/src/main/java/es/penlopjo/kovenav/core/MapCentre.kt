@@ -272,4 +272,27 @@ object MapCentre {
         return Math.round(z).toInt().coerceIn(minZoom, maxZoom)
     }
 
+    /** The offset in degrees that moves the centre of the camera onto the centre of the area the
+     *  rider sees (hard rule 4: the bands are measured walls). The pixel centre of the `MapView` is
+     *  not the centre of the frame: the left rail covers [edgeLeftPx], the top band covers
+     *  [edgeTopPx] and the cards cover [edgeBottomPx], so the visible centre sits
+     *  `(edgeLeftPx/2, (edgeTopPx - edgeBottomPx)/2)` pixels away from the pixel centre. Pixels
+     *  become degrees at the zoom the frame just chose, the same conversion the pan uses. */
+    fun osmCentreShiftDeg(
+        edgeLeftPx: Int,
+        edgeTopPx: Int,
+        edgeBottomPx: Int,
+        viewWPx: Int,
+        viewHPx: Int,
+        zoom: Int,
+        centerLatDeg: Double,
+    ): Pair<Double, Double> {
+        require(viewWPx > 0 && viewHPx > 0) { "la ventana del mapa aún no se ha medido: no hay píxeles que encuadrar" }
+        val mpp = 156_543.03392804097 * cos(Math.toRadians(centerLatDeg)) / Math.pow(2.0, zoom.toDouble())
+        val dyPx = (edgeTopPx - edgeBottomPx) / 2.0
+        val dxPx = edgeLeftPx / 2.0
+        val cosLat = cos(Math.toRadians(centerLatDeg))
+        return Pair(dyPx * mpp / 111_320.0, -dxPx * mpp / (111_320.0 * cosLat))
+    }
+
 }
