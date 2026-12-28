@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapTrack
+import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.MapTracks
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.ui.TrackStyles
@@ -305,6 +306,22 @@ class MapRouteOverlay(private val map: GoogleMap) {
             pts,
             marginFraction = if (road.isNotEmpty()) 0.05f else 0.18f,
             minDeg = if (road.isNotEmpty()) 0.004 else 0.02,
+        )
+    }
+
+    /** El encuadre al importar una track (Todo Fase D, D5): el envolvente de las tracks visibles,
+     *  no el de la ruta — una track es contexto, no carretera. El campo 2026-12-28 pidió encuadrar
+     *  la track importada y la puerta caía al encuadre de la ruta (vacía o ajena): ahora la
+     *  razón `track …` de [KoveState.lastFrameReason] manda aquí. */
+    fun frameTracks() {
+        val b = MapTracks.bounds(MapTrackStore.tracks.value) ?: return
+        frame(
+            listOf(
+                LatLng(b.minLat, b.minLng),
+                LatLng(b.maxLat, b.maxLng),
+            ),
+            marginFraction = 0.08f,
+            minDeg = 0.004,
         )
     }
 

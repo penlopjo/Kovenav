@@ -263,7 +263,15 @@ class MapPreviewActivity : ComponentActivity() {
         // the visible area: the pill, the tile column and the cards stay outside it. The first
         // value (0) is not a request: framing at app start would move the camera off the rider.
         lifecycleScope.launch {
-            KoveState.routesFrame.collect { n -> if (n > 0) overview() }
+            KoveState.routesFrame.collect { (n, reason) ->
+                if (n > 0) {
+                    // La razón manda: una track importada encuadra sus tracks (`frameTracks`),
+                    // el resto encuadra la ruta. El campo 2026-12-28 pidió encuadrar la track y
+                    // la puerta caía al encuadre de la ruta, que no tenía nada que ver.
+                    if (reason.startsWith("track ")) overlay?.frameTracks()
+                    else overview()
+                }
+            }
         }
         // The census state is collected by the UI; launching the daily refresh here
         // covers the case where the app was started before the network came up.

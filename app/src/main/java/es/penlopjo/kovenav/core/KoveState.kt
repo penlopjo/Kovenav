@@ -163,10 +163,10 @@ object KoveState {
      * row has to frame twice. The first value is 0 and the collector skips it (framing at app
      * start would move the camera away from the rider before they have a route).
      */
-    val routesFrame = MutableStateFlow(0)
-    /** One framing asked. Logged, so a route that "never appears" can be read in the field log. */
+    val routesFrame = MutableStateFlow(0 to "")
+    /** One framing asked, **with** its reason (`track …` frames the tracks, the rest the route). */
     fun requestRoutesFrame(reason: String) {
-        routesFrame.value += 1
+        routesFrame.value = (routesFrame.value.first + 1) to reason
         KoveLog.add("ruta", "se pide encuadrar la ruta: $reason")
     }
     /**

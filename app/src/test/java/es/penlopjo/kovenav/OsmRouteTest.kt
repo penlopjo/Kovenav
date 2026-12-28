@@ -105,13 +105,13 @@ class OsmRouteTest {
         val pts = listOf(LatLng(40.0, -3.0), LatLng(40.4, -4.0), LatLng(40.2, -3.5))
         OsmRoute.publish(pts, "test")
         assertEquals(pts, KoveState.routeEnvelope.value)
-        assertEquals(before + 1, KoveState.routesFrame.value)
+        assertEquals(before.first + 1, KoveState.routesFrame.value.first)
         // La línea del router es la carretera: el arco está dentro del marco con margen corto.
         val box = MapCentre.frameOf(pts, 0.05f, 0.004)
         assertTrue("la curva del router está en el marco", box.contains(LatLng(40.21, -3.52)))
         assertEquals(listOf(40.0 to -3.0, 40.4 to -4.0, 40.2 to -3.5), OsmRoute.points(pts))
         OsmRoute.publish(emptyList(), "test vacío")
         assertEquals(pts, KoveState.routeEnvelope.value)   // publicar nada no borra la ruta
-        assertEquals(before + 1, KoveState.routesFrame.value)
+        assertEquals(before.first + 1, KoveState.routesFrame.value.first)
     }
 }

@@ -92,10 +92,12 @@ class RouteFrameTest {
     /** The framing is a counter: two presses frame twice, and the app-start value is not a press. */
     @Test
     fun theRoutesAskForTheFramingTwiceAndTheAppStartIsNotAPress() {
-        KoveState.routesFrame.value = 0
+        KoveState.routesFrame.value = 0 to ""
         KoveState.requestRoutesFrame("fin de la tanda")
-        assertEquals(1, KoveState.routesFrame.value)
+        assertEquals(1, KoveState.routesFrame.value.first)
         KoveState.requestRoutesFrame("ruta elegida")
-        assertEquals(2, KoveState.routesFrame.value)
+        assertEquals(2, KoveState.routesFrame.value.first)
+        // La razón viaja con el contador: el último pedido es el que se lee.
+        assertEquals("ruta elegida", KoveState.routesFrame.value.second)
     }
 }
