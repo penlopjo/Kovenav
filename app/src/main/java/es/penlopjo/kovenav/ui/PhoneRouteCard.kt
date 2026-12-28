@@ -255,6 +255,17 @@ internal fun RouteCard(
                     onClick = onCalcVariants,
                 )
             }
+            // La oferta contextual (T4.1, punto 5 del diseño): ruta OFFROAD + carta Google → se
+            // ofrece la carta OSM. Sólo es una oferta: el rider la confirma o la descarta y la app
+            // nunca cambia sola (la regla es `MapSource.offerVisible`, norma dura 3). La puerta
+            // escribe su línea de log desde la superficie que la muestra (norma dura 5).
+            // Encima del censo: con 97 paradas la lista se come la carta entera, y una oferta
+            // debajo de la lista es una oferta que nadie ve (campo 2026-12-28: el log sonaba y la
+            // pantalla no pintaba nada).
+            if (osmOffer) {
+                OsmOfferRow(onAcceptOsm, onDismissOsm)
+                Spacer(Modifier.height(2.dp))
+            }
             if (!emptyCard) {
             // `heightIn`, not `height`: as a weighted child of the planning column the
             // card gets the space the results leave, so a fixed 150 dp list would eat
@@ -336,14 +347,6 @@ internal fun RouteCard(
             // (el motor no tiene paradas que pedir), así que la sección se registra solo con paradas:
             // `SECTION_VARIANTS` vive en la carta de las dos pantallas, y una sección registrada sin
             // filas es una página que el anillo no puede entrar.
-            // La oferta contextual (T4.1, punto 5 del diseño): ruta OFFROAD + carta Google → se
-            // ofrece la carta OSM. Sólo es una oferta: el rider la confirma o la descarta y la app
-            // nunca cambia sola (la regla es `MapSource.offerVisible`, norma dura 3). La puerta
-            // escribe su línea de log desde la superficie que la muestra (norma dura 5).
-            if (osmOffer) {
-                OsmOfferRow(onAcceptOsm, onDismissOsm)
-                Spacer(Modifier.height(2.dp))
-            }
             if (routesOpen && !emptyCard) {
                 // The rows are the routes the engine answered, in ONE row model ([RouteFamily.rowsOf]),
                 // so the phone and the painted Kove card paint the same list with the same keys.
