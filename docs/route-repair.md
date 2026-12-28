@@ -17,9 +17,12 @@ asistente, sin preview — la reparación ocurre en la importación y deja su l�
 
 ## Las cuatro reglas (`core/RouteRepair.kt`, puro, JVM-testeable)
 
-1. **Cortar**: dos puntos consecutivos a más de `JUMP_M = 2000 m` son un hueco entre elementos o
-   tracks (un track grabado pone puntos a metros; una ruta planificada, a cientos de metros). La
-   lista se corta en segmentos.
+1. **Cortar**: la lista se corta en las **fronteras de elemento** (`GpxKml.Kind`: `<rte>` junto a
+   `<trk>`, un track junto al siguiente) y, **dentro de un track grabado**, donde dos puntos
+   consecutivos superan `JUMP_M = 2000 m` (un hueco entre tracks, no un paso). Una ruta
+   planificada (`<rte>`) separa sus `rtept` a kilómetros y eso **no es un hueco**: el campo
+   2026-12-28 importó `01_Vinedos_y_Pisuerga.gpx` (7 `rtept` a km, lazo cerrado) con la regla
+   vieja de saltos y quedó en 1 parada.
 2. **Elegir**: el segmento de **camino más largo** es la línea de verdad (el track denso que el
    rider grabó, no los puntos de ruta viejos que venían encima); empate, el de más puntos. El resto
    se descarta y el log dice cuántos.
@@ -28,8 +31,11 @@ asistente, sin preview — la reparación ocurre en la importación y deja su l�
 4. **Enderezar**: si el camino del segmento supera `ZIGZAG_RATIO = 3` veces la recta inicio→fin,
    los puntos van fuera de orden y una **cadena codiciosa por el vecino más cercano** (desde el
    primer punto, determinista) los recompone — sólo si el camino resultante es estrictamente más
-   corto. Un **bucle cerrado** (inicio = fin) no es zigzag: reordenar un lazo lo rompe. Por encima
-   de `MAX_REORDER = 2000` puntos no se reordena (O(n²); un track denso no zigzaguea).
+   corto **y** el segmento es un track grabado (`Kind.TRK`) o trae coordenadas repetidas antes de
+   dedup (la firma del fichero desordenado). Una ruta planificada en orden no se reordena nunca:
+   su orden es el diseño del rider. Un **bucle cerrado** (inicio = fin) no es zigzag: reordenar un
+   lazo lo rompe. Por encima de `MAX_REORDER = 2000` puntos no se reordena (O(n²); un track denso
+   no zigzaguea).
 
 ## El cableado (`GpxKml.stopsOfText`, la única puerta de importación)
 
