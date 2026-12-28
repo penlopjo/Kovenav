@@ -54,6 +54,10 @@ internal fun MainActivity.importRouteDoor() {
             // polyline: el rider guarda la respuesta y la importa por esta puerta.
             "application/geo+json",
             "application/json",
+            // MIUI/documentui clasifica el .gpx empujado por adb (y algunos gestores) como
+            // «Archivo BIN»: sin este MIME el selector pinta la fila deshabilitada y el rider
+            // no puede elegir su fichero (campo 2026-12-28). El parseo mira el contenido.
+            "application/octet-stream",
         ),
     )
 }
