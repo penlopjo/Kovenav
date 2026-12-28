@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.carriedBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.core.rideFix
 import es.penlopjo.kovenav.core.onRouteCourse
@@ -48,10 +49,12 @@ import kotlinx.coroutines.isActive
  *
  * A diferencia de la TFT (`mirror/TftOsmMap.kt`) aquí **sí** hay ventana: el `MapView` de Mapsforge
  * se hospeda en un `AndroidView` y su `LayerManager` trabaja solo. El seguimiento es el mismo punto
- * que pegó a la carretera la guía (`KoveState.position`), z15 por ahora. Norte arriba fuera de
- * guía (decisión 5a); **heading-up mientras hay guía** (decisión del rider 2026-12-23): la carta
- * gira con el rumbo del GPS crudo, la misma regla que el follow del panel. Los botones del raíl
- * (norte, centrar, zoom) pagan por [PhoneOsmControls] (decisión 3a).
+ * que pegó a la carretera la guía (`KoveState.position`), z15 por ahora. **La carta gira con el
+ * rumbo del GPS crudo, con guía o sin ella** (decisión del rider 2026-12-26, que canceló la 5a
+ * «norte arriba fuera de guía»: sin destino, con seguimiento, la carta no giraba), la misma regla
+ * que el follow del panel (`core/RideFix.kt: mapHeadingBearing`), y el icono del rider lleva
+ * flecha cuando el GPS trae dirección. Los botones del raíl (norte, centrar, zoom) pagan por
+ * [PhoneOsmControls] (decisión 3a).
  *
  * La lección del spike (`ffbfa55`) viaja aquí: la `GraphicFactory` se crea **siempre** con un context
  * real de la aplicación; comprobar `INSTANCE == null` no basta porque nace con context nulo y revienta
@@ -83,6 +86,10 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
     var riderLayer by remember { mutableStateOf<PhoneOsmRiderLayer?>(null) }
     var heading by remember { mutableStateOf(0f) }
+    // El rumbo que lleva la flecha del icono del rider: el del GPS crudo cuando lo trae válido
+    // (parado, conserva el último — la regla de la flecha, `carriedBearing`). Vivo aunque el
+    // norte del raíl bloquee la carta: la flecha señala el camino aunque el mapa esté al norte.
+    var gpsBearing by remember { mutableStateOf<Float?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -133,7 +140,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     // La puerta del rider, en sus palabras: qué zona pinta esta carta. Dentro del cuerpo del
     // efecto, nunca envolviéndolo (la lección del guard de la norma dura 5).
     LaunchedEffect(zone) {
-        KoveLog.add("mapa", "carta OSM del móvil: $zone (norte arriba, z$ZOOM)")
+        KoveLog.add("mapa", "carta OSM del móvil: $zone (gira con el rumbo del GPS, z$ZOOM)")
     }
     // La ruta de la carta: la **misma puerta que la TFT**, `KoveState.routeEnvelope` (la carretera
     // que escriben `NavCoordinator` y `OsmRoute`). No `RouteStore.pointsOf`: las coords de los
@@ -160,10 +167,11 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         val lng = envelope.sumOf { it.longitude } / envelope.size
         mapView?.model?.mapViewPosition?.setCenter(LatLong(lat, lng))
     }
-    // El heading-up con guía (decisión del rider 2026-12-23): mientras la guía corre, la carta gira
-    // con el rumbo del GPS crudo (`rideFix`, la misma regla que la flecha y el follow del panel);
-    // fuera de guía vuelve a norte arriba (decisión 5a). El giro es alrededor del centro de la
-    // ventana; el botón norte del raíl la deja a 0 hasta el siguiente fix, igual que en la TFT.
+    // El heading-up con el rumbo del GPS crudo (`rideFix`, la misma regla que la flecha y el
+    // follow del panel), **con guía o sin ella**: la 5a «norte arriba fuera de guía» la canceló el
+    // rider el 2026-12-26 (sin destino, con seguimiento, la carta no giraba). El giro es alrededor
+    // del centro de la ventana; el botón norte del raíl la deja a 0 hasta el siguiente fix, igual
+    // que en la TFT.
     LaunchedEffect(navRunning, fix, envelope, position, northLock) {
         val view = mapView ?: return@LaunchedEffect
         if (view.width <= 0 || view.height <= 0) return@LaunchedEffect
@@ -184,12 +192,21 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         // ángulo («se gira pero no se orienta en vertical»). La TFT aplica −bearing igual.
         view.model.mapViewPosition.setRotation(Rotation(-b, view.width / 2f, view.height / 2f))
     }
+    // La flecha del icono del rider: el rumbo del GPS cuando lo trae válido (a paso de andar ya
+    // vale), y parado conserva el último — la regla de la flecha (`carriedBearing`).
+    LaunchedEffect(fix) {
+        val f = fix ?: return@LaunchedEffect
+        val b = carriedBearing(f.speedMps, f.bearingDeg, gpsBearing ?: -1f)
+        if (b >= 0f) gpsBearing = b
+    }
     // El icono del rider: la misma palabra que la TFT (punto azul con anillo blanco y halo de
-    // precisión), proyectado a la carta; un repintado pedido para que aparezca con el primer fix.
-    LaunchedEffect(position, riderLayer) {
+    // precisión) y la flecha del rumbo del GPS cuando la trae, proyectado a la carta; un
+    // repintado pedido para que aparezca con el primer fix.
+    LaunchedEffect(position, gpsBearing, riderLayer) {
         val rl = riderLayer ?: return@LaunchedEffect
         rl.dpPx = density.density
         rl.pos = position
+        rl.bearingDeg = gpsBearing
         rl.requestRedraw()
     }
     // El raíl del móvil (norte, centrar, zoom) llega a esta carta por una sola mano: mientras la
@@ -262,8 +279,8 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
 }
 
 /**
- * La carta OSM paga por el espejo con su `MapViewPosition` (norte arriba: bearing y tilt a 0):
- * el mismo contrato que [CameraMirror.PhoneMirror] paga la carta Google en `MapPreviewCamera`.
+ * La carta OSM paga por el espejo con su `MapViewPosition` (el bearing es su rotación viva, el
+ * tilt a 0): el mismo contrato que [CameraMirror.PhoneMirror] paga la carta Google en `MapPreviewCamera`.
  * Pegamento de vista, no estado: la regla del owner y del eco vive en `CameraMirror`.
  */
 private class OsmPhoneMirror(private val view: MapView) : CameraMirror.PhoneMirror {
@@ -272,8 +289,8 @@ private class OsmPhoneMirror(private val view: MapView) : CameraMirror.PhoneMirr
         val c = pos.center ?: return null
         // El espejo lleva el **rumbo** (la dirección que va arriba), no la rotación de la vista:
         // la carta gira a −rumbo (signo de Mapsforge) y la TFT vuelve a girar a −rumbo igual,
-        // así las dos superficies pintan el mismo mundo. Fuera de guía el rumbo es 0 (norte
-        // arriba, decisión 5a).
+        // así las dos superficies pintan el mismo mundo. Con la 5a cancelada (rider 2026-12-26)
+        // el rumbo ya no es 0 fuera de guía: la TFT copia el giro haya o no destino.
         val course = ((-pos.rotation.degrees) % 360f + 360f) % 360f
         return CamSnap(c.latitude, c.longitude, pos.zoomLevel.toFloat(), course, 0f, 0)
     }

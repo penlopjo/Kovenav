@@ -134,13 +134,16 @@ la `NavigationView` del SDK mientras diga Google, y la carta descargada cuando d
 vive en los stores (`MapSourceStore.source` + `OfflineMapsStore.library`), no en el layout: el
 `AndroidView`/`PhoneOsmMap` sólo lee los Flows (norma dura 3). Con OSM, `ui/PhoneMapOsm.kt` aloja un
 `MapView` de Mapsforge con el mismo `.map` y el mismo tema (OSMARENDER) que la TFT, siguiendo
-`KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — a z15: norte
-arriba fuera de guía y **heading-up mientras hay guía** (decisión del rider 2026-12-23): el
-rumbo manda el GPS cuando trae rumbo válido (a paso de andar o más); parado, o con un proveedor
-que no manda rumbo, gira el rumbo de la ruta sobre el punto proyectado (`onRouteCourse`, sólo
-con el rider pegado a la ruta); la vista gira a −rumbo porque el lienzo de Mapsforge gira horario
-con `rotation.degrees`, y el espejo lleva el rumbo, no la rotación cruda;
-sin ruta se conserva el último rumbo válido y fuera de guía vuelve norte arriba. Sin zona
+`KoveState.position` — el punto pegado a la carretera, el mismo que mide el radar — a z15:
+**la carta gira con el rumbo del GPS crudo, con guía o sin ella** (decisión del rider 2026-12-26,
+que canceló la 5a «norte arriba fuera de guía»: sin destino, con seguimiento, la carta no giraba):
+el rumbo manda el GPS cuando trae rumbo válido (a paso de andar o más); parado, o con un proveedor
+que no manda rumbo, con guía gira el rumbo de la ruta sobre el punto proyectado (`onRouteCourse`,
+sólo con el rider pegado a la ruta) y sin guía se conserva el último rumbo válido; la vista gira a
+−rumbo porque el lienzo de Mapsforge gira horario con `rotation.degrees`, y el espejo lleva el
+rumbo, no la rotación cruda. El icono del rider (`ui/PhoneOsmRiderLayer.kt`) lleva **flecha**
+cuando el GPS trae dirección — el mismo chevron de la tabla (`PositionArrow.SHAPE`), girado al
+rumbo en el espacio de mundo — y queda en punto sin ella. Sin zona
 descargada la sala muestra la palabra suave y una sola línea de log (`mapa:`),
 porque el aviso contextual ya lo dio Ajustes al conmutar.
 
@@ -177,12 +180,12 @@ waypoints de la ruta: el `MapView` de Mapsforge no sabe dónde está el rider y 
 sobre (0,0). Cuando el punto llega, el seguimiento manda.
 
 Lo que **no** cambia: la guía, la carta de giros, los POIs y el radar los siguen mandando el SDK y
-sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing: norte arriba fuera de
-guía (decisión 5a de la carta de planificación); **mientras hay guía la carta gira con el rumbo**
-(decisión del rider 2026-12-23, `core/RideFix.kt: mapHeadingBearing`, la misma regla de la flecha
-y del follow del panel), y el bearing que esta carta publica al espejo es su rotación viva, así la
-TFT copia el giro por la puerta de siempre. El botón norte del raíl la deja a 0 hasta el siguiente
-fix, igual que en la TFT.
+sus Flows; el motor no cambia, cambia la cartografía de fondo. Y el bearing: **la carta gira con
+el rumbo del GPS crudo con guía o sin ella** (decisión del rider 2026-12-26, que canceló la 5a
+«norte arriba fuera de guía»; antes, `core/RideFix.kt: mapHeadingBearing`, la misma regla de la
+flecha y del follow del panel), y el bearing que esta carta publica al espejo es su rotación viva,
+así la TFT copia el giro por la puerta de siempre. El botón norte del raíl la deja a 0 hasta el
+siguiente fix, igual que en la TFT.
 
 ## Comprobaciones
 

@@ -40,30 +40,36 @@ const val MOVING_MPS = 1.5f
 fun carriedBearing(fixSpeed: Float, fixBearing: Float, lastValidBearing: Float): Float =
     if (fixSpeed > MOVING_MPS && fixBearing >= 0f) fixBearing else lastValidBearing
 
-/**
- * El rumbo que lleva la cámara del mapa: **heading-up mientras hay guía** (decisión del rider
- * 2026-12-23: «si hay un guiado, siempre se pone mirando al norte. No gira.» era la queja) y
- * norte arriba fuera de guía (decisión 5a de la carta de planificación). El rumbo sale del GPS
- * crudo con la misma regla de la flecha y del follow del panel ([carriedBearing]); sin fix válido
- * queda 0, no −1: una cámara con rumbo −1 giraría a los cuarenta grados al primer fotograma.
- * Pura, para que la prueba JVM la camine.
- */
+/** La velocidad por encima de la cual un fix con rumbo ya gira la carta (m/s ≈ 1,8 km/h):
+ * por debajo, el rumbo crudo es ruido de un GPS parado. */
 const val WALKING_MPS = 0.5f
 
+/**
+ * El rumbo que lleva la cámara del mapa: **heading-up con el rumbo del GPS**, con guía o sin
+ * ella. La queja del campo (2026-12-26) canceló la decisión 5a («norte arriba fuera de guía»):
+ * sin destino, con seguimiento del GPS, la carta seguía la posición pero no giraba. El rumbo
+ * sale del GPS crudo con la misma regla de la flecha y del follow del panel ([carriedBearing]);
+ * parado o con un proveedor que no manda rumbo, con guía gira el rumbo de la ruta
+ * ([routeBearing]) y sin él se conserva el último rumbo válido. Sin rumbo válido queda 0, no
+ * −1: una cámara con rumbo −1 giraría a los cuarenta grados al primer fotograma.
+ * Pura, para que la prueba JVM la camine.
+ */
 fun mapHeadingBearing(
     guiding: Boolean,
     fix: RideFix?,
     lastValidBearing: Float,
     routeBearing: Float? = null,
 ): Float {
-    if (!guiding) return 0f
-    // Un rumbo válido a paso de andar ya gira la carta: medido 2026-12-23, fix a 1,1 m/s con
-    // rumbo crudo 90 que MOVING_MPS (1,5) descartaba y la carta se quedaba al norte con el
-    // seguimiento hecho. En la moto manda el GPS; parado, o con un proveedor que no manda rumbo
-    // (medido el mismo día: escritorio con 0,1 m/s y rumbo crudo −1), gira el rumbo de la ruta
-    // ([routeCourseBearing]) y, sin él, se conserva el último rumbo válido.
+    // Un rumbo válido a paso de andar ya gira la carta, con guía o sin ella: medido 2026-12-23,
+    // fix a 1,1 m/s con rumbo crudo 90 que MOVING_MPS (1,5) descartaba y la carta se quedaba al
+    // norte con el seguimiento hecho. En la moto manda el GPS; parado, o con un proveedor que no
+    // manda rumbo (medido el mismo día: escritorio con 0,1 m/s y rumbo crudo −1), con guía gira
+    // el rumbo de la ruta ([routeBearing]) y, sin él, se conserva el último rumbo válido.
     if (fix != null && fix.speedMps > WALKING_MPS && fix.bearingDeg >= 0f) return fix.bearingDeg
-    val b = routeBearing ?: carriedBearing(fix?.speedMps ?: 0f, fix?.bearingDeg ?: -1f, lastValidBearing)
+    // El rumbo de la ruta solo entra con guía: sin destino no hay camino que imite, y el último
+    // rumbo válido es lo que conserva la carta cuando el GPS se para.
+    val b = (if (guiding) routeBearing else null)
+        ?: carriedBearing(fix?.speedMps ?: 0f, fix?.bearingDeg ?: -1f, lastValidBearing)
     return if (b < 0f) 0f else b
 }
 

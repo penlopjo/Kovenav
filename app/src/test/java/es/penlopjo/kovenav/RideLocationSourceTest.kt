@@ -70,17 +70,21 @@ class RideLocationSourceTest {
         assertEquals(235f, carriedBearing(-1f, 12f, 235f), 0f)
     }
 
-    @Test fun map_heading_is_heading_up_while_guiding_and_north_up_without_it() {
+    @Test fun map_heading_is_heading_up_with_the_gps_bearing_guiding_or_not() {
         // Con guía (decisión del rider 2026-12-23): la cámara gira con el rumbo del fix.
         assertEquals(90f, mapHeadingBearing(true, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 0f), 0f)
-        // Sin guía: norte arriba (decisión 5a de la carta de planificación).
-        assertEquals(0f, mapHeadingBearing(false, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 90f), 0f)
+        // Sin destino pero con seguimiento (decisión del rider 2026-12-26, cancela la 5a): el
+        // rumbo del GPS también gira la carta.
+        assertEquals(90f, mapHeadingBearing(false, RideFix(41.0, -4.0, 5f, 90f, 3f, 1L), 90f), 0f)
         // Parado con guía: conserva el último rumbo válido (la regla de la flecha).
         assertEquals(235f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f), 0f)
+        // Parado sin destino: también lo conserva, y el rumbo de la ruta no entra.
+        assertEquals(235f, mapHeadingBearing(false, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f, 90f), 0f)
         // Sin fix: conserva el último rumbo válido que lleva el estado (norte si aún no ha
         // girado), nunca −1: perder el GPS no volta la carta de golpe.
         assertEquals(235f, mapHeadingBearing(true, null, 235f), 0f)
         assertEquals(0f, mapHeadingBearing(true, null, 0f), 0f)
+        assertEquals(235f, mapHeadingBearing(false, null, 235f), 0f)
     }
 
     @Test fun a_moving_fix_without_bearing_keeps_the_last_one() {
@@ -132,7 +136,7 @@ class RideLocationSourceTest {
         assertEquals(90f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 0f, 90f), 0f)
         // Sin ruta y sin rumbo: norte arriba, no −1.
         assertEquals(0f, mapHeadingBearing(true, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 0f, null), 0f)
-        // Fuera de guía: norte arriba aunque haya rumbo de ruta.
-        assertEquals(0f, mapHeadingBearing(false, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f, 90f), 0f)
+        // Fuera de guía el rumbo de la ruta no entra: conserva el último rumbo válido (235).
+        assertEquals(235f, mapHeadingBearing(false, RideFix(41.0, -4.0, 0f, -1f, 3f, 1L), 235f, 90f), 0f)
     }
 }

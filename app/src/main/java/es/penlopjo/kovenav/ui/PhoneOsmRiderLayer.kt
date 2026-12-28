@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.LatLng
 import org.mapsforge.core.graphics.Canvas
 import org.mapsforge.core.graphics.Paint
+import org.mapsforge.core.graphics.Path
 import org.mapsforge.core.graphics.Style
 import org.mapsforge.core.model.BoundingBox
 import org.mapsforge.core.model.Point
@@ -11,6 +12,7 @@ import org.mapsforge.core.model.Rotation
 import org.mapsforge.core.util.MercatorProjection
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.layer.Layer
+import es.penlopjo.kovenav.core.PositionArrow
 import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.GoogleBlue
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -28,6 +30,11 @@ import es.penlopjo.kovenav.ui.theme.RiderHalo
  * mismo alrededor del pivote, así que aquí no hay rotación que añadir — cada punto cae en
  * `píxel-de-mundo − topLeftPoint`, con `mapSize` del zoom de la capa. La cámara sigue al rider,
  * así que el punto nace sobre el rider esté donde esté la cámara.
+ *
+ * Y la flecha (petición del rider 2026-12-26: «una flecha y un punto si hay una dirección en el
+ * GPS»): el mismo chevron de la tabla (`PositionArrow.SHAPE`, el del raíl y de la TFT), girado al
+ * rumbo del GPS en el espacio de mundo — con la carta al rumbo queda arriba, con el norte del
+ * raíl bloqueado señala el camino. Sin rumbo válido el icono queda en punto.
  */
 internal class PhoneOsmRiderLayer(factory: AndroidGraphicFactory) : Layer() {
 
@@ -38,6 +45,10 @@ internal class PhoneOsmRiderLayer(factory: AndroidGraphicFactory) : Layer() {
     /** Píxeles por dp de la ventana, para pagar los radios en el tamaño real. */
     @Volatile
     var dpPx = 3f
+
+    /** El rumbo del GPS que lleva la flecha; `null` hasta que el GPS trae dirección: solo el punto. */
+    @Volatile
+    var bearingDeg: Float? = null
 
     private val halo: Paint = factory.createPaint().apply {
         setStyle(Style.FILL)
@@ -51,6 +62,7 @@ internal class PhoneOsmRiderLayer(factory: AndroidGraphicFactory) : Layer() {
         setStyle(Style.FILL)
         setColor(GoogleBlue.toArgb())
     }
+    private val arrowPath: Path = factory.createPath()
 
     override fun draw(
         boundingBox: BoundingBox,
@@ -68,7 +80,34 @@ internal class PhoneOsmRiderLayer(factory: AndroidGraphicFactory) : Layer() {
         val y = MercatorProjection.latitudeToPixelY(p.latitude, mapSize) - topLeftPoint.y
         val dotR = KoveSize.TILE * dpPx * 0.32f
         canvas.drawCircle(x.toInt(), y.toInt(), (dotR * 2.4f).toInt(), halo)
+        // La flecha del rumbo, girada al rumbo del GPS en el espacio de mundo: el `LayerManager`
+        // ya rota el lienzo por la vista (−rumbo), así que con la carta al rumbo la flecha queda
+        // arriba y con el norte del raíl bloqueado señala el camino sobre el norte. Sin rumbo
+        // válido el icono queda en punto, sin flecha inventada.
+        val bear = bearingDeg
+        if (bear != null) {
+            val s = dotR * ARROW_SIZE
+            // `MercatorProjection` devuelve `double` en 0.25: el chevron y la rotación se pagan
+            // en `float`, la unidad del lienzo de Mapsforge.
+            val cx = x.toFloat()
+            val cy = y.toFloat()
+            canvas.save()
+            canvas.rotate(bear, cx, cy)
+            arrowPath.clear()
+            PositionArrow.SHAPE.forEachIndexed { i, (ux, uy) ->
+                val ax = cx + (ux - 0.5f) * s
+                val ay = cy + (uy - 0.5f) * s
+                if (i == 0) arrowPath.moveTo(ax, ay) else arrowPath.lineTo(ax, ay)
+            }
+            arrowPath.close()
+            canvas.drawPath(arrowPath, ring)
+            canvas.drawPath(arrowPath, dot)
+            canvas.restore()
+        }
         canvas.drawCircle(x.toInt(), y.toInt(), dotR.toInt(), ring)
         canvas.drawCircle(x.toInt(), y.toInt(), (dotR * 0.78f).toInt(), dot)
     }
 }
+
+/** El cuadrado del chevron en radios del punto: la punta sale ~1,5 puntos por delante del anillo. */
+private const val ARROW_SIZE = 3f
