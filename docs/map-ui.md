@@ -187,6 +187,18 @@ flecha y del follow del panel), y el bearing que esta carta publica al espejo es
 así la TFT copia el giro por la puerta de siempre. El botón norte del raíl la deja a 0 hasta el
 siguiente fix, igual que en la TFT.
 
+## El pan del dedo pausa al seguidor de la carta OSM (campo 2026-12-29)
+
+Queja del rider: «cuando estoy en el mapa de OSM y hago pan con el dedo, el seguidor se para
+hasta que le vuelvo a dar al botón de seguimiento». La regla vive en `core/MapCentre.kt`
+(`osmFollowStep`, pura y con test JVM): el pan **pausa** al seguidor cuando el centro de la carta
+se aleja más de 40 m del rider (un pan de verdad, no el temblor del GPS); parado, la carta no se
+vuelve bajo el dedo; en cuanto la moto se anda más de 5 m desde el punto de pausa, el seguidor
+**vuelve solo** al rider en el siguiente fix. `◎` (recenter) rearma siempre: la puerta manda sobre
+la pausa. El cerco viejo se conserva: con ruta cargada y fuera de guía el cuadro es de la ruta, el
+seguidor OSM no manda. Las dos transiciones escriben línea de log (`carta OSM: pan del rider…`,
+`carta OSM: la moto se mueve…`), norma dura 5.
+
 ## Comprobaciones
 
 Tras tocar teja, bloque o filas: `powershell -File tools/ring-keys.ps1` (la carta registra

@@ -305,4 +305,18 @@ class MapCentreTest {
         // No envelope, nothing to compare against.
         assertFalse(MapCentre.cameraParkedOnRider(17.0, null))
     }
+
+    @Test
+    fun `el pan pausa al seguidor de la OSM y la moto lo reanuda sola`() {
+        // Sin pan: el seguidor manda y centra en el rider.
+        assertEquals(MapCentre.OsmFollowStep.FOLLOW_RIDER, MapCentre.osmFollowStep(false, 3.0, 0.0))
+        // El dedo pan: el centro queda lejos del rider y el seguidor se pausa.
+        assertEquals(MapCentre.OsmFollowStep.HOLD_PAN, MapCentre.osmFollowStep(false, 120.0, 0.0))
+        // Parado tras el pan: la carta no vuelve bajo el dedo.
+        assertEquals(MapCentre.OsmFollowStep.HOLD_PAN, MapCentre.osmFollowStep(true, 120.0, 2.0))
+        // La moto se ando 5 m desde el punto de pausa: el seguidor vuelve al rider.
+        assertEquals(MapCentre.OsmFollowStep.RESUME, MapCentre.osmFollowStep(true, 120.0, 6.0))
+        // Un metro no es moverse: sigue en pausa (histéresis del umbral de 5 m).
+        assertEquals(MapCentre.OsmFollowStep.HOLD_PAN, MapCentre.osmFollowStep(true, 120.0, 4.9))
+    }
 }
