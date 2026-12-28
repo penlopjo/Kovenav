@@ -359,6 +359,13 @@ object KoveState {
      *  escalada (voz + buecer por `RideAlerter`). Sólo con guía del SDK: con caminos legales el
      *  ajuste lo dice. Los umbrales se ajustan en campo ([campo]). */
     val speedAlertEnabled = MutableStateFlow(false)
+    /** El guarda de la ruta sin guía (Todo Fase D, D1): **apagado por defecto**; el interruptor de
+     *  Ajustes lo escribe y lo persiste (`MainActivity.KEY_TRACK_GUARD`). Lo lee `TrackWatcher`:
+     *  encendido, avisa con voz y buecer cuando el rider se sale de la línea (más de 1 km) o va
+     *  en dirección contraria (más de 120°) rodando sobre una ruta **sin guía** del SDK ni del
+     *  router OSM. La regla pura vive en `TrackGuard` (`TrackGuardTest`); con guía, los avisos
+     *  son los de siempre (el SDK recalcula solo y `OsmGuide` dice «fuera de la ruta»). */
+    val trackGuardEnabled = MutableStateFlow(false)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the

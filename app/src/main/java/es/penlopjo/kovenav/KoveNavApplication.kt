@@ -18,6 +18,7 @@ import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.NightWatcher
 import es.penlopjo.kovenav.core.TripWatcher
+import es.penlopjo.kovenav.core.TrackWatcher
 import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
@@ -140,6 +141,11 @@ class KoveNavApplication : Application() {
         // carta, y avisan de las curvas cerradas con voz y buecer (`RideAlerter`); quedan
         // dormidas hasta que su interruptor de Ajustes enciende `curveAlertEnabled`.
         CurveWatcher.start(this)
+        // El guarda de la ruta sin guía (Todo Fase D, D1): muestrea la posición (con velocidad,
+        // T0.4) y la carta, y avisa con voz y buecer cuando el rider se sale de la línea o va en
+        // dirección contraria rodando **sin guía**; queda dormido hasta que su interruptor de
+        // Ajustes enciende `trackGuardEnabled`. Con guía del SDK o del router OSM, se calla.
+        TrackWatcher.start(this)
         // El mantenimiento (Todo T2.7): el fichero se carga al arrancar (elementos y contadores
         // del odómetro) y el watcher los mantiene vivos (rebaje con BLE, km GPS sin él) y avisa
         // al conectar la moto si hay algo debido o pronto.
@@ -202,5 +208,7 @@ class KoveNavApplication : Application() {
             prefs.getBoolean(MainActivity.KEY_CURVE_ALERT, false)
         KoveState.speedAlertEnabled.value =
             prefs.getBoolean(MainActivity.KEY_SPEED_ALERT, false)
+        KoveState.trackGuardEnabled.value =
+            prefs.getBoolean(MainActivity.KEY_TRACK_GUARD, false)
     }
 }

@@ -381,6 +381,7 @@ class MainActivity : ComponentActivity() {
                 onToggleMessageSender = { toggleMessageSenderDoor() },
                 onToggleCurveAlert = { toggleCurveAlertDoor() },
                 onToggleSpeedAlert = { toggleSpeedAlertDoor() },
+                onToggleTrackGuard = { toggleTrackGuardDoor() },
                 onPickSosContact = { pickSosContactDoor() },
                 onTestSos = { testSosDoor() },
                 onVoiceSearch = { voiceSearchDoor() },
@@ -470,6 +471,8 @@ class MainActivity : ComponentActivity() {
         const val KEY_CURVE_ALERT = "curve_alert_enabled"
         /** El aviso de velocidad (Todo T2.6): apagado por defecto; el interruptor de Ajustes lo persiste. */
         const val KEY_SPEED_ALERT = "speed_alert_enabled"
+        /** El guarda de la ruta sin guía (Todo Fase D, D1): apagado por defecto; el interruptor de Ajustes lo persiste. */
+        const val KEY_TRACK_GUARD = "track_guard_enabled"
         /** The camera mirror switch: one camera for the phone map and the TFT panel. */
         const val KEY_MIRROR = "mirror_camera"
         /** El modo de encajar el teléfono en la TFT ([MirrorFrame.FIT] / [MirrorFrame.STRETCH]). */

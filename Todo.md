@@ -630,6 +630,55 @@ la API oficial (con clave) está detrás del mismo desafío y parte de los GPX e
 
 ---
 
+## Fase D: funcionalidades que trae DMD2 (añadida el 2026-12-28)
+
+Comparativa con DMD2 (dmdnavigation.com/dmd2-app, 2026-12-28; evidencia en
+`tmp/sweeps/2026-12-28-dmd2/`): funcionalidades que DMD2 propone y KoveNav no tiene, sin
+servidor, integradas en la app actual (regla del rider: no duplicar, sí mejorar). Orden por
+valor/esfuerzo; una tarea cada vez, respetando dependencias.
+
+### D1 [x] Guarda de la ruta sin guía (fuera de ruta + dirección contraria)
+**Depende de:** T0.4 (RideFix), T0.5 (RideAlerter).
+- [x] `core/TrackGuard.kt`: regla pura — fuera de ruta a >1 km de la línea (el mismo 1 km que
+  `OsmGuide` y el radar); dirección contraria a >120° entre el rumbo del rider y el del segmento,
+  sólo en movimiento (≥1.5 m/s) y con rumbo válido. Una sola proyección (`RoadPois.projectFull`).
+- [x] `core/TrackWatcher.kt`: muestreo (patrón de `CurveWatcher`); episodio una vez por salida
+  (`fuerruta:<n>`), histéresis de ~3 s para la dirección (`direccion:<n>`); voz + buecer + una
+  línea de log por aviso (norma dura 5, área `ruta`). Se calla con guía del SDK (`navRunning`) o
+  del router OSM (`osmRiding`): ellos ya tienen su fuera de ruta.
+- [x] Interruptor «Guarda de la ruta» en Ajustes → «Avisos en ruta» (`toggleTrackGuardDoor`,
+  `KEY_TRACK_GUARD`), apagado por defecto; `TrackGuardTest` (10); doc en `docs/route-line.md`.
+- [ ] [campo] Ajustar umbrales (1 km, 120°, 3 s) y probar la voz y el buecer en la moto.
+
+### D2 [ ] Avisos AEMET (España) en ruta
+Primer «módulo por país» (DMD2: PT Avisos, Catalunya Pla Alfa, France Vigilance). Avisos de
+weather severo en la ruta: regla pura en `core/` + watcher + banner y voz (`RideAlerter`).
+Independiente de D1 (comparte la maquinaria de avisos de T0.5).
+
+### D3 [ ] Búsqueda de POI offline en la carta OSM
+Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Complementa T4.1.
+
+### D4 [ ] Route Repair
+Reconstruir puntos de ruta GPX rotos desde la geometría del track (asistente de DMD2): snapping
+y reordenación, regla pura en `core/`.
+
+### D5 [ ] Gestor GPX multi-fichero
+Mostrar/ocultar/invertir varias tracks y estilo por fichero (color/ancho/transparencia). UI más
+grande, al final.
+
+**Ya cubierto, no hace tarea:** curvas en track plano (`CurveWatcher` funciona sin guía),
+radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando
+del manillar Kove, SOS por caída.
+
+**Descartado/aplazado (con motivo):** routing offline (motor empaquetado, enorme), hillshading/
+curvas de nivel (DEM), capas meteorológicas en el mapa (Open-Meteo no da teselas; D2 lo cubre en
+parte), tarjetas arrastrables y controles de render (UI grande, pulido), home dashboard (UI
+grande, poco valor), perfiles de rider (una sola moto), eventos/trip sharing/grupos (necesitan
+servidor/HUB), OBD/TPMS/cámaras de acción (hardware descartado por el rider, §5), iPhone ANCS
+(el rider es Android), mandos múltiples (sólo el manillar Kove), Improve OSM y voice notes (nicho).
+
+---
+
 ## 5. Fuera de alcance
 - Historial, grabación y estadísticas de viajes (descartado por el rider el 2026-12-22).
 - Control desde los botones del manillar: la TFT no los transmite (cerrado el 2026-12-08).
@@ -708,3 +757,4 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T3.3 Curvas | [x] | |
 | T4.1 Offline | [ ] | |
 | T4.2 Roadbook | [ ] | sí |
+| D1 Guarda de ruta | [x] | sí |

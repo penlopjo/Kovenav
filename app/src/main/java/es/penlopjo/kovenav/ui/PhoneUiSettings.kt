@@ -260,6 +260,7 @@ internal fun PhoneUiSettingsScreen(
     // sólo existe con la guía del SDK: con caminos legales el texto lo dice.
     val curveAlertEnabled by KoveState.curveAlertEnabled.collectAsState()
     val speedAlertEnabled by KoveState.speedAlertEnabled.collectAsState()
+    val trackGuardEnabled by KoveState.trackGuardEnabled.collectAsState()
     val legalPaths by KoveState.legalPathsOnly.collectAsState()
     Section("Avisos en ruta") {
         Row(
@@ -302,6 +303,26 @@ internal fun PhoneUiSettingsScreen(
                 "Exceso de velocidad (leve a 15%, grave a 30% por encima del límite), " +
                     "con la guía del SDK. Un aviso por escalada."
             },
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleTrackGuard() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Guarda de la ruta",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("Guarda", trackGuardEnabled)
+        }
+        Text(
+            "Avisa con voz y buecer cuando la ruta no lleva guía: a más de un kilómetro de la " +
+                "línea o yendo en dirección contraria. Un aviso por salida; con guía del SDK o " +
+                "por caminos legales, se calla.",
             fontSize = KoveSp.META.sp,
             color = kovePalNow().soft,
         )

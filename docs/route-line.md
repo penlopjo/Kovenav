@@ -202,6 +202,37 @@ ocultación; y **el estado literal de las dos superficies en la línea** (los tr
 vieja mezclaban son tres líneas distintas, y `sin guiar` es la palabra que B1 necesita). **Physical test required**: arrancar la guía, salirse de la carretera, ver que la carta
 desaparece y la línea sigue pintando la nueva carretera con la flecha movida sobre la nueva línea.
 
+## El guarda de la ruta sin guía (`core/TrackGuard.kt` + `core/TrackWatcher.kt`)
+
+El recálculo interno y la guía OSM (`OsmGuide.offRoute`) vigilan al rider cuando **hay guía**.
+Cuando la ruta está cargada **sin guía** —un GPX importado, puntos en orden, con el rider rodando
+sobre la línea que lleva— hasta Todo Fase D (D1) nadie miraba: se salía de la línea o se iba en
+dirección contraria sin que la app dijera nada.
+
+`TrackGuard.stateOf` es la regla pura sobre **una sola proyección** (`RoadPois.projectFull`, la
+misma del radar, el progreso y la guía OSM: dos proyecciones pondrían el aviso y la carta en
+metros distintos): **fuera de ruta** a más de `OFF_ROUTE_KM` = 1 km de la línea (el mismo número
+que `OsmGuide` y el radar: una regla para toda la app); **dirección contraria** cuando la
+diferencia entre el rumbo del rider y el del segmento supera `WRONG_WAY_DEG` = 120°, sólo en
+movimiento (≥ `MIN_SPEED_MPS` = 1.5 m/s, el umbral de `carriedBearing`) y con rumbo válido
+(`bearingDeg ≥ 0`; parado o sin dato no hay dirección que juzgar).
+
+`TrackWatcher` muestrea (el patrón de `CurveWatcher`: posición con velocidad, ruta, carta, guía e
+interruptor) y da **un aviso por suceso**: fuera de ruta al cruzar la línea (episodio
+`fuerruta:<n>`, contador por salida —la siguiente salida vuelve a avisar), dirección contraria
+tras **tres comprobaciones seguidas** (~3 s, para que un cruce o una curva en L no la disparen).
+Con la guía del SDK (`navRunning`) o la del router OSM (`osmRiding`) el guarda se calla: ellos ya
+tienen su fuera de ruta (recálculo del SDK, `OsmGuide` + `OsmRecalc`), una regla por superficie y
+ninguna voz que se pise. Parado no hay aviso: el guarda vigila una **marcha**. La voz es
+`RideAlerter` («Estás fuera de la ruta» —las mismas palabras que `OsmVoice.OFF_TEXT`— y «Vas en
+dirección contraria a la ruta») con buecer aunque la voz esté apagada (regla de T0.5), y cada
+aviso escribe **una línea de log** (norma dura 5, área `ruta`).
+
+El interruptor **«Guarda de la ruta»** está en Ajustes → «Avisos en ruta»
+(`toggleTrackGuardDoor`, `KEY_TRACK_GUARD`), **apagado por defecto** como el resto de avisos
+(T2.6); sólo móvil, sin clave de anillo: el panel nunca pinta Ajustes. Regla pura: `TrackGuardTest`
+(10). Los umbrales (1 km, 120°, 3 s) se ajustan en campo ([campo]).
+
 ## El par (kmNow, totalKm) es de una sola boca
 
 La línea de la izquierda lee el par (`RouteLine.progress`), y el road km del SDK **sólo manda con

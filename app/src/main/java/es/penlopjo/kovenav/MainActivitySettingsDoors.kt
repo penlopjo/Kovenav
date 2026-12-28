@@ -125,6 +125,21 @@ internal fun MainActivity.toggleSpeedAlertDoor() {
     )
 }
 
+// El interruptor **Guarda de la ruta** (Todo Fase D, D1): escribe el único Flow
+// (`KoveState.trackGuardEnabled`) y lo persiste; `TrackWatcher` lee el Flow (no hay servicio que
+// arrancar). Una línea de log por cambio, en las palabras que el rider lee. Sólo móvil (sin
+// clave de anillo): el panel nunca pinta Ajustes. Sólo sin guía: con la del SDK o la del router
+// OSM los avisos son los de siempre.
+internal fun MainActivity.toggleTrackGuardDoor() {
+    val on = !KoveState.trackGuardEnabled.value
+    KoveState.trackGuardEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_TRACK_GUARD, on) }
+    KoveLog.add(
+        "ruta",
+        if (on) "guarda de la ruta encendido (voz y buecer al salir de la ruta o ir en dirección contraria, sin guía)" else "guarda de la ruta apagado",
+    )
+}
+
 /** Pide los dos permisos en tiempo de ejecución que el SOS necesita: `SEND_SMS`
  *  (enviar el mensaje) y `READ_CONTACTS` (leer el número del contacto elegido con
  *  el selector del sistema). Sólo pregunta los que no están concedidos; el resultado

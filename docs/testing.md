@@ -428,6 +428,13 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
 - `SpeedAlertTest` (3) — el aviso de velocidad (Todo T2.6) en código **puro**: `NONE` nunca avisa,
   sólo se avisa en escalada (la misma severidad no se repite, sin vuelta atrás) y las palabras del
   log y la voz son las del rider. Los umbrales del SDK (15 %/30 %/20 s) se ven en campo.
+- `TrackGuardTest` (10) — el guarda de la ruta sin guía (Todo Fase D, D1) en código **puro**: a más
+  de 1 km de la línea es fuera de ruta (el mismo 1 km que `OsmGuide`), a 84 m dentro; la dirección
+  contraria sólo se juzga en movimiento (≥ 1.5 m/s) y con rumbo válido (parado o `-1` no se juzga);
+  180° contra rumbo 0 es en contra, 90° (curva en L) no; 119° no avisa y 121° sí; la diferencia
+  angular que cruza el norte no tiene costura (350↔10 son 20); sin dos puntos no hay línea que
+  guardar. El watcher (episodio una vez por salida, histéresis de ~3 s, voz + buecer + log) es
+  cableado y su puerta se ve en campo por sus líneas de log.
 - `MaintenanceTest` (12) — el mantenimiento (Todo T2.7) en código **puro**: los elementos por
   defecto nacen **sin intervalos inventados** (intervalo 0 = «sin ajustar», el progreso es `null`),
   el progreso y el estado siguen al odómetro (el borde exacto del 80 % ya es «pronto»),
