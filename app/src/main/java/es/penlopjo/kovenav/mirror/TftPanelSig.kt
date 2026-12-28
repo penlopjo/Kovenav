@@ -1,5 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
+import es.penlopjo.kovenav.core.AemetAlerts
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -94,6 +96,11 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         // escribe en `core` (vacío si no hay amenaza), la misma mesa que pinta la carta del teléfono.
         // Un aviso que se enciende o cambia repinta sólo la sección `tiempo` (`PanelLayers.WEATHER`).
         weatherWarning = WeatherPlan.threatLine(WeatherWatcher.weather.value).orEmpty(),
+        // **La firma del aviso AEMET en ruta** (Todo Fase D, D2): el texto que [AemetAlerts.cardLine]
+        // escribe en `core` (vacío si no hay aviso activo que pise la ruta), la misma mesa que pinta la
+        // carta del teléfono. Un aviso que se enciende o cambia repinta sólo la sección `avisos`
+        // (`PanelLayers.AEMET`), el latido de la GPS no lo toca.
+        aemetWarning = AemetAlerts.cardLine(AemetAlertWatcher.alerts.value).orEmpty(),
         // **La firma del rumbo a la siguiente parada** (Todo T2.1): el texto que [WaypointBearing.label]
         // escribe en `core` (vacío si no hay parada), la misma mesa que pinta el lectura del teléfono.
         // Un rumbo que cambia repinta sólo la sección `rumbo` (`PanelLayers.WAYPOINT`), el latido de la

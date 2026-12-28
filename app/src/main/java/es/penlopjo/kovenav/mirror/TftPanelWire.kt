@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.mirror
 
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
@@ -37,6 +38,10 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         // (core, a demanda al abrir la sección) y la firma los firma como texto pintado (`weatherWarning`),
         // así que un evento del Flow repinta sólo la sección `tiempo` si el texto cambió (norma dura 3).
         scope.launch { WeatherWatcher.weather.collect { renderAll() } }
+        // El aviso AEMET en ruta (Todo Fase D, D2): los avisos los publica `AemetAlertWatcher`
+        // (core) y la firma los firma como texto pintado (`aemetWarning`), así que un aviso nuevo
+        // repinta sólo la sección `avisos` si el texto cambió (norma dura 3).
+        scope.launch { AemetAlertWatcher.alerts.collect { renderAll() } }
         // Los parciales A/B (Todo T2.1): un colector por Flow; la firma los firma como etiqueta
         // pintada (`partialA`/`partialB`, sólo si su fila está encendida), así que acumulan y
         // repintan sólo la sección `telemetría` (norma dura 3).

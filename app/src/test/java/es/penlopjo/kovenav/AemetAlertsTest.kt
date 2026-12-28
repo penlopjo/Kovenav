@@ -160,6 +160,20 @@ class AemetAlertsTest {
     }
 
     @Test
+    fun laLineaDeLaCarta() {
+        val a = parseOne()
+        val solo = AemetAlerts.cardLine(listOf(a))
+        assertTrue("con un aviso no hay recuento", solo != null && !solo.contains("· y "))
+        // El segundo es peor (naranja > amarillo) y sin resumen: la línea construida gana.
+        val otro = a.copy(code = "otro", summary = "", phenomenon = "VIENTO", province = "Girona",
+            severityLabel = "naranja", severity = 2)
+        val dos = AemetAlerts.cardLine(listOf(a, otro))
+        assertTrue("el peor primero", dos != null && dos.startsWith("Aviso naranja por viento en Girona"))
+        assertTrue("cuenta el resto", dos != null && dos.endsWith("· y 1 más"))
+        assertEquals("sin avisos, sin línea", null, AemetAlerts.cardLine(emptyList()))
+    }
+
+    @Test
     fun textoMalformadoNoInventaAvisos() {
         assertTrue(AemetAlerts.parse("").isEmpty())
         assertTrue(AemetAlerts.parse("<html>error 500</html>").isEmpty())

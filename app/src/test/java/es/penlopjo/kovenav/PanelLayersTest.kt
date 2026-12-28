@@ -145,7 +145,7 @@ class PanelLayersTest {
     /** A section the panel does not know is not a section: the order is the whole set. */
     @Test
     fun `the order is the whole set of sections`() {
-        assertEquals(12, PanelLayers.ORDER.size)
+        assertEquals(13, PanelLayers.ORDER.size)
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
     }
@@ -209,6 +209,26 @@ class PanelLayersTest {
         // El aviso es geometría: su altura medida cambia el stack de arriba a la izquierda.
         assertTrue(PanelLayers.WEATHER in PanelLayers.GEOMETRY)
         // Un latido de GPS no toca el aviso del tiempo (secciones distintas).
+        assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
+    }
+
+    /** **El aviso AEMET en ruta paga su propia sección** (Todo Fase D, D2): la firma es el texto que
+     *  pintan la carta y la TFT (`aemetWarning`), así que un aviso que se enciende, se apaga o cambia
+     *  repinta sólo `avisos`; el latido de la GPS no lo toca. */
+    @Test
+    fun `the aemet warning pays its own section`() {
+        val warn = base.copy(aemetWarning = "Aviso de costeros de nivel amarillo. Costa - Ampurdán · hasta 18:00")
+        assertEquals(setOf(PanelLayers.AEMET), PanelLayers.dirtySections(base, warn))
+        // El aviso se apaga: el texto vacío también es un cambio pintado.
+        assertEquals(setOf(PanelLayers.AEMET), PanelLayers.dirtySections(warn, base))
+        // Un aviso que cambia (otro fenómeno) repinta `avisos`.
+        assertEquals(
+            setOf(PanelLayers.AEMET),
+            PanelLayers.dirtySections(warn, base.copy(aemetWarning = "Aviso naranja por viento en Girona")),
+        )
+        // El aviso es geometría: su altura medida cambia el stack de arriba a la izquierda.
+        assertTrue(PanelLayers.AEMET in PanelLayers.GEOMETRY)
+        // Un latido de GPS no toca el aviso AEMET (secciones distintas).
         assertEquals(setOf(PanelLayers.BAR), PanelLayers.dirtySections(base, base.copy(kmNow = 1.2)))
     }
 

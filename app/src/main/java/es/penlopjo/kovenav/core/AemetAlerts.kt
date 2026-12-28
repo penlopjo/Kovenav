@@ -197,4 +197,14 @@ object AemetAlerts {
         }
         return base + until
     }
+
+    /** La línea de la carta del rider (norma dura 3: una mesa, dos superficies): el aviso peor
+     *  primero más el recuento de los demás, o `null` si no hay ninguno activo que pise la ruta.
+     *  La pintan la carta del móvil (`PhoneRouteCard`) y la TFT (`TftPanelSig`/`renderAemet`), así
+     *  que las dos superficies no pueden derivar. */
+    fun cardLine(alerts: List<Aviso>): String? {
+        val worst = worstFirst(alerts).firstOrNull() ?: return null
+        val extra = alerts.size - 1
+        return lineFor(worst) + if (extra > 0) " · y $extra más" else ""
+    }
 }

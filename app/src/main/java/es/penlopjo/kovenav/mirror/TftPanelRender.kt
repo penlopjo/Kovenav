@@ -19,6 +19,8 @@ import androidx.core.view.isVisible
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.MainActivity
 import es.penlopjo.kovenav.R
+import es.penlopjo.kovenav.core.AemetAlerts
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
@@ -138,6 +140,27 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         weatherText.setTextColor(p.ink)
     }
 
+    // --------------------------------------- el aviso AEMET en ruta (Todo Fase D, D2)
+    /**
+     * **El aviso AEMET en ruta** (Todo Fase D, D2, receta C): pinta la línea que
+     * [AemetAlerts.cardLine] escribe en `core` — la misma mesa que pinta la carta del móvil (norma
+     * dura 3). Cuelga del `radarStack` (top-left), junto al aviso del tiempo, y sale por
+     * [AemetAlertWatcher] (el watcher pide los avisos; la firma es el texto pintado).
+     *
+     * **Superficie de solo lectura**: `beginSection` limpia su viewport y la carta no registra
+     * ninguna clave (norma dura 2). El borde es el acento de aviso (`p.warn`): un aviso que no
+     * destaca no es un aviso. Sin aviso activo que pise la ruta, la carta queda `GONE`.
+     */
+    internal fun TftPanelOverlay.renderAemet(p: PanelSkin.Pal, uiMirrored: Boolean) {
+        ring.beginSection(PanelLayers.AEMET)
+        val text = AemetAlerts.cardLine(AemetAlertWatcher.alerts.value)
+        aemetCard.visibility = if (uiMirrored && text != null) View.VISIBLE else View.GONE
+        if (text == null) return
+        aemetCard.paint(p, p.warn)
+        aemetText.text = text
+        aemetText.setTextColor(p.ink)
+    }
+
     // --------------------------------------- el rumbo a la siguiente parada (Todo T2.1)
     /**
      * **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta la flecha relativa (glifo de
@@ -203,7 +226,7 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         // el stack del top-left: la carta de radar, el banner de autonomía (Todo T1.3) y la línea de la
         // ruta; la barra horizontal pintada ya no existe, así que la línea es la única carta de progreso
         // del panel. El banner cuenta: si sólo él está visible, el stack sigue abierto.
-        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible || weatherCard.isVisible || waypointCard.isVisible)) View.VISIBLE else View.GONE
+        radarStack.visibility = if (uiMirrored && (radarCard.isVisible || lineCard.isVisible || rangeCard.isVisible || weatherCard.isVisible || aemetCard.isVisible || waypointCard.isVisible)) View.VISIBLE else View.GONE
         if (lineCard.visibility != View.VISIBLE) {
             // la **razón de la carta cerrada** se escribe una vez (norma dura 5): sin `UI en TFT`, sin carretera
             // medida o sin filas, la carta no se pinta, y medido en el banco del 2026-11-28 la sesión entera no

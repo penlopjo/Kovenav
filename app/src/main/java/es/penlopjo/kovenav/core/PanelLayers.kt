@@ -51,6 +51,11 @@ object PanelLayers {
      *  **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack de arriba a la
      *  izquierda, junto al banner de autonomía. */
     const val WEATHER = "tiempo"
+    /** **El aviso AEMET en ruta** (Todo Fase D, D2): pinta el texto que [AemetAlerts.cardLine] escribe
+     *  en `core` — la misma mesa que lee la línea de aviso de la carta del teléfono. Superficie de
+     *  **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack de arriba a la
+     *  izquierda, junto al aviso del tiempo. */
+    const val AEMET = "avisos"
     /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
      *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
      *  Superficie de **solo lectura**: no registra clave de anillo (norma dura 2), y cuelga del stack
@@ -58,12 +63,12 @@ object PanelLayers {
     const val WAYPOINT = "rumbo"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -122,6 +127,11 @@ object PanelLayers {
          *  para la carta y la TFT, vacío si no hay amenaza. La firma es la lectura pintada, no el estado
          *  crudo: un aviso que se enciende, se apaga o cambia sus km repinta sólo la sección `tiempo`. */
         val weatherWarning: String = "",
+        /** **El aviso AEMET en ruta** (Todo Fase D, D2): el texto que [AemetAlerts.cardLine] escribe
+         *  para la carta y la TFT, vacío si no hay aviso activo que pise la ruta. La firma es la
+         *  lectura pintada, no el estado crudo: un aviso que se enciende, se apaga o cambia repinta
+         *  sólo la sección `avisos` (`PanelLayers.AEMET`), el latido de la GPS no lo toca. */
+        val aemetWarning: String = "",
         /** **El rumbo a la siguiente parada** (Todo T2.1): el texto que pinta el lectura
          *  (`WaypointBearing.label`), vacío si no hay parada. La firma es la lectura pintada, igual que
          *  `rangeBanner`/`weatherWarning`: un rumbo que cambia de km o de parada repinta sólo `rumbo`. */
@@ -208,6 +218,10 @@ object PanelLayers {
         // pintan la carta y la TFT (`weatherWarning`), así que un aviso que se enciende o cambia repinta
         // sólo `tiempo`, y el latido de la GPS (que cambia `kmNow`) no lo toca.
         if (prev.weatherWarning != now.weatherWarning) d += WEATHER
+        // **El aviso AEMET en ruta paga su propia sección** (Todo Fase D, D2): la firma es el texto que
+        // pintan la carta y la TFT (`aemetWarning`), así que un aviso que se enciende o cambia repinta
+        // sólo `avisos`, y el latido de la GPS (que cambia `kmNow`) no lo toca.
+        if (prev.aemetWarning != now.aemetWarning) d += AEMET
         // **El rumbo a la siguiente parada paga su propia sección** (Todo T2.1): la firma es el texto
         // que pinta la carta y la TFT (`waypoint`), así que un rumbo que cambia repinta sólo `rumbo`, y
         // el latido de la GPS (que cambia `kmNow`) no lo toca.

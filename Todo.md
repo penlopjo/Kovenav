@@ -669,7 +669,9 @@ fenómeno y ventana horaria; evidencia `tmp/sweeps/2026-12-28-aemet/`).
   peor (norma dura 3). Interruptor «Avisos AEMET» en Ajustes (`toggleAemetAlertsDoor`,
   `KEY_AEMET_ALERTS`), apagado por defecto. `AemetAlertWatcher.start()` en el arranque.
   Doc del área: `docs/aemet-alerts.md`.
-- [ ] Línea en la TFT (sección de aviso de `PanelLayers`): requiere **[hardware]** en la moto.
+- [x] Línea en la TFT (sección `avisos`, `PanelLayers.AEMET`, junto al aviso del tiempo): código
+  hecho y testeado (`PanelLayersTest` 19; firma `aemetWarning` = `AemetAlerts.cardLine`, la misma
+  mesa que la carta del móvil); el pintado requiere **[hardware]** en la moto.
 - [ ] [campo] muestreo de 15 km, caché de 1 h y ventana de 24 h; voz y atribución en ruta.
 
 ### D3 [ ] Búsqueda de POI offline en la carta OSM

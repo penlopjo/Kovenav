@@ -193,13 +193,12 @@ internal fun RouteCard(
                 )
             }
             // La línea de avisos AEMET (Todo Fase D, D2): sólo con avisos activos que pisan la
-            // ruta, en warn. El texto lo escribe `AemetAlerts.lineFor` (core), la misma mesa que
-            // habla con voz; si hay varios, el peor y cuántos más.
-            if (aemetAlerts.isNotEmpty()) {
-                val a = aemetAlerts.first()
+            // ruta, en warn. El texto lo escribe `AemetAlerts.cardLine` (core), **la misma mesa que
+            // pinta la TFT** (norma dura 3): el peor aviso y cuántos más.
+            val aemetLine = AemetAlerts.cardLine(aemetAlerts)
+            if (aemetLine != null) {
                 Text(
-                    "⚠ ${AemetAlerts.lineFor(a)}" +
-                        (if (aemetAlerts.size > 1) " · y ${aemetAlerts.size - 1} más" else ""),
+                    "⚠ $aemetLine",
                     fontSize = KoveSp.BODY.sp,
                     color = pal.warn,
                     maxLines = 1,

@@ -69,6 +69,11 @@ internal fun TftPanelOverlay.buildRadarStackTree() {
     weatherCard.addView(weatherText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     radarStack.addView(weatherCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+    // El aviso AEMET en ruta (Todo Fase D, D2): junto al aviso del tiempo (arriba del todo, que es
+    // lo que el rider tiene que ver), y es solo lectura (no registra clave, norma dura 2).
+    aemetCard.addView(aemetText, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    radarStack.addView(aemetCard, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
     // El rumbo a la siguiente parada (Todo T2.1, receta C): la carta horizontal (flecha + texto), junto
     // a los avisos (arriba del todo), y es solo lectura (no registra clave, norma dura 2).
     val waypointArrowLp =

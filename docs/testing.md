@@ -435,12 +435,12 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   angular que cruza el norte no tiene costura (350↔10 son 20); sin dos puntos no hay línea que
   guardar. El watcher (episodio una vez por salida, histéresis de ~3 s, voz + buecer + log) es
   cableado y su puerta se ve en campo por sus líneas de log.
-- `AemetAlertsTest` (10) — los avisos AEMET (Todo Fase D, D2) en código **puro**: parsea un
+- `AemetAlertsTest` (11) — los avisos AEMET (Todo Fase D, D2) en código **puro**: parsea un
   FeatureCollection real (costeros amarillo de Girona, propiedades intactas, anillo simplificado
   a 10 vértices), nivel por la palabra (el `Nivel_*` es interno de AEMET), palabra del fenómeno,
   ventana de 24 h (el borde exacto entra), dedupe por `code`, punto dentro del polígono (con
-  hueco), ruta que lo pisa, rojo primero y el que antes empieza, línea del rider; texto
-  malformed no inventa avisos.
+  hueco), ruta que lo pisa, rojo primero y el que antes empieza, línea del rider y línea de la
+  carta (`cardLine`: el peor primero + «· y N más»); texto malformed no inventa avisos.
 - `TarGzTest` (5) — el lector del `.tar.gz` de AEMET (D2): gzip de ida y vuelta, ficheros
   regulares sí y directorios no, prefijo ustar, cuerpos que no son múltiplo de 512 y basura que
   no inventa ficheros ni bucla.
@@ -495,7 +495,7 @@ campo. (3 tests más en `OsmValhallaTest`: los `alternates` decodifican totales/
   (`core/SearchRules.kt`): la píldora, los chips y los resultados sólo existen con la carta **vacía** y sin
   guía; la pill **no abre** la fila cuando hay paradas; un stop escrito en la carta **cierra** la superficie
   entera (texto escrito incluido); y `● doble` no cierra una superficie que no está en la pantalla.
-- `PanelLayersTest` (18) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
+- `PanelLayersTest` (19) — la panel pintada se pinta **por secciones**, y el frame paga sólo la sección
   que cambió (`core/PanelLayers.kt`, causa del `panel 46 ms` de `tmp/bench/2026-11-27-bank5/`): el primer
   frame paga todo; nada cambió no paga nada; un latido de GPS ensucia sólo `barra` y **no** paga layout;
   abrir la carta de capas es geometría; los dos interruptores globales (`UI en TFT`, noche) toman el árbol
@@ -505,7 +505,9 @@ campo. (3 tests más en `OsmValhallaTest`: los `alternates` decodifican totales/
   texto pintado (`rangeBanner`), así que un aviso que se enciende, se apaga o cambia sus km repinta sólo
   el banner, y el latido de la GPS ni la lectura de autonomía de la carta de telemetría lo tocan; **el aviso
   del tiempo en ruta paga su propia sección** (`tiempo`, Todo T1.4) con la firma del texto de
-  `WeatherPlan.threatLine`, y **los parciales A/B pagan la carta de telemetría** (Todo T2.1) con la firma de
+  `WeatherPlan.threatLine`, **el aviso AEMET en ruta paga su propia sección** (`avisos`, Todo Fase
+  D, D2) con la firma del texto de `AemetAlerts.cardLine` (la misma mesa que pinta la carta del
+  móvil), y **los parciales A/B pagan la carta de telemetría** (Todo T2.1) con la firma de
   la etiqueta pintada (`partialA`/`partialB`, vacía si la fila está apagada), de modo que acumulan y
   repintan sólo la carta y el latido de la GPS no los toca; **el rumbo a la siguiente parada paga su
   propia sección** (`rumbo`, Todo T2.1) con la firma del texto de `WaypointBearing.label` (vacía si no hay

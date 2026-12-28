@@ -47,20 +47,25 @@ de fuentes del rider.
 ## La carta del móvil y el interruptor
 
 - **Carta** (`ui/PhoneRouteCard.kt`): línea de aviso en `warn` bajo la del tiempo (T1.4), sólo
-  con avisos activos que pisan la ruta: el peor (`worstFirst.first()`) con
-  `AemetAlerts.lineFor` y, si hay más, «· y N más». Sólo lectura (sin clave de anillo, norma
-  dura 2).
+  con avisos activos que pisan la ruta. La línea la escribe `AemetAlerts.cardLine` (core),
+  **la misma mesa que pinta la TFT** (norma dura 3): el peor aviso y, si hay más, «· y N más».
+  Sólo lectura (sin clave de anillo, norma dura 2).
 - **Interruptor** «Avisos AEMET» en Ajustes → «Avisos en ruta» (`toggleAemetAlertsDoor`,
   `KEY_AEMET_ALERTS`), **apagado por defecto** como el resto de avisos (T2.6, D1); una línea de
   log por cambio. Sólo móvil: el panel nunca pinta Ajustes.
 - **Arranque**: `AemetAlertWatcher.start()` en `KoveNavApplication`, junto a `CurveWatcher` y
   `TrackWatcher`; el valor se restaura de `prefs` como el resto.
+- **TFT** (`TftPanelOverlay`/`Render`/`Sig`/`Wire`/`Tree`): sección propia `avisos`
+  (`PanelLayers.AEMET`, en el orden tras `tiempo`), carta con borde `p.warn` en el `radarStack`
+  junto al aviso del tiempo, y firma como texto pintado (`aemetWarning` =
+  `AemetAlerts.cardLine`): un aviso nuevo repinta sólo esa sección y el latido de la GPS no la
+  toca (`PanelLayersTest`, 19). Sólo lectura: sin clave de anillo (norma dura 2).
 
 ## Pendiente
 
-- **TFT**: la línea en la sección de aviso del panel (`PanelLayers`, junto al banner de
-  autonomía) pinta el mismo `alerts`, pero el pintado **requiere prueba en la moto**
-  (`[hardware]`, como la línea del tiempo): va en un commit aparte.
+- **TFT**: la línea del panel (`PanelLayers.AEMET`, junto al aviso del tiempo) está **programada y
+  testeada** (`PanelLayersTest` 19), pero el pintado en la Kove **requiere prueba en la moto**
+  (`[hardware]`, como la línea del tiempo): el rider la verá en la carretera.
 - **`[campo]`**: el muestreo de 15 km, la caché de 1 h y la ventana de 24 h se ajustan en ruta;
   la voz y el buecer, con el intercomunicador del rider.
 - **Otros países**: el diseño (sufijo de fenómeno por país, polígonos propios) deja la puerta
