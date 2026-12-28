@@ -1,0 +1,65 @@
+# Búsqueda de POI offline (Todo Fase D, D3)
+
+**Estado:** código hecho (pasos 1 y 2), pendiente de **[campo]**. Sin probar en moto.
+
+## Qué es
+
+Cuando la cartografía es **OSM** (T4.1), la fila de chips rápidos de la búsqueda busca en el
+`.map` descargado (Mapsforge) en vez de en Google Places: gasolina (`⛽`), comida (`🍴`, chips
+`Comida`/`Café`) y alojamiento (`🏨`, chip `Hotel`) en **5 km** del rider. Sin red y sin clave.
+El mismo comportamiento que DMD2: la búsqueda de POI sigue la cartografía que el rider eligió.
+
+**El texto escrito se queda en Places** aun con OSM: la píldora es texto libre, y el texto libre
+necesita un geocoder que el mapa offline no lleva.
+
+## Una puerta, una superficie
+
+- **Puerta:** la píldora y la fila de chips (la misma de la búsqueda de Places; no entran
+  `🗺`/`🛣`/`■`). En el mapa OSM, tocar un chip escribe en `PoiWatcher`, no en Places.
+- **Superficie:** la lista de resultados. `OfflinePoiList` (`ui/PhoneSearchSurfaces.kt`) pinta
+  donde iría `ResultsList`: la misma columna, la misma altura (`listH`), el mismo rail. Las dos
+  listas nunca comparten columna (norma dura 3): `PoiWatcher.state.visible` toma el hueco.
+- **Anillo:** la lista offline **no** es una sección del anillo. El anillo conserva su
+  `SECTION_RESULTS` para Places; caminar la lista offline con `▲▼` es trabajo futuro. Norma dura
+  2: sin superficie, sin clave.
+
+## Las categorías
+
+| chip | categoría | etiquetas OSM |
+| --- | --- | --- |
+| `Gasolinera` | `FUEL` | `amenity=fuel` |
+| `Comida`, `Café` | `FOOD` | `restaurant`, `fast_food`, `cafe`, `food_court`, `bar`, `pub`, `biergarten`, `ice_cream` |
+| `Hotel` | `LODGING` | `tourism=hotel/motel/hostel/guest_house/chalet` |
+
+El resto de chips (`Taller`, `Super`, `Cargador`, `Parada`, `Farmacia`, `Parking`) no está en las
+tres de D3: la superficie dice «no es búsqueda offline», no inventa.
+
+## Dónde vive cada regla
+
+- `core/PoiSearch.kt` — la regla pura (testeable en JVM): `categoryOf` (etiquetas OSM), `nearby`
+  (categoría + radio 5 km + dedupe + orden + tope 20), `tilesAround` (mapa deslizante Web
+  Mercator, tope 64 tejas, zoom 14) y `lineFor` («⛽ Repsol · 1,2 km», la distancia sale de
+  `RoadPois.distLabel`, la mesa única de la app, norma dura 1).
+- `core/PoiWatcher.kt` — el cableado: posición del rider (`KoveState.position`), biblioteca de
+  zonas (`OfflineMapsStore`), un `MapFile` abierto a la vez (cacheado; se cierra si la posición
+  sale de la zona), lectura de tejas (`readPoiData`), el estado (`State`: busy/results/error) y
+  las líneas de log del área `mapa` (norma dura 5). Receta D: sin reintentos y sin inventar
+  datos — un error es una línea y la superficie degrada («no hay zona offline en esta área»).
+- `ui/PhoneSearchSurfaces.kt` — `DebouncedSearch` (350 ms; ramifica OSM/Places) y
+  `OfflinePoiList` (filas de solo lectura).
+- `ui/PhoneSearchPlanning.kt` — el gate: `poiState.visible` toma el hueco de resultados.
+- `core/KovePanelRules.kt` — `closePoisUi`/`clearSearchUi` limpian `PoiWatcher`: la lista offline
+  sale de la pantalla con la UI de búsqueda entera (una sola mesa).
+- `ui/PhoneMapScreen.kt` — `closePois` (el `✕` del dedo) también limpia `PoiWatcher`.
+- **TFT:** **no** pinta esta búsqueda (el panel no pinta los ajustes y aquí no hay dedo que toque
+  los chips); la sección no entra en `PanelLayers`.
+
+## Pendiente
+
+- **[campo]** probar en moto: chip con mapa OSM y zona descargada (el banco del emulador tiene
+  `castilla-y-leon.map`), la línea de error sin zona, y el chip con mapa Google (Places intacto).
+- **Elegir** (añadir la POI como parada): necesita una puerta en `RouteOps` para POI offline
+  (norma dura 6: toda escritura de ruta pasa por `RouteOps`); tajada aparte, sin programar sin
+  aprobación.
+- **Anillo:** caminar la lista offline con `▲▼` (trabajo futuro).
+- Otras categorías (`Taller`, `Super`, …) si el rider lo pide.

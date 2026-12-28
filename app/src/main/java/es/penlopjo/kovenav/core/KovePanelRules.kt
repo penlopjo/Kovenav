@@ -189,6 +189,8 @@ internal fun KoveState.closePoisUi() {
     if (searchChipQuery.value.isNotEmpty()) searchQuery.value = ""
     searchChipQuery.value = ""
     KoveRuntime.searchResults.value = emptyList()
+    // Todo Fase D, D3 — la lista offline sale con la UI de paradas entera (una sola mesa).
+    PoiWatcher.clear()
 }
 
 /** The whole search UI goes: the groups row, the POI lists, the chip query, the typed
@@ -200,6 +202,8 @@ internal fun KoveState.clearSearchUi() {
     searchChipQuery.value = ""
     searchQuery.value = ""
     KoveRuntime.searchResults.value = emptyList()
+    // Todo Fase D, D3 — la lista offline sale con la búsqueda entera (una sola mesa).
+    PoiWatcher.clear()
 }
 
 /** The other half of the one-slot rule: a search that arrives while the layers panel is open

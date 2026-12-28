@@ -21,6 +21,7 @@ import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.core.TrackWatcher
 import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.WaypointWatcher
+import es.penlopjo.kovenav.core.PoiWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteLibraryStore
@@ -152,6 +153,10 @@ class KoveNavApplication : Application() {
         // dirección contraria rodando **sin guía**; queda dormido hasta que su interruptor de
         // Ajustes enciende `trackGuardEnabled`. Con guía del SDK o del router OSM, se calla.
         TrackWatcher.start(this)
+        // La búsqueda de POI offline (Todo Fase D, D3): la fila de chips del mapa OSM lee el
+        // `.map` descargado (sin red). No muestrea nada: la búsqueda la lanza el propio chip
+        // (`DebouncedSearch`), y aquí sólo deja el contexto para la biblioteca de zonas.
+        PoiWatcher.start(this)
         // El mantenimiento (Todo T2.7): el fichero se carga al arrancar (elementos y contadores
         // del odómetro) y el watcher los mantiene vivos (rebaje con BLE, km GPS sin él) y avisa
         // al conectar la moto si hay algo debido o pronto.

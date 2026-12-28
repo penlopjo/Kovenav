@@ -130,11 +130,10 @@ object PoiSearch {
         return out
     }
 
-    /** La línea del rider: «⛽ Repsol · 1,2 km» (o «· 350 m» cerca), la misma coma de siempre. */
-    fun lineFor(f: Found): String {
-        val dist = if (f.meters < 1000.0) "${f.meters.toInt()} m" else "%.1f".format(f.meters / 1000.0) + " km"
-        return "${f.cat.glyph} ${f.name} · $dist"
-    }
+    /** La línea del rider: «⛽ Repsol · 1,2 km» (o «· 350 m» cerca). La distancia sale de
+     *  [RoadPois.distLabel], la mesa única de distancias de la app (norma dura 1). */
+    fun lineFor(f: Found): String =
+        "${f.cat.glyph} ${f.name} · ${RoadPois.distLabel(f.meters.toInt())}"
 
     private fun tileX(lng: Double, n: Int): Int =
         floor((lng + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)

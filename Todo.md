@@ -674,8 +674,21 @@ fenómeno y ventana horaria; evidencia `tmp/sweeps/2026-12-28-aemet/`).
   mesa que la carta del móvil); el pintado requiere **[hardware]** en la moto.
 - [ ] [campo] muestreo de 15 km, caché de 1 h y ventana de 24 h; voz y atribución en ruta.
 
-### D3 [ ] Búsqueda de POI offline en la carta OSM
+### D3 [x] Búsqueda de POI offline en la carta OSM
 Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Complementa T4.1.
+- [x] Regla pura en `core/PoiSearch.kt` + `PoiSearchTest` (7): categorías desde etiquetas OSM,
+  radio 5 km con dedupe y orden, mapa deslizante (tope 64 tejas, zoom 14) y `lineFor` con la
+  distancia de `RoadPois.distLabel` (mesa única, norma dura 1). Commit `3dcd29e`.
+- [x] Cableado: `core/PoiWatcher.kt` (posición, biblioteca de zonas, `MapFile` cacheado, `readPoiData`,
+  estado + log área `mapa`), `DebouncedSearch` (chip con mapa OSM → offline; el texto escrito se
+  queda en Places), `OfflinePoiList` (solo lectura, toma el hueco de resultados) y la lista offline
+  se limpia con la UI de búsqueda (`KovePanelRules.closePoisUi`/`clearSearchUi` + `closePois`).
+  `PoiWatcher.start(this)` en el arranque. Suite 821 tests, 0 fallidas. Doc `docs/poi-offline.md`.
+- [ ] **[campo]** probar en moto: chip con mapa OSM y zona descargada, la línea de error sin zona
+  y el chip con mapa Google (Places intacto).
+- [ ] Elegir una POI (añadirla como parada): necesita puerta en `RouteOps` para POI offline
+  (norma dura 6); tajada aparte, sin programar sin aprobación.
+- [ ] Caminar la lista offline con el anillo (`▲▼`): trabajo futuro.
 
 ### D4 [ ] Route Repair
 Reconstruir puntos de ruta GPX rotos desde la geometría del track (asistente de DMD2): snapping

@@ -62,6 +62,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.PoiSearch
+import es.penlopjo.kovenav.core.PoiWatcher
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RadarOnRoute
 import es.penlopjo.kovenav.core.RadarStore
@@ -73,6 +77,7 @@ import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.ui.theme.KoveElev
+import es.penlopjo.kovenav.ui.theme.KovePal
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -473,3 +478,119 @@ internal fun ResultRow(
     }
 }
 
+
+
+/**
+ * Todo Fase D, D3 — el autocompletado con debounce (350 ms, el mismo ritmo que el panel del
+ * teléfono): el texto escrito va a Places; **un chip en el mapa OSM busca en el `.map` offline**
+ * (Todo T4.1, Fase D D3 — la fuente sigue la cartografía que el rider eligió, como hace DMD2). El
+ * texto escrito se queda en Places aun con OSM: la píldora es texto libre, y el texto libre
+ * necesita un geocoder que el mapa offline no lleva.
+ *
+ * La puerta es una (la píldora y la fila de chips de arriba), y la superficie de abajo pinta la
+ * fuente que respondió: [OfflinePoiList] para la offline, [ResultsList] para Places. La ramificación
+ * vive aquí, en el efecto compartido, y no en los dos layouts (norma dura 3).
+ */
+@Composable
+internal fun DebouncedSearch(
+    query: String,
+    chipQuery: String,
+    onSearch: (String, Boolean, (List<Prediction>) -> Unit) -> Unit,
+) {
+    LaunchedEffect(query, chipQuery) {
+        val text = if (chipQuery.isNotEmpty()) chipQuery else query
+        if (text.isBlank()) {
+            KoveRuntime.searchResults.value = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350)
+        if (chipQuery.isNotEmpty() && MapSourceStore.source.value == MapSource.Osm) {
+            PoiWatcher.search(chipQuery)
+        } else {
+            onSearch(text, chipQuery.isNotEmpty()) { preds -> KoveRuntime.searchResults.value = preds }
+        }
+    }
+}
+
+/**
+ * Todo Fase D, D3 — la lista de POI offline que el mapa OSM pinta donde irían los resultados de
+ * Places: la misma superficie, la misma columna, la misma altura (`listH`), una sola puerta (la
+ * píldora y la fila de chips). Las filas son de **solo lectura** por ahora: elegir una (añadirla
+ * como parada) necesita una puerta en `RouteOps` para POI offline (norma dura 6: toda escritura de
+ * ruta pasa por `RouteOps`), y esa puerta es una tajada aparte.
+ *
+ * La lista **no** es una sección del anillo: caminarla con `▲▼` es trabajo futuro; el anillo
+ * conserva su `SECTION_RESULTS` para Places, y una superficie que no se pinta no registra clave
+ * (norma dura 2: sin superficie, sin clave).
+ */
+@Composable
+internal fun OfflinePoiList(
+    state: PoiWatcher.State,
+    night: Boolean,
+    listH: Dp,
+    rail: Dp = 0.dp,
+) {
+    val pal = kovePalNow()
+    val catWord = state.cat?.label?.lowercase() ?: "POI"
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(listH)
+            .padding(end = rail),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        when {
+            state.busy -> PoiStatus(pal, "⏳ buscando $catWord en el mapa offline…")
+            state.error != null -> PoiStatus(pal, "⚠ ${state.error}", warn = true)
+            state.results.isEmpty() -> PoiStatus(pal, "sin $catWord en ${PoiSearch.RADIUS_M / 1000} km a la redonda")
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = KoveSpace.MD.dp,
+                    end = KoveSpace.MD.dp + rail,
+                    top = KoveSpace.SM.dp,
+                    bottom = KoveSpace.SM.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(KoveSpace.SM.dp),
+            ) {
+                items(state.results) { f ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .koveCard()
+                            .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.ROW_V.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+                    ) {
+                        Text(
+                            "${f.cat.glyph} ${f.name}",
+                            style = KoveType.cardTitle,
+                            color = pal.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            RoadPois.distLabel(f.meters.toInt()),
+                            style = KoveType.meta,
+                            color = pal.soft,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** La línea de estado de la lista offline: buscando, sin zona, sin resultados. El error lleva la
+ *  tinta de warn (receta D: la superficie degrada con palabras, no con un fallo). */
+@Composable
+private fun PoiStatus(pal: KovePal, text: String, warn: Boolean = false) {
+    Text(
+        text,
+        style = KoveType.body,
+        color = if (warn) pal.warn else pal.soft,
+        modifier = Modifier.padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.ROW_V.dp),
+    )
+}

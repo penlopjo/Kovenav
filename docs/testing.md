@@ -444,6 +444,10 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
 - `TarGzTest` (5) — el lector del `.tar.gz` de AEMET (D2): gzip de ida y vuelta, ficheros
   regulares sí y directorios no, prefijo ustar, cuerpos que no son múltiplo de 512 y basura que
   no inventa ficheros ni bucla.
+- `PoiSearchTest` (7) — la búsqueda de POI offline (Todo Fase D, D3) en código **puro**: las
+  categorías desde las etiquetas OSM (`amenity=fuel`, restaurantes/cafés, alojamientos), el radio
+  de 5 km con dedupe y orden por distancia, el mapa deslizante con tope de tejas y la línea del
+  rider (`lineFor`) con la distancia de `RoadPois.distLabel`.
 - `AemetAlertClientTest` (2) — el descubrimiento del `.tar.gz` (D2): el href real del 2026-12-28
   y la ausencia de enlace. El resto (descarga, descompresión, parseo) es cableado de red y se ve
   en campo por sus líneas de log `avisos:`.

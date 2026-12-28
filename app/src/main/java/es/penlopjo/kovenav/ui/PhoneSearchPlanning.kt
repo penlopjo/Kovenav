@@ -71,6 +71,7 @@ import es.penlopjo.kovenav.core.toggleLayers
 import es.penlopjo.kovenav.core.togglePois
 import es.penlopjo.kovenav.core.toggleRoutes
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.PoiWatcher
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.MapBottomBand
@@ -216,7 +217,12 @@ if (!navRunning && routeEmpty) {
                         ChipsRow(night, chipQuery) { onCloseChips() }
                     }
                 }
-                if (results.isNotEmpty() && (searching || poisOpen)) {
+                // Todo Fase D, D3 — la lista offline toma este hueco cuando el mapa OSM respondió
+                // (una superficie, un hueco: las dos listas nunca comparten la columna, norma dura 3).
+                val poiState by PoiWatcher.state.collectAsState()
+                if (poiState.visible) {
+                    OfflinePoiList(poiState, night, listH, rail)
+                } else if (results.isNotEmpty() && (searching || poisOpen)) {
                     ResultsList(
                         results,
                         details.value,

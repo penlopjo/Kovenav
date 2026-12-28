@@ -71,6 +71,7 @@ import es.penlopjo.kovenav.core.toggleLayers
 import es.penlopjo.kovenav.core.togglePois
 import es.penlopjo.kovenav.core.toggleRoutes
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.PoiWatcher
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.RemoteUiKeys
@@ -86,7 +87,6 @@ import es.penlopjo.kovenav.core.OsmPlan
 import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
-import kotlinx.coroutines.delay
 import com.google.android.gms.maps.GoogleMap
 import es.penlopjo.kovenav.ui.theme.KoveScroll
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -311,6 +311,9 @@ fun PhoneMapScreen(
         if (chipQuery.isNotEmpty()) KoveState.searchQuery.value = ""
         KoveState.searchChipQuery.value = ""
         KoveRuntime.searchResults.value = emptyList()
+        // Todo Fase D, D3 — la lista offline sale con la fila de chips: el estado se limpia para
+        // que el próximo chip no herede una lista vieja (norma dura 3, una sola mesa).
+        PoiWatcher.clear()
     }
     /** Place cards fetched per result (rating · address · status · photo), by place id. */
     val detailsState = remember { mutableStateOf(mapOf<String, PlaceCard>()) }
@@ -346,16 +349,9 @@ fun PhoneMapScreen(
         }
     }
 
-    // Debounced autocomplete, the same 350 ms rhythm as the phone panel.
-    LaunchedEffect(query, chipQuery) {
-        val text = if (chipQuery.isNotEmpty()) chipQuery else query
-        if (text.isBlank()) {
-            KoveRuntime.searchResults.value = emptyList()
-            return@LaunchedEffect
-        }
-        delay(350)
-        onSearch(text, chipQuery.isNotEmpty()) { preds -> KoveRuntime.searchResults.value = preds }
-    }
+    // Debounced autocomplete (Todo Fase D, D3: un chip en el mapa OSM busca en el `.map`
+    // offline; la ramificación vive en `DebouncedSearch`, un efecto para las dos superficies).
+    DebouncedSearch(query, chipQuery, onSearch)
 
     // The shared surfaces (`kovePalNow()`, `koveCard()`, the tile shells) read the palette from
     // this provider, so the pill, the cards, the panels and the ring change with `🌙` at the same
