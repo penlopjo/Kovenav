@@ -197,7 +197,8 @@ vuelve bajo el dedo; en cuanto la moto se anda más de 5 m desde el punto de pau
 **vuelve solo** al rider en el siguiente fix. `◎` (recenter) rearma siempre: la puerta manda sobre
 la pausa. El cerco viejo se conserva: con ruta cargada y fuera de guía el cuadro es de la ruta, el
 seguidor OSM no manda. Las dos transiciones escriben línea de log (`carta OSM: pan del rider…`,
-`carta OSM: la moto se mueve…`), norma dura 5.
+`carta OSM: la moto se mueve…`), norma dura 5. **Verificado por el rider en el móvil (build 18,
+2026-12-29)**: «FUNCIONA ok».
 
 ## Comprobaciones
 
