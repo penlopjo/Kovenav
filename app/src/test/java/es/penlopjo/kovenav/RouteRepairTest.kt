@@ -170,4 +170,65 @@ class RouteRepairTest {
         val km = "%.1f".format(RouteRepair.pathLengthM(trk) / 1000.0)
         assertTrue(line, line.contains(km))
     }
+
+    @Test
+    fun unaRutaPlanificadaRteNoSeCortaPorKilometros() {
+        // El campo 2026-12-28: una `<rte>` de 7 paradas separadas a kilómetros (la carta del
+        // rider) llegó a RouteRepair con la regla vieja y quedó en 1 parada. Con el elemento
+        // RTE la distancia entre paradas es el diseño, no un hueco.
+        val km = 1000.0 / DEG_M
+        val lats = listOf(0.0, 4.2, 5.5, 3.0, 8.0, 12.0, 0.0)
+        val pts = lats.mapIndexed { i, v -> GpxKml.Point(40.0 + v * km, -4.7, "p$i") }
+        val kinds = List(pts.size) { GpxKml.Kind.RTE }
+        val r = RouteRepair.repair(pts, kinds)
+        assertEquals(1, r.segments)
+        assertEquals(0, r.dropped)
+        assertFalse(r.structural)
+        assertEquals(pts, r.points)
+    }
+
+    @Test
+    fun laFronteraDeElementoCortaAunqueLosPasosSeanCercanos() {
+        // rte y trk pegados (222 m entre el último rtept y el primer trkpt): la frontera manda.
+        val d = 100.0 / DEG_M
+        val rte = line(3, lat0 = 40.0, stepM = 100.0)
+        val trk = line(3, lat0 = 40.0 + 222.0 / DEG_M, stepM = 100.0)
+        val kinds = List(3) { GpxKml.Kind.RTE } + List(3) { GpxKml.Kind.TRK }
+        assertEquals(2, RouteRepair.segments(rte + trk, kinds).size)
+    }
+
+    @Test
+    fun elHuecoCortaDentroDelTrkYDentroDelRteNo() {
+        val a = listOf(GpxKml.Point(40.0, 0.0, ""), GpxKml.Point(40.0 + 10_000.0 / DEG_M, 0.0, ""))
+        assertEquals(
+            2, RouteRepair.segments(a, List(2) { GpxKml.Kind.TRK }).size,
+        )
+        assertEquals(
+            1, RouteRepair.segments(a, List(2) { GpxKml.Kind.RTE }).size,
+        )
+    }
+
+    @Test
+    fun elRteDesordenadoConDuplicadosSeEndereza() {
+        // Zigzag con coordenada repetida en el medio (la firma del fichero desordenado; un
+        // duplicado al final cerraría el lazo y `isZigzag` lo descartaría): se recompone.
+        val km = 1000.0 / DEG_M
+        val pos = listOf(0.0, 1.5, 0.3, 0.0, 1.2, 0.6)
+        val pts = pos.mapIndexed { i, v -> GpxKml.Point(40.0 + v * km, 0.0, "p$i") }
+        val r = RouteRepair.repair(pts, List(pts.size) { GpxKml.Kind.RTE })
+        assertTrue(r.reordered)
+        assertTrue(r.structural)
+    }
+
+    @Test
+    fun elRtePlanificadoEnOrdenNoSeReordenaAunqueZigzaggee() {
+        // Zigzag sin duplicado y elemento RTE: el orden es el diseño del rider (una ruta con
+        // vuelta larga no se recompone por el vecino más cercano).
+        val km = 1000.0 / DEG_M
+        val pos = listOf(0.0, 1.5, 0.3, 1.2, 0.6)
+        val pts = pos.mapIndexed { i, v -> GpxKml.Point(40.0 + v * km, 0.0, "p$i") }
+        val r = RouteRepair.repair(pts, List(pts.size) { GpxKml.Kind.RTE })
+        assertFalse(r.reordered)
+        assertEquals(pts, r.points)
+    }
 }

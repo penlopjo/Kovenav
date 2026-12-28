@@ -34,6 +34,14 @@ object GpxKml {
      *  Valhalla `/height`; `null` si el fichero no la traía. */
     data class Point(val lat: Double, val lon: Double, val name: String, val ele: Double? = null)
 
+    /** El elemento GPX/KML del que salió un punto: la reparación (Todo Fase D, D4) corta en las
+     *  fronteras de elemento y sólo mide huecos dentro de un track grabado; una ruta planificada
+     *  (`<rte>`) separa sus `rtept` a kilómetros y eso no es un hueco (campo 2026-12-28). */
+    enum class Kind { WPT, TRK, RTE, KML }
+
+    /** Los puntos del fichero con su elemento: dos listas paralelas del mismo largo. */
+    data class Tagged(val points: List<Point>, val kinds: List<Kind>)
+
     /** Parses the file text. The format is picked by the tag that shows up first.
      *
      *  **A JSON object/array, or a string that is not XML, is an OSM router reply** (GeoJSON
@@ -41,9 +49,15 @@ object GpxKml {
      *  waypoints like any file, so the phone overlay and the TFT paint it with the same code the
      *  GPX import uses. XML (GPX/KML) is read here: the XML reader needs Android, so the JVM test
      *  never walks this branch ([OsmRouteTest] proves the two decoders). */
-    fun parse(text: String, fileName: String): List<Point> {
+    fun parse(text: String, fileName: String): List<Point> = parseTagged(text, fileName).points
+
+    /** [parse] con el elemento de cada punto: la puerta de importación lo pasa a [RouteRepair]. */
+    fun parseTagged(text: String, fileName: String): Tagged {
         val t = text.trim()
-        if (isKoveNavGpx(t)) return parseKoveNavGpx(t, fileName)
+        if (isKoveNavGpx(t)) {
+            val pts = parseKoveNavGpx(t, fileName)
+            return Tagged(pts, List(pts.size) { Kind.WPT })
+        }
         if (t.isNotEmpty() && !t.startsWith("<")) {
             val pts = OsmRoute.decode(text, fileName).map { Point(it.latitude, it.longitude, "") }
             if (pts.isEmpty()) {
@@ -51,15 +65,17 @@ object GpxKml {
             } else {
                 KoveLog.add("route", "$fileName: ${pts.size} punto(s) de la ruta del router")
             }
-            return pts
+            return Tagged(pts, List(pts.size) { Kind.TRK })
         }
         return try {
             val parser = XmlPullParserFactory.newInstance().newPullParser()
             parser.setInput(StringReader(text))
             val points = mutableListOf<Point>()
+            val kinds = mutableListOf<Kind>()
             var tag = parser.nextTag()
             var name = ""
             var depthTrack = 0
+            var kind = Kind.WPT
             while (tag != XmlPullParser.END_DOCUMENT) {
                 val t = parser.name
                 when (parser.eventType) {
@@ -67,9 +83,18 @@ object GpxKml {
                         "wpt", "trkpt", "rtept", "waypoint", "Placemark" -> {
                             depthTrack += 1
                             name = ""
+                            kind = when (t) {
+                                "trkpt" -> Kind.TRK
+                                "rtept" -> Kind.RTE
+                                "Placemark" -> Kind.KML
+                                else -> Kind.WPT
+                            }
                             val lat = parser.getAttributeValue(null, "lat")?.toDoubleOrNull()
                             val lon = parser.getAttributeValue(null, "lon")?.toDoubleOrNull()
-                            if (lat != null && lon != null) points.add(Point(lat, lon, name))
+                            if (lat != null && lon != null) {
+                                points.add(Point(lat, lon, name))
+                                kinds.add(kind)
+                            }
                         }
                         "name", "title" -> name = parser.nextText().trim()
                         "ele" -> {
@@ -91,7 +116,10 @@ object GpxKml {
                                     // El KML también trae la altitud en la cadena de coordenadas
                                     // ("lon,lat,alt", Todo T3.1).
                                     val ele = if (parts.size >= 3) parts[2].toDoubleOrNull() else null
-                                    if (lon != null && lat != null) points.add(Point(lat, lon, name, ele))
+                                    if (lon != null && lat != null) {
+                                points.add(Point(lat, lon, name, ele))
+                                kinds.add(Kind.KML)
+                            }
                                 }
                             }
                         }
@@ -110,10 +138,10 @@ object GpxKml {
             if (points.isEmpty()) {
                 KoveLog.add("route", "$fileName no tenía puntos (wpt/trkpt/rtept/coordinates)")
             }
-            points
+            Tagged(points, kinds)
         } catch (e: Exception) {
             KoveLog.add("route", "analizar $fileName falló: ${e.message}")
-            emptyList()
+            Tagged(emptyList(), emptyList())
         }
     }
 
@@ -296,14 +324,15 @@ object GpxKml {
      *  points, including the closing one a closed track drops from the stops: the road is drawn
      *  whole, the stops are the key. */
     fun stopsOfText(text: String, name: String): List<Prediction> {
-        val raw = parse(text, name)
+        val tagged = parseTagged(text, name)
+        val raw = tagged.points
         // Todo Fase D, D4 — Route Repair: los ficheros de editores de GPX mezclan `<rte>` con
         // `<trk>` o varios tracks, y `parse` los aplana todos en una lista; la carta dibujaba el
         // salto y las paradas salían basura. Si la lista tiene roturas **estructurales** (más de
         // un segmento o un zigzag enderezable), `RouteRepair` corta y se queda con la línea de
         // verdad; una importación sana (`structural == false`) no se toca. Cada reparación deja
         // su línea en el log (norma dura 5, área `route`).
-        val repaired = RouteRepair.repair(raw)
+        val repaired = RouteRepair.repair(raw, tagged.kinds)
         val pts = simplify(if (repaired.structural) repaired.points else raw)
         if (pts.isEmpty()) return emptyList()
         if (repaired.structural) KoveLog.add("route", "$name: ${repaired.line()}")

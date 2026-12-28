@@ -10,16 +10,21 @@ package es.penlopjo.kovenav.core
  * Esto diagnostica el daño y lo repara, sin Android y testeable en JVM (la regla de `GpxKml`:
  * el parseo XML vive en Android, la reparación vive aquí):
  *
- * 1. **cortar** la lista en segmentos donde dos puntos consecutivos distan más de [JUMP_M]
- *    (un track grabado pone puntos a metros; una ruta planificada, a cientos; 2 km es un hueco
- *    entre elementos, no un paso);
+ * 1. **cortar** la lista en segmentos donde cambia el elemento ([GpxKml.Kind]: `<rte>` junto a
+ *    `<trk>`, un track junto al siguiente) y, dentro de un track grabado, donde dos puntos
+ *    consecutivos distan más de [JUMP_M] (un track grabado pone puntos a metros; 2 km es un hueco
+ *    entre tracks, no un paso). Una ruta planificada (`<rte>`) separa sus `rtept` a kilómetros:
+ *    **eso no es un hueco** — el campo 2026-12-28 importó una ruta de 7 `rtept` con esta regla y
+ *    quedó en 1 parada, porque cada paso planificado superaba el salto;
  * 2. **quedarse con el mejor segmento**: el de camino más largo (empate: el de más puntos) — el
  *    track denso que el rider grabó, no los puntos de ruta viejos que venían encima;
  * 3. **tirar los duplicados** del segmento elegido (puntos a menos de [DUP_M], ruido del GPS o
  *    rtepts repetidos);
  * 4. **endereza** el segmento que zigzaguea (camino >> recta inicio→fin): los puntos van fuera
  *    de orden y una cadena codiciosa por el vecino más cercano los recompone, sólo si el camino
- *    resultante es estrictamente más corto.
+ *    resultante es estrictamente más corto y el segmento es un track grabado o trae coordenadas
+ *    repetidas (la firma de un fichero desordenado). Una ruta planificada en orden no se
+ *    reordena nunca: su orden es el diseño del rider, y un lazo cerrado no es zigzag.
  *
  * El cableado (cuándo reparar, qué se escribe en el log, qué confirma el rider) vive en la
  * importación; aquí sólo hay una mesa pura que las dos superficies y el test juzcan igual.
@@ -74,9 +79,9 @@ object RouteRepair {
 
     /** Repara [points]: segmentos, mejor, duplicados y zigzag. Una lista vacía o de un punto
      *  vuelve igual (no hay forma que reparar). */
-    fun repair(points: List<GpxKml.Point>): Repaired {
+    fun repair(points: List<GpxKml.Point>, kinds: List<GpxKml.Kind>? = null): Repaired {
         if (points.isEmpty()) return Repaired(emptyList(), 0, 0, 0, false)
-        val segs = segments(points)
+        val segs = segments(points, kinds)
         val best = segs.maxWith(compareBy({ pathLengthM(it) }, { it.size }))
         val deduped = ArrayList<GpxKml.Point>(best.size)
         var dups = 0
@@ -86,7 +91,11 @@ object RouteRepair {
         }
         var out: List<GpxKml.Point> = deduped
         var reordered = false
-        if (deduped.size in 4..MAX_REORDER && isZigzag(deduped)) {
+        val bestKind = kinds?.getOrNull(points.indexOfFirst { it === best.first() })
+        // La firma de duplicados se lee en el segmento **antes** de dedup: el duplicado es la
+        // prueba de que el fichero venía desordenado, y dedup lo borra antes de que nadie lo vea.
+        val mayReorder = bestKind == null || bestKind == GpxKml.Kind.TRK || hasDup(best)
+        if (deduped.size in 4..MAX_REORDER && isZigzag(deduped) && mayReorder) {
             val chained = chainNearest(deduped)
             if (pathLengthM(chained) < pathLengthM(deduped) - 1.0) {
                 out = chained
@@ -98,13 +107,21 @@ object RouteRepair {
 
     /** La lista cortada en segmentos donde el hueco supera [JUMP_M]. Un segmento de un punto
      *  sobrevive: es una parada, no un hueco. */
-    fun segments(points: List<GpxKml.Point>): List<List<GpxKml.Point>> {
+    fun segments(
+        points: List<GpxKml.Point>,
+        kinds: List<GpxKml.Kind>? = null,
+    ): List<List<GpxKml.Point>> {
         val out = ArrayList<List<GpxKml.Point>>()
         var current = ArrayList<GpxKml.Point>()
         points.forEachIndexed { i, p ->
             if (i > 0) {
                 val prev = points[i - 1]
-                if (Geo.meters(prev.lat, prev.lon, p.lat, p.lon) > JUMP_M) {
+                val kindChanged = kinds != null && kinds[i] != kinds[i - 1]
+                val jump = Geo.meters(prev.lat, prev.lon, p.lat, p.lon) > JUMP_M
+                // El hueco sólo manda dentro de un track grabado: entre elementos la frontera ya
+                // corta, y una ruta planificada (`RTE`) separa sus paradas a kilómetros de diseño.
+                val cut = kindChanged || (jump && (kinds == null || kinds[i] == GpxKml.Kind.TRK))
+                if (cut) {
                     out.add(current)
                     current = ArrayList()
                 }
@@ -113,6 +130,19 @@ object RouteRepair {
         }
         out.add(current)
         return out
+    }
+
+    /** Dos puntos del segmento a menos de [DUP_M]: coordenada repetida, la firma de los ficheros
+     *  que mezclan y desordenan elementos (y de los lazos, que `isZigzag` ya descarta). */
+    private fun hasDup(segment: List<GpxKml.Point>): Boolean {
+        for (i in segment.indices) {
+            for (j in i + 1 until segment.size) {
+                val a = segment[i]
+                val b = segment[j]
+                if (Geo.meters(a.lat, a.lon, b.lat, b.lon) < DUP_M) return true
+            }
+        }
+        return false
     }
 
     /** El camino del segmento, en metros (la suma de los tramos consecutivos). */
