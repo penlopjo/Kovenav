@@ -4,6 +4,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import es.penlopjo.kovenav.ui.Prediction
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.pow
 
 /**
@@ -239,6 +240,36 @@ object MapCentre {
             LatLng((bb.southwest.latitude - m).coerceIn(-85.0, 85.0), norm(bb.southwest.longitude - m)),
             LatLng((bb.northeast.latitude + m).coerceIn(-85.0, 85.0), norm(bb.northeast.longitude + m)),
         )
+    }
+
+    /** The zoom that fits a whole route in the visible pixels of the phone's OSM map
+     *  (field 2026-12-28: `Calcular` gave the road but the Mapsforge map stayed at its fixed z15
+     *  over the rider, and the corridor was outside the frame). Pure, because a camera is a
+     *  consequence, never a cause: the surface calls it with the measured view and the bounds of
+     *  the envelope, and the answer is a zoom level.
+     *
+     *  Web Mercator: a zoom [z] shows `156543.03 * cos(lat) / 2^z` metres per pixel, so the zoom
+     *  that makes the larger span of the route fit in `viewPx * (1 - marginFraction)` pixels is
+     *  the log2 of the quotient. The span never goes below [minDeg] (~2,2 km, the floor of
+     *  [frameOf]): a two-stop route on the same street still gets a readable frame, not a zoom
+     *  into the neighbour's kitchen. Clamped to [minZoom]/[maxZoom]. */
+    fun osmFitZoom(
+        latSpanDeg: Double,
+        lngSpanDeg: Double,
+        centerLatDeg: Double,
+        viewPx: Int,
+        minZoom: Int,
+        maxZoom: Int,
+        marginFraction: Double = 0.15,
+        minDeg: Double = 0.02,
+    ): Int {
+        require(viewPx > 0) { "la ventana del mapa aún no se ha medido: no hay píxeles que encuadrar" }
+        val latSpan = maxOf(latSpanDeg, minDeg) * 111_320.0
+        val lngSpan = maxOf(lngSpanDeg, minDeg) * 111_320.0 * cos(Math.toRadians(centerLatDeg))
+        val spanM = maxOf(latSpan, lngSpan)
+        val mpp = spanM / (viewPx * (1.0 - marginFraction))
+        val z = ln(156_543.03392804097 * cos(Math.toRadians(centerLatDeg)) / mpp) / ln(2.0)
+        return Math.round(z).toInt().coerceIn(minZoom, maxZoom)
     }
 
 }

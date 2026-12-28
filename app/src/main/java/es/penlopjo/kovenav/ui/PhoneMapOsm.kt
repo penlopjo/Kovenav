@@ -15,12 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.carriedBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.core.rideFix
@@ -83,6 +85,9 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     val northLock by KoveState.northLock.collectAsState()
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    // La ventana medida (norma dura 4: las bandas se miden, nunca se presupuestan): el zoom de
+    // encuadre necesita los píxeles reales del hueco del mapa, no un ancho de catálogo.
+    var viewPx by remember { mutableStateOf(0) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
     var riderLayer by remember { mutableStateOf<PhoneOsmRiderLayer?>(null) }
     var heading by remember { mutableStateOf(0f) }
@@ -92,7 +97,9 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     var gpsBearing by remember { mutableStateOf<Float?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { viewPx = it.size.width },
             factory = { ctx ->
                 AndroidGraphicFactory.createInstance(ctx.applicationContext)
                 val store = OfflineMapsStore.mapFile(ctx, zone)
@@ -135,7 +142,12 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     // `MapView` repinta solo al cambiar la posición (no hace falta un repaint manual).
     LaunchedEffect(position, zone) {
         val p = position ?: return@LaunchedEffect
-        mapView?.model?.mapViewPosition?.setCenter(LatLong(p.latitude, p.longitude))
+        // La misma regla que la Google (`MapPreviewCamera`: overview fuera de guía y con ruta):
+        // con ruta y fuera de guía el cuadro es de la ruta y del rider; el seguimiento lo tiraría
+        // de vuelta al rider en cada fix (campo 2026-12-28: el corredor encuadrado volvía a ti).
+        if (KoveState.navRunning.value || KoveState.routeEnvelope.value.isEmpty()) {
+            mapView?.model?.mapViewPosition?.setCenter(LatLong(p.latitude, p.longitude))
+        }
     }
     // La puerta del rider, en sus palabras: qué zona pinta esta carta. Dentro del cuerpo del
     // efecto, nunca envolviéndolo (la lección del guard de la norma dura 5).
@@ -156,6 +168,29 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         if (rl.coords.size >= 2) {
             KoveLog.add("mapa", "carta OSM del móvil: la ruta pinta sobre la carta (${rl.coords.size} pts)")
         }
+    }
+    // El encuadre (campo 2026-12-28): `Calcular` dio la carretera pero la carta seguía en su z15
+    // fijo sobre el rider, con el corredor fuera del cuadro. Cuando el sobre cambia y no hay guía,
+    // la carta zoom al sobre y centro a su centroide: el mismo overview que paga la Google.
+    LaunchedEffect(envelope, navRunning, viewPx) {
+        if (navRunning) return@LaunchedEffect
+        if (envelope.size < 2 || viewPx <= 0) return@LaunchedEffect
+        val mv = mapView ?: return@LaunchedEffect
+        val lats = envelope.map { it.latitude }
+        val lngs = envelope.map { it.longitude }
+        val centreLat = lats.sum() / lats.size
+        val z = MapCentre.osmFitZoom(
+            latSpanDeg = lats.max() - lats.min(),
+            lngSpanDeg = lngs.max() - lngs.min(),
+            centerLatDeg = centreLat,
+            viewPx = viewPx,
+            minZoom = MIN_ZOOM.toInt(),
+            maxZoom = MAX_ZOOM.toInt(),
+        )
+        val pos = mv.model.mapViewPosition
+        pos.setZoomLevel(z.toByte())
+        pos.setCenter(LatLong(centreLat, lngs.sum() / lngs.size))
+        KoveLog.add("mapa", "carta OSM del móvil: encuadra la ruta (${envelope.size} pts, z$z)")
     }
     // Encuadre de apertura: sin punto pegado a la carretera (el planificado no lo tiene) la
     // carta abre sobre la ruta del rider, no sobre (0,0). Cuando el punto llega, el efecto de

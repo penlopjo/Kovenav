@@ -232,4 +232,26 @@ class MapCentreTest {
         val restricted = MapCentre.riderBottomPx(184, 1024, 336, 40, listOf(intArrayOf(300, 600, 400, 800)))
         assertTrue(MapCentre.riderCentre(top, restricted, 140, 67, 600, 1024)[1] + 40 < 600)
     }
+
+    @Test
+    fun `the OSM fit zoom puts a 45 km corridor inside a phone screen`() {
+        // Field 2026-12-28: Fuensaldaña → Traspinedo, ~0.13° of latitude and ~0.29° of
+        // longitude on a 1080 px phone. The fixed z15 map left the road outside the frame.
+        val z = MapCentre.osmFitZoom(0.13, 0.29, 41.6, 1080, 3, 21)
+        assertTrue("z in the riding range: $z", z in 10..14)
+    }
+
+    @Test
+    fun `the OSM fit zoom never dives into a single street`() {
+        // The floor of frameOf travels here: a two-stop route on the same street still gets
+        // a readable frame, not a zoom into the neighbour's kitchen.
+        val z = MapCentre.osmFitZoom(0.0001, 0.0002, 41.6, 1080, 3, 21)
+        assertTrue("floor span: $z", z <= 17)
+    }
+
+    @Test
+    fun `the OSM fit zoom clamps at the map limits`() {
+        // A world-wide span asks for a zoom below the map floor: the clamp answers 3.
+        assertEquals(3, MapCentre.osmFitZoom(180.0, 170.0, 41.6, 1080, 3, 21))
+    }
 }
