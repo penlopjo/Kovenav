@@ -603,6 +603,14 @@ ella, y el icono del rider lleva flecha cuando el GPS trae dirección, `PhoneOsm
 y **6ok** (atribución en Ajustes y en la carta del móvil, no en la TFT). Queda el **`[hardware]` de
 P5** (la TFT física con el rider).
 
+**Qué queda en T4.1 (2026-12-28)**: **no queda código**. Lo que queda es verificación y aplazado:
+**[hardware]** P5 (la carta OSM en la TFT física de la Kove; verificada en el banco y en el
+emulador), **[hardware]** P7 (la oferta contextual con una ruta OFFROAD real), provincia o caja a
+medida (**aplazado**: el rider eligió comunidad autónoma como granularidad gratis+in-app) y raster
+OSM (**descartado**: sin fuente gratuita). Los tres `- [ ]` iniciales de esta sección son el
+contexto del planteamiento original (el informe se entregó y la restricción «solo opciones gratuitas»
+se cumplió), no tareas pendientes.
+
 **P7 hecho (2026-12-28)**: la oferta contextual del punto 5 del diseño — con `Rutas solo por caminos
 legales` on (OFFROAD, el router de Valhalla) y la carta escogida en Google, la carta de ruta ofrece
 la carta OSM («Esta ruta va por caminos OSM. ¿Activar la carta OSM?», con «Activar» y «Ahora no»). La
