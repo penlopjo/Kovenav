@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +77,7 @@ import es.penlopjo.kovenav.core.RouteVariants
 import es.penlopjo.kovenav.core.RoadPoi
 import es.penlopjo.kovenav.core.RoutingFlags
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KovePal
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -481,15 +483,11 @@ internal fun ResultRow(
 
 
 /**
- * Todo Fase D, D3 — el autocompletado con debounce (350 ms, el mismo ritmo que el panel del
- * teléfono): el texto escrito va a Places; **un chip en el mapa OSM busca en el `.map` offline**
- * (Todo T4.1, Fase D D3 — la fuente sigue la cartografía que el rider eligió, como hace DMD2). El
- * texto escrito se queda en Places aun con OSM: la píldora es texto libre, y el texto libre
- * necesita un geocoder que el mapa offline no lleva.
- *
- * La puerta es una (la píldora y la fila de chips de arriba), y la superficie de abajo pinta la
- * fuente que respondió: [OfflinePoiList] para la offline, [ResultsList] para Places. La ramificación
- * vive aquí, en el efecto compartido, y no en los dos layouts (norma dura 3).
+ * Todo Fase D, D3 — el autocompletado con debounce (350 ms): el texto escrito va a Places; un chip
+ * en el mapa OSM busca en el `.map` offline (la fuente sigue la cartografía que el rider eligió;
+ * el texto libre se queda en Places aun con OSM: la píldora es texto libre y el texto libre necesita
+ * un geocoder que el mapa offline no lleva). Una puerta, y la ramificación vive en el efecto
+ * compartido (norma dura 3): [OfflinePoiList] para la offline, [ResultsList] para Places.
  */
 @Composable
 internal fun DebouncedSearch(
@@ -513,15 +511,12 @@ internal fun DebouncedSearch(
 }
 
 /**
- * Todo Fase D, D3 — la lista de POI offline que el mapa OSM pinta donde irían los resultados de
- * Places: la misma superficie, la misma columna, la misma altura (`listH`), una sola puerta (la
- * píldora y la fila de chips). Las filas son de **solo lectura** por ahora: elegir una (añadirla
- * como parada) necesita una puerta en `RouteOps` para POI offline (norma dura 6: toda escritura de
- * ruta pasa por `RouteOps`), y esa puerta es una tajada aparte.
- *
- * La lista **no** es una sección del anillo: caminarla con `▲▼` es trabajo futuro; el anillo
- * conserva su `SECTION_RESULTS` para Places, y una superficie que no se pinta no registra clave
- * (norma dura 2: sin superficie, sin clave).
+ * Todo Fase D, D3 — la lista de POI offline que pinta la carta OSM donde irían los resultados de
+ * Places: la misma superficie, la misma columna, la misma altura (`listH`). Elegir una fila (el
+ * `+` del final) la añade como última parada por [RouteOps.addPoiStop] (norma dura 6; pedido del
+ * rider el 2026-12-28). Sólo de toque: la TFT nunca pinta esta búsqueda, así que no nace clave de
+ * anillo (norma dura 2) y la puerta escribe su línea de log (norma dura 5). No es sección del
+ * anillo: caminarla con `▲▼` es trabajo futuro, y una superficie que no se pinta no registra clave.
  */
 @Composable
 internal fun OfflinePoiList(
@@ -531,6 +526,7 @@ internal fun OfflinePoiList(
     rail: Dp = 0.dp,
 ) {
     val pal = kovePalNow()
+    val context = LocalContext.current
     val catWord = state.cat?.label?.lowercase() ?: "POI"
     Box(
         modifier = Modifier
@@ -558,6 +554,7 @@ internal fun OfflinePoiList(
                         modifier = Modifier
                             .fillMaxWidth()
                             .koveCard()
+                            .clickable { RouteOps.addPoiStop(context, f) }
                             .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.ROW_V.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
@@ -576,6 +573,13 @@ internal fun OfflinePoiList(
                             color = pal.soft,
                             maxLines = 1,
                         )
+                        // El `+` es la puerta visible: la fila entera toca y añade el POI como parada final (RouteOps.addPoiStop).
+                        Text(
+                            "+",
+                            style = KoveType.cardTitle,
+                            fontWeight = FontWeight.Bold,
+                            color = pal.accent,
+                        )
                     }
                 }
             }
@@ -583,8 +587,7 @@ internal fun OfflinePoiList(
     }
 }
 
-/** La línea de estado de la lista offline: buscando, sin zona, sin resultados. El error lleva la
- *  tinta de warn (receta D: la superficie degrada con palabras, no con un fallo). */
+/** La línea de estado de la lista offline: buscando, sin zona, sin resultados; el error lleva la tinta de warn (receta D: degrada con palabras, no con un fallo). */
 @Composable
 private fun PoiStatus(pal: KovePal, text: String, warn: Boolean = false) {
     Text(

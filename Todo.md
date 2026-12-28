@@ -836,6 +836,18 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 Lo que hay que cerrar con el rider **antes** de la sesión de campo/prueba en hardware. Cada una dice
 el defecto actual, para poder responder «defectos» y seguir.
 
+**Respondidas el 2026-12-28** (1 y 2 se quedan con su defecto; el 8 sigue abierto: los GPX reales
+para la prueba D5 los trae el rider):
+
+3. **D2 · niveles**: **todos** (amarillo/naranja/rojo) — es el defecto actual, no hace cambio.
+4. **D3 · elegir POI**: **programar** la puerta (paradero desde la lista offline vía `RouteOps`).
+5. **D3 · zona de prueba**: sí, Castilla y León.
+6. **D4 · fichero de prueba**: sí, fixture roto en `tmp/`.
+7. **D5 · visibilidad**: se queda visible por defecto.
+9. **T4.1 P7 · ruta OFFROAD**: se calcula **Fuentesdaña → Traspinedo**; el rider la probará.
+10. **T4.1 P5 + D5**: misma sesión.
+11. **Orden**: banco y emulador primero, luego campo.
+
 1. **D1 · umbrales**: fuera de ruta 1 km, dirección contraria >120°, velocidad ≥1,5 m/s. ¿Se quedan
    o se tocan en la moto? Defecto: se quedan.
 2. **D1 · interruptor**: apagado por defecto. ¿En la sesión se prueba encendido a mano y luego se

@@ -191,6 +191,26 @@ object RouteOps {
         return true
     }
 
+    /** «Elegir POI» de la lista offline (Todo Fase D, D3, pedido del rider el 2026-12-28): el POI
+     *  entra como **última** parada (el destino), con el pin `coord:` de «Mi posición», así el
+     *  perfil y el corredor lo ven igual que un pin del mapa. El duplicado del último stop se
+     *  rechaza (la misma puerta que [appendWp]). */
+    fun addPoiStop(ctx: Context, f: PoiSearch.Found): Boolean {
+        val p = Prediction(
+            placeId = GpxKml.coordId(f.lat, f.lng),
+            primary = f.name,
+            secondary = f.cat.label,
+        )
+        RouteStore.rememberCoord(p.placeId, f.lat, f.lng)
+        val next = RouteStore.appendUnique(KoveRuntime.route.value, p)
+        if (next === KoveRuntime.route.value) {
+            KoveLog.add("ruta", "'${f.name}' ya es el último stop: no se añade")
+            return false
+        }
+        commit(ctx, next, "paradero añadido al final: ${f.name} (${f.cat.label.lowercase()})")
+        return true
+    }
+
     /** «Cerrar ruta» (pedida del rider 2026-12-26): el destino vuelve al inicio, así el punto
      *  inicial y el final son el mismo y la ruta es un círculo. La parada de cierre es un pin
      *  `coord:` con seis decimales: id único (el anillo y el ✕ no colisionan con la primera

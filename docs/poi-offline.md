@@ -46,7 +46,10 @@ tres de D3: la superficie dice «no es búsqueda offline», no inventa.
   las líneas de log del área `mapa` (norma dura 5). Receta D: sin reintentos y sin inventar
   datos — un error es una línea y la superficie degrada («no hay zona offline en esta área»).
 - `ui/PhoneSearchSurfaces.kt` — `DebouncedSearch` (350 ms; ramifica OSM/Places) y
-  `OfflinePoiList` (filas de solo lectura).
+  `OfflinePoiList`: tocar una fila (el `+` del final) añade el POI como última parada por
+  `RouteOps.addPoiStop` (norma dura 6, pedido del rider el 2026-12-28), con pin `coord:` como
+  «Mi posición» y la línea de log `paradero añadido al final: …` en el área `ruta`. Sólo de toque:
+  la TFT nunca pinta la búsqueda, así que no nace clave de anillo (norma dura 2).
 - `ui/PhoneSearchPlanning.kt` — el gate: `poiState.visible` toma el hueco de resultados.
 - `core/KovePanelRules.kt` — `closePoisUi`/`clearSearchUi` limpian `PoiWatcher`: la lista offline
   sale de la pantalla con la UI de búsqueda entera (una sola mesa).
@@ -58,6 +61,8 @@ tres de D3: la superficie dice «no es búsqueda offline», no inventa.
 
 - **[campo]** probar en moto: chip con mapa OSM y zona descargada (el banco del emulador tiene
   `castilla-y-leon.map`), la línea de error sin zona, y el chip con mapa Google (Places intacto).
+- **[campo]** la puerta «elegir POI» (2026-12-28): tocar una fila de la lista offline y ver la parada
+  en la carta, la línea `paradero añadido al final: …` y el rechazo del duplicado del último stop.
 - **Elegir** (añadir la POI como parada): necesita una puerta en `RouteOps` para POI offline
   (norma dura 6: toda escritura de ruta pasa por `RouteOps`); tajada aparte, sin programar sin
   aprobación.
