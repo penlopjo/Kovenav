@@ -16,12 +16,15 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapProject
+import es.penlopjo.kovenav.core.MapTrackStore
+import es.penlopjo.kovenav.core.MapTracks
 import es.penlopjo.kovenav.core.PositionArrow
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteManeuvers
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
+import es.penlopjo.kovenav.ui.TrackStyles
 import es.penlopjo.kovenav.ui.theme.RouteYellow
 import es.penlopjo.kovenav.ui.theme.RouteCasing
 import es.penlopjo.kovenav.ui.theme.TrailGray
@@ -137,6 +140,22 @@ object TftRoutePaint {
     }
 
     /**
+     * Las capas GPX del rider (Todo Fase D, D5): un path por track **visible**, con la misma mesa
+     * de estilos que la carta del móvil (`ui/TrackStyles`; norma dura 3: las dos superficies
+     * pintan lo mismo). Los puntos se leen del store (el mismo Flow que el colector del móvil);
+     * [MapTracks.drawnPoints] aplica la inversión (el interruptor ⇅).
+     */
+    private fun drawTracks(canvas: Canvas, z: Int, cam: CamSnap, dpPx: Float) {
+        MapTrackStore.tracks.value.forEach { t ->
+            if (!t.visible || t.points.size < 2) return@forEach
+            val pts = MapTracks.drawnPoints(t).map { LatLng(it.first, it.second) }
+            line.color = TrackStyles.argb(t.style)
+            line.strokeWidth = TrackStyles.widthDp(t.style.width) * dpPx
+            canvas.drawPath(MapProject.localRoadPath(pts, z, cam.lat, cam.lng, TftFrameScale.TILE_PX), line)
+        }
+    }
+
+    /**
      * The three lines, the pins and the rider. `dpPx` is the frame dp→px factor (panel density times
      * [TftFrameScale.ELEMENT_SCALE], so a 44 dp tile is ~66 px on the bike screen — the same relative
      * size the phone draws): the widths come from [KoveStroke], so both surfaces pay one table.
@@ -172,6 +191,10 @@ object TftRoutePaint {
             line.strokeWidth = KoveStroke.TRAIL * dpPx
             canvas.drawPath(pastPath, line)
         }
+        // Las capas GPX del rider (Todo Fase D, D5): debajo de la carretera activa, con la misma
+        // mesa de estilos que la carta del móvil (`ui/TrackStyles`; norma dura 3: las dos
+        // superficies pintan lo mismo). Se leen del store, el mismo Flow que el colector del móvil.
+        drawTracks(canvas, z, cam, dpPx)
         if (aheadRoad.size >= 2) {
             val path = MapProject.localRoadPath(aheadRoad, z, cam.lat, cam.lng, TftFrameScale.TILE_PX)
             line.color = RouteCasing.toArgb()

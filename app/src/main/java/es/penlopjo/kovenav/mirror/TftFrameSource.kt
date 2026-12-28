@@ -15,6 +15,7 @@ import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MapSource
 import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.ModeBurstRules
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.core.PanelLayers
@@ -332,11 +333,21 @@ class TftFrameSource(
         cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}-${MapSourceStore.source.value.key}" } ?: "null"
 
     /** The route data the frame draws: the road the SDK published, the trail driven, the stops whose
-     *  coordinates have arrived, and the palette the line colors come from. A point that arrives is a
-     *  new line the rider must see, so the sizes are the key, not a flag the panel owns. */
+     *  coordinates have arrived, the palette the line colors come from, and the GPX layers of the
+     *  rider ([trackKey]). A point that arrives is a new line the rider must see, so the sizes are
+     *  the key, not a flag the panel owns. */
     private fun routeKeyOf(): String =
         "${KoveState.routeEnvelope.value.size}-${KoveState.traveledRoute.value.size}-" +
-            "${RouteStore.coords.value.size}-${KoveState.nightMode.value}-${KoveState.navRunning.value}"
+            "${RouteStore.coords.value.size}-${KoveState.nightMode.value}-${KoveState.navRunning.value}-" +
+            trackKey()
+
+    /** Las capas GPX (Todo Fase D, D5): su firma es el recuento y el estado de cada track
+     *  (puntos, visible, invertida, estilo), así que importar, esconder, invertir o ciclar el
+     *  estilo repinta el cuadro aunque la cámara no se mueva. */
+    private fun trackKey(): String = MapTrackStore.tracks.value.joinToString("-") {
+        "${it.id.hashCode()}:${it.points.size}:${it.visible}:${it.inverted}:" +
+            "${it.style.color}:${it.style.width}:${it.style.alpha}"
+    }
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String {
