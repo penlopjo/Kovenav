@@ -1,4 +1,5 @@
 package es.penlopjo.kovenav.ui
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.RouteLine
@@ -127,6 +129,13 @@ fun PhoneUi(
     onToggleFavorite: (Prediction) -> Unit,
     onUseFavorite: (String) -> Unit,
     onRemoveFavorite: (String) -> Unit,
+    // Puertas de las tracks del mapa (Todo Fase D, D5, su pantalla PhoneUiRoutesTracks): importar
+    // un GPX como track, esconderla, invertirla, ciclar su estilo y borrarla. Sólo de teléfono.
+    onImportTrackUri: (Uri) -> Unit,
+    onToggleTrackVisible: (String, Boolean) -> Unit,
+    onToggleTrackInverted: (String, Boolean) -> Unit,
+    onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,
+    onRemoveTrack: (String) -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onShowMap: () -> Unit,
@@ -246,6 +255,11 @@ fun PhoneUi(
         onToggleFavorite = onToggleFavorite,
         onUseFavorite = onUseFavorite,
         onRemoveFavorite = onRemoveFavorite,
+        onImportTrackUri = onImportTrackUri,
+        onToggleTrackVisible = onToggleTrackVisible,
+        onToggleTrackInverted = onToggleTrackInverted,
+        onCycleTrackStyle = onCycleTrackStyle,
+        onRemoveTrack = onRemoveTrack,
         onOpenAccessibility = onOpenAccessibility,
         onOpenNotificationAccess = onOpenNotificationAccess,
         onShowMap = onShowMap,

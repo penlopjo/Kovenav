@@ -452,6 +452,14 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   segmentos por hueco >2 km, el segmento de camino más largo, los duplicados <5 m, el zigzag
   enderezado por la cadena codiciosa, el bucle cerrado que no es zigzag, el tope de reordenación
   y la línea del log. Los puntos se construyen sobre un meridiano con el radio de `Geo`.
+- `MapTracksTest` (13) — las reglas puras de las tracks del mapa (Todo Fase D, D5): los defectos
+  por defecto, la visibilidad, la inversión, los tres ciclos de estilo, el nombre repetido que
+  sustituye y conserva id, las envolventes, la ida y vuelta del JSON, el fichero corrupto que es
+  lista vacía, la lectura generosa y las **palabras que lee el rider** (`colorWord`/`widthWord`,
+  la mesa que comparten el log y los chips).
+- `TrackStylesTest` (3) — la mesa compartida de estilos (D5): los cinco colores de `Color.kt`, la
+  transparencia como porcentaje del token (100/70/40 %) y los tres grosores de `KoveStroke`
+  (6/8/14). Corre en JVM porque `Color` de Compose es una value class.
 - `AemetAlertClientTest` (2) — el descubrimiento del `.tar.gz` (D2): el href real del 2026-12-28
   y la ausencia de enlace. El resto (descarga, descompresión, parseo) es cableado de red y se ve
   en campo por sus líneas de log `avisos:`.

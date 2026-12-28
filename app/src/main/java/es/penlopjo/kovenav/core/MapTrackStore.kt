@@ -117,8 +117,8 @@ object MapTrackStore {
         }
         persist(context, _tracks.value.map { if (it.id == id) next else it })
         val words = when (axis) {
-            StyleAxis.COLOR -> "color ${next.style.color}"
-            StyleAxis.WIDTH -> "grosor ${next.style.width}"
+            StyleAxis.COLOR -> "color ${colorWord(next.style.color)}"
+            StyleAxis.WIDTH -> "grosor ${widthWord(next.style.width)}"
             StyleAxis.ALPHA -> "transparencia ${next.style.alpha.percent} %"
         }
         KoveLog.add("tracks", "'${track.name}': $words")

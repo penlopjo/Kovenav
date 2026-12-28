@@ -703,9 +703,21 @@ rte+trk y ver la carta sin zigzag; preview de la reconstrucción es tajada apart
 `core/Geo.kt` nace de aquí: la mesa única de distancias (km/m) que antes duplicaban `PanelLayers`
 y `PoiSearch`.
 
-### D5 [ ] Gestor GPX multi-fichero
+### D5 [x] Gestor GPX multi-fichero
 Mostrar/ocultar/invertir varias tracks y estilo por fichero (color/ancho/transparencia). UI más
 grande, al final.
+
+**Hecho (2026-12-28):** `core/MapTracks.kt` (reglas puras: visibilidad, inversión, estilo por
+tokens, nombre repetido sustituye y conserva id, JSON generoso), `core/MapTrackStore.kt`
+(filesDir, escritura atómica, corrupto = vacío + log, área `tracks`), `ui/TrackStyles.kt` (la mesa
+token → color/grosor/alfa que leen móvil y TFT, norma dura 3), dibujo en las dos superficies
+(`MapRouteOverlay.drawTracks` en z 0.5, debajo de la carretera activa; `TftRoutePaint.drawTracks`
++ la firma de las tracks en `TftFrameSource.routeKeyOf`), y la sección «Tracks del mapa» en
+«Rutas y tracks» (`ui/PhoneUiRoutesTracks.kt`: importar GPX con el selector del teléfono,
+esconder/invertir/borrar y tres chips que ciclan la mesa sin picker) con sus claves de anillo
+(`trk/…`, sólo de teléfono, el menú nunca se espeja). Tests: `MapTracksTest` 13, `TrackStylesTest`
+3. Pendiente **[hardware]**: las tracks en la Kove física (repaint por firma, z-order bajo la
+carretera) y el selector de ficheros con un GPX real. Docs: `docs/map-tracks.md`.
 
 **Ya cubierto, no hace tarea:** curvas en track plano (`CurveWatcher` funciona sin guía),
 radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando

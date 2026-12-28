@@ -6,6 +6,8 @@ import es.penlopjo.kovenav.core.TrackAlpha
 import es.penlopjo.kovenav.core.TrackColor
 import es.penlopjo.kovenav.core.TrackStyle
 import es.penlopjo.kovenav.core.TrackWidth
+import es.penlopjo.kovenav.core.colorWord
+import es.penlopjo.kovenav.core.widthWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -165,5 +167,16 @@ class MapTracksTest {
         // Un par de puntos roto se salta; el resto se queda.
         val roto = """{"tracks":[{"id":"t1","name":"Casa","points":[[40.0],[40.1,-4.1]]}]}"""
         assertEquals(listOf(40.1 to -4.1), MapTracks.decode(roto).single().points)
+    }
+
+    @Test
+    fun `las palabras que lee el rider cubren la mesa entera`() {
+        // La mesa de palabras (norma dura 5): el log y el chip leen la misma, y ningún token
+        // (`ROAD`, `THIN`) llega a los ojos del rider.
+        assertEquals(
+            listOf("amarilla de carretera", "cian de acento", "roja de alerta", "tinta clara", "tierra"),
+            TrackColor.entries.map { colorWord(it) },
+        )
+        assertEquals(listOf("fina", "mediana", "gruesa"), TrackWidth.entries.map { widthWord(it) })
     }
 }

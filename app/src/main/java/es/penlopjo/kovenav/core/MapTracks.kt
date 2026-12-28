@@ -56,6 +56,24 @@ enum class TrackAlpha(val percent: Int) {
     GHOST(40),
 }
 
+/** Las palabras que lee el rider para el color (norma dura 5): la línea de log del store y el chip
+ *  de la fila leen esta misma mesa, así el token (`ROAD`) nunca llega a los ojos del rider. Un
+ *  único sitio: la mesa no se deriva entre el log y la UI. */
+fun colorWord(c: TrackColor): String = when (c) {
+    TrackColor.ROAD -> "amarilla de carretera"
+    TrackColor.ACCENT -> "cian de acento"
+    TrackColor.ALERT -> "roja de alerta"
+    TrackColor.INK -> "tinta clara"
+    TrackColor.EARTH -> "tierra"
+}
+
+/** Las palabras que lee el rider para el grosor: el chip de la fila y la línea de log. */
+fun widthWord(w: TrackWidth): String = when (w) {
+    TrackWidth.THIN -> "fina"
+    TrackWidth.ROAD -> "mediana"
+    TrackWidth.BOLD -> "gruesa"
+}
+
 /** El estilo de una track: color, grosor y transparencia, todos token (norma dura 1). */
 data class TrackStyle(
     val color: TrackColor = TrackColor.ROAD,

@@ -1,8 +1,10 @@
 package es.penlopjo.kovenav.ui
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.mutableStateOf
+import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RouteType
 
 /**
@@ -111,6 +113,15 @@ internal data class PhoneUiActions(
      *  `Añadir` de un resultado, con sus coordenadas registradas), y su `✕` lo quita. */
     val onUseFavorite: (String) -> Unit,
     val onRemoveFavorite: (String) -> Unit,
+    /** **Tracks del mapa** (Todo Fase D, D5, su pantalla `PhoneUiRoutesTracks`): importar un
+     *  fichero GPX como track, esconderla/mostrarla, invertirla, ciclar su estilo y borrarla. El
+     *  menú nunca se espeja, así que son puertas sólo de teléfono. La track no escribe la carta
+     *  (norma dura 6: las rutas se escriben por `RouteOps`). */
+    val onImportTrackUri: (Uri) -> Unit,
+    val onToggleTrackVisible: (String, Boolean) -> Unit,
+    val onToggleTrackInverted: (String, Boolean) -> Unit,
+    val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,
+    val onRemoveTrack: (String) -> Unit,
     val onOpenAccessibility: () -> Unit,
     val onOpenNotificationAccess: () -> Unit,
     val onShowMap: () -> Unit,

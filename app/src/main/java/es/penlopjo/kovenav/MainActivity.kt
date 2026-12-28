@@ -339,6 +339,13 @@ class MainActivity : ComponentActivity() {
                 onToggleFavorite = { p -> toggleFavoriteDoor(p) },
                 onUseFavorite = { name -> useFavoriteDoor(name) },
                 onRemoveFavorite = { name -> removeFavoriteDoor(name) },
+                // Las tracks del mapa (Todo Fase D, D5): sus puertas viven en
+                // MainActivityTrackDoors.kt y las reglas en MapTrackStore (core).
+                onImportTrackUri = { uri -> importTrackUriDoor(uri) },
+                onToggleTrackVisible = { id, v -> toggleTrackVisibleDoor(id, v) },
+                onToggleTrackInverted = { id, v -> toggleTrackInvertedDoor(id, v) },
+                onCycleTrackStyle = { id, axis -> cycleTrackStyleDoor(id, axis) },
+                onRemoveTrack = { id -> removeTrackDoor(id) },
                 // Special access pages the rider grants once (media reader, caller reader).
                 onOpenAccessibility = { openAccessibilityDoor() },
                 onOpenNotificationAccess = { openNotificationAccessDoor() },
