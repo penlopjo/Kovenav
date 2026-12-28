@@ -4,34 +4,34 @@
     <issue
         id="MissingPermission"
         message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/core/CameraMirror.kt"
-            line="280"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="            map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(CENTER_ZOOM))"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/es/penlopjo/kovenav/core/CameraMirror.kt"
-            line="361"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
         errorLine1="            m.followMyLocation("
         errorLine2="            ^">
         <location
             file="src/main/java/es/penlopjo/kovenav/MapPreviewCamera.kt"
-            line="154"
+            line="177"
             column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="                map.followMyLocation("
+        errorLine2="                ^">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCamera.kt"
+            line="254"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="                map.followMyLocation(GoogleMap.CameraPerspective.TILTED, FollowMyLocationOptions(zoom))"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/MapPreviewCamera.kt"
+            line="269"
+            column="17"/>
     </issue>
 
     <issue
@@ -63,7 +63,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/mirror/MirrorService.kt"
-            line="520"
+            line="521"
             column="33"/>
     </issue>
 
@@ -74,7 +74,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="183"
+            line="345"
             column="25"/>
     </issue>
 
@@ -85,7 +85,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="184"
+            line="346"
             column="25"/>
     </issue>
 
@@ -117,14 +117,80 @@
     </issue>
 
     <issue
+        id="AppLinkWarning"
+        message="This intent filter has the format of an Android App Link but is missing the `autoVerify` attribute; add `android:autoVerify=&quot;true&quot;` to ensure your domain will be validated and enable App Link-related Lint warnings. If you do not want clicked URLs to bring the user to your app, remove the `android.intent.category.BROWSABLE` category, or set `android:autoVerify=&quot;false&quot;` to make it clear this is not intended to be an Android App Link."
+        errorLine1="            &lt;intent-filter>"
+        errorLine2="             ~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="150"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="AppLinkWarning"
+        message="This intent filter has the format of an Android App Link but is missing the `autoVerify` attribute; add `android:autoVerify=&quot;true&quot;` to ensure your domain will be validated and enable App Link-related Lint warnings. If you do not want clicked URLs to bring the user to your app, remove the `android.intent.category.BROWSABLE` category, or set `android:autoVerify=&quot;false&quot;` to make it clear this is not intended to be an Android App Link."
+        errorLine1="            &lt;intent-filter>"
+        errorLine2="             ~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="160"
+            column="14"/>
+    </issue>
+
+    <issue
         id="BatteryLife"
         message="Use of `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html"
         errorLine1="                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,"
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
-            line="128"
+            line="127"
             column="26"/>
+    </issue>
+
+    <issue
+        id="IntentFilterUniqueDataAttributes"
+        message="Consider splitting data tag into multiple tags with individual attributes to avoid confusion"
+        errorLine1="                &lt;data android:scheme=&quot;https&quot; android:host=&quot;maps.app.goo.gl&quot; />"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="154"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IntentFilterUniqueDataAttributes"
+        message="Consider splitting data tag into multiple tags with individual attributes to avoid confusion"
+        errorLine1="                &lt;data android:scheme=&quot;https&quot; android:host=&quot;goo.gl&quot; />"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="155"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IntentFilterUniqueDataAttributes"
+        message="Consider splitting data tag into multiple tags with individual attributes to avoid confusion"
+        errorLine1="                &lt;data android:scheme=&quot;https&quot; android:host=&quot;maps.google.com&quot; />"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="156"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="IntentFilterUniqueDataAttributes"
+        message="Consider splitting data tag into multiple tags with individual attributes to avoid confusion"
+        errorLine1="                &lt;data android:scheme=&quot;https&quot; android:host=&quot;g.co&quot; />"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="157"
+            column="17"/>
     </issue>
 
     <issue
@@ -134,7 +200,18 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="89"
+            line="109"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RedundantLabel"
+        message="Redundant label can be removed"
+        errorLine1="            android:label=&quot;@string/app_name&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="127"
             column="13"/>
     </issue>
 
@@ -145,7 +222,7 @@
         errorLine2="            ^">
         <location
             file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
-            line="478"
+            line="300"
             column="13"/>
     </issue>
 
@@ -211,7 +288,7 @@
         errorLine2="               ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="10"
+            line="11"
             column="16"/>
     </issue>
 
@@ -222,7 +299,7 @@
         errorLine2="                      ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="11"
+            line="12"
             column="23"/>
     </issue>
 
@@ -233,7 +310,7 @@
         errorLine2="                  ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="12"
+            line="13"
             column="19"/>
     </issue>
 
@@ -244,7 +321,7 @@
         errorLine2="        ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="14"
+            line="15"
             column="9"/>
     </issue>
 
@@ -255,7 +332,7 @@
         errorLine2="             ~~~~~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="16"
+            line="17"
             column="14"/>
     </issue>
 
@@ -266,7 +343,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="87"
+            line="107"
             column="13"/>
     </issue>
 
@@ -277,8 +354,30 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="102"
+            line="125"
             column="13"/>
+    </issue>
+
+    <issue
+        id="LockedOrientationActivity"
+        message="Expecting `android:screenOrientation=&quot;unspecified&quot;` or `&quot;fullSensor&quot;` for this activity so the user can use the application in any orientation and provide a great experience on Chrome OS devices"
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="187"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.json:json than 20231013 is available: 20261213"
+        errorLine1="json = &quot;20231013&quot;"
+        errorLine2="       ~~~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="10"
+            column="8"/>
     </issue>
 
     <issue
@@ -288,7 +387,7 @@
         errorLine2="         ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="15"
+            line="16"
             column="10"/>
     </issue>
 
@@ -299,7 +398,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="329"
+            line="429"
             column="18"/>
     </issue>
 
@@ -310,7 +409,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="331"
+            line="431"
             column="22"/>
     </issue>
 
@@ -321,7 +420,7 @@
         errorLine2="                                      ~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivity.kt"
-            line="331"
+            line="431"
             column="39"/>
     </issue>
 
@@ -332,7 +431,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
-            line="526"
+            line="348"
             column="18"/>
     </issue>
 
@@ -343,7 +442,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
-            line="528"
+            line="350"
             column="22"/>
     </issue>
 
@@ -354,7 +453,7 @@
         errorLine2="                                      ~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MapPreviewActivity.kt"
-            line="528"
+            line="350"
             column="39"/>
     </issue>
 
@@ -365,7 +464,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneMapBottomCards.kt"
-            line="142"
+            line="143"
             column="22"/>
     </issue>
 
@@ -387,7 +486,7 @@
         errorLine2="    ~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneMapBottomCards.kt"
-            line="133"
+            line="134"
             column="5"/>
     </issue>
 
@@ -431,7 +530,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="87"
+            line="107"
             column="13"/>
     </issue>
 
@@ -442,7 +541,18 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="102"
+            line="125"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="187"
             column="13"/>
     </issue>
 
@@ -453,7 +563,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/nav/NavCoordinator.kt"
-            line="469"
+            line="516"
             column="9"/>
     </issue>
 
@@ -486,7 +596,7 @@
         errorLine2="         ~~~~~~~~">
         <location
             file="src/debug/AndroidManifest.xml"
-            line="32"
+            line="41"
             column="10"/>
     </issue>
 
@@ -497,7 +607,7 @@
         errorLine2="         ~~~~~~~">
         <location
             file="src/debug/AndroidManifest.xml"
-            line="28"
+            line="37"
             column="10"/>
     </issue>
 
@@ -508,7 +618,7 @@
         errorLine2="         ~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="149"
+            line="251"
             column="10"/>
     </issue>
 
@@ -607,7 +717,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/MainActivityPerms.kt"
-            line="105"
+            line="104"
             column="38"/>
     </issue>
 
@@ -618,7 +728,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiSettings.kt"
-            line="165"
+            line="327"
             column="21"/>
     </issue>
 
@@ -651,7 +761,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/core/KoveState.kt"
-            line="466"
+            line="471"
             column="5"/>
     </issue>
 
@@ -662,7 +772,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/core/KoveState.kt"
-            line="468"
+            line="473"
             column="5"/>
     </issue>
 
@@ -702,11 +812,22 @@
     <issue
         id="AutoboxingStateCreation"
         message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
+        errorLine1="    var heading by remember { mutableStateOf(0f) }"
+        errorLine2="                              ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/ui/PhoneMapOsm.kt"
+            line="88"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
         errorLine1="    val speed = mutableStateOf(60f)"
         errorLine2="                ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/es/penlopjo/kovenav/ui/PhoneUiForm.kt"
-            line="30"
+            line="35"
             column="17"/>
     </issue>
 
@@ -810,6 +931,17 @@
     </issue>
 
     <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="            val usable = context.filesDir.usableSpace"
+        errorLine2="                                          ~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/core/OfflineMapDownloader.kt"
+            line="108"
+            column="43"/>
+    </issue>
+
+    <issue
         id="ViewConstructor"
         message="Custom view `LiveMapProbeView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
         errorLine1="class LiveMapProbeView(context: Context, initial: Bitmap) : View(context) {"
@@ -851,6 +983,17 @@
             file="src/main/java/es/penlopjo/kovenav/MainActivityAutoIdentity.kt"
             line="60"
             column="33"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Canvas.withRotation` instead?"
+        errorLine1="        canvas.save()"
+        errorLine2="        ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/es/penlopjo/kovenav/mirror/TftOsmMap.kt"
+            line="153"
+            column="9"/>
     </issue>
 
 </issues>
