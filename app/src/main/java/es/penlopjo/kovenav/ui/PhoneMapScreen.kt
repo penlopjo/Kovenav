@@ -224,6 +224,7 @@ fun PhoneMapScreen(
     // el modelo de filas es uno (`RouteFamily.rowsOf`), así que la carta pintada de la Kove pinta las
     // mismas filas con las mismas claves.
     val legalPathsOnly by KoveState.legalPathsOnly.collectAsState()
+    val osmOffer = rememberOsmOffer(legalPathsOnly) // la oferta contextual (T4.1 P5) vive en su fichero de sección (norma dura 9)
     val osmPlan by KoveState.osmPlan.collectAsState()
     val selectedRow by KoveState.selectedRow.collectAsState()
     // The camera mirror switch (see [CameraMirror]): the two mirror chips of the panel are the
@@ -551,6 +552,9 @@ fun PhoneMapScreen(
                 routeVariants = routeVariants,
                 variantsBusy = variantsBusy,
                 legalPathsOnly = legalPathsOnly,
+                osmOffer = osmOffer.visible,
+                onAcceptOsm = osmOffer.onAccept,
+                onDismissOsm = osmOffer.onDismiss,
                 osmPlan = osmPlan,
                 selectedRow = selectedRow,
                 telemetryRows = telemetryRows,

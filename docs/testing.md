@@ -498,10 +498,12 @@ campo. (3 tests más en `OsmValhallaTest`: los `alternates` decodifican totales/
   descarta, el resto se queda), `markDownloaded` sustituye por slug, `remove` olvida la zona y
   `reconcile` deja sólo las que conservan su `.map` en disco (el disco manda). El progreso y el
   error de la descarga son transitorios (P3b) y no se persisten.
-- `MapSourceTest` (5) — la regla pura del conmutador de cartografía (Todo T4.1 P4b): `MapSource` es
-  la elección del rider entre Google (en línea, el defecto) y OSM (Mapsforge); la clave de prefs ida
-  y vuelta, el defecto Google ante una clave desconocida y el aviso contextual que sólo salta con OSM
-  elegido y cero zonas descargadas (la elección se respeta: la app nunca cambia sola).
+- `MapSourceTest` (9) — la regla pura del conmutador de cartografía (Todo T4.1 P4b) y la oferta
+  contextual OFFROAD→OSM (P7): `MapSource` es la elección del rider entre Google (en línea, el
+  defecto) y OSM (Mapsforge); la clave de prefs ida y vuelta, el defecto Google ante una clave
+  desconocida, el aviso contextual que sólo salta con OSM elegido y cero zonas descargadas, y la
+  oferta que sólo salta con ruta OFFROAD, carta Google y sin descartar (la elección se respeta:
+  la app nunca cambia sola).
 - `PanelSlotTest` — la regla de un solo slot (`🗺` capas, `🛣` rutas, la fila de chips de paradas, cuya
   puerta es la pill) y de la puerta `🛣` del bloque de
   rutas **dentro de la carta**, en el estado compartido, no en un layout: la TFT pulsa las mismas puertas,

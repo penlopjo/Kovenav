@@ -603,6 +603,17 @@ ella, y el icono del rider lleva flecha cuando el GPS trae dirección, `PhoneOsm
 y **6ok** (atribución en Ajustes y en la carta del móvil, no en la TFT). Queda el **`[hardware]` de
 P5** (la TFT física con el rider).
 
+**P7 hecho (2026-12-28)**: la oferta contextual del punto 5 del diseño — con `Rutas solo por caminos
+legales` on (OFFROAD, el router de Valhalla) y la carta escogida en Google, la carta de ruta ofrece
+la carta OSM («Esta ruta va por caminos OSM. ¿Activar la carta OSM?», con «Activar» y «Ahora no»). La
+regla de cuándo se ofrece es pura (`MapSource.offerVisible`, norma dura 3, cuatro tests en
+`MapSourceTest`); el estado de sesión del «Ahora no» y las dos puertas viven en
+`ui/PhoneMapOsmOffer.kt` (`rememberOsmOffer`), fuera de `PhoneMapScreen.kt` que ya roza el límite de
+norma dura 9; sólo se pinta en el móvil (el panel pintado nunca la pinta: no nace clave de anillo,
+norma dura 2) y sus líneas van al área `mapa` (norma dura 5): al abrirse, al aceptarla (la línea la
+escribe `MapSourceStore.set`) y al descartarla. El «Ahora no» se resetea al cambiar la familia de
+caminos. Pendiente **[hardware]**: ver la oferta con una ruta OFFROAD real.
+
 ### T4.2 Roadbook OpenRally
 **Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
 - [ ] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el

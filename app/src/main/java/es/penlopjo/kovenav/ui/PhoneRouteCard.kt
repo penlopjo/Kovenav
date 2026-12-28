@@ -122,6 +122,13 @@ internal fun RouteCard(
     /** The road family of the ride: `Rutas solo por caminos legales` decides which engine answered
      *  the rows the card paints (see [RouteFamily]), and it is the line the head prints. */
     legalPathsOnly: Boolean,
+    /** Oferta contextual (T4.1, punto 5 del diseño): la ruta va por caminos OSM y la carta
+     *  escogida es Google; la carta ofrece la carta OSM (`MapSource.offerVisible`). Sólo de
+     *  toque: el panel pintado nunca pinta la oferta, así que no nace clave de anillo
+     *  (norma dura 2). */
+    osmOffer: Boolean,
+    onAcceptOsm: () -> Unit,
+    onDismissOsm: () -> Unit,
     /** The road the router answered in the OFFROAD family (`null` while the wire is open). */
     osmPlan: OsmPlan?,
     /** The row the rider has touched (`card/alt::<n>`), `-1` none. */
@@ -329,6 +336,14 @@ internal fun RouteCard(
             // (el motor no tiene paradas que pedir), así que la sección se registra solo con paradas:
             // `SECTION_VARIANTS` vive en la carta de las dos pantallas, y una sección registrada sin
             // filas es una página que el anillo no puede entrar.
+            // La oferta contextual (T4.1, punto 5 del diseño): ruta OFFROAD + carta Google → se
+            // ofrece la carta OSM. Sólo es una oferta: el rider la confirma o la descarta y la app
+            // nunca cambia sola (la regla es `MapSource.offerVisible`, norma dura 3). La puerta
+            // escribe su línea de log desde la superficie que la muestra (norma dura 5).
+            if (osmOffer) {
+                OsmOfferRow(onAcceptOsm, onDismissOsm)
+                Spacer(Modifier.height(2.dp))
+            }
             if (routesOpen && !emptyCard) {
                 // The rows are the routes the engine answered, in ONE row model ([RouteFamily.rowsOf]),
                 // so the phone and the painted Kove card paint the same list with the same keys.
@@ -348,6 +363,48 @@ internal fun RouteCard(
             // reads it — the `📷` switch of the layers panel, the radar card at top-left while
             // guiding, the `📷` marks of the strip, the results of the `Radar` category in the chips row and
             // the pins the overlay paints. No chip-row group, POI row or help text is injected here.
+        }
+    }
+}
+
+/**
+ * La oferta contextual (T4.1, punto 5 del diseño): la ruta va por caminos OSM (`Rutas solo por
+ * caminos legales` on = OFFROAD) y la cartografía escogida es Google, así que la carta ofrece la
+ * carta OSM. Sólo es una oferta: el rider la confirma con «Activar» o la descarta con «Ahora no», y
+ * la app nunca cambia sola (la decisión última es suya; la regla pura es
+ * [es.penlopjo.kovenav.core.MapSource.offerVisible], norma dura 3). Sólo de toque: el panel
+ * pintado nunca pinta la oferta, así que no nace clave de anillo (norma dura 2); la puerta escribe
+ * su línea de log (norma dura 5).
+ */
+@Composable
+private fun OsmOfferRow(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val pal = kovePalNow()
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "Esta ruta va por caminos OSM. ¿Activar la carta OSM?",
+            fontSize = KoveSp.META.sp,
+            fontWeight = FontWeight.Medium,
+            color = pal.ink,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(KoveSpace.SM.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+            KoveChipShell(
+                selected = false,
+                modifier = Modifier
+                    .clickable(onClick = onAccept)
+                    .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
+            ) {
+                Text("Activar", fontSize = KoveSp.BODY.sp, fontWeight = FontWeight.Bold, color = pal.accent)
+            }
+            KoveChipShell(
+                selected = false,
+                modifier = Modifier
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = KoveSpace.MD.dp, vertical = KoveSpace.SM.dp),
+            ) {
+                Text("Ahora no", fontSize = KoveSp.BODY.sp, color = pal.soft)
+            }
         }
     }
 }

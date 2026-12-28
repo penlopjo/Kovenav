@@ -41,4 +41,29 @@ class MapSourceTest {
         // Google es en línea: no necesita zona descargada, nunca avisa.
         assertFalse(MapSource.warnsNoZone(MapSource.Google, downloadedZones = 0))
     }
+
+    // --- La oferta contextual OFFROAD → OSM (T4.1, punto 5 del diseño) ---
+
+    @Test
+    fun `the osm offer shows on an offroad route with google`() {
+        assertTrue(MapSource.offerVisible(legalPathsOnly = true, source = MapSource.Google, dismissed = false))
+    }
+
+    @Test
+    fun `the osm offer stays hidden when osm is already the map`() {
+        // Si el rider ya escogió OSM, no hay nada que ofrecer: la oferta sólo existe sobre Google.
+        assertFalse(MapSource.offerVisible(legalPathsOnly = true, source = MapSource.Osm, dismissed = false))
+    }
+
+    @Test
+    fun `the osm offer stays hidden on a road route`() {
+        // ONROAD (el SDK de Google) no es camino OSM: no se ofrece nada.
+        assertFalse(MapSource.offerVisible(legalPathsOnly = false, source = MapSource.Google, dismissed = false))
+    }
+
+    @Test
+    fun `a dismissed offer stays hidden until the family changes`() {
+        // «Ahora no» se respeta hasta que cambia la familia de caminos (memoria de sesión).
+        assertFalse(MapSource.offerVisible(legalPathsOnly = true, source = MapSource.Google, dismissed = true))
+    }
 }

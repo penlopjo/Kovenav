@@ -37,5 +37,16 @@ enum class MapSource(
          */
         fun warnsNoZone(source: MapSource, downloadedZones: Int): Boolean =
             source == Osm && downloadedZones == 0
+
+        /**
+         * Oferta contextual (T4.1, punto 5 del diseño): cuando la ruta va por caminos OSM
+         * (`KoveState.legalPathsOnly` on = `OFFROAD`, el router de Valhalla) y la cartografía
+         * escogida es Google, la app **ofrece** la carta OSM. Sólo es una oferta: el rider la
+         * confirma o la descarta y la app nunca cambia sola (la decisión última es suya).
+         * [dismissed] es la memoria de sesión de la superficie del móvil: la oferta vuelve a
+         * preguntarse cuando cambia la familia de caminos, no en cada recomposición.
+         */
+        fun offerVisible(legalPathsOnly: Boolean, source: MapSource, dismissed: Boolean): Boolean =
+            legalPathsOnly && source == Google && !dismissed
     }
 }

@@ -334,3 +334,7 @@ catálogo no la incluye y no se le inventa un slug. Las 18 URLs `.zip` devuelven
   comunidad, estado de zona descargada en `core/`, selector Google/OSM (Mapsforge) en las dos
   superficies, atribución ODbL/OSM + BBBike + mapsforge, y aviso de espacio libre (~109 MB por zona).
 - Provincia a medida: **aplazada** (el rider eligió comunidad autónoma).
+- **P7 (2026-12-28)**: la oferta contextual OFFROAD→OSM del punto 5 del diseño está hecha
+  (`MapSource.offerVisible` + `ui/PhoneMapOsmOffer.kt` + la fila en la carta de ruta); sólo se pinta
+  en el móvil y sus puertas loguean en el área `mapa`. Pendiente **[hardware]**: verla con una ruta
+  OFFROAD real.
