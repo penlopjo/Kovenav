@@ -89,7 +89,7 @@ object PoiSearch {
         return raw.mapNotNull { r ->
             if (categoryOf(r.tags) != cat) return@mapNotNull null
             if (r.name.isBlank()) return@mapNotNull null
-            val m = haversineM(lat, lng, r.lat, r.lng)
+            val m = Geo.meters(lat, lng, r.lat, r.lng)
             if (m > radiusM) return@mapNotNull null
             val key = r.name.lowercase() + "@" + (r.lat * 100).toInt() + "," + (r.lng * 100).toInt()
             if (!seen.add(key)) return@mapNotNull null
@@ -141,15 +141,5 @@ object PoiSearch {
     private fun tileY(lat: Double, n: Int): Int {
         val s = asinh(tan(Math.toRadians(lat.coerceIn(-85.05, 85.05))))
         return floor((1.0 - s / Math.PI) / 2.0 * n).toInt().coerceIn(0, n - 1)
-    }
-
-    private fun haversineM(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val r = 6_371_000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
-            Math.sin(dLng / 2) * Math.sin(dLng / 2)
-        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
     }
 }

@@ -281,15 +281,6 @@ object PanelLayers {
 
     /** The km the bar can show: a jitter of 10 m is not a repaint. The reading of the bar is 0.1 km. */
     fun kmReading(lat: Double, lng: Double, refLat: Double, refLng: Double): Double =
-        Math.round(haversineKm(lat, lng, refLat, refLng) * 10.0) / 10.0
+        Math.round(Geo.km(lat, lng, refLat, refLng) * 10.0) / 10.0
 
-    private fun haversineKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val r = 6371.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
-            Math.sin(dLng / 2) * Math.sin(dLng / 2)
-        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-    }
 }
