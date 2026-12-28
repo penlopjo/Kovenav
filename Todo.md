@@ -827,6 +827,33 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T3.1 Altitud | [x] | sí |
 | T3.2 Rutas circulares | eliminada 2026-12-26 | sí |
 | T3.3 Curvas | [x] | |
-| T4.1 Offline | [ ] | |
+| T4.1 Offline | [x] | sí ([hardware] P5/P7) |
 | T4.2 Roadbook | [ ] | sí |
 | D1 Guarda de ruta | [x] | sí |
+
+## 8. Cuestiones abiertas antes de probar (2026-12-28)
+
+Lo que hay que cerrar con el rider **antes** de la sesión de campo/prueba en hardware. Cada una dice
+el defecto actual, para poder responder «defectos» y seguir.
+
+1. **D1 · umbrales**: fuera de ruta 1 km, dirección contraria >120°, velocidad ≥1,5 m/s. ¿Se quedan
+   o se tocan en la moto? Defecto: se quedan.
+2. **D1 · interruptor**: apagado por defecto. ¿En la sesión se prueba encendido a mano y luego se
+   decide si pasa a encendido por defecto? Defecto: probar encendido a mano.
+3. **D2 · niveles**: hoy avisan **todos** los avisos que pisan la carretera (amarillo/naranja/rojo,
+   rojo primero). ¿Amarillo también, o solo naranja/rojo? Defecto: probar con todos y decidir en campo.
+4. **D3 · elegir POI**: convertir un POI de la lista en paradero exige puerta en `RouteOps` (norma
+   dura 6) y **no está programada**. ¿Se programa antes de la prueba o la prueba va con la lista de
+   solo lectura? Defecto: prueba de solo lectura; la puerta después, con aprobación.
+5. **D3 · zona de prueba**: ¿Castilla y León (~109 MB, cubre Valladolid) en el móvil? Defecto: sí.
+6. **D4 · fichero de prueba**: ¿hay un GPX de editor con rte+trk roto/zigzag? Si no, ¿se genera un
+   fixture roto en `tmp/` (nunca en el repo)? Defecto: generar el fixture.
+7. **D5 · visibilidad por defecto**: las tracks importadas nacen **visibles**. ¿Se queda? Defecto: sí.
+8. **D5 · ficheros reales**: ¿cuáles van al móvil para la prueba (hacen falta ≥2 para ver
+   mostrar/ocultar/invertir y el ciclo de estilo)?
+9. **T4.1 P7 · ruta OFFROAD**: ¿cuál se usa para ver la oferta, o se calcula una nueva en la zona de
+   prueba con «Rutas solo por caminos legales» on? Defecto: calcular una nueva.
+10. **T4.1 P5 + D5 · sesión**: ¿la carta OSM en la TFT física y las tracks en la Kove se prueban en
+    la misma sesión? Defecto: sí.
+11. **Orden de sesión**: ¿primero banco (`tools/tft-bank.ps1`) y emulador, y luego campo con la moto?
+    Defecto: banco primero.
