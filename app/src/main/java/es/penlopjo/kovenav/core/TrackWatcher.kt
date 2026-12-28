@@ -52,7 +52,7 @@ object TrackWatcher {
     private const val OWNER = "guardarruta"
 
     /** Comprobaciones seguidas de dirección contraria antes de avisar: ~3 s al ritmo del GPS,
-     *  para que un cruce o una curva en L no Disparen el aviso. */
+     *  para que un cruce o una curva en L no lo disparen. */
     private const val WRONG_STREAK_CHECKS = 3
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

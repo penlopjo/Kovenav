@@ -650,10 +650,27 @@ valor/esfuerzo; una tarea cada vez, respetando dependencias.
   `KEY_TRACK_GUARD`), apagado por defecto; `TrackGuardTest` (10); doc en `docs/route-line.md`.
 - [ ] [campo] Ajustar umbrales (1 km, 120°, 3 s) y probar la voz y el buecer en la moto.
 
-### D2 [ ] Avisos AEMET (España) en ruta
-Primer «módulo por país» (DMD2: PT Avisos, Catalunya Pla Alfa, France Vigilance). Avisos de
-weather severo en la ruta: regla pura en `core/` + watcher + banner y voz (`RideAlerter`).
-Independiente de D1 (comparte la maquinaria de avisos de T0.5).
+### D2 [x] Avisos AEMET (España) en ruta
+Primer «módulo por país» (DMD2: PT Avisos, Catalunya Pla Alfa, France Vigilance). Avisos
+oficiales de AEMET, **GeoJSON público sin clave** (la página de avisos enlaza un `.tar.gz` por
+fenómeno y ventana horaria; evidencia `tmp/sweeps/2026-12-28-aemet/`).
+- [x] `core/AemetAlerts.kt` (puro): parsea el FeatureCollection (un `Aviso` por fenómeno,
+  claves con sufijo `Sev_COCO`…), nivel por la palabra (el `Nivel_*` de AEMET es interno),
+  ventana de 24 h, dedupe por `code`, cruce con la ruta por point-in-polygon (ray casting con
+  huecos) y `lineFor` (resumen propio de AEMET + «· hasta HH:mm»). `AemetAlertsTest` (10) con
+  un aviso real de Girona.
+- [x] `core/TarGz.kt` (puro): gunzip + lector TAR a mano (Java no trae lector de TAR).
+  `TarGzTest` (5). `core/AemetAlertClient.kt`: página → enlace → descarga → parseo → dedupe;
+  receta D (caché 1 h, sin reintentos, `runCatching` → lista vacía + log `avisos:`).
+  `AemetAlertClientTest` (2).
+- [x] `core/AemetAlertWatcher.kt`: muestea interruptor/ruta/carta; cruza la carretera (cada
+  15 km) con los polígonos; voz + buecer una vez por código (`aemet:<code>`) + una línea de
+  log por aviso (norma dura 5, área `avisos`). La carta del móvil (`PhoneRouteCard`) pinta el
+  peor (norma dura 3). Interruptor «Avisos AEMET» en Ajustes (`toggleAemetAlertsDoor`,
+  `KEY_AEMET_ALERTS`), apagado por defecto. `AemetAlertWatcher.start()` en el arranque.
+  Doc del área: `docs/aemet-alerts.md`.
+- [ ] Línea en la TFT (sección de aviso de `PanelLayers`): requiere **[hardware]** en la moto.
+- [ ] [campo] muestreo de 15 km, caché de 1 h y ventana de 24 h; voz y atribución en ruta.
 
 ### D3 [ ] Búsqueda de POI offline en la carta OSM
 Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Complementa T4.1.

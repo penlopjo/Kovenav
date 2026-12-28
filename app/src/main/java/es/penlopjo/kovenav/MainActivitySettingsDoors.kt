@@ -140,6 +140,20 @@ internal fun MainActivity.toggleTrackGuardDoor() {
     )
 }
 
+// El interruptor **Avisos AEMET** (Todo Fase D, D2): escribe el único Flow
+// (`KoveState.aemetAlertsEnabled`) y lo persiste; `AemetAlertWatcher` lee el Flow. Una línea de
+// log por cambio, en las palabras que el rider lee. Sólo móvil (sin clave de anillo): el panel
+// nunca pinta Ajustes. Sólo España por ahora: es el primer «módulo por país».
+internal fun MainActivity.toggleAemetAlertsDoor() {
+    val on = !KoveState.aemetAlertsEnabled.value
+    KoveState.aemetAlertsEnabled.value = on
+    prefs.edit { putBoolean(MainActivity.KEY_AEMET_ALERTS, on) }
+    KoveLog.add(
+        "avisos",
+        if (on) "avisos AEMET encendidos (carta y voz con los avisos que pisan la ruta, España)" else "avisos AEMET apagados",
+    )
+}
+
 /** Pide los dos permisos en tiempo de ejecución que el SOS necesita: `SEND_SMS`
  *  (enviar el mensaje) y `READ_CONTACTS` (leer el número del contacto elegido con
  *  el selector del sistema). Sólo pregunta los que no están concedidos; el resultado

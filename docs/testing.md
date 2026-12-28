@@ -435,6 +435,18 @@ puerta. Es el primer test que cruza `RouteStore.save`, de ahí la dependencia `o
   angular que cruza el norte no tiene costura (350↔10 son 20); sin dos puntos no hay línea que
   guardar. El watcher (episodio una vez por salida, histéresis de ~3 s, voz + buecer + log) es
   cableado y su puerta se ve en campo por sus líneas de log.
+- `AemetAlertsTest` (10) — los avisos AEMET (Todo Fase D, D2) en código **puro**: parsea un
+  FeatureCollection real (costeros amarillo de Girona, propiedades intactas, anillo simplificado
+  a 10 vértices), nivel por la palabra (el `Nivel_*` es interno de AEMET), palabra del fenómeno,
+  ventana de 24 h (el borde exacto entra), dedupe por `code`, punto dentro del polígono (con
+  hueco), ruta que lo pisa, rojo primero y el que antes empieza, línea del rider; texto
+  malformed no inventa avisos.
+- `TarGzTest` (5) — el lector del `.tar.gz` de AEMET (D2): gzip de ida y vuelta, ficheros
+  regulares sí y directorios no, prefijo ustar, cuerpos que no son múltiplo de 512 y basura que
+  no inventa ficheros ni bucla.
+- `AemetAlertClientTest` (2) — el descubrimiento del `.tar.gz` (D2): el href real del 2026-12-28
+  y la ausencia de enlace. El resto (descarga, descompresión, parseo) es cableado de red y se ve
+  en campo por sus líneas de log `avisos:`.
 - `MaintenanceTest` (12) — el mantenimiento (Todo T2.7) en código **puro**: los elementos por
   defecto nacen **sin intervalos inventados** (intervalo 0 = «sin ajustar», el progreso es `null`),
   el progreso y el estado siguen al odómetro (el borde exacto del 80 % ya es «pronto»),

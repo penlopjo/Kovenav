@@ -19,6 +19,7 @@ import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.NightWatcher
 import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.core.TrackWatcher
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
@@ -141,6 +142,11 @@ class KoveNavApplication : Application() {
         // carta, y avisan de las curvas cerradas con voz y buecer (`RideAlerter`); quedan
         // dormidas hasta que su interruptor de Ajustes enciende `curveAlertEnabled`.
         CurveWatcher.start(this)
+        // Los avisos AEMET en ruta (Todo Fase D, D2): muestean el interruptor, la ruta y la carta,
+        // y piden los avisos vigentes de AEMET (GeoJSON público, sin clave) cuando el interruptor
+        // está encendido y hay ruta; quedan por los que pisan la carretera y hablan una vez por
+        // aviso. Se callan sin ruta o con el interruptor apagado.
+        AemetAlertWatcher.start()
         // El guarda de la ruta sin guía (Todo Fase D, D1): muestrea la posición (con velocidad,
         // T0.4) y la carta, y avisa con voz y buecer cuando el rider se sale de la línea o va en
         // dirección contraria rodando **sin guía**; queda dormido hasta que su interruptor de
@@ -210,5 +216,7 @@ class KoveNavApplication : Application() {
             prefs.getBoolean(MainActivity.KEY_SPEED_ALERT, false)
         KoveState.trackGuardEnabled.value =
             prefs.getBoolean(MainActivity.KEY_TRACK_GUARD, false)
+        KoveState.aemetAlertsEnabled.value =
+            prefs.getBoolean(MainActivity.KEY_AEMET_ALERTS, false)
     }
 }

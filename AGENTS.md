@@ -155,6 +155,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/range-warning.md` | range/fuel warning (`RangeWarning`/`RangeWatcher`), reserve, hysteresis, the phone + TFT banner, "add gas station on route" door |
 | `docs/night-mode.md` | night mode (`SunTimes`/`NightWatcher`), `Día`/`Noche`/`Auto` mode, the single `cycleNightMode` door, the cycling `🌙` control |
 | `docs/weather.md` | route weather (`WeatherPlan`/`WeatherClient`/`WeatherWatcher`), Open-Meteo, pass times, the phone section + the card/TFT warning line, attribution |
+| `docs/aemet-alerts.md` | AEMET alerts on route (Todo Fase D, D2): public keyless GeoJSON, `AemetAlerts`/`TarGz`/`AemetAlertClient`/`AemetAlertWatcher`, phone card + voice, Spain first country module |
 | `docs/fall-sos.md` | fall detection and SOS (`FallDetector`/`SosService`/`SosSender`/`SosMessage`), the 30 s countdown with cancel, contacts from the system picker, the «Probar» button, masked phones in the log |
 | `docs/route-line.md` | left progress line, rail marks, SDK road, internal recalc, rail height, SDK walls |
 | `docs/tft-feed.md` | `MirrorService` (`espejo`/`pintado`), FGS consent, encoder bit factor, Kove preview, painted road |

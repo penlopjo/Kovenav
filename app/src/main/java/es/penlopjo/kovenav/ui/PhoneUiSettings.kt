@@ -261,6 +261,7 @@ internal fun PhoneUiSettingsScreen(
     val curveAlertEnabled by KoveState.curveAlertEnabled.collectAsState()
     val speedAlertEnabled by KoveState.speedAlertEnabled.collectAsState()
     val trackGuardEnabled by KoveState.trackGuardEnabled.collectAsState()
+    val aemetAlertsEnabled by KoveState.aemetAlertsEnabled.collectAsState()
     val legalPaths by KoveState.legalPathsOnly.collectAsState()
     Section("Avisos en ruta") {
         Row(
@@ -323,6 +324,25 @@ internal fun PhoneUiSettingsScreen(
             "Avisa con voz y buecer cuando la ruta no lleva guía: a más de un kilómetro de la " +
                 "línea o yendo en dirección contraria. Un aviso por salida; con guía del SDK o " +
                 "por caminos legales, se calla.",
+            fontSize = KoveSp.META.sp,
+            color = kovePalNow().soft,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { act.onToggleAemetAlerts() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Avisos AEMET",
+                fontSize = KoveSp.BODY.sp,
+                modifier = Modifier.weight(1f),
+            )
+            KoveStatusChip("AEMET", aemetAlertsEnabled)
+        }
+        Text(
+            "Avisos de AEMET que pisan la ruta (España): en la carta y con voz, una vez por " +
+                "aviso. Sin clave; los datos los marca AEMET (aemet.es).",
             fontSize = KoveSp.META.sp,
             color = kovePalNow().soft,
         )

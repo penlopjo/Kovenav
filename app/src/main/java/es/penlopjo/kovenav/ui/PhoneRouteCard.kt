@@ -64,6 +64,8 @@ import es.penlopjo.kovenav.core.RouteCardRules
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
 import es.penlopjo.kovenav.core.RouteVariant
+import es.penlopjo.kovenav.core.AemetAlerts
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.WeatherPlan
 import es.penlopjo.kovenav.core.WeatherWatcher
 import kotlinx.coroutines.delay
@@ -137,6 +139,9 @@ internal fun RouteCard(
     // El texto de la amenaza más próxima lo calcula `WeatherPlan.threatLine` (core): la misma mesa
     // que pinta la TFT (norma dura 3, receta C). `null` si no hay amenaza → la línea no se pinta.
     val threatLine = WeatherPlan.threatLine(weatherPoints)
+    // Los avisos AEMET que pisan la ruta (Todo Fase D, D2): la misma mesa que habla con voz
+    // (`AemetAlertWatcher.alerts`, core), norma dura 3.
+    val aemetAlerts by AemetAlertWatcher.alerts.collectAsState()
     // **La carta se pinta con 0 paradas.** `RouteCardRules.visible` es la puerta del rider, no el
     // recuento de stops: la carta vacía es la superficie que dice por qué `Calcular` no responde
     // (2026-11-21, `carta-no-abre`: `🛣` abría el bloque, el log lo contaba, y la pantalla no pintaba
@@ -180,6 +185,21 @@ internal fun RouteCard(
             if (weatherStatus == WeatherWatcher.LoadState.OK && threatLine != null) {
                 Text(
                     "⚠ $threatLine",
+                    fontSize = KoveSp.BODY.sp,
+                    color = pal.warn,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            // La línea de avisos AEMET (Todo Fase D, D2): sólo con avisos activos que pisan la
+            // ruta, en warn. El texto lo escribe `AemetAlerts.lineFor` (core), la misma mesa que
+            // habla con voz; si hay varios, el peor y cuántos más.
+            if (aemetAlerts.isNotEmpty()) {
+                val a = aemetAlerts.first()
+                Text(
+                    "⚠ ${AemetAlerts.lineFor(a)}" +
+                        (if (aemetAlerts.size > 1) " · y ${aemetAlerts.size - 1} más" else ""),
                     fontSize = KoveSp.BODY.sp,
                     color = pal.warn,
                     maxLines = 1,

@@ -366,6 +366,10 @@ object KoveState {
      *  router OSM. La regla pura vive en `TrackGuard` (`TrackGuardTest`); con guía, los avisos
      *  son los de siempre (el SDK recalcula solo y `OsmGuide` dice «fuera de la ruta»). */
     val trackGuardEnabled = MutableStateFlow(false)
+    /** Los avisos AEMET en ruta (Todo Fase D, D2): **apagado por defecto**; el interruptor de
+     *  Ajustes lo persiste (`KEY_AEMET_ALERTS`). Lo lee `AemetAlertWatcher`: carta + voz por los
+     *  avisos que pisan la ruta. Regla pura: `AemetAlerts` (`AemetAlertsTest`). */
+    val aemetAlertsEnabled = MutableStateFlow(false)
     /** The transparency of the panels, in percent, from Ajustes (`0` = the panel the design table
      *  has, `80` = the road almost whole under the cards). One Flow for the **two surfaces**: the
      *  phone cards read it in `kovePal(night)` (the fill of `koveSurface`, the chip, the pill, the
