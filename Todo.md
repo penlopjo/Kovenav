@@ -758,10 +758,15 @@ token → color/grosor/alfa que leen móvil y TFT, norma dura 3), dibujo en las 
 esconder/invertir/borrar y tres chips que ciclan la mesa sin picker) con sus claves de anillo
 (`trk/…`, sólo de teléfono, el menú nunca se espeja). Tests: `MapTracksTest` 13, `TrackStylesTest`
 3. Pendiente **[hardware]**: las tracks en la Kove física (repaint por firma, z-order bajo la
-carretera) y el selector de ficheros con un GPX real. **Campo 2026-12-28:** el selector del
-rider no encontró track que importar: el `01_Vinedos_y_Pisuerga.gpx` de Descargas se sobrescribió
-(quedó un `rte` de 1 KB sin `trkpt`); falta que el rider copie su track original (1,05 MB, con
-`trkpt`) para cerrar D5 en campo. Docs: `docs/map-tracks.md`.
+carretera). **Campo 2026-12-28:** importación verificada con un track de banco (501 `trkpt`
+simplificados a 64, `tracks: 'track-banco-d5' importada: 64 punto(s) pintados`) y **hueco cerrado
+en la carta OSM del móvil**: D5 sólo estaba cableado en Google y TFT; la nueva
+capa `ui/PhoneOsmTrackLayer.kt` pinta las tracks visibles bajo la ruta planificada, leyendo el
+mismo Flow (norma dura 3) y la misma mesa `TrackStyles`. Verificado en el móvil (build 14): la
+línea amarilla de la mesa cruza la carta sobre Valladolid. El primer intento cruzaba lat/lng en
+la proyección y la track caía fuera del cuadro en silencio (lección en `docs/map-tracks.md`).
+Sigue faltando el track original del rider (1,05 MB, con `trkpt`) para la prueba con datos suyos.
+Docs: `docs/map-tracks.md`.
 
 **Ya cubierto, no hace tarea:** curvas en track plano (`CurveWatcher` funciona sin guía),
 radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando

@@ -26,6 +26,8 @@ import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapLeftBand
 import es.penlopjo.kovenav.core.MapTopBand
+import es.penlopjo.kovenav.core.MapTrackStore
+import es.penlopjo.kovenav.core.MapTracks
 import es.penlopjo.kovenav.core.carriedBearing
 import es.penlopjo.kovenav.core.mapHeadingBearing
 import es.penlopjo.kovenav.core.rideFix
@@ -99,6 +101,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     var viewPx by remember { mutableStateOf(0) }
     var viewPy by remember { mutableStateOf(0) }
     var routeLayer by remember { mutableStateOf<PhoneOsmRouteLayer?>(null) }
+    var trackLayer by remember { mutableStateOf<PhoneOsmTrackLayer?>(null) }
     var riderLayer by remember { mutableStateOf<PhoneOsmRiderLayer?>(null) }
     var heading by remember { mutableStateOf(0f) }
     // El rumbo que lleva la flecha del icono del rider: el del GPS crudo cuando lo trae válido
@@ -125,6 +128,13 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                     )
                     layer.setXmlRenderTheme(MapsforgeThemes.OSMARENDER)
                     addLayer(layer)
+                    // Las capas GPX del rider (Todo Fase D, D5): debajo de la ruta planificada,
+                    // la track es contexto y la carretera activa manda. El mismo Flow que leen el
+                    // overlay de Google y la TFT (norma dura 3): el campo 2026-12-28 importó una
+                    // track con la carta OSM puesta y no se pintó nada — D5 faltaba en esta superficie.
+                    val tl = PhoneOsmTrackLayer(AndroidGraphicFactory.INSTANCE)
+                    addLayer(tl)
+                    trackLayer = tl
                     // La ruta planificada (P5c): en OSM el SDK no pinta línea, así que la capa la
                     // paga con el estilo de la línea de Google: azul continuo sin caja (decisión
                     // del rider 2026-12-28). La TFT mantiene su amarillo sobre caja negra.
@@ -181,6 +191,18 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         rl.requestRedraw()
         if (rl.coords.size >= 2) {
             KoveLog.add("mapa", "carta OSM del móvil: la ruta pinta sobre la carta (${rl.coords.size} pts)")
+        }
+    }
+    // Las capas GPX del rider (Todo Fase D, D5): el mismo Flow del store que pintan el overlay de
+    // Google y la TFT; visibilidad e inversión las paga `MapTracks`, el estilo la mesa `TrackStyles`.
+    LaunchedEffect(trackLayer) {
+        val tl = trackLayer ?: return@LaunchedEffect
+        tl.dpPx = density.density
+        MapTrackStore.tracks.collect { list ->
+            val visible = MapTracks.visible(list)
+            tl.tracks = visible
+            tl.requestRedraw()
+            KoveLog.add("mapa", "carta OSM del móvil: ${visible.size} track(s) visibles sobre la carta")
         }
     }
     // El encuadre (campo 2026-12-28): `Calcular` dio la carretera pero la carta seguía en su z15

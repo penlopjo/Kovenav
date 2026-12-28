@@ -29,15 +29,16 @@ las tracks no la escriben nunca.
   **atómica** (temporal + renombre, la reserva directa de `RouteLibraryStore`), un fichero
   corrupto es **lista vacía y una línea de log** (el fichero no se toca: el rider puede
   recuperarlo con un ordenador). El estado se publica en `MapTrackStore.tracks` (`StateFlow`):
-  el overlay del móvil, la pintura de la TFT y el gestor leen el **mismo Flow** (norma dura 3).
+  el overlay del móvil, la capa OSM del móvil, la pintura de la TFT y el gestor leen el **mismo
+  Flow** (norma dura 3).
   Las puertas (`importText`, `remove`, `setVisible`, `setInverted`, `cycleStyle`) dicen su línea
   de log en el área **`tracks`** (norma dura 5).
 - `ui/TrackStyles.kt` — la **mesa compartida** token → `Color`/grosor/transparencia: los cinco
   colores salen de `Color.kt`, los tres grosores son `KoveStroke.TRAIL/ROUTE/ROUTE_CASING` (6/8/
-  14), la transparencia es el porcentaje del token (100/70/40 %). La leen el móvil y la TFT: una
+  14), la transparencia es el porcentaje del token (100/70/40 %). La leen las tres superficies: una
   track no puede ser amarilla en una pantalla y cian en la otra (norma dura 3).
 
-## El dibujo, en las dos superficies
+## El dibujo, en las tres superficies
 
 - **Móvil** (`mirror/MapRouteOverlay.kt`): `drawTracks` dibuja una polilínea por track visible
   (`MapTracks.drawnPoints` aplica la inversión) con el estilo de `TrackStyles`, en `TRACK_Z = 0.5`
@@ -49,6 +50,14 @@ las tracks no la escriben nunca.
   misma mesa `TrackStyles`. `TftFrameSource.routeKeyOf` suma la **firma** de las tracks (recuento
   + puntos + visible + invertida + estilo), así que importar, esconder, invertir o ciclar el
   estilo repinta el cuadro aunque la cámara no se mueva.
+- **Carta OSM del móvil** (`ui/PhoneOsmTrackLayer.kt`): la capa mapsforge que pinta las tracks
+  visibles sobre la tesela raster, **debajo** de la ruta planificada (`PhoneOsmRouteLayer`) y del
+  icono del rider. El contrato de proyección es el de las otras capas OSM (el `LayerManager` rota el
+  lienzo: `píxel-de-mundo − topLeftPoint`), el par de puntos es `(lat, lng)` y la X es la longitud —
+  el campo 2026-12-28 pasó una versión con los argumentos cruzados y la track caía fuera del cuadro
+  en silencio. La capa vive en `PhoneMapOsm.kt` (se añade tras las teselas y antes de la ruta) y
+  recolecta el mismo `MapTrackStore.tracks` que las otras dos superficies (norma dura 3): el hueco
+  que cerró esta capa es que D5 sólo estaba cableado en Google y TFT.
 
 ## El gestor (la puerta del rider)
 
