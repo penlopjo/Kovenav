@@ -337,6 +337,10 @@ decirlo en la pantalla de ajustes.
       caído del soporte, cancelación).
 
 **[campo]** Probar falsos positivos en una salida real sin envío activado.
+**Dato de campo 2026-12-28:** con la moto parada y el teléfono en la mano, «impacto con la bici
+parada» → «caída confirmada» → SMS a ******098: falso positivo al manipular el teléfono (la
+cuenta atrás de 30 s dio tiempo a cancelar pero nadie tocó). Anclado en
+`tmp/field/2026-12-28-pruebas-movil/notes.txt` para la revisión de umbrales.
 
 ### T2.4 Odómetro y presión en el mapa y la TFT
 **Depende de:** T0.6.
@@ -704,9 +708,14 @@ Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Compl
   se limpia con la UI de búsqueda (`KovePanelRules.closePoisUi`/`clearSearchUi` + `closePois`).
   `PoiWatcher.start(this)` en el arranque. Suite 821 tests, 0 fallidas. Doc `docs/poi-offline.md`.
 - [ ] **[campo]** probar en moto: chip con mapa OSM y zona descargada, la línea de error sin zona
-  y el chip con mapa Google (Places intacto).
-- [ ] Elegir una POI (añadirla como parada): necesita puerta en `RouteOps` para POI offline
-  (norma dura 6); tajada aparte, sin programar sin aprobación.
+  y el chip con mapa Google (Places intacto). **Campo 2026-12-28 (móvil):** chip «Gasolinera» con
+  la zona `castilla-y-leon` descargada → `poi: 0 gasolinera en 5.0 km ('castilla-y-leon')`: el
+  `.map` de BBBike (145 MB) **no lleva POIs** (13 apariciones de `fuel`, 4 de `amenity`), así que
+  la lista sale vacía y la fila del `+` no tiene nada que tocar. D3 queda **[campo] bloqueado por
+  datos**: hace falta un `.map` con amenity/fuel (otro extracto de BBBike) para cerrar la puerta.
+- [x] Elegir una POI (añadirla como parada): puerta `RouteOps.addPoiStop` con pin `coord:` y
+  rechazo de duplicados, superficie en la fila de resultados (norma dura 6), commit `1c42235`.
+  Asertada en JVM; el campo espera el `.map` con POIs del punto anterior.
 - [ ] Caminar la lista offline con el anillo (`▲▼`): trabajo futuro.
 
 ### D4 [x] Route Repair
@@ -722,6 +731,19 @@ rte+trk y ver la carta sin zigzag; preview de la reconstrucción es tajada apart
 `core/Geo.kt` nace de aquí: la mesa única de distancias (km/m) que antes duplicaban `PanelLayers`
 y `PoiSearch`.
 
+**Campo 2026-12-28 (móvil, build 13):** el fixture `gpx-roto-d4.gpx` entró por el chooser y por la
+puerta de ruta; carta «RUTA COMPARTIDA / 1 parada(s)» con Añadir/Sustituir/Cancelar y la línea
+«ruta reparada: elegido el segmento de 0,0 km (1 punto(s)); descartados 9 punto(s) de 9
+segmento(s)». La misma sesión destapó el bug de la regla vieja: una `<rte>` planificada (los
+`rtept` a kilómetros, lazo cerrado) se cortaba en paradas sueltas y quedaba en 1 parada;
+`RouteRepair` ahora corta por **frontera de elemento** (`GpxKml.Kind`), mide huecos sólo dentro
+de track grabado y endereza el zigzag sólo en track o con coordenada repetida (`7b9a566`, 5 tests
+nuevos, docs `9b43d24`). Verificado re-importando `01_Vinedos_y_Pisuerga.gpx`: `6 parada(s)
+leídas del fichero`, sin línea de reparación, carta con las paradas nombradas (`pantalla-37`).
+Aparte: la puerta de ruta pedía sólo `gpx+xml`/`kml`/`json` y documentsui de MIUI clasifica el
+`.gpx` empujado como «Archivo BIN» (`octet-stream`) → fila deshabilitada en el selector; el
+contrato ahora lo acepta (`ae38900`).
+
 ### D5 [x] Gestor GPX multi-fichero
 Mostrar/ocultar/invertir varias tracks y estilo por fichero (color/ancho/transparencia). UI más
 grande, al final.
@@ -736,7 +758,10 @@ token → color/grosor/alfa que leen móvil y TFT, norma dura 3), dibujo en las 
 esconder/invertir/borrar y tres chips que ciclan la mesa sin picker) con sus claves de anillo
 (`trk/…`, sólo de teléfono, el menú nunca se espeja). Tests: `MapTracksTest` 13, `TrackStylesTest`
 3. Pendiente **[hardware]**: las tracks en la Kove física (repaint por firma, z-order bajo la
-carretera) y el selector de ficheros con un GPX real. Docs: `docs/map-tracks.md`.
+carretera) y el selector de ficheros con un GPX real. **Campo 2026-12-28:** el selector del
+rider no encontró track que importar: el `01_Vinedos_y_Pisuerga.gpx` de Descargas se sobrescribió
+(quedó un `rte` de 1 KB sin `trkpt`); falta que el rider copie su track original (1,05 MB, con
+`trkpt`) para cerrar D5 en campo. Docs: `docs/map-tracks.md`.
 
 **Ya cubierto, no hace tarea:** curvas en track plano (`CurveWatcher` funciona sin guía),
 radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando
