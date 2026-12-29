@@ -227,6 +227,16 @@ internal fun TftPanelOverlay.attachRoadbookSheet() {
             Gravity.TOP or Gravity.START,
         ),
     )
+    // La tira en PDF (Todo T4.2, lote 5) cuelga **encima** de la hoja OpenRally: cuando hay PDF
+    // cargado, [renderRoadbook] esconde su hoja y la TFT pinta la tira de imagen entera.
+    addView(
+        pdfSheet,
+        skin.fl(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.TOP or Gravity.START,
+        ),
+    )
 }
 
 /** La columna de tiles, en el borde derecho bajo el strip de arriba: la columna del teléfono, para que

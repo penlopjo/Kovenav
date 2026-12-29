@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.PanelLayers
+import es.penlopjo.kovenav.core.PdfStripStore
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWarning
 import es.penlopjo.kovenav.core.RangeWatcher
@@ -116,6 +117,12 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
             val off = RoadbookStore.manualOffset.value
             val eff = RoadbookStrip.effectiveIndex(RoadbookStore.gpsIndex.value, off, b.rows.size)
             RoadbookStrip.sigText(b, eff, off)
+        }.orEmpty(),
+        // **La firma de la tira en PDF** (Todo T4.2, lote 5): tamaño de página y desplazamiento
+        // en puntos; la hoja pinta rebanadas de [PdfStripStore], así que sólo cambia cuando
+        // cambia la tira o su ventana (cargar, vaciar, ▲/▼).
+        pdf = PdfStripStore.strip.value?.let {
+            "${it.widthPt.toInt()}x${it.heightPt.toInt()}@${PdfStripStore.offsetPt.value.toInt()}"
         }.orEmpty(),
         lineData = listOf(
             KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,

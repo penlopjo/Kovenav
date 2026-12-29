@@ -369,6 +369,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal val roadbookSheet = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
     internal val roadbookHeader = skin.tv("", KoveSp.SECTION, 0, bold = true)
     internal val roadbookRows = LinearLayout(context).apply { orientation = skin.VERTICAL }
+    internal val pdfSheet = android.widget.ImageView(context).apply { scaleType = android.widget.ImageView.ScaleType.FIT_XY }
 
     /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
      *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
@@ -530,7 +531,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         if (PanelLayers.RANGE in changed) renderRange(p, uiMirrored)
         if (PanelLayers.WEATHER in changed) renderWeather(p, uiMirrored)
         if (PanelLayers.AEMET in changed) renderAemet(p, uiMirrored)
-        if (PanelLayers.ROADBOOK in changed) renderRoadbook(p, uiMirrored)
+        if (PanelLayers.ROADBOOK in changed) { renderRoadbook(p, uiMirrored); renderPdf(p, uiMirrored) }
         if (PanelLayers.WAYPOINT in changed) renderWaypoint(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)

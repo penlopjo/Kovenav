@@ -152,6 +152,10 @@ object PanelLayers {
         val tire: String = "",
         /** **La tira del roadbook** (Todo T4.2, lote 2d): la lectura pintada (`RoadbookStrip.sigText`:ventana de filas, fila efectiva y corrección), vacía si no hay roadbook. La firma es la lectura pintada, igual que `rangeBanner`: un latido de GPS que no cambia la tira no la repinta. */
         val roadbook: String = "",
+        /** **La tira en PDF** (Todo T4.2, lote 5): tamaño de página y desplazamiento en puntos;
+         *  cambia al cargar/vaciar la tira o al desplazarla con `▲`/`▼`. Repinta la sección
+         *  `roadbook` (la misma familia: hoja a lienzo completo). */
+        val pdf: String = "",
         val lineData: Int = 0,
     )
 
@@ -232,6 +236,7 @@ object PanelLayers {
         // el latido de la GPS (que cambia `kmNow`) no lo toca.
         if (prev.waypoint != now.waypoint) d += WAYPOINT
         if (prev.roadbook != now.roadbook) d += ROADBOOK
+        if (prev.pdf != now.pdf) d += ROADBOOK
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
         if (prev.pages != now.pages) d += ORDER

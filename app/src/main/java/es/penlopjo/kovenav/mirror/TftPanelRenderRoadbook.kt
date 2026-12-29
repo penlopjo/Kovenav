@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import es.penlopjo.kovenav.core.OpenRally
 import es.penlopjo.kovenav.core.PanelLayers
+import es.penlopjo.kovenav.core.PdfStripStore
 import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RoadbookStore
 import es.penlopjo.kovenav.ui.theme.KoveShape
@@ -30,7 +31,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 internal fun TftPanelOverlay.renderRoadbook(p: PanelSkin.Pal, uiMirrored: Boolean) {
     ring.beginSection(PanelLayers.ROADBOOK)
     val book = RoadbookStore.book.value
-    if (book == null || book.rows.isEmpty() || !uiMirrored) {
+    // Con PDF cargado la hoja OpenRally se esconde: la tira de imagen manda (lote 5).
+    if (book == null || book.rows.isEmpty() || !uiMirrored || PdfStripStore.strip.value != null) {
         roadbookSheet.isVisible = false
         return
     }
