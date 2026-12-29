@@ -165,7 +165,7 @@ OSM online con cache de los últimos tramos. Riesgo de hacerlo mal: un router of
 avisa peor que ninguno. **Recomendación**: dejar en `Todo.md` como T5.x con dependencia explícita
 «decisión de cartografía offline (§6)»; no programar sin aprobación.
 
-### 3.2 Turn-by-turn desde un track sin convertir — **M**, recomendación: **sí, vía OSM**
+### 3.2 Turn-by-turn desde un track sin convertir — **hecho (G1–G2c)** vía geometría pura, no Valhalla
 
 DMD2 lee la línea y extrae instrucciones. Nosotros ya tenemos el 80 %: `OsmRoute` convierte
 paradas/carretera vía Valhalla y `OsmGuide` guía; lo que falta es invocar esa conversión cuando el

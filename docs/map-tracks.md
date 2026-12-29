@@ -141,3 +141,17 @@ del móvil (`setDashPathEffect` en `PhoneOsmTrackLayer.paintFor`, que mapsforge 
 El color `ROAD` sigue existiendo por decisión del D5 («la track se lee como carretera»); el
 discontinuo es lo que la separa de la ruta, que va llena. Test: `TrackStylesTest`.
 **[campo]** ver las tres superficies con una track sembrada.
+
+## Guía turn-by-turn desde track (2026-12-29, Todo §3.2)
+
+La fila de cada track lleva ahora `Seguir`/`Dejar` (clave `trk/follow::$id`,
+`RemoteUiTrackKeys`): al seguir, `TrackGuideStore` publica la track y `TrackGuideWatcher` la
+alimenta de GPS; la carta del móvil cuelga del stack de guía (`TrackGuideCard`, receta C) el
+giro que viene con su distancia a lo largo del track. La geometría vive en `TrackGuide` (pura:
+giros de `RoadbookGen`, metros de `Geo.meters`, distancia **del punto más cercano del track** al
+giro: con tracks densas el error es un tramo) y en `TrackGuideStore` (mesa única, norma dura 3);
+las puertas dicen sus líneas en el área `tracks` (norma dura 5). **Decisión**: la guía sale del
+propio track, no de Valhalla como sugería `docs/dmd2-gap.md` §3.2 — es lo que hace DMD2, funciona
+sin servidor y no depende de red; el riesgo de Valhalla (dependencia online) desaparece. La TFT no
+pinta esta carta todavía (lote siguiente). Tests: `TrackGuideTest`, `TrackGuideStoreTest`.
+**[campo]** seguir una track sembrada y leer el giro en el stack.
