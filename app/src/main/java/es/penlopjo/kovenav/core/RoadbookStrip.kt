@@ -84,11 +84,15 @@ object RoadbookStrip {
     /** La palabra que la fila escribe en las dos superficies: el nombre si lo lleva, si no la
      *  nota, si no nada. Una sola mesa para el móvil y la TFT (norma dura 3).
      *
-     *  Una nota que empieza por `<` no es texto: el GPX de ejemplo oficial mete el `<svg>` del
-     *  tulipán dentro de `openrally:notes`, y pintarlo como palabra es la ficha «0.6 km ·
-     *  <svg><img href=…». Esas notas son dibujo, no etiqueta: se ignoran. */
+     *  Una nota que empieza por `<` o por `data:` no es texto: el GPX de ejemplo oficial mete el
+     *  `<svg>` del tulipán dentro de `openrally:notes`, y el export TerraPirata / Rally Navigator 2
+     *  (el que lee `woutervddn/rally-roadbook-reader`) mete el PNG del tulipán en ambas casillas;
+     *  pintarlos como palabra son fichas «0.6 km · <svg>…» o «0.6 km · data:image/png;base64,…».
+     *  Esas notas son dibujo, no etiqueta: se ignoran. */
     fun labelOf(row: OpenRally.Row): String =
-        row.name?.takeIf { it.isNotBlank() } ?: row.notes?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("<") } ?: ""
+        row.name?.takeIf { it.isNotBlank() } ?: row.notes?.trim()?.takeIf {
+            it.isNotBlank() && !it.startsWith("<") && !it.startsWith("data:")
+        } ?: ""
 
     /** La **lectura pintada** de la tira para la firma del panel (`PanelLayers.Sig.roadbook`):
      *  la ventana de filas con su etiqueta, la fila efectiva y la corrección manual. Vacía si la

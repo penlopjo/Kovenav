@@ -85,6 +85,9 @@ class RoadbookStripTest {
         assertEquals("", RoadbookStrip.labelOf(drawing))
         val words = drawing.copy(notes = "cruza la rotonda")
         assertEquals("cruza la rotonda", RoadbookStrip.labelOf(words))
+        // El export TerraPirata mete el PNG del tulipán también en notes: eso no es etiqueta.
+        val pngNote = drawing.copy(notes = "data:image/png;base64,iVBORw0KGgo=")
+        assertEquals("", RoadbookStrip.labelOf(pngNote))
     }
 
     fun `el indice efectivo suma la corrección manual y recorta`() {
