@@ -71,3 +71,17 @@ toca la tira que había**) y `clearRoadbookDoor`. La sección vive en `ui/PhoneU
 desplazar la tira llegan con 2c/2d, cuando la TFT la pinte. Líneas de log en el área `roadbook`:
 `'nombre' cargado: N fila(s) · total X km`, `'nombre' no es un roadbook OpenRally: la tira no se
 toca`, `la tira se vacía` (norma dura 5).
+
+## Lote 2c — la tira en el móvil
+
+`RoadbookStore` lleva la **mesa compartida del avance**: `gpsIndex` (la fila que el GPS dejó
+detrás), `manualOffset` (la corrección del rider) y la base contra la que el GPS borra la
+corrección cuando alcanza la fila elegida. `publish` reinicia la tira; `feedPosition` avanza fila
+a fila con las reglas de `RoadbookStrip` y `shiftManual` desplaza. `core/RoadbookWatcher` es el
+único vigía que muestrea `KoveState.position` (el punto azul del SDK) y alimenta la mesa: el
+avance **no depende de qué superficie esté abierta** (norma dura 3).
+
+La sección pinta la ventana de 5 filas con la actual en negrita, el estado (fila n/mé, distancia,
+siguiente) y el aviso cuando la siguiente fila no lleva coordenadas; los botones `▲ anterior`,
+`siguiente ▼` y `↺ GPS` pasan por `MainActivityRoadbookDoors.shiftRoadbookRowDoor`, que dice su
+línea de log. Sin claves de anillo todavía: se desplaza con el dedo parado; el mando llega con 2d.
