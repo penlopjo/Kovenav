@@ -1,13 +1,19 @@
 package es.penlopjo.kovenav.mirror
 
-import android.graphics.Typeface
-import android.text.SpannableStringBuilder
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.core.view.isVisible
+import es.penlopjo.kovenav.core.OpenRally
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RoadbookStore
+import es.penlopjo.kovenav.ui.theme.KoveShape
+import es.penlopjo.kovenav.ui.theme.KoveSize
+import es.penlopjo.kovenav.ui.theme.KoveSp
 
 /**
  * **La hoja del roadbook en la Kove** (Todo T4.2, lote 2d rehecho a petición del rider): el
@@ -41,19 +47,50 @@ internal fun TftPanelOverlay.renderRoadbook(p: PanelSkin.Pal, uiMirrored: Boolea
     roadbookHeader.text =
         "ROA ${eff + 1}/${book.rows.size} · ${book.rows[eff].distance} $units" +
             if (off != 0) " · corrección ${if (off > 0) "+" else ""}$off" else ""
-    roadbookRows.setTextColor(p.ink)
-    val sb = SpannableStringBuilder()
-    RoadbookStrip.sheetWindow(book.rows, eff).forEachIndexed { i, item ->
-        if (i > 0) sb.append('\n')
-        val from = sb.length
-        sb.append(if (item.current) "▸ " else "  ")
-        sb.append("${item.row.distance} $units")
-        val label = RoadbookStrip.labelOf(item.row)
-        if (label.isNotEmpty()) sb.append(" · $label")
-        if (item.current) {
-            sb.setSpan(StyleSpan(Typeface.BOLD), from, sb.length, 0)
-            sb.setSpan(ForegroundColorSpan(p.accent), from, sb.length, 0)
+    roadbookRows.removeAllViews()
+    val square = skin.dp(KoveSize.TULIP.toInt())
+    for (item in RoadbookStrip.sheetWindow(book.rows, eff)) {
+        val line = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, skin.dp(2), 0, skin.dp(2))
+            if (item.current) background = skin.rounded(KoveShape.CARD, p.accentSoft, 0f, 0)
         }
+        val png = OpenRally.tulipPng(item.row)
+        if (png != null) {
+            val bmp = tulipBitmap(item.row.tulip ?: item.row.notes ?: "", png)
+            if (bmp != null) {
+                val img = ImageView(context)
+                img.setImageBitmap(bmp)
+                img.scaleType = ImageView.ScaleType.FIT_CENTER
+                img.setPadding(skin.dp(2), skin.dp(2), skin.dp(2), skin.dp(2))
+                img.background = skin.rounded(KoveShape.CARD, p.paper, 0f, 0)
+                img.layoutParams = skin.lin(square, square)
+                line.addView(img)
+            }
+        }
+        val words = StringBuilder("${item.row.distance} $units")
+        val label = RoadbookStrip.labelOf(item.row)
+        if (label.isNotEmpty()) words.append(" · $label")
+        val tv = skin.tv(words.toString(), KoveSp.CARD, if (item.current) p.accent else p.ink, bold = item.current)
+        tv.layoutParams = skin.lin(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply { weight = 1f }
+        line.addView(tv)
+        roadbookRows.addView(line, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
-    roadbookRows.text = sb
+}
+
+/** Cuántos tulipanes guarda la caché: un roadbook de rally entero cabe, y el lienzo se repinta
+ *  con cada latido de GPS sin decodificar el mismo PNG dos veces. */
+private const val TULIP_CACHE_MAX = 64
+
+private val tulipCache = HashMap<String, Bitmap?>()
+
+/** Decodifica el PNG del tulipán una sola vez por roadbook (`OpenRally.pngBytes` ya validó la
+ *  magia); `null` si el bitmap no decodifica, y la viñeta cae a su etiqueta de texto. */
+private fun tulipBitmap(key: String, png: ByteArray): Bitmap? {
+    if (tulipCache.containsKey(key)) return tulipCache[key]
+    val bmp = BitmapFactory.decodeByteArray(png, 0, png.size)
+    if (tulipCache.size >= TULIP_CACHE_MAX) tulipCache.clear()
+    tulipCache[key] = bmp
+    return bmp
 }

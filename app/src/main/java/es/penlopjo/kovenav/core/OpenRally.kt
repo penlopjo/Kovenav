@@ -185,4 +185,24 @@ object OpenRally {
             Drawing.TEXT
         }
     }
+
+    /** **El tulipán como bytes** (lote 4 de T4.2): el export Rally Navigator 2 / TerraPirata
+     *  (y el ejemplo oficial, en `openrally:tulip`) lleva el dibujo como
+     *  `data:image/png;base64,…`. Lo decodifica a bytes y valida la magia PNG; lo que no sea un
+     *  PNG decodable (SVG, texto, vacío) sale `null` y la hoja cae a la etiqueta de la fila.
+     *  Pura para que el test JVM la pruebe (`java.util.Base64`, minSdk 31). */
+    fun pngBytes(text: String?): ByteArray? {
+        val raw = text?.trim()?.takeIf { it.startsWith("data:image/png;base64,") } ?: return null
+        val bytes = try {
+            Base64.getMimeDecoder().decode(raw.substringAfter(','))
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (bytes.size < 8 || bytes[0] != 0x89.toByte() || bytes[1] != 'P'.code.toByte()) return null
+        return bytes
+    }
+
+    /** El dibujo de la fila: el tulipán si es un PNG decodable, si no las notas si ésas lo son
+     *  (TerraPirata lleva el mismo dibujo en las dos casillas), si no `null`. */
+    fun tulipPng(row: Row): ByteArray? = pngBytes(row.tulip) ?: pngBytes(row.notes)
 }

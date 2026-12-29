@@ -368,7 +368,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
      *  la corrección manual vive en el móvil). */
     internal val roadbookSheet = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
     internal val roadbookHeader = skin.tv("", KoveSp.SECTION, 0, bold = true)
-    internal val roadbookRows = skin.tv("", KoveSp.CARD, 0, lines = 21)
+    internal val roadbookRows = LinearLayout(context).apply { orientation = skin.VERTICAL }
 
     /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
      *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).

@@ -127,6 +127,9 @@ object KoveSize {
     /** The photo square in a wide result row, the mid row, and the row that has no room for it. */
     const val PHOTO_WIDE = 52f
     const val PHOTO_MID = 40f
+    /** The roadbook tulip square on the TFT sheet (T4.2 lote 4): el pictograma de rally se lee
+     *  de golpe, y en el lienzo de 600x1024 veintiún filas con su cuadrado caben enteras. */
+    const val TULIP = 32f
     /** The action tiles, clamped so the ring stays aimable. */
     const val ACTION_MIN = 20f
     const val ACTION_MAX = 36f
@@ -385,6 +388,9 @@ data class KovePal(
     /** CartoDroid is flat, so there is no shadow: `KoveElev` is zero and this ink never lands.
      *  It stays in the table because `koveSurface` passes it to `Modifier.shadow`. */
     val shadow: Color = Color(0x00000000),
+    /** **The paper of the roadbook tulip**: one value for both modes, the paper does not change
+     *  with the sun (see `TulipPaper`). */
+    val paper: Color = TulipPaper,
 )
 
 fun kovePal(night: Boolean) = KovePal(
@@ -435,6 +441,7 @@ data class KovePalInt(
     val danger: Int,
     val onDanger: Int,
     val ring: Int,
+    val paper: Int = TulipPaper.toArgb(),
 )
 
 fun kovePalInt(night: Boolean): KovePalInt {

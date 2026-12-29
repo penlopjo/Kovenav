@@ -102,6 +102,12 @@ val OnAccentDay = Color(0xFF0B1B24)
 /** The "ok / activo" ink: the brown, lightened (CartoDroid's `#977D66` is 3.3:1 on the dark card). */
 val OkDay = Color(0xFFC2A98C)
 
+/** **El papel del tulipán del roadbook** (T4.2, lote 4): los tulipanes de rally son trazo negro
+ *  sobre papel blanco (el export TerraPirata / Rally Navigator 2 los lleva como PNG), y en la hoja
+ *  oscura de la noche se perderían: la hoja los cuelga de este papel. El papel no cambia con el
+ *  sol: un solo valor para los dos modos. */
+val TulipPaper = Color(0xFFF2F2F2)
+
 // -------------------------------------------------------------- the night card (CartoDroid dark)
 /** The card: `DARK_GRAY` at 80 %, the panel colour CartoDroid paints its dialogs, settings and
  *  About pages with, made translucent so the map stays under it. */

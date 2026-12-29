@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.OpenRally
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -96,5 +97,31 @@ class OpenRallyTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message!!.contains("openrally"))
         }
+    }
+
+    @Test
+    fun `el tulipan png se decodifica y se valida por su magia`() {
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3)
+        val uri = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png)
+        assertArrayEquals(png, OpenRally.pngBytes(uri))
+        // Sin magia PNG o fuera del esquema data-URI no hay dibujo: la hoja cae a la etiqueta.
+        assertNull(OpenRally.pngBytes("data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))))
+        assertNull(OpenRally.pngBytes("data:image/svg+xml;base64,PHN2Zy8+"))
+        assertNull(OpenRally.pngBytes("cruza la rotonda"))
+        assertNull(OpenRally.pngBytes(null))
+        val row = OpenRally.Row(
+            distance = 1.0,
+            lat = 0.0,
+            lon = 0.0,
+            name = null,
+            markers = emptyList(),
+            tulip = uri,
+            notes = null,
+            showCoordinates = false,
+        )
+        assertArrayEquals(png, OpenRally.tulipPng(row))
+        val notesOnly = row.copy(tulip = null, notes = uri)
+        assertArrayEquals(png, OpenRally.tulipPng(notesOnly))
+        assertNull(OpenRally.tulipPng(row.copy(tulip = null, notes = "texto")))
     }
 }

@@ -115,6 +115,7 @@ internal class PanelSkin(val context: Context) {
         val onDanger: Int,
         val ring: Int,
         val chipInk: Int,
+        val paper: Int,
     )
 
     internal fun pal(night: Boolean): Pal {
@@ -135,6 +136,7 @@ internal class PanelSkin(val context: Context) {
             onDanger = p.onDanger,
             ring = p.ring,
             chipInk = p.chipInk,
+            paper = p.paper,
         )
     }
 

@@ -130,6 +130,18 @@ pintarla como palabra es la ficha «0.6 km · `<svg><img href=…`. Los tulipán
 se rasterizan todavía: las viñetas de un roadbook generado (`RoadbookGen`) llevan tulipán de
 texto (flecha del ángulo) y nota, que sí pintan.
 
+**Lote 4 — el tulipán gráfico en la hoja (2026-12-29)**: el export Rally Navigator 2 / TerraPirata
+(el que lee `woutervddn/rally-roadbook-reader`) lleva el tulipán como `data:image/png;base64,…`
+en `openrally:tulip` y lo mismo en `openrally:notes`. `OpenRally.pngBytes` lo decodifica y valida
+por la magia PNG (pura, test JVM); `OpenRally.tulipPng` cae a las notas si el tulipán no es PNG.
+La hoja pinta cada viñeta como fila horizontal (`KoveSize.TULIP`, cuadrado de 32 dp) con el PNG en
+un `ImageView` sobre el **papel** de la mesa (`KovePal.paper`, `TulipPaper`, un solo valor para los
+dos modos: el papel no cambia con el sol, y los tulipanes de rally son trazo negro sobre blanco que
+en la hoja oscura se perderían), y la etiqueta (`km · nota`) en `KoveSp.CARD`, en negrita y acento
+en la fila actual, con lavado `accentSoft` detrás. Los tulipanes se decodifican una vez por
+roadbook (caché de 64); un SVG no se rasteriza sin WebView y esa viñeta cae a su etiqueta.
+`labelOf` ignora las notas que empiezan por `data:` como las que empiezan por `<`.
+
 **Fix de campo 2026-12-29 (banco, build 21)**: la carta de la TFT no salía por tres fallos a la
 vez — el texto nunca colgaba de la carta, el color del `TextView` quedaba en 0 (la receta de las
 cartas de sólo lectura es `setTextColor(p.ink)` en el renderer, como `renderAemet`) y faltaba
