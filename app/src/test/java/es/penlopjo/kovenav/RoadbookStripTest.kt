@@ -118,4 +118,12 @@ class RoadbookStripTest {
         assertEquals(0, RoadbookStrip.resetOffsetWhenReached(9, 2, 1))
         assertEquals(0, RoadbookStrip.resetOffsetWhenReached(2, 2, 0))
     }
+
+    @Test
+    fun `UP y DOWN del manillar son de la hoja sólo cuando esta se pinta en la TFT`() {
+        assertTrue(RoadbookStrip.sheetOwnsKeys(true, true, false))
+        assertTrue(RoadbookStrip.sheetOwnsKeys(true, false, true))
+        assertFalse(RoadbookStrip.sheetOwnsKeys(true, false, false))
+        assertFalse(RoadbookStrip.sheetOwnsKeys(false, true, true))
+    }
 }

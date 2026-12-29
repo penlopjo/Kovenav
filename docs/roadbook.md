@@ -152,3 +152,15 @@ repintado de la capa (`TftFrameSource.compose`). Con los tres, `frame4.png` de
 **Limitación escrita**: sin cartografía vectorial no se distinguen rotondas de circunvalaciones ni
 se cuenta la salida («toma la 2ª»); DMD2 cuenta salidas porque lee el cruce de OSM, nosotros no y
 no se inventa. Generar **desde track** (puntos densos, sin convertir) sigue pendiente.
+## Claves del manillar en la hoja (2026-12-29)
+
+Con la hoja pintada en la TFT (`KoveState.tftUiMirror` y alguna tira cargada —PDF o GPX—),
+`UP`/`DOWN` del manillar **mueven la hoja en vez de hacer zoom**: una carta tapada no necesita
+zoom y el rider lee el roadbook con el pulgar del manillar. La regla pura es
+`RoadbookStrip.sheetOwnsKeys(uiMirrored, hasPdf, hasBook)` (test en `RoadbookStripTest`); el
+cableado está en `HandlebarKeyManager.shiftSheet`: la tira en PDF se desplaza 256 pt por pulso
+(`SHEET_PDF_STEP_PT`), la OpenRally avanza o retrocede una fila (`RoadbookStore.shiftManual`).
+`ENTER` y `ESC` conservan sus acciones de siempre (centrarse y encuadrar la ruta). Cada pulso
+escribe su línea en el log con el área `manillar`: una tecla que no escribe es un mando muerto
+que el rider no puede leer (norma dura 5). Sin hoja pintada, `UP`/`DOWN` siguen siendo zoom.
+**[hardware]** probar con el manillar real: los pasos y la sensación del pulso largo.

@@ -76,6 +76,13 @@ object RoadbookStrip {
         return (first until last).map { SheetRow(rows[it], it == eff) }
     }
 
+    /** UP/DOWN del manillar mueven la hoja cuando esta se pinta en la TFT (campo 2026-12-29):
+     *  una carta tapada no necesita zoom, y el rider lee el roadbook con el pulgar del manillar.
+     *  Pura para el test (norma dura 3): la misma regla la leen el manillar y, cuando llegue su
+     *  puerta, el panel. */
+    fun sheetOwnsKeys(uiMirrored: Boolean, hasPdf: Boolean, hasBook: Boolean): Boolean =
+        uiMirrored && (hasPdf || hasBook)
+
     /** Fila que se pinta como «actual»: la del GPS más la corrección manual del rider. */
     fun effectiveIndex(gpsIndex: Int, manualOffset: Int, rowCount: Int): Int =
         (gpsIndex + manualOffset).coerceIn(0, maxOf(0, rowCount - 1))

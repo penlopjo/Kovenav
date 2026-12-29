@@ -4,6 +4,9 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.PdfStripStore
+import es.penlopjo.kovenav.core.RoadbookStrip
+import es.penlopjo.kovenav.core.RoadbookStore
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -19,6 +22,22 @@ import java.util.concurrent.CopyOnWriteArraySet
  * when the phone sleeps. UP/DOWN zoom, ENTER re-centres, ESC frames the whole route.
  */
 enum class HandlebarKey { ESC, ENTER, UP, DOWN }
+
+/** Cuántos puntos de página desplaza un UP/DOWN de la tira en PDF: un cuarto de la ventana de
+ *  1024 pt del lienzo, para que un pulgar largo recorra la hoja sin saltarla entera. */
+private const val SHEET_PDF_STEP_PT = 256f
+
+/** Mueve la hoja que manda (la tira en PDF si hay, si no la OpenRally), con su línea de log:
+ *  una tecla del manillar que no escribe nada es un mando muerto que el rider no puede leer. */
+private fun shiftSheet(dir: Int) {
+    if (PdfStripStore.strip.value != null) {
+        PdfStripStore.shift(dir * SHEET_PDF_STEP_PT)
+        KoveLog.add("manillar", "tecla del manillar: la tira en PDF se desplaza ${dir * SHEET_PDF_STEP_PT.toInt()} pt")
+    } else {
+        RoadbookStore.shiftManual(dir)
+        KoveLog.add("manillar", "tecla del manillar: la hoja del roadbook ${if (dir > 0) "avanza" else "retrocede"} ${kotlin.math.abs(dir)} fila(s)")
+    }
+}
 
 object HandlebarKeyManager {
 
@@ -121,10 +140,17 @@ object HandlebarKeyManager {
         // on the phone map and the mirror pushes it to the TFT; when the phone sleeps the
         // panel takes the action directly (no phone map to push).
         val phoneOwns = CameraMirror.phoneOwns()
+        // Con la hoja del roadbook pintada en la TFT (campo 2026-12-29), UP/DOWN le mueven a ella
+        // en vez de zoom a una carta que nadie ve: la regla pura vive en `RoadbookStrip`.
+        val sheet = RoadbookStrip.sheetOwnsKeys(
+            KoveState.tftUiMirror.value,
+            PdfStripStore.strip.value != null,
+            RoadbookStore.book.value != null,
+        )
         repeat(steps) {
             when (key) {
-                HandlebarKey.UP -> if (phoneOwns) CameraMirror.phoneZoom(true) else KoveRuntime.panel?.zoomIn()
-                HandlebarKey.DOWN -> if (phoneOwns) CameraMirror.phoneZoom(false) else KoveRuntime.panel?.zoomOut()
+                HandlebarKey.UP -> if (sheet) shiftSheet(1) else if (phoneOwns) CameraMirror.phoneZoom(true) else KoveRuntime.panel?.zoomIn()
+                HandlebarKey.DOWN -> if (sheet) shiftSheet(-1) else if (phoneOwns) CameraMirror.phoneZoom(false) else KoveRuntime.panel?.zoomOut()
                 HandlebarKey.ENTER -> if (phoneOwns) CameraMirror.phoneCenter() else KoveRuntime.panel?.centerOnUser()
                 HandlebarKey.ESC -> KoveRuntime.frameRoute?.invoke()
             }
