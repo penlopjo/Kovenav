@@ -64,10 +64,15 @@ object RoadbookStrip {
 
     /** Ventana de la hoja a lienzo completo ([TftPanelOverlay.renderRoadbook]): delimitada y
      *  marcada, pura como el resto de la tira (norma dura 3). */
-    fun sheetWindow(rows: List<OpenRally.Row>, eff: Int): List<SheetRow> {
+    fun sheetWindow(
+        rows: List<OpenRally.Row>,
+        eff: Int,
+        before: Int = SHEET_BEFORE,
+        after: Int = SHEET_AFTER,
+    ): List<SheetRow> {
         if (rows.isEmpty()) return emptyList()
-        val first = (eff - SHEET_BEFORE).coerceIn(0, maxOf(0, rows.size - 1))
-        val last = minOf(rows.size, first + SHEET_BEFORE + SHEET_AFTER + 1)
+        val first = (eff - before).coerceIn(0, maxOf(0, rows.size - 1))
+        val last = minOf(rows.size, first + before + after + 1)
         return (first until last).map { SheetRow(rows[it], it == eff) }
     }
 

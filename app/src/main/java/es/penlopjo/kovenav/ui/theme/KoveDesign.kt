@@ -130,6 +130,11 @@ object KoveSize {
     /** The roadbook tulip square on the TFT sheet (T4.2 lote 4): el pictograma de rally se lee
      *  de golpe, y en el lienzo de 600x1024 veintiún filas con su cuadrado caben enteras. */
     const val TULIP = 32f
+    /** La rejilla de lectura de la hoja del roadbook (fotos del rider 2026-12-29): columna de
+     *  kilometraje, celda del tulipán y alto de fila, en el lienzo de 600x1024 de la TFT. */
+    const val ROADBOOK_KM = 100f
+    const val ROADBOOK_TULIP = 180f
+    const val ROADBOOK_ROW = 150f
     /** The action tiles, clamped so the ring stays aimable. */
     const val ACTION_MIN = 20f
     const val ACTION_MAX = 36f

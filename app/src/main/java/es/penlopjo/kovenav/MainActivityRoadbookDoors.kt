@@ -53,6 +53,9 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
             if (strip == null) {
                 KoveLog.add("roadbook", "'$name' no abre como PDF: la tira no se toca")
             } else {
+                // Una sola tira manda: cargar el PDF vacía la OpenRally que hubiera (y su línea lo
+                // dice, norma dura 5), para que lo que se pinta sea siempre lo último cargado.
+                RoadbookStore.clear(context)
                 KoveLog.add(
                     "roadbook",
                     "'$name' cargado: tira en PDF de ${strip.widthPt.toInt()}x${strip.heightPt.toInt()} pt",
@@ -64,6 +67,9 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
         if (book == null) {
             KoveLog.add("roadbook", "'$name' no es un roadbook OpenRally: la tira no se toca")
         } else {
+            // Una sola tira manda: cargar el GPX vacía la tira en PDF que hubiera (su línea lo
+            // dice), para que lo que se pinta sea siempre lo último cargado.
+            PdfStripStore.clear(context)
             val units = if (book.units == "statute") "mi" else "km"
             KoveLog.add("roadbook", "'$name' cargado: ${book.rows.size} fila(s) · total ${book.total ?: 0.0} $units")
         }

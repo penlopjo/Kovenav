@@ -1,7 +1,10 @@
 package es.penlopjo.kovenav.mirror
 
 import androidx.core.view.isVisible
+import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.PdfStripStore
+
+private var lastPdfProbe = ""
 
 /**
  * **La hoja en PDF** (Todo T4.2, lote 5): la tira del Rodibook es una página con una imagen y
@@ -24,4 +27,11 @@ internal fun TftPanelOverlay.renderPdf(p: PanelSkin.Pal, uiMirrored: Boolean) {
     // lo estira a la hoja.
     val bmp = PdfStripStore.render(600, 1024) ?: return
     pdfSheet.setImageBitmap(bmp)
+    // Sonda temporal (lote 5): la hoja salía pequeña en la esquina y hay que dativar si el fallo
+    // es la medida de la vista o el bitmap; se retira cuando el cuadro cierre.
+    val tag = "${pdfSheet.width}x${pdfSheet.height}/${bmp.width}x${bmp.height}/${pdfSheet.isVisible}"
+    if (tag != lastPdfProbe) {
+        lastPdfProbe = tag
+        KoveLog.add("roadbook", "hoja PDF: vista $tag")
+    }
 }
