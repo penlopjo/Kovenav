@@ -18,6 +18,7 @@ import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.RadarAhead
 import es.penlopjo.kovenav.core.RoadPois
 import es.penlopjo.kovenav.core.TbtInfo
+import es.penlopjo.kovenav.core.TrackGuide
 import es.penlopjo.kovenav.ui.theme.KoveElev
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -95,6 +96,31 @@ internal fun RadarCard(ahead: RadarAhead, night: Boolean, guiding: Boolean) {
  * icono y las distancias salen de los mismos ayudantes puros que la TFT
  * ([GuidanceArrow], [RoadPois.distLabel]), así las dos superficies no derivan.
  */
+@Composable
+internal fun TrackGuideCard(step: TrackGuide.Step) {
+    val pal = kovePalNow()
+    Row(
+        modifier = Modifier
+            .width(230.dp)
+            .koveSurface(
+                radius = KoveShape.CARD,
+                elev = KoveElev.CARD,
+                fill = pal.fill,
+            )
+            .padding(KoveSpace.ROW_V.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+    ) {
+        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+            Text(step.arrow, style = KoveType.cardTitle, color = pal.ink)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text("giro en ${RoadPois.distLabel(step.meters.toInt())}", style = KoveType.cardTitle, maxLines = 2)
+            Text(step.label, style = KoveType.meta, color = pal.soft)
+        }
+    }
+}
+
 @Composable
 internal fun TurnCard(tbt: TbtInfo, icon: Int) {
     val pal = kovePalNow()

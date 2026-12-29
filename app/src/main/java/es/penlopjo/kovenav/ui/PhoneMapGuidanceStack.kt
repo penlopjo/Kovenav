@@ -99,6 +99,7 @@ import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.Telemetry
 import es.penlopjo.kovenav.ui.kovePalNow
 import es.penlopjo.kovenav.core.RadarAhead
+import es.penlopjo.kovenav.core.TrackGuideStore
 import es.penlopjo.kovenav.core.RangeWarning
 import es.penlopjo.kovenav.core.WaypointBearing
 
@@ -143,6 +144,11 @@ val mapSource by MapSourceStore.source.collectAsState()
 val tbt by KoveState.tbt.collectAsState()
 val osmGuidance by KoveState.osmGuidance.collectAsState()
 val osmRiding by KoveState.osmRiding.collectAsState()
+// La guía desde track (Todo §3.2): mientras el rider sigue una track, su giro que viene cuelga
+// de este stack con la misma receta C (solo lectura, sin clave de anillo).
+val following by TrackGuideStore.activeId.collectAsState()
+val trackStep by TrackGuideStore.step.collectAsState()
+val showTrackGuide = following != null && trackStep != null
 val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || osmGuidance != null
 val showTurn = mapSource == MapSource.Osm && hasStep
 val turnIcon =
@@ -153,7 +159,7 @@ LaunchedEffect(showTurn) {
     if (turnSeen) KoveLog.add("guía", "la carta de giro del móvil ${if (showTurn) "se ve" else "se cierra"}")
     turnSeen = true
 }
-if (showRadar || showRange || showWaypoint || showTurn) {
+if (showRadar || showRange || showWaypoint || showTurn || showTrackGuide) {
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -169,6 +175,7 @@ if (showRadar || showRange || showWaypoint || showTurn) {
         // El giro primero: es lo que el rider lee en cada paso; el aviso de autonomía
         // (Todo T1.3) y la carta de radar cuelgan debajo, como en la cabecera de la TFT.
         if (showTurn) TurnCard(tbt, turnIcon)
+        trackStep?.let { s -> if (showTrackGuide) TrackGuideCard(s) }
         if (showRange) RangeBanner(rangeStatus)
         if (showRadar && ahead != null) RadarCard(ahead, night, navRunning)
         // El rumbo a la siguiente parada al final (Todo T2.1): los avisos (autonomía, radar) mandan.
