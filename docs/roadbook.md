@@ -98,3 +98,21 @@ anillo (norma dura 2) — el mando no tiene nada que mover en esta superficie to
 corrección manual vive en el móvil. `PanelLayersTest` pasa de 13 a 14 secciones. **Queda
 [hardware]**: el ancho, el centro y el solape con raíl y teselas se verán en la Kove física o en
 el banco (`tools/tft-bank.ps1`), no en el emulador.
+
+## Lote 3 — generar el roadbook desde la ruta
+
+`core/RoadbookGen.kt` es puro: recibe pares `(lat, lon)` y devuelve un `OpenRally.Book` o el texto
+GPX que el parser del lote 1 vuelve a leer (ida y vuelta en `RoadbookGenTest`, 8 casos). El
+bearing es la aproximación equirectangular de siempre; el giro de cada punto es la diferencia con
+signo entre el rumbo de entrada y el de salida (`turnDelta`). Las filas salen de la geometría:
+`Salida`, una fila por giro con tulipán de texto (la flecha del ángulo) y nota con el **ángulo
+real** (`giro a la derecha (72°)`, `giro cerrado…`, `media vuelta…`), una fila por **rotonda o
+horquilla** (cadena de giros del mismo signo con giro total ≥ 180° y cuerda ≤ 80 m: `↻` y la
+palabra, sin contar salidas) y `Meta`. `Generar ruta` en la sección pasa por
+`MainActivityRoadbookDoors.generateRoadbookFromRouteDoor`: persiste por `RoadbookStore.load`
+(el texto generado vuelve por el parser, así la mesa y el fichero son la misma tira) y dice su
+línea; sin ruta cargada lo dice y no toca la tira.
+
+**Limitación escrita**: sin cartografía vectorial no se distinguen rotondas de circunvalaciones ni
+se cuenta la salida («toma la 2ª»); DMD2 cuenta salidas porque lee el cruce de OSM, nosotros no y
+no se inventa. Generar **desde track** (puntos densos, sin convertir) sigue pendiente.

@@ -124,6 +124,8 @@ internal data class PhoneUiActions(
     val onClearRoadbook: () -> Unit,
     /** Los `▲`/`▼` de la tira: corrección manual de la fila leída respecto al GPS. */
     val onShiftRoadbookRow: (Int) -> Unit,
+    /** `Generar ruta` (Todo T4.2, lote 3): el roadbook sale de la geometría de la ruta activa. */
+    val onGenerateRoadbook: () -> Unit,
     val onToggleTrackVisible: (String, Boolean) -> Unit,
     val onToggleTrackInverted: (String, Boolean) -> Unit,
     val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,

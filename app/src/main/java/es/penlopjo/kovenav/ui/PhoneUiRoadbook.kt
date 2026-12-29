@@ -57,6 +57,12 @@ internal fun RoadbookSection(act: PhoneUiActions) {
             Button(onClick = loadAction, modifier = Modifier.fillMaxWidth().weight(1f)) {
                 Text(if (book == null) "Cargar roadbook" else "Sustituir roadbook")
             }
+            // `Generar ruta` (Todo T4.2, lote 3): el roadbook sale de la geometría de la ruta
+            // activa; sin ruta la puerta lo dice en su línea de log y no toca la tira.
+            OutlinedButton(
+                onClick = { act.onGenerateRoadbook() },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) { Text("Generar ruta") }
             if (book != null && !confirming) {
                 OutlinedButton(
                     onClick = { confirming = true },

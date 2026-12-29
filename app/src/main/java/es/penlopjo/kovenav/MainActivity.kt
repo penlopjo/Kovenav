@@ -347,6 +347,7 @@ class MainActivity : ComponentActivity() {
                 onImportRoadbookUri = { uri -> importRoadbookUriDoor(uri) },
                 onClearRoadbook = { clearRoadbookDoor() },
                 onShiftRoadbookRow = { delta -> shiftRoadbookRowDoor(delta) },
+                onGenerateRoadbook = { generateRoadbookFromRouteDoor() },
                 onToggleTrackVisible = { id, v -> toggleTrackVisibleDoor(id, v) },
                 onToggleTrackInverted = { id, v -> toggleTrackInvertedDoor(id, v) },
                 onCycleTrackStyle = { id, axis -> cycleTrackStyleDoor(id, axis) },

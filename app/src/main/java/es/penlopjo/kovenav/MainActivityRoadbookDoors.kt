@@ -4,7 +4,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.lifecycleScope
 import es.penlopjo.kovenav.core.KoveLog
+import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.RoadbookGen
 import es.penlopjo.kovenav.core.RoadbookStore
+import es.penlopjo.kovenav.core.RouteStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +54,27 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
 /** `Vaciar` (con confirmación en la sección): borra el fichero guardado y la mesa. */
 internal fun MainActivity.clearRoadbookDoor() {
     RoadbookStore.clear(this)
+}
+
+/** `Generar desde la ruta` (Todo T4.2, lote 3): el roadbook de rally sale de la geometría de la
+ *  ruta activa ([RoadbookGen]: una fila por giro con su tulipán y su ángulo real, rotondas con
+ *  cuerda corta, salida y meta). Se persiste por [RoadbookStore.load] —el texto GPX generado
+ *  vuelve por el parser del lote 1, así la mesa y el fichero son la misma tira— y dice su línea
+ *  de log (norma dura 5). Sin ruta cargada no hay desde dónde generar y lo dice. */
+internal fun MainActivity.generateRoadbookFromRouteDoor() {
+    val pts = KoveRuntime.route.value.mapNotNull { pt ->
+        RouteStore.coords.value[pt.placeId]?.let { it.first to it.second }
+    }
+    if (pts.size < 2) {
+        KoveLog.add("roadbook", "sin ruta cargada: no hay desde dónde generar la tira")
+        return
+    }
+    val book = RoadbookGen.book(pts)
+    if (RoadbookStore.load(this, RoadbookGen.gpxText(book)) == null) {
+        KoveLog.add("roadbook", "el roadbook generado no volvió por el parser: la tira no se toca")
+    } else {
+        KoveLog.add("roadbook", "generado desde la ruta: ${book.rows.size} fila(s) · total ${book.total} km")
+    }
 }
 
 /** Los `▲`/`▼` de la tira: desplazan la fila leída respecto a la del GPS (reglas en
