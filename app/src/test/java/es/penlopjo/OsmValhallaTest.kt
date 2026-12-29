@@ -151,12 +151,12 @@ class OsmValhallaTest {
     }
 
     @Test
-    fun `the ask is the motorcycle profile in Spanish`() {
+    fun `the ask is the bicycle profile in Spanish`() {
         val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995))
-        // The profile is the knob the public server answers (measured: the excludes do not).
-        assertTrue("motorcycle: $body", body.contains("\"costing\":\"motorcycle\""))
-        // OFFROAD no es autovía: el servidor contesta `use_highways=false` (sondeo 2026-12-29).
-        assertTrue("no autovias: $body", body.contains("\"use_highways\":false"))
+        // The profile is the knob the public server answers (measured: the excludes do not), and
+        // OFFROAD asks bicycle: la moto se leía como carretera para el rider (campo 2026-12-29).
+        assertTrue("bicycle: $body", body.contains("\"costing\":\"bicycle\""))
+        assertTrue("sin opciones de moto: $body", !body.contains("use_highways"))
         assertTrue("Spanish", body.contains("\"language\":\"es\""))
         assertTrue("km", body.contains("\"units\":\"km\""))
         assertTrue("3 alternatives asked", body.contains("\"max_alternates\":3"))

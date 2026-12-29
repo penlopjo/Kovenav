@@ -32,13 +32,21 @@ class OsmRouterTest {
     }
 
     @Test
-    fun `the profile is motorcycle, the language Spanish, the units km`() {
+    fun `the OFFROAD profile is bicycle, the language Spanish, the units km`() {
         val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995))
-        assertTrue("motorcycle: ${'$'}{body}", body.contains("\"costing\":\"motorcycle\""))
-        // OFFROAD no es autovía: el servidor contesta `use_highways=false` (sondeo 2026-12-29).
-        assertTrue("no autovias: ${'$'}{body}", body.contains("\"use_highways\":false"))
+        assertTrue("bicycle: ${'$'}{body}", body.contains("\"costing\":\"bicycle\""))
+        // OFFROAD lee como camino: el perfil de moto (aunque mande use_highways=false) se leía
+        // como carretera para el rider (campo 2026-12-29), y bicycle es el perfil más quieto
+        // que contesta el servidor (sondeo Fuensaldaña→Traspinedo 2026-12-29).
+        assertTrue("sin opciones de moto: ${'$'}{body}", !body.contains("use_highways"))
         assertTrue("Spanish", body.contains("\"language\":\"es\""))
         assertTrue("km", body.contains("\"units\":\"km\""))
+    }
+
+    @Test
+    fun `el perfil motorcycle explicito sigue pidiendo use_highways false`() {
+        val body = OsmValhalla.bodyOf(listOf(40.0 to -3.0, 40.012 to -2.995), "motorcycle")
+        assertTrue("no autovias: ${'$'}{body}", body.contains("\"use_highways\":false"))
     }
 
     @Test

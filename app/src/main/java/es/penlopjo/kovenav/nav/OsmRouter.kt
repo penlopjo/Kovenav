@@ -27,8 +27,10 @@ import java.util.concurrent.Executors
  * - The public Valhalla server **accepts** the request and ignores the excludes
  *   (`excludes`, `melexclude`, `exclude_unclassified` leave Valladolid→Zamora at the same 104.2 km
  *   / 4157 s). The only knob that moves the route is `costing`: Potes→Espama answers auto 85.8 km,
- *   motorcycle 88.3, bicycle 23.5, pedestrian 29.7. So `costing=motorcycle` is the lever, and the
- *   road table of [RouteFamily] is the legend the rider reads, not a request the server obeys.
+ *   motorcycle 88.3, bicycle 23.5, pedestrian 29.7. OFFROAD asks `bicycle` (campo 2026-12-29: la
+ *   ruta de moto «va por carreteras»; el perfil que lee como camino es bicycle, sondeo
+ *   Fuensaldaña→Traspinedo 2026-12-29), and the road table of [RouteFamily] is the legend the
+ *   rider reads, not a request the server obeys.
  * - The public Valhalla answers **one** route when `max_alternates=3` is asked, so offroad paints
  *   one row today, in the phone and in the Kove.
  *
@@ -118,7 +120,7 @@ object OsmRouter {
     /** The body as Valhalla reads it: `lat`/`lon` objects (not OSRM's `lon,lat` list), `language`
      *  at top level (only then are the instructions Spanish), `units=km`, `costing` = the profile
      *  of the family. A pure function, so the order and the knobs are asserted in JVM. */
-    fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "motorcycle"): String =
+    fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "bicycle"): String =
         OsmValhalla.bodyOf(waypoints, costing)
 
     private fun fetch(waypoints: List<Pair<Double, Double>>, host: String): String? {

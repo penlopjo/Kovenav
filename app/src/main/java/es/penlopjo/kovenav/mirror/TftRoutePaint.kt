@@ -114,6 +114,7 @@ object TftRoutePaint {
      * "the road is painted filled".
      */
     private var lastSig = ""
+    private var lastSplitSig = ""
 
     private fun measureLine(w: Int, h: Int, road: List<LatLng>, trail: List<LatLng>, z: Int, cam: CamSnap, dpPx: Float, mode: String, cx: Float, cy: Float) {
         val sig = "$z:${road.size}:${trail.size}:$mode"
@@ -183,6 +184,18 @@ object TftRoutePaint {
             RouteRoad.splitAtRider(road, pos.latitude, pos.longitude)
         } else {
             emptyList<LatLng>() to road
+        }
+        // Sonda de la línea que no pintaba (campo/banco 2026-12-29): una línea por cambio de
+        // reparto (norma dura 5), para leer en el cuadro qué divide la carretera: road entero,
+        // ahead/trail del split y el pos sobre el que se parte.
+        val splitSig = "${road.size}:${aheadRoad.size}:${traveledRoad.size}:${mode}:${pos?.latitude}:${pos?.longitude}"
+        if (splitSig != lastSplitSig) {
+            lastSplitSig = splitSig
+            KoveLog.add(
+                "pintado",
+                "ruta TFT: road ${road.size} · ahead ${aheadRoad.size} · trail ${traveledRoad.size} · " +
+                    "modo $mode · pos ${pos?.latitude},${pos?.longitude} · z $z",
+            )
         }
         if (trail.size >= 2) {
             line.color = TrailGray.toArgb()

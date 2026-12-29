@@ -238,7 +238,8 @@ object KoveState {
     /**
      * The router server. The default is the **public Valhalla** instance: the public OSRM answers
      * `400 InvalidQuery` to every exclude knob, and the public Valhalla ignores them too, so the
-     * lever the app has is `costing` (`motorcycle` in the OFFROAD family). A self-hosted Valhalla is
+     * lever the app has is `costing` (`bicycle` in the OFFROAD family: el perfil que lee como
+     * camino para el rider, campo 2026-12-29). A self-hosted Valhalla is
      * the same door and the only server that obeys the excludes and answers several alternatives.
      */
     val osmRouterHost = MutableStateFlow("https://valhalla1.openstreetmap.de")

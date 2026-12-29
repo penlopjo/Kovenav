@@ -83,6 +83,15 @@ camina el mismo código que la app (`XmlPullParser` necesita Android, la lectura
   58,5 km / `has_highway=true` a 35,1 km / `has_highway=false`. `OsmValhalla.bodyOf` lo manda con el
   perfil motorcycle; el caso de campo (origen actual → Traspinedo) pasó de 41,6 km · 44 min por A-6
   a 52 km · 92 min por carretera convencional (la TFT del banco lo pintó con 50,7 km · 85 min).
+- **Tercer mando medido el 2026-12-29, el que manda el rider** (`tmp/sweeps/2026-12-29-offroad-autovia`):
+  «no veo que la ruta sea por caminos, sino que va por carreteras». Fixture real Fuensaldaña→Traspinedo
+  (valhalla1): moto + `use_highways=false` 50,8 km · 86 min, y sólo el 24 % de su forma a <300 m del
+  track del rider; moto base 45,5 km · 42 min (100 % del track: es su track de carretera); **bicycle
+  35,2 km · 133 min** (43 %), el perfil más quieto que contesta el servidor. `use_tracks` responde con
+  la misma ruta (ignorado) en moto y en bicycle. Decisión: **OFFROAD pide `costing=bicycle`** (el
+  default de `OsmValhalla.bodyOf`); `motorcycle` queda como perfil explícito con su `use_highways=false`.
+  El servidor público no obedece exclusas de clase: la leyenda sigue siendo la tabla de carreteras, y
+  para exclusas de verdad haría falta un Valhalla propio (`docs/offline-maps.md`).
 - **Los 4 tipos de ruta son knobs del SDK, así que en OFFROAD se pintan apagados con el motivo
   escrito**: `RouteFamily.typesEnabled(legalPathsOnly)` es true sólo para el SDK,
   `reasonDisabled(true)` es

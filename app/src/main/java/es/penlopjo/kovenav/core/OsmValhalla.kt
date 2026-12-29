@@ -16,11 +16,14 @@ import es.penlopjo.kovenav.core.KoveLog
  *   (Valladolid→Zamora answers the same 104.2 km / 4157 s with all of them), so the road table in
  *   [RouteFamily] is the **legend and the log line**, not a request that the public server obeys.
  *   The only knob that moves the route is `costing` (Potes→Espama: auto 85.8 km, motorcycle 88.3,
- *   bicycle 23.5, pedestrian 29.7), which is why `OFFROAD` asks `costing=motorcycle`: the profile
- *   is the lever the server answers. A second lever measured on 2026-12-29 (sondeo
- *   `tmp/sweeps/2026-12-29-offroad-autovia`): `costing_options.motorcycle.use_highways=false` IS
- *   answered — Valladolid→Medina drops 58.5 km / `has_highway=true` to 35.1 km / `has_highway=false`
- *   — so OFFROAD asks it too: the rider read the motorcycle profile as «toda por autovía».
+ *   bicycle 23.5, pedestrian 29.7), which is why `OFFROAD` asks `costing=bicycle`: the profile is
+ *   the lever the server answers, and bicycle is the one that reads as **camino** for the rider
+ *   (campo 2026-12-29: la ruta de moto «va por carreteras»; sondeo Fuensaldaña→Traspinedo:
+ *   moto+no autovía 50,8 km con 24 % de su forma sobre el track del rider, bicycle 35,2 km con
+ *   43 %). A second lever measured on 2026-12-29 (sondeo `tmp/sweeps/2026-12-29-offroad-autovia`):
+ *   `costing_options.motorcycle.use_highways=false` IS answered — Valladolid→Medina drops 58.5 km /
+ *   `has_highway=true` to 35.1 km / `has_highway=false` — so the explicit motorcycle profile keeps
+ *   it; `use_tracks` is answered with the same route (ignored), motorcycle or bicycle alike.
  * - `max_alternates=3` and `alternatives=3` answer **one** route (104.233 km), so offroad paints
  *   one row today, in the phone and in the Kove.
  *
@@ -76,13 +79,16 @@ object OsmValhalla {
     /** The request body the app sends: `language` at top level, locations in Valhalla's `lat/lon`
      *  object form, `units=km`, the profile of the family, `max_alternates` asked (the public
      *  server answers one, so the row model is ready and the reply is measured as it comes). */
-    fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "motorcycle"): String {
+    fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "bicycle"): String {
         val locs = waypoints.joinToString(",") { """{"lat":${it.first},"lon":${it.second}}""" }
-        // OFFROAD significa «no autovía»: la moto tiene autovía legal y el servidor público
-        // contestaba la ruta entera por A-6 (campo 2026-12-29: «va toda por autovía»). El único
-        // mando que el servidor contesta además de `costing` es `costing_options`: con
-        // `use_highways=false` la misma fixture pasa de 58,5 km / has_highway=true a 35,1 km /
-        // has_highway=false (sondeo 2026-12-29, Valladolid→Medina del Campo, valhalla1).
+        // OFFROAD significa «por caminos»: la promesa de la fila «Rutas solo por caminos legales»
+        // es camino, no carretera. El perfil `motorcycle` (aunque mande `use_highways=false`, que
+        // sí contesta el servidor) sigue leyendo como carretera para el rider: campo 2026-12-29
+        // «va por carreteras». Sondeo 2026-12-29 (Fuensaldaña→Traspinedo, valhalla1): moto+no
+        // autovía 50,8 km · 86 min y sólo el 24 % de su forma a <300 m del track del rider; moto
+        // base 45,5 km · 42 min (100 % del track: es su track de carretera); bicycle 35,2 km ·
+        // 133 min (43 %), el perfil más quieto que contesta el servidor. OFFROAD pide `bicycle`;
+        // `motorcycle` queda como perfil explícito con su `use_highways=false`.
         val opts =
             if (costing == "motorcycle") ""","costing_options":{"$costing":{"use_highways":false}}""" else ""
         return """{"locations":[$locs],"costing":"$costing"$opts,"language":"es","units":"km","max_alternates":3}"""
