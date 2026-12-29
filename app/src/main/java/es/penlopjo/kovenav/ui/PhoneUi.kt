@@ -132,6 +132,8 @@ fun PhoneUi(
     // Puertas de las tracks del mapa (Todo Fase D, D5, su pantalla PhoneUiRoutesTracks): importar
     // un GPX como track, esconderla, invertirla, ciclar su estilo y borrarla. Sólo de teléfono.
     onImportTrackUri: (Uri) -> Unit,
+    onImportRoadbookUri: (Uri) -> Unit,
+    onClearRoadbook: () -> Unit,
     onToggleTrackVisible: (String, Boolean) -> Unit,
     onToggleTrackInverted: (String, Boolean) -> Unit,
     onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,
@@ -256,6 +258,8 @@ fun PhoneUi(
         onUseFavorite = onUseFavorite,
         onRemoveFavorite = onRemoveFavorite,
         onImportTrackUri = onImportTrackUri,
+        onImportRoadbookUri = onImportRoadbookUri,
+        onClearRoadbook = onClearRoadbook,
         onToggleTrackVisible = onToggleTrackVisible,
         onToggleTrackInverted = onToggleTrackInverted,
         onCycleTrackStyle = onCycleTrackStyle,

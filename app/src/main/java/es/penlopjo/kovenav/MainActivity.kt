@@ -342,6 +342,10 @@ class MainActivity : ComponentActivity() {
                 // Las tracks del mapa (Todo Fase D, D5): sus puertas viven en
                 // MainActivityTrackDoors.kt y las reglas en MapTrackStore (core).
                 onImportTrackUri = { uri -> importTrackUriDoor(uri) },
+                // El roadbook OpenRally (Todo T4.2): sus puertas viven en
+                // MainActivityRoadbookDoors.kt y la mesa en RoadbookStore (core).
+                onImportRoadbookUri = { uri -> importRoadbookUriDoor(uri) },
+                onClearRoadbook = { clearRoadbookDoor() },
                 onToggleTrackVisible = { id, v -> toggleTrackVisibleDoor(id, v) },
                 onToggleTrackInverted = { id, v -> toggleTrackInvertedDoor(id, v) },
                 onCycleTrackStyle = { id, axis -> cycleTrackStyleDoor(id, axis) },

@@ -118,6 +118,10 @@ internal data class PhoneUiActions(
      *  menú nunca se espeja, así que son puertas sólo de teléfono. La track no escribe la carta
      *  (norma dura 6: las rutas se escriben por `RouteOps`). */
     val onImportTrackUri: (Uri) -> Unit,
+    /** **Roadbook (rally)** (Todo T4.2, su pantalla `PhoneUiRoadbook`): cargar y vaciar la tira
+     *  OpenRally. Puertas sólo de teléfono: la TFT pinta la tira pero no la gestiona. */
+    val onImportRoadbookUri: (Uri) -> Unit,
+    val onClearRoadbook: () -> Unit,
     val onToggleTrackVisible: (String, Boolean) -> Unit,
     val onToggleTrackInverted: (String, Boolean) -> Unit,
     val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,

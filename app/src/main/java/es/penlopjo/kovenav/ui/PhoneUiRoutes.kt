@@ -397,6 +397,9 @@ internal fun PhoneUiRoutesScreen(
     // Las capas GPX del rider (Todo Fase D, D5): su sección vive en PhoneUiRoutesTracks.kt
     // (norma dura 9: una sección = su fichero).
     RoutesTracksSection(form, act, night)
+
+    // El roadbook OpenRally (Todo T4.2): su sección vive en PhoneUiRoadbook.kt (norma dura 9).
+    RoadbookSection(act)
 }
 
 /**

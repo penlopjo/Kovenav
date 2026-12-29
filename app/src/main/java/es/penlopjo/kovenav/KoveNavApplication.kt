@@ -26,6 +26,7 @@ import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RouteLibraryStore
+import es.penlopjo.kovenav.core.RoadbookStore
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.MirrorService
@@ -126,6 +127,9 @@ class KoveNavApplication : Application() {
         // La biblioteca de rutas y favoritos (Todo T1.2): se lee al arrancar, como el censo del
         // radar; un fichero corrupto deja la biblioteca vacía y lo dice su línea de log.
         RouteLibraryStore.init(this)
+        // El roadbook OpenRally (Todo T4.2): la tira guardada se recupera al arrancar; un
+        // fichero que ya no parsea deja la tira vacía y no dice nada (su línea la dice la puerta).
+        RoadbookStore.init(this)
         // Las capas de carta GPX (Todo Fase D, D5): las tracks que el rider quiere ver conviven
         // con la ruta activa; se leen al arrancar y un fichero corrupto deja la lista vacía con
         // su línea de log (la misma receta que la biblioteca).

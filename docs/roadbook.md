@@ -50,3 +50,24 @@ la regla del `Todo.md` exigía especificación oficial y ejemplos con licencia a
 marcas con atributos y valores, clasificación de tulips/notas, parciales con negativos, y rechazo
 de un GPX sin filas openrally. Suite completa, `size-check`, `ring-keys`, lint baseline y
 `root-sweep` verdes en el commit del lote 1.
+
+## Lote 2a — reglas puras (`core/RoadbookStrip.kt`)
+
+La fila actual es la **última cuya distancia quedó detrás del recorrido** andado; `gapToNext` es lo
+que falta para la siguiente; `hasCoords` separa los roadbooks con coordenadas (los de verdad) de los
+que mandan a mano; `advanceByGps` avanza sólo dentro de un radio de llegada de 150 m; `effectiveIndex`
+suma la corrección manual del rider y la recorta a la tira; `resetOffsetWhenReached` borra la
+corrección cuando el GPS alcanza la fila elegida. Test: `RoadbookStripTest` (7 casos).
+
+## Lote 2b — carga y puerta
+
+`core/RoadbookStore.kt` persiste el GPX byte a byte en `filesDir` y publica el `Book` en un único
+Flow (norma dura 3: la TFT pintará la misma mesa). Se lee al arrancar en `KoveNavApplication`.
+Puertas en `MainActivityRoadbookDoors.kt`: `importRoadbookUriDoor` (selector del teléfono; lectura y
+parseo en `Dispatchers.Default`; un fichero ilegible o sin filas openrally dice su línea y **no
+toca la tira que había**) y `clearRoadbookDoor`. La sección vive en `ui/PhoneUiRoadbook.kt`
+(norma dura 9): estado + `Cargar/Sustituir` + `Vaciar` con confirmación en `remember`. Los botones
+**no llevan clave de anillo todavía**: cargar o vaciar se hace parado, con el dedo; las claves de
+desplazar la tira llegan con 2c/2d, cuando la TFT la pinte. Líneas de log en el área `roadbook`:
+`'nombre' cargado: N fila(s) · total X km`, `'nombre' no es un roadbook OpenRally: la tira no se
+toca`, `la tira se vacía` (norma dura 5).
