@@ -346,6 +346,7 @@ class MainActivity : ComponentActivity() {
                 // MainActivityRoadbookDoors.kt y la mesa en RoadbookStore (core).
                 onImportRoadbookUri = { uri -> importRoadbookUriDoor(uri) },
                 onClearRoadbook = { clearRoadbookDoor() },
+                onShiftRoadbookRow = { delta -> shiftRoadbookRowDoor(delta) },
                 onToggleTrackVisible = { id, v -> toggleTrackVisibleDoor(id, v) },
                 onToggleTrackInverted = { id, v -> toggleTrackInvertedDoor(id, v) },
                 onCycleTrackStyle = { id, axis -> cycleTrackStyleDoor(id, axis) },

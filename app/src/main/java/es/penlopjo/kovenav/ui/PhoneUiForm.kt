@@ -122,6 +122,8 @@ internal data class PhoneUiActions(
      *  OpenRally. Puertas sólo de teléfono: la TFT pinta la tira pero no la gestiona. */
     val onImportRoadbookUri: (Uri) -> Unit,
     val onClearRoadbook: () -> Unit,
+    /** Los `▲`/`▼` de la tira: corrección manual de la fila leída respecto al GPS. */
+    val onShiftRoadbookRow: (Int) -> Unit,
     val onToggleTrackVisible: (String, Boolean) -> Unit,
     val onToggleTrackInverted: (String, Boolean) -> Unit,
     val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,

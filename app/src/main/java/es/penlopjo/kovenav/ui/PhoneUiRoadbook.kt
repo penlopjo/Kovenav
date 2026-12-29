@@ -15,8 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RoadbookStore
 import es.penlopjo.kovenav.ui.theme.KoveSpace
 import es.penlopjo.kovenav.ui.theme.KoveSp
@@ -75,14 +77,62 @@ internal fun RoadbookSection(act: PhoneUiActions) {
                 fontSize = KoveSp.BODY.sp,
             )
         } else {
+            // La tira se pinta desde la mesa del store (norma dura 3): el índice del GPS y la
+            // corrección manual son los mismos Flows que leerá la TFT en el lote 2d; la pantalla
+            // no guarda copia, los lee y recorta la ventana con las reglas de RoadbookStrip.
             val units = if (b.units == "statute") "mi" else "km"
+            val gps by RoadbookStore.gpsIndex.collectAsState()
+            val off by RoadbookStore.manualOffset.collectAsState()
+            val eff = RoadbookStrip.effectiveIndex(gps, off, b.rows.size)
+            val first = (eff - 1).coerceIn(0, (b.rows.size - 1).coerceAtLeast(0))
+            val window = RoadbookStrip.visibleWindow(b.rows, first, 5)
+            val next = RoadbookStrip.nextRow(b.rows, eff)
             Text(
-                "${b.rows.size} fila(s) · total ${b.total ?: 0.0} $units · " +
-                    "la tira se lee en orden de fichero",
+                "Fila ${eff + 1}/${b.rows.size} · ${b.rows[eff].distance} $units" +
+                    (next?.let { " · siguiente: ${it.distance} $units" } ?: " · fin de la tira"),
                 fontSize = KoveSp.BODY.sp,
             )
-            // La ventana de la tira (filas pintadas, avance por GPS y corrección manual) es el
-            // lote 2c: aquí solo vive el estado y sus puertas.
+            if (off != 0) {
+                Text(
+                    "Corrección manual: ${if (off > 0) "+" else ""}$off fila(s) sobre el GPS.",
+                    fontSize = KoveSp.META.sp,
+                )
+            }
+            if (next != null && !RoadbookStrip.hasCoords(next)) {
+                Text(
+                    "La siguiente fila no lleva coordenadas: se sigue a mano, el GPS no avanza " +
+                        "solo hasta que el fichero las traiga.",
+                    fontSize = KoveSp.META.sp,
+                )
+            }
+            window.forEachIndexed { i, row ->
+                val isCurrent = first + i == eff
+                val label = row.name?.takeIf { it.isNotBlank() } ?: row.notes?.takeIf { it.isNotBlank() } ?: "—"
+                Text(
+                    (if (isCurrent) "▸ " else "   ") + "${row.distance} $units · $label",
+                    fontSize = KoveSp.BODY.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { act.onShiftRoadbookRow(-1) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("▲ anterior") }
+                OutlinedButton(
+                    onClick = { act.onShiftRoadbookRow(1) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("siguiente ▼") }
+                if (off != 0) {
+                    OutlinedButton(
+                        onClick = { act.onShiftRoadbookRow(-off) },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("↺ GPS") }
+                }
+            }
         }
     }
 }

@@ -27,6 +27,7 @@ import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RouteLibraryStore
 import es.penlopjo.kovenav.core.RoadbookStore
+import es.penlopjo.kovenav.core.RoadbookWatcher
 import es.penlopjo.kovenav.kove.BleAutoConnect
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.mirror.MirrorService
@@ -130,6 +131,9 @@ class KoveNavApplication : Application() {
         // El roadbook OpenRally (Todo T4.2): la tira guardada se recupera al arrancar; un
         // fichero que ya no parsea deja la tira vacía y no dice nada (su línea la dice la puerta).
         RoadbookStore.init(this)
+        // El vigía de la tira (Todo T4.2, lote 2c): alimenta de GPS el avance de la fila, para
+        // que el móvil y la TFT pinten el mismo índice esté abierta la superficie que esté.
+        RoadbookWatcher.start()
         // Las capas de carta GPX (Todo Fase D, D5): las tracks que el rider quiere ver conviven
         // con la ruta activa; se leen al arrancar y un fichero corrupto deja la lista vacía con
         // su línea de log (la misma receta que la biblioteca).

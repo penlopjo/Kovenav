@@ -52,3 +52,12 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
 internal fun MainActivity.clearRoadbookDoor() {
     RoadbookStore.clear(this)
 }
+
+/** Los `▲`/`▼` de la tira: desplazan la fila leída respecto a la del GPS (reglas en
+ *  [RoadbookStrip], mesa en [RoadbookStore]). Dice su línea de log (norma dura 5): la corrección
+ *  manual es un cambio de estado que el rider tiene que poder comprobar en campo. */
+internal fun MainActivity.shiftRoadbookRowDoor(delta: Int) {
+    RoadbookStore.shiftManual(delta)
+    val off = RoadbookStore.manualOffset.value
+    KoveLog.add("roadbook", "corrección manual: ${if (off >= 0) "+" else ""}$off fila(s) sobre el GPS")
+}
