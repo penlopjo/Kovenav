@@ -59,11 +59,16 @@ object PdfStripStore {
         KoveLog.add("roadbook", "la tira en PDF se vacía")
     }
 
+    /** Altura de ventana en puntos de la última rebanada pintada: es la que sabe dónde acaba la
+     *  tira para [shift]; antes de pintar nada no se desplaza. */
+    private var lastWinPt = 0f
+
     /** El `▲`/`▼` de la hoja en PDF: desplaza la ventana en puntos de página, recortado a la
-     *  tira. `winPt` es la altura de ventana en puntos, para saber dónde está el final. */
-    fun shift(deltaPt: Float, winPt: Float) {
+     *  tira con la altura de ventana de la última rebanada ([lastWinPt]). */
+    fun shift(deltaPt: Float) {
         val s = _strip.value ?: return
-        _offsetPt.value = PdfStrip.step(_offsetPt.value, deltaPt, s.heightPt, winPt)
+        val win = lastWinPt.coerceAtLeast(1f)
+        _offsetPt.value = PdfStrip.step(_offsetPt.value, deltaPt, s.heightPt, win)
     }
 
     /** Vuelve a cero el desplazamiento: cargar o vaciar la tira vuelve al principio. */
@@ -80,6 +85,7 @@ object PdfStripStore {
         val scale = widthPx.toFloat() / s.widthPt
         if (scale <= 0f) return null
         val winPt = winPx.toFloat() / scale
+        lastWinPt = winPt
         val slice = PdfStrip.slice(s.heightPt, winPt, _offsetPt.value) ?: return null
         val hPx = Math.round(slice.heightPt * scale).coerceAtLeast(1)
         return runCatching {

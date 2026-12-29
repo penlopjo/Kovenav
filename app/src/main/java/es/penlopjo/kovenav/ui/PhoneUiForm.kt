@@ -124,6 +124,9 @@ internal data class PhoneUiActions(
     val onClearRoadbook: () -> Unit,
     /** Los `▲`/`▼` de la tira: corrección manual de la fila leída respecto al GPS. */
     val onShiftRoadbookRow: (Int) -> Unit,
+    /** Los `▲`/`▼` de la tira en PDF (Todo T4.2, lote 5): desplaza la ventana en puntos de
+     *  página; la puerta dice su línea de log. */
+    val onPdfShift: (Int) -> Unit,
     /** `Generar ruta` (Todo T4.2, lote 3): el roadbook sale de la geometría de la ruta activa. */
     val onGenerateRoadbook: () -> Unit,
     val onToggleTrackVisible: (String, Boolean) -> Unit,

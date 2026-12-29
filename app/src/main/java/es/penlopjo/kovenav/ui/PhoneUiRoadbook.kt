@@ -2,9 +2,11 @@ package es.penlopjo.kovenav.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -15,9 +17,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import es.penlopjo.kovenav.core.PdfStripStore
 import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RoadbookStore
 import es.penlopjo.kovenav.ui.theme.KoveSpace
@@ -37,6 +42,8 @@ import es.penlopjo.kovenav.ui.theme.KoveSp
 @Composable
 internal fun RoadbookSection(act: PhoneUiActions) {
     val book by RoadbookStore.book.collectAsState()
+    val pdf by PdfStripStore.strip.collectAsState()
+    val pdfOff by PdfStripStore.offsetPt.collectAsState()
     var confirming by remember { mutableStateOf(false) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { act.onImportRoadbookUri(it) }
@@ -63,7 +70,7 @@ internal fun RoadbookSection(act: PhoneUiActions) {
                 onClick = { act.onGenerateRoadbook() },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) { Text("Generar ruta") }
-            if (book != null && !confirming) {
+            if ((book != null || pdf != null) && !confirming) {
                 OutlinedButton(
                     onClick = { confirming = true },
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -76,13 +83,45 @@ internal fun RoadbookSection(act: PhoneUiActions) {
                 ) { Text("¿Seguro? Sí, vaciar") }
             }
         }
-        val b = book
-        if (b == null) {
+        // Lote 5: la tira en PDF (Rodibook y otros) es una página con la tira de imagen y sin
+        // capa de texto: el visor pinta rebanadas de [PdfStripStore] (la misma mesa que la TFT)
+        // y los ▲/▼ mueven la ventana en puntos de página.
+        pdf?.let { s ->
+            val bmp = remember(pdfOff, s) { PdfStripStore.render(1080, 1400) }
             Text(
-                "Aún no hay roadbook: carga un GPX OpenRally de arriba.",
+                "Tira en PDF: ${s.widthPt.toInt()}x${s.heightPt.toInt()} pt · ventana en " +
+                    "${pdfOff.toInt()} pt · ▲/▼ desplazan la tira",
+                fontSize = KoveSp.META.sp,
+            )
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Tira del roadbook en PDF",
+                    modifier = Modifier.fillMaxWidth().height(420.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { act.onPdfShift(-300) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("▲ anterior") }
+                OutlinedButton(
+                    onClick = { act.onPdfShift(300) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("siguiente ▼") }
+            }
+        }
+        val b = book
+        if (b == null && pdf == null) {
+            Text(
+                "Aún no hay roadbook: carga un GPX OpenRally o un PDF de tira de arriba.",
                 fontSize = KoveSp.BODY.sp,
             )
-        } else {
+        } else if (b != null) {
             // La tira se pinta desde la mesa del store (norma dura 3): el índice del GPS y la
             // corrección manual son los mismos Flows que leerá la TFT en el lote 2d; la pantalla
             // no guarda copia, los lee y recorta la ventana con las reglas de RoadbookStrip.

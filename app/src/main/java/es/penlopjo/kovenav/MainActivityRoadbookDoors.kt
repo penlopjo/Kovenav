@@ -97,6 +97,16 @@ internal fun MainActivity.generateRoadbookFromRouteDoor() {
     }
 }
 
+/** Los `▲`/`▼` de la tira en PDF (Todo T4.2, lote 5): desplazan la ventana de la tira en puntos
+ *  de página (geometría en [PdfStrip], mesa en [PdfStripStore]). Dice su línea de log con el
+ *  offset nuevo (norma dura 5): el desplazamiento es un cambio de estado que el rider puede
+ *  comprobar en campo. */
+internal fun MainActivity.pdfShiftDoor(deltaPt: Int) {
+    if (PdfStripStore.strip.value == null) return
+    PdfStripStore.shift(deltaPt.toFloat())
+    KoveLog.add("roadbook", "tira en PDF desplazada: ${PdfStripStore.offsetPt.value.toInt()} pt")
+}
+
 /** Los `▲`/`▼` de la tira: desplazan la fila leída respecto a la del GPS (reglas en
  *  [RoadbookStrip], mesa en [RoadbookStore]). Dice su línea de log (norma dura 5): la corrección
  *  manual es un cambio de estado que el rider tiene que poder comprobar en campo. */
