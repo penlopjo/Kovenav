@@ -671,16 +671,21 @@ ruta y off-road **en el dispositivo** con motor propio y perfiles Road Fast/Road
 (pesos por clase de vía); el Valhalla público sólo contesta `costing` (ignora exclusas y
 `use_tracks`) y el BRouter público está muerto (404/timeout, medido 2026-12-29). Hoy OFFROAD
 usa `bicycle` (b41) como aproximación, no paridad.
-- [ ] L0 decisión del rider: ¿servidor propio o motor en el dispositivo? (el sondeo recomienda
-      dispositivo sólo si necesita off-road sin cobertura; servidor BRouter propio da pesos por
-      clase ya, por petición).
+- [x] L0 decisión del rider (2026-12-29): **L3, motor en el dispositivo**, acotada: BRouter
+      (MIT, `abrensch/brouter`) en-proceso, zona Castilla y León primero, teléfono primero, TFT
+      después. Sondeo de integración en `tmp/sweeps/2026-12-29-router-en-dispositivo/notes.txt`:
+      motor MIT y activo, rd5 por zona, sin API en la app externa → core en-proceso.
 - [ ] L1 (M, si servidor): BRouter propio + extracto OSM de la zona; perfil moto-caminos en la
       petición; respuesta GPX reusa `OsmRoute`/`OsmGuide` (3.2); puerta y log como cualquier router.
 - [ ] L2 (M, alternativa): Valhalla propio con exclusas y alternativas reales; pesos por clase a
       validar en servidor (la API pública no los da).
-- [ ] L3 (L, la vía DMD2): motor en el dispositivo + mapas por zona; paridad total y recálculo
-      offline; depende de T4.1; riesgo escrito en `docs/dmd2-gap.md` §3.1 (router mediocre peor
-      que biblioteca de corredores).
+- [ ] L3a (spike en dispositivo, **antes de tocar la app**): probe con `brouter-core` (jitpack)
+      en el Redmi + rd5 de Castilla y León: tamaño del rd5, tiempo de ruta, RAM y arranque; sin
+      dato bueno no se integra (riesgo escrito en `docs/dmd2-gap.md` §3.1).
+- [ ] L3b (integración, teléfono): puerta de zonas (patrón T4.1) para el rd5; perfil moto-caminos
+      con pesos por clase en cada petición; OFFROAD enruta por el core y guía por `OsmGuide` (3.2);
+      una línea de log por puerta (norma dura 5).
+- [ ] L3c (TFT): la carta pintada pinta la carretera del core igual que hoy la del router online.
 - [ ] [campo] ninguno hasta que haya router: hasta entonces el OFFROAD de verdad se prueba con
       la biblioteca de corredores (GPX del rider + `RouteRepair`).
 
