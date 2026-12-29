@@ -665,6 +665,26 @@ la API oficial (con clave) está detrás del mismo desafío y parte de los GPX e
 - [ ] P2 (cerrada, no reintroducir sin cambio de sitio): nada pendiente salvo una puerta SAF
       explícita si el rider lo pide; atribución al autor en la fila del resultado.
 
+### T4.4 Router con pesos por clase de vía (paridad DMD2)
+**Sondeo abierto 2026-12-29** (`tmp/sweeps/2026-12-29-router-propio/notes.txt`): DMD2 calcula
+ruta y off-road **en el dispositivo** con motor propio y perfiles Road Fast/Road Fun/Off-Road
+(pesos por clase de vía); el Valhalla público sólo contesta `costing` (ignora exclusas y
+`use_tracks`) y el BRouter público está muerto (404/timeout, medido 2026-12-29). Hoy OFFROAD
+usa `bicycle` (b41) como aproximación, no paridad.
+- [ ] L0 decisión del rider: ¿servidor propio o motor en el dispositivo? (el sondeo recomienda
+      dispositivo sólo si necesita off-road sin cobertura; servidor BRouter propio da pesos por
+      clase ya, por petición).
+- [ ] L1 (M, si servidor): BRouter propio + extracto OSM de la zona; perfil moto-caminos en la
+      petición; respuesta GPX reusa `OsmRoute`/`OsmGuide` (3.2); puerta y log como cualquier router.
+- [ ] L2 (M, alternativa): Valhalla propio con exclusas y alternativas reales; pesos por clase a
+      validar en servidor (la API pública no los da).
+- [ ] L3 (L, la vía DMD2): motor en el dispositivo + mapas por zona; paridad total y recálculo
+      offline; depende de T4.1; riesgo escrito en `docs/dmd2-gap.md` §3.1 (router mediocre peor
+      que biblioteca de corredores).
+- [ ] [campo] ninguno hasta que haya router: hasta entonces el OFFROAD de verdad se prueba con
+      la biblioteca de corredores (GPX del rider + `RouteRepair`).
+
+
 ---
 
 ## Fase D: funcionalidades que trae DMD2 (añadida el 2026-12-28)
