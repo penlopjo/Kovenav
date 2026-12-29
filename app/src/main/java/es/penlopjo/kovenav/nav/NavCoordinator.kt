@@ -23,6 +23,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.RadarWatch
 import es.penlopjo.kovenav.core.RideAlerter
 import es.penlopjo.kovenav.core.RouteRecalcUi
@@ -97,7 +98,9 @@ class NavCoordinator(private val app: Application) {
     private val navigationLocationListener = RoadSnappedLocationProvider.LocationListener { loc ->
         val location = Location(loc)
         locationHandler.post {
-            if (hasRoadSnappedListener && !KoveState.osmRiding.value) {
+            // La carrera simulada manda: si `Simular` está ON, el GPS real no pisa el punto que
+            // escribe [es.penlopjo.kovenav.core.OsmSimWatcher] (banco sin moto, campo 2026-12-29).
+            if (hasRoadSnappedListener && !KoveState.osmRiding.value && !OsmSimState.running.value) {
                 KoveState.position.value = LatLng(location.latitude, location.longitude)
                 CameraMirror.navigationLocation(location)
             }

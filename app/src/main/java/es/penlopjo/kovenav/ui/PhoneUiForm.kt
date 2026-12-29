@@ -134,6 +134,7 @@ internal data class PhoneUiActions(
     val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,
     val onRemoveTrack: (String) -> Unit,
     val onFollowTrack: (String) -> Unit,
+    val onSimulate: (Boolean, Float) -> Unit,
     val onOpenAccessibility: () -> Unit,
     val onOpenNotificationAccess: () -> Unit,
     val onShowMap: () -> Unit,

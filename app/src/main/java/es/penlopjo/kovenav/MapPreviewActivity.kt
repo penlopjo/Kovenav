@@ -36,6 +36,7 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.RemoteUiFocus
 import es.penlopjo.kovenav.core.RadarStore
@@ -138,8 +139,10 @@ class MapPreviewActivity : ComponentActivity() {
         val ll = LatLng(loc.latitude, loc.longitude)
         lastLoc = ll
         // The same point the radar watch measures on, so the card, the camera and the
-        // radar distances all agree on one position.
-        KoveState.position.value = ll
+        // radar distances all agree on one position. La carrera simulada manda (banco sin
+        // moto): un fix pegado a la carretera real no pisa el punto del router que escribe
+        // el vigía, o la carta y la TFT bailan entre los dos (campo 2026-12-29).
+        if (!OsmSimState.running.value) KoveState.position.value = ll
         if (!snappedLogged) {
             snappedLogged = true
             KoveLog.add("map", "punto pegado a la carretera: %.5f, %.5f".format(loc.latitude, loc.longitude))

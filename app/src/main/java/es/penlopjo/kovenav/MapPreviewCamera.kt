@@ -37,6 +37,7 @@ import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.MapBottomBand
 import es.penlopjo.kovenav.core.MapCentre
 import es.penlopjo.kovenav.core.MapLeftBand
@@ -167,7 +168,9 @@ internal var sdkProbeLogged = false
             return
         }
         val snapped = KoveState.position.value
-        val pos = snapped ?: lastLoc?.also { KoveState.position.value = it }
+        // La carrera simulada manda (banco sin moto): el último fix crudo no pisa el punto del
+        // router que escribe el vigía (campo 2026-12-29: la carta bailaba entre los dos puntos).
+        val pos = snapped ?: lastLoc?.also { if (!OsmSimState.running.value) KoveState.position.value = it }
         val m = mapRef ?: return
         if (pos == null) {
             KoveLog.add("map", "centrar sin posición: el GPS aún no ha llegado")

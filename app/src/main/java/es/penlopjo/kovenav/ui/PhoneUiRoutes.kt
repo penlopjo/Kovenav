@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.ElevationProfile
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.RemoteUiKeys
 import es.penlopjo.kovenav.core.RouteFamily
 import es.penlopjo.kovenav.core.RouteStore
@@ -343,9 +344,16 @@ internal fun PhoneUiRoutesScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(
                 checked = simulate,
-                onCheckedChange = { simulate = it },
+                onCheckedChange = {
+                    simulate = it
+                    act.onSimulate(it, speed)
+                },
                 modifier = Modifier
-                    .remoteUiTarget(RemoteUiKeys.MAIN_SIMULATE, "Simular", { simulate = !simulate })
+                    .remoteUiTarget(RemoteUiKeys.MAIN_SIMULATE, "Simular", {
+                        val v = !simulate
+                        simulate = v
+                        act.onSimulate(v, speed)
+                    })
                     .remoteUiRing(RemoteUiKeys.MAIN_SIMULATE, KoveShape.FIELD.dp),
             )
             Text("Simular (prueba sin mover la moto)", fontSize = KoveSp.BODY.sp)
@@ -356,12 +364,17 @@ internal fun PhoneUiRoutesScreen(
             // names the value being set, so the log says the speed the rider chose.
             Slider(
                 value = speed,
-                onValueChange = { speed = it },
+                onValueChange = {
+                    speed = it
+                    OsmSimState.speedKmh.value = it
+                },
                 valueRange = 10f..120f,
                 onValueChangeFinished = {},
                 modifier = Modifier
                     .remoteUiTarget(RemoteUiKeys.MAIN_SPEED, "Simular a ${speed.toInt()} km/h", {
-                        speed = if (speed + 10f > 120f) 10f else speed + 10f
+                        val s = if (speed + 10f > 120f) 10f else speed + 10f
+                        speed = s
+                        OsmSimState.speedKmh.value = s
                     })
                     .remoteUiRing(RemoteUiKeys.MAIN_SPEED, KoveShape.FIELD.dp),
             )

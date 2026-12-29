@@ -330,8 +330,12 @@ object CameraMirror {
             panelLocationSource = source
             KoveLog.add("espejo", "la cámara de la TFT sigue la posición de $source")
         }
+        // La carrera simulada manda sobre la posición ([OsmSimState.running]): el GPS real no
+        // pisa el punto que escribe el vigía de la simulación (banco sin moto, campo 2026-12-29).
         val prev = KoveState.position.value
-        if (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7) {
+        if (!OsmSimState.running.value &&
+            (prev == null || abs(prev.latitude - loc.latitude) + abs(prev.longitude - loc.longitude) > 1e-7)
+        ) {
             KoveState.position.value = LatLng(loc.latitude, loc.longitude)
         }
         if (followPanel || !KoveState.mirrorOn.value) panelRef?.followTo(loc)

@@ -96,6 +96,9 @@ object RouteOps {
                 KoveLog.add("ruta", "la carta trae un destino: el origen de la petición es la posición actual")
                 listOf(here.latitude to here.longitude) + pts
             } else {
+                if (pts.size == 1) {
+                    KoveLog.add("ruta", "la carta trae un destino y la posición aún no ha llegado: espera el fix del GPS y vuelve a pulsar Calcular")
+                }
                 pts
             }
             OsmRouter.request(withOrigin, KoveState.osmRouterHost.value)

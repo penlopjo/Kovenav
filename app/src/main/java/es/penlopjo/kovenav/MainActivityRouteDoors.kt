@@ -3,6 +3,7 @@ package es.penlopjo.kovenav
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.core.RouteRoad
@@ -76,6 +77,23 @@ internal fun MainActivity.startNavDoor(simulate: Boolean, speed: Float) {
         simulate,
         speed,
     )
+}
+
+/** El interruptor `Simular` de la carta (norma dura 5: una línea por cambio, en palabras del
+ *  rider). La carrera la pinta [es.penlopjo.kovenav.core.OsmSimWatcher]: con `Rutas solo por
+ *  caminos legales` el simulador del SDK no mueve la posición y la guía OFFROAD necesita su
+ *  propia carrera por la carretera del router (banco sin moto, campo 2026-12-29). */
+internal fun MainActivity.simulateDoor(on: Boolean, speedKmh: Float) {
+    if (on) {
+        OsmSimState.start(speedKmh)
+        KoveLog.add(
+            "ruta",
+            "Simular ON: la guía OFFROAD corre por la carretera del router a ${speedKmh.toInt()} km/h, sin mover la moto",
+        )
+    } else {
+        OsmSimState.stop()
+        KoveLog.add("ruta", "Simular OFF: la guía vuelve al GPS real")
+    }
 }
 
 // ------------------------------------------------------- gasolinera en ruta (Todo T1.3)
