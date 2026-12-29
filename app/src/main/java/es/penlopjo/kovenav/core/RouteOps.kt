@@ -86,7 +86,19 @@ object RouteOps {
             // OFFROAD: el SDK no se pide, el router es la puerta. El SDK no tiene mando de tipo de
             // vía, y el servidor público ignora las esclusas, así que una tanda del SDK en OFFROAD
             // pintaría una carretera asfaltada que el rider no pidió.
-            OsmRouter.request(osmPoints(route), KoveState.osmRouterHost.value)
+            val pts = osmPoints(route)
+            // Con un solo destino en la carta, el origen es donde está el rider: el router necesita
+            // dos paradas y la pill de búsqueda deja sólo el destino (campo 2026-12-29: «offroad
+            // entre Fuensaldaña y Traspinedo» buscada con la pill, la carta traía un destino y el
+            // router pedía dos paradas y no calculaba).
+            val here = KoveState.position.value
+            val withOrigin = if (pts.size == 1 && here != null) {
+                KoveLog.add("ruta", "la carta trae un destino: el origen de la petición es la posición actual")
+                listOf(here.latitude to here.longitude) + pts
+            } else {
+                pts
+            }
+            OsmRouter.request(withOrigin, KoveState.osmRouterHost.value)
         }
         // La tanda abre el bloque: la carta pinta las filas que van llegando (km, minutos, `●`), y
         // el panel `🗺` / la UI de paradas ceden el hueco, que es la misma exclusividad de `🛣`.
