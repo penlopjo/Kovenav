@@ -640,8 +640,12 @@ queda como referencia visual y sólo-lectura, como el PDF escaneado de DMD2.
 - [x] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
       formato ni copiar ficheros sin permiso. Si no aparecen, informar al rider y no programar.
       (2026-12-29: hallados; CC BY 4.0, atribución en el doc del área.)
-- [ ] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
+- [x] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
       y corrección manual en el móvil. Panel de solo lectura en la TFT.
+      (2026-12-29: lote 1 parser `core/OpenRally.kt` + 6 tests; lote 2 reglas puras, store, puertas,
+      tira en el móvil con corrección manual y carta en la TFT sin clave de anillo; lote 3 generación
+      desde la ruta con ángulo real y rotondas por geometría. Detail en `docs/roadbook.md`.
+      Queda [hardware]: geometría de la tira en la Kove/banco y puerta de carga en móvil real.)
 
 ### T4.3 Rutas de Wikiloc (buscar + descargar GPX)
 **P0 hecho (2026-12-26, spike)** — evidencia en `tmp/wikiloc/2026-12-26-spike/notes.txt`:
@@ -876,7 +880,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T3.2 Rutas circulares | eliminada 2026-12-26 | sí |
 | T3.3 Curvas | [x] | |
 | T4.1 Offline | [x] | sí ([hardware] P5/P7) |
-| T4.2 Roadbook | [ ] | sí |
+| T4.2 Roadbook | [x] | sí ([hardware] tira en la Kove) |
 | D1 Guarda de ruta | [x] | sí |
 
 ## 8. Cuestiones abiertas antes de probar (2026-12-28)
