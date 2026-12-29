@@ -130,3 +130,14 @@ La cadena completa, verificada en el móvil con el track de banco:
 - El **selector de ficheros** con un GPX real (un track de varios MB no debe congelar la
   pantalla; la lectura ya va en `Dispatchers.Default`).
 - El giro **sin destino** y las tracks juntas en la moto (la carta con dos superficies a la vez).
+## Discontinuo de la track (2026-12-29)
+
+Campo 2026-12-29: tras «Vaciar» una track amarilla gruesa (estilo `ROAD`, el amarillo de
+carretera por decisión del D5) quedó sobre la carta OSM y el rider la leyó como la ruta que ya
+no estaba. Las tracks ahora se pintan **discontinuas** en las tres vías (`TrackStyles.dash`,
+`[3w, 2w]` proporcional al grosor): la TFT (`DashPathEffect` en `TftRoutePaint.drawTracks`, el
+paint se limpia después), Google (`PolylineOptions.pattern` en `MapRouteOverlay`) y la carta OSM
+del móvil (`setDashPathEffect` en `PhoneOsmTrackLayer.paintFor`, que mapsforge 0.25 sí expone).
+El color `ROAD` sigue existiendo por decisión del D5 («la track se lee como carretera»); el
+discontinuo es lo que la separa de la ruta, que va llena. Test: `TrackStylesTest`.
+**[campo]** ver las tres superficies con una track sembrada.

@@ -212,16 +212,20 @@ class MapRouteOverlay(private val map: GoogleMap) {
         joint: Int,
         start: com.google.android.gms.maps.model.Cap,
         end: com.google.android.gms.maps.model.Cap,
+        dash: List<com.google.android.gms.maps.model.PatternItem>? = null,
     ): Polyline? = try {
+        val opts = PolylineOptions()
+            .addAll(pts)
+            .width(width)
+            .color(color)
+            .zIndex(zIndex)
+            .jointType(joint)
+            .startCap(start)
+            .endCap(end)
+        // Discontinuo de la track (campo 2026-12-29): la ruta va llena, la track rayada.
+        dash?.let { opts.pattern(it) }
         map.addPolyline(
-            PolylineOptions()
-                .addAll(pts)
-                .width(width)
-                .color(color)
-                .zIndex(zIndex)
-                .jointType(joint)
-                .startCap(start)
-                .endCap(end)
+            opts
                 // A geodesic line bends along the earth's curve: on a long route the
                 // line arcs away from the road. Google Maps draws straight segments.
                 .geodesic(false),
@@ -260,9 +264,16 @@ class MapRouteOverlay(private val map: GoogleMap) {
         trackLines.clear()
         tracks.filter { it.visible && it.points.size >= 2 }.forEach { t ->
             val pts = MapTracks.drawnPoints(t).map { LatLng(it.first, it.second) }
+            val w = TrackStyles.widthDp(t.style.width)
             val line = addPolyline(
-                pts, TrackStyles.widthDp(t.style.width), TrackStyles.argb(t.style),
+                pts, w, TrackStyles.argb(t.style),
                 TRACK_Z, JointType.ROUND, RoundCap(), RoundCap(),
+                dash = TrackStyles.dash(w).let { f ->
+                    listOf(
+                        com.google.android.gms.maps.model.Dash(f[0]),
+                        com.google.android.gms.maps.model.Gap(f[1]),
+                    )
+                },
             )
             line?.let { trackLines.add(it) }
         }

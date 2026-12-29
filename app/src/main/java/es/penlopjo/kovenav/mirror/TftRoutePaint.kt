@@ -3,6 +3,7 @@ package es.penlopjo.kovenav.mirror
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -151,7 +152,10 @@ object TftRoutePaint {
             val pts = MapTracks.drawnPoints(t).map { LatLng(it.first, it.second) }
             line.color = TrackStyles.argb(t.style)
             line.strokeWidth = TrackStyles.widthDp(t.style.width) * dpPx
+            // Discontinuo: la track se lee como track, no como ruta (campo 2026-12-29).
+            line.pathEffect = DashPathEffect(TrackStyles.dash(line.strokeWidth), 0f)
             canvas.drawPath(MapProject.localRoadPath(pts, z, cam.lat, cam.lng, TftFrameScale.TILE_PX), line)
+            line.pathEffect = null
         }
     }
 

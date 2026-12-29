@@ -38,6 +38,13 @@ object TrackStyles {
         TrackColor.EARTH -> CartBrown.toArgb()
     }
 
+    /** Patrón discontinuo de la track: `[trazo, hueco]` proporcionales al grosor del trazo, para
+     *  que una track nunca se lea como ruta (campo 2026-12-29: una track amarilla gruesa quedó
+     *  confundida con la ruta tras «Vaciar»). Los mismos números las llevan las tres vías de
+     *  pintado (TFT `DashPathEffect`, Google `PolylineOptions.pattern` y mapsforge
+     *  `setDashPathEffect`), escalados al grosor de cada superficie. */
+    fun dash(widthPx: Float): FloatArray = floatArrayOf(3f * widthPx, 2f * widthPx)
+
     /** El estilo como ARGB con la transparencia aplicada (el porcentaje del token, 0..255). */
     fun argb(style: TrackStyle): Int {
         val rgb = argbNoAlpha(style.color) and 0xFFFFFF

@@ -49,6 +49,8 @@ internal class PhoneOsmTrackLayer(factory: AndroidGraphicFactory) : Layer() {
                 setStyle(Style.STROKE)
                 setStrokeCap(Cap.ROUND)
                 strokeWidth = widthPx
+                // Discontinuo (campo 2026-12-29): la track se lee como track, no como ruta.
+                setDashPathEffect(TrackStyles.dash(widthPx))
             }
         }
     }

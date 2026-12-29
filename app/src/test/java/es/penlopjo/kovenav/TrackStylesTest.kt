@@ -11,6 +11,7 @@ import es.penlopjo.kovenav.ui.theme.CartCyan
 import es.penlopjo.kovenav.ui.theme.CartWhite
 import es.penlopjo.kovenav.ui.theme.DangerRed
 import es.penlopjo.kovenav.ui.theme.RouteYellow
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,5 +47,11 @@ class TrackStylesTest {
         assertEquals(6f, TrackStyles.widthDp(TrackWidth.THIN), 0.0001f)
         assertEquals(8f, TrackStyles.widthDp(TrackWidth.ROAD), 0.0001f)
         assertEquals(14f, TrackStyles.widthDp(TrackWidth.BOLD), 0.0001f)
+    }
+
+    @Test
+    fun `el discontinuo de la track es proporcional al grosor y no se confunde con la ruta`() {
+        assertArrayEquals(floatArrayOf(24f, 16f), TrackStyles.dash(8f), 0.0001f)
+        assertArrayEquals(floatArrayOf(48f, 32f), TrackStyles.dash(16f), 0.0001f)
     }
 }
