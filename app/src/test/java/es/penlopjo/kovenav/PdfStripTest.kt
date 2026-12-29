@@ -5,48 +5,47 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** La geometría del lector de roadbook en PDF: el recorte nunca se sale de la tira. */
+/** La geometría del lector de roadbook en PDF: el recorte nunca se sale de la página. */
 class PdfStripTest {
+
+    /** La página del Rodibook 2021 Pro: 14399 pt de tira. */
+    private val page = 14399f
 
     @Test
     fun `el offset se recorta entre el principio y el final de la tira`() {
-        assertEquals(0, PdfStrip.clampOffset(-40, 29998, 800))
-        assertEquals(120, PdfStrip.clampOffset(120, 29998, 800))
-        assertEquals(29198, PdfStrip.clampOffset(99999, 29998, 800))
-        // ventana más alta que la tira: sólo hay un offset posible
-        assertEquals(0, PdfStrip.clampOffset(500, 600, 800))
+        assertEquals(0f, PdfStrip.clampOffset(-40f, page, 800f), 0.001f)
+        assertEquals(120f, PdfStrip.clampOffset(120f, page, 800f), 0.001f)
+        assertEquals(page - 800f, PdfStrip.clampOffset(99999f, page, 800f), 0.001f)
+        // ventana más alta que la página: sólo hay un offset posible
+        assertEquals(0f, PdfStrip.clampOffset(500f, 600f, 800f), 0.001f)
     }
 
     @Test
-    fun `la ventana no pinta mas pixeles de tira de los que tiene`() {
-        assertEquals(800, PdfStrip.visiblePx(29998, 800))
-        assertEquals(600, PdfStrip.visiblePx(600, 800))
-        assertEquals(1, PdfStrip.visiblePx(0, 800))
+    fun `la ventana no pinta mas puntos de tira de los que tiene`() {
+        assertEquals(800f, PdfStrip.visiblePt(page, 800f), 0.001f)
+        assertEquals(600f, PdfStrip.visiblePt(600f, 800f), 0.001f)
+        assertEquals(0f, PdfStrip.visiblePt(0f, 800f), 0.001f)
     }
 
     @Test
-    fun `el recto sale proporcional a los pixeles de tira`() {
-        // página 14399 pt con tira de 29998 px: 0.48 pt por píxel
-        val s = PdfStrip.slice(14399f, 29998, 800, 1000)!!
-        assertEquals(1000 * (14399f / 29998f), s.topPt, 0.01f)
-        assertEquals(800 * (14399f / 29998f), s.heightPt, 0.01f)
+    fun `el recto sale en los puntos del offset y con el alto de la ventana`() {
+        val s = PdfStrip.slice(page, 800f, 1000f)!!
+        assertEquals(1000f, s.topPt, 0.001f)
+        assertEquals(800f, s.heightPt, 0.001f)
     }
 
     @Test
     fun `al final de la tira el recorte llega justo al pie de la pagina`() {
-        val page = 14399f
-        val strip = 29998
-        val s = PdfStrip.slice(page, strip, 800, strip)!!
-        val expectedTop = 29198 * (page / strip)
-        assertEquals(expectedTop, s.topPt, 0.01f)
-        assertEquals(page - expectedTop, s.heightPt, 0.01f)
+        val s = PdfStrip.slice(page, 800f, page)!!
+        assertEquals(page - 800f, s.topPt, 0.001f)
+        assertEquals(800f, s.heightPt, 0.001f)
     }
 
     @Test
-    fun `sin tira no hay recorte y el paso respeta los bordes`() {
-        assertNull(PdfStrip.slice(14399f, 0, 800, 0))
-        assertEquals(0, PdfStrip.step(-800, 100, 29998, 800))
-        assertEquals(29198, PdfStrip.step(29000, 500, 29998, 800))
-        assertEquals(900, PdfStrip.step(500, 400, 29998, 800))
+    fun `sin pagina no hay recorte y el paso respeta los bordes`() {
+        assertNull(PdfStrip.slice(0f, 800f, 0f))
+        assertEquals(0f, PdfStrip.step(-800f, 100f, page, 800f), 0.001f)
+        assertEquals(page - 800f, PdfStrip.step(page - 1000f, 500f, page, 800f), 0.001f)
+        assertEquals(900f, PdfStrip.step(500f, 400f, page, 800f), 0.001f)
     }
 }

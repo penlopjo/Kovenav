@@ -5,6 +5,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.lifecycleScope
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.PdfStripStore
 import es.penlopjo.kovenav.core.RoadbookGen
 import es.penlopjo.kovenav.core.RoadbookStore
 import es.penlopjo.kovenav.core.RouteStore
@@ -41,6 +42,24 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
             return@launch
         }
         val name = read.first?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "roadbook"
+        // Lote 5: un PDF de tira (Rodibook) no se parsea, se pinta: sus bytes van al store del
+        // PdfRenderer del sistema y la hoja los pinta como imagen. El GPX OpenRally sigue su camino.
+        val mime = contentResolver.getType(uri).orEmpty()
+        if (mime == "application/pdf" || name.endsWith("pdf", ignoreCase = true)) {
+            val bytes = withContext(Dispatchers.Default) {
+                runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            val strip = bytes?.let { PdfStripStore.load(context, it) }
+            if (strip == null) {
+                KoveLog.add("roadbook", "'$name' no abre como PDF: la tira no se toca")
+            } else {
+                KoveLog.add(
+                    "roadbook",
+                    "'$name' cargado: tira en PDF de ${strip.widthPt.toInt()}x${strip.heightPt.toInt()} pt",
+                )
+            }
+            return@launch
+        }
         val book = RoadbookStore.load(context, read.second)
         if (book == null) {
             KoveLog.add("roadbook", "'$name' no es un roadbook OpenRally: la tira no se toca")
@@ -54,6 +73,7 @@ internal fun MainActivity.importRoadbookUriDoor(uri: Uri) {
 /** `Vaciar` (con confirmación en la sección): borra el fichero guardado y la mesa. */
 internal fun MainActivity.clearRoadbookDoor() {
     RoadbookStore.clear(this)
+    PdfStripStore.clear(this)
 }
 
 /** `Generar desde la ruta` (Todo T4.2, lote 3): el roadbook de rally sale de la geometría de la
