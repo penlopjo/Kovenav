@@ -76,6 +76,13 @@ camina el mismo código que la app (`XmlPullParser` necesita Android, la lectura
   El único knob que el servidor contesta es `costing` (Potes→Espama: auto 85,8 km, motorcycle 88,3,
   bicycle 23,5, pedestrian 29,7), así que `OFFROAD` es un interruptor de **perfil** y la tabla de
   carreteras es la leyenda.
+- **Segundo mando medido el 2026-12-29** (`tmp/sweeps/2026-12-29-offroad-autovia`): el rider leyó la
+  ruta OFFROAD de campo («va toda por autovía») porque para una moto la autovía es legal y el
+  perfil `motorcycle` la usaba. El servidor público **sí** contesta `costing_options`:
+  `motorcycle.use_highways=false` cambia la misma fixture Valladolid→Medina del Campo de
+  58,5 km / `has_highway=true` a 35,1 km / `has_highway=false`. `OsmValhalla.bodyOf` lo manda con el
+  perfil motorcycle; el caso de campo (origen actual → Traspinedo) pasó de 41,6 km · 44 min por A-6
+  a 52 km · 92 min por carretera convencional (la TFT del banco lo pintó con 50,7 km · 85 min).
 - **Los 4 tipos de ruta son knobs del SDK, así que en OFFROAD se pintan apagados con el motivo
   escrito**: `RouteFamily.typesEnabled(legalPathsOnly)` es true sólo para el SDK,
   `reasonDisabled(true)` es

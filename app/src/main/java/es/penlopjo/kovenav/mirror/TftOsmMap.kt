@@ -34,10 +34,13 @@ import org.mapsforge.core.util.MercatorProjection
  * y las deja en el cache; el siguiente latido las pinta. No hay `LayerManager` ni framebuffer: el
  * latido manda, como manda en el camino de Google.
  *
- * **La rejilla es la de [MapProject], no la de Mapsforge por defecto.** `MapProject` pinta teselas de
- * 512 px (`TILE_PX`) y la ruta con la misma rejilla; Mapsforge nace con 256. La dirección del modelo
- * (`DisplayModel.setFixedTileSize(512)`) pone las dos mundos en los mismos píxeles: mundo =
- * `512 · 2^z` en los dos, así que **la ruta cae sobre la carretera sin tocar `TftRoutePaint`**. Y la
+ * **La rejilla es la pintada, [TftFrameScale.TILE_PX] (392 px), no la de 512 ni la de Mapsforge.**
+ * El camino de Google pinta sus teselas a 392 px y la ruta se proyecta con esa misma rejilla
+ * (`TftRoutePaint` → `MapProject.screenPx(..., TftFrameScale.TILE_PX, ...)`); esta capa estaba en
+ * 512 (`MapProject.TILE_PX`) y la línea caía 23 % recogida hacia el centro de la cámara: campo y
+ * banco 2026-12-29, «la línea de guiado no encaja con la cartografía» (el móvil encaja porque sus
+ * dos capas comparten proyección). Con `setFixedTileSize(392)` el mundo de las teselas y el de la
+ * ruta son el mismo (`392 · 2^z`) y el trazo vuelve a la carretera. Y la
  * dirección de datos no depende del tamaño de tesela: `Tile.getBoundingBox` usa sólo `tileX/tileY/z`,
  * así que un `.map` generado con 256 sirve igual (la tesela (x,y,z) cubre la misma región del mundo).
  *
@@ -62,8 +65,8 @@ internal class TftOsmMap(
     private val height: Int,
 ) : Observer {
 
-    /** 512 px por tesela: la rejilla de [MapProject], no la de Mapsforge (ver la KDoc de la clase). */
-    private val displayModel = DisplayModel().apply { setFixedTileSize(MapProject.TILE_PX) }
+    /** 392 px pintados por tesela: la rejilla de [TftFrameScale], la de la ruta y de Google (ver la KDoc). */
+    private val displayModel = DisplayModel().apply { setFixedTileSize(TftFrameScale.TILE_PX) }
     private val position = MapViewPosition(displayModel)
     private val tileCache = InMemoryTileCache(TILE_CACHE_TILES)
 
@@ -140,12 +143,12 @@ internal class TftOsmMap(
         // La caja que barre la pantalla rotada, expandida como hace el LayerManager de Mapsforge.
         // El centro normalizado desplaza la caja al centro visible (la cámara no vive en w/2, h/2).
         val bbox = MapPositionUtil.getBoundingBox(
-            position.mapPosition, rotation, MapProject.TILE_PX, Dimension(width, height),
+            position.mapPosition, rotation, TftFrameScale.TILE_PX, Dimension(width, height),
             cx / width, cy / height,
         )
         // El píxel de mundo que va al pivote: Mapsforge pinta cada tesela en `mundo − topLeft`,
         // así que con el pivote en el centro visible la cámara queda donde el rider la espera.
-        val mapSize = MercatorProjection.getMapSize(z.toByte(), MapProject.TILE_PX)
+        val mapSize = MercatorProjection.getMapSize(z.toByte(), TftFrameScale.TILE_PX)
         val topLeft = Point(
             MercatorProjection.longitudeToPixelX(lng, mapSize) - cx,
             MercatorProjection.latitudeToPixelY(lat, mapSize) - cy,
@@ -196,7 +199,7 @@ internal class TftOsmMap(
     }
 
     private companion object {
-        /** 48 teselas de 512 px (~48 MB): la pantalla barre ~20 con el giro y el margen paga el paneado. */
+        /** 48 teselas de 392 px (~36 MB): la pantalla barre ~20 con el giro y el margen paga el paneado. */
         const val TILE_CACHE_TILES = 48
     }
 }

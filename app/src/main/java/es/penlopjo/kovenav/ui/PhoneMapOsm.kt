@@ -97,10 +97,10 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     val bandBottom by MapBottomBand.topPx.collectAsState()
     val density = LocalDensity.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
-    // El pan del dedo pausa al seguidor (queja del rider 2026-12-29); el punto de pausa es la
-    // medida para reanudar solo cuando la moto se mueve (la regla pura: `MapCentre.osmFollowStep`).
+    // El pan del dedo pausa al seguidor (queja del rider 2026-12-29); la pausa solo la suelta
+    // `◎` (pedido del rider el mismo día: «hasta pulsar el botón de centrado»), la regla pura es
+    // `MapCentre.osmFollowStep`.
     var panPaused by remember { mutableStateOf(false) }
-    var pausePoint by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     // La ventana medida (norma dura 4: las bandas se miden, nunca se presupuestan): el zoom de
     // encuadre necesita los píxeles reales del hueco del mapa, no un ancho de catálogo.
     var viewPx by remember { mutableStateOf(0) }
@@ -177,25 +177,16 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
         if (KoveState.navRunning.value || KoveState.routeEnvelope.value.isEmpty()) {
             val mv = mapView?.model?.mapViewPosition ?: return@LaunchedEffect
             val c = mv.center ?: return@LaunchedEffect
-            val pp = pausePoint
             val step = MapCentre.osmFollowStep(
                 panPaused,
                 Geo.meters(c.latitude, c.longitude, p.latitude, p.longitude),
-                pp?.let { Geo.meters(it.first, it.second, p.latitude, p.longitude) } ?: 0.0,
             )
             when (step) {
                 MapCentre.OsmFollowStep.FOLLOW_RIDER -> mv.setCenter(LatLong(p.latitude, p.longitude))
                 MapCentre.OsmFollowStep.HOLD_PAN -> if (!panPaused) {
                     panPaused = true
-                    pausePoint = p.latitude to p.longitude
                     // Puerta del rider (norma dura 5): la pausa se ve en el log de campo.
-                    KoveLog.add("mapa", "carta OSM: pan del rider: el seguidor se pausa hasta que la moto se mueva")
-                }
-                MapCentre.OsmFollowStep.RESUME -> {
-                    panPaused = false
-                    pausePoint = null
-                    mv.setCenter(LatLong(p.latitude, p.longitude))
-                    KoveLog.add("mapa", "carta OSM: la moto se mueve: el seguidor vuelve al rider solo")
+                    KoveLog.add("mapa", "carta OSM: pan del rider: el seguidor se pausa hasta que pulses el boton de centrado")
                 }
             }
         }
@@ -333,7 +324,6 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                         view.model.mapViewPosition.setCenter(LatLong(p.latitude, p.longitude))
                         // `◎` rearma el seguidor tras un pan (la puerta manda sobre la pausa).
                         panPaused = false
-                        pausePoint = null
                         if (KoveState.northLock.value) {
                             KoveState.northLock.value = false
                             KoveLog.add("mapa", "raíl: el bloqueo de norte suelto: la carta vuelve al rumbo del GPS")

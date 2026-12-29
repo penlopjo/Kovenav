@@ -17,7 +17,10 @@ import es.penlopjo.kovenav.core.KoveLog
  *   [RouteFamily] is the **legend and the log line**, not a request that the public server obeys.
  *   The only knob that moves the route is `costing` (Potes→Espama: auto 85.8 km, motorcycle 88.3,
  *   bicycle 23.5, pedestrian 29.7), which is why `OFFROAD` asks `costing=motorcycle`: the profile
- *   is the lever the server answers.
+ *   is the lever the server answers. A second lever measured on 2026-12-29 (sondeo
+ *   `tmp/sweeps/2026-12-29-offroad-autovia`): `costing_options.motorcycle.use_highways=false` IS
+ *   answered — Valladolid→Medina drops 58.5 km / `has_highway=true` to 35.1 km / `has_highway=false`
+ *   — so OFFROAD asks it too: the rider read the motorcycle profile as «toda por autovía».
  * - `max_alternates=3` and `alternatives=3` answer **one** route (104.233 km), so offroad paints
  *   one row today, in the phone and in the Kove.
  *
@@ -75,7 +78,14 @@ object OsmValhalla {
      *  server answers one, so the row model is ready and the reply is measured as it comes). */
     fun bodyOf(waypoints: List<Pair<Double, Double>>, costing: String = "motorcycle"): String {
         val locs = waypoints.joinToString(",") { """{"lat":${it.first},"lon":${it.second}}""" }
-        return """{"locations":[$locs],"costing":"$costing","language":"es","units":"km","max_alternates":3}"""
+        // OFFROAD significa «no autovía»: la moto tiene autovía legal y el servidor público
+        // contestaba la ruta entera por A-6 (campo 2026-12-29: «va toda por autovía»). El único
+        // mando que el servidor contesta además de `costing` es `costing_options`: con
+        // `use_highways=false` la misma fixture pasa de 58,5 km / has_highway=true a 35,1 km /
+        // has_highway=false (sondeo 2026-12-29, Valladolid→Medina del Campo, valhalla1).
+        val opts =
+            if (costing == "motorcycle") ""","costing_options":{"$costing":{"use_highways":false}}""" else ""
+        return """{"locations":[$locs],"costing":"$costing"$opts,"language":"es","units":"km","max_alternates":3}"""
     }
 
     /** The public Valhalla instance rejects more locations than this (field 2026-12-28: `Calcular`

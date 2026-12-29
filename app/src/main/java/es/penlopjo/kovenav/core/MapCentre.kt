@@ -310,21 +310,19 @@ object MapCentre {
     /** El paso del seguidor de la carta OSM en cada fix (queja del rider 2026-12-29: «cuando
      *  hago pan el seguidor se para hasta que le vuelvo a dar al botón»). El pan **pausa** al
      *  seguidor y vuelve solo en cuanto la moto se aleja del punto donde se pausó: parado, la
-     *  carta no se vuelve bajo el dedo; en moto, vuelve al rider en el siguiente fix. `◎` rearma
-     *  siempre (la puerta manda). Los umbrales son metros: entrar en pausa cuando el centro de la
-     *  carta ya está lejos del rider (un pan de verdad, no el temblor del GPS) y reanudar cuando
-     *  la moto se ha andado un punto pequeño desde el pausa. */
-    enum class OsmFollowStep { FOLLOW_RIDER, HOLD_PAN, RESUME }
+     *  carta no se vuelve bajo el dedo. `◎` rearma siempre (la puerta manda): la pausa NO se
+     *  reanuda sola con el movimiento — pedido del rider 2026-12-29 («hasta pulsar el botón de
+     *  centrado»); con la carrera simulada a 60 km/h la reanudación por movimiento devolvía la
+     *  carta bajo el dedo al segundo latido. El umbral de entrada es metros: entrar en pausa
+     *  cuando el centro de la carta ya está lejos del rider (un pan de verdad, no el temblor). */
+    enum class OsmFollowStep { FOLLOW_RIDER, HOLD_PAN }
 
     fun osmFollowStep(
         paused: Boolean,
         centerFromRiderM: Double,
-        pausePointFromRiderM: Double,
         pauseEnterM: Double = 40.0,
-        resumeMoveM: Double = 5.0,
     ): OsmFollowStep = when {
         !paused -> if (centerFromRiderM > pauseEnterM) OsmFollowStep.HOLD_PAN else OsmFollowStep.FOLLOW_RIDER
-        pausePointFromRiderM > resumeMoveM -> OsmFollowStep.RESUME
         else -> OsmFollowStep.HOLD_PAN
     }
 

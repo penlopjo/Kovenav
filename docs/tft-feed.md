@@ -876,8 +876,12 @@ cámara menos el pivote. El primer intento transformó el lienzo al espacio de m
 `topLeft = (0,0)`: las teselas cayeron en píxeles de mundo de millones, fuera del lienzo, y el
 cuadro sólo mostró el fondo del tema.
 
-La rejilla es de 512 px (`DisplayModel.setFixedTileSize(MapProject.TILE_PX)`) para que la ruta
-caiga sobre la carretera sin tocar `TftRoutePaint`; la dirección de los datos no depende del
+La rejilla pintada es la de `TftFrameScale.TILE_PX` (392 px, `DisplayModel.setFixedTileSize`),
+la misma con la que `TftRoutePaint` proyecta la ruta (`MapProject.screenPx(..., 392, ...)`):
+estuvo en 512 (`MapProject.TILE_PX`) hasta el 2026-12-29 y la línea caía 23 % recogida hacia el
+pivote de la cámara («la línea de guiado no encaja con la cartografía», banco del rider; el móvil
+encaja porque sus dos capas comparten proyección). Con 392 el mundo de teselas y el de la ruta son
+el mismo (`392 · 2^z`) y el trazo vuelve a la carretera. La dirección de los datos no depende del
 tamaño de tesela, así que un `.map` generado con 256 sirve igual. El repaint se gobierna como el
 camino de Google: `TftOsmMap` es `Observer` del cache (`arrivals()`) y `TftFrameSource` compara con
 `lastOsmArrivals`, igual que `countCached`/`lastDrawn`. **El mapa sigue siendo teselas en memoria**:
