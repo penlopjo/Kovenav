@@ -633,9 +633,13 @@ escribe `MapSourceStore.set`) y al descartarla. El «Ahora no» se resetea al ca
 caminos. Pendiente **[hardware]**: ver la oferta con una ruta OFFROAD real.
 
 ### T4.2 Roadbook OpenRally
-**Depende de:** T2.1. **Bloqueada** hasta tener ficheros de ejemplo: el rider no tiene.
-- [ ] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
+**Depende de:** T2.1. **Desbloqueada** (2026-12-29): especificación oficial OpenRally 1.0.3 (XSD)
+ y ejemplo con licencia CC BY 4.0 en `github.com/openrally/openrally`, capturados en
+`tmp/sweeps/2026-12-29-roadbook/`; el roadbook PDF del rider (raster 468x29998, sin capa de texto)
+queda como referencia visual y sólo-lectura, como el PDF escaneado de DMD2.
+- [x] Buscar la especificación oficial y ejemplos publicados con licencia de uso; no inventar el
       formato ni copiar ficheros sin permiso. Si no aparecen, informar al rider y no programar.
+      (2026-12-29: hallados; CC BY 4.0, atribución en el doc del área.)
 - [ ] Parser puro con namespace `openrally:`, lista de notas con parcial, total y CAP, avance por GPS
       y corrección manual en el móvil. Panel de solo lectura en la TFT.
 
