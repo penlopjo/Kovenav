@@ -162,6 +162,7 @@ Package: `es.penlopjo.kovenav`
 | `docs/tft-tiles.md` | tile cache, the two engines, the `A` parallel gate, the prefetch ring, tile licensing |
 | `docs/offline-maps.md` | the T4.1 support-map report (the user chooses the cartography: Google / OSM raster / OSM vector, both surfaces; licences, sizes, the spike plan); not started, do not program without approval |
 | `docs/poi-offline.md` | offline POI search (Todo Fase D, D3): the OSM chips search the downloaded `.map` (Mapsforge), `OfflinePoiList` in the results slot, one door = the pill + the chips row, read-only rows |
+| `docs/roadbook.md` | roadbook OpenRally (T4.2): parser `core/OpenRally.kt`, namespace y marcas, orden de fichero, fixture del ejemplo oficial CC BY 4.0, lotes 2 y 3 |
 | `docs/dmd2-gap.md` | feature gap analysis against DMD2 (2026-12-29): master matrix, per-gap feasibility/cost, proposed order, open rider decisions |
 | `docs/osm-routes.md` | GPX/GeoJSON/polyline decoder, `Rutas solo por caminos legales` (ONROAD/OFFROAD), Valhalla, router guide + recalc |
 | `docs/route-repair.md` | route repair (Todo Fase D, D4): `RouteRepair` cuts the flattened GPX list at >2 km gaps, keeps the longest path, drops <5 m duplicates and straightens zigzags; wired in `GpxKml.stopsOfText`, the only import door |
