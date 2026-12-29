@@ -1,6 +1,7 @@
 package es.penlopjo.kovenav.mirror
 
 import androidx.core.view.isVisible
+import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RoadbookStore
 
@@ -14,13 +15,15 @@ import es.penlopjo.kovenav.core.RoadbookStore
  * el móvil, y la tira avanza sola con el GPS ([RoadbookWatcher]). Sin roadbook cargado la carta
  * queda `GONE`: una superficie vacía no pinta nada, igual que la línea del raíl.
  */
-internal fun TftPanelOverlay.renderRoadbook(uiMirrored: Boolean) {
+internal fun TftPanelOverlay.renderRoadbook(p: PanelSkin.Pal, uiMirrored: Boolean) {
+    ring.beginSection(PanelLayers.ROADBOOK)
     val book = RoadbookStore.book.value
     if (book == null || book.rows.isEmpty() || !uiMirrored) {
         roadbookCard.isVisible = false
         return
     }
     roadbookCard.isVisible = true
+    roadbookText.setTextColor(p.ink)
     val units = if (book.units == "statute") "mi" else "km"
     val off = RoadbookStore.manualOffset.value
     val eff = RoadbookStrip.effectiveIndex(RoadbookStore.gpsIndex.value, off, book.rows.size)
@@ -36,4 +39,5 @@ internal fun TftPanelOverlay.renderRoadbook(uiMirrored: Boolean) {
     }
     if (off != 0) sb.append("\ncorrección manual ${if (off > 0) "+" else ""}$off fila(s)")
     roadbookText.text = sb.toString()
+    roadbookCard.paint(p, p.accent)
 }

@@ -113,6 +113,13 @@ palabra, sin contar salidas) y `Meta`. `Generar ruta` en la sección pasa por
 (el texto generado vuelve por el parser, así la mesa y el fichero son la misma tira) y dice su
 línea; sin ruta cargada lo dice y no toca la tira.
 
+**Fix de campo 2026-12-29 (banco, build 21)**: la carta de la TFT no salía por tres fallos a la
+vez — el texto nunca colgaba de la carta, el color del `TextView` quedaba en 0 (la receta de las
+cartas de sólo lectura es `setTextColor(p.ink)` en el renderer, como `renderAemet`) y faltaba
+`ring.beginSection(PanelLayers.ROADBOOK)`, sin la cual el rect de la carta no entra en el clip del
+repintado de la capa (`TftFrameSource.compose`). Con los tres, `frame4.png` de
+`tmp/device/2026-12-29-roadbook-tft/` la muestra centrada entre raíl y teselas.
+
 **Limitación escrita**: sin cartografía vectorial no se distinguen rotondas de circunvalaciones ni
 se cuenta la salida («toma la 2ª»); DMD2 cuenta salidas porque lee el cruce de OSM, nosotros no y
 no se inventa. Generar **desde track** (puntos densos, sin convertir) sigue pendiente.

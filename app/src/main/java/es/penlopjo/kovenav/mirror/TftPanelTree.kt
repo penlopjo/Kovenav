@@ -207,6 +207,10 @@ internal fun TftPanelOverlay.attachPanelCards() {
     // **La tira del roadbook** (Todo T4.2, lote 2d): cuelga al centro vertical del lienzo, del
     // borde izquierdo a la columna de teselas, y sólo pinta con roadbook cargado ([renderRoadbook]
     // la deja `GONE` si no hay). Superficie de solo lectura: sin clave de anillo (norma dura 2).
+    roadbookCard.addView(
+        roadbookText,
+        skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+    )
     addView(
         roadbookCard,
         skin.fl(

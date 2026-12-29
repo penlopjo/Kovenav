@@ -526,7 +526,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         if (PanelLayers.RANGE in changed) renderRange(p, uiMirrored)
         if (PanelLayers.WEATHER in changed) renderWeather(p, uiMirrored)
         if (PanelLayers.AEMET in changed) renderAemet(p, uiMirrored)
-        if (PanelLayers.ROADBOOK in changed) renderRoadbook(uiMirrored)
+        if (PanelLayers.ROADBOOK in changed) renderRoadbook(p, uiMirrored)
         if (PanelLayers.WAYPOINT in changed) renderWaypoint(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)
