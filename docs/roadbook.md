@@ -85,3 +85,16 @@ La sección pinta la ventana de 5 filas con la actual en negrita, el estado (fil
 siguiente) y el aviso cuando la siguiente fila no lleva coordenadas; los botones `▲ anterior`,
 `siguiente ▼` y `↺ GPS` pasan por `MainActivityRoadbookDoors.shiftRoadbookRowDoor`, que dice su
 línea de log. Sin claves de anillo todavía: se desplaza con el dedo parado; el mando llega con 2d.
+
+## Lote 2d — la tira en la TFT
+
+Sección nueva `PanelLayers.ROADBOOK` (`ORDER` y `GEOMETRY`), y su firma es la **lectura pintada**
+(`RoadbookStrip.sigText`: ventana de filas, fila efectiva y corrección; vacía sin roadbook, así un
+latido de GPS que no cambia la tira no la repinta). La carta cuelga al centro vertical del lienzo,
+del borde izquierdo a la columna de teselas (`TftPanelTree.attachPanelCards`), y pinta desde la
+mesa misma del móvil (`mirror/TftPanelRenderRoadbook.kt`: cabecera `ROA n/m · km`, ventana de 5
+filas con la actual en `▸`, y la corrección manual si la hay). **Solo lectura**: sin clave de
+anillo (norma dura 2) — el mando no tiene nada que mover en esta superficie todavía, y la
+corrección manual vive en el móvil. `PanelLayersTest` pasa de 13 a 14 secciones. **Queda
+[hardware]**: el ancho, el centro y el solape con raíl y teselas se verán en la Kove física o en
+el banco (`tools/tft-bank.ps1`), no en el emulador.

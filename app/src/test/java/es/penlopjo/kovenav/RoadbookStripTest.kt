@@ -66,6 +66,21 @@ class RoadbookStripTest {
     }
 
     @Test
+    fun `la firma de la tira es la lectura pintada`() {
+        val book = OpenRally.Book(
+            units = "metric",
+            total = 4.0,
+            rows = listOf(
+                OpenRally.Row(0.0, 0.0, 0.0, name = "Salida"),
+                OpenRally.Row(2.0, 0.0, 0.0),
+                OpenRally.Row(4.0, 0.0, 0.0, notes = "Meta"),
+            ),
+        )
+        assertEquals("1|2|0|2.0 / 4.0 Meta", RoadbookStrip.sigText(book, 2, 0))
+        assertEquals("", RoadbookStrip.sigText(book.copy(rows = emptyList()), 0, 0))
+    }
+
+    @Test
     fun `la corrección manual se borra cuando el GPS alcanza la fila elegida`() {
         assertEquals(1, RoadbookStrip.resetOffsetWhenReached(2, 2, 1))
         assertEquals(0, RoadbookStrip.resetOffsetWhenReached(3, 2, 1))

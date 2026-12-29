@@ -107,7 +107,7 @@ internal fun RoadbookSection(act: PhoneUiActions) {
             }
             window.forEachIndexed { i, row ->
                 val isCurrent = first + i == eff
-                val label = row.name?.takeIf { it.isNotBlank() } ?: row.notes?.takeIf { it.isNotBlank() } ?: "—"
+                val label = RoadbookStrip.labelOf(row).ifEmpty { "—" }
                 Text(
                     (if (isCurrent) "▸ " else "   ") + "${row.distance} $units · $label",
                     fontSize = KoveSp.BODY.sp,

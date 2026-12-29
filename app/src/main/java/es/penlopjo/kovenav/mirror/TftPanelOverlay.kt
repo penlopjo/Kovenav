@@ -360,6 +360,13 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal val aemetCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
     internal val aemetText = skin.tv("", KoveSp.META, 0, lines = 3)
 
+    /** **La tira del roadbook** (Todo T4.2, lote 2d): la superficie de solo lectura de la tira
+     *  OpenRally en la Kove. Cuelga al centro vertical del área visible, del borde izquierdo a la
+     *  columna de teselas, y sólo pinta con roadbook cargado ([renderRoadbook] la deja `GONE` si
+     *  no hay). No registra clave de anillo (norma dura 2: la corrección manual vive en el móvil). */
+    internal val roadbookCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
+    internal val roadbookText = skin.tv("", KoveSp.BODY, 0, lines = 6)
+
     /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
      *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
      *  Cuelga del `radarStack` (top-left), junto al banner de autonomía y al aviso del tiempo, y es
@@ -519,6 +526,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         if (PanelLayers.RANGE in changed) renderRange(p, uiMirrored)
         if (PanelLayers.WEATHER in changed) renderWeather(p, uiMirrored)
         if (PanelLayers.AEMET in changed) renderAemet(p, uiMirrored)
+        if (PanelLayers.ROADBOOK in changed) renderRoadbook(uiMirrored)
         if (PanelLayers.WAYPOINT in changed) renderWaypoint(p, uiMirrored)
         if (PanelLayers.LAYERS in changed) renderLayers(p, night, cardInner)
         if (PanelLayers.TILES in changed) renderTiles(p, night)

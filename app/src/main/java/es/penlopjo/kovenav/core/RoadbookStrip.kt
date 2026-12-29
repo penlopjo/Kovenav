@@ -62,4 +62,23 @@ object RoadbookStrip {
      *  quedarse detrás de la moto por un desplazamiento viejo. */
     fun resetOffsetWhenReached(gpsIndex: Int, baseIndex: Int, manualOffset: Int): Int =
         if (manualOffset == 0 || gpsIndex >= baseIndex + manualOffset) 0 else manualOffset
+
+    /** La palabra que la fila escribe en las dos superficies: el nombre si lo lleva, si no la
+     *  nota, si no nada. Una sola mesa para el móvil y la TFT (norma dura 3). */
+    fun labelOf(row: OpenRally.Row): String =
+        row.name?.takeIf { it.isNotBlank() } ?: row.notes?.takeIf { it.isNotBlank() } ?: ""
+
+    /** La **lectura pintada** de la tira para la firma del panel (`PanelLayers.Sig.roadbook`):
+     *  la ventana de filas con su etiqueta, la fila efectiva y la corrección manual. Vacía si la
+     *  tira está vacía: un roadbook que no pinta nada no repinta la sección. El latido de la GPS
+     *  no entra: la firma es la lectura pintada, no el estado crudo (la regla de `TftPanelSig`). */
+    fun sigText(book: OpenRally.Book, eff: Int, offset: Int): String {
+        if (book.rows.isEmpty()) return ""
+        val first = (eff - 1).coerceIn(0, book.rows.size - 1)
+        val lines = visibleWindow(book.rows, first, 5).joinToString(" / ") { row ->
+            val label = labelOf(row)
+            if (label.isEmpty()) "${row.distance}" else "${row.distance} $label"
+        }
+        return "$first|$eff|$offset|$lines"
+    }
 }

@@ -145,7 +145,7 @@ class PanelLayersTest {
     /** A section the panel does not know is not a section: the order is the whole set. */
     @Test
     fun `the order is the whole set of sections`() {
-        assertEquals(13, PanelLayers.ORDER.size)
+        assertEquals(14, PanelLayers.ORDER.size)
         assertEquals(PanelLayers.ORDER.toSet().size, PanelLayers.ORDER.size)
         assertTrue(PanelLayers.GEOMETRY.all { it in PanelLayers.ORDER })
     }

@@ -204,6 +204,17 @@ internal fun TftPanelOverlay.attachPanelCards() {
             marginEnd = tilesW + skin.dp(KoveSpace.PAD.toInt()) * 2
         },
     )
+    // **La tira del roadbook** (Todo T4.2, lote 2d): cuelga al centro vertical del lienzo, del
+    // borde izquierdo a la columna de teselas, y sólo pinta con roadbook cargado ([renderRoadbook]
+    // la deja `GONE` si no hay). Superficie de solo lectura: sin clave de anillo (norma dura 2).
+    addView(
+        roadbookCard,
+        skin.fl(
+            MirrorService.TFT_WIDTH - tilesW - skin.dp(KoveSpace.PAD.toInt()) * 2 - edgePx,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_VERTICAL or Gravity.START,
+        ).apply { marginStart = edgePx },
+    )
 }
 
 /** La columna de tiles, en el borde derecho bajo el strip de arriba: la columna del teléfono, para que

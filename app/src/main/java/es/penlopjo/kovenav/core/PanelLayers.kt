@@ -41,6 +41,9 @@ object PanelLayers {
      *  reporta > 0 (Todo T2.4). Es superficie de **solo lectura**, así que no registra clave de anillo
      *  (norma dura 2), y su altura medida es la banda de abajo de la Kove. */
     const val TELEMETRY = "telemetría"
+    /** **La tira del roadbook OpenRally** (Todo T4.2, lote 2d): la superficie de solo lectura de la
+     *  tira en la Kove. Pinta sólo con roadbook cargado; no registra clave de anillo (norma dura 2). */
+    const val ROADBOOK = "roadbook"
     /** **El banner del aviso de autonomía y repostaje** (Todo T1.3, receta C): pinta el texto que
      *  [RangeWarning.bannerText] escribe en `core` — la misma mesa que lee el banner del teléfono.
      *  Superficie de **solo lectura**: no registra clave de anillo (norma dura 2; el precedente es la
@@ -63,12 +66,12 @@ object PanelLayers {
     const val WAYPOINT = "rumbo"
 
     /** The fixed order the render pass walks, and the order the log prints. */
-    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
+    val ORDER = listOf(PILL, CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY, ROADBOOK)
 
     /** The sections that can change a height, a wrap or a margin: the layers card pushes the tile
      *  column and the pill down, a chip row wraps, a card that opens adds rows. `measure` + `layout`
      *  is paid only when one of these is dirty. */
-    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY)
+    val GEOMETRY = setOf(CHIPS, RESULTS, CARD, RADAR, RANGE, WEATHER, AEMET, WAYPOINT, LAYERS, TILES, BAR, TELEMETRY, ROADBOOK)
 
     /** The snapshot of the state the panel draws. The panel takes it from the Flows on the main
      *  thread; the numbers are the **counters** the sections read, not the lists themselves. */
@@ -147,6 +150,8 @@ object PanelLayers {
          *  la lectura pintada, igual que `partialA`/`partialB`. */
         val odo: String = "",
         val tire: String = "",
+        /** **La tira del roadbook** (Todo T4.2, lote 2d): la lectura pintada (`RoadbookStrip.sigText`:ventana de filas, fila efectiva y corrección), vacía si no hay roadbook. La firma es la lectura pintada, igual que `rangeBanner`: un latido de GPS que no cambia la tira no la repinta. */
+        val roadbook: String = "",
         val lineData: Int = 0,
     )
 
@@ -226,6 +231,7 @@ object PanelLayers {
         // que pinta la carta y la TFT (`waypoint`), así que un rumbo que cambia repinta sólo `rumbo`, y
         // el latido de la GPS (que cambia `kmNow`) no lo toca.
         if (prev.waypoint != now.waypoint) d += WAYPOINT
+        if (prev.roadbook != now.roadbook) d += ROADBOOK
         // A page window moves rows inside one section, and the section that moves is the section the
         // ring key belongs to: the pages word names them all, so the rebuild is the set of sections.
         if (prev.pages != now.pages) d += ORDER

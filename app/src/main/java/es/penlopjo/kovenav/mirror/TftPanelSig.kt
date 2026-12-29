@@ -9,6 +9,8 @@ import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWarning
 import es.penlopjo.kovenav.core.RangeWatcher
+import es.penlopjo.kovenav.core.RoadbookStore
+import es.penlopjo.kovenav.core.RoadbookStrip
 import es.penlopjo.kovenav.core.RouteLine
 import es.penlopjo.kovenav.core.RouteRoad
 import es.penlopjo.kovenav.core.RouteStore
@@ -106,6 +108,15 @@ internal fun TftPanelOverlay.panelSig(uiMirrored: Boolean, night: Boolean, nav: 
         // Un rumbo que cambia repinta sólo la sección `rumbo` (`PanelLayers.WAYPOINT`), el latido de la
         // GPS (`kmNow`) no lo toca.
         waypoint = WaypointWatcher.next.value?.let { WaypointBearing.label(it) }.orEmpty(),
+        // **La firma de la tira del roadbook** (Todo T4.2, lote 2d): la lectura pintada
+        // (`RoadbookStrip.sigText`: ventana de filas, fila efectiva y corrección manual), vacía si
+        // no hay roadbook cargado. El latido de la GPS no la toca: sólo cambia cuando cambia lo
+        // que la tira pinta (la misma mesa que lee la sección del móvil, norma dura 3).
+        roadbook = RoadbookStore.book.value?.let { b ->
+            val off = RoadbookStore.manualOffset.value
+            val eff = RoadbookStrip.effectiveIndex(RoadbookStore.gpsIndex.value, off, b.rows.size)
+            RoadbookStrip.sigText(b, eff, off)
+        }.orEmpty(),
         lineData = listOf(
             KoveRuntime.route.value, RouteStore.coords.value, KoveState.routeEnvelope.value,
             KoveRuntime.roadPois.value, KoveRuntime.roadPoiCats.value, KoveRuntime.radars.value,
