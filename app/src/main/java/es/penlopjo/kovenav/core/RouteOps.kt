@@ -275,6 +275,10 @@ object RouteOps {
         // `Calcular` deja la línea del SDK en el mapa, y `Vaciar` sin esta puerta la deja pintada
         // para un viaje que ya no está en la carta.
         KoveRuntime.nav?.clearPreviewRoute(tag)
+        // Y el sobre de la ruta, que es lo que pinta la carretera de la TFT (`TftRoutePaint`): sin
+        // esta puerta el `Vaciar` dejaba la línea amarilla pintada sobre un viaje que ya no está
+        // (campo 2026-12-29: «he dado a vaciar la ruta, sigue mostrándose una línea amarilla»).
+        KoveState.routeEnvelope.value = emptyList()
         KoveLog.add("ruta", "la ruta se vacía")
     }
 

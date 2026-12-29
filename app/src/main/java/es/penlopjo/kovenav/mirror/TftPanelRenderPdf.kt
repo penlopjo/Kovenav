@@ -19,8 +19,9 @@ internal fun TftPanelOverlay.renderPdf(p: PanelSkin.Pal, uiMirrored: Boolean) {
         return
     }
     pdfSheet.isVisible = true
-    val w = if (pdfSheet.width > 0) pdfSheet.width else 600
-    val h = if (pdfSheet.height > 0) pdfSheet.height else 900
-    val bmp = PdfStripStore.render(w, h) ?: return
+    // Lienzo fijo: el primer frame se compone antes de que la vista mida, y una rebanada
+    // medida «a ojo» salía pequeña en la esquina; 600x1024 es el lienzo entero y FIT_XY
+    // lo estira a la hoja.
+    val bmp = PdfStripStore.render(600, 1024) ?: return
     pdfSheet.setImageBitmap(bmp)
 }
