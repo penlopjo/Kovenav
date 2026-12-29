@@ -24,7 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.penlopjo.kovenav.core.MapTrackStore
-import es.penlopjo.kovenav.core.RemoteUiKeys
+import es.penlopjo.kovenav.core.RemoteUiTrackKeys
+import es.penlopjo.kovenav.core.TrackGuideStore
 import es.penlopjo.kovenav.core.colorWord
 import es.penlopjo.kovenav.core.widthWord
 import es.penlopjo.kovenav.ui.theme.KoveScroll
@@ -63,7 +64,10 @@ internal fun RoutesTracksSection(
     val onToggleTrackInverted = act.onToggleTrackInverted
     val onCycleTrackStyle = act.onCycleTrackStyle
     val onRemoveTrack = act.onRemoveTrack
+    val onFollowTrack = act.onFollowTrack
     val tracks by MapTrackStore.tracks.collectAsState()
+    // La track que se sigue (Todo §3.2): la fila dice «Seguir» o «Dejar» según la mesa.
+    val following by TrackGuideStore.activeId.collectAsState()
     // Estado transitorio de la fila: la confirmación del ✕ (como la biblioteca). `remember` (no
     // `form`): al salir de la pantalla se cae, y una pregunta abierta no vuelve al entrar.
     var confirming by remember { mutableStateOf<String?>(null) }
@@ -84,8 +88,8 @@ internal fun RoutesTracksSection(
         Button(
             onClick = importAction,
             modifier = Modifier
-                .remoteUiTarget(RemoteUiKeys.TRK_IMPORT, "Importar GPX", importAction)
-                .remoteUiRing(RemoteUiKeys.TRK_IMPORT, KoveShape.FIELD.dp),
+                .remoteUiTarget(RemoteUiTrackKeys.TRK_IMPORT, "Importar GPX", importAction)
+                .remoteUiRing(RemoteUiTrackKeys.TRK_IMPORT, KoveShape.FIELD.dp),
         ) { Text("Importar GPX") }
         if (tracks.isEmpty()) {
             Text(
@@ -99,10 +103,10 @@ internal fun RoutesTracksSection(
             // ✕ cambia sus botones), así que el anillo nunca pisa un botón que no está ahí.
             val trkState = rememberLazyListState()
             RemoteUiLazyColumn(
-                RemoteUiKeys.SECTION_TRACKS,
+                RemoteUiTrackKeys.SECTION_TRACKS,
                 "tracks del mapa",
                 trkState,
-                rowsOf = { RemoteUiKeys.rowsOfTracks(tracks, confirming) },
+                rowsOf = { RemoteUiTrackKeys.rowsOfTracks(tracks, confirming) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = KoveScroll.PAGE.dp),
@@ -119,8 +123,8 @@ internal fun RoutesTracksSection(
                             OutlinedButton(
                                 onClick = { confirming = null },
                                 modifier = Modifier
-                                    .remoteUiTarget(RemoteUiKeys.trkDelNo(t.id), "No borrar", { confirming = null })
-                                    .remoteUiRing(RemoteUiKeys.trkDelNo(t.id), KoveShape.FIELD.dp),
+                                    .remoteUiTarget(RemoteUiTrackKeys.trkDelNo(t.id), "No borrar", { confirming = null })
+                                    .remoteUiRing(RemoteUiTrackKeys.trkDelNo(t.id), KoveShape.FIELD.dp),
                             ) { Text("No") }
                             Button(
                                 onClick = {
@@ -128,11 +132,11 @@ internal fun RoutesTracksSection(
                                     confirming = null
                                 },
                                 modifier = Modifier
-                                    .remoteUiTarget(RemoteUiKeys.trkDelYes(t.id), "Borrar ${t.name}", {
+                                    .remoteUiTarget(RemoteUiTrackKeys.trkDelYes(t.id), "Borrar ${t.name}", {
                                         onRemoveTrack(t.id)
                                         confirming = null
                                     })
-                                    .remoteUiRing(RemoteUiKeys.trkDelYes(t.id), KoveShape.FIELD.dp),
+                                    .remoteUiRing(RemoteUiTrackKeys.trkDelYes(t.id), KoveShape.FIELD.dp),
                             ) { Text("Sí") }
                         }
                     } else {
@@ -156,27 +160,37 @@ internal fun RoutesTracksSection(
                                     onClick = { onToggleTrackVisible(t.id, !t.visible) },
                                     modifier = Modifier
                                         .remoteUiTarget(
-                                            RemoteUiKeys.trkEye(t.id),
+                                            RemoteUiTrackKeys.trkEye(t.id),
                                             if (t.visible) "Esconder ${t.name} del mapa" else "Volver a pintar ${t.name} en el mapa",
                                             { onToggleTrackVisible(t.id, !t.visible) },
                                         )
-                                        .remoteUiRing(RemoteUiKeys.trkEye(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiRing(RemoteUiTrackKeys.trkEye(t.id), KoveShape.FIELD.dp),
                                 ) { Text(if (t.visible) "Esconder" else "Mostrar") }
                                 OutlinedButton(
                                     onClick = { onToggleTrackInverted(t.id, !t.inverted) },
                                     modifier = Modifier
                                         .remoteUiTarget(
-                                            RemoteUiKeys.trkInv(t.id),
+                                            RemoteUiTrackKeys.trkInv(t.id),
                                             if (t.inverted) "Volver al sentido original de ${t.name}" else "Invertir el sentido de ${t.name}",
                                             { onToggleTrackInverted(t.id, !t.inverted) },
                                         )
-                                        .remoteUiRing(RemoteUiKeys.trkInv(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiRing(RemoteUiTrackKeys.trkInv(t.id), KoveShape.FIELD.dp),
                                 ) { Text("⇅") }
+                                OutlinedButton(
+                                    onClick = { onFollowTrack(t.id) },
+                                    modifier = Modifier
+                                        .remoteUiTarget(
+                                            RemoteUiTrackKeys.trkFollow(t.id),
+                                            if (following == t.id) "Dejar de seguir ${t.name}" else "Seguir ${t.name} con la guía turn-by-turn",
+                                            { onFollowTrack(t.id) },
+                                        )
+                                        .remoteUiRing(RemoteUiTrackKeys.trkFollow(t.id), KoveShape.FIELD.dp),
+                                ) { Text(if (following == t.id) "Dejar" else "Seguir") }
                                 OutlinedButton(
                                     onClick = { confirming = t.id },
                                     modifier = Modifier
-                                        .remoteUiTarget(RemoteUiKeys.trkDel(t.id), "Borrar ${t.name}", { confirming = t.id })
-                                        .remoteUiRing(RemoteUiKeys.trkDel(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiTarget(RemoteUiTrackKeys.trkDel(t.id), "Borrar ${t.name}", { confirming = t.id })
+                                        .remoteUiRing(RemoteUiTrackKeys.trkDel(t.id), KoveShape.FIELD.dp),
                                 ) { Text("✕") }
                             }
                             Row(
@@ -189,26 +203,26 @@ internal fun RoutesTracksSection(
                                 OutlinedButton(
                                     onClick = { onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.COLOR) },
                                     modifier = Modifier
-                                        .remoteUiTarget(RemoteUiKeys.trkColor(t.id), "Color de ${t.name}", {
+                                        .remoteUiTarget(RemoteUiTrackKeys.trkColor(t.id), "Color de ${t.name}", {
                                             onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.COLOR)
                                         })
-                                        .remoteUiRing(RemoteUiKeys.trkColor(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiRing(RemoteUiTrackKeys.trkColor(t.id), KoveShape.FIELD.dp),
                                 ) { Text(colorWord(t.style.color)) }
                                 OutlinedButton(
                                     onClick = { onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.WIDTH) },
                                     modifier = Modifier
-                                        .remoteUiTarget(RemoteUiKeys.trkWidth(t.id), "Grosor de ${t.name}", {
+                                        .remoteUiTarget(RemoteUiTrackKeys.trkWidth(t.id), "Grosor de ${t.name}", {
                                             onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.WIDTH)
                                         })
-                                        .remoteUiRing(RemoteUiKeys.trkWidth(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiRing(RemoteUiTrackKeys.trkWidth(t.id), KoveShape.FIELD.dp),
                                 ) { Text(widthWord(t.style.width)) }
                                 OutlinedButton(
                                     onClick = { onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.ALPHA) },
                                     modifier = Modifier
-                                        .remoteUiTarget(RemoteUiKeys.trkAlpha(t.id), "Transparencia de ${t.name}", {
+                                        .remoteUiTarget(RemoteUiTrackKeys.trkAlpha(t.id), "Transparencia de ${t.name}", {
                                             onCycleTrackStyle(t.id, MapTrackStore.StyleAxis.ALPHA)
                                         })
-                                        .remoteUiRing(RemoteUiKeys.trkAlpha(t.id), KoveShape.FIELD.dp),
+                                        .remoteUiRing(RemoteUiTrackKeys.trkAlpha(t.id), KoveShape.FIELD.dp),
                                 ) { Text("${t.style.alpha.percent} %") }
                             }
                         }

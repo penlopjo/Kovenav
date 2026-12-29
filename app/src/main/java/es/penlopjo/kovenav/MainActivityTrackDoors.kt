@@ -5,6 +5,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.lifecycleScope
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.MapTrackStore
+import es.penlopjo.kovenav.core.MapTracks
+import es.penlopjo.kovenav.core.TrackGuideStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,4 +65,25 @@ internal fun MainActivity.cycleTrackStyleDoor(id: String, axis: MapTrackStore.St
 /** El `✕` (con confirmación) de la fila de una track: la quita del mapa. La carta no se toca. */
 internal fun MainActivity.removeTrackDoor(id: String) {
     MapTrackStore.remove(this, id)
+}
+
+/** El `Seguir`/`Dejar` de la fila de una track: guía turn-by-turn desde el track **sin convertir**
+ *  (Todo §3.2). Seguir publica la track en [TrackGuideStore] (el vigía la alimenta de GPS y la
+ *  carta del móvil pinta el giro que viene); dejar limpia la mesa. La guía **no toca la ruta del
+ *  SDK** (norma dura 6: las tracks no escriben la carta). */
+internal fun MainActivity.followTrackDoor(id: String) {
+    val track = MapTrackStore.tracks.value.firstOrNull { it.id == id }
+    val name = track?.name ?: id
+    if (TrackGuideStore.activeId.value == id) {
+        TrackGuideStore.stop()
+        KoveLog.add("tracks", "deja de seguir la track '$name': la guía queda en silencio")
+        return
+    }
+    val pts = track?.let { MapTracks.drawnPoints(it) }
+    if (pts == null || pts.size < 3) {
+        KoveLog.add("tracks", "'$name' no tiene puntos suficientes: la guía no arranca")
+    } else {
+        TrackGuideStore.start(id, pts)
+        KoveLog.add("tracks", "sigue la track '$name': guía turn-by-turn desde ${pts.size} punto(s)")
+    }
 }

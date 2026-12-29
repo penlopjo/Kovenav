@@ -367,32 +367,6 @@ object RemoteUiKeys {
     fun libRenSave(id: String) = "lib/ren-save::$id"
     fun libRenCancel(id: String) = "lib/ren-cancel::$id"
 
-    // -------------------------------------------------- tracks del mapa (Todo Fase D, D5)
-    /** Las **tracks del mapa** (`PhoneUiRoutesTracks.kt`): capas GPX que el rider pinta sobre la
-     *  carta, conviviendo con la ruta activa. El menú **nunca se espeja**, así que son claves sólo
-     *  de teléfono, como las de `lib/…`. */
-    const val SECTION_TRACKS = "tracks"
-
-    /** `Importar GPX`: abre el selector de ficheros del teléfono e importa el fichero elegido como
-     *  track (un nombre repetido sustituye puntos y estilo; el store dice su línea de log). */
-    const val TRK_IMPORT = "trk/import"
-
-    /** La fila de una track: `👁` (esconde/muestra), `⇅` (invierte el sentido), `✕` (borra, con
-     *  confirmación) y los tres chips de estilo (color, grosor, transparencia), que tocan y
-     *  ciclan la mesa sin picker. */
-    fun trkEye(id: String) = "trk/eye::$id"
-    fun trkInv(id: String) = "trk/inv::$id"
-    fun trkDel(id: String) = "trk/del::$id"
-    fun trkColor(id: String) = "trk/color::$id"
-    fun trkWidth(id: String) = "trk/width::$id"
-    fun trkAlpha(id: String) = "trk/alpha::$id"
-
-    /** La confirmación del `✕`: el primer `✕` pregunta, `Sí` borra y `No` vuelve. Mientras la
-     *  pregunta está abierta, la fila es `No` + `Sí` (los otros botones salen hasta que el rider
-     *  contesta: un anillo sobre un botón que ya no está pintado pulsaría nada). */
-    fun trkDelNo(id: String) = "trk/del-no::$id"
-    fun trkDelYes(id: String) = "trk/del-yes::$id"
-
     // -------------------------------------------------- mantenimiento (Todo T2.7)
     /** La pantalla de **mantenimiento** (`PhoneUiMaintenance.kt`): elementos con intervalo
      *  editable, «Hecho hoy» y alta de elementos propios. El menú **nunca se espeja**, así que
@@ -546,21 +520,6 @@ object RemoteUiKeys {
 
     /** Las filas de favoritos: el nombre (pulsar = añadir a la carta) y su `✕`. */
     fun rowsOfFavorites(favorites: List<Favorite>) = favorites.map { listOf(favRow(it.name), favDel(it.name)) }
-
-    /** Las filas de las tracks del mapa (Todo Fase D, D5), escritas **una vez** en el orden en que
-     *  la pantalla las dibuja: acciones (`👁`, `⇅`, `✕`) y estilo (color, grosor, transparencia).
-     *  Mientras la confirmación del `✕` está abierta, la fila es `No` + `Sí` (los otros botones no
-     *  están pintados y el anillo no puede caminar sobre ellos). */
-    fun rowsOfTracks(tracks: List<MapTrack>, confirming: String?) =
-        tracks.map { t ->
-            when {
-                t.id == confirming -> listOf(trkDelNo(t.id), trkDelYes(t.id))
-                else -> listOf(
-                    trkEye(t.id), trkInv(t.id), trkDel(t.id),
-                    trkColor(t.id), trkWidth(t.id), trkAlpha(t.id),
-                )
-            }
-        }
 
     /** `Usar` en una fila WiFi: el SSID se guarda como el par de la conexión. */
     fun wifiUsar(ssid: String) = "wifi-usar::$ssid"

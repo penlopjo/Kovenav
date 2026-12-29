@@ -353,6 +353,7 @@ class MainActivity : ComponentActivity() {
                 onToggleTrackInverted = { id, v -> toggleTrackInvertedDoor(id, v) },
                 onCycleTrackStyle = { id, axis -> cycleTrackStyleDoor(id, axis) },
                 onRemoveTrack = { id -> removeTrackDoor(id) },
+                onFollowTrack = { id -> followTrackDoor(id) },
                 // Special access pages the rider grants once (media reader, caller reader).
                 onOpenAccessibility = { openAccessibilityDoor() },
                 onOpenNotificationAccess = { openNotificationAccessDoor() },

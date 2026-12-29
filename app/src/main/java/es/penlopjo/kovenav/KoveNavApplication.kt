@@ -19,6 +19,7 @@ import es.penlopjo.kovenav.core.RangeWatcher
 import es.penlopjo.kovenav.core.NightWatcher
 import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.core.TrackWatcher
+import es.penlopjo.kovenav.core.TrackGuideWatcher
 import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.WaypointWatcher
 import es.penlopjo.kovenav.core.PoiWatcher
@@ -138,6 +139,8 @@ class KoveNavApplication : Application() {
         // El vigía de la tira (Todo T4.2, lote 2c): alimenta de GPS el avance de la fila, para
         // que el móvil y la TFT pinten el mismo índice esté abierta la superficie que esté.
         RoadbookWatcher.start()
+        // El vigía de la guía desde track (Todo §3.2, lote G2): misma mesa para móvil y TFT.
+        TrackGuideWatcher.start()
         // Las capas de carta GPX (Todo Fase D, D5): las tracks que el rider quiere ver conviven
         // con la ruta activa; se leen al arrancar y un fichero corrupto deja la lista vacía con
         // su línea de log (la misma receta que la biblioteca).

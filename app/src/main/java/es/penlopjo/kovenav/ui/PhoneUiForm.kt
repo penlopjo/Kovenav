@@ -133,6 +133,7 @@ internal data class PhoneUiActions(
     val onToggleTrackInverted: (String, Boolean) -> Unit,
     val onCycleTrackStyle: (String, MapTrackStore.StyleAxis) -> Unit,
     val onRemoveTrack: (String) -> Unit,
+    val onFollowTrack: (String) -> Unit,
     val onOpenAccessibility: () -> Unit,
     val onOpenNotificationAccess: () -> Unit,
     val onShowMap: () -> Unit,
