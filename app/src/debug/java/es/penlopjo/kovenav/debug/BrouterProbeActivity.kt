@@ -47,10 +47,12 @@ class BrouterProbeActivity : Activity() {
             val err = engine.errorMessage
             val track = engine.foundTrack
             val pts = track?.nodes?.size ?: -1
-            // bbox de la pista para comprobar que la tesela rd5 cubre la zona (E7: grados 1e-7)
+            // bbox de la pista para comprobar que la tesela rd5 cubre la zona. Ojo: BRouter
+            // guarda E6 con offset, ilat=(lat+90)*1e6 e ilon=(lon+180)*1e6 (RoutingParamCollector);
+            // dividing by 1e7 puts the bbox in Chad and lies to the field log.
             var laMin = 90.0; var laMax = -90.0; var loMin = 180.0; var loMax = -180.0
             track?.nodes?.forEach { n ->
-                val la = n.getILat() / 1e7; val lo = n.getILon() / 1e7
+                val la = n.getILat() / 1e6 - 90.0; val lo = n.getILon() / 1e6 - 180.0
                 if (la < laMin) laMin = la; if (la > laMax) laMax = la
                 if (lo < loMin) loMin = lo; if (lo > loMax) loMax = lo
             }
