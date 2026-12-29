@@ -38,6 +38,11 @@
             android:name=".debug.PlaybackProbeService"
             android:exported="true"
             android:foregroundServiceType="dataSync" />
+        <!-- Sondeo L3a de T4.4: `adb shell am start -n es.penlopjo.kovenav/.debug.BrouterProbeActivity`
+             mide el router BRouter en el dispositivo (tiempo, puntos, heap). Sólo debug. -->
+        <activity
+            android:name=".debug.BrouterProbeActivity"
+            android:exported="true" />
         <receiver
             android:name=".debug.TftDebugReceiver"
             android:exported="true">

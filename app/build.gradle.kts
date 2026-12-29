@@ -111,6 +111,10 @@ dependencies {
     // Offline vector maps (T4.1): Mapsforge paints a .map to a Canvas, on the phone and on the TFT.
     implementation(libs.mapsforge.map.android)
     implementation(libs.mapsforge.themes)
+    // Sondeo L3a (T4.4): motor BRouter sólo en debug, para medir tamaño/tiempo/RAM del router
+    // en el Redmi antes de integrar (norma: sin dato bueno no se integra).
+    debugImplementation("com.github.abrensch.brouter:brouter-core:v1.7.11")
+    debugImplementation("com.github.abrensch.brouter:brouter-mapaccess:v1.7.11")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
