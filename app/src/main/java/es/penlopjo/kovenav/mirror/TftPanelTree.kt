@@ -204,20 +204,28 @@ internal fun TftPanelOverlay.attachPanelCards() {
             marginEnd = tilesW + skin.dp(KoveSpace.PAD.toInt()) * 2
         },
     )
-    // **La tira del roadbook** (Todo T4.2, lote 2d): cuelga al centro vertical del lienzo, del
-    // borde izquierdo a la columna de teselas, y sólo pinta con roadbook cargado ([renderRoadbook]
-    // la deja `GONE` si no hay). Superficie de solo lectura: sin clave de anillo (norma dura 2).
-    roadbookCard.addView(
-        roadbookText,
+}
+
+/** **La hoja del roadbook** (Todo T4.2, lote 2d rehecho): opaca y a lienzo completo. Se cuelga
+ *  **después** de todas las cartas (incluida la columna de teselas): cuando hay roadbook cargado
+ *  la TFT pinta las viñetas, no el mapa; sin roadbook la hoja queda `GONE` ([renderRoadbook]) y
+ *  el panel vuelve. Sólo lectura: sin clave de anillo (norma dura 2). */
+internal fun TftPanelOverlay.attachRoadbookSheet() {
+    roadbookSheet.addView(
+        roadbookHeader,
+        skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+    )
+    roadbookSheet.addView(
+        roadbookRows,
         skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
     )
     addView(
-        roadbookCard,
+        roadbookSheet,
         skin.fl(
-            MirrorService.TFT_WIDTH - tilesW - skin.dp(KoveSpace.PAD.toInt()) * 2 - edgePx,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER_VERTICAL or Gravity.START,
-        ).apply { marginStart = edgePx },
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.TOP or Gravity.START,
+        ),
     )
 }
 

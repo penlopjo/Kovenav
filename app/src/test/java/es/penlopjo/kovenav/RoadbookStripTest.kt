@@ -59,6 +59,34 @@ class RoadbookStripTest {
     }
 
     @Test
+    fun `la hoja marca la viñeta actual y recorta la tira`() {
+        val win = RoadbookStrip.sheetWindow(rows, 2)
+        assertEquals(3, win.size)
+        assertEquals(1, win.indexOfFirst { it.current })
+        assertEquals(1.0, win[0].row.distance, 0.0)
+        assertEquals(4.0, win[2].row.distance, 0.0)
+        // En los bordes la hoja se recorta, no se rellena con nada.
+        assertEquals(4, RoadbookStrip.sheetWindow(rows, 0).size)
+        assertEquals(2, RoadbookStrip.sheetWindow(rows, 3).size)
+        assertEquals(0, RoadbookStrip.sheetWindow(emptyList(), 0).size)
+    }
+
+    fun `una nota con marca svg del tulipan no es etiqueta`() {
+        val drawing = OpenRally.Row(
+            distance = 0.6,
+            lat = 0.0,
+            lon = 0.0,
+            name = null,
+            markers = emptyList(),
+            tulip = "<svg><img/></svg>",
+            notes = "<svg><img href=\"data:x\"/></svg>",
+            showCoordinates = false,
+        )
+        assertEquals("", RoadbookStrip.labelOf(drawing))
+        val words = drawing.copy(notes = "cruza la rotonda")
+        assertEquals("cruza la rotonda", RoadbookStrip.labelOf(words))
+    }
+
     fun `el indice efectivo suma la corrección manual y recorta`() {
         assertEquals(3, RoadbookStrip.effectiveIndex(2, 1, rows.size))
         assertEquals(0, RoadbookStrip.effectiveIndex(2, -5, rows.size))

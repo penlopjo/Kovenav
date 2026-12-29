@@ -113,6 +113,23 @@ palabra, sin contar salidas) y `Meta`. `Generar ruta` en la sección pasa por
 (el texto generado vuelve por el parser, así la mesa y el fichero son la misma tira) y dice su
 línea; sin ruta cargada lo dice y no toca la tira.
 
+**Hoja a lienzo completo (2026-12-29, builds 23–25, a petición del rider)**: un roadbook se lee
+como roadbook — **cada viñeta en la TFT, no el mapa**. Con roadbook cargado, `attachRoadbookSheet`
+cuelga la hoja (`mirror/TftPanelTree.kt`) como **último hijo** del árbol: opaca y a lienzo
+completo, sobre todas las cartas incluida la columna de teselas; su pigmento es el `screen` de la
+mesa (`KovePal.screen`, opaco), no el `fill` de carta (el corredor de transparencia lo vuelve
+translúcido y por detrás se verían el mapa y las cartas). Pinta cabecera (`KoveSp.SECTION` en
+negrita) y hasta veintiuna viñetas (`RoadbookStrip.sheetWindow`: una antes de la actual, veinte
+después) en `KoveSp.CARD`, con la actual en negrita y el acento. Sin roadbook la hoja queda
+`GONE` y el panel vuelve al mapa. La hoja sigue de solo lectura: sin clave de anillo (norma dura
+2); las claves del anillo para desplazar la tira son el siguiente lote.
+
+**Notas con markup no son etiquetas**: el GPX de ejemplo oficial mete el `<svg>` del tulipán
+dentro de `openrally:notes`; `RoadbookStrip.labelOf` ignora toda nota que empiece por `<`, porque
+pintarla como palabra es la ficha «0.6 km · `<svg><img href=…`. Los tulipán PNG/SVG del ejemplo no
+se rasterizan todavía: las viñetas de un roadbook generado (`RoadbookGen`) llevan tulipán de
+texto (flecha del ángulo) y nota, que sí pintan.
+
 **Fix de campo 2026-12-29 (banco, build 21)**: la carta de la TFT no salía por tres fallos a la
 vez — el texto nunca colgaba de la carta, el color del `TextView` quedaba en 0 (la receta de las
 cartas de sólo lectura es `setTextColor(p.ink)` en el renderer, como `renderAemet`) y faltaba

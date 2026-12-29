@@ -360,12 +360,15 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
     internal val aemetCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
     internal val aemetText = skin.tv("", KoveSp.META, 0, lines = 3)
 
-    /** **La tira del roadbook** (Todo T4.2, lote 2d): la superficie de solo lectura de la tira
-     *  OpenRally en la Kove. Cuelga al centro vertical del área visible, del borde izquierdo a la
-     *  columna de teselas, y sólo pinta con roadbook cargado ([renderRoadbook] la deja `GONE` si
-     *  no hay). No registra clave de anillo (norma dura 2: la corrección manual vive en el móvil). */
-    internal val roadbookCard = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
-    internal val roadbookText = skin.tv("", KoveSp.BODY, 0, lines = 6)
+    /** **La hoja del roadbook** (Todo T4.2, lote 2d rehecho a petición del rider): la tira se
+     *  lee como roadbook — **cada viñeta en la TFT, no el mapa**. Hoja opaca a lienzo completo
+     *  (el último hijo del árbol, sobre todas las cartas) con cabecera y once viñetas de
+     *  [RoadbookStrip.sheetWindow]; sólo pinta con roadbook cargado ([renderRoadbook] la deja
+     *  `GONE` si no hay, y entonces el mapa vuelve). No registra clave de anillo (norma dura 2:
+     *  la corrección manual vive en el móvil). */
+    internal val roadbookSheet = skin.Card(KoveShape.CARD, KoveStroke.ACCENT, 10)
+    internal val roadbookHeader = skin.tv("", KoveSp.SECTION, 0, bold = true)
+    internal val roadbookRows = skin.tv("", KoveSp.CARD, 0, lines = 21)
 
     /** **El rumbo a la siguiente parada** (Todo T2.1, receta C): pinta `CAP 235° · 4,2 km` con la
      *  flecha relativa — la misma mesa que lee el lectura del teléfono (`WaypointBearing.label`).
@@ -437,6 +440,7 @@ class TftPanelOverlay(context: Context, internal val paintsGuidance: Boolean = t
         buildSearchColumn()
         attachPanelCards()
         buildTileColumn()
+        attachRoadbookSheet()
         if (paintsGuidance) attachGuidance()
         registerPillKeys()
     }

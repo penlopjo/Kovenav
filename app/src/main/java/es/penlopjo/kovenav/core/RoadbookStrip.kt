@@ -53,6 +53,24 @@ object RoadbookStrip {
         return rows.subList(start, minOf(rows.size, start + count))
     }
 
+    /** La hoja a lienzo completo de la TFT pinta una fila antes de la actual y veinte después:
+     *  con la tipografía de tira del lienzo (600x1024) entran casi todas las viñetas de un
+     *  roadbook de rally, y la hoja no deja hueco muerto bajo la última. */
+    const val SHEET_BEFORE = 1
+    const val SHEET_AFTER = 20
+
+    /** Una viñeta de la hoja: la fila y si es la que se pinta como actual. */
+    data class SheetRow(val row: OpenRally.Row, val current: Boolean)
+
+    /** Ventana de la hoja a lienzo completo ([TftPanelOverlay.renderRoadbook]): delimitada y
+     *  marcada, pura como el resto de la tira (norma dura 3). */
+    fun sheetWindow(rows: List<OpenRally.Row>, eff: Int): List<SheetRow> {
+        if (rows.isEmpty()) return emptyList()
+        val first = (eff - SHEET_BEFORE).coerceIn(0, maxOf(0, rows.size - 1))
+        val last = minOf(rows.size, first + SHEET_BEFORE + SHEET_AFTER + 1)
+        return (first until last).map { SheetRow(rows[it], it == eff) }
+    }
+
     /** Fila que se pinta como «actual»: la del GPS más la corrección manual del rider. */
     fun effectiveIndex(gpsIndex: Int, manualOffset: Int, rowCount: Int): Int =
         (gpsIndex + manualOffset).coerceIn(0, maxOf(0, rowCount - 1))
@@ -64,9 +82,13 @@ object RoadbookStrip {
         if (manualOffset == 0 || gpsIndex >= baseIndex + manualOffset) 0 else manualOffset
 
     /** La palabra que la fila escribe en las dos superficies: el nombre si lo lleva, si no la
-     *  nota, si no nada. Una sola mesa para el móvil y la TFT (norma dura 3). */
+     *  nota, si no nada. Una sola mesa para el móvil y la TFT (norma dura 3).
+     *
+     *  Una nota que empieza por `<` no es texto: el GPX de ejemplo oficial mete el `<svg>` del
+     *  tulipán dentro de `openrally:notes`, y pintarlo como palabra es la ficha «0.6 km ·
+     *  <svg><img href=…». Esas notas son dibujo, no etiqueta: se ignoran. */
     fun labelOf(row: OpenRally.Row): String =
-        row.name?.takeIf { it.isNotBlank() } ?: row.notes?.takeIf { it.isNotBlank() } ?: ""
+        row.name?.takeIf { it.isNotBlank() } ?: row.notes?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("<") } ?: ""
 
     /** La **lectura pintada** de la tira para la firma del panel (`PanelLayers.Sig.roadbook`):
      *  la ventana de filas con su etiqueta, la fila efectiva y la corrección manual. Vacía si la

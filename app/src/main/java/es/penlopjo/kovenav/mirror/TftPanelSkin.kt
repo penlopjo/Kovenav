@@ -101,6 +101,7 @@ internal class PanelSkin(val context: Context) {
     // brown), so the panel and the phone read one table with one vocabulary.
     internal class Pal(
         val fill: Int,
+        val screen: Int,
         val border: Int,
         val ink: Int,
         val soft: Int,
@@ -120,6 +121,7 @@ internal class PanelSkin(val context: Context) {
         val p = kovePalInt(night)
         return Pal(
             fill = p.fill,
+            screen = p.screen,
             border = p.outline,
             ink = p.ink,
             soft = p.soft,
