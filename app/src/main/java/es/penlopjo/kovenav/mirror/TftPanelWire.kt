@@ -6,6 +6,7 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RadarStore
 import es.penlopjo.kovenav.core.RangeWatcher
+import es.penlopjo.kovenav.core.TrackGuideStore
 import es.penlopjo.kovenav.core.WeatherWatcher
 import es.penlopjo.kovenav.core.TripWatcher
 import es.penlopjo.kovenav.core.WaypointWatcher
@@ -59,6 +60,10 @@ fun TftPanelOverlay.wireUi(scope: CoroutineScope?) {
         scope.launch { KoveState.navRunning.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.tbt.collect { guidance.render(); renderAll() } }
         scope.launch { KoveState.nightMode.collect { guidance.render(); renderAll() } }
+        // La guía desde track (Todo §3.2, lote G3): la cabecera de la TFT pinta el giro que
+        // viene aunque el SDK no guíe; la mesa es la misma que lee el móvil (norma dura 3).
+        scope.launch { TrackGuideStore.activeId.collect { guidance.render(); renderAll() } }
+        scope.launch { TrackGuideStore.step.collect { guidance.render(); renderAll() } }
         // La transparencia de las cartas es una carta nueva: el fill de la píldora, la carta de ruta y
         // el chip se escribe al dibujar el árbol, así que un slider movido en Ajustes tiene que
         // repintar la capa de la TFT (el móvil y la moto leen la misma mesa, y la moto solo cambia

@@ -155,3 +155,10 @@ propio track, no de Valhalla como sugería `docs/dmd2-gap.md` §3.2 — es lo qu
 sin servidor y no depende de red; el riesgo de Valhalla (dependencia online) desaparece. La TFT no
 pinta esta carta todavía (lote siguiente). Tests: `TrackGuideTest`, `TrackGuideStoreTest`.
 **[campo]** seguir una track sembrada y leer el giro en el stack.
+
+**G3 (TFT)**: la cabecera de la TFT (`TftGuidance.render`) pinta el giro desde track mientras
+`TrackGuideStore` tiene track activa y el SDK no guíe: glyph de `RoadbookGen.arrow`, «giro en
+X» y la `label` de la fila; la banda de llegada queda cerrada (no hay ETA que anunciar) y el
+cambio de fuente se dice en el log con el área `TFT` (norma dura 5). `TftPanelWire` colecta
+`activeId` y `step` para repintar cabecera y bandas (norma dura 3: la misma mesa que el móvil).
+**[hardware]** overscan de la cabecera en la Kove física.

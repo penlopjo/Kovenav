@@ -10,6 +10,7 @@ import es.penlopjo.kovenav.core.GuidanceArrow
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.RoadPois
+import es.penlopjo.kovenav.core.TrackGuideStore
 import es.penlopjo.kovenav.kove.KoveProtocol
 import es.penlopjo.kovenav.ui.theme.KoveShape
 import es.penlopjo.kovenav.ui.theme.KoveSize
@@ -31,6 +32,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
     private val turn = skin.tv("", KoveSp.CARD, 0, bold = true, lines = 2)
     private val arrival = skin.tv("", KoveSp.CARD, 0, bold = true)
     private var lastVisible: Boolean? = null
+    private var lastTrackGuide: Boolean? = null
     private var lastRenderSig: String = ""
     private var lastBitmap: android.graphics.Bitmap? = null
 
@@ -74,23 +76,29 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
 
     fun render() {
         if (!panel.paintsGuidance) return
-        val visible = KoveState.navRunning.value
+        // La guía desde track (Todo §3.2, lote G3): mientras el rider sigue una track, la
+        // cabecera pinta su giro que viene aunque el SDK no guíe; con ruta del SDK manda el SDK.
+        val ts = TrackGuideStore.step.value
+        val trackGuide = TrackGuideStore.activeId.value != null && ts != null && !KoveState.navRunning.value
+        val visible = KoveState.navRunning.value || trackGuide
         val tbt = KoveState.tbt.value
         val pal = skin.pal(KoveState.nightMode.value)
         val icon = if (KoveState.osmRiding.value) {
             KoveState.osmGuidance.value?.icon ?: GuidanceArrow.iconOfText(tbt.guidanceText)
         } else KoveProtocol.koveIcon(tbt.maneuver)
         val hasStep = tbt.maneuver >= 0 || tbt.guidanceText.isNotBlank() || KoveState.osmGuidance.value != null
-        val bitmap = tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
-        val distanceText = if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
-        val instruction = tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
+        val bitmap = if (trackGuide) null else tbt.maneuverIcon.takeUnless { KoveState.osmRiding.value }
+        val distanceText = if (trackGuide) "giro en ${RoadPois.distLabel(ts?.meters?.toInt() ?: 0)}"
+        else if (tbt.distanceToStepMeters >= 0) RoadPois.distLabel(tbt.distanceToStepMeters) else "–"
+        val instruction = if (trackGuide) ts?.label.orEmpty()
+        else tbt.guidanceText.ifBlank { tbt.road.ifBlank { "Guía" } }
         val remaining = if (tbt.remainingMeters >= 0) RoadPois.distLabel(tbt.remainingMeters) else "–"
         val duration = if (tbt.remainingSeconds >= 0) "${(tbt.remainingSeconds + 59) / 60} min" else "–"
         val eta = if (tbt.remainingSeconds >= 0) {
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + tbt.remainingSeconds * 1000L))
         } else "–"
-        val arrivalText = "$duration · $remaining · $eta"
-        val sig = "$visible|$icon|$hasStep|$distanceText|$instruction|$arrivalText|${KoveState.nightMode.value}"
+        val arrivalText = if (trackGuide) "" else "$duration · $remaining · $eta"
+        val sig = "$visible|$trackGuide|${ts?.meters}|$icon|$hasStep|$distanceText|$instruction|$arrivalText|${KoveState.nightMode.value}"
         if (sig == lastRenderSig && bitmap === lastBitmap) return
         val wasVisible = lastVisible
         lastRenderSig = sig
@@ -99,7 +107,7 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         arrowImage.setColorFilter(GuidanceArrowInk.toArgb())
         arrowImage.visibility = if (bitmap != null) View.VISIBLE else View.GONE
         arrow.visibility = if (bitmap == null) View.VISIBLE else View.GONE
-        arrow.text = if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
+        arrow.text = if (trackGuide) ts?.arrow ?: "–" else if (hasStep) GuidanceArrow.glyphOf(icon) else "–"
         arrow.setTextColor(GuidanceArrowInk.toArgb())
         distance.text = distanceText
         distance.setTextColor(pal.onWarn)
@@ -110,7 +118,16 @@ internal class TftGuidance(private val panel: TftPanelOverlay) {
         arrival.setTextColor(pal.ink)
         footer.paint(pal)
         header.visibility = if (visible) View.VISIBLE else View.GONE
-        footer.visibility = if (visible) View.VISIBLE else View.GONE
+        // Con guía desde track no hay llegada que anunciar: la banda de abajo queda cerrada.
+        footer.visibility = if (visible && !trackGuide) View.VISIBLE else View.GONE
+        if (lastTrackGuide != trackGuide) {
+            lastTrackGuide = trackGuide
+            KoveLog.add(
+                "TFT",
+                if (trackGuide) "la cabecera pinta la guía desde track: ${ts?.label} en ${distanceText}"
+                else "la cabecera vuelve a la guía del SDK",
+            )
+        }
         if (lastVisible != visible) {
             lastVisible = visible
             KoveLog.add("TFT", "cabecera y llegada ${if (visible) "visibles" else "cerradas"}")
