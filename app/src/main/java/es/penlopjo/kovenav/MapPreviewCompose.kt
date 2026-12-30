@@ -13,11 +13,14 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapViewKind
+import es.penlopjo.kovenav.core.OsmViewStore
 import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.OfflineMapsStore
 import es.penlopjo.kovenav.core.RouteOps
 import es.penlopjo.kovenav.ui.PhoneMapScreen
 import es.penlopjo.kovenav.ui.PhoneOsmMap
+import es.penlopjo.kovenav.ui.PhoneOsmOrtoMap
 import es.penlopjo.kovenav.ui.RemoteUiScreen
 import es.penlopjo.kovenav.ui.theme.KoveNavTheme
 
@@ -34,6 +37,7 @@ internal fun MapPreviewActivity.setMapContent() {
         // mientras el rider no escoja OSM, la carta descargada cuando lo escoja (norma dura 3:
         // las dos superficies leen los mismos Flows, y el móvil lee los suyos aquí).
         val source by MapSourceStore.source.collectAsState()
+        val osmView by OsmViewStore.view.collectAsState()
         val zones by OfflineMapsStore.library.collectAsState()
         KoveNavTheme {
             // The screen that owns the controls of this composition: the ring can only
@@ -42,7 +46,11 @@ internal fun MapPreviewActivity.setMapContent() {
             RemoteUiScreen("map") {
             PhoneMapScreen(
                 map = {
-                    if (source == MapSource.Osm) {
+                    if (source == MapSource.Osm && osmView == MapViewKind.ORTO) {
+                        // Lote 2: la ortofoto PNOA pinta el hueco del móvil; la carta mapsforge
+                        // se queda guardada y vuelve al soltar la vista «Carta OSM».
+                        PhoneOsmOrtoMap(modifier = Modifier.fillMaxSize())
+                    } else if (source == MapSource.Osm) {
                         PhoneOsmMap(
                             modifier = Modifier.fillMaxSize(),
                             zone = zones.zones.firstOrNull()?.slug,
