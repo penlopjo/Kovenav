@@ -156,7 +156,7 @@ class TftFrameSource(
             // abrir; pinta un cuadro.
             osmZone != null -> true
             // Google: teselas que han llegado a su cache.
-            cam != null -> mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing,
+            cam != null -> mapSrc.countCached(cam.lat, cam.lng, cam.zoom.toDouble(), frameMapType(), cam.bearing,
                 lastCentre[0].toFloat(), lastCentre[1].toFloat()) > lastDrawn
             else -> false
         }
@@ -265,7 +265,7 @@ class TftFrameSource(
                 lastOsmArrivals = osm.arrivals()
             } else {
                 tftTrace("KoveNav TFT tile request") {
-                    mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+                    mapSrc.request(cam.lat, cam.lng, cam.zoom.toDouble(), frameMapType(), cam.bearing, centre[0].toFloat(), centre[1].toFloat())
                 }
                 // Tiles from memory only: the road slides with the camera at the frame rate, and the edges
                 // fill as the fetcher thread answers. A missing tile is the base background, never a black
