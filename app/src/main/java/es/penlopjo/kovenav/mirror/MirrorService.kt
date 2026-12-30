@@ -290,6 +290,24 @@ class MirrorService : Service() {
         super.onDestroy()
     }
 
+    /**
+     * El rider cierra la aplicación desde recientes: la guía para, el pintado se para y el
+     * servicio sale de memoria (rider 2026-12-30: navegación sí con la pantalla apagada,
+     * navegación no con la aplicación cerrada). La regla completa vive en `docs/tft-feed.md`.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        val guiding = KoveState.navRunning.value
+        KoveLog.add(
+            "svc",
+            if (guiding) "la aplicacion se cerro desde recientes: la navegacion termina y el pintado se para"
+            else "la aplicacion se cerro desde recientes: el pintado se para",
+        )
+        if (guiding) KoveRuntime.nav?.stopNavigation()
+        stopMirror()
+        stopSelf()
+    }
+
     // ---------------- Mirror lifecycle ----------------
 
     internal fun startMirror(bleMac: String, ssid: String) {

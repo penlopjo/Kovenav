@@ -900,3 +900,18 @@ sobre los jars de Gradle), así que el zoom del rider se respeta sin recortes.
 La lavada nocturna (`night_mode`) también cae encima de la carta OSM (tema de día): legible pero
 pesada; afinarla es decisión abierta, no bloquea P5b. Queda `[hardware]`: la TFT física con el
 rider; el cliente PC es el sustituto temporal.
+
+## Cerrar la aplicación termina la navegación (rider 2026-12-30)
+
+Regla del rider: **la navegación sigue con la pantalla apagada** — los latidos de la guía viven en
+los servicios foreground (`nav/StepsDataService` manda el tbt a 1 Hz, `MirrorService` pinta la TFT),
+no en la actividad — **pero si el rider cierra la aplicación (deslizar la tarea fuera de recientes)
+la navegación termina y la app sale de memoria**. La puerta es `MirrorService.onTaskRemoved`:
+parar la guía (`KoveRuntime.nav?.stopNavigation()`), parar el pintado (`stopMirror()`) y
+`stopSelf()`. Un `force-stop` mata el proceso entero y no llama a esta puerta, así que también
+termina la navegación. Sin ella, deslizar la tarea dejaba la nave viva guiando con la app fuera de
+la pantalla (lo observó el rider al matar la app con la guía en marcha).
+
+Complemento del mismo día: con el teléfono quieto y la pantalla apagada el latido no compone frame
+(nada cambia) y el stream se mudaba; `core/TftKeepAlive.kt` reenvía el mismo cuadro cada 4 s para
+que la imagen de la moto no dependa de que algo cambie en el teléfono.
