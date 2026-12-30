@@ -197,14 +197,16 @@ internal fun LayersPanel(
                     item {
                         when (view) {
                             MapViewKind.OSM -> MapChip(
-                                RemoteUiKeys.osmView(MapViewKind.OSM),
+                                "Carta OSM",
                                 osmView == MapViewKind.OSM,
                                 night,
+                                RemoteUiKeys.osmView(MapViewKind.OSM),
                             ) { OsmViewStore.set(ortCtx, MapViewKind.OSM) }
                             MapViewKind.ORTO -> MapChip(
-                                RemoteUiKeys.osmView(MapViewKind.ORTO),
+                                "Ortofoto",
                                 osmView == MapViewKind.ORTO,
                                 night,
+                                RemoteUiKeys.osmView(MapViewKind.ORTO),
                             ) { OsmViewStore.set(ortCtx, MapViewKind.ORTO) }
                             else -> {
                                 val type = when (view) {
