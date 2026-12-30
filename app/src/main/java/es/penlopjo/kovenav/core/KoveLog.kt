@@ -66,6 +66,11 @@ object KoveLog {
      * Called once by the Application: enables the file sink, writes the session
      * header (device, app version) and prunes old sessions.
      */
+    /** The app's external dir (the parent of `logs/`): the stores that live beside the log
+     *  (routes, radars, the router's `brouter/`) resolve through it, so a door that needs a
+     *  directory without a `Context` in hand does not invent a second one. */
+    fun baseDir(): File? = logDir?.parentFile
+
     fun init(context: Context) {
         val app = context.applicationContext
         val dir = File(app.getExternalFilesDir(null), "logs")

@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav.nav
 
+import es.penlopjo.kovenav.core.BRouterLocal
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OsmPlan
@@ -84,20 +85,48 @@ object OsmRouter {
         }
         KoveLog.add("router", "camino pedido al router con ${capped.size} paradas")
         executor.execute {
-            val text = fetch(capped, host)
-            KoveState.variantsBusy.value = false
-            if (text == null) return@execute
-            val plan = OsmValhalla.decode(text)
-            if (plan == null) {
-                KoveLog.add("router", "el router no ha dado camino")
-                return@execute
+            // L3b (Todo T4.4): la zona del rider manda. Si el motor local tiene rd5, perfil y
+            // lookups, el camino se calcula en el teléfono y el servidor público ni se llama;
+            // sin zona (o sin camino) se cae al Valhalla de siempre, con su línea de log.
+            val zone = BRouterLocal.brouterDir(KoveLog.baseDir())
+            var plan: OsmPlan? = null
+            if (BRouterLocal.ready(zone)) {
+                val line = BRouterLocal.route(capped, zone, BRouterLocal.profileIn(zone))
+                if (line != null) {
+                    plan = BRouterLocal.planOf(line)
+                    KoveLog.add(
+                        "router",
+                        "camino del motor local: " + line.size + " puntos · " +
+                            ((plan?.totalMeters ?: 0) / 1000) + " km",
+                    )
+                } else {
+                    KoveLog.add(
+                        "router",
+                        "el motor local no encontró camino (${BRouterLocal.lastError}): " +
+                            "se pide al router público",
+                    )
+                }
             }
-            KoveLog.add(
-                "router",
-                "camino: " + plan.totalMeters / 1000 + " km · " + plan.totalSeconds / 60 +
-                    " min · " + plan.steps.size + " pasos · " + plan.roughKm +
-                    " km de camino sin pavimentar",
-            )
+            if (plan == null) {
+                val text = fetch(capped, host)
+                if (text == null) {
+                    KoveState.variantsBusy.value = false
+                    return@execute
+                }
+                plan = OsmValhalla.decode(text)
+                if (plan == null) {
+                    KoveState.variantsBusy.value = false
+                    KoveLog.add("router", "el router no ha dado camino")
+                    return@execute
+                }
+                KoveLog.add(
+                    "router",
+                    "camino: " + plan.totalMeters / 1000 + " km · " + plan.totalSeconds / 60 +
+                        " min · " + plan.steps.size + " pasos · " + plan.roughKm +
+                        " km de camino sin pavimentar",
+                )
+            }
+            KoveState.variantsBusy.value = false
             KoveState.osmPlan.value = plan
             OsmSteps.publish(plan, "camino del router")
             KoveState.requestRoutesFrame("camino del router")

@@ -39,7 +39,7 @@ android {
         // Convention: bump versionCode on every build that gets installed (phone or
         // bench), and versionName per field-verified milestone. The field notes in
         // tmp/ name the build, so the two must never repeat.
-        versionCode = 42
+        versionCode = 43
         versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -113,8 +113,9 @@ dependencies {
     implementation(libs.mapsforge.themes)
     // Sondeo L3a (T4.4): motor BRouter sólo en debug, para medir tamaño/tiempo/RAM del router
     // en el Redmi antes de integrar (norma: sin dato bueno no se integra).
-    debugImplementation("com.github.abrensch.brouter:brouter-core:v1.7.11")
-    debugImplementation("com.github.abrensch.brouter:brouter-mapaccess:v1.7.11")
+    // L3b (Todo T4.4): el motor OFFROAD vive en el teléfono; los jars suman 320 KB.
+    implementation("com.github.abrensch.brouter:brouter-core:v1.7.11")
+    implementation("com.github.abrensch.brouter:brouter-mapaccess:v1.7.11")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
