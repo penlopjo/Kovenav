@@ -928,3 +928,15 @@ rider al matar la app con la guía en marcha).
 Complemento del mismo día: con el teléfono quieto y la pantalla apagada el latido no compone frame
 (nada cambia) y el stream se mudaba; `core/TftKeepAlive.kt` reenvía el mismo cuadro cada 4 s para
 que la imagen de la moto no dependa de que algo cambie en el teléfono.
+
+## Anomalía 2026-12-29: la línea de guiado ausente en la TFT (abierta, instrumentada)
+
+Con `Simular` a 60 km/h la guía y la voz eran correctas pero la línea azul de guiado no se
+pintaba. `TftRoutePaint.draw` solo traza la carretera cuando `splitAtRider` devuelve
+`aheadRoad ≥ 2`; en la sesión del 29 el log del móvil muestra `envelope de ruta guiada: 0
+punto(s)` a las 20:51:01 (el router no había contestado y la puerta `Seguir`/`Navegar` arrancó
+la guía con `navRunning = true` y el *envelope* vacío) y el *envelope* con puntos solo a las
+20:52:29. La sonda de b41 (`pintado: ruta TFT: road N · ahead N · trail N · modo … · pos … ·
+z …`, una línea por cambio de reparto) quedó puesta para leer en banco/campo qué divide la
+línea en el momento de la observación. La sesión de banco quedó bloqueada por la inestabilidad
+del USB del Redmi (ciclo `device` → `error: closed` → `offline`), no por la app.
