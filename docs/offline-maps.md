@@ -351,3 +351,32 @@ El conmutador de cartografía que vivía en Ajustes → Mapas offline ha desapar
 tarjeta de vistas del mapa es ahora la puerta única (`MapViews.viewsOf`, ver
 `docs/map-ui.md`). La descarga y el borrado de zonas se quedan en Ajustes, y el aviso
 «OSM sin zona descargada» también.
+
+## Ortofoto PNOA como vista del motor OSM (lote 2, 2026-12-30)
+
+El rider eligió **IGN PNOA** como fuente de ortofoto. No es un motor nuevo: es una **vista** más
+(`MapViewKind.ORTO`) dentro del motor OSM, así que router, POI y guía siguen siendo los del motor
+elegido (`core/MapViews.kt`: con motor OSM la tarjeta de vistas ofrece «Carta OSM» y «Ortofoto»).
+
+- **Fuente**: WMS 1.1.1 de `www.ign.es/wms/pnoa-ma`, capa `ORTOFOTO`, `srs=EPSG:4326`, JPEG.
+  La URL y la caja de cada tesela las construye `core/OrtoSource.kt` (puro, con test JVM):
+  `tileUrl`, `tilePath` (la ruta y query para el socket a mano de la TFT) y `tileBBox`
+  (inversa de Mercator, recortada a ±85.05112878).
+- **Licencia**: PNOA es **CC-BY del IGN**; la atribución viaja con la foto: el móvil pinta el pie
+  «Ortofoto: IGN PNOA · CC-BY» y la TFT la lleva en la etiqueta de cuadro («· Ortofoto PNOA
+  (IGN, CC-BY)»).
+- **Superficies**: las dos leen `OsmViewStore.view` (mesa compartida, norma dura 3).
+  - Móvil: `ui/PhoneOsmOrto.kt` (`PhoneOsmOrtoMap`) pinta teselas con la cola y la caché de
+    `TftMapSource` (capa `orto`, centinela `MapLayers.ORTO_MAP_TYPE`), tiene cámara propia como
+    `CameraMirror.PhoneMirror` (pan con el dedo, zoom con los botones de cámara, espejo cada
+    100 ms), así que los botones y la TFT pintan el mismo mundo que en la carta.
+  - TFT: `TftFrameSource` enruta la capa del cuadro (`frameMapType`) y **no abre Mapsforge** con
+    la vista en ortofoto; el fetch WMS usa el mismo socket ligado a los datos del teléfono
+    (`ensure(host)`), porque el hotspot sin pasarela no resuelve nombres.
+- **Caché**: la misma cola y caché de teselas de siempre (clave `z_x_y_orto` vía
+  `OrtoSource.tileKey`), así que bajar la misma zona dos veces no duplica bytes.
+- **Degradación (receta D)**: si el WMS no contesta, las teselas que faltan simplemente no se
+  pintan y el fondo queda vacío; el fallo lo cuenta la línea de log del fetch, no una pantalla de
+  error. Sin red, la ortofoto no pinta: la carta OSM y Google siguen pintando.
+- **Pendiente [campo]**: prueba en móvil real (paneo, zoom, espejo a la TFT) y con la moto (la
+  TFT física pinta la foto y la etiqueta de cuadro).

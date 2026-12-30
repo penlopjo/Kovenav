@@ -140,6 +140,10 @@ internal fun LayersPanel(
     maxW: Dp,
     maxH: Dp,
 ) {
+    // La vista del motor OSM llega como estado: leer el Flow dentro de la composición
+    // es el error que marca el lint (`StateFlowValueCalledInComposition`).
+    val osmView by OsmViewStore.view.collectAsState()
+
     val pal = kovePalNow(night)
     val ortCtx = LocalContext.current
     Box(
@@ -194,12 +198,12 @@ internal fun LayersPanel(
                         when (view) {
                             MapViewKind.OSM -> MapChip(
                                 RemoteUiKeys.osmView(MapViewKind.OSM),
-                                OsmViewStore.view.value == MapViewKind.OSM,
+                                osmView == MapViewKind.OSM,
                                 night,
                             ) { OsmViewStore.set(ortCtx, MapViewKind.OSM) }
                             MapViewKind.ORTO -> MapChip(
                                 RemoteUiKeys.osmView(MapViewKind.ORTO),
-                                OsmViewStore.view.value == MapViewKind.ORTO,
+                                osmView == MapViewKind.ORTO,
                                 night,
                             ) { OsmViewStore.set(ortCtx, MapViewKind.ORTO) }
                             else -> {
