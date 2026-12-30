@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.FollowPause
 import es.penlopjo.kovenav.core.Geo
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
@@ -99,8 +100,9 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
     // El pan del dedo pausa al seguidor (queja del rider 2026-12-29); la pausa solo la suelta
     // `◎` (pedido del rider el mismo día: «hasta pulsar el botón de centrado»), la regla pura es
-    // `MapCentre.osmFollowStep`.
-    var panPaused by remember { mutableStateOf(false) }
+    // `MapCentre.osmFollowStep` y la pausa vive en `FollowPause` (core), porque la cámara de la
+    // guía del router lee la misma pausa y un `remember` aquí la dejaba fuera.
+    val panPaused by FollowPause.paused.collectAsState()
     // La ventana medida (norma dura 4: las bandas se miden, nunca se presupuestan): el zoom de
     // encuadre necesita los píxeles reales del hueco del mapa, no un ancho de catálogo.
     var viewPx by remember { mutableStateOf(0) }
@@ -184,9 +186,8 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
             when (step) {
                 MapCentre.OsmFollowStep.FOLLOW_RIDER -> mv.setCenter(LatLong(p.latitude, p.longitude))
                 MapCentre.OsmFollowStep.HOLD_PAN -> if (!panPaused) {
-                    panPaused = true
-                    // Puerta del rider (norma dura 5): la pausa se ve en el log de campo.
-                    KoveLog.add("mapa", "carta OSM: pan del rider: el seguidor se pausa hasta que pulses el boton de centrado")
+                    // Puerta del rider (norma dura 5): FollowPause escribe la línea de campo.
+                    FollowPause.set(true, "carta OSM: pan del rider")
                 }
             }
         }
@@ -323,7 +324,7 @@ internal fun PhoneOsmMap(modifier: Modifier = Modifier, zone: String?) {
                         val p = KoveState.position.value ?: return
                         view.model.mapViewPosition.setCenter(LatLong(p.latitude, p.longitude))
                         // `◎` rearma el seguidor tras un pan (la puerta manda sobre la pausa).
-                        panPaused = false
+                        FollowPause.set(false, "el boton de centrado")
                         if (KoveState.northLock.value) {
                             KoveState.northLock.value = false
                             KoveLog.add("mapa", "raíl: el bloqueo de norte suelto: la carta vuelve al rumbo del GPS")

@@ -39,7 +39,7 @@ android {
         // Convention: bump versionCode on every build that gets installed (phone or
         // bench), and versionName per field-verified milestone. The field notes in
         // tmp/ name the build, so the two must never repeat.
-        versionCode = 43
+        versionCode = 44
         versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

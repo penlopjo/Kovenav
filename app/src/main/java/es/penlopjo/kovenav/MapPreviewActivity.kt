@@ -35,6 +35,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
+import es.penlopjo.kovenav.core.FollowPause
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.OsmSimState
 import es.penlopjo.kovenav.core.escapePanels
@@ -259,7 +260,12 @@ class MapPreviewActivity : ComponentActivity() {
         // la bici; el lazo de seguimiento del SDK no entra aquí (es `navRunning` con SDK).
         lifecycleScope.launch {
             KoveState.osmGuidance.collectLatest { g ->
-                if (KoveState.osmRiding.value && g != null) KoveState.position.value?.let { osmCam(g, it.latitude, it.longitude) }
+                // Con el pan pausado (`FollowPause`, puerta del rider 2026-12-30) el lazo no
+                // re-centra: el mapa se queda donde el dedo lo dejó y la flecha con él; el
+                // botón de centrado rearma y el siguiente tick vuelve a la bici.
+                if (KoveState.osmRiding.value && g != null && !FollowPause.paused.value) {
+                    KoveState.position.value?.let { osmCam(g, it.latitude, it.longitude) }
+                }
             }
         }
 

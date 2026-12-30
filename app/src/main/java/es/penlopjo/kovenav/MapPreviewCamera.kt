@@ -33,6 +33,7 @@ import com.google.android.libraries.navigation.R as NavR
 import com.google.android.libraries.navigation.SpeedometerUiOptions
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.CamSnap
+import es.penlopjo.kovenav.core.FollowPause
 import es.penlopjo.kovenav.kove.RemoteControlManager
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -182,6 +183,8 @@ internal var sdkProbeLogged = false
                 GoogleMap.CameraPerspective.TILTED,
                 FollowMyLocationOptions(CameraMirror.CENTER_ZOOM),
             )
+            // El `◎` también rearma la pausa del pan en la carta de Google: la puerta manda.
+            FollowPause.set(false, "el boton de centrado")
             // The source is named: a centring that lands on the raw fix of a parking is the
             // kind of thing the rider reads as a bug, and the log has to say which point it went to.
             KoveLog.add(
