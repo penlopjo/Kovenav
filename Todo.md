@@ -679,15 +679,22 @@ usa `bicycle` (b41) como aproximación, no paridad.
       petición; respuesta GPX reusa `OsmRoute`/`OsmGuide` (3.2); puerta y log como cualquier router.
 - [ ] L2 (M, alternativa): Valhalla propio con exclusas y alternativas reales; pesos por clase a
       validar en servidor (la API pública no los da).
-- [ ] L3a (spike en dispositivo, **antes de tocar la app**): probe con `brouter-core` (jitpack)
+- [x] L3a (spike en dispositivo, **antes de tocar la app**): probe con `brouter-core` (jitpack)
       en el Redmi + rd5 de Castilla y León: tamaño del rd5, tiempo de ruta, RAM y arranque; sin
-      dato bueno no se integra (riesgo escrito en `docs/dmd2-gap.md` §3.1).
-- [ ] L3b (integración, teléfono): puerta de zonas (patrón T4.1) para el rd5; perfil moto-caminos
+      dato bueno no se integra (riesgo escrito en `docs/dmd2-gap.md` §3.1). **Ejecutado
+      2026-12-29/30**: rd5 propios de CyL 32,3 MB con SRTM, 4,4 s en frío, heap 7 MB en el Redmi
+      (`tmp/sweeps/2026-12-29-router-en-dispositivo/notes.txt`); los comunitarios (88 MB) quedan
+      como comprobación cruzada.
+- [x] L3b (integración, teléfono): puerta de zonas (patrón T4.1) para el rd5; perfil moto-caminos
       con pesos por clase en cada petición; OFFROAD enruta por el core y guía por `OsmGuide` (3.2);
-      una línea de log por puerta (norma dura 5).
+      una línea de log por puerta (norma dura 5). **Cerrada en código 2026-12-30 (b43)**:
+      `core/BRouterLocal.kt` + puerta en `OsmRouter` (`router: camino del motor local: …`);
+      zona = `files/brouter/` empujada por banco; maniobras sintetizadas de la geometría
+      (`docs/osm-routes.md`); queda [campo] OFFROAD con moto.
 - [ ] L3c (TFT): la carta pintada pinta la carretera del core igual que hoy la del router online.
-- [ ] [campo] ninguno hasta que haya router: hasta entonces el OFFROAD de verdad se prueba con
-      la biblioteca de corredores (GPX del rider + `RouteRepair`).
+- [ ] [campo] OFFROAD de verdad con moto: posible desde b43 (el router local contesta en el
+      teléfono); antes de eso se probaba con la biblioteca de corredores (GPX del rider +
+      `RouteRepair`). La TFT con la carretera del core es L3c, [campo].
 
 
 ---

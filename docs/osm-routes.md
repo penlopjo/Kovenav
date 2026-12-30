@@ -182,3 +182,36 @@ camina el mismo código que la app (`XmlPullParser` necesita Android, la lectura
   el rider es el primero, las paradas de detrás caen, el destino se conserva, la firma cambia con una
   carretera paralela, una guía nueva borra la memoria, y el primer latido no se salta. La lista de qué
   fija cada clase está en `docs/testing.md`.
+
+## L3: el router en el teléfono (BRouter in-process, T4.4)
+
+OFFROAD dejó de depender del servidor público el 2026-12-30 (b43). `core/BRouterLocal.kt` corre
+**BRouter** (`brouter-core` v1.7.11, MIT; los jars suman 320 KB y ahora son `implementation` en
+`main`, no `debugImplementation`) **in-process**, sobre los `rd5` de la zona: no hay servidor, la
+carta se calcula en el Redmi y la línea de log dice cuál motor contestó.
+
+**La puerta.** `OsmRouter.request` pregunta primero al motor local cuando `BRouterLocal.ready(dir)`
+— el directorio `files/brouter/` con los `rd5` de la zona, un perfil `.brf` y su `lookups.dat` —;
+si la zona no está (o el motor no encuentra camino) se cae al Valhalla público de siempre, con su
+línea de log. Una línea por puerta (norma dura 5): `router: camino del motor local: N puntos ·
+K km` o `el motor local no encontró camino (…): se pide al router público`.
+
+**Los datos los empuja el banco, no la app.** Castilla y León = `W5_N40.rd5` + `W10_N40.rd5`
+(32,3 MB **con elevación SRTM**), generados con el `brouter-map-creator` oficial desde el
+extracto geofabrik; la receta exacta y las medidas viven en
+`tmp/sweeps/2026-12-29-router-en-dispositivo/notes.txt`. El perfil viaja con sus `lookups.dat`
+porque BRouter los lee del directorio del perfil.
+
+**Las maniobras se sintetizan de la geometría.** El core contesta una pista, no pasos:
+`BRouterLocal.maneuverIndices` corta la línea donde el rumbo gira más de 35° dejando 60 m entre
+vueltas, y `planOf` parte la línea en `OsmStep` (depart / turn / arrive) con el nombre de vía
+**vacío**: la carta y la voz leen el mismo plan que leerían de Valhalla. La limitación queda
+escrita a propósito: la voz dice «gira a la izquierda», no «en la calle X», hasta que un perfil o
+un servidor nombre las vías.
+
+**Medido.** Redmi, ruta en frío 4,4 s con heap 7 MB (rd5 propios con SRTM frente a 7,8 s / 12 MB
+de los comunitarios de 88 MB); integración en campo de banco 2026-12-30: `Calcular` OFFROAD →
+`router: camino del motor local: 969 puntos · 36 km` (b43). La guía corre por `OsmGuide` como
+cualquier plan: el core no cambia la guía, cambia quién contesta.
+
+**Queda.** [campo] OFFROAD con moto (la TFT pinta la carretera del core en **L3c**, no empezada).
