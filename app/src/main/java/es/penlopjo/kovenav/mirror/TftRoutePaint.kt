@@ -256,14 +256,28 @@ object TftRoutePaint {
         val maneuvers = currentManeuvers(road, z, cam, cx, cy, w, h)
         if (maneuvers.isNotEmpty()) drawManeuvers(canvas, cam, z, cx, cy, w, h, dpPx, maneuvers)
 
-        // The rider: heading-up means the chevron is the screen centre, pointing up, and the road the
-        // rider is on comes out of it. Guiding draws the chevron; planning draws the Google Maps blue
-        // dot the awake TFT shows, so the two paths read the rider the same way.
+        // The rider: heading-up means the chevron points up, and the road the rider is on comes
+        // out of it. Guiding draws the chevron; planning draws the Google Maps blue dot the awake
+        // TFT shows, so the two paths read the rider the same way. The chevron goes **where the GPS
+        // projects**, not where the screen centre happens to be: heading-up with the camera on the
+        // bike the projection is (cx, cy), but a paused camera (finger pan, `FollowPause`) leaves
+        // the centre without the rider, and a centre-pinned chevron points at empty map
+        // (rider 2026-12-30, TFT: «la flecha se sigue moviendo con el mapa y no se queda fijo en el
+        // punto gps»). Without a fix it falls back to the centre.
         if (KoveState.navRunning.value) {
             val size = KoveSize.TILE * dpPx
             fill.color = CartCyan.toArgb()
+            val rider = KoveState.position.value
+            val at = rider?.let {
+                MapProject.screenPx(
+                    it.latitude, it.longitude, z, cam.lat, cam.lng, w, h,
+                    cam.bearing, TftFrameScale.TILE_PX, cx, cy,
+                )
+            }
+            val ax = at?.get(0) ?: cx
+            val ay = at?.get(1) ?: cy
             val chevron = Path()
-            PositionArrow.scaled(cx, cy - size / 2f, size).forEachIndexed { index, point ->
+            PositionArrow.scaled(ax, ay - size / 2f, size).forEachIndexed { index, point ->
                 if (index == 0) chevron.moveTo(point.first, point.second) else chevron.lineTo(point.first, point.second)
             }
             chevron.close()
