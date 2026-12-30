@@ -16,6 +16,7 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.MapLayers
+import es.penlopjo.kovenav.core.OrtoSource
 import es.penlopjo.kovenav.core.MapPrefetch
 import es.penlopjo.kovenav.core.MapProject
 import java.io.ByteArrayOutputStream
@@ -75,6 +76,8 @@ import kotlin.math.floor
  *  prototype is on (day `m`, night `m-n`, so the stitched grid is not confused across night toggles),
  *  satélite/híbrido/relieve keep the mt1 code unchanged. */
 internal fun tileLayer(mapType: Int): String {
+    // La ortofoto PNOA no es un `lyrs` de Google: su capa es el WMS del IGN (`orto`).
+    if (mapType == MapLayers.ORTO_MAP_TYPE) return "orto"
     val night = KoveState.nightMode.value
     return if (Tft2DTiles.enabled) Tft2DTiles.layerCode(mapType, night) else MapLayers.tileLyrs(mapType)
 }
@@ -322,12 +325,13 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
      *  keep answering, and the screen keeps filling. */
     internal inner class Conn {
         internal var sock: javax.net.ssl.SSLSocket? = null
+        internal var sockHost: String? = null
 
         /** The connection, bound to the phone's data **before** connecting, so `getaddrinfo` uses that
          *  netId (the hotspot with no gateway answers `Unable to resolve host`), TLS runs with SNI on the
          *  bound socket, and the TCP link of the TFT stays in the hotspot WiFi. */
-        fun ensure(): javax.net.ssl.SSLSocket? {
-            sock?.let { return it }
+        fun ensure(host: String = tileHost): javax.net.ssl.SSLSocket? {
+            sock?.let { return if (sockHost == host) it else null }
             val s = Socket()
             val n = dataNet
             if (n != null) {
@@ -337,11 +341,12 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
                 }
             }
             return runCatching {
-                s.connect(InetSocketAddress(tileHost, 443), 8000)
+                s.connect(InetSocketAddress(host, 443), 8000)
                 val ssl = (SSLContext.getDefault().socketFactory as SSLSocketFactory)
-                    .createSocket(s, tileHost, 443, true) as javax.net.ssl.SSLSocket
+                    .createSocket(s, host, 443, true) as javax.net.ssl.SSLSocket
                 ssl.startHandshake()
                 sock = ssl
+                sockHost = host
                 ssl
             }.onFailure { e ->
                 lastFail = e.message ?: "fallo de conexión"
@@ -360,9 +365,16 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
          *  Maps apps use, and the bike screen only needs the road picture. */
         fun fetch(x: Int, y: Int, z: Int, t: String): ByteArray? {
             return runCatching {
-                val ssl = ensure() ?: return null
+                // La ortofoto es WMS del IGN; el resto de capas, el servidor de teselas de Google.
+                val orto = t == "orto"
+                val ssl = ensure(if (orto) OrtoSource.HOST else tileHost) ?: return null
                 val out = ssl.getOutputStream()
-                out.write("GET /vt/lyrs=$t&x=$x&y=$y&z=$z&scale=$scale HTTP/1.1\r\nHost: $tileHost\r\nUser-Agent: $ua\r\n\r\n".toByteArray())
+                val req = if (orto) {
+                    "GET ${OrtoSource.tilePath(z, x, y)} HTTP/1.1\r\nHost: ${OrtoSource.HOST}\r\nUser-Agent: $ua\r\n\r\n"
+                } else {
+                    "GET /vt/lyrs=$t&x=$x&y=$y&z=$z&scale=$scale HTTP/1.1\r\nHost: $tileHost\r\nUser-Agent: $ua\r\n\r\n"
+                }
+                out.write(req.toByteArray())
                 out.flush()
                 val input = ssl.getInputStream()
                 val head = StringBuilder()

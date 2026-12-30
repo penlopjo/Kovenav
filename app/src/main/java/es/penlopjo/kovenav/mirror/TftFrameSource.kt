@@ -14,6 +14,8 @@ import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapLayers
 import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapViewKind
+import es.penlopjo.kovenav.core.OsmViewStore
 import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.ModeBurstRules
@@ -270,7 +272,7 @@ class TftFrameSource(
                 // panel with the phone asleep. The tile layer is turned by the rider's bearing (heading-up),
                 // and the route line is drawn with the same projection, inside the same transform.
                 drawn = tftTrace("KoveNav TFT tile draw") {
-                    mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), KoveState.mapType.value, cam.bearing, centre[0].toFloat(), centre[1].toFloat())
+                    mapSrc.drawTiles(canvas, cam.lat, cam.lng, cam.zoom.toDouble(), frameMapType(), cam.bearing, centre[0].toFloat(), centre[1].toFloat())
                 }
             }
         }
@@ -325,12 +327,27 @@ class TftFrameSource(
      */
     private fun osmZoneToOpen(): String? {
         if (MapSourceStore.source.value != MapSource.Osm) return null
+        // Con la vista en ortofoto no se abre Mapsforge: la foto es el fondo y las teselas
+        // llegan por el WMS del IGN ([OrtoSource]), no por el `.map`.
+        if (OsmViewStore.view.value == MapViewKind.ORTO) return null
         val zone = OfflineMapsStore.library.value.zones.firstOrNull()?.slug ?: return null
         return if (zone == osmFailedZone) null else zone
     }
 
+    /** La capa que pinta el cuadro: con motor OSM y vista en ortofoto, la tesela del WMS del
+     *  IGN ([MapLayers.ORTO_MAP_TYPE]); el resto, la capa de Google en vigor. */
+    private fun frameMapType(): Int =
+        if (MapSourceStore.source.value == MapSource.Osm && OsmViewStore.view.value == MapViewKind.ORTO) {
+            MapLayers.ORTO_MAP_TYPE
+        } else {
+            KoveState.mapType.value
+        }
+
     private fun keyOf(cam: CamSnap?): String =
-        cam?.let { "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}-${MapSourceStore.source.value.key}" } ?: "null"
+        cam?.let {
+            "${it.lat}-${it.lng}-${it.zoom}-${it.bearing}-${it.tilt}-${MapSourceStore.source.value.key}-" +
+                OsmViewStore.view.value.name
+        } ?: "null"
 
     /** The route data the frame draws: the road the SDK published, the trail driven, the stops whose
      *  coordinates have arrived, the palette the line colors come from, and the GPX layers of the
@@ -351,7 +368,11 @@ class TftFrameSource(
 
     /** The bench line: the picture the app painted, with the counters the field reads. */
     fun statusLine(): String {
-        val osmTag = if (osmPainting) " · OSM ${osmMap?.slug ?: "?"} · llegadas ${osmMap?.arrivals() ?: 0}" else ""
+        val osmTag = when {
+            frameMapType() == MapLayers.ORTO_MAP_TYPE -> " · Ortofoto PNOA (IGN, CC-BY)"
+            osmPainting -> " · OSM ${osmMap?.slug ?: "?"} · llegadas ${osmMap?.arrivals() ?: 0}"
+            else -> ""
+        }
         return "${mapSrc.statusLine()} · tejas ${panel.javaClass.simpleName} · ${width}x$height · ${costLine()} · frame TILE_PX ${TftFrameScale.TILE_PX} x ELEMENT_SCALE ${TftFrameScale.ELEMENT_SCALE}$osmTag"
     }
 

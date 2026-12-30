@@ -52,6 +52,16 @@ object OrtoSource {
         )
     }
 
+    /** La ruta y query del WMS (sin esquema ni host): la línea de petición la escribe el
+     *  socket a mano en [TftMapSource], que necesita host y ruta por separado. */
+    fun tilePath(z: Int, x: Int, y: Int): String {
+        val url = tileUrl(z, x, y)
+        return url.substringAfter(ENDPOINT)
+    }
+
+    /** El host del WMS, para el socket ligado a los datos del teléfono. */
+    const val HOST = "www.ign.es"
+
     /** La URL de una tesela: WMS GetMap 1.1.1, JPEG, caja de la tesela. */
     fun tileUrl(z: Int, x: Int, y: Int): String =
         "$ENDPOINT?service=WMS&version=1.1.1&request=GetMap&layers=$LAYER" +
