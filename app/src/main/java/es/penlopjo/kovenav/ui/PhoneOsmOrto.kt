@@ -33,12 +33,12 @@ import kotlinx.coroutines.isActive
 
 /**
  * La ortofoto PNOA en el móvil (lote 2 del rider, 2026-12-30): el lienzo ráster dentro del
- * motor OSM. La carta mapsforge se queda guardada; esta vista pinta teselas del WMS del IGN
+ * motor OSM. La carta mapsforge se queda guardada; esta vista pinta teselas del WMTS del IGN
  * ([OrtoSource]) con la misma cola y caché que la TFT ([TftMapSource]), y paga el espejo con su
  * `CamSnap` (el mismo contrato que [CameraMirror.PhoneMirror]), así que los botones de cámara y
  * la TFT pintan el mismo mundo que en la carta.
  *
- * Receta D: si el WMS no contesta, las teselas que faltan simplemente no se pintan y el fondo
+ * Receta D: si el WMTS no contesta, las teselas que faltan simplemente no se pintan y el fondo
  * queda vacío sobre el color de la carta; el fallo lo cuenta la línea de log del fetch, no una
  * pantalla de error.
  */

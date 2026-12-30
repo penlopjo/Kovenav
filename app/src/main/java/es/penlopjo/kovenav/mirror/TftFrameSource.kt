@@ -328,13 +328,13 @@ class TftFrameSource(
     private fun osmZoneToOpen(): String? {
         if (MapSourceStore.source.value != MapSource.Osm) return null
         // Con la vista en ortofoto no se abre Mapsforge: la foto es el fondo y las teselas
-        // llegan por el WMS del IGN ([OrtoSource]), no por el `.map`.
+        // llegan por el WMTS del IGN ([OrtoSource]), no por el `.map`.
         if (OsmViewStore.view.value == MapViewKind.ORTO) return null
         val zone = OfflineMapsStore.library.value.zones.firstOrNull()?.slug ?: return null
         return if (zone == osmFailedZone) null else zone
     }
 
-    /** La capa que pinta el cuadro: con motor OSM y vista en ortofoto, la tesela del WMS del
+    /** La capa que pinta el cuadro: con motor OSM y vista en ortofoto, la tesela del WMTS del
      *  IGN ([MapLayers.ORTO_MAP_TYPE]); el resto, la capa de Google en vigor. */
     private fun frameMapType(): Int =
         if (MapSourceStore.source.value == MapSource.Osm && OsmViewStore.view.value == MapViewKind.ORTO) {

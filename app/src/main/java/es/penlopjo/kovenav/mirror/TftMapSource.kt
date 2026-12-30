@@ -76,7 +76,7 @@ import kotlin.math.floor
  *  prototype is on (day `m`, night `m-n`, so the stitched grid is not confused across night toggles),
  *  satélite/híbrido/relieve keep the mt1 code unchanged. */
 internal fun tileLayer(mapType: Int): String {
-    // La ortofoto PNOA no es un `lyrs` de Google: su capa es el WMS del IGN (`orto`).
+    // La ortofoto PNOA no es un `lyrs` de Google: su capa es el WMTS del IGN (`orto`).
     if (mapType == MapLayers.ORTO_MAP_TYPE) return "orto"
     val night = KoveState.nightMode.value
     return if (Tft2DTiles.enabled) Tft2DTiles.layerCode(mapType, night) else MapLayers.tileLyrs(mapType)
@@ -365,7 +365,7 @@ class TftMapSource(context: Context, val width: Int, val height: Int) {
          *  Maps apps use, and the bike screen only needs the road picture. */
         fun fetch(x: Int, y: Int, z: Int, t: String): ByteArray? {
             return runCatching {
-                // La ortofoto es WMS del IGN; el resto de capas, el servidor de teselas de Google.
+                // La ortofoto es WMTS del IGN; el resto de capas, el servidor de teselas de Google.
                 val orto = t == "orto"
                 val ssl = ensure(if (orto) OrtoSource.HOST else tileHost) ?: return null
                 val out = ssl.getOutputStream()

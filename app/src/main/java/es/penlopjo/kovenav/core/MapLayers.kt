@@ -26,7 +26,7 @@ import com.google.android.gms.maps.GoogleMap
 object MapLayers {
 
     /** El centinela de la ortofoto PNOA (lote 2 del rider, 2026-12-30): no es un `mapType` de
-     *  Google, así que la mesa lo lleva aquí y [tileLayer] lo traduce a la capa `orto` del WMS
+     *  Google, así que la mesa lo lleva aquí y [tileLayer] lo traduce a la capa `orto` del WMTS
      *  del IGN ([OrtoSource]). */
     const val ORTO_MAP_TYPE = -1
 

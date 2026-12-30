@@ -358,10 +358,14 @@ El rider eligió **IGN PNOA** como fuente de ortofoto. No es un motor nuevo: es 
 (`MapViewKind.ORTO`) dentro del motor OSM, así que router, POI y guía siguen siendo los del motor
 elegido (`core/MapViews.kt`: con motor OSM la tarjeta de vistas ofrece «Carta OSM» y «Ortofoto»).
 
-- **Fuente**: WMS 1.1.1 de `www.ign.es/wms/pnoa-ma`, capa `ORTOFOTO`, `srs=EPSG:4326`, JPEG.
-  La URL y la caja de cada tesela las construye `core/OrtoSource.kt` (puro, con test JVM):
-  `tileUrl`, `tilePath` (la ruta y query para el socket a mano de la TFT) y `tileBBox`
-  (inversa de Mercator, recortada a ±85.05112878).
+- **Fuente**: **WMTS** de `www.ign.es/wmts/pnoa-ma`, capa `OI.OrthoimageCoverage`, rejilla
+  `GoogleMapsCompatible` (la slippy de siempre, 256 px), JPEG. La URL de cada tesela la
+  construye `core/OrtoSource.kt` (puro, con test JVM): `tileUrl` y `tilePath` (la ruta y query
+  para el socket a mano de la TFT).
+  **Medido el 2026-12-30**: el WMS clásico (`/wms/pnoa-ma`, capa `ORTOFOTO`) **ya no existe**
+  (404 con user-agent de navegador) y el WAF del IGN da 403 a las peticiones sin UA de
+  navegador; el `GetTile` WMTS contestó 200 con JPEG (14 KB en la tesela 14/7975/6100). El
+  primer intento de campo (lienzo gris) pidió el WMS muerto: ése fue el fallo.
 - **Licencia**: PNOA es **CC-BY del IGN**; la atribución viaja con la foto: el móvil pinta el pie
   «Ortofoto: IGN PNOA · CC-BY» y la TFT la lleva en la etiqueta de cuadro («· Ortofoto PNOA
   (IGN, CC-BY)»).
