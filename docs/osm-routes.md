@@ -214,4 +214,7 @@ de los comunitarios de 88 MB); integración en campo de banco 2026-12-30: `Calcu
 `router: camino del motor local: 969 puntos · 36 km` (b43). La guía corre por `OsmGuide` como
 cualquier plan: el core no cambia la guía, cambia quién contesta.
 
-**Queda.** [campo] OFFROAD con moto (la TFT pinta la carretera del core en **L3c**, no empezada).
+**La TFT ya pinta la carretera del core** (L3c, banco 2026-12-30): el pintor lee
+`routeEnvelope`/`osmPlan` sin distinguir motor, así que la pista del core entra sola; la sonda
+`pintado: ruta TFT: road 969 · ahead 969` y el frame de `tmp/field/2026-12-30-l3c-tft/` lo prueban.
+Queda [campo] OFFROAD con moto y TFT física.

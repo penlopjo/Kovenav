@@ -691,7 +691,11 @@ usa `bicycle` (b41) como aproximación, no paridad.
       `core/BRouterLocal.kt` + puerta en `OsmRouter` (`router: camino del motor local: …`);
       zona = `files/brouter/` empujada por banco; maniobras sintetizadas de la geometría
       (`docs/osm-routes.md`); queda [campo] OFFROAD con moto.
-- [ ] L3c (TFT): la carta pintada pinta la carretera del core igual que hoy la del router online.
+- [x] L3c (TFT): la carta pintada pinta la carretera del core igual que hoy la del router online.
+      **Verificada en banco 2026-12-30 (b43)**: el pintor lee `routeEnvelope`/`osmPlan` sin
+      distinguir motor, así que no hizo falta código; sonda `pintado: ruta TFT: road 969 · ahead 969`
+      y giro sintetizado en la línea (`← a 98 m`), frame en
+      `tmp/field/2026-12-30-l3c-tft/`. Queda [campo] con la TFT física.
 - [ ] [campo] OFFROAD de verdad con moto: posible desde b43 (el router local contesta en el
       teléfono); antes de eso se probaba con la biblioteca de corredores (GPX del rider +
       `RouteRepair`). La TFT con la carretera del core es L3c, [campo].
