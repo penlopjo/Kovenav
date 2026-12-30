@@ -151,4 +151,17 @@ class StepsDataService : Service() {
     private fun firstString(bundle: Bundle, key: String): String? = bundle.get(key) as? String
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
+
+    /**
+     * Cerrar la aplicación desde recientes termina la navegación: este servicio es el que mantiene
+     * viva la guía del router con la pantalla apagada, y [es.penlopjo.kovenav.mirror.MirrorService]
+     * no siempre está corriendo (si ya había parado, su `onTaskRemoved` no llega a ninguna parte).
+     * La regla completa y su línea de log viven en `docs/tft-feed.md`.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        KoveLog.add("svc", "la aplicacion se cerro desde recientes: la navegacion termina")
+        KoveRuntime.nav?.stopNavigation()
+        stopSelf()
+    }
 }
