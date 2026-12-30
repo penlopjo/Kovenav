@@ -56,7 +56,9 @@ object OrtoSource {
      *  socket a mano en [TftMapSource], que necesita host y ruta por separado. */
     fun tilePath(z: Int, x: Int, y: Int): String {
         val url = tileUrl(z, x, y)
-        return url.substringAfter(ENDPOINT)
+        // La línea de petición HTTP necesita la RUTA entera (`/wms/pnoa-ma?service=…`): con sólo
+        // la query el servidor contesta 400 y ninguna tesela llega (campo 2026-12-30: lienzo gris).
+        return "/" + url.substringAfter("://").substringAfter('/')
     }
 
     /** El host del WMS, para el socket ligado a los datos del teléfono. */

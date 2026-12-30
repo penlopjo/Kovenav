@@ -2,6 +2,7 @@ package es.penlopjo.kovenav
 
 import es.penlopjo.kovenav.core.OrtoSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +26,15 @@ class OrtoSourceTest {
         assertTrue(url.contains("layers=${OrtoSource.LAYER}"))
         assertTrue(url.contains("bbox=${OrtoSource.tileBBox(14, 8200, 6100)}"))
         assertTrue(url.contains("format=image/jpeg"))
+    }
+
+    @Test
+    fun `la ruta de la peticion lleva el camino entero del WMS`() {
+        // Bug de campo 2026-12-30: con sólo la query, la línea HTTP era inválida y el lienzo
+        // quedaba gris; la ruta debe ser `/wms/pnoa-ma?service=…`.
+        val path = OrtoSource.tilePath(14, 8200, 6100)
+        assertTrue(path.startsWith("/wms/pnoa-ma?"))
+        assertFalse(path.startsWith("?"))
     }
 
     @Test
