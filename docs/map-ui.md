@@ -260,3 +260,21 @@ rótulo** (`TELEMETRÍA` no se pinta, la carta son las tres filas) y cuelga del 
   **indexada por la palabra que el rider lee**, y la leen las dos superficies (`PhoneMapScreen`,
   `TftPanelRender.renderTelemetry`). `TelemetryTest` (5) fija que cada fila que la carta pinta tiene su valor en
   la mesa, y que la fila entera sale sin pedir la bandera.
+
+## La tarjeta de vistas es la puerta del motor (2026-12-30)
+
+El rider pidió que con carta OSM los iconos «Mapa/Foto/Híbrida/Relieve» dejaran de tener
+sentido. La tarjeta de vistas (`ui/PhoneLayersPanel.kt` y el `layersCard` de
+`mirror/TftPanelRender.kt`) pinta ahora dos filas nacidas de una regla pura,
+`MapViews.viewsOf` (`core/MapViews.kt`, test JVM):
+
+- **Motor**: dos claves `Google` / `OSM` con la clave de anillo `RemoteUiKeys.mapSource(..)`
+  (la misma en las dos superficies, norma dura 2) y la puerta `MapSourceStore.set`, que
+  escribe su línea de log. La fila de Ajustes «Cartografía de fondo» **ha desaparecido**:
+  una superficie, una puerta (la descarga de zonas se queda en Ajustes → Mapas offline).
+- **Vistas**: con motor Google nacen las cuatro de siempre (`Mapa/Foto/Híbrida/Relieve`,
+  sus claves `CHIP_*` de siempre); con motor OSM nace **una** vista quieta («Carta OSM»),
+  sin clave de anillo, porque mapsforge no pinta satélite ni relieve. La vista de Google
+  se recuerda sola al cambiar de motor y volver (`KoveState.mapType`).
+- La ortofoto en OSM (lote 2 del rider) entrará como `MapViewKind.ORTO`, no como motor:
+  router, POI y guía siguen siendo los del motor elegido.

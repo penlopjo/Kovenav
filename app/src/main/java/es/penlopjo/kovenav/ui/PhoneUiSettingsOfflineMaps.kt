@@ -66,34 +66,7 @@ internal fun PhoneUiSettingsOfflineMapsSection() {
                 "teléfono y se puede borrar cuando quieras.",
             style = KoveType.meta,
         )
-        // P4b: el conmutador de cartografía — Google (en línea, el defecto) u OSM descargado con
-        // Mapsforge. El motor de ruteo no cambia, sólo el mapa de detrás, y las dos superficies
-        // leen el mismo Flow (norma dura 3); la puerta escribe su línea por MapSourceStore.set
-        // (norma dura 5). Mismo patrón que el bloque de tipo de ruta: selección de una sola
-        // opción con su RemoteUiLazyColumn, la puerta sólo conoce la fila dibujada (hard rule 2).
         val mapSource by MapSourceStore.source.collectAsState()
-        val sourceState = rememberLazyListState()
-        Text("Cartografía de fondo", style = KoveType.cardTitle)
-        RemoteUiLazyColumn(
-            RemoteUiKeys.SECTION_MAP_SOURCE,
-            "cartografía de fondo",
-            sourceState,
-            rowsOf = { RemoteUiKeys.rowsOfMapSources() },
-            // La cota de altura no es opcional: la carta cuelga de la forma de Ajustes, que vive
-            // dentro de un `Column(verticalScroll)` (RemoteUiScrollColumn), y una LazyColumn sin
-            // cota dentro de un scroll vertical revienta en el primer medido (crash 22:39 del
-            // teléfono, 2026-12-23). La misma cota que la carta de zonas de abajo.
-            modifier = Modifier.heightIn(max = KoveScroll.WAYPOINTS.dp),
-            verticalArrangement = Arrangement.spacedBy(KoveSpace.XS.dp),
-        ) {
-            items(MapSource.entries) { source ->
-                MapSourceRow(
-                    source = source,
-                    selected = source == mapSource,
-                    onPick = { MapSourceStore.set(context, source) },
-                )
-            }
-        }
         // Aviso contextual (P4b): OSM elegido sin zona descargada pintaría un mapa vacío. Es un
         // aviso, no una esclusa: la elección se respeta y la app nunca cambia sola (la decisión
         // última es del rider).

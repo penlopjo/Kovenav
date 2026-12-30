@@ -8,6 +8,8 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapSourceStore
 import es.penlopjo.kovenav.core.toggleLayers
 import es.penlopjo.kovenav.core.togglePois
 import es.penlopjo.kovenav.core.toggleRoutes
@@ -151,6 +153,12 @@ class TftUiOps(private val ctx: Context) {
         KoveState.mapType.value = t
         prefs().edit { putInt(MainActivity.KEY_MAP_TYPE, t) }
         KoveLog.add("map", "capa del mapa: $word (desde la TFT)")
+    }
+
+    /** El motor de cartografía (rider 2026-12-30): la misma puerta que la tarjeta del móvil
+     *  (`MapSourceStore.set`, con su línea de log), pulsada desde el panel de la TFT. */
+    fun mapSource(s: MapSource) {
+        MapSourceStore.set(ctx, s)
     }
 
     fun traffic(on: Boolean) {

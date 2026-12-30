@@ -285,17 +285,9 @@ object RemoteUiKeys {
             if (z.slug in downloaded) listOf(offlineRemove(z.slug)) else listOf(offlineDownload(z.slug))
         }
 
-    /** Todo T4.1 (P4b): el conmutador de cartografía dentro de «Mapas offline»: Google (en
-     *  línea, el defecto) u OSM descargado con Mapsforge. Mismo patrón que el bloque de tipo de
-     *  ruta: `RemoteUiLazyColumn` con sus filas dibujadas (hard rule 2), claves de teléfono. */
-    const val SECTION_MAP_SOURCE = "map-source"
-
-    /** Una fila del conmutador: la clave es el `key` de [MapSource], no su label (el label es la
-     *  frase que el rider lee, y una clave de frase se pierde cuando se escribe la frase). */
+    /** La clave del motor de cartografía (rider 2026-12-30: la tarjeta de vistas es la puerta
+     *  única; la fila de Ajustes sobra). La clave es el `key` de [MapSource], no su label. */
     fun mapSource(source: MapSource) = "ajustes/map-source::${source.key}"
-
-    /** Las filas del conmutador: una fila por opción, la puerta de scroll conoce la dibujada. */
-    fun rowsOfMapSources() = MapSource.entries.map { listOf(mapSource(it)) }
 
     /** Sliders de encaje de la carta Android Auto (su pantalla, no se espeja). Claves de
      *  teléfono, igual que las de Ajustes. */

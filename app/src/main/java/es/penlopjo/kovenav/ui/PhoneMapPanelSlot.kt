@@ -65,6 +65,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import androidx.compose.ui.platform.LocalContext
+import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.MapSource
 import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.escapePanels
 import es.penlopjo.kovenav.core.searchTakesPanelSlot
@@ -130,6 +133,9 @@ internal fun TopPanelSlot(
     onTftUi: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val sourceCtx = LocalContext.current
+    val mapSource by MapSourceStore.source.collectAsState()
+
 // ------------------------------------------------ the top-right panel slot (🗺 / 🛣)
 // `🗺` (layers) and `🛣` (routes) are **one slot**: the panel of the panel that is open
 // is drawn in the same `Box` pinned `TopEnd`, so the two panels cannot be on screen at
@@ -189,11 +195,13 @@ if (layersOpen) {
             night,
             mode,
             mapType,
+            mapSource,
             traffic,
             voiceGuidance,
             routeSize > 1,
             radarWatch,
             onMapType,
+            onSource = { MapSourceStore.set(sourceCtx, it) },
             onTraffic,
             onVoiceGuidance,
             onNight,

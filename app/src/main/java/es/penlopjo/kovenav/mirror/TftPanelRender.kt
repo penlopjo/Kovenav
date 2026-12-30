@@ -25,6 +25,10 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.MapViews
+import es.penlopjo.kovenav.core.MapViewKind
+import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.MapSource
 import es.penlopjo.kovenav.core.PanelLayers
 import es.penlopjo.kovenav.core.RangeWarning
 import es.penlopjo.kovenav.core.nightPreferenceLabel
@@ -349,6 +353,18 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         layersCard.visibility = if (KoveState.layersOpen.value) View.VISIBLE else View.GONE
         if (layersCard.visibility != View.VISIBLE) return
         layersCard.removeAllViews()
+        val src = MapSourceStore.source.value
+        // Las vistas que existen en el motor en vigor (regla pura, la misma del móvil):
+        // con OSM la única vista es la suya y se pinta quieta, sin clave de anillo.
+        val views = MapViews.viewsOf(src).map { view ->
+            when (view) {
+                MapViewKind.OSM -> chip("Carta OSM", true, p, action = null)
+                MapViewKind.NORMAL -> chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") })
+                MapViewKind.SATELLITE -> chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") })
+                MapViewKind.HYBRID -> chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") })
+                MapViewKind.TERRAIN -> chip(RemoteUiKeys.CHIP_TERRAIN, KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") })
+            }
+        }
         layersCard.paint(p)
         val box = LinearLayout(context).apply { orientation = skin.VERTICAL }
         layersCard.addView(box, skin.lin(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -360,10 +376,12 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
                 // key `🚗`, `Voz` the key `🔊`, `Noche` `🌙` and the radar watch `📷`), and the
                 // press is the state write of [TftUiOps] with the phone's prefs key, so the
                 // phone shows the same chip ticked when it wakes.
-                chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") }),
-                chip(RemoteUiKeys.CHIP_TERRAIN, KoveState.mapType.value == GoogleMap.MAP_TYPE_TERRAIN, p, action = { ops.mapType(GoogleMap.MAP_TYPE_TERRAIN, "Relieve") }),
-                chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") }),
-                chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") }),
+                // Motor de cartografía (rider 2026-12-30): la tarjeta pinta el motor y las
+                // vistas que existen en él (`MapViews.viewsOf`, regla pura en core), así que
+                // con carta OSM no nacen las cuatro claves de Google que no pintan nada.
+                chip("Google", src == MapSource.Google, p, key = RemoteUiKeys.mapSource(MapSource.Google), action = { ops.mapSource(MapSource.Google) }),
+                chip("OSM", src == MapSource.Osm, p, key = RemoteUiKeys.mapSource(MapSource.Osm), action = { ops.mapSource(MapSource.Osm) }),
+                *views.toTypedArray(),
                 chip("Tráfico", KoveState.trafficEnabled.value, p, key = RemoteUiKeys.LAYERS_TRAFFIC, action = { ops.traffic(!KoveState.trafficEnabled.value) }),
                 chip("Voz", KoveState.voiceGuidance.value, p, key = RemoteUiKeys.LAYERS_VOICE, action = { ops.voice(!KoveState.voiceGuidance.value) }),
                 // El `🌙` cicla el modo (Todo T1.5): la etiqueta dice el modo (Día/Noche/Auto),

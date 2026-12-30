@@ -345,3 +345,9 @@ catálogo no la incluye y no se le inventa un slug. Las 18 URLs `.zip` devuelven
   (`MapSource.offerVisible` + `ui/PhoneMapOsmOffer.kt` + la fila en la carta de ruta); sólo se pinta
   en el móvil y sus puertas loguean en el área `mapa`. Pendiente **[hardware]**: verla con una ruta
   OFFROAD real.
+## 2026-12-30: la puerta del motor se va de Ajustes
+
+El conmutador de cartografía que vivía en Ajustes → Mapas offline ha desaparecido: la
+tarjeta de vistas del mapa es ahora la puerta única (`MapViews.viewsOf`, ver
+`docs/map-ui.md`). La descarga y el borrado de zonas se quedan en Ajustes, y el aviso
+«OSM sin zona descargada» también.

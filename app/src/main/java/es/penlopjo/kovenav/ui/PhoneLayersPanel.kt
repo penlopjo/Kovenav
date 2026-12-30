@@ -56,6 +56,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
+import es.penlopjo.kovenav.core.MapSource
+import es.penlopjo.kovenav.core.MapViewKind
+import es.penlopjo.kovenav.core.MapViews
+import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.NightPreference
 import es.penlopjo.kovenav.core.nightPreferenceLabel
@@ -112,11 +116,13 @@ internal fun LayersPanel(
     night: Boolean,
     mode: NightPreference,
     mapType: Int,
+    source: MapSource,
     traffic: Boolean,
     voiceGuidance: Boolean,
     showOverview: Boolean,
     radarWatch: Boolean,
     onMapType: (Int) -> Unit,
+    onSource: (MapSource) -> Unit,
     onTraffic: (Boolean) -> Unit,
     onVoiceGuidance: (Boolean) -> Unit,
     onNight: (Boolean) -> Unit,
@@ -168,30 +174,42 @@ internal fun LayersPanel(
             // `LazyRow`, not `Row`: see the comment of the panel — the rows overflow the
             // 300 dp card, and a `Row` squeezes the last chip into wrapped lines, which
             // is what made the panel tall enough to overflow the button column.
+            Row(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
+                MapChip("Google", source == MapSource.Google, night, RemoteUiKeys.mapSource(MapSource.Google)) {
+                    onSource(MapSource.Google)
+                }
+                MapChip("OSM", source == MapSource.Osm, night, RemoteUiKeys.mapSource(MapSource.Osm)) {
+                    onSource(MapSource.Osm)
+                }
+            }
+            // Motor de cartografía (rider 2026-12-30): la tarjeta de vistas es la puerta única
+            // del motor (la fila de Ajustes sobra) y las vistas existen por motor: `MapViews.
+            // viewsOf` es la regla pura que pintan a la vez el móvil y la TFT (norma dura 3).
             LazyRow(horizontalArrangement = Arrangement.spacedBy(KoveSpace.GAP.dp)) {
-                item {
-                    MapChip(RemoteUiKeys.CHIP_MAP, mapType == GoogleMap.MAP_TYPE_NORMAL, night) {
-                        onMapType(GoogleMap.MAP_TYPE_NORMAL)
-                    }
-                }
-                // The aerial pair is drawn together: `Foto` is the tile server layer `s`, `Híbrida` is
-                // `y` (the same photo with the road labels), and the rider who wants the photo picks
-                // one of the two, not a chip that promises a layer the app cannot paint. The tile
-                // server answers both layers from Spain (measured, see `MapLayers`), so the four chips
-                // are four layers the painted frame really paints.
-                item {
-                    MapChip(RemoteUiKeys.CHIP_SATELLITE, mapType == GoogleMap.MAP_TYPE_SATELLITE, night) {
-                        onMapType(GoogleMap.MAP_TYPE_SATELLITE)
-                    }
-                }
-                item {
-                    MapChip(RemoteUiKeys.CHIP_HYBRID, mapType == GoogleMap.MAP_TYPE_HYBRID, night) {
-                        onMapType(GoogleMap.MAP_TYPE_HYBRID)
-                    }
-                }
-                item {
-                    MapChip(RemoteUiKeys.CHIP_TERRAIN, mapType == GoogleMap.MAP_TYPE_TERRAIN, night) {
-                        onMapType(GoogleMap.MAP_TYPE_TERRAIN)
+                MapViews.viewsOf(source).forEach { view ->
+                    item {
+                        when (view) {
+                            MapViewKind.OSM -> Text(
+                                "Carta OSM · la zona descargada",
+                                style = KoveType.body,
+                                color = kovePalNow(night).soft,
+                            )
+                            else -> {
+                                val type = when (view) {
+                                    MapViewKind.NORMAL -> GoogleMap.MAP_TYPE_NORMAL
+                                    MapViewKind.SATELLITE -> GoogleMap.MAP_TYPE_SATELLITE
+                                    MapViewKind.HYBRID -> GoogleMap.MAP_TYPE_HYBRID
+                                    else -> GoogleMap.MAP_TYPE_TERRAIN
+                                }
+                                val id = when (view) {
+                                    MapViewKind.NORMAL -> RemoteUiKeys.CHIP_MAP
+                                    MapViewKind.SATELLITE -> RemoteUiKeys.CHIP_SATELLITE
+                                    MapViewKind.HYBRID -> RemoteUiKeys.CHIP_HYBRID
+                                    else -> RemoteUiKeys.CHIP_TERRAIN
+                                }
+                                MapChip(id, mapType == type, night) { onMapType(type) }
+                            }
+                        }
                     }
                 }
             }
