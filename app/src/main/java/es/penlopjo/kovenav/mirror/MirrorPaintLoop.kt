@@ -2,12 +2,14 @@ package es.penlopjo.kovenav.mirror
 
 import es.penlopjo.kovenav.BuildConfig
 import es.penlopjo.kovenav.core.AndroidAutoPaintRules
+import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MirrorFrame
 import es.penlopjo.kovenav.core.MirrorPathGate
 import es.penlopjo.kovenav.core.TftBitFactor
+import es.penlopjo.kovenav.core.TftKeepAlive
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -32,6 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal var lastMirrorFrames = -1
 internal var lastMirrorAvail = -1
 internal var lastMirrorBeats = 0
+internal var lastMirrorPaintAt = 0L
+private var keepAliveStalling = false
 private val dumpPending = AtomicBoolean(false)
 
 // Pinza de banco (solo debug): el cliente PC (`src/debug/TftFrameStream`) se registra aquí para recibir
@@ -98,10 +102,29 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
     // A frame is made only when something changed (the camera moved, the panel invalidated, tiles
     // arrived). Nothing changed costs no bitmap, no upload, no encoder frame: the head unit keeps
     // the last picture, and the phone keeps the cycles it was spending on an unchanged screen.
-    if (AndroidAutoPaintRules.paintMap(
-            tftTrace("KoveNav TFT needs paint") { src.needsPaint() }, androidAutoDisplayed,
-        )
-    ) {
+    // **Except when the silence passes `TftKeepAlive.QUIET_MS`**: la imagen de la moto sólo vive
+    // mientras el stream no se muda, y un teléfono quieto con la pantalla apagada (la actividad del
+    // mapa en pausa, el temblor del GPS por debajo del umbral de cambio) no compone ningún frame
+    // (rider 2026-12-30: «si apago el móvil, la línea deja de pintarse»). El reenvío compone el
+    // mismo cuadro cada QUIET_MS: una composición en reposo, la carta en la TFT.
+    val needsPaint = AndroidAutoPaintRules.paintMap(
+        tftTrace("KoveNav TFT needs paint") { src.needsPaint() }, androidAutoDisplayed,
+    )
+    val nowMs = SystemClock.elapsedRealtime()
+    // Sin cámara no hay carta que reenviar: el reenvío con `panelCam` nulo sería un cuadro negro
+    // a la TFT, peor que el silencio.
+    val resend = CameraMirror.panelCam.value != null && TftKeepAlive.due(lastMirrorPaintAt, nowMs)
+    if (needsPaint || resend) {
+        if (resend && !needsPaint) {
+            if (!keepAliveStalling) {
+                keepAliveStalling = true
+                KoveLog.add(
+                    "svc",
+                    "el telefono no cambia nada: el pintado reenvia el cuadro cada " +
+                        TftKeepAlive.QUIET_MS / 1000 + " s para que la TFT no se quede sin imagen",
+                )
+            }
+        } else keepAliveStalling = false
         // **Una** composición por latido: el frame que entra al encoder se compone una sola vez,
         // nunca una segunda pintura de panel y teselas.
         val bmp = runCatching { tftTrace("KoveNav TFT compose") { src.compose() } }.onFailure { e ->
@@ -116,6 +139,7 @@ internal fun MirrorService.paintTick() = tftTrace("KoveNav TFT tick") {
                     )
                 }
                 .isSuccess
+            if (painted) lastMirrorPaintAt = SystemClock.elapsedRealtime()
             if (painted && androidAutoDisplayed) {
                 androidAutoDisplayed = false
                 KoveLog.add("android-auto", "el mapa vuelve a la TFT")
