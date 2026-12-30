@@ -63,8 +63,8 @@ tres de D3: la superficie dice «no es búsqueda offline», no inventa.
   `castilla-y-leon.map`), la línea de error sin zona, y el chip con mapa Google (Places intacto).
 - **[campo]** la puerta «elegir POI» (2026-12-28): tocar una fila de la lista offline y ver la parada
   en la carta, la línea `paradero añadido al final: …` y el rechazo del duplicado del último stop.
-- **Elegir** (añadir la POI como parada): necesita una puerta en `RouteOps` para POI offline
-  (norma dura 6: toda escritura de ruta pasa por `RouteOps`); tajada aparte, sin programar sin
-  aprobación.
+- ~~**Elegir** (añadir la POI como parada): puerta programada el 2026-12-28~~ **hecha**:
+  `RouteOps.addPoiStop` (norma dura 6), tocada por la fila y el `+` de `OfflinePoiList`;
+  aprobación del rider 2026-12-30 para cerrarla con prueba en móvil real.
 - **Anillo:** caminar la lista offline con `▲▼` (trabajo futuro).
 - Otras categorías (`Taller`, `Super`, …) si el rider lo pide.
