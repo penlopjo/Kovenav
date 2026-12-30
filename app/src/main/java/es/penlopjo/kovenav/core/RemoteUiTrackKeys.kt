@@ -13,6 +13,14 @@ object RemoteUiTrackKeys {
      *  de teléfono, como las de `lib/…`. */
     const val SECTION_TRACKS = "tracks"
 
+    /** La puerta de búsqueda de pistas offroad y sus filas (rider 2026-12-30): sólo
+     *  teléfono, como el resto de estas claves (el menú nunca se espeja). */
+    const val TRK_OFFROAD_SEARCH = "tracks/offroad-search"
+
+    /** Una fila de candidato: la clave lleva el índice, no la etiqueta (la frase se escribe
+     *  en la fila, la clave es la que camina el anillo). */
+    fun trkOffroadAdd(i: Int) = "tracks/offroad::$i"
+
     /** `Importar GPX`: abre el selector de ficheros del teléfono e importa el fichero elegido como
      *  track (un nombre repetido sustituye puntos y estilo; el store dice su línea de log). */
     const val TRK_IMPORT = "trk/import"

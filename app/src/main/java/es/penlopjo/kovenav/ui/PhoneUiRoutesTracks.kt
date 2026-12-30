@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import java.util.Date
+import es.penlopjo.kovenav.core.GpxKml
+import es.penlopjo.kovenav.core.OffroadWatcher
 import es.penlopjo.kovenav.core.MapTrackStore
 import es.penlopjo.kovenav.core.RemoteUiTrackKeys
 import es.penlopjo.kovenav.core.TrackGuideStore
@@ -229,6 +233,52 @@ internal fun RoutesTracksSection(
                     }
                 }
             }
+        }
+    }
+
+    // Pistas offroad sobre la carta OSM (rider 2026-12-30): la mesa es OffroadWatcher (receta D)
+    // y la fila importa la pista como track por MapTrackStore.importText (norma dura 6: toda
+    // escritura de track pasa por la puerta del store, con su línea de log).
+    val offroad by OffroadWatcher.state.collectAsState()
+    val offroadCtx = LocalContext.current
+    Section("Pistas offroad (carta OSM)") {
+        Text(
+            "Busca pistas (highway=track y senderos sin asfaltar) en la zona .map descargada, " +
+                "alrededor de tu posición. Toca una fila para importarla como track y poder " +
+                "guiarla paso a paso.",
+            fontSize = KoveSp.META.sp,
+        )
+        val searchAction: () -> Unit = { OffroadWatcher.search() }
+        Button(
+            onClick = searchAction,
+            modifier = Modifier
+                .remoteUiTarget(RemoteUiTrackKeys.TRK_OFFROAD_SEARCH, "Buscar pistas", searchAction)
+                .remoteUiRing(RemoteUiTrackKeys.TRK_OFFROAD_SEARCH, KoveShape.FIELD.dp),
+        ) { Text(if (offroad.busy) "Buscando…" else "Buscar pistas offroad") }
+        offroad.error?.let { err ->
+            Text(err, fontSize = KoveSp.META.sp, color = kovePalNow(night).warn)
+        }
+        if (!offroad.busy && offroad.error == null && offroad.results.isEmpty() && offroad.visible) {
+            Text(
+                "Ninguna pista cerca: la zona .map no trae ways offroad en este cuadro.",
+                fontSize = KoveSp.META.sp,
+            )
+        }
+        offroad.results.forEachIndexed { i, f ->
+            val addKey = RemoteUiTrackKeys.trkOffroadAdd(i)
+            val addAction: () -> Unit = {
+                val gpx = GpxKml.buildGpx(
+                    f.track.pts.map { GpxKml.Point(it[0], it[1], f.label) },
+                    Date(),
+                )
+                MapTrackStore.importText(offroadCtx, "Pista offroad ${i + 1}", gpx)
+            }
+            OutlinedButton(
+                onClick = addAction,
+                modifier = Modifier
+                    .remoteUiTarget(addKey, f.label, addAction)
+                    .remoteUiRing(addKey, KoveShape.FIELD.dp),
+            ) { Text("${f.label} · Añadir como track") }
         }
     }
 }

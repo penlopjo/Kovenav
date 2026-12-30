@@ -68,3 +68,22 @@ tres de D3: la superficie dice «no es búsqueda offline», no inventa.
   aprobación del rider 2026-12-30 para cerrarla con prueba en móvil real.
 - **Anillo:** caminar la lista offline con `▲▼` (trabajo futuro).
 - Otras categorías (`Taller`, `Super`, …) si el rider lo pide.
+## Búsqueda de pistas offroad sobre la zona `.map` (2026-12-30)
+
+El rider pidió «una forma de hacer búsquedas de rutas offroad». La respuesta es offline y sin
+dependencias nuevas: `MapDataStore.readPoiData(Tile)` —la llamada que los POI ya usaban—
+devuelve también las **ways** con su geometría y sus tags, y hasta ahora se tiraban.
+
+- **Regla pura** `core/OffroadSearch.kt` (+ test JVM): `isOffroad` (`highway=track`, o
+  `path`/`bridleway` sin asfaltar), cosido de ways por nodo compartido en pistas, longitud
+  haversine, `lineFor` («Pista · 3,2 km · grava») que **no inventa** la superficie si el
+  `.map` no la dice, y `nearby` con radio y orden por cercanía.
+- **Mesa** `core/OffroadWatcher.kt` (receta D, la de los POI): job en IO sobre el `.map` de la
+  zona que cubre la posición; sin reintentos; un fallo es un estado con línea de error y una
+  línea de log en el área `mapa`; sin zona offline la superficie degrada, nunca revienta.
+- **Superficie**: sección «Pistas offroad (carta OSM)» en «Rutas y tracks»
+  (`ui/PhoneUiRoutesTracks.kt`), claves de anillo `RemoteUiTrackKeys.TRK_OFFROAD_SEARCH` y
+  `trkOffroadAdd(i)` (sólo teléfono: el menú nunca se espeja). Tocar una fila construye el GPX
+  con `GpxKml.buildGpx` y lo importa por `MapTrackStore.importText` (norma dura 6): la pista
+  queda como track y desde ahí la puerta que ya existe (§3.2, G1–G3) la guía paso a paso.
+- Datos OSM (ODbL) del `.map` del rider; la atribución ya la cubre `docs/offline-maps.md`.
