@@ -938,5 +938,9 @@ punto(s)` a las 20:51:01 (el router no había contestado y la puerta `Seguir`/`N
 la guía con `navRunning = true` y el *envelope* vacío) y el *envelope* con puntos solo a las
 20:52:29. La sonda de b41 (`pintado: ruta TFT: road N · ahead N · trail N · modo … · pos … ·
 z …`, una línea por cambio de reparto) quedó puesta para leer en banco/campo qué divide la
-línea en el momento de la observación. La sesión de banco quedó bloqueada por la inestabilidad
-del USB del Redmi (ciclo `device` → `error: closed` → `offline`), no por la app.
+línea en el momento de la observación. Banco 2026-12-30 11:53: con la guía OFFROAD arrancada
+por adb la sonda leyó `road 969 · ahead 969 · trail 2 · modo guiando` y el cuadro volcado lleva
+la línea azul de guiado (3 810 px azules en `tft-guia-0.png`): **con *envelope* con puntos la
+línea se pinta**. La anomalía del 29 corresponde a la ventana de *envelope* 0 entre el arranque
+de la guía tras el fallo del router y la publicación posterior; la sonda queda puesta por si
+vuelve a verse.
