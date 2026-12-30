@@ -47,6 +47,12 @@ object AemetAlertWatcher {
     private var roadSig = ""
     private var loading = false
 
+    /** Cerrar la aplicación muta los avisos (rider 2026-12-30): parar la guía cambia la ruta y
+     *  ese cambio dispara [refresh], que decía el aviso de nieblas justo al cerrar; con la app
+     *  fuera de la pantalla el aviso no tiene sentido. */
+    var muted: Boolean = false
+        private set
+
     /** Idempotente: lo llama [es.penlopjo.kovenav.KoveNavApplication] al arrancar. Muestrea el
      *  interruptor, la ruta y la carta (no el latido de la GPS: los avisos no dependen de dónde
      *  esté el rider, sino de qué ruta lleva). */
@@ -62,8 +68,26 @@ object AemetAlertWatcher {
         }
     }
 
+    /** La puerta de cierre desde recientes llama aquí: mutea, vacía los episodios y deja la
+     *  carta sin avisos. */
+    fun muteForTaskRemoval() {
+        muted = true
+        spoken.clear()
+        _alerts.value = emptyList()
+    }
+
+    /** La siguiente tarea que arranca vuelve a abrir los avisos: el proceso en caché se
+     *  reutiliza y [start] no vuelve a llamarse. */
+    fun reopenForNewTask() {
+        muted = false
+    }
+
     private suspend fun refresh() {
         if (loading) return
+        if (muted) {
+            _alerts.value = emptyList()
+            return
+        }
         if (!KoveState.aemetAlertsEnabled.value) {
             _alerts.value = emptyList()
             return

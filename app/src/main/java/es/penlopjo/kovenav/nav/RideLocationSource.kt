@@ -43,6 +43,15 @@ class RideUsers {
         owners -= owner
         return hadUsers && owners.isEmpty()
     }
+
+    /** Suelta a todos: devuelve cuántos había. La usa la puerta de «la aplicación se cerró»
+     *  (rider 2026-12-30): sin ella el proceso en caché queda con sus peticiones de GPS y los
+     *  watchers siguen anunciando con la app fuera de la pantalla. */
+    fun releaseEvery(): Int {
+        val n = owners.size
+        owners.clear()
+        return n
+    }
 }
 
 /**
@@ -90,6 +99,13 @@ object RideLocationSource {
     fun release(context: Context, owner: String) {
         if (!users.release(owner)) return
         stopClient(owner)
+    }
+
+    /** Suelta a todos los usuarios de una vez: la puerta de cierre desde recientes llama aquí
+     *  y una sola línea de log nombra la baja (hard rule 5). */
+    fun releaseAll(context: Context) {
+        val n = users.releaseEvery()
+        if (n > 0) stopClient("cierre de la aplicacion")
     }
 
     private fun startClient(app: Context, owner: String) {

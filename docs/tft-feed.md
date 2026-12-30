@@ -906,11 +906,24 @@ rider; el cliente PC es el sustituto temporal.
 Regla del rider: **la navegación sigue con la pantalla apagada** — los latidos de la guía viven en
 los servicios foreground (`nav/StepsDataService` manda el tbt a 1 Hz, `MirrorService` pinta la TFT),
 no en la actividad — **pero si el rider cierra la aplicación (deslizar la tarea fuera de recientes)
-la navegación termina y la app sale de memoria**. La puerta es `MirrorService.onTaskRemoved`:
-parar la guía (`KoveRuntime.nav?.stopNavigation()`), parar el pintado (`stopMirror()`) y
-`stopSelf()`. Un `force-stop` mata el proceso entero y no llama a esta puerta, así que también
-termina la navegación. Sin ella, deslizar la tarea dejaba la nave viva guiando con la app fuera de
-la pantalla (lo observó el rider al matar la app con la guía en marcha).
+la navegación termina y la app sale de memoria**. La puerta vive en **los dos** servicios del
+proceso porque ninguno de los dos está siempre corriendo: `MirrorService.onTaskRemoved` para el
+pintado (`stopMirror()` + `stopSelf()`) y `nav/StepsDataService.onTaskRemoved` para la guía
+(`KoveRuntime.nav?.stopNavigation()` + `stopSelf()`); los dos escriben su línea de log. El banco
+2026-12-30 lo justificó: `MirrorService` ya estaba parado cuando el rider deslizó la tarjeta y la
+guía siguió viva en `StepsDataService` sin que ninguna puerta la parara. Y el banco volvió a
+medirlo: `StepsDataService` está **ligado al SDK** (`registerServiceForNavUpdates`) y a los
+servicios ligados Android no les entrega `onTaskRemoved`; la puerta que sí ve la tarea desaparecer
+vive en `KoveNavApplication`: callback de ciclo de vida que, con la actividad principal o del mapa
+destruida y `isFinishing`, para la guía y el pintado (home y pantalla apagada sólo producen
+`onStop`, y un cambio de configuración deja `isFinishing` en false). El mismo callback suelta el
+navegador de medios (`QxsMediaBrowserService`, si no el proceso queda ligado a él) y llama a
+`RideLocationSource.releaseAll`: el banco midió que el proceso en caché seguía con sus peticiones
+de GPS y los watchers anunciaban curvas y ruta con la app cerrada («sigo escuchando avisos», rider
+2026-12-30). Un `force-stop` mata el
+proceso entero y no llama a estas puertas, así que también termina la navegación. Sin ellas,
+deslizar la tarea dejaba la nave viva guiando con la app fuera de la pantalla (lo observó el
+rider al matar la app con la guía en marcha).
 
 Complemento del mismo día: con el teléfono quieto y la pantalla apagada el latido no compone frame
 (nada cambia) y el stream se mudaba; `core/TftKeepAlive.kt` reenvía el mismo cuadro cada 4 s para

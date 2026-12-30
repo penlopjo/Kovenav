@@ -56,6 +56,17 @@ class RideLocationSourceTest {
         assertEquals(1, u.count)
     }
 
+    @Test fun release_every_drops_all_users_at_once() {
+        // La puerta de cierre desde recientes suelta a todos: sin ella el proceso en caché
+        // queda con sus peticiones de GPS y los watchers siguen anunciando (rider 2026-12-30).
+        val u = RideUsers()
+        u.acquire("curve")
+        u.acquire("track")
+        assertEquals(2, u.releaseEvery())
+        assertEquals(0, u.count)
+        assertEquals(0, u.releaseEvery())
+    }
+
     @Test fun moving_fixes_carry_their_own_bearing() {
         // Por encima de 1,5 m/s el rumbo del fix vale.
         assertEquals(235f, carriedBearing(MOVING_MPS + 0.1f, 235f, -1f), 0f)

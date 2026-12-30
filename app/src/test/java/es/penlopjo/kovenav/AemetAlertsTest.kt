@@ -1,5 +1,6 @@
 package es.penlopjo.kovenav
 
+import es.penlopjo.kovenav.core.AemetAlertWatcher
 import es.penlopjo.kovenav.core.AemetAlerts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -184,5 +185,16 @@ class AemetAlertsTest {
         assertTrue("sin onset no hay aviso", AemetAlerts.parse(
             """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,0.0]]]},"properties":{"Sev_COCO":"Amarillo"}}}"""
         ).isEmpty())
+    }
+
+    @Test
+    fun `el cierre desde recientes mutea los avisos y una tarea nueva los reabre`() {
+        // Rider 2026-12-30: parar la guía cambia la ruta y ese cambio disparaba el refresh de
+        // Aemet: el aviso de nieblas se oía justo al cerrar con la app fuera de la pantalla.
+        AemetAlertWatcher.muteForTaskRemoval()
+        assertTrue(AemetAlertWatcher.muted)
+        assertTrue(AemetAlertWatcher.alerts.value.isEmpty())
+        AemetAlertWatcher.reopenForNewTask()
+        assertFalse(AemetAlertWatcher.muted)
     }
 }

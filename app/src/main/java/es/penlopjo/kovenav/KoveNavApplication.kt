@@ -1,11 +1,14 @@
 package es.penlopjo.kovenav
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.libraries.places.api.Places
 import es.penlopjo.kovenav.core.CurveWatcher
+import es.penlopjo.kovenav.kove.QxsMediaBrowserService
 import es.penlopjo.kovenav.core.ElevationWatcher
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveRuntime
@@ -39,6 +42,7 @@ import es.penlopjo.kovenav.ride.SosService
 import es.penlopjo.kovenav.nav.NavCoordinator
 import es.penlopjo.kovenav.nav.OsmNav
 import es.penlopjo.kovenav.nav.OsmRouter
+import es.penlopjo.kovenav.nav.RideLocationSource
 import es.penlopjo.kovenav.ui.PlacesSearch
 
 /**
@@ -64,6 +68,46 @@ class KoveNavApplication : Application() {
             KoveLog.logCrash(t, e)
             previousHandler?.uncaughtException(t, e)
         }
+        // La regla del rider (2026-12-30): cerrar la aplicación desde recientes termina la
+        // navegación. `onTaskRemoved` no nos llega: `StepsDataService` está ligado al SDK y los
+        // servicios ligados no reciben el callback; el banco lo midió. La señal visible de que la
+        // tarea desaparece es la actividad destruida con `isFinishing`: home y pantalla apagada
+        // sólo producen `onStop`, y un cambio de configuración también deja `isFinishing` en false.
+        var closingFromRecents = false
+        registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: Activity, s: android.os.Bundle?) = Unit
+            // Una tarea nueva limpia la bandera: el cierre sólo se declara una vez por tarea.
+            override fun onActivityStarted(a: Activity) {
+                closingFromRecents = false
+                AemetAlertWatcher.reopenForNewTask()
+            }
+            override fun onActivityResumed(a: Activity) = Unit
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivityStopped(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, s: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) {
+                if (!a.isFinishing) return
+                if (a !is MainActivity && a !is MapPreviewActivity) return
+                if (closingFromRecents) return
+                closingFromRecents = true
+                KoveLog.add(
+                    "svc",
+                    "la aplicacion se cerro desde recientes: la navegacion termina y el pintado se para",
+                )
+                KoveRuntime.nav?.stopNavigation()
+                KoveRuntime.stopMirror(this@KoveNavApplication)
+                // Sin esto el proceso en caché queda con sus peticiones de GPS y los watchers
+                // siguen anunciando curvas y rutas con la aplicación fuera de la pantalla
+                // (rider 2026-12-30: «sigo escuchando avisos» tras cerrar).
+                RideLocationSource.releaseAll(this@KoveNavApplication)
+                // Parar la guía cambia la ruta y ese cambio disparaba el refresh de Aemet: el
+                // aviso de nieblas se oía justo al cerrar (rider 2026-12-30).
+                AemetAlertWatcher.muteForTaskRemoval()
+                // El navegador de medios vive con la app: si no se para, el proceso queda
+                // ligado a él y la app no sale de memoria tras el cierre (banco 2026-12-30).
+                stopService(Intent(this@KoveNavApplication, QxsMediaBrowserService::class.java))
+            }
+        })
         val key = BuildConfig.MAPS_API_KEY
         KoveLog.add("app", "KoveNav starting (API key " + (if (key.isNotBlank()) "loaded" else "MISSING") + ")")
         Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
