@@ -289,6 +289,10 @@ object RemoteUiKeys {
      *  única; la fila de Ajustes sobra). La clave es el `key` de [MapSource], no su label. */
     fun mapSource(source: MapSource) = "ajustes/map-source::${source.key}"
 
+    /** Las vistas dentro del motor OSM (carta u ortofoto PNOA, lote 2 del rider 2026-12-30):
+     *  una clave por vista, las dos superficies pintan la misma mesa ([OsmViewStore]). */
+    fun osmView(view: MapViewKind) = "mapa/osm-view::${view.name.lowercase()}"
+
     /** Sliders de encaje de la carta Android Auto (su pantalla, no se espeja). Claves de
      *  teléfono, igual que las de Ajustes. */
     const val ANDROID_AUTO_MARGIN_TOP = "aa/margin-top"

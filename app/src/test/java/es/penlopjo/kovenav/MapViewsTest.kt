@@ -17,9 +17,10 @@ class MapViewsTest {
     }
 
     @Test
-    fun `osm solo tiene su vista, mapsforge no pinta foto ni relieve`() {
-        // Rider 2026-12-30: los iconos de Mapa/Foto/Híbrida/Relieve no tienen sentido en OSM.
-        assertEquals(listOf(MapViewKind.OSM), MapViews.viewsOf(MapSource.Osm))
+    fun `osm tiene su vista y la ortofoto, no las cuatro de google`() {
+        // Rider 2026-12-30: los iconos de Mapa/Foto/Híbrida/Relieve no tienen sentido en OSM;
+        // la ortofoto (PNOA) sí: es la foto del rider sobre la carta OSM (lote 2).
+        assertEquals(listOf(MapViewKind.OSM, MapViewKind.ORTO), MapViews.viewsOf(MapSource.Osm))
     }
 
     @Test

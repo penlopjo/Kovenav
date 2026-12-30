@@ -144,6 +144,7 @@ class KoveNavApplication : Application() {
         // arranca vacía en cada reinicio y las zonas descargadas se olvidan.
         es.penlopjo.kovenav.core.OfflineMapsStore.init(this)
         es.penlopjo.kovenav.core.MapSourceStore.load(this)
+        es.penlopjo.kovenav.core.OsmViewStore.load(this)
         KoveState.mirrorMargins.value = MirrorFrame.Margins(
             prefs.getInt(MainActivity.KEY_MIRROR_TOP, MirrorFrame.TOP_RESERVED),
             prefs.getInt(MainActivity.KEY_MIRROR_BOTTOM, MirrorFrame.BOTTOM_RESERVED),

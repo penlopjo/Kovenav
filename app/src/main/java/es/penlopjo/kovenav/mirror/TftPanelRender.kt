@@ -25,6 +25,7 @@ import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveLog
 import es.penlopjo.kovenav.core.KoveState
+import es.penlopjo.kovenav.core.OsmViewStore
 import es.penlopjo.kovenav.core.MapViews
 import es.penlopjo.kovenav.core.MapViewKind
 import es.penlopjo.kovenav.core.MapSourceStore
@@ -356,9 +357,10 @@ import es.penlopjo.kovenav.ui.theme.KoveSize
         val src = MapSourceStore.source.value
         // Las vistas que existen en el motor en vigor (regla pura, la misma del móvil):
         // con OSM la única vista es la suya y se pinta quieta, sin clave de anillo.
-        val views = MapViews.viewsOf(src).map { view ->
+        val views: List<TextView> = MapViews.viewsOf(src).map { view ->
             when (view) {
-                MapViewKind.OSM -> chip("Carta OSM", true, p, action = null)
+                MapViewKind.OSM -> chip(RemoteUiKeys.osmView(MapViewKind.OSM), OsmViewStore.view.value == MapViewKind.OSM, p, action = { ops.osmView(MapViewKind.OSM) })
+                MapViewKind.ORTO -> chip(RemoteUiKeys.osmView(MapViewKind.ORTO), OsmViewStore.view.value == MapViewKind.ORTO, p, action = { ops.osmView(MapViewKind.ORTO) })
                 MapViewKind.NORMAL -> chip(RemoteUiKeys.CHIP_MAP, KoveState.mapType.value == GoogleMap.MAP_TYPE_NORMAL, p, action = { ops.mapType(GoogleMap.MAP_TYPE_NORMAL, "Mapa") })
                 MapViewKind.SATELLITE -> chip(RemoteUiKeys.CHIP_SATELLITE, KoveState.mapType.value == GoogleMap.MAP_TYPE_SATELLITE, p, action = { ops.mapType(GoogleMap.MAP_TYPE_SATELLITE, "Foto") })
                 MapViewKind.HYBRID -> chip(RemoteUiKeys.CHIP_HYBRID, KoveState.mapType.value == GoogleMap.MAP_TYPE_HYBRID, p, action = { ops.mapType(GoogleMap.MAP_TYPE_HYBRID, "Híbrida") })

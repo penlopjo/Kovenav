@@ -10,6 +10,8 @@ import es.penlopjo.kovenav.core.KoveRuntime
 import es.penlopjo.kovenav.core.KoveState
 import es.penlopjo.kovenav.core.MapSource
 import es.penlopjo.kovenav.core.MapSourceStore
+import es.penlopjo.kovenav.core.MapViewKind
+import es.penlopjo.kovenav.core.OsmViewStore
 import es.penlopjo.kovenav.core.toggleLayers
 import es.penlopjo.kovenav.core.togglePois
 import es.penlopjo.kovenav.core.toggleRoutes
@@ -159,6 +161,11 @@ class TftUiOps(private val ctx: Context) {
      *  (`MapSourceStore.set`, con su línea de log), pulsada desde el panel de la TFT. */
     fun mapSource(s: MapSource) {
         MapSourceStore.set(ctx, s)
+    }
+
+    /** La vista dentro del motor OSM: carta o ortofoto PNOA ([OsmViewStore], con su log). */
+    fun osmView(v: MapViewKind) {
+        OsmViewStore.set(ctx, v)
     }
 
     fun traffic(on: Boolean) {

@@ -30,6 +30,10 @@ enum class MapViewKind {
 
     /** `OSM`: el estilo mapsforge de la zona descargada. */
     OSM,
+
+    /** `Ortofoto`: la foto aérea PNOA del rider (lote 2, 2026-12-30); sobre la carta OSM, no
+     *  como motor: router, POI y guía siguen siendo los del motor elegido. */
+    ORTO,
 }
 
 object MapViews {
@@ -38,7 +42,7 @@ object MapViews {
     fun viewsOf(source: MapSource): List<MapViewKind> = when (source) {
         MapSource.Google ->
             listOf(MapViewKind.NORMAL, MapViewKind.SATELLITE, MapViewKind.HYBRID, MapViewKind.TERRAIN)
-        MapSource.Osm -> listOf(MapViewKind.OSM)
+        MapSource.Osm -> listOf(MapViewKind.OSM, MapViewKind.ORTO)
     }
 
     /** Las vistas de Google: la fila de la tarjeta de vistas y la tabla de `TftBitFactor` las

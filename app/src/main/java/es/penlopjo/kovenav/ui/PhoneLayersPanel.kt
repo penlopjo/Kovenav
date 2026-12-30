@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import es.penlopjo.kovenav.core.CameraMirror
 import es.penlopjo.kovenav.core.MapSource
 import es.penlopjo.kovenav.core.MapViewKind
+import androidx.compose.ui.platform.LocalContext
+import es.penlopjo.kovenav.core.OsmViewStore
 import es.penlopjo.kovenav.core.MapViews
 import es.penlopjo.kovenav.ui.theme.KoveType
 import es.penlopjo.kovenav.core.KoveState
@@ -139,6 +141,7 @@ internal fun LayersPanel(
     maxH: Dp,
 ) {
     val pal = kovePalNow(night)
+    val ortCtx = LocalContext.current
     Box(
         modifier = Modifier
             // The panel keeps its 340 dp cap and takes as much of it as the screen
@@ -189,11 +192,16 @@ internal fun LayersPanel(
                 MapViews.viewsOf(source).forEach { view ->
                     item {
                         when (view) {
-                            MapViewKind.OSM -> Text(
-                                "Carta OSM · la zona descargada",
-                                style = KoveType.body,
-                                color = kovePalNow(night).soft,
-                            )
+                            MapViewKind.OSM -> MapChip(
+                                RemoteUiKeys.osmView(MapViewKind.OSM),
+                                OsmViewStore.view.value == MapViewKind.OSM,
+                                night,
+                            ) { OsmViewStore.set(ortCtx, MapViewKind.OSM) }
+                            MapViewKind.ORTO -> MapChip(
+                                RemoteUiKeys.osmView(MapViewKind.ORTO),
+                                OsmViewStore.view.value == MapViewKind.ORTO,
+                                night,
+                            ) { OsmViewStore.set(ortCtx, MapViewKind.ORTO) }
                             else -> {
                                 val type = when (view) {
                                     MapViewKind.NORMAL -> GoogleMap.MAP_TYPE_NORMAL
