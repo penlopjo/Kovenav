@@ -2,6 +2,11 @@
 
 **Estado:** código hecho (pasos 1 y 2), pendiente de **[campo]**. Sin probar en moto.
 
+**Defecto medido 2026-12-31 (Todo E1):** `readPoiData` sólo devuelve nodos, **cero ways**. Las
+gasolineras dibujadas como área no salen (a 20 km de Logroño, 26 de 44) y los POI sin nombre se
+descartan. La búsqueda de pistas offroad de abajo, que lee `ways` de esa misma llamada, **no
+encuentra nada**. Hay que leer con `readMapData`.
+
 ## Qué es
 
 Cuando la cartografía es **OSM** (T4.1), la fila de chips rápidos de la búsqueda busca en el
@@ -71,8 +76,8 @@ tres de D3: la superficie dice «no es búsqueda offline», no inventa.
 ## Búsqueda de pistas offroad sobre la zona `.map` (2026-12-30)
 
 El rider pidió «una forma de hacer búsquedas de rutas offroad». La respuesta es offline y sin
-dependencias nuevas: `MapDataStore.readPoiData(Tile)` —la llamada que los POI ya usaban—
-devuelve también las **ways** con su geometría y sus tags, y hasta ahora se tiraban.
+dependencias nuevas: leer las **ways** del `.map` con su geometría y sus tags. (El código usa
+`readPoiData`, que **no** las devuelve: defecto anotado arriba, Todo E1.)
 
 - **Regla pura** `core/OffroadSearch.kt` (+ test JVM): `isOffroad` (`highway=track`, o
   `path`/`bridleway` sin asfaltar), cosido de ways por nodo compartido en pistas, longitud

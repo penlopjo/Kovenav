@@ -5,6 +5,10 @@ responda a «¿qué le falta a la app?». El análisis previo (2026-12-28) usaba
 (marketing de `dmd2-app`); este usa la superficie pública completa del producto y cruza cada fila
 contra el código y los docs del repo.
 
+**Actualizado 2026-12-31:** segunda pasada sobre el manual oficial completo (mapa y navegación,
+GPX y roadbook, cockpit y HUB) y nueva verificación en código. Se corrigen las filas que habían
+quedado viejas, **§2.7 lista lo que falta** y `Todo.md` **Fase E** lo convierte en tareas.
+
 ## 0. Método y fuentes
 
 Todo lo de DMD2 se capturó el 2026-12-29 con `curl` (las herramientas web de Ollama fallan en esta
@@ -57,15 +61,15 @@ Estados del lado KoveNav con su evidencia. «Doc» = archivo del repo que lo des
 | --- | --- | --- |
 | Routing turn-by-turn con voz | SDK Navigation (DRIVING, voz + vibración) | *hecho* · `docs/nav-sdk.md`, `nav/NavCoordinator.kt` |
 | Recálculo automático al salir de la línea | SDK + recálculo interno OSM | *hecho* · `docs/route-line.md`, `core/OsmRecalc` |
-| Perfiles de routing (Road Fast/Fun, Match, Offroad E/M/H, 4x4, truck) | `RouteType` ONROAD/OFFROAD (Valhalla online) | *parcial*: dos perfiles online, sin perfiles offline ni 4x4 |
-| **Routing offline en el dispositivo** (DMD Router on-device) | no existe: Valhalla online + SDK online | *pendiente* · coste L (ver §3.1) |
+| Perfiles de routing (Road Fast/Fun, Match, Offroad E/M/H, 4x4, truck) | ONROAD: SDK, 4 `RouteType` (peajes/autovías); OFFROAD: BRouter o Valhalla | *parcial*: sin niveles offroad, 4x4 ni camión |
+| **Routing offline en el dispositivo** (DMD Router on-device) | BRouter en el proceso para OFFROAD; ONROAD = SDK online | *parcial*: datos empujados por banco · `docs/osm-routes.md`, Todo E14 |
 | Búsqueda de direcciones offline | no existe: Places online; con carta OSM el texto escrito se queda en Places | *parcial* · `docs/poi-offline.md` |
-| Búsqueda de POI offline (gasolina/comida/alojamiento) | D3: chips en el `.map` de mapsforge | *hecho [campo]* · `docs/poi-offline.md` |
+| Búsqueda de POI offline (gasolina/comida/alojamiento) | D3: chips en el `.map` de mapsforge | *defectuoso*: no ve áreas ni POI sin nombre · Todo E1 |
 | Aviso off-track y dirección contraria sobre la línea | `TrackGuard` (D1) | *hecho [hardware]* umbrales · `docs/map-tracks.md` |
 | Próxima curva con distancia/ángulo desde track | `CurveAhead` (T2.6) sobre la carretera | *hecho* · `docs/route-line.md` |
-| Turn-by-turn **desde un track sin convertir** | no: la guía exige ruta; OSM convierte vía Valhalla online | *parcial* · ver §3.2 |
+| Turn-by-turn **desde un track sin convertir** | `TrackGuide` + «Seguir» | *hecho [campo]* · `docs/map-tracks.md` |
 | GPX recorder (grabar la ruta y re-grabarla) | no existe | *descartado* §5 (historial/estadísticas) |
-| Voice notes (waypoint hablado) | no existe | *pendiente* · coste S (ver §3.3) |
+| Voice notes (waypoint hablado) | no existe | *aplazado* (Todo Fase D) · §3.3 |
 | Route Repair | `RouteRepair` (b13) | *hecho* · `docs/route-repair.md` |
 | GPX multi-fichero, mostrar/ocultar/invertir, estilo por fichero | capas de tracks (D5): varias visibles, estilo `TrackStyles`, invertir | *hecho [campo]* · `docs/map-tracks.md` |
 | Adjuntos PDF/fotos a un GPX | no existe | *pendiente* · coste M, valor bajo para un solo rider |
@@ -76,20 +80,20 @@ Estados del lado KoveNav con su evidencia. «Doc» = archivo del repo que lo des
 | Función DMD2 | KoveNav | Estado / evidencia |
 | --- | --- | --- |
 | Catálogo mundial offline (300+ cartas, temas claro/oscuro) | T4.1: carta OSM mapsforge, extracto CYL + catálogo por zonas | *parcial* · `docs/offline-maps.md`, T4.1-P1..P7 |
-| Hillshading y curvas de nivel | no existe (mapsforge las pinta **si la carta las lleva**) | *pendiente* depende del `.map` · coste M |
-| Satélite online encima | Google satélites (SDK) en la carta Google | *hecho* · la carta OSM no lleva satélites |
+| Hillshading y curvas de nivel | no existe (mapsforge las pinta **si la carta las lleva**) | *aplazado* (Todo Fase D: necesita DEM) |
+| Satélite online encima | Google satélite (SDK); ortofoto PNOA en la carta OSM | *hecho [campo]* |
 | Capas meteorológicas en el mapa (temp/lluvia/viento) | no existe: tiempo **en ruta** (Open-Meteo, pasos de puerto) | *parcial* · `docs/weather.md` |
 | Controles de render (clases de vía, etiquetas, POI, idioma, escala de texto) | no existe: el tema de mapsforge es fijo | *pendiente* · coste M (ver §3.4) |
 | Tarjetas overlay arrastrables y bloqueables | no existe: bandas medidas y fijas (norma dura 4) | *pendiente* · coste M, choca con la norma 4 si se hace mal |
-| Capas topográficas nacionales (US Topo, IGN FR, ZM50…) | no existe | *bloqueado* por decisión de cartografía (§6) |
-| Capa de satélite Esri/Maxar encima | no existe | *pendiente* coste S (teselas online sobre mapsforge) |
+| Capas topográficas nacionales (US Topo, IGN FR, ZM50…) | no existe; el MTN del IGN sale por WMTS | *pendiente* · Todo E16 |
+| Capa de satélite Esri/Maxar encima | ortofoto PNOA (España) | *hecho [campo]* |
 
 ### 2.3 Avisos y seguridad
 
 | Función DMD2 | KoveNav | Estado / evidencia |
 | --- | --- | --- |
-| Radares de velocidad con iconos y normas por país | `RadarWatch` + `RadarStore` (fijos en ruta) | *parcial*: base sin normas por país · `docs/osm-routes.md`, Todo T2.x |
-| Umbrales de velocidad propios + salidas de aviso por aviso | `SpeedAlert` (D2) | *hecho [hardware]* umbrales |
+| Radares de velocidad con iconos y normas por país | `RadarWatch` + `RadarStore` (fijos en ruta) | *parcial*: sin radares de tramo (Todo E6) ni normas por país |
+| Umbrales de velocidad propios + salidas de aviso por aviso | `SpeedAlert` (T2.6): exceso sobre el límite, con guía | *parcial*: sin umbral propio · Todo E11 |
 | Curvas peligrosas | `CurveAhead` (T2.6) | *hecho* |
 | Avisos meteorológicos y de incendio en ruta | AEMET (España) | *parcial*: solo España · `docs/aemet-alerts.md` |
 | Módulos por país (PT avisos, Pla Alfa, FR Vigilance + **ZFE moto**, AU fires) | no existe | *pendiente* coste M por país; ZFE moto = dato niche FR |
@@ -116,14 +120,14 @@ Estados del lado KoveNav con su evidencia. «Doc» = archivo del repo que lo des
 | Función DMD2 | KoveNav | Estado / evidencia |
 | --- | --- | --- |
 | Home dashboard configurable (2 layouts, 19 filas) | no existe: menú principal por tarjetas fijas | *pendiente* coste M · valor medio |
-| Roadbook OpenRally + PDF, paneles configurables, sesiones | T4.2 | *bloqueado* sin ficheros de ejemplo · §3.8 |
+| Roadbook OpenRally + PDF, paneles configurables, sesiones | T4.2: tira, PDF y roadbook desde la ruta | *parcial*: sin odómetro ni zonas · `docs/roadbook.md`, Todo E15 |
 | Mandos múltiples (Remote 2/3/4, volante, handset USB) | mando del manillar Kove (BLE) + anillo | *hecho*: un mando propio, no genérico |
 | Mandos genéricos Bluetooth (HID) | no existe | *pendiente* coste M · valor bajo (el rider tiene Kove) |
 | OBD2 / TPMS / Power Box / BMW Sync Box | no existe | *descartado* §5/§6 |
 | Cámaras de acción (GoPro/Insta360/DJI) | no existe | *descartado* §5 |
 | Perfiles de rider (6, setup por vehículo) | no existe: un setup + modo Día/Noche/Auto | *pendiente* coste S-M |
 | Backups en la nube | no existe | *descartado* §5 |
-| Open-with (recibir GPX/PDF/lugares, enviar lugares a otras apps) | `ShareImportActivity` (GPX/KML/GeoJSON, enlaces Maps, `geo:`, texto) | *hecho*; **enviar** lugares a otras apps *pendiente* coste S |
+| Open-with (recibir GPX/PDF/lugares, enviar lugares a otras apps) | `ShareImportActivity` (GPX/KML/GeoJSON, enlaces Maps, `geo:`, texto) | *hecho*; `/maps/dir/` mal leído (Todo E3); **enviar** lugares, Todo E13 |
 | APIs publicadas (GPX extension `dmd:`, location links, LoRa) | no existe backend ni radio | *n/a* / ver §3.6 |
 
 ### 2.6 Lo que KoveNav tiene y DMD2 no (simetría del análisis)
@@ -148,6 +152,57 @@ Un hueco solo se mide en las dos direcciones; esto es lo que **no** se puede com
 8. **SOS con detección de caída y cuenta atrás cancelable** sin backend: el «Help Me» de DMD2
    depende de HUB/grupo.
 
+### 2.7 Listado de funciones que faltan (2026-12-31)
+
+Comprobadas en el código. **E1–E3 son defectos** de funciones que se daban por hechas.
+
+**A. Con tarea en `Todo.md`, Fase E**
+
+| función DMD2 | qué falta hoy en KoveNav | tarea |
+| --- | --- | --- |
+| Auto POI / búsqueda offline | sólo POI de nodo con nombre; la búsqueda de pistas offroad no devuelve nada | E1 |
+| Saltar waypoint, progreso de ruta | las paradas pasadas se re-envían al recalcular | E2 |
+| Recibir rutas de Google Maps, KMZ | `/maps/dir/` importa el centro de la vista; sin KMZ | E3 |
+| Buscar por coordenadas | sólo Places | E4 |
+| Velocidad, altitud y rumbo en pantalla | sólo el velocímetro del SDK con guía | E5 |
+| Cámaras de velocidad media | sólo radares fijos | E6 |
+| Guía de carril y maniobra siguiente | en la TFT sólo el giro actual | E7 |
+| Auto POI a lo largo de la ruta, sin cobertura | POI en la línea sólo con Places | E8 |
+| Navegar al inicio o a un punto de la track, progreso | no existe | E9 |
+| Waypoints de la track con nombre | se descartan al importar | E10 |
+| Umbral de velocidad propio | sólo exceso sobre el límite | E11 |
+| Búsquedas recientes | no existe | E12 |
+| Guardar un sitio y enviarlo a otra app | ★ sólo en resultados; no se comparte | E13 |
+| Descarga de datos de routing | los empuja el banco | E14 |
+| Odómetro de roadbook, zonas de velocidad | no existe | E15 |
+| Mapas topográficos nacionales | no existe | E16 |
+| Aviso de mapa offline desactualizado | no existe | E17 |
+| Evitar zonas («My Avoids») | no existe | E18 |
+
+**B. Descartado o aplazado antes: pide aprobación del rider para ser tarea**
+
+| función DMD2 | por qué está fuera |
+| --- | --- |
+| Grabar track, estadísticas, trip computer | `Todo.md` §5 |
+| Notas de voz | Fase D: nicho (§3.3) |
+| Relieve y curvas de nivel | Fase D: necesita DEM |
+| Capas de tiempo e incendios sobre el mapa | sin teselas; los avisos AEMET cubren parte |
+| Dashboard, tarjetas arrastrables, controles de render | UI grande, poco valor |
+| Perfiles de rider | una sola moto |
+| Reanudar el seguimiento solo | el rider eligió `◎` (`core/FollowPause.kt`) |
+| Norte arriba | el campo del 2026-12-26 pidió heading-up |
+| Improve the Map (OSM) | Fase D: nicho (§3.6) |
+
+**C. Menor, sin tarea:** medir distancias y línea directa; destino desde una foto (EXIF); nombre de
+la vía actual sin guía; importar TCX/FIT/ITN/CSV; Plus codes y UTM; carpetas y orden de GPX;
+colorear la track por pendiente o velocidad y marcas de km; cronómetro y validación WPM del
+roadbook; controles de música (hoy sólo «sonando»); zonas offline fuera de España; búsqueda de
+direcciones offline (no hay geocodificador).
+
+**D. No aplica:** pide servidor (grupos en vivo, PTT, eventos, trip sharing, HUB, Rider Reports,
+Community Ways, backups), hardware DMD (LoRa, mandos propios, OBD/TPMS/Power Box/BMW, cámaras) o
+no lo permite la plataforma (llamar desde la app, ANCS de iPhone).
+
 ## 3. Los huecos que importan, en profundidad
 
 Cada hueco: qué hace DMD2, por qué no lo tenemos, viabilidad **en nuestra pila**, coste estimado
@@ -155,6 +210,9 @@ Cada hueco: qué hace DMD2, por qué no lo tenemos, viabilidad **en nuestra pila
 atasco (una persona, con el repo y las normas duras), no compromisos.
 
 ### 3.1 Routing offline en el dispositivo — **L**, recomendación: **no ahora**
+
+> **2026-12-31:** hecho después para OFFROAD con BRouter (T4.4); falta la descarga de datos en la
+> app (Todo E14). El texto de abajo es el análisis anterior.
 
 DMD2 calcula rutas enteras en la tablet (router propio) con perfiles moto/4x4. Nosotros: SDK
 (online) + Valhalla (online). Un router offline real exige un motor en el dispositivo
@@ -167,12 +225,17 @@ avisa peor que ninguno. **Recomendación**: dejar en `Todo.md` como T5.x con dep
 
 ### 3.2 Turn-by-turn desde un track sin convertir — **hecho (G1–G3)** vía geometría pura, no Valhalla
 
+> **2026-12-31:** el texto de abajo es el análisis anterior; lo hecho está en `docs/map-tracks.md`
+> y lo que queda (ir a la track, km restantes) es Todo E9.
+
 DMD2 lee la línea y extrae instrucciones. Nosotros ya tenemos el 80 %: `OsmRoute` convierte
 paradas/carretera vía Valhalla y `OsmGuide` guía; lo que falta es invocar esa conversión cuando el
 rider carga un track y pulsa «Seguir» **sin** ruta del SDK. Coste M (puerta nueva + log + regla
 pura). Riesgo: Valhalla online sigue siendo dependencia; en offline no hay guía (como hoy).
 
 ### 3.3 Voice notes — **S**, recomendación: **sí, barato**
+
+> **2026-12-31:** quedó aplazado en `Todo.md` Fase D (grupo B de §2.7).
 
 Waypoint hablado guardado donde el rider está: grabación corta + transcripción opcional +
 `RouteOps.appendWp`. Sin backend. Valor real para el rider (anotar «puerta cerrada» sin parar).
@@ -208,6 +271,8 @@ hueco vuelve solo. **No ahora.**
 
 ### 3.8 Roadbook OpenRally (T4.2) — **M**, recomendación: **desbloquear con ficheros**
 
+> **2026-12-31:** hecho con el ejemplo oficial (`docs/roadbook.md`); queda Todo E15.
+
 Seguimos bloqueados por **no tener un roadbook de ejemplo** (formato OpenRally y PDF clásico).
 Con un fichero real en `tmp/` el parser y la tira pintada (Compose en móvil y TFT) son M. El
 roadbook es la función que más se acerca a la identidad rally de DMD2 y la que más valor añade a
@@ -234,20 +299,15 @@ embrión.
 
 ## 5. Orden propuesto (propuesta, requiere aprobación del rider)
 
-1. **T4.2 roadbook** con un fichero real del rider (desbloquea el hueco más «DMD2»).
-2. **T4.1 cierre [campo]** (carta OSM en TFT, encuadre de track en carta OSM) — la base de §3.6.
-3. **§3.2 guía desde track** (M) y **§3.3 voice notes** (S): dos lotes pequeños, valor diario.
-4. **§3.6 Improve the Map** cuando la carta OSM sea la carta del día a día.
-5. Lo demás (3.1, 3.4, 3.5, 3.7, 3.9) queda **documentado y descartado hasta cambio de decisión**;
-   nada se programa sin aprobación explícita (§6).
+El orden vigente es el de `Todo.md` **Fase E** (E1–E3 primero: son defectos). El orden anterior
+(roadbook, carta OSM, guía desde track) ya se ejecutó. El grupo B de §2.7 no se programa sin
+aprobación explícita.
 
 ## 6. Decisiones abiertas del rider
 
-1. Cartografía offline: ¿IGN España/CNIG (catálogo oficial, licencia) o catálogo OSM por zonas
-   (como hoy)? Depende de §3.1 y de las capas nacionales.
-2. ¿Roadbook real disponible? (club/evento/fichero propio) — desbloquea T4.2.
+1. ¿Se aprueba alguna función del grupo B de §2.7 (grabación, notas de voz, relieve…)?
+2. ¿Hay un roadbook propio (club o evento) para probar el hecho con el ejemplo oficial?
 3. ¿Algún día hay servidor (eventos/trip sharing) o la app sigue sin backend? Hoy: sin backend.
-4. ¿Merece la pena el panel de render (3.4) o sólo tokens de tema?
+4. E14: el perfil moto-caminos de BRouter sólo está en el móvil; hay que versionarlo.
 
-*Este documento no cambia código. Los ítems que toque `Todo.md` se anotan allí cuando el rider
-aprueve el orden de §5.*
+*Este documento no cambia código. Las tareas viven en `Todo.md`, Fase E.*

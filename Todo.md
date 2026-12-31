@@ -759,13 +759,14 @@ Gasolina/comida/alojamiento dentro del extracto `.map` (POI de Mapsforge). Compl
   `PoiWatcher.start(this)` en el arranque. Suite 821 tests, 0 fallidas. Doc `docs/poi-offline.md`.
 - [ ] **[campo]** probar en moto: chip con mapa OSM y zona descargada, la línea de error sin zona
   y el chip con mapa Google (Places intacto). **Campo 2026-12-28 (móvil):** chip «Gasolinera» con
-  la zona `castilla-y-leon` descargada → `poi: 0 gasolinera en 5.0 km ('castilla-y-leon')`: el
-  `.map` de BBBike (145 MB) **no lleva POIs** (13 apariciones de `fuel`, 4 de `amenity`), así que
-  la lista sale vacía y la fila del `+` no tiene nada que tocar. D3 queda **[campo] bloqueado por
-  datos**: hace falta un `.map` con amenity/fuel (otro extracto de BBBike) para cerrar la puerta.
+  la zona `castilla-y-leon` descargada → `poi: 0 gasolinera en 5.0 km ('castilla-y-leon')`.
+  **Revisado 2026-12-31:** no es falta de datos (el `.map` de BBBike **sí** lleva `amenity=fuel`;
+  contar cadenas en el binario no vale, cada etiqueta va una vez en la cabecera). El código no ve
+  las gasolineras dibujadas como área ni las sin nombre: se arregla en **E1**. El cero de campo no
+  se ha reproducido.
 - [x] Elegir una POI (añadirla como parada): puerta `RouteOps.addPoiStop` con pin `coord:` y
   rechazo de duplicados, superficie en la fila de resultados (norma dura 6), commit `1c42235`.
-  Asertada en JVM; el campo espera el `.map` con POIs del punto anterior.
+  Asertada en JVM; el campo espera E1.
 - [ ] Caminar la lista offline con el anillo (`▲▼`): trabajo futuro.
 
 ### D4 [x] Route Repair
@@ -830,12 +831,200 @@ queda encuadrado tras el aparcado). Docs: `docs/map-tracks.md`.
 radares de velocidad (`RadarWatch` + T2.6), turn-by-turn con voz, notificaciones Android, mando
 del manillar Kove, SOS por caída.
 
-**Descartado/aplazado (con motivo):** routing offline (motor empaquetado, enorme), hillshading/
+**Descartado/aplazado (con motivo):** routing offline (motor empaquetado, enorme; se hizo después,
+T4.4), hillshading/
 curvas de nivel (DEM), capas meteorológicas en el mapa (Open-Meteo no da teselas; D2 lo cubre en
 parte), tarjetas arrastrables y controles de render (UI grande, pulido), home dashboard (UI
 grande, poco valor), perfiles de rider (una sola moto), eventos/trip sharing/grupos (necesitan
 servidor/HUB), OBD/TPMS/cámaras de acción (hardware descartado por el rider, §5), iPhone ANCS
 (el rider es Android), mandos múltiples (sólo el manillar Kove), Improve OSM y voice notes (nicho).
+
+---
+
+## Fase E: hueco DMD2 (añadida el 2026-12-31)
+
+Segunda pasada contra el manual completo de DMD2, verificada contra el código. El listado entero,
+con lo descartado y lo que no aplica, está en `docs/dmd2-gap.md` §2.7. **Nada de esta fase está
+programado.** E1–E3 son **defectos** de funciones que se daban por hechas: van primero. Después,
+en orden salvo dependencias. Una tarea por commit; cada una cumple 0.3 y usa las recetas de 0.4.
+Tamaño: **S** (una regla y una puerta), **M** (regla + dos superficies, o red). Lo del grupo «pide
+aprobación» de §2.7 **no se programa** sin que lo apruebe el rider.
+
+### E1 [ ] La búsqueda offline ve áreas y ways (D3 y pistas offroad) · S
+**Depende de:** D3.
+**Defecto medido (2026-12-31, JVM, Mapsforge 0.25.0, `.map` de La Rioja):** `MapFile.readPoiData`
+**no devuelve ways**.
+- `core/OffroadWatcher.kt:130` recorre `res.ways`, siempre vacío: la búsqueda de pistas offroad
+  **no encuentra nunca nada** (a 5 km de Logroño: 0 ways con `readPoiData`; 929 `highway=track` con
+  `readMapData`).
+- `core/PoiWatcher.kt:151` sólo ve nodos: a 20 km de Logroño hay 18 gasolineras de nodo y 27 de
+  área, casi todas sin nodo (~59 % del total no sale). `PoiSearch.nearby` además tira las sin
+  nombre.
+
+Cómo: leer con `readMapData` en los dos watchers, filtrando por etiquetas **mientras se recorre**
+(son miles de ways) y deduplicando las que repiten varias tejas; punto de un área =
+`labelPosition` o centroide (regla pura); sin nombre → la categoría («Gasolinera»), no se
+descarta; la línea de log lleva los ms; corregir los comentarios que dicen que `readPoiData` trae
+ways (`OffroadSearch`, `PoiWatcher`, `PoiSearch`) y `docs/poi-offline.md`.
+- [ ] Test JVM: punto de un área y POI sin nombre.
+- [ ] Sonda sobre un `.map` real: gasolineras de área y pistas > 0.
+- [ ] [campo] «Gasolinera» y «Pistas offroad» con `castilla-y-leon`; anotar los ms.
+
+### E2 [ ] Las paradas ya visitadas no se re-envían · M
+**Depende de:** —
+**Defecto (lectura de código, sin probar):** al llegar a una parada intermedia
+(`nav/NavCoordinator.kt:280-288`) sólo se llama `continueToNextDestination()`; la parada sigue
+contando. Un recálculo con guía (`＋` en marcha → `RouteOps.insertStopInRoute` → `guide()`, o
+`nav/NavRouting.sweepVariants`) manda **la carta entera**: la guía vuelve a las paradas pasadas.
+OFFROAD no lo sufre (`core/OsmRecalc` ya filtra lo que queda delante).
+
+Cómo: `core/VisitedStops.kt` (puro, en memoria, por `placeId`); el listener de llegada marca;
+`guide()` y la tanda usan sólo las pendientes; la carta se queda entera y pinta las visitadas
+atenuadas con ✓ (móvil y TFT). Se reinicia al vaciar, sustituir, cargar, invertir o llegar al
+final; **no** al añadir, insertar o mover. Puerta «Saltar parada» sólo con guía (una clave, móvil
+y TFT, como «skip waypoint» de DMD2). Log `ruta: parada visitada: X (quedan N)`.
+- [ ] `VisitedStopsTest` (llegada, recálculo, reinicios); `ring-keys` OK.
+- [ ] [campo] pasar la primera parada, añadir una gasolinera y comprobar que la guía no vuelve.
+
+### E3 [ ] Rutas de Google Maps compartidas y KMZ · S
+**Depende de:** T1.1.
+**Defecto (lectura de código, sin probar):** un enlace `/maps/dir/A/B/C/@lat,lng` cae en la regla
+`@` de `core/SharedLink.kt` y se importa como destino **el centro de la vista**.
+Cómo: `/maps/dir/…` se lee antes que `@`: todas las paradas en orden (coordenadas directas,
+nombres por Places); si no se puede, se avisa, no se adivina. KMZ (zip con `doc.kml`) en
+`core/GpxKml.kt` + filtro de intent en el manifiesto (`vnd.google-earth.kmz` y `octet-stream`,
+lección MIUI de D4).
+- [ ] `SharedLinkTest` (dir con 3 paradas y `@`) y test KMZ.
+- [ ] [campo] compartir una ruta desde Google Maps.
+
+### E4 [ ] Buscar por coordenadas · S
+**Depende de:** —
+Cómo: `core/CoordText.kt` (puro): decimal (también con coma decimal) y DMS; texto que no es
+coordenada («N-234», «calle 4, 12») no casa. Puerta única `PlacesSearch.predictions()`: si parsea,
+devuelve **una** predicción `coord:` (`RouteStore.rememberCoord`) sin llamar a Places (gratis y
+sin cobertura). Log `places:`.
+- [ ] `CoordTextTest`.
+- [ ] [campo] pegar una coordenada en la píldora y añadirla.
+
+### E5 [ ] Velocidad GPS, altitud y rumbo en la telemetría · S
+**Depende de:** T0.4, T2.1.
+Hoy la velocidad sólo la pinta el SDK con guía. Filas `Vel`, `Alt`, `Rumbo` (el de la marcha; el
+CAP a la parada ya existe) en `core/Telemetry.kt`, apagadas por defecto (receta A). Altitud sobre
+el mar con `AltitudeConverter` (API 34+; por debajo `-`, la elipsoidal yerra ~50 m en España):
+campo nuevo en `core/RideFix.kt`. Con alguna fila encendida hay que adquirir
+`nav/RideLocationSource`. Repintar la TFT sólo si cambia el texto (`mirror/TftPanelSig.kt`,
+`core/PanelLayers.kt`).
+- [ ] Tests de `Telemetry` (formato y sin dato).
+- [ ] [campo]/[hardware] legible y sin parpadeo.
+
+### E6 [ ] Radares de tramo · M
+**Depende de:** censo de radares (`core/RadarStore.kt`).
+OSM tiene 333 relaciones `type=enforcement` + `enforcement=average_speed` en España (medido
+2026-12-31); hoy sólo se leen nodos fijos. Cómo: añadirlas (`from`/`to`, `maxspeed`) a
+`tools/gen-radars.mjs` y a la consulta Overpass (`out geom`); regla pura de entrada/salida por
+sentido; mientras dura, velocidad media y límite; aviso y marca como los fijos (móvil y TFT).
+- [ ] Test JVM: entrada, salida, sentido contrario, media.
+- [ ] [campo] un tramo conocido.
+
+### E7 [ ] Carriles y maniobra siguiente en la TFT · M
+**Depende de:** —
+El SDK ya los da (`StepInfo.getLanesBitmap()`, `NavInfo.getRemainingSteps()`) y la TFT pintada
+sólo pinta el giro actual. Cómo: `nav/StepsDataService.parseNavInfo` los mete en `TbtInfo`
+(`core/KoveState.kt` está en 600 líneas: **mover** antes `TbtInfo` a `core/TbtInfo.kt`);
+`mirror/TftGuidance.kt` pinta carriles a ≤500 m y un «luego ↱» pequeño, dentro de
+`TftVisibleArea`. En el móvil, comprobar que la tarjeta del SDK no los muestre ya.
+- [ ] Test JVM: cuándo se ven.
+- [ ] [hardware] en la TFT.
+
+### E8 [ ] POI en la línea de ruta sin cobertura · S
+**Depende de:** E1.
+Con carta OSM y zona descargada, los «POI en la línea de ruta» de Ajustes salen del `.map` (hoy
+sólo `SearchNearby` de Places en `core/RoadPois.kt`): mismo Flow `roadPois`, así la línea
+izquierda los pinta en móvil y TFT sin superficie nueva. `core/PoiSearch.Cat` sólo tiene
+gasolinera, comida y alojamiento: mapear las demás de `RoadPois.CATS` (taller, café, súper,
+parking) a sus etiquetas OSM; los radares siguen con su censo. Log `poi: …(offline)`.
+- [ ] Test JVM: filtro a ≤300 m de la línea y orden por km.
+- [ ] [campo] en modo avión.
+
+### E9 [ ] Ir a una track y saber cuánto queda · S
+**Depende de:** guía desde track (`docs/map-tracks.md`).
+«Ir al inicio» / «Ir al punto más cercano» en «Tracks del mapa»: parada `coord:` por `RouteOps` y
+`guide()` (con carta no vacía, preguntar como al compartir). Siguiendo una track, la banda
+inferior (hoy cerrada en `mirror/TftGuidance.kt`) y el móvil pintan los km que quedan
+(`core/TrackGuide.kt`).
+- [ ] Test JVM: punto más cercano y km restantes, también con la track invertida.
+- [ ] [campo].
+
+### E10 [ ] Waypoints del GPX en las tracks · M
+**Depende de:** D5.
+`core/MapTracks.kt` sólo guarda la línea y `<wpt>` se pierde. `MapTrack.waypoints` (nombre,
+lat, lng; JSON compatible con lo ya guardado), marcas en las dos cartas del móvil y en la TFT
+(`mirror/TftRoutePaint.kt` + firma en `TftFrameSource.routeKeyOf`), etiquetas sólo con zoom ≥14.
+Tocar una marca en el móvil → «Añadir como parada» (`RouteOps`); en la TFT, sólo lectura.
+- [ ] `MapTracksTest` (con y sin waypoints) y parse de `<wpt>`.
+- [ ] [hardware].
+
+### E11 [ ] Aviso de velocidad propio · S
+**Depende de:** T0.4, T0.5.
+El aviso de T2.6 es exceso sobre el límite y sólo con guía. `core/SpeedThreshold.kt` (puro: un
+aviso por cruce, rearme 5 km/h por debajo) sobre `rideFix`, voz con `RideAlerter`, Ajustes →
+«Avisos en ruta» (apagado; 90–130). Log `velocidad:`.
+- [ ] `SpeedThresholdTest`.
+- [ ] [campo].
+
+### E12 [ ] Destinos recientes · S
+**Depende de:** T1.2.
+`core/RecentStore.kt` (filesDir atómico, 10, sin duplicados); se anota al elegir un resultado.
+Píldora vacía enfocada → hasta 5 recientes en el hueco de resultados (fichero nuevo:
+`ui/PhoneSearchSurfaces.kt` está en 599). Sólo móvil.
+- [ ] Test JVM de dedupe y tope.
+- [ ] [campo].
+
+### E13 [ ] ★ y compartir desde una parada · S
+**Depende de:** T1.2.
+En «Rutas y tracks», por parada: ★ (`RouteLibraryStore.toggleFavorite`) y «Compartir»
+(`ACTION_SEND` con enlace de Maps y `geo:`). Sólo móvil, claves de anillo de teléfono.
+- [ ] Test JVM del texto compartido.
+- [ ] [campo] abrirlo en otra app.
+
+### E14 [ ] Descargar los datos del router offline en la app · M
+**Depende de:** T4.4, T4.1.
+Hoy `files/brouter/` lo empuja el banco. Antes: sacar del móvil el perfil moto-caminos (no está en
+el repo) y versionarlo con su `lookups.dat` como asset. En la pantalla de zonas, bajar de
+`brouter.de/brouter/segments4/` los `rd5` que cubren la zona (5°×5°; `W5_N40` ≈ 92 MB), con
+espacio libre, progreso, escritura atómica y aviso sin Wi-Fi (receta D). Log `router:`.
+- [ ] Test de nombres de tesela; comprobar que `lookups.dat` casa con los `rd5` públicos.
+- [ ] [campo] OFFROAD en modo avión.
+
+### E15 [ ] Roadbook: parcial/total en vivo y zonas de velocidad · M
+**Depende de:** T4.2.
+Hoy la tira avanza sólo a filas con coordenadas (150 m) o a mano. Parcial/total por GPS con
+±0,01/±0,1 y puesta a cero; las filas sin coordenadas avanzan por distancia; avisos de las marcas
+`dz`/`fz` (`allowed` contra la velocidad GPS) y `danger`, que `core/OpenRally.kt` ya lee y nadie
+usa. Móvil y TFT.
+- [ ] Test con el fixture oficial CC BY 4.0.
+- [ ] [campo]/[hardware].
+
+### E16 [ ] Capa topográfica IGN · S
+**Depende de:** la ortofoto PNOA.
+Molde `core/OrtoSource.kt`: WMTS `https://www.ign.es/wmts/mapa-raster`, capa `MTN` (200 JPEG,
+medido 2026-12-31). `MapViewKind.TOPO`, chip con la misma clave en móvil y TFT, teselas en
+`mirror/TftMapSource.kt` con caché propia. Atribución «© Instituto Geográfico Nacional».
+- [ ] Test de URL.
+- [ ] [hardware].
+
+### E17 [ ] Aviso de zona offline antigua · S
+**Depende de:** T4.1.
+Al abrir la pantalla de zonas, `HEAD` del fichero (`core/OfflineZones.kt`) y comparar
+`Last-Modified` con `downloadedAt`; chip «actualizar». Sin reintentos (receta D).
+- [ ] Test de la comparación.
+
+### E18 [ ] Evitar zonas (sólo OFFROAD) · M · baja prioridad
+**Depende de:** T4.4.
+Pin «Evitar aquí» (200 m): `nogos` de BRouter y `exclude_locations` de Valhalla. El SDK no sabe
+evitar zonas: en ONROAD la puerta sale apagada.
+- [ ] Test de parámetros.
+- [ ] [campo].
 
 ---
 
@@ -918,6 +1107,7 @@ tiene la app (`OsmRouter`, `RadarStore`) y cierra los puntos que la spec de T1.4
 | T4.1 Offline | [x] | sí ([hardware] P5/P7) |
 | T4.2 Roadbook | [x] | sí ([hardware] tira en la Kove) |
 | D1 Guarda de ruta | [x] | sí |
+| E1–E18 Hueco DMD2 (E1–E3 defectos) | [ ] | |
 
 ## 8. Cuestiones abiertas antes de probar (2026-12-28)
 
